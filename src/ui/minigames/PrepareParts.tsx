@@ -29,6 +29,7 @@ import type { MinigameHiker } from '../../minigames/types';
 import { press, useIsPhone } from '../app/device';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { HikerPortrait } from '../hikers/HikerPortrait';
+import { PixelHeart } from '../icons/PixelHeart';
 import { clockText, ringOf, thingArt, tileLine } from './prepareLook';
 import styles from './ChallengePopup.module.css';
 
@@ -509,21 +510,7 @@ export function BarRow({ bar }: { bar: Bar }) {
   );
 }
 
-const HEART = 'M1 0h2v1h1v1h1V1h1V0h2v1h1v3H8v1H7v1H6v1H5v1H4V7H3V6H2V5H1V4H0V1h1z';
-const HEART_IN = 'M1 1h2v1h1v1h1V2h1V1h2v3H7v1H6v1H5v1H4V6H3V5H2V4H1z';
-
 /** A pixel heart; a new one (from Prepare) pops in with a gold outline. */
 export function Heart({ fresh = false }: { fresh?: boolean }) {
-  return (
-    <svg
-      className={styles.heart}
-      data-new={fresh || undefined}
-      viewBox="0 0 9 8"
-      shapeRendering="crispEdges"
-      aria-hidden="true"
-    >
-      <path d={HEART} fill={fresh ? '#E9B44C' : '#2A2420'} />
-      <path d={HEART_IN} fill="#C8423A" />
-    </svg>
-  );
+  return <PixelHeart className={styles.heart} fresh={fresh} />;
 }

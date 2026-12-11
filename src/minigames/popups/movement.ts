@@ -287,7 +287,7 @@ export const DODGE_POPUP: GamePopup = {
   }),
   options(s) {
     const animal = animalOf(s);
-    const heart = bandages('HEART', '♥');
+    const heart = bandages('HEART', '♥\uFE0E');
     if (animal === 'monster') return [heart];
     return [
       heart,
@@ -483,7 +483,7 @@ export const CROSSING_POPUP: GamePopup = {
     };
   },
   options: () => [
-    bandages('LIFE', '♥'),
+    bandages('LIFE', '♥\uFE0E'),
     slowerOpt('SLOWER TRAFFIC', 'green'),
     opt(
       'logs',
@@ -563,7 +563,7 @@ export const TRAIN_POPUP: GamePopup = {
     step: 1,
   }),
   options: () => [
-    bandages('LIFE', '♥'),
+    bandages('LIFE', '♥\uFE0E'),
     slowerOpt('SLOWER TRAINS', 'green'),
     opt(
       'brighter',
@@ -641,9 +641,9 @@ export const RAFTING_POPUP: GamePopup = {
     {
       action: 'PADDLE',
       inputs: [
-        { button: '◀ PADDLE' },
+        { button: '◀\uFE0E PADDLE' },
         'or',
-        { button: 'PADDLE ▶' },
+        { button: 'PADDLE ▶\uFE0E' },
         'or',
         { gesture: 'Tap a side' },
       ],
@@ -663,7 +663,7 @@ export const RAFTING_POPUP: GamePopup = {
   },
   perHiker: () => ({ label: 'LIVES', kind: 'hearts', base: 1, param: P_('lives'), step: 1 }),
   options: () => [
-    bandages('LIFE', '♥'),
+    bandages('LIFE', '♥\uFE0E'),
     slowerOpt('SLOWER RIVER', 'green'),
     opt(
       'sturdy',
@@ -989,14 +989,14 @@ export const FALLING_ROCKS_POPUP: GamePopup = {
     step: 1,
   }),
   options: () => [
-    bandages('LIFE', '♥'),
+    bandages('LIFE', '♥\uFE0E'),
     slowerOpt('SLOWER ROCKS', 'green', 'rocks come less often'),
     opt(
       'hardhat',
       'green',
       item('hardhat'),
       '+1 LIFE',
-      '♥',
+      '♥\uFE0E',
       'pick a hiker',
       { param: P_('lives'), step: 1 },
       { title: 'HARDHAT', perHiker: true, total: 1 },

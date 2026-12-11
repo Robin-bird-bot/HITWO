@@ -44,16 +44,16 @@ export const TRAIL_BLAZES_PHONE: PhoneScheme = {
 
 export const WRONG_TURN_PHONE: PhoneScheme = {
   game: 'wrongTurn',
-  left: [{ kind: 'button', id: 'left', label: '◀ TURN', key: 'a' }],
-  right: [{ kind: 'button', id: 'right', label: 'TURN ▶', key: 'd' }],
+  left: [{ kind: 'button', id: 'left', label: '◀\uFE0E TURN', key: 'a' }],
+  right: [{ kind: 'button', id: 'right', label: 'TURN ▶\uFE0E', key: 'd' }],
   onGame: [{ gesture: 'tap', does: 'turn that way' }],
-  hint: 'TURN WITH ◀ AND ▶',
+  hint: 'TURN WITH ◀\uFE0E AND ▶\uFE0E',
 };
 
 export const FALLEN_BRANCH_PHONE: PhoneScheme = {
   game: 'fallenBranch',
-  left: [{ kind: 'button', id: 'left', label: '◀ SAW', key: 'a' }],
-  right: [{ kind: 'button', id: 'right', label: 'SAW ▶', key: 'd' }],
+  left: [{ kind: 'button', id: 'left', label: '◀\uFE0E SAW', key: 'a' }],
+  right: [{ kind: 'button', id: 'right', label: 'SAW ▶\uFE0E', key: 'd' }],
   onGame: [{ gesture: 'swipe', does: 'back and forth: a stroke at each change of direction' }],
   hint: "SWIPE BACK AND FORTH IN TIME. CUT EVERYONE'S LOG.",
 };

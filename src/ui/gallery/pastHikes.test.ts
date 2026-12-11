@@ -15,6 +15,7 @@ import { SummitScreen } from '../summit/SummitScreen';
 import { summitViewOf, summitViewOfHike, summitWords } from '../summit/summitParty';
 import { PastHikesWindow } from './PastHikesWindow';
 import { canWatch, cardOf, pastDate, pastLine, pastSub, watchLabel } from './pastHikesWords';
+import { triMarks } from '../../test/tri';
 
 const NOW = '2026-12-06T21:30:00.000Z';
 const noop = () => undefined;
@@ -49,13 +50,13 @@ describe('51 §1.3: the words', () => {
     // A hike made without a level counts as Medium at full length (54, section 3.2).
     expect(pastLine(h)).toMatch(new RegExp(`^${h.difficulty.toUpperCase()} · FULL · 19 DAYS · `));
     expect(pastSub(h)).toBe(`${h.peak.toUpperCase()} · DAY 19 · DEC 6`);
-    expect(watchLabel(h)).toBe('▶ WATCH THE SUMMIT AGAIN');
+    expect(watchLabel(h)).toBe('WATCH THE SUMMIT AGAIN');
     expect(canWatch(h)).toBe(true);
   });
 
   it('an abandoned hike watches THE END; an older record has no button or days', () => {
     const lost = pastHikeOf(over(fixtureGame()), NOW);
-    expect(watchLabel(lost)).toBe('▶ WATCH THE END AGAIN');
+    expect(watchLabel(lost)).toBe('WATCH THE END AGAIN');
     const older: PastHike = { ...lost, older: true, party: [], day: 0 };
     expect(canWatch(older)).toBe(false);
     expect(pastLine(older)).not.toMatch(/DAYS?/);
@@ -89,8 +90,10 @@ describe('51 §1.3: the window', () => {
     const a = pastHikeOf(summitState(), '2026-12-06T12:00:00.000Z');
     const b = { ...pastHikeOf(over(fixtureGame({ seed: 6 })), '2026-12-04T12:00:00.000Z') };
     const pass = passWith([a, b]);
-    const html = renderToStaticMarkup(
-      createElement(PastHikesWindow, { pass, passes: [pass], onBack: noop, onClose: noop }),
+    const html = triMarks(
+      renderToStaticMarkup(
+        createElement(PastHikesWindow, { pass, passes: [pass], onBack: noop, onClose: noop }),
+      ),
     );
     expect(html).toContain('Past Hikes');
     expect(html).toContain('GALLERY · CLAUDE');
@@ -99,6 +102,7 @@ describe('51 §1.3: the window', () => {
     expect(html).toContain('HIKE ABANDONED');
     expect(html).toContain('data-past-board="5"');
     expect(html).toContain('Saved the moment the hike ended.');
+    // The button's words after the game's triangle (63, section 5.1).
     expect(html).toContain('▶ WATCH THE SUMMIT AGAIN');
     for (const r of a.card.rows) expect(html).toContain(r.name.toUpperCase());
     // Every hiker's portrait sits in their color.

@@ -18,6 +18,7 @@ import type { SlotIndex, TrailPass } from '../../store/passes';
 import { CUSTOM_GREY } from '../../content/customRules';
 import { ParchConfirm, ParchWindow } from '../parchment/ParchWindow';
 import parch from '../parchment/parchment.module.css';
+import { Tri } from '../icons/Tri';
 import { Icon } from '../icons/Icon';
 import { LevelMark } from '../levels/LevelMark';
 import { portraitSrc } from '../who/passWords';
@@ -159,7 +160,7 @@ export function SlotsWindow({
         </div>
         <div className={styles.foot}>
           <button type="button" className={parch.btn} onClick={onBack}>
-            ◀ Back
+            <Tri dir="left" /> Back
           </button>
           <span className={`${styles.pix} ${styles.footLine}`}>
             {slotFootLine(view, pass, now)}
@@ -173,11 +174,8 @@ export function SlotsWindow({
             data-sound={action === 'continue' ? 'title.start' : undefined}
             onClick={() => go()}
           >
-            {action === 'start'
-              ? 'Start Here ▶'
-              : action === 'replace'
-                ? 'Replace ▶'
-                : 'Continue Hike ▶'}
+            {action === 'start' ? 'Start Here' : action === 'replace' ? 'Replace' : 'Continue Hike'}{' '}
+            <Tri dir="right" />
           </button>
         </div>
       </ParchWindow>

@@ -49,6 +49,7 @@ import { useMinigameColors } from '../useMinigameColor';
 import ui from '../gpsUi.module.css';
 import hud from '../hud.module.css';
 import styles from './FallenBranch.module.css';
+import { Tri } from '../../icons/Tri';
 import { FALLEN_BRANCH_PHONE, sawSwipe, sawSwipeAt, type SawSwipe } from './phoneQuick';
 import q from './Quick.module.css';
 import { TurnBar } from './TurnBar';
@@ -368,10 +369,10 @@ export function FallenBranch({ settings, hikers, seed, onDone, still = false }: 
         </div>
 
         <span className={styles.keyA} data-next={(running && next === 'a') || undefined}>
-          {phone.on ? '◀' : 'A'}
+          {phone.on ? <Tri dir="left" /> : 'A'}
         </span>
         <span className={styles.keyD} data-next={(running && next === 'd') || undefined}>
-          {phone.on ? '▶' : 'D'}
+          {phone.on ? <Tri dir="right" /> : 'D'}
         </span>
 
         {knotNow(game) && !game.over && (

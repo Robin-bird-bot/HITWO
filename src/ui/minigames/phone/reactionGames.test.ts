@@ -47,12 +47,14 @@ import bearSource from '../sleepingBear/SleepingBear.tsx?raw';
 import squirrelSource from '../squirrelTheft/SquirrelTheft.tsx?raw';
 import blocksSource from '../trailBlocks/TrailBlocks.tsx?raw';
 import whackSource from '../whackoon/Whackoon.tsx?raw';
+import { unmarked } from '../../../test/tri';
 
+/** A strip's control in short; ◀ and ▶ without the plain-text mark the strings carry (63, section 5.1). */
 const short = (c: PhoneControl): string =>
   c.kind === 'stick'
     ? `stick ${c.label}`
     : c.kind === 'button'
-      ? `button ${c.label}`
+      ? `button ${unmarked(c.label)}`
       : c.kind === 'toggle'
         ? `toggle ${c.halves.join('/')}`
         : `note ${c.text}`;
@@ -65,10 +67,10 @@ const word = (i: TouchInput): string =>
       : 'swipe' in i
         ? `Swipe ${i.swipe}`
         : 'button' in i
-          ? i.button
+          ? unmarked(i.button)
           : 'gesture' in i
             ? i.gesture
-            : i.finger;
+            : unmarked(i.finger);
 const rowWords = (r: PhoneRow) => `${r.action}: ${r.inputs.map(word).join(' ')}`;
 /** The game text's words and ours, the same but for commas, capitals and the apostrophe's shape. */
 const plain = (t: string) =>
@@ -239,11 +241,13 @@ describe('every Reaction and rhythm game has its phone scheme (section 8)', () =
 
   it('the phone hints are the game text’s', () => {
     expect(BEEKOUT_PHONE.hint).toBe('DRAG THE PADDLE · LAUNCH THE BEE');
-    expect(COASTAL_CLIFF_PHONE.hint).toBe('TAP ◀ AND ▶ IN TURN TO RUN · JUMP BEFORE THE EDGE');
-    expect(FLY_BLOCK_PHONE.hint).toBe('HOLD ◀ OR ▶ TO MOVE ROUND THE RING');
+    expect(unmarked(COASTAL_CLIFF_PHONE.hint!)).toBe(
+      'TAP ◀ AND ▶ IN TURN TO RUN · JUMP BEFORE THE EDGE',
+    );
+    expect(unmarked(FLY_BLOCK_PHONE.hint!)).toBe('HOLD ◀ OR ▶ TO MOVE ROUND THE RING');
     expect(INCOMING_BIKE_PHONE.hint).toBe('DO WHAT THE BUBBLE SHOWS BEFORE ITS RING CLOSES');
     expect(ROCK_SKIPPING_PHONE.hint).toBe("SWIPE THE ARROW'S WAY BEFORE EACH RING CLOSES");
-    expect(WRONG_TURN_PHONE.hint).toBe('TURN WITH ◀ AND ▶');
+    expect(unmarked(WRONG_TURN_PHONE.hint!)).toBe('TURN WITH ◀ AND ▶');
     expect(FALLEN_BRANCH_PHONE.hint).toBe("SWIPE BACK AND FORTH IN TIME. CUT EVERYONE'S LOG.");
     expect(emberWatchPhoneHint(1)).toBe('TAP WHERE TO THROW WATER · LOSE NO MORE THAN 1 TENT');
   });
@@ -266,9 +270,11 @@ describe('every Reaction and rhythm game has its phone scheme (section 8)', () =
 describe('a phone’s How to play and rule lines (sections 8.4 and 8.5)', () => {
   const at = (tier: number) => ({ tier, hikers: 2 });
   const text = (id: string, tier: number) =>
-    POPUPS[id]!.phoneHowToPlay!(at(tier))
-      .map((p) => p.text)
-      .join('');
+    unmarked(
+      POPUPS[id]!.phoneHowToPlay!(at(tier))
+        .map((p) => p.text)
+        .join(''),
+    );
   const rules = (id: string, tier: number) =>
     POPUPS[id]!.phoneRules!(at(tier)).map((r) => r.text.map((p) => p.text).join(''));
 

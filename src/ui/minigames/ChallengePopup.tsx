@@ -21,6 +21,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type R
 import type { MinigameChallenge } from '../../content/minigameChallenges';
 import type { GamePopup, Input } from '../../minigames/popups';
 import { emitTut } from '../tutorial/bus';
+import { TriText } from '../icons/Tri';
 import {
   costText,
   effectOf,
@@ -508,7 +509,17 @@ export function ChallengePopup({
             HOW TO PLAY
           </h3>
           <p className={styles.howto} data-tut="popup-how">
-            {how.map((p, i) => (p.red ? <b key={i}>{p.text}</b> : <span key={i}>{p.text}</span>))}
+            {how.map((p, i) =>
+              p.red ? (
+                <b key={i}>
+                  <TriText text={p.text} />
+                </b>
+              ) : (
+                <span key={i}>
+                  <TriText text={p.text} />
+                </span>
+              ),
+            )}
           </p>
           {rules.length > 0 && (
             <ul className={styles.also}>

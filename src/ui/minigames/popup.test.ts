@@ -105,7 +105,8 @@ describe('the pop-up', () => {
     expect(html).toMatch(/cut[^"]*" style="left:40%;width:10%"/);
     expect(html.match(/data-new="true"/g)).toHaveLength(1);
     expect(html).toContain('SLOW');
-    expect(html).toContain('♥ MOM');
+    // ♥ with the plain-text mark after it, so an iPhone draws no emoji (63, section 5.1).
+    expect(html).toContain(`♥${String.fromCodePoint(0xfe0e)} MOM`);
   });
 
   it('Bear Country: filling SKIP IT turns Start into SKIP IT', () => {
@@ -122,7 +123,8 @@ describe('the pop-up', () => {
 });
 
 describe('the demo', () => {
-  const hearts = (html: string) => (html.match(/♥/g) ?? []).length;
+  /** Dodge's hearts: the pixel heart, not the ♥ character (63, section 5). */
+  const hearts = (html: string) => (html.match(/<svg[^>]*data-heart=""/g) ?? []).length;
 
   it('plays the real game with the current Prepare settings (a heart added shows in the demo)', () => {
     const plain = renderToStaticMarkup(
@@ -140,6 +142,8 @@ describe('the demo', () => {
       }),
     );
     expect(hearts(prepared)).toBe(hearts(plain) + 1);
+    expect(hearts(plain)).toBeGreaterThan(0);
+    expect(prepared).not.toContain('♥');
   });
 
   it('a skipped challenge shows a still frame of the game', () => {

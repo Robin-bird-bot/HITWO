@@ -357,7 +357,7 @@ export const COASTAL_CLIFF_POPUP: GamePopup = {
     },
   ],
   phoneControls: [
-    { action: 'RUN', inputs: [{ finger: '◀ RUN and RUN ▶ in turn' }] },
+    { action: 'RUN', inputs: [{ finger: '◀\uFE0E RUN and RUN ▶\uFE0E in turn' }] },
     { action: 'JUMP', inputs: [{ button: 'JUMP' }] },
   ],
   chips: () => ['ONE AT A TIME', 'PASSING'],

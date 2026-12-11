@@ -17,6 +17,7 @@ import { createPortal } from 'react-dom';
 import { BALANCE } from '../../config/balance';
 import type { GamePopup, Phrase, PhoneRow, TouchInput } from '../../minigames/popups';
 import { phoneRowsFor } from '../../minigames/popups/types';
+import { Tri, TriText } from '../icons/Tri';
 import type { MinigameSettings } from '../../minigames/types';
 import type { RuleLine } from '../../minigames/popups/types';
 import { GAME } from '../../minigames/screen';
@@ -51,7 +52,12 @@ const FINGER =
 /** One input in a phone Controls row: a stick, a button or a finger icon before its words. */
 export function TouchInputPic({ input }: { input: TouchInput }): ReactNode {
   if (input === 'or') return <span className={styles.or}>or</span>;
-  if ('button' in input) return <span className={styles.touchButton}>{input.button}</span>;
+  if ('button' in input)
+    return (
+      <span className={styles.touchButton}>
+        <TriText text={input.button} />
+      </span>
+    );
   const stick = 'stick' in input;
   const words = stick
     ? `${input.stick === 'LEFT' ? 'Left' : 'Right'} stick`
@@ -80,13 +86,23 @@ export function TouchInputPic({ input }: { input: TouchInput }): ReactNode {
           <path d={FINGER} />
         )}
       </svg>
-      {words}
+      <TriText text={words} />
     </span>
   );
 }
 
 const phrases = (ps: readonly Phrase[]) =>
-  ps.map((p, i) => (p.red ? <b key={i}>{p.text}</b> : <span key={i}>{p.text}</span>));
+  ps.map((p, i) =>
+    p.red ? (
+      <b key={i}>
+        <TriText text={p.text} />
+      </b>
+    ) : (
+      <span key={i}>
+        <TriText text={p.text} />
+      </span>
+    ),
+  );
 
 export function PhoneSheet({
   sheetRef,
@@ -355,7 +371,13 @@ export function PhoneSheet({
                     onClick={onStart}
                     data-sound={skip ? undefined : 'none'}
                   >
-                    {skip ? 'SKIP IT' : 'PLAY ▶'}
+                    {skip ? (
+                      'SKIP IT'
+                    ) : (
+                      <span>
+                        PLAY <Tri dir="right" />
+                      </span>
+                    )}
                   </button>
                 </>
               )}

@@ -135,8 +135,11 @@ describe('56 §23.1 and 59 §11: choosing a new hiker, or a repeat to cash in', 
   it('takes the chosen new hiker, or cashes in the chosen repeat; it waits for the click', () => {
     expect(words({}).title).toBe('Choose 1 New Hiker');
     expect(words({}).button).toBeNull();
-    expect(words({ chosen: 'Kai' }).button).toBe('TAKE KAI ▶');
-    expect(words({ cashable: 1, chosen: 'Duke', chosenRepeat: true }).button).toBe('CASH IN ▶');
+    expect(words({ chosen: 'Kai' }).button).toBe('TAKE KAI');
+    expect(words({ cashable: 1, chosen: 'Duke', chosenRepeat: true }).button).toBe('CASH IN');
+    // The buttons end with the game's own triangle (63-phone-patch.md, section 5.1).
+    expect(packRipSource).toContain('{words.button} <Tri dir="right" />');
+    expect(packRipSource).toContain('{CASH_IN} <Tri dir="right" />');
   });
 
   it('a pack of only repeats: All Repeats, pick 1 to cash in', () => {
@@ -146,19 +149,19 @@ describe('56 §23.1 and 59 §11: choosing a new hiker, or a repeat to cash in', 
       button: null,
     });
     expect(words({ fresh: 0, cashable: 2, chosen: 'Duke', chosenRepeat: true }).button).toBe(
-      'CASH IN ▶',
+      'CASH IN',
     );
   });
 
   it('with nothing to choose: All Repeats and COLLECT; the Mini Pack keeps both, or is DONE', () => {
-    expect(words({ fresh: 0 })).toEqual({ title: 'All Repeats', sub: '', button: 'COLLECT ▶' });
+    expect(words({ fresh: 0 })).toEqual({ title: 'All Repeats', sub: '', button: 'COLLECT' });
     expect(words({ mini: true, fresh: 1 })).toMatchObject({
       title: 'You Get Both',
-      button: 'TAKE BOTH ▶',
+      button: 'TAKE BOTH',
     });
     expect(words({ mini: true, fresh: 0 })).toMatchObject({
       title: 'All Repeats',
-      button: 'DONE ▶',
+      button: 'DONE',
     });
     // The Mini Pack says nothing while its cards turn, as before.
     expect(words({ phase: 'turn', mini: true })).toEqual({ title: '', sub: '', button: null });

@@ -25,6 +25,7 @@ import { HikeGraphWindow } from '../hikeGraph/HikeGraphWindow';
 import { GRAPH_WORDS } from '../hikeGraph/graphWords';
 import { Cap } from '../parchment/Cap';
 import { ParchWindow } from '../parchment/ParchWindow';
+import { Tri } from '../icons/Tri';
 import { pastEarned } from '../summit/capsWords';
 import { SafeBoard } from '../summit/SafeBoard';
 import { SummitBoundary } from '../summit/SummitBoundary';
@@ -330,7 +331,7 @@ function Board({
           )}
           {canWatch(hike) && (
             <button type="button" className={styles.watch} onClick={onWatch}>
-              {watchLabel(hike)}
+              <Tri dir="right" /> {watchLabel(hike)}
             </button>
           )}
         </span>

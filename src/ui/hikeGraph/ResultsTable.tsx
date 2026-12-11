@@ -17,6 +17,7 @@
 import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import { asset } from '../../config/assets';
 import { deviceLine, useIsPhone } from '../app/device';
+import { Tri } from '../icons/Tri';
 import type { PhaseSnap } from '../../engine/types';
 import { InjuryDiamonds } from '../hikers/InjuryDiamonds';
 import { HikerPortrait } from '../hikers/HikerPortrait';
@@ -107,7 +108,7 @@ export function ResultsTable({
               aria-label={GRAPH_WORDS.less}
               onClick={() => onMore(false)}
             >
-              ◀
+              <Tri dir="left" />
             </button>
           )}
         </div>
@@ -148,7 +149,7 @@ export function ResultsTable({
           aria-label={GRAPH_WORDS.more}
           onClick={() => onMore(true)}
         >
-          ▶
+          <Tri dir="right" />
         </button>
       )}
       <p className={styles.under}>{deviceLine(GRAPH_WORDS.crownNote, phone)}</p>
@@ -201,7 +202,7 @@ export function TurnByTurn({
     <div className={styles.turns} data-turns={stat}>
       <div className={styles.turnsHead}>
         <button type="button" className={styles.back} onClick={onBack}>
-          {GRAPH_WORDS.back}
+          <Tri dir="left" /> {GRAPH_WORDS.back}
         </button>
         <span className={styles.tile}>
           <StatIcon stat={stat} size={34} />

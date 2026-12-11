@@ -36,6 +36,7 @@ import { costsOf } from '../../../store/shop';
 import { deviceLine, useIsPhone } from '../../app/device';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { Cap } from '../../parchment/Cap';
+import { Tri } from '../../icons/Tri';
 import { useShop } from '../shopContext';
 import { MachineScreen } from './MachineScreen';
 import {
@@ -306,7 +307,7 @@ export function VendingMachine({ onOpen }: { onOpen?(index: number): void }) {
               aria-label="Clear the letter"
               onClick={() => setPad((p) => press(MACHINE, p, CLEAR_KEY))}
             >
-              {CLEAR_KEY}
+              <Tri dir="left" />
             </button>
             {Array.from({ length: COLS }, (_, i) => String(i + 1)).map((n, i) => (
               <button

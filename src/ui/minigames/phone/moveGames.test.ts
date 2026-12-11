@@ -47,18 +47,22 @@ import ropeSource from '../ropeSwing/RopeSwing.tsx?raw';
 import climbSource from '../signsTrails/RockClimb.tsx?raw';
 import trailsSource from '../signsTrails/Trails.tsx?raw';
 import bridgeSource from '../sketchyBridge/SketchyBridge.tsx?raw';
+import { unmarked } from '../../../test/tri';
 
 /** A strip's control in short: `stick WALK x`, `button HOLD`. */
 const short = (c: PhoneControl): string =>
   c.kind === 'stick'
     ? `stick ${c.label}${c.mode && c.mode !== 'eight' ? ` ${c.mode}` : ''}`
     : c.kind === 'button'
-      ? `button ${c.label}`
+      ? `button ${unmarked(c.label)}`
       : c.kind === 'toggle'
         ? `toggle ${c.halves.join('/')}`
         : `note ${c.text}`;
 
-/** A phone row as the pop-up reads it (PhoneSheet's TouchInputPic), in plain words. */
+/**
+ * A phone row as the pop-up reads it (PhoneSheet's TouchInputPic), in plain words: the
+ * game text's ◀ and ▶, without the plain-text mark the strings carry (63, section 5.1).
+ */
 const word = (i: TouchInput): string =>
   i === 'or'
     ? 'or'
@@ -67,10 +71,10 @@ const word = (i: TouchInput): string =>
       : 'swipe' in i
         ? `Swipe ${i.swipe}`
         : 'button' in i
-          ? i.button
+          ? unmarked(i.button)
           : 'gesture' in i
             ? i.gesture
-            : i.finger;
+            : unmarked(i.finger);
 const rowWords = (r: PhoneRow) => `${r.action}: ${r.inputs.map(word).join(' ')}`;
 /** The game text's row and ours, the same but for commas and capitals. */
 const plain = (t: string) => t.replace(/,/g, '').replace(/\s+/g, ' ').toLowerCase();

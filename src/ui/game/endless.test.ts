@@ -28,6 +28,7 @@ import { blackDiamondOn, summitViewOf } from '../summit/summitParty';
 import { mapGeometry } from '../map/illustrated/geometry';
 import { biomeOfPalette, landInput, namesFor } from '../map/illustrated/land/input';
 import { EndlessRows, TrailGoesOn } from './Endless';
+import { triMarks } from '../../test/tri';
 
 const NOW = '2026-12-08T21:30:00.000Z';
 const G = BALANCE.goldenCaps.blackDiamond;
@@ -56,7 +57,7 @@ describe('56 §15.4: Endless on screen', () => {
     expect(html).toContain(
       'The Nightmare Lands don’t end here. Keep going as far as you can? Everyone keeps everything they have.',
     );
-    expect(html).toContain('KEEP GOING ▶');
+    expect(triMarks(html)).toContain('KEEP GOING ▶');
     expect(html).toContain('END THE HIKE');
   });
 

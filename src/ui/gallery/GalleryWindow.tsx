@@ -14,6 +14,7 @@ import { useRef, useState } from 'react';
 import type { TrailPass } from '../../store/passes';
 import { ParchWindow } from '../parchment/ParchWindow';
 import parch from '../parchment/parchment.module.css';
+import { Tri } from '../icons/Tri';
 import type { ArtPoster } from './art';
 import { ArtTab } from './ArtTab';
 import { GALLERY_TABS, type GalleryWindowTab } from './gallery';
@@ -75,7 +76,7 @@ export function GalleryWindow({
           data-gallery-back
           onClick={onBack}
         >
-          ◀ BACK
+          <Tri dir="left" /> BACK
         </button>
       )}
       <div className={styles.bar} role="tablist" aria-label="Gallery">

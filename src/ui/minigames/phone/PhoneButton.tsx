@@ -7,6 +7,7 @@
  * its key while pressed.
  */
 import { useContext, useState, type CSSProperties, type PointerEvent } from 'react';
+import { TriText } from '../../icons/Tri';
 import { buttonSize, type ButtonControl } from './scheme';
 import { PhoneStoreContext } from './store';
 import { sendKey } from './useVirtualKeys';
@@ -52,7 +53,7 @@ export function PhoneButton({ control, scale = 1 }: { control: ButtonControl; sc
             onContextMenu: (e: { preventDefault(): void }) => e.preventDefault(),
           })}
     >
-      {look.label ?? control.label}
+      <TriText text={look.label ?? control.label} />
     </button>
   );
 }

@@ -24,6 +24,7 @@ import { FamilyMark } from '../hikers/HikerPortrait';
 import { cropWindow, portraitArt } from '../hikers/portraitArt';
 import { ParchWindow } from '../parchment/ParchWindow';
 import parch from '../parchment/parchment.module.css';
+import { Tri } from '../icons/Tri';
 import { MOST_HIKERS, pickedWords, togglePick } from './gallery';
 import styles from './GalleryHikerPick.module.css';
 
@@ -159,7 +160,7 @@ export function GalleryHikerPick({
       </div>
       <div className={styles.foot}>
         <button type="button" className={parch.btn} onClick={onBack}>
-          ◀ Back
+          <Tri dir="left" /> Back
         </button>
         <span className={styles.words} aria-live="polite">
           {pickedWords(names)}
@@ -173,7 +174,7 @@ export function GalleryHikerPick({
           data-sound="ui.confirm"
           onClick={() => onPlay(picks)}
         >
-          PLAY ▶
+          PLAY <Tri dir="right" />
         </button>
       </div>
     </ParchWindow>

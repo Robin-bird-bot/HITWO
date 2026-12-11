@@ -32,7 +32,7 @@ import {
   typeChoices,
   unlockWithKeys,
 } from '../../../store/packs';
-import { BUY } from './machineWords';
+import { BUY, CLEAR_KEY } from './machineWords';
 import { emptyPassList, makePass, type TrailPass } from '../../../store/passes';
 import { createPassStore } from '../../../store/passStore';
 import { costsOf } from '../../../store/shop';
@@ -44,6 +44,7 @@ import { MachineScreen } from './MachineScreen';
 import { arrow, buyBlock, itemAt, press, type Keypad } from './machineNav';
 import { drawLine, kindLine, thingName } from './machineWords';
 import { VendingMachine } from './VendingMachine';
+import { triMarks } from '../../../test/tri';
 
 const NOW = '2026-12-08T15:00:00.000Z';
 const INPUT = { name: 'Claude', color: 'blue', favorite: 'finn' } as const;
@@ -120,6 +121,8 @@ describe('56 §22.1: what’s in the machine', () => {
     // The keypad: A B C ◀ over 1 2 3 4.
     const keys = [...html.matchAll(/data-pad="([^"]+)"/g)].map((m) => m[1]);
     expect(keys).toEqual(['A', 'B', 'C', 'clear', '1', '2', '3', '4']);
+    // The clear key shows the game's left triangle (63, section 5.1).
+    expect(triMarks(html)).toMatch(/data-pad="clear"[^>]*>◀</);
     expect(html).toContain('--cols:4');
     expect(html).not.toContain('PICK A');
     expect(html).toContain('TRADING POST');
@@ -184,7 +187,7 @@ describe('55 §11.3: picking', () => {
     const c = press(MACHINE, at(0, 0), 'C');
     expect(c).toEqual({ pick: { row: 0, col: 0 }, letter: 2 });
     expect(press(MACHINE, c, '1')).toEqual(at(2, 0));
-    expect(press(MACHINE, c, '◀')).toEqual(at(0, 0));
+    expect(press(MACHINE, c, CLEAR_KEY)).toEqual(at(0, 0));
     // Lower case from the keyboard, and Backspace.
     expect(press(MACHINE, press(MACHINE, at(0, 0), 'b'), '4')).toEqual(at(1, 3));
     expect(press(MACHINE, c, 'Backspace').letter).toBeNull();

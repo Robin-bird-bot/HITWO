@@ -7,10 +7,10 @@ import type { PhoneScheme } from '../phone/scheme';
 
 export const COASTAL_CLIFF_PHONE: PhoneScheme = {
   game: 'coastalCliff',
-  left: [{ kind: 'button', id: 'left', label: '◀ RUN', key: 'a' }],
+  left: [{ kind: 'button', id: 'left', label: '◀\uFE0E RUN', key: 'a' }],
   right: [
     { kind: 'button', id: 'jump', label: 'JUMP', size: 'jump', key: ' ' },
-    { kind: 'button', id: 'right', label: 'RUN ▶', key: 'd' },
+    { kind: 'button', id: 'right', label: 'RUN ▶\uFE0E', key: 'd' },
   ],
-  hint: 'TAP ◀ AND ▶ IN TURN TO RUN · JUMP BEFORE THE EDGE',
+  hint: 'TAP ◀\uFE0E AND ▶\uFE0E IN TURN TO RUN · JUMP BEFORE THE EDGE',
 };

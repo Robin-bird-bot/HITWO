@@ -39,6 +39,7 @@ import { CARD_W, HikerCard } from '../../hikers/HikerCard';
 import { useTooltip } from '../../layout/Tooltip';
 import { Cap } from '../../parchment/Cap';
 import { Key } from '../../parchment/Key';
+import { Tri } from '../../icons/Tri';
 import { PackFront } from '../packs/PackArt';
 import { useShop } from '../shopContext';
 import { CardBack } from './CardBack';
@@ -530,7 +531,7 @@ export function PackRip({
           {choosing && words?.button && cashing && <CashInBtn onClick={takeIt} />}
           {choosing && words?.button && !cashing && (
             <Btn onClick={takeIt} data={fresh.length ? 'take' : 'collect'}>
-              {words.button}
+              {words.button} <Tri dir="right" />
             </Btn>
           )}
           {done && (
@@ -630,7 +631,7 @@ function CashInBtn({ onClick }: { onClick(): void }) {
           if (!wasLong) onClick();
         }}
       >
-        {CASH_IN}
+        {CASH_IN} <Tri dir="right" />
       </button>
       {t.tip}
     </>

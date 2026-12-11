@@ -38,6 +38,7 @@ import ui from '../gpsUi.module.css';
 import hud from '../hud.module.css';
 import q from './Quick.module.css';
 import { WRONG_TURN_PHONE } from './phoneQuick';
+import { Tri } from '../../icons/Tri';
 import { Squares, TurnBar } from './TurnBar';
 import styles from './WrongTurn.module.css';
 import { useFixedLoop, useKeys, useReportOnce } from './useQuick';
@@ -218,13 +219,13 @@ export function WrongTurn({ settings, hikers, seed, onDone, still = false }: Puz
         {/* The keys, which are also the halves to tap. */}
         <span className={styles.keyA}>
           <span className={styles.cap} data-on={game.turn === -1 || undefined}>
-            {phone.on ? '◀' : 'A'}
+            {phone.on ? <Tri dir="left" /> : 'A'}
           </span>
           <span className={`${ui.muted} ${styles.or}`}>OR TAP LEFT</span>
         </span>
         <span className={styles.keyD}>
           <span className={styles.cap} data-on={game.turn === 1 || undefined}>
-            {phone.on ? '▶' : 'D'}
+            {phone.on ? <Tri dir="right" /> : 'D'}
           </span>
           <span className={`${ui.muted} ${styles.or}`}>OR TAP RIGHT</span>
         </span>

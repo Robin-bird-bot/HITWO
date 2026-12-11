@@ -19,6 +19,7 @@ import { deviceLine, useIsPhone } from '../app/device';
 import { passStore, usePasses } from '../app/gameStore';
 import { useReducedMotion } from '../app/useReducedMotion';
 import parch from '../parchment/parchment.module.css';
+import { Tri } from '../icons/Tri';
 import { ManagePasses } from './ManagePasses';
 import { inkDate, passHex } from './passWords';
 import { SaveCodeWindow } from './SaveCodeWindow';
@@ -287,7 +288,7 @@ export function WhosHiking({ fadeIn, onPicked }: WhosHikingProps) {
             disabled={first === 0}
             onClick={() => setPage(first - 1)}
           >
-            ◀
+            <Tri dir="left" />
           </button>
           <button
             type="button"
@@ -297,18 +298,18 @@ export function WhosHiking({ fadeIn, onPicked }: WhosHikingProps) {
             disabled={first + shown >= items.length}
             onClick={() => setPage(first + 1)}
           >
-            ▶
+            <Tri dir="right" />
           </button>
         </>
       )}
 
       <div ref={bottomRef} className={styles.bottom}>
         <button type="button" className={parch.btn} onClick={() => setWin('code')}>
-          ⌨ Enter a save code
+          Enter a save code
         </button>
         {passes.length > 0 && (
           <button type="button" className={parch.btn} onClick={() => setWin('manage')}>
-            ✎ Manage passes
+            Manage passes
           </button>
         )}
       </div>

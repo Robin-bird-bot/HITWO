@@ -35,8 +35,10 @@ export const TRAIN_PHONE: PhoneScheme = {
 
 export const RAFTING_PHONE: PhoneScheme = {
   game: 'rafting',
-  left: [{ kind: 'button', id: 'left', label: '◀ PADDLE', size: 'tall', key: 'ArrowLeft' }],
-  right: [{ kind: 'button', id: 'right', label: 'PADDLE ▶', size: 'tall', key: 'ArrowRight' }],
+  left: [{ kind: 'button', id: 'left', label: '◀\uFE0E PADDLE', size: 'tall', key: 'ArrowLeft' }],
+  right: [
+    { kind: 'button', id: 'right', label: 'PADDLE ▶\uFE0E', size: 'tall', key: 'ArrowRight' },
+  ],
   onGame: [{ gesture: 'tap', does: 'a stroke on that side' }],
   hint: 'TAP A PADDLE · THE RAFT KEEPS DRIFTING',
 };
