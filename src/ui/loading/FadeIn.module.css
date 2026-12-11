@@ -23,6 +23,19 @@
   }
 }
 
+/*
+ * Art that would pop in (fade.ts, ART_FADE): hidden while its picture loads,
+ * then one opacity transition to its own opacity. A transition, not an
+ * animation, so a card's out-of-view pause (awayCards.ts) never holds it.
+ */
+.art {
+  transition: opacity var(--fade-sec, 0.2s) ease-out;
+}
+
+.art[data-art-wait] {
+  opacity: 0 !important;
+}
+
 /* Three pixel dots in the middle, lit in turn; each has a dark edge so it reads on the map too. */
 .mark {
   position: absolute;

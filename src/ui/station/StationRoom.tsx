@@ -8,37 +8,24 @@
  * The forest drifts slowly left (Nov 14 update), far layers slower than near
  * ones. Each layer repeats as the image and its mirror, which always meet
  * without a seam. It holds still under reduced motion.
+ *
+ * Its pictures load ahead (stationArt.ts); one still not in when the room
+ * shows fades in rather than popping (63-phone-patch.md, section 8).
  */
-import { ASSETS, asset } from '../../config/assets';
+import { ASSETS } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
 import type { StationTheme } from '../../engine';
+import { ART_FADE, imgFadeRef } from '../loading/fade';
 import stones from './fireplace-stones.svg';
 import { keeperBox } from './rangerLayout';
+import { FOREST, MANTEL } from './stationArt';
 import styles from './StationScreen.module.css';
-
-/** Back to front, each a little brighter (BUILD_PLAN: "roughly brightness 0.42–0.6"). */
-const FOREST = [
-  { src: asset('backgrounds/241-mountains-blue.webp'), filter: 'brightness(0.42) saturate(0.75)' },
-  { src: asset('backgrounds/271-pine-row-navy.webp'), filter: 'brightness(0.5) saturate(0.8)' },
-  {
-    src: asset('backgrounds/266-pine-forest-dense.webp'),
-    filter: 'brightness(0.55) saturate(0.8)',
-  },
-  { src: asset('backgrounds/265-pine-row-bright.webp'), filter: 'brightness(0.6) saturate(0.85)' },
-];
 
 /** How long each layer takes to loop, back to front. */
 const { farSeconds, nearSeconds } = BALANCE.ui.stationDrift;
 const LOOP_SECONDS = FOREST.map(
   (_, i) => farSeconds + ((nearSeconds - farSeconds) * i) / Math.max(1, FOREST.length - 1),
 );
-
-/** What sits on the mantel. */
-const MANTEL = [
-  { id: 'fish', left: 52, top: 152, size: 48 },
-  { id: 'mushroom', left: 246, top: 154, size: 44 },
-  { id: 'meat', left: 296, top: 160, size: 40 },
-];
 
 export function StationRoom({ theme, checkpoint }: { theme: StationTheme; checkpoint: number }) {
   const long = theme.name.length > 26;
@@ -55,6 +42,8 @@ export function StationRoom({ theme, checkpoint }: { theme: StationTheme; checkp
               {[0, 1, 2, 3].map((k) => (
                 <img
                   key={k}
+                  ref={imgFadeRef}
+                  className={ART_FADE}
                   src={l.src}
                   alt=""
                   draggable={false}
@@ -84,6 +73,8 @@ export function StationRoom({ theme, checkpoint }: { theme: StationTheme; checkp
 
       <div className={styles.keeper} style={keeperBox(theme.shopkeeper.scale)}>
         <img
+          ref={imgFadeRef}
+          className={ART_FADE}
           src={ASSETS.shopkeeper(theme.shopkeeper.portrait)}
           alt={`${theme.shopkeeper.name}, the shopkeeper`}
           draggable={false}
@@ -102,7 +93,13 @@ export function KeeperArm({ theme }: { theme: StationTheme }) {
       style={keeperBox(theme.shopkeeper.scale)}
       aria-hidden="true"
     >
-      <img src={ASSETS.shopkeeper(theme.shopkeeper.arm)} alt="" draggable={false} />
+      <img
+        ref={imgFadeRef}
+        className={ART_FADE}
+        src={ASSETS.shopkeeper(theme.shopkeeper.arm)}
+        alt=""
+        draggable={false}
+      />
     </div>
   );
 }
@@ -111,7 +108,13 @@ function Fireplace() {
   return (
     <>
       <div className={styles.chimney} aria-hidden="true">
-        <img className={styles.stones} src={stones} alt="" draggable={false} />
+        <img
+          ref={imgFadeRef}
+          className={`${styles.stones} ${ART_FADE}`}
+          src={stones}
+          alt=""
+          draggable={false}
+        />
         <div className={styles.hearth}>
           <div className={styles.embers} />
           <svg className={styles.flames} width="170" height="130" viewBox="0 0 170 130">
@@ -161,7 +164,8 @@ function Fireplace() {
       {MANTEL.map((m) => (
         <img
           key={m.id}
-          className={styles.mantelThing}
+          ref={imgFadeRef}
+          className={`${styles.mantelThing} ${ART_FADE}`}
           src={ASSETS.resources[m.id]}
           alt=""
           style={{ left: m.left, top: m.top, width: m.size, height: m.size }}

@@ -36,6 +36,7 @@ import {
   type Good,
   type ShelfTab,
 } from './shelf';
+import { ART_FADE, imgFadeRef } from '../loading/fade';
 import shelf from './Shelf.module.css';
 import { SPECIAL_LOOK } from './stationLook';
 
@@ -245,13 +246,17 @@ function GoodIcon({ good }: { good: Good }) {
   if (good.kind === 'blueprint') {
     return (
       <span className={shelf.blueprintIcon} aria-hidden="true">
-        {good.art && <img src={good.art} alt="" draggable={false} />}
+        {good.art && (
+          <img ref={imgFadeRef} className={ART_FADE} src={good.art} alt="" draggable={false} />
+        )}
       </span>
     );
   }
   return (
     <span className={shelf.art} aria-hidden="true">
-      {good.art && <img src={good.art} alt="" draggable={false} />}
+      {good.art && (
+        <img ref={imgFadeRef} className={ART_FADE} src={good.art} alt="" draggable={false} />
+      )}
       {good.count !== undefined && <span className={shelf.count}>×{good.count}</span>}
     </span>
   );
@@ -324,7 +329,13 @@ export function SpecialCard({
   const face = (
     <div className={styles.special}>
       <div className={styles.goldShift} />
-      <img className={styles.specialFront} src={ASSETS.itemCards.front} alt="" draggable={false} />
+      <img
+        ref={imgFadeRef}
+        className={`${styles.specialFront} ${ART_FADE}`}
+        src={ASSETS.itemCards.front}
+        alt=""
+        draggable={false}
+      />
       <div className={styles.specialIcon}>
         <Icon name={look.icon} size={54} color="#FFF3DA" strokeWidth={1.75} />
       </div>

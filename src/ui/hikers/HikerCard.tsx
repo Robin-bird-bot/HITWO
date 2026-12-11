@@ -47,6 +47,10 @@
  * (the selection screen lifts the card instead, and the lifted card turns with
  * `turn`). Only the face toward the player takes clicks. Locked hikers are a
  * flat grey stamp with their silhouette, and no tabs, pill or postmark.
+ *
+ * Its watercolor and portrait, if not in yet when it shows, fade in once they
+ * are (fade.ts, ART_FADE: one opacity transition each, no timers, never held
+ * by the out-of-view pause; 63-phone-patch.md, section 8).
  */
 import { sfx } from '../../audio/engine';
 import {
@@ -98,6 +102,7 @@ import { foilFooter, FOIL_HEADER, FOIL_RIBBON, postmarkLines, tierNumeral } from
 import { useHikerLooks, type CardLook } from './hikerLooks';
 import { FamilyMark } from './HikerPortrait';
 import { usePaths } from './pathsContext';
+import { ART_FADE, bgFadeRef, imgFadeRef } from '../loading/fade';
 import { portraitArt } from './portraitArt';
 import { stampOf } from './stampLook';
 
@@ -595,7 +600,15 @@ export function StepShapeBadge({
 function Portrait({ data, foil }: { data: HikerCardData; foil: Foil | undefined }) {
   const art = portraitArt(data.id);
   if (art.kind === 'portrait') {
-    const img = <img className={styles.cutout} src={art.src} alt="" draggable={false} />;
+    const img = (
+      <img
+        ref={imgFadeRef}
+        className={`${styles.cutout} ${ART_FADE}`}
+        src={art.src}
+        alt=""
+        draggable={false}
+      />
+    );
     if (foil === 'nightmare')
       return (
         <>
@@ -613,7 +626,15 @@ function Portrait({ data, foil }: { data: HikerCardData; foil: Foil | undefined 
     );
   }
   if (art.kind === 'image') {
-    return <img className={styles.fill} src={art.src} alt="" draggable={false} />;
+    return (
+      <img
+        ref={imgFadeRef}
+        className={`${styles.fill} ${ART_FADE}`}
+        src={art.src}
+        alt=""
+        draggable={false}
+      />
+    );
   }
   return <FamilyMark icon={art.icon} className={styles.standIn} />;
 }
@@ -715,7 +736,11 @@ function Front({
         </>
       )}
       <div className={styles.eng} data-drift={drift || undefined}>
-        <span className={styles.scene} aria-hidden="true" />
+        <span
+          ref={bgFadeRef(data.cardArt.src)}
+          className={`${styles.scene} ${ART_FADE}`}
+          aria-hidden="true"
+        />
         <span className={styles.lines} aria-hidden="true" />
         <span className={styles.hdr}>{look ? FOIL_HEADER[look.foil] : 'HIKE IN THE WOODS'}</span>
         <div
@@ -733,7 +758,11 @@ function Front({
             />
           ) : (
             <>
-              <span className={styles.wart} aria-hidden="true" />
+              <span
+                ref={bgFadeRef(data.cardArt.src)}
+                className={`${styles.wart} ${ART_FADE}`}
+                aria-hidden="true"
+              />
               {!drift && <span className={styles.wfade} aria-hidden="true" />}
             </>
           )}

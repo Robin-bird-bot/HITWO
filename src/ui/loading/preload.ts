@@ -10,7 +10,8 @@ import { ASSETS } from '../../config/assets';
 import type { BiomeId } from '../../engine';
 import { BIOME_LAND } from '../backdrop/land';
 import { loadStamps } from '../map/illustrated/generate';
-import { loadImage } from './decode';
+import { stationRoomArt } from '../station/stationArt';
+import { loadImage, loadImages } from './decode';
 
 export interface PreloadPlan {
   images: string[];
@@ -82,6 +83,9 @@ export async function preloadBiome(
       .catch(() => undefined),
   ]);
   onProgress(1);
+  // The station at this biome's end: its room loads now, in the background, a
+  // whole biome ahead (63-phone-patch.md, section 8). Nothing waits for it.
+  void loadImages(stationRoomArt());
 }
 
 /**

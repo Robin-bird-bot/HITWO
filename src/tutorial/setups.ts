@@ -35,6 +35,17 @@ export type TutSetup =
   | { screen: 'pack'; seed: number; hikers: readonly HikerSetup[] }
   | { screen: 'game'; state: GameState };
 
+/**
+ * The trail opens on the loading screen when the tutorial comes to it from
+ * another screen (or starts there), as a hike does from packing; a new
+ * subsection on the trail opens at once, its land already made
+ * (63-phone-patch.md, section 8).
+ */
+export const opensOnLoading = (
+  before: TutSetup['screen'] | null,
+  now: TutSetup['screen'],
+): boolean => now === 'game' && before !== 'game';
+
 /** Each hiker on their first path. */
 export function tutorialStarts(): Starts {
   const starts: Record<string, string> = {};

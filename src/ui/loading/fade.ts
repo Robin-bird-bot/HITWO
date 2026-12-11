@@ -4,6 +4,7 @@
  */
 import { useEffect, useState, type CSSProperties } from 'react';
 import { BALANCE } from '../../config/balance';
+import { isLoaded, whenLoaded } from './decode';
 import styles from './FadeIn.module.css';
 
 const S = BALANCE.phone.screens;
@@ -37,4 +38,39 @@ export function useLate(ready: boolean, ms: number = S.markAfterSec * 1000): boo
     };
   }, [ready, ms]);
   return late && !ready;
+}
+
+/**
+ * Art that would pop in fades in instead (63-phone-patch.md, section 8): an
+ * element with `ART_FADE` whose picture isn't in when it mounts is hidden
+ * (`data-art-wait`) and shows with one opacity transition once it is. Art
+ * that's in already shows at once, with no fade. No timers and no
+ * re-render: the refs set the attribute themselves. Reduced motion: no fade.
+ */
+export const ART_FADE: string = styles.art ?? 'art';
+export const ART_WAIT = 'data-art-wait';
+
+/** For an `<img>` with `ART_FADE`: one function for them all. */
+export function imgFadeRef(el: HTMLImageElement | null): void {
+  if (!el || el.complete) return;
+  el.setAttribute(ART_WAIT, '');
+  const show = () => el.removeAttribute(ART_WAIT);
+  el.addEventListener('load', show, { once: true });
+  el.addEventListener('error', show, { once: true });
+}
+
+const bgRefs = new Map<string, (el: HTMLElement | null) => void>();
+
+/** For an element with `ART_FADE` whose background is `src`: one function per picture. */
+export function bgFadeRef(src: string): (el: HTMLElement | null) => void {
+  let ref = bgRefs.get(src);
+  if (!ref) {
+    ref = (el) => {
+      if (!el || isLoaded(src)) return;
+      el.setAttribute(ART_WAIT, '');
+      void whenLoaded(src).then(() => el.removeAttribute(ART_WAIT));
+    };
+    bgRefs.set(src, ref);
+  }
+  return ref;
 }

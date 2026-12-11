@@ -2,12 +2,14 @@
  * The Gallery's Art tab (49-tutorial-gallery-and-rewards.md, section 1.2):
  * the poster wall. Chips along the top with SEEN n / total, then the
  * posters, 6 to a row. A seen poster shows in full and opens big; an unseen
- * one is a dark silhouette with ??? that only shakes.
+ * one is a dark silhouette with ??? that only shakes. Each fades in as its
+ * picture arrives (63-phone-patch.md, section 8).
  */
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { TrailPass } from '../../store/passes';
 import { ART_CHIPS, artChipCount, artWall, tierWords, type ArtChip, type ArtPoster } from './art';
 import styles from './Gallery.module.css';
+import { ART_FADE, imgFadeRef } from '../loading/fade';
 import art from './Art.module.css';
 
 /** The grid's width inside the window, less its scrollbar. */
@@ -98,7 +100,14 @@ export function ArtTab({
               }
             >
               <span className={art.poster}>
-                <img src={p.file} alt="" loading="lazy" draggable={false} />
+                <img
+                  ref={imgFadeRef}
+                  className={ART_FADE}
+                  src={p.file}
+                  alt=""
+                  loading="lazy"
+                  draggable={false}
+                />
                 {!p.seen && <span className={styles.lock}>???</span>}
               </span>
               <span className={styles.name}>{p.seen ? p.name : '???'}</span>
