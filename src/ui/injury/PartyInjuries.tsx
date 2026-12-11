@@ -149,13 +149,14 @@ export function PartyInjuries({
           lastChip.party.slots - lastChip.party.filled,
         )
       : null;
-  const vars = {
-    ...style,
+  // The timings, on the plate and on each flight (the flights sit beside the plate, not in it).
+  const timings = {
     '--fly': `${P.flySec}s`,
     '--stagger': `${F.staggerSec}s`,
     '--pulse': `${P.pulseSec}s`,
     '--heal': `${P.healSec}s`,
   } as CSSProperties;
+  const vars = { ...style, ...timings } as CSSProperties;
 
   return (
     <>
@@ -200,7 +201,7 @@ export function PartyInjuries({
       {!reduced &&
         flying > 0 &&
         chips.map((s, i) => (
-          <span key={s.key} className={styles.flight} aria-hidden="true">
+          <span key={s.key} className={styles.flight} style={timings} aria-hidden="true">
             <span
               ref={(el) => {
                 lineEls.current[i] = el;
