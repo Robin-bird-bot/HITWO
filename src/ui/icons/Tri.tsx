@@ -1,18 +1,22 @@
 /**
  * The game's own triangle (63-phone-patch.md, section 5.1), in place of the
  * ▶ and ◀ characters, which an iPhone can draw as color emoji. A pixel
- * triangle (4 × 7 pixels) as tall as the text (1em), in the text's color
+ * triangle (8 × 7 pixels) as tall as the text (1em), in the text's color
  * (`currentColor`), with crisp edges, lined up with the capitals. Decorative:
  * its button or parent carries the words.
  */
 import type { CSSProperties, ReactNode } from 'react';
 
-/** The grid: 4 wide, 11 tall, the triangle in rows 2 to 8 so it sits in the middle. */
-const W = 4;
+/**
+ * The grid: 8 wide, 11 tall, the triangle in rows 2 to 8 so it sits in the
+ * middle. Its rows grow 2 pixels at a time, so it's as wide as the fonts' own
+ * ▶ (a little wider than tall), not a thin ▸.
+ */
+const W = 8;
 const H = 11;
 const PATHS = {
-  right: 'M0 2h1v1h1v1h1v1h1v1H3v1H2v1H1v1H0z',
-  left: 'M4 2H3v1H2v1H1v1H0v1h1v1h1v1h1v1h1z',
+  right: 'M0 2h2v1h2v1h2v1h2v1H6v1H4v1H2v1H0z',
+  left: 'M8 2H6v1H4v1H2v1H0v1h2v1h2v1h2v1h2z',
 } as const;
 
 /**

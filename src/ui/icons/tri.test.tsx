@@ -62,25 +62,25 @@ describe('Tri, the game’s triangle (section 5.1)', () => {
     expect(html).toContain('shape-rendering="crispEdges"');
     expect(html).toContain('aria-hidden="true"');
     expect(html).toContain('vertical-align:-0.18em');
-    expect(html).toContain('viewBox="0 0 4 11"');
+    expect(html).toContain('viewBox="0 0 8 11"');
   });
 
-  it('draws a 4 × 7 pixel triangle in the middle rows, the left one the right one turned round', () => {
-    const right = pixels(pathOf(renderToStaticMarkup(<Tri dir="right" />)), 4, 11);
+  it('draws an 8 × 7 pixel triangle in the middle rows, the left one the right one turned round', () => {
+    const right = pixels(pathOf(renderToStaticMarkup(<Tri dir="right" />)), 8, 11);
     expect(right).toEqual([
-      '....',
-      '....',
-      '#...',
-      '##..',
-      '###.',
-      '####',
-      '###.',
-      '##..',
-      '#...',
-      '....',
-      '....',
+      '........',
+      '........',
+      '##......',
+      '####....',
+      '######..',
+      '########',
+      '######..',
+      '####....',
+      '##......',
+      '........',
+      '........',
     ]);
-    const left = pixels(pathOf(renderToStaticMarkup(<Tri dir="left" />)), 4, 11);
+    const left = pixels(pathOf(renderToStaticMarkup(<Tri dir="left" />)), 8, 11);
     expect(left).toEqual(right.map((row) => [...row].reverse().join('')));
   });
 });
