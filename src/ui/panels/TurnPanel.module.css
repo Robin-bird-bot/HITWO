@@ -399,12 +399,53 @@ button.itemCard:focus-visible > * {
   color: var(--text-faint);
 }
 
-/* An empty bag slot: a dark recess for a TrailMate card (31-trailmate-item-cards.md, section 6). */
+/*
+ * An empty bag slot (59-injuries-slots-and-black-diamond.md, section 17;
+ * mock: docs/mockups/dec10/empty-bag-slots.png): a tan recess in the panel's
+ * colors where a card could fit, shaded at the top with a light lip at the
+ * bottom and a darker inner edge, and a faint ✕ in the middle.
+ */
 .bagRow .empty {
+  --slot-shade:
+    inset 0 5px 9px rgba(70, 45, 20, 0.42), inset 0 -2px 0 rgba(255, 248, 232, 0.55),
+    inset 0 0 0 1.5px #a8895a;
   border: none;
-  background: #0d130c;
-  box-shadow: inset 0 0 0 2px #2a302c;
+  background: linear-gradient(180deg, #c9ae84 0%, #d8c29d 55%, #dcc8a5 100%);
+  box-shadow: var(--slot-shade);
   border-radius: 10px;
+}
+
+/* The ✕: two crossed lines, 26 px (20 in the small slots). */
+.bagRow .empty::before {
+  --x: rgba(110, 78, 40, 0.38);
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  transform: translate(-50%, -50%);
+  background:
+    linear-gradient(
+      45deg,
+      transparent calc(50% - 1.75px),
+      var(--x) calc(50% - 1.75px),
+      var(--x) calc(50% + 1.75px),
+      transparent calc(50% + 1.75px)
+    ),
+    linear-gradient(
+      -45deg,
+      transparent calc(50% - 1.75px),
+      var(--x) calc(50% - 1.75px),
+      var(--x) calc(50% + 1.75px),
+      transparent calc(50% + 1.75px)
+    );
+  pointer-events: none;
+}
+
+.bagRow .empty[data-size='small']::before {
+  width: 20px;
+  height: 20px;
 }
 
 /* Slots an item adds: a gold dashed outline and the item's badge. */
@@ -412,8 +453,10 @@ button.itemCard:focus-visible > * {
   border-color: rgba(233, 180, 76, 0.7);
 }
 
+/* In the bag: the same tan slot, its gold dashed edge a deeper gold so it reads on the tan. */
 .bagRow .empty[data-from-item='true'] {
-  box-shadow: inset 0 0 0 2px rgba(233, 180, 76, 0.7);
+  border: 2px dashed #b9821f;
+  box-shadow: var(--slot-shade);
 }
 
 .slotBadge {
