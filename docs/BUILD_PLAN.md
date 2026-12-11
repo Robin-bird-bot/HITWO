@@ -2166,6 +2166,22 @@ Wyatt picked 15 songs from the UNDERTALE soundtrack as placeholders until the Su
 **Not in this update:** the phone layouts for the trail screen and the menus (60, Part D).
 
 **Tests:** `59`, section 23, and `60`, section 14 (Vitest on plain functions; no Playwright).
+
+### Play Together (the test), posters, the split pick, covers and colors (Dec 11)
+
+(New in the Dec 11 update: `docs/UPDATE-2026-12-11-play-together-test.md`. The specs are `docs/design/61-play-together-test.md` and `docs/design/62-posters-covers-and-colors.md`, and every new word is in `docs/design/61-62-game-text.md`. Mock-ups and their tools in `docs/mockups/dec11/`.)
+
+**Build,** in 4 branches, in order:
+1. **`together-link`:** `src/net/`: room codes, the messages, the two links (`BroadcastChannel` and PeerJS), the session, the pretend player and their tests (61, sections 1 to 5 and 9 to 11).
+2. **`together-screens`:** Play Together's screens in Settings → TESTING and `#debug-together`, and the test in Dodge's empty box (61, sections 6 to 8 and 12).
+3. **`posters-and-pick`:** ten posters, Pile Jump renamed Pile Dive, and How are you playing? in the split look (62, sections 1 to 3).
+4. **`covers-and-colors`:** nine animated pass covers (three earned), Rain as Downpour, Thunderstorm, and Heat Wave as Mirage (62, sections 4 to 6).
+
+**Not in this update:** multiplayer hikes. Nothing in a hike, a save or a pass changes for Play Together.
+
+**New package:** `peerjs` (MIT), the only new dependency.
+
+**Tests:** `61`, section 10, and `62`, section 7 (Vitest, and `memoryPair()` for the Play Together flow; no browser tool).
 ---
 
 ## Phase 13: Objectives and scoring
