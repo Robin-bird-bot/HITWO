@@ -11,13 +11,16 @@
  */
 import { BALANCE } from '../../../config/balance';
 import type { Point } from '../../../minigames/dodge/logic';
-import type { PhoneScheme } from '../phone/scheme';
+import type { PhoneScheme, StickControl } from '../phone/scheme';
 
 const PD = BALANCE.phone.dodge;
 
+/** Dodge's MOVE stick (Play Together's test moves with it too, always shown there). */
+export const MOVE_STICK: StickControl = { kind: 'stick', id: 'move', label: 'MOVE' };
+
 export const PHONE: PhoneScheme = {
   game: 'dodge',
-  left: [{ kind: 'stick', id: 'move', label: 'MOVE', when: 'stick' }],
+  left: [{ ...MOVE_STICK, when: 'stick' }],
   onGame: [{ gesture: 'drag', does: 'moves your heart, like a trackpad', when: 'drag' }],
 };
 

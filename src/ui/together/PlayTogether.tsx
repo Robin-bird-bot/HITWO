@@ -1,0 +1,157 @@
+/**
+ * Play Together, the multiplayer test (61-play-together-test.md): HOST or
+ * JOIN, the lobby and the test, at `#debug-together` (where the debug tools
+ * are on), opened from the main menu's Settings → TESTING. It fills the
+ * window, not the stage. BACK or Esc on the first screen closes it (the
+ * route comes off the address, and the menu is back); elsewhere Esc is a
+ * step back (LEAVE, CANCEL, ‹ BACK, OK).
+ *
+ * Each computer brings its pass: the name, the favorite hiker and the
+ * first spot's color, read when it opens. No pass: `Player 1` or
+ * `Player 2`, and Finn. Nothing is saved.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { PlayerCard } from '../../net/protocol';
+import { usePlayTogether } from '../../net/session';
+import { usePasses } from '../app/gameStore';
+import { debugEnabled } from '../debug/debugEnabled';
+import { cannedState, isCanned, type Canned } from './canned';
+import { openAddress, togetherParams, type TogetherParams } from './togetherRoute';
+import { cardOf, PRETEND_COLORS, showsTest } from './togetherState';
+import { TogetherScreens } from './TogetherScreens';
+import { TogetherTest } from './TogetherTest';
+
+const here = () => (typeof window === 'undefined' ? null : openAddress(window.location));
+
+export function PlayTogether({ hash, onClose }: { hash: string; onClose(): void }) {
+  const params = useMemo(() => togetherParams(hash), [hash]);
+  const { active } = usePasses();
+  // Read when it opens: switching passes isn't possible from here anyway.
+  const [me] = useState(() => cardOf(active));
+  const debug = debugEnabled();
+  const address = here();
+  if (isCanned(params.show)) {
+    return (
+      <CannedTogether
+        show={params.show}
+        me={me}
+        debug={debug}
+        address={address}
+        lit={params.hover}
+        onClose={onClose}
+      />
+    );
+  }
+  return <LiveTogether me={me} debug={debug} address={address} params={params} onClose={onClose} />;
+}
+
+function LiveTogether({
+  me,
+  debug,
+  address,
+  params,
+  onClose,
+}: {
+  me: { card: PlayerCard; colors: readonly string[] };
+  debug: boolean;
+  address: string | null;
+  params: TogetherParams;
+  onClose(): void;
+}) {
+  const [pretend] = useState(() =>
+    debug
+      ? {
+          colors: PRETEND_COLORS,
+          ...(params.quiet !== null ? { quietAfterSec: params.quiet } : {}),
+        }
+      : null,
+  );
+  const { state, session } = usePlayTogether({ card: me.card, colors: me.colors, pretend });
+
+  // Esc: a step back; on the first screen, back to the menu.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      if (session.get().screen === 'pick') onClose();
+      else session.act('leave');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [session, onClose]);
+
+  // Testing (§11): straight to the pretend player as it opens…
+  const withPretend = debug && params.pretend;
+  useEffect(() => {
+    if (withPretend) session.act('pretend');
+  }, [session, withPretend]);
+  // …and into the test the first time the lobby is full.
+  const tested = useRef(false);
+  const full = state.screen === 'lobby' && state.role === 'host' && state.conn !== null;
+  useEffect(() => {
+    if (!params.test || !full || tested.current) return;
+    tested.current = true;
+    session.act('start');
+  }, [params.test, full, session]);
+
+  return (
+    <TogetherScreens
+      state={state}
+      debug={debug}
+      address={address}
+      act={session.act}
+      type={session.type}
+      onClose={onClose}
+      test={
+        showsTest(state) ? (
+          <TogetherTest
+            state={state}
+            link={session}
+            live={state.screen === 'test'}
+            numbersOpen={params.numbers}
+            onLeave={() => session.act('leave')}
+          />
+        ) : undefined
+      }
+    />
+  );
+}
+
+/** `show=…`: one screen as it looks, with made-up players and no link (canned.ts). */
+function CannedTogether({
+  show,
+  me,
+  debug,
+  address,
+  lit,
+  onClose,
+}: {
+  show: Canned;
+  me: { card: PlayerCard; colors: readonly string[] };
+  debug: boolean;
+  address: string | null;
+  /** HOST or JOIN's lit half (`hover=`). */
+  lit: 'host' | 'join' | null;
+  onClose(): void;
+}) {
+  const state = cannedState(show, me.card, me.colors);
+  const [typed, setTyped] = useState(state.typed);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <TogetherScreens
+      state={{ ...state, typed }}
+      debug={debug}
+      address={address}
+      hover={lit}
+      act={() => undefined}
+      type={setTyped}
+      onClose={onClose}
+    />
+  );
+}

@@ -1,0 +1,27 @@
+/**
+ * The test's frame (61-play-together-test.md, section 8): the game screen
+ * scaled to fit the window on a computer, and the phone's controls.
+ */
+import { GAME } from '../../minigames/screen';
+import { MOVE_STICK } from '../minigames/dodge/phoneDodge';
+import type { PhoneScheme } from '../minigames/phone';
+import type { StageFit } from '../stage/fitStage';
+import { TOGETHER_WORDS as W } from './togetherWords';
+
+/** On a phone: Dodge's MOVE stick (always, whatever Dodge's STICK / DRAG pick), and LEAVE. */
+export const PHONE_TEST: PhoneScheme = {
+  game: 'playTogether',
+  left: [MOVE_STICK],
+  right: [{ kind: 'button', id: 'leave', label: W.lobby.leave }],
+};
+
+/** The 1280 × 960 game screen, as big as fits the window, centered. */
+export function fitGame(w: number, h: number): StageFit {
+  if (!(w > 0) || !(h > 0)) return { scale: 1, left: 0, top: 0 };
+  const scale = Math.min(w / GAME.width, h / GAME.height);
+  return {
+    scale,
+    left: Math.round((w - GAME.width * scale) / 2),
+    top: Math.round((h - GAME.height * scale) / 2),
+  };
+}

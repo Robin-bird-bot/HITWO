@@ -1,0 +1,433 @@
+/**
+ * Play Together's screens (61-play-together-test.md, sections 6.2–6.6),
+ * drawn from the session's state: HOST or JOIN, Hosting, Joining, the
+ * lobby, Lost the connection and The host left. The test itself is
+ * `TogetherTest`, passed in, so Lost the connection can sit over it.
+ *
+ * It fills the window at the window's own size, like How are you playing?,
+ * over the Who's Hiking backdrop.
+ */
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { PlayerCard } from '../../net/protocol';
+import { averagePing, signalBars } from '../../net/ping';
+import { formatRoomCode, readRoomCode } from '../../net/roomCode';
+import type { SessionAction, SessionState } from '../../net/session';
+import { playerColor } from '../../content/playerColors';
+import { colorBar } from '../cosmetics/playerColorBar';
+import { PixelIcon } from '../device/PixelIcon';
+import { SelectBackground } from '../select/background/SelectBackground';
+import { portraitSrc } from '../who/passWords';
+import { paintHiker, paintTent, walkerOf } from './pixelArt';
+import { showsTest } from './togetherState';
+import {
+  hostLeftWhy,
+  joinErrorLine,
+  joiningHeading,
+  linkLine,
+  lostWhy,
+  openLine,
+  playerName,
+  ribbonWords,
+  roomLine,
+  TOGETHER_WORDS as W,
+  waitingFor,
+} from './togetherWords';
+import styles from './Together.module.css';
+
+const TENT = paintTent();
+const HIKER = paintHiker();
+const WALKER = walkerOf(HIKER);
+
+export interface TogetherScreensProps {
+  state: SessionState;
+  /** Where the debug tools are on: TRY IT WITH A PRETEND PLAYER. */
+  debug: boolean;
+  /** Where the other computer opens the game, or null (localhost). */
+  address: string | null;
+  /** A lit half of HOST or JOIN without a pointer over it (screenshots). */
+  hover?: 'host' | 'join' | null;
+  act(a: SessionAction): void;
+  type(text: string): void;
+  /** BACK on the first screen. */
+  onClose(): void;
+  /** The test, when it's showing (and under Lost the connection when it was lost there). */
+  test?: ReactNode;
+}
+
+export function TogetherScreens(props: TogetherScreensProps) {
+  const { state } = props;
+  return (
+    <div className={styles.screen} data-together={state.screen}>
+      {showsTest(state) ? props.test : <SelectBackground preset="who" />}
+      {state.screen === 'pick' ? (
+        <Pick {...props} />
+      ) : state.screen === 'test' ? null : (
+        <>
+          <div className={styles.dim} />
+          <div className={styles.center}>
+            <Panel {...props} />
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** HOST or JOIN (§6.2). */
+function Pick({ debug, hover: shown = null, act, onClose }: TogetherScreensProps) {
+  const [hover, setHover] = useState<'host' | 'join' | null>(null);
+  const lit = hover ?? shown;
+  const halves = [
+    { id: 'host' as const, ...W.pick.host, rows: TENT },
+    { id: 'join' as const, ...W.pick.join, rows: HIKER },
+  ];
+  return (
+    <>
+      <div className={styles.tint} />
+      <div className={styles.split} data-has-hover={lit ? '' : undefined}>
+        {halves.map((h) => (
+          <button
+            key={h.id}
+            type="button"
+            className={styles.half}
+            data-hover={lit === h.id ? '' : undefined}
+            data-sound="ui.confirm"
+            onPointerEnter={() => setHover(h.id)}
+            onPointerLeave={() => setHover(null)}
+            onFocus={() => setHover(h.id)}
+            onBlur={() => setHover(null)}
+            onClick={() => act(h.id)}
+          >
+            <PixelIcon rows={h.rows} className={styles.icon} />
+            <b>{h.name}</b>
+            <span>{h.sub}</span>
+          </button>
+        ))}
+      </div>
+      <div className={styles.mid} />
+      <div className={styles.or}>{W.pick.or}</div>
+      <div className={styles.top}>
+        <span>{W.pick.chip}</span>
+      </div>
+      <button type="button" className={styles.back} data-sound="ui.cancel" onClick={onClose}>
+        {W.pick.back}
+      </button>
+      <div className={styles.foot}>
+        <span>{W.pick.foot}</span>
+        {debug && (
+          <button
+            type="button"
+            className={styles.pretend}
+            data-sound="ui.confirm"
+            onClick={() => act('pretend')}
+          >
+            {W.pick.pretend}
+          </button>
+        )}
+      </div>
+    </>
+  );
+}
+
+function Panel(props: TogetherScreensProps) {
+  switch (props.state.screen) {
+    case 'hosting':
+      return <Hosting {...props} />;
+    case 'joining':
+    case 'connecting':
+      return <Joining {...props} />;
+    case 'lobby':
+      return <Lobby {...props} />;
+    case 'lost':
+    case 'hostLeft':
+      return <Lost {...props} />;
+    default:
+      return null;
+  }
+}
+
+/** The code in big tiles, a gap between the word and the number. */
+function CodeTiles({ code }: { code: string }) {
+  return (
+    <div className={styles.code} aria-label={code}>
+      {[...code].map((ch, i) => (ch === ' ' ? <i key={i} data-gap="" /> : <i key={i}>{ch}</i>))}
+    </div>
+  );
+}
+
+/** WAITING FOR PLAYER 2..., the dots blinking in turn. */
+function Waiting() {
+  return (
+    <div className={styles.wait}>
+      <PixelIcon rows={WALKER} className={styles.walker} />
+      <span>
+        {W.hosting.waiting}
+        <span className={styles.dots}>
+          {[...W.hosting.dots].map((d, i) => (
+            <i key={i}>{d}</i>
+          ))}
+        </span>
+      </span>
+    </div>
+  );
+}
+
+/** Hosting (§6.3): the code, the steps for the other computer, and waiting. */
+function Hosting({ state, address, act }: TogetherScreensProps) {
+  return (
+    <div className={styles.panel}>
+      <small>{W.hosting.small}</small>
+      <h1>{W.hosting.heading}</h1>
+      {state.code && <CodeTiles code={formatRoomCode(state.code)} />}
+      <p>
+        {W.hosting.stepsBefore}
+        <b>{W.hosting.stepsPath}</b>
+        {W.hosting.stepsAfter}
+      </p>
+      {address && <div className={styles.open}>{openLine(address)}</div>}
+      <Waiting />
+      <div className={styles.buttons}>
+        <button
+          type="button"
+          className={styles.button}
+          data-sound="ui.cancel"
+          onClick={() => act('leave')}
+        >
+          {W.hosting.cancel}
+        </button>
+      </div>
+      <div className={styles.note}>{W.hosting.note}</div>
+    </div>
+  );
+}
+
+/** Joining (§6.4): the box, then Joining MAPLE 42 with a spinner; a red line when it fails. */
+function Joining({ state, act, type }: TogetherScreensProps) {
+  const input = useRef<HTMLInputElement>(null);
+  const typing = state.screen === 'joining';
+  useEffect(() => {
+    if (typing) input.current?.focus();
+  }, [typing]);
+  if (!typing) {
+    return (
+      <div className={styles.panel}>
+        <small>{W.joining.small}</small>
+        <h1>{joiningHeading(state.code ? formatRoomCode(state.code) : state.typed)}</h1>
+        <div className={styles.spin} role="status" />
+        <p>{W.joining.finding}</p>
+        <div className={styles.buttons}>
+          <button
+            type="button"
+            className={styles.button}
+            data-sound="ui.cancel"
+            onClick={() => act('leave')}
+          >
+            {W.joining.cancel}
+          </button>
+        </div>
+      </div>
+    );
+  }
+  const ready = readRoomCode(state.typed) !== null;
+  const tried = state.code ? formatRoomCode(state.code) : state.typed.trim().toUpperCase();
+  return (
+    <form
+      className={styles.panel}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (ready) act('submit');
+      }}
+    >
+      <small>{W.joining.small}</small>
+      <h1>{W.joining.heading}</h1>
+      <p>{W.joining.under}</p>
+      <div className={styles.field} data-bad={state.joinError ? '' : undefined}>
+        <input
+          ref={input}
+          value={state.typed}
+          onChange={(e) => type(e.target.value.toUpperCase())}
+          aria-label={W.joining.heading}
+          aria-invalid={state.joinError ? true : undefined}
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          maxLength={16}
+          enterKeyHint="go"
+        />
+      </div>
+      {state.joinError && (
+        <div className={styles.error} role="alert">
+          <b>{W.joining.bang}</b>
+          <span>{joinErrorLine(state.joinError, tried)}</span>
+        </div>
+      )}
+      <div className={styles.buttons}>
+        <button
+          type="button"
+          className={styles.button}
+          data-sound="ui.cancel"
+          onClick={() => act('leave')}
+        >
+          {W.joining.back}
+        </button>
+        <button
+          type="submit"
+          className={styles.button}
+          data-go=""
+          data-sound="ui.confirm"
+          disabled={!ready}
+        >
+          {W.joining.join}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** Signal bars: as many lit as the ping earns (§4). */
+export function Bars({ ms, className }: { ms: number | null; className?: string }) {
+  const lit = signalBars(ms);
+  return (
+    <span className={className ?? styles.bars} aria-hidden="true">
+      {[5, 9, 13, 17].map((h, i) => (
+        <i key={h} style={{ height: `${(h / 17) * 100}%` }} data-lit={i < lit ? '' : undefined} />
+      ))}
+    </span>
+  );
+}
+
+/** A player's card (§6.5): the ribbon in their color, their favorite's portrait, their name and who they are. */
+function PlayerCardView({ n, card, who }: { n: 1 | 2; card: PlayerCard; who: string }) {
+  const c = playerColor(card.colorId);
+  const bar = colorBar(c.id);
+  const ribbon = ribbonWords(n);
+  return (
+    <div className={styles.card} data-player={n}>
+      <div
+        {...bar}
+        className={`${styles.ribbon} ${bar.className}`}
+        style={{ ...bar.style, ...(c.look ? {} : { background: c.shade }) }}
+      >
+        <span>{ribbon.left}</span>
+        <span>{ribbon.right}</span>
+      </div>
+      <div className={styles.body}>
+        <img src={portraitSrc(card.portrait)} alt="" draggable={false} />
+        <div>
+          <div className={styles.name}>{playerName(card, n)}</div>
+          <div className={styles.who}>{who}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The lobby (§6.5): both cards, the link chip, and START TEST for the host. */
+function Lobby({ state, act }: TogetherScreensProps) {
+  const host = state.role === 'host';
+  const p1 = host ? state.me : state.other;
+  const p2 = host ? state.other : state.me;
+  const ping = averagePing(state.pings);
+  return (
+    <div className={styles.panel}>
+      <small>{state.code ? roomLine(formatRoomCode(state.code)) : W.lost.small}</small>
+      <h1>{W.lobby.heading}</h1>
+      <div className={styles.players}>
+        {p1 && <PlayerCardView n={1} card={p1} who={host ? W.lobby.thisHost : W.lobby.host} />}
+        {p2 ? (
+          <PlayerCardView n={2} card={p2} who={host ? W.lobby.joined : W.lobby.thisJoiner} />
+        ) : (
+          <div className={styles.card} data-empty="">
+            {W.lobby.empty}
+          </div>
+        )}
+      </div>
+      {state.conn !== null && (
+        <div className={styles.link} data-kind={state.kind ?? undefined}>
+          <Bars ms={ping} />
+          <span>{linkLine(state.kind, ping)}</span>
+        </div>
+      )}
+      <p>{W.lobby.test}</p>
+      <div className={styles.buttons}>
+        <button
+          type="button"
+          className={styles.button}
+          data-sound="ui.cancel"
+          onClick={() => act('leave')}
+        >
+          {W.lobby.leave}
+        </button>
+        {host ? (
+          <button
+            type="button"
+            className={styles.button}
+            data-go=""
+            data-sound="ui.confirm"
+            disabled={state.conn === null}
+            onClick={() => act('start')}
+          >
+            {W.lobby.start}
+          </button>
+        ) : (
+          <button type="button" className={styles.button} disabled>
+            {waitingFor(playerName(state.other ?? { name: '' }, 1))}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Lost the connection, or The host left (§6.6). */
+function Lost({ state, act }: TogetherScreensProps) {
+  const other = state.other ?? { name: '' };
+  const theirs = playerName(other, state.role === 'host' ? 2 : 1);
+  if (state.screen === 'hostLeft') {
+    return (
+      <div className={styles.panel}>
+        <small>{W.lost.small}</small>
+        <h1>{W.lost.hostLeft}</h1>
+        <p>{hostLeftWhy(theirs)}</p>
+        <div className={styles.buttons}>
+          <button
+            type="button"
+            className={styles.button}
+            data-go=""
+            data-sound="ui.confirm"
+            onClick={() => act('leave')}
+          >
+            {W.lost.ok}
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className={styles.panel}>
+      <small>{W.lost.small}</small>
+      <h1>{W.lost.heading}</h1>
+      <p>{lostWhy(theirs)}</p>
+      <div className={styles.buttons}>
+        <button
+          type="button"
+          className={styles.button}
+          data-go=""
+          data-sound="ui.confirm"
+          onClick={() => act('retry')}
+        >
+          {W.lost.again}
+        </button>
+        <button
+          type="button"
+          className={styles.button}
+          data-sound="ui.cancel"
+          onClick={() => act('leave')}
+        >
+          {W.lost.leave}
+        </button>
+      </div>
+    </div>
+  );
+}

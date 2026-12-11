@@ -1,0 +1,600 @@
+/*
+ * Play Together's screens (61-play-together-test.md, sections 6.2–6.6;
+ * mock-ups docs/mockups/dec11/together-*.png, prototype tools/zzConnect.tsx).
+ * Window pixels, not stage pixels: it sizes to the window (vw / vh), like
+ * How are you playing?.
+ */
+.screen {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #0a110e;
+  color: #fff;
+  font-family: var(--font-pixel);
+  touch-action: manipulation;
+}
+
+.tint {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(6, 12, 10, 0.42),
+    rgba(6, 12, 10, 0.18) 50%,
+    rgba(6, 12, 10, 0.42)
+  );
+}
+
+.dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 12, 10, 0.5);
+}
+
+.top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 4.2vh;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.top span {
+  font-size: max(11px, 1.7vh);
+  letter-spacing: 0.2em;
+  color: rgba(255, 255, 255, 0.8);
+  background: rgba(6, 12, 10, 0.6);
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  padding: 1vh 1.4vw;
+  border-radius: 99px;
+}
+
+.back {
+  position: absolute;
+  left: max(3vw, env(safe-area-inset-left));
+  top: 4vh;
+  font-family: var(--font-pixel);
+  font-size: max(12px, 1.9vh);
+  letter-spacing: 0.12em;
+  color: #fff;
+  background: rgba(6, 12, 10, 0.55);
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  padding: 1vh 1.2vw;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.back:hover,
+.back:focus-visible {
+  outline: none;
+  border-color: #fff;
+}
+
+.foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4.5vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.6vh;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.62);
+  letter-spacing: 0.14em;
+  font-size: max(10px, 1.5vh);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+/* Where debug is on: the pretend player, small under the bottom line. */
+.pretend {
+  pointer-events: auto;
+  font-family: var(--font-pixel);
+  font-size: max(10px, 1.5vh);
+  letter-spacing: 0.14em;
+  color: #e9b44c;
+  background: rgba(6, 12, 10, 0.55);
+  border: 2px dashed rgba(233, 180, 76, 0.6);
+  border-radius: 99px;
+  padding: 0.8vh 1.2vw;
+  cursor: pointer;
+}
+
+.pretend:hover,
+.pretend:focus-visible {
+  outline: none;
+  border-style: solid;
+}
+
+/* HOST or JOIN: the halves. */
+.split {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+.half {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2.6vh;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #fff;
+  font-family: var(--font-pixel);
+  cursor: pointer;
+  transition: opacity 0.18s ease;
+}
+
+.half:focus-visible {
+  outline: none;
+}
+
+.half::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 46% 52% at 50% 47%,
+    rgba(255, 255, 255, 0.13),
+    rgba(255, 255, 255, 0) 70%
+  );
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.half[data-hover]::before {
+  opacity: 1;
+}
+
+.split[data-has-hover] .half:not([data-hover]) {
+  opacity: 0.5;
+}
+
+.icon {
+  position: relative;
+  height: min(24vh, 15vw);
+  width: auto;
+  max-width: 36vw;
+  filter: drop-shadow(0 8px 0 rgba(0, 0, 0, 0.4));
+  transition: transform 0.18s ease;
+}
+
+.half[data-hover] .icon {
+  transform: scale(1.07) translateY(-1vh);
+}
+
+.half b {
+  position: relative;
+  font-weight: normal;
+  font-size: max(30px, 8vh);
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-shadow: 0 5px 0 rgba(0, 0, 0, 0.5);
+}
+
+.half span {
+  position: relative;
+  font-size: max(10px, 1.7vh);
+  letter-spacing: 0.18em;
+  color: rgba(255, 255, 255, 0.7);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+}
+
+.mid {
+  position: absolute;
+  left: 50%;
+  top: 16%;
+  bottom: 16%;
+  width: 0;
+  border-left: 2px dashed rgba(255, 255, 255, 0.32);
+  pointer-events: none;
+}
+
+.or {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: max(34px, 6vh);
+  height: max(34px, 6vh);
+  border-radius: 50%;
+  background: rgba(6, 12, 10, 0.7);
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: max(12px, 2vh);
+  letter-spacing: 0.08em;
+  pointer-events: none;
+}
+
+/* A dark glass panel in the middle. */
+.center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.panel {
+  position: relative;
+  width: min(70vw, 860px);
+  max-height: 96vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 5vh 4vw 4.4vh;
+  background: rgba(6, 12, 10, 0.62);
+  backdrop-filter: blur(12px) saturate(1.15);
+  -webkit-backdrop-filter: blur(12px) saturate(1.15);
+  border: 2px solid rgba(255, 255, 255, 0.26);
+  border-radius: 28px;
+  box-shadow:
+    0 26px 56px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  text-align: center;
+}
+
+.panel small {
+  display: block;
+  font-size: max(11px, 1.7vh);
+  letter-spacing: 0.22em;
+  color: rgba(255, 255, 255, 0.66);
+}
+
+.panel h1 {
+  margin: 1.2vh 0 0;
+  font-weight: normal;
+  font-size: max(26px, 5.6vh);
+  letter-spacing: 0.05em;
+  line-height: 1.05;
+  text-shadow: 0 4px 0 rgba(0, 0, 0, 0.45);
+}
+
+.panel p {
+  margin: 2.4vh auto 0;
+  max-width: 40em;
+  font-family: var(--font-body);
+  font-size: max(14px, 2.1vh);
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.panel p b {
+  font-family: var(--font-pixel);
+  font-weight: normal;
+  letter-spacing: 0.08em;
+  color: #fff;
+}
+
+/* Hosting: the code in big tiles. */
+.code {
+  display: flex;
+  justify-content: center;
+  gap: 1.1vw;
+  margin-top: 3vh;
+}
+
+.code i {
+  font-style: normal;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: max(46px, 8.6vh);
+  height: max(62px, 11.5vh);
+  padding: 0 0.4vw;
+  font-size: max(40px, 8vh);
+  line-height: 1;
+  background: rgba(255, 255, 255, 0.08);
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-radius: 14px;
+  text-shadow: 0 5px 0 rgba(0, 0, 0, 0.5);
+}
+
+.code i[data-gap] {
+  min-width: max(14px, 2.4vh);
+  background: none;
+  border: none;
+}
+
+.open {
+  margin-top: 1.6vh;
+  font-size: max(11px, 1.7vh);
+  letter-spacing: 0.12em;
+  color: #e9b44c;
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+.wait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1vw;
+  margin-top: 3.4vh;
+  font-size: max(13px, 2.2vh);
+  letter-spacing: 0.14em;
+}
+
+.walker {
+  height: max(26px, 4.6vh);
+  width: auto;
+}
+
+.dots i {
+  font-style: normal;
+  animation: blink 1.2s steps(1) infinite;
+}
+
+.dots i:nth-child(2) {
+  animation-delay: 0.3s;
+}
+
+.dots i:nth-child(3) {
+  animation-delay: 0.6s;
+}
+
+@keyframes blink {
+  0% {
+    opacity: 0.15;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+.buttons {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 1.4vw;
+  margin-top: 4vh;
+}
+
+.button {
+  font-family: var(--font-pixel);
+  font-size: max(15px, 2.6vh);
+  letter-spacing: 0.1em;
+  color: #fff;
+  background: transparent;
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  border-radius: 14px;
+  padding: 1.5vh 2.4vw;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled),
+.button:focus-visible {
+  outline: none;
+  border-color: #fff;
+}
+
+.button[data-go] {
+  color: #2a2420;
+  background: #e9b44c;
+  border-color: #e9b44c;
+  box-shadow: 0 5px 0 #8a5f18;
+  font-size: max(18px, 3.2vh);
+  padding: 1.7vh 3.2vw;
+}
+
+.button[data-go]:hover:not(:disabled),
+.button[data-go]:focus-visible {
+  border-color: #e9b44c;
+  filter: brightness(1.08);
+}
+
+.button:disabled {
+  opacity: 0.38;
+  box-shadow: none;
+  cursor: default;
+}
+
+.note {
+  margin-top: 2.6vh;
+  font-size: max(10px, 1.5vh);
+  letter-spacing: 0.14em;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+/* Joining: one big text box. */
+.field {
+  display: flex;
+  justify-content: center;
+  margin-top: 3.2vh;
+}
+
+.field input {
+  width: min(36vw, 440px);
+  height: max(60px, 11vh);
+  box-sizing: border-box;
+  padding: 0 1.6vw;
+  font-family: var(--font-pixel);
+  font-size: max(36px, 7vh);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #fff;
+  caret-color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  border: 3px solid #fff;
+  border-radius: 16px;
+  text-shadow: 0 4px 0 rgba(0, 0, 0, 0.45);
+  outline: none;
+}
+
+.field input::placeholder {
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.field[data-bad] input {
+  border-color: #e2553f;
+}
+
+.error {
+  display: flex;
+  gap: 0.8vw;
+  align-items: flex-start;
+  justify-content: center;
+  margin: 2.4vh auto 0;
+  max-width: 36em;
+  font-family: var(--font-body);
+  font-size: max(14px, 2.1vh);
+  line-height: 1.4;
+  color: #ffd0c4;
+  text-align: left;
+}
+
+.error b {
+  flex: none;
+  width: max(22px, 3.4vh);
+  height: max(22px, 3.4vh);
+  border-radius: 50%;
+  background: #e2553f;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-pixel);
+  font-weight: normal;
+}
+
+.spin {
+  width: max(46px, 8vh);
+  height: max(46px, 8vh);
+  box-sizing: border-box;
+  margin: 3.6vh auto 0;
+  border-radius: 50%;
+  border: 5px solid rgba(255, 255, 255, 0.2);
+  border-top-color: #fff;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The lobby: two player cards. */
+.players {
+  display: flex;
+  justify-content: center;
+  gap: 2vw;
+  margin-top: 3.4vh;
+}
+
+.card {
+  width: min(28vw, 340px);
+  background: rgba(255, 255, 255, 0.06);
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-radius: 18px;
+  overflow: hidden;
+  text-align: left;
+}
+
+.ribbon {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: max(26px, 4.2vh);
+  padding: 0 1.2vw;
+  font-size: max(13px, 2.2vh);
+  letter-spacing: 0.08em;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+.body {
+  display: flex;
+  gap: 1.1vw;
+  align-items: center;
+  padding: 2vh 1.2vw 2.2vh;
+}
+
+.body img {
+  flex: none;
+  width: max(56px, 9.5vh);
+  height: max(56px, 9.5vh);
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid #fff;
+  background: #d9c9a8;
+}
+
+.name {
+  font-size: max(22px, 4.4vh);
+  line-height: 1;
+  overflow-wrap: anywhere;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+}
+
+.who {
+  margin-top: 0.9vh;
+  font-size: max(10px, 1.5vh);
+  /* 0.1em keeps THIS COMPUTER · HOST on one line beside the portrait, as in the mock-up. */
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.card[data-empty] {
+  border-style: dashed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 15vh;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: max(12px, 1.9vh);
+  letter-spacing: 0.14em;
+}
+
+/* The link chip. */
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8vw;
+  margin-top: 3vh;
+  padding: 1vh 1.4vw;
+  border-radius: 99px;
+  background: rgba(87, 196, 120, 0.16);
+  border: 2px solid rgba(120, 220, 150, 0.5);
+  font-size: max(11px, 1.8vh);
+  letter-spacing: 0.14em;
+}
+
+.bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: max(14px, 2.2vh);
+}
+
+.bars i {
+  width: 4px;
+  background: #8fe3a8;
+  border-radius: 1px;
+}
+
+.bars i:not([data-lit]) {
+  opacity: 0.25;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .half,
+  .half::before,
+  .icon {
+    transition: none;
+  }
+  .dots i {
+    animation: none;
+  }
+  .spin {
+    animation-duration: 3s;
+  }
+}

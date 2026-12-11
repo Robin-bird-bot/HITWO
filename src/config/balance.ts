@@ -3455,6 +3455,14 @@ export const BALANCE = {
      * prototype's.
      */
     box: [160, 140] as const,
+    /**
+     * Where the hikers start in the test (§8): the host's this far left of
+     * the box's middle, the joiner's this far right, so the two don't
+     * start on top of each other (scene units). TODO(wyatt): 30, Claude's call.
+     */
+    startFromMiddle: 30,
+    /** The `D` box reads its numbers again this many times a second (§8). TODO(wyatt): 4, Claude's call. */
+    numbersPerSec: 4,
     /** The pretend player (§9). */
     pretend: {
       /** Its messages arrive this late (ms), give or take `wobbleMs`. TODO(wyatt): [60] and [±20]. */
