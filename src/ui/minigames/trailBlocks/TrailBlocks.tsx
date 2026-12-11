@@ -53,7 +53,7 @@ import hud from '../hud.module.css';
 import styles from './TrailBlocks.module.css';
 import { prepNumber } from '../../../minigames/prepare';
 import { useDemoMode } from '../demo';
-import { frameSec, useGameSpeedRef } from '../gameClock';
+import { frameSec, useCountingIn, useGameSpeedRef } from '../gameClock';
 
 const B = BALANCE.minigames.trailBlocks;
 const FIXED = 1 / 120;
@@ -182,9 +182,10 @@ export function TrailBlocks({ settings, hikers, seed, onDone, still = false }: P
     setGame((s) => release(s));
   };
 
-  // Space: press (or hold, for the rockslide).
+  // Space: press (or hold, for the rockslide); not while it counts in (59, section 4).
+  const counting = useCountingIn();
   useEffect(() => {
-    if (demo) return;
+    if (demo || counting) return;
     if (still) return;
     const onDown = (e: KeyboardEvent) => {
       if (e.key !== ' ' && e.key !== 'Enter') return;

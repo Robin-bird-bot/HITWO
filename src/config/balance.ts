@@ -9600,6 +9600,16 @@ export const BALANCE = {
       /** The still: the bot rakes this long first. */
       stillSec: 4,
     },
+
+    /**
+     * The count-in (59-injuries-slots-and-black-diamond.md, section 4): after
+     * Line up, the games with `countIn` sit still while 3, 2, 1 and GO! show
+     * in the middle of the scene, in Edit Undo at `fontPx` scene px. Each
+     * number pops in (scale `popFrom` to 1 over `popSec`) and is up for
+     * `numberSec` in all; GO! is up `goSec`, then the game runs.
+     * TODO(wyatt): [75] px, [1.4] to 1 over [0.15 s], [0.6 s] a number, GO! [0.4 s].
+     */
+    countIn: { fontPx: 75, popFrom: 1.4, popSec: 0.15, numberSec: 0.6, goSec: 0.4 },
   },
 
   /** Screen timings (Nov 14 update). */
@@ -9677,11 +9687,6 @@ export const BALANCE = {
     dodge: { warnGapSec: 0.4 },
     /** The TrailMate hum fades in and out over this long. TODO(wyatt): [0.4 s]. */
     tmHum: { fadeSec: 0.4 },
-    /**
-     * Play on a challenge: `chal.start`, then as the game comes up, three
-     * `mg.count` beeps and `mg.go` this far apart (s). A first guess.
-     */
-    countGapSec: 0.3,
     /** Wrong Turn: the needle's ratchet ticks every this many degrees ("every few degrees"). A first guess. */
     compassTickDeg: 10,
     /** Spooky Ghost!: the heartbeat plays while sanity is under this share. A first guess. */

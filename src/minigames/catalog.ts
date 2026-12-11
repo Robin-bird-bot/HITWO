@@ -140,6 +140,8 @@ export const FIND_OBJECT: MinigameInfo = {
   category: 'search',
   description: 'Find the snacks on the list before time runs out.',
   status: 'ready',
+  countIn: true,
+  atOnce: true,
   lineUp: true,
   settings: [
     TIER,
@@ -186,6 +188,8 @@ export const SPOOKY_GHOST: MinigameInfo = {
   description:
     'Find the hikers’ lost mittens in the dark with one flashlight. Keep the light off the ghosts.',
   status: 'ready',
+  countIn: true,
+  atOnce: true,
   lineUp: false,
   settings: [
     TIER,
@@ -309,6 +313,7 @@ export const DODGE: MinigameInfo = {
   category: 'move',
   description: 'Dodge the animal’s attacks. The active hiker switches every few seconds.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [
     {
@@ -782,6 +787,7 @@ export const TRAIL_BLOCKS: MinigameInfo = {
   description:
     'Clear the trail together: time each swing. Energy comes out of each hiker’s chunk in line order.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [
     {
@@ -815,6 +821,7 @@ export const SLEEPING_BEAR: MinigameInfo = {
   category: 'reaction',
   description: 'Sneak past the sleeping bear one at a time. Freeze when he wakes.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [TIER, HIKERS, override('fakeOuts', 'Fake-outs', ON_OFF)],
 };
@@ -827,6 +834,8 @@ export const WHACKOON: MinigameInfo = {
   category: 'reaction',
   description: 'Whack the raccoons in your color. Leave the skunks alone.',
   status: 'ready',
+  countIn: true,
+  atOnce: true,
   lineUp: true,
   settings: [TIER, HIKERS, override('skunks', 'Skunks', ON_OFF)],
 };
@@ -845,6 +854,7 @@ export const CROSSING: MinigameInfo = {
   description:
     'Hop across the lanes one hiker at a time. A hit sends you back to the end of the line.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [
     {
@@ -891,6 +901,7 @@ export const TRAIN: MinigameInfo = {
   description:
     'Run the tracks and hop between them, grabbing the gear people dropped as trains come through. Watch for the headlights.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [
     TIER,
@@ -939,6 +950,8 @@ export const RAFTING: MinigameInfo = {
   description:
     'Steer the party’s raft upriver to the dock. Miss the rocks, logs, branches, whirlpools and chutes; rapids speed you up.',
   status: 'ready',
+  countIn: true,
+  atOnce: true,
   lineUp: true,
   settings: [
     TIER,
@@ -1011,6 +1024,7 @@ export const TRAIL_BLAZES: MinigameInfo = {
   category: 'reaction',
   description: 'Tap when the two lit blazes are level. One hiker at a time.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [
     TIER,
@@ -1039,6 +1053,7 @@ export const FIREFLY_CATCH: MinigameInfo = {
   description:
     'Move your jar ring onto a firefly and tap. Plain ones give Energy, colored ones resources, and a golden one an item.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [
     TIER,
@@ -1092,6 +1107,7 @@ export const FLY_SWATTER: MinigameInfo = {
   category: 'reaction',
   description: 'Swat each circle before the fly lands. Leave the bees alone.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [
     TIER,
@@ -1267,6 +1283,7 @@ export const TRAILS: MinigameInfo = {
   description:
     'Stay on the trail as it comes down the screen. Each hiker has a checkpoint to reach.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [
     {
@@ -1356,6 +1373,7 @@ export const ROCK_CLIMB: MinigameInfo = {
   category: 'move',
   description: 'Aim, hold for power, jump, and grab a hold in the active hand’s color.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [
     TIER,
@@ -1418,6 +1436,7 @@ export const SKETCHY_BRIDGE: MinigameInfo = {
   description:
     'Hold to keep each hiker in the zone as they cross. Outside it, the bridge weakens, and it never recovers.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [
     TIER,
@@ -1450,6 +1469,7 @@ export const FALLING_ROCKS: MinigameInfo = {
   description:
     'Walk the ledge one at a time. Stop or back up where shadows grow; hide under an overhang from boulders.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [
     TIER,
@@ -1482,6 +1502,7 @@ export const FLY_BLOCK: MinigameInfo = {
   description:
     'Move the swatter around the ring and block each fly in its lane before it bites the pie.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [
     TIER,
@@ -1523,6 +1544,7 @@ export const SQUIRREL_THEFT: MinigameInfo = {
   description:
     'Throw nuts to the squirrels to win back what they stole. Fill the HAPPY bar past the line.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [
     TIER,
@@ -1646,6 +1668,8 @@ export const CAMP_CLEANUP: MinigameInfo = {
   category: 'move',
   description: 'Steer the party in one long line. Grab trash in your color; each piece adds a bag.',
   status: 'ready',
+  countIn: true,
+  atOnce: true,
   lineUp: true,
   settings: [
     TIER,
@@ -1707,6 +1731,7 @@ export const INCOMING_BIKE: MinigameInfo = {
   description:
     'Press the key on each bike before its ring closes, and hop aside. On a phone, draw its shape. One hiker at a time.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [
     TIER,
@@ -1735,6 +1760,7 @@ export const WRONG_TURN: MinigameInfo = {
   description:
     'Swing the compass needle into the notch and hold it there until it locks. A bearing for each hiker.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [
     TIER,
@@ -1760,6 +1786,7 @@ export const FALLEN_BRANCH: MinigameInfo = {
   description:
     'Saw through the branch in shifts. Press A and D in turn, keeping the tempo in the zone.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [
     TIER,
@@ -1924,6 +1951,7 @@ export const GONE_FISHIN: MinigameInfo = {
   description:
     'Drop the hook on a resource floating by or a chest on the bottom, and reel it in without snapping the line.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [
     TIER,
@@ -1974,6 +2002,7 @@ export const ROCK_SKIPPING: MinigameInfo = {
   description:
     'Press the key in each ring to keep your stone skipping. The party needs enough skips.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [
     TIER,
@@ -2000,6 +2029,7 @@ export const COASTAL_CLIFF: MinigameInfo = {
   description:
     'Press left and right in turn to run, then jump at the rock onto the goal zone at the cliff’s edge. Short goes back; over the edge is a Fall.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [
     TIER,
@@ -2025,6 +2055,7 @@ export const ROPE_SWING: MinigameInfo = {
   category: 'move',
   description: 'Swing across the gorge, rope to rope: hold to power up a jump, and let go to jump.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [
     TIER,
@@ -2041,6 +2072,7 @@ export const FLOOR_IS_LAVA: MinigameInfo = {
   category: 'move',
   description: 'Jump up the ledges to the crater rim before the lava catches you.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [
     TIER,
@@ -2066,6 +2098,7 @@ export const BEEKOUT: MinigameInfo = {
   category: 'reaction',
   description: `Bounce the bee to break the comb and catch the honey jars before time runs out. Each hiker has ${B.beekout.chances} chances.`,
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [TIER, HIKERS],
 };
@@ -2078,6 +2111,8 @@ export const LINE_OFF: MinigameInfo = {
   category: 'move',
   description: 'Grow the party’s line longer than the ant line before the clock runs out.',
   status: 'ready',
+  countIn: true,
+  atOnce: true,
   settings: [TIER, HIKERS, autoRange('clock', 'Clock', 20, 120, B.lineOff.clockSec, ' s', 5)],
 };
 
@@ -2090,6 +2125,7 @@ export const ABANDONED_STATION: MinigameInfo = {
   description:
     'Search the dark station with your headlamp before time runs out. Keep whatever you find. Rangers kick you out if they catch you; a ghost kept in your light takes time off the clock.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [
     TIER,
@@ -2149,6 +2185,7 @@ export const CREEPY_STATION: MinigameInfo = {
   description:
     'Find 3 keys in the dark station, then get out the back door. Hide from the bears in lockers and barrels. Keep the resources you pick up, unless a bear catches you.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [
     TIER,
@@ -2175,6 +2212,7 @@ export const CAIRN_STACKER: MinigameInfo = {
   description:
     'Stack a cairn row by row for prizes at rows 4, 8 and 12. Take it, or keep stacking.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [
     TIER,
@@ -2216,6 +2254,8 @@ export const COCOA_COUNTER: MinigameInfo = {
   category: 'opportunity',
   description: 'Warm up the cold: brew the right cocoa and slide it down the counters.',
   status: 'ready',
+  countIn: true,
+  atOnce: true,
   lineUp: true,
   settings: [
     TIER,
@@ -2259,6 +2299,7 @@ export const CAMPFIRE_SING_ALONG: MinigameInfo = {
   category: 'opportunity',
   description: 'Hit the notes as they reach the fire. The better you sing, the more Morale.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [TIER, HIKERS],
 };
@@ -2272,6 +2313,7 @@ export const BERRY_PATCH: MinigameInfo = {
   description:
     'Pick berries in the hedge maze before the party’s clock runs out; each counts for the hiker of its color. Four bears, each with its own ways; honey lures them.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [
     TIER,
@@ -2336,6 +2378,7 @@ export const EMBER_WATCH: MinigameInfo = {
   category: 'reaction',
   description: 'Splash the falling embers before they reach the tents.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [TIER, HIKERS],
 };
@@ -2348,6 +2391,7 @@ export const HAILSTORM: MinigameInfo = {
   category: 'move',
   description: 'Break the hail with snowballs before it breaks you.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [TIER, HIKERS],
 };
@@ -2360,6 +2404,7 @@ export const CORRAL: MinigameInfo = {
   category: 'move',
   description: 'Rope off the meadow while the elk roams. If it touches your rope, it snaps.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [TIER, HIKERS],
 };
@@ -2424,6 +2469,8 @@ export const LEAF_SEARCH: MinigameInfo = {
   // One line for both looks (Claude's call; the cards carry 52-game-text.md's card text).
   description: 'Clear the leaves or stones to find everyone’s things before time runs out.',
   status: 'ready',
+  countIn: true,
+  atOnce: true,
   lineUp: false,
   settings: [
     TIER,
@@ -2478,6 +2525,7 @@ export const PILE_JUMP: MinigameInfo = {
   // One line for both looks (Claude's call; the cards carry 52-game-text.md's card text).
   description: 'Jump, steer past what’s in the way, and land on the target.',
   status: 'ready',
+  countIn: true,
   lineUp: true,
   settings: [
     TIER,
@@ -2531,6 +2579,8 @@ export const LEAF_RAKER: MinigameInfo = {
   // Claude's line (the card carries 52-game-text.md's card text).
   description: 'Rake everyone’s leaves onto the tarp before time runs out.',
   status: 'ready',
+  countIn: true,
+  atOnce: true,
   // The line's order picks the raker: the first hiker in it.
   lineUp: true,
   settings: [

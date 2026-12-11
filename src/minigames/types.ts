@@ -285,6 +285,18 @@ export interface MinigameInfo {
    * luck): its pop-up says OPPORTUNITY, and nobody fails.
    */
   opportunity?: true;
+  /**
+   * A 3, 2, 1, GO! after Line up, the game sitting still until GO
+   * (59-injuries-slots-and-black-diamond.md, section 4): the move and
+   * reaction games, Fallen Branch, the search games and the real-time
+   * opportunities.
+   */
+  countIn?: true;
+  /**
+   * Everyone plays at the same time (the count-in says EVERYONE AT ONCE);
+   * without it, hikers play one after another ({NAME} GOES FIRST).
+   */
+  atOnce?: true;
   settings: readonly MinigameSetting[];
   /** A note for the testing tab, shown under the hikers when it applies (Rock Climb with 5 or 6 hikers). */
   note?(settings: MinigameSettings): string | null;

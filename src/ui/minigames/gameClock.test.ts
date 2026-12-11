@@ -13,7 +13,7 @@ import {
   speedOf,
   withCustomMods,
 } from '../../minigames/customMods';
-import { frameSec, gameMs } from './gameClock';
+import { frameSec, gameMs, STOPPED_MS } from './gameClock';
 
 const SOURCES = import.meta.glob<string>('./**/*.{ts,tsx}', {
   query: '?raw',
@@ -154,9 +154,17 @@ describe('the game clock (56, section 9.7)', () => {
     expect(frameSec(1000, 1)).toBe(1);
     expect(frameSec(1000, 0.8)).toBeCloseTo(0.8);
     expect(gameMs(800, 0.8)).toBeCloseTo(1000);
-    // A missing or broken speed is the real clock.
-    expect(frameSec(500, 0)).toBe(0.5);
+    // A broken speed is the real clock.
+    expect(frameSec(500, -1)).toBe(0.5);
+    expect(frameSec(500, Number.NaN)).toBe(0.5);
     expect(gameMs(500, -1)).toBe(500);
+  });
+
+  it('stops while the game counts in (speed 0, 59 section 4): no frame time, no wait ends', () => {
+    expect(frameSec(1000, 0)).toBe(0);
+    expect(gameMs(500, 0)).toBe(STOPPED_MS);
+    // A timer that long is still a whole number of milliseconds a browser takes.
+    expect(Number.isInteger(STOPPED_MS) && STOPPED_MS <= 2 ** 31 - 1).toBe(true);
   });
 
   it('carries Slower Minigames’ speed from the settings to the play stage', () => {
@@ -171,7 +179,7 @@ describe('the game clock (56, section 9.7)', () => {
 
   it('the play stage gives every game the clock', () => {
     const stage = sourceOf('./PlayStage.tsx');
-    expect(stage).toMatch(/<GameSpeed\.Provider value=\{speedOf\(settings\)\}>/);
+    expect(stage).toMatch(/<GameSpeed\.Provider value=\{counting \? 0 : speedOf\(settings\)\}>/);
     // The shared loops take it.
     expect(sourceOf('./quick/useQuick.ts')).toMatch(/frameSec\(now - last, speed\.current\)/);
     expect(sourceOf('./useCountdown.ts')).toMatch(/frameSec\(now - last, speed\.current\)/);

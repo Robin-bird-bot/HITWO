@@ -74,7 +74,7 @@ import styles from './Dodge.module.css';
 import { FireWalls } from './FireWalls';
 import { stripOrder } from '../quick/strip';
 import { HOT_FLOOR_PX, HOT_FLOOR_TILE } from '../shell/magma';
-import { frameSec, useGameSpeedRef } from '../gameClock';
+import { frameSec, useCountingIn, useGameSpeedRef } from '../gameClock';
 
 /** The Floor pick, when it names a floor ('auto' leaves it to the animal). */
 const floorOf = (v: string) => (isDodgeFloor(v) ? { floor: v } : {});
@@ -168,9 +168,11 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
   const tints = useTinted(hikers.map((h) => h.color));
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
 
-  // The keyboard: WASD and the arrow keys, held down (never in the demo).
+  // The keyboard: WASD and the arrow keys, held down (never in the demo, nor
+  // while it counts in: 59, section 4).
+  const counting = useCountingIn();
   useEffect(() => {
-    if (still || demo) return;
+    if (still || demo || counting) return;
     const watched = new Set([
       'ArrowUp',
       'ArrowDown',
@@ -200,7 +202,7 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', blur);
     };
-  }, [still, demo]);
+  }, [still, demo, counting]);
 
   // The game loop: fixed steps, as fast as the screen draws.
   const running = !game.over && !still;

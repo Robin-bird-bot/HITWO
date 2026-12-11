@@ -6,7 +6,7 @@ import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 import { useDemoMode } from '../demo';
 import { BALANCE } from '../../../config/balance';
 import type { MinigameResult } from '../../../minigames/types';
-import { frameSec, useGameSpeedRef } from '../gameClock';
+import { frameSec, useCountingIn, useGameSpeedRef } from '../gameClock';
 
 const FIXED = 1 / 120;
 
@@ -68,7 +68,8 @@ export function useReportOnce<S extends { over: boolean }>(
 /**
  * Key presses while `enabled`: `onKey` gets the key (lower case for
  * letters) and says whether it used it (then the page doesn't scroll).
- * Held keys don't repeat unless `repeat` is set.
+ * Held keys don't repeat unless `repeat` is set. None while the game counts
+ * in (59-injuries-slots-and-black-diamond.md, section 4).
  */
 export function useKeys(
   enabled: boolean,
@@ -80,12 +81,14 @@ export function useKeys(
   const upRef = useRef(onUp);
   // In the pop-up's demo the bot plays: the player's keys do nothing.
   const demo = useDemoMode();
+  // While it counts in (3, 2, 1, GO!), keys do nothing.
+  const counting = useCountingIn();
   useEffect(() => {
     keyRef.current = onKey;
     upRef.current = onUp;
   });
   useEffect(() => {
-    if (!enabled || demo) return;
+    if (!enabled || demo || counting) return;
     const down = (e: KeyboardEvent) => {
       if (e.repeat && !repeat) {
         if (e.key === ' ' || e.key.startsWith('Arrow')) e.preventDefault();
@@ -104,5 +107,5 @@ export function useKeys(
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
     };
-  }, [enabled, repeat, demo]);
+  }, [enabled, repeat, demo, counting]);
 }
