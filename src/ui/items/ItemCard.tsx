@@ -114,7 +114,11 @@ export function ItemCard({
   const look = def ? deviceLook(def) : null;
   const isPresent = def?.type === 'present';
   const artName = def ? (isPresent ? presentArt(item) : def.art) : undefined;
-  const green = useGreenArt(artName && !isPresent ? ASSETS.itemArt(artName) : undefined, GREEN_PX);
+  // The greens use the pixel version where there is one (59, section 15).
+  const green = useGreenArt(
+    artName && !isPresent ? ASSETS.itemPixelSource(artName) : undefined,
+    GREEN_PX,
+  );
 
   // An item with a fixed Quality (or none) has nothing left to roll.
   const unrolled = !!def && unrolledProp && hasQuality(def) && !def.fixedQuality;

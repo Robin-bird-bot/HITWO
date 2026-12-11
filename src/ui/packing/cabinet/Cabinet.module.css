@@ -181,7 +181,8 @@
   color: #3a2410;
   font-size: 14px;
 }
-.chip img {
+.chip img,
+.chip .thumb {
   width: 30px;
   height: 30px;
   object-fit: contain;
@@ -675,6 +676,11 @@
   text-align: center;
 }
 
+/* A cell of the thumbnails sheet (59, section 7), sized like the picture it stands for. */
+.thumb {
+  display: inline-block;
+}
+
 /* symbols: plaques in the item type's colors */
 .sym {
   position: relative;
@@ -689,7 +695,8 @@
     inset 0 -5px 0 rgba(0, 0, 0, 0.18),
     0 3px 0 rgba(40, 20, 10, 0.5);
 }
-.sym img {
+.sym img,
+.sym .thumb {
   width: 82px;
   height: 82px;
   object-fit: contain;
@@ -1137,7 +1144,8 @@
   place-items: center;
   position: relative;
 }
-.slot img {
+.slot img,
+.slot .thumb {
   width: 40px;
   height: 40px;
   object-fit: contain;
@@ -1163,6 +1171,7 @@
   opacity: 0.25;
 }
 .slotPop img,
+.slotPop .thumb,
 .slotPop .sk {
   animation: plop 0.45s cubic-bezier(0.3, 1.8, 0.5, 1);
 }

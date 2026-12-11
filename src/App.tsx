@@ -25,6 +25,7 @@ import { startTutorial, type Tutorial } from './ui/tutorial/controller';
 import { WhosHiking } from './ui/who/WhosHiking';
 import { useHash } from './ui/app/useHash';
 import { DebugItems } from './ui/debug/DebugItems';
+import { GreenSheet } from './ui/debug/GreenSheet';
 import { DebugCards } from './ui/debug/DebugCards';
 import { HatFitter } from './ui/hats/HatFitter';
 import { DebugChallenges } from './ui/debug/DebugChallenges';
@@ -38,6 +39,7 @@ import { HikerSelect, type Selection } from './ui/select/HikerSelect';
 import { EMPTY_BUILDS } from './ui/select/teamBuilder';
 import { selectionOf } from './ui/select/selection';
 import { PackingBackdrop, PackingScreen } from './ui/packing/PackingScreen';
+import { preloadSheets } from './ui/packing/sheets';
 import { useSkipPacking } from './ui/debug/testingSettings';
 import { DebugMap } from './ui/debug/DebugMap';
 import { DebugPanel } from './ui/debug/DebugPanel';
@@ -155,12 +157,15 @@ function Screens() {
   // While Who's Hiking is up: the menu's first map still loads.
   useEffect(() => {
     if (screen === 'who') preloadMenu();
+    // While hiker select is up: the packing machine's sheets load (59, section 7).
+    if (screen === 'select') preloadSheets();
   }, [screen]);
 
   if (hash.startsWith('#debug-map')) return <DebugMap hash={hash} />;
   if (hash.startsWith('#debug-cards') && debugEnabled()) return <DebugCards />;
   if (hash.startsWith('#debug-hats') && debugEnabled()) return <HatFitter />;
   if (hash.startsWith('#debug-items') && debugEnabled()) return <DebugItems />;
+  if (hash.startsWith('#debug-green-sheet') && debugEnabled()) return <GreenSheet />;
   if (hash.startsWith('#debug-challenges') && debugEnabled()) return <DebugChallenges />;
   if (hash.startsWith('#debug-minigame') && debugEnabled()) return <DebugMinigame hash={hash} />;
   if (hash.startsWith('#mockup-conditions') && debugEnabled()) return <ConditionsMockup />;

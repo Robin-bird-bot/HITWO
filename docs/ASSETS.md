@@ -177,6 +177,7 @@ The sky is a CSS gradient that changes with the phase (see "UI patterns" in the 
 
 ## Phase 12g: trimmed icons
 
+- **The packing machine's sheets** (`public/assets/items/green/`, 59-injuries-slots-and-black-diamond.md, section 7): `items-green.png` (every findable item in TrailMate's LCD greens, 42 px cells, 16 a row, plus the acorn cap) and `items-thumb.png` (the same items in color at 96 px, for the cabinet), each with a `.json` map of item id to cell. Made in the browser by the game's own code on `#debug-green-sheet` (dev server): save its four files here and commit them whenever an item is added (a test fails until then). **Pixel versions for the greens** (`public/assets/items/pixel/`, section 15): `fire-flower.png` is the Fire Flower without its flame wash; `ASSETS.itemPixelSource(art)` uses a file here when `PIXEL_ART` in `src/config/assets.ts` lists it.
 - **Trimmed item and resource icons** (`public/assets/items/trim/`, `public/assets/resources/trim/`): copies of every item and resource icon cropped to its drawing with a 4% margin, so a fixed box shows them at about the same size (44-phase-12g.md, section 9.1). Written by `tools/art/trim_icons.py` (Python 3 and Pillow); run it again whenever art is added, and commit the copies with the art. The Ranger Station's shelf loads them via `ASSETS.itemTrim(art)` and `ASSETS.resourceTrim(id)`.
 
 ## Dec 4: the card reveal

@@ -5,19 +5,13 @@
 import type { CSSProperties } from 'react';
 import { ASSETS } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
-import { ITEMS } from '../../../content/items';
 import { itemPool } from '../../../packing/logic';
 import type { Paint, Skin, SkinText } from '../machine';
-import { CabinetMachine, CabinetSymbol, ItemArt } from './Cabinet';
+import { CabinetMachine, CabinetSymbol, ItemArt, ThumbArt } from './Cabinet';
 import { CAB_TYPE } from './colors';
 import styles from './Cabinet.module.css';
 
 const P = BALANCE.packing;
-
-const itemArt = (itemId: string) => {
-  const art = ITEMS[itemId]?.art;
-  return art ? ASSETS.itemArt(art) : undefined;
-};
 
 const paint: Paint = {
   typeVars: (t) => ({ '--c1': CAB_TYPE[t][0], '--c2': CAB_TYPE[t][1] }) as CSSProperties,
@@ -26,7 +20,7 @@ const paint: Paint = {
   capVars: () => ({ background: 'linear-gradient(#fff2b0, #e8c55a)' }) as CSSProperties,
   typeChip: (t) => (
     <div className={styles.chip}>
-      <img src={itemArt(itemPool(t, 1)[0] ?? '')} alt="" />
+      <ThumbArt itemId={itemPool(t, 1)[0] ?? ''} />
     </div>
   ),
   sizeChip: (n) => (

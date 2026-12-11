@@ -22,6 +22,7 @@ import { Icon } from '../../icons/Icon';
 import { TYPE_ICON } from '../../items/itemLook';
 import { portraitArt } from '../../hikers/portraitArt';
 import { useGreenArt } from '../greenify';
+import { CAP_CELL, sheetCell } from '../sheets';
 import type { Kit, ReelView, SkinFx, SkinProps, StampView } from '../machine';
 import { ReelStrip } from '../parts';
 import { owedWords, TIER_SUFFIX, TYPE_LABEL } from '../words';
@@ -66,13 +67,19 @@ function noiseUrl(): string {
 
 const greenResource = (id: string) => asset(`resources-green/${id}.png`);
 
-/** An item's art in LCD greens (blank until it's made); its type's icon when it has no art yet. */
+/**
+ * An item's art in LCD greens: its cell on the greens sheet, or (not on the
+ * sheet) made on the spot and blank until then; its type's icon when it has
+ * no art yet.
+ */
 export function GreenItem({ itemId, className }: { itemId: string; className?: string }) {
   const def = ITEMS[itemId];
-  const url = useGreenArt(def?.art ? ASSETS.itemArt(def.art) : undefined);
+  const cell = sheetCell('green', itemId);
+  const url = useGreenArt(!cell && def?.art ? ASSETS.itemPixelSource(def.art) : undefined);
   if (def && !def.art) {
     return <Icon name={TYPE_ICON[def.type]} size={26} color="#2B3A23" strokeWidth={2.4} />;
   }
+  if (cell) return <span className={join(className, styles.sprite)} style={cell} />;
   return url ? (
     <img className={className} src={url} alt="" draggable={false} />
   ) : (
@@ -91,9 +98,11 @@ function Brackets() {
   );
 }
 
-/** The acorn cap in LCD greens (bundles with caps, 39-phase-12c.md #1). */
+/** The acorn cap in LCD greens (bundles with caps, 39-phase-12c.md #1), from the greens sheet when it's there. */
 export function GreenCap({ className }: { className?: string }) {
-  const url = useGreenArt(ASSETS.icons.acornCaps);
+  const cell = sheetCell('green', CAP_CELL);
+  const url = useGreenArt(cell ? undefined : ASSETS.icons.acornCaps);
+  if (cell) return <span className={join(className, styles.sprite)} style={cell} />;
   return url ? (
     <img className={className} src={url} alt="" draggable={false} />
   ) : (

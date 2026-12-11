@@ -2119,6 +2119,17 @@ export const BALANCE = {
       /** TrailMate boots in about this long; a new party skips most of it. */
       bootMs: 2500,
     },
+    /**
+     * Dec 10 (59-injuries-slots-and-black-diamond.md, sections 7 to 9).
+     * `sheets`: the pre-made greens and thumbnails sheets, cells a row, and
+     * the cabinet's thumbnail size (px).
+     * `claim`: how long the plate says a bag is full; how far and how long a
+     * full hiker's card shakes; how long dark reels take to light up again
+     * before a spin rolls.
+     * TODO(wyatt): [16] cells a row, [96 px] thumbnails; [1600 ms], [7 px for 380 ms], [260 ms].
+     */
+    sheets: { columns: 16, thumbPx: 96 },
+    claim: { fullNoteMs: 1600, shakePx: 7, shakeMs: 380, relightMs: 260 },
   },
 
   /** XP and levels (01-design-doc.md, "XP"; Wyatt, Nov 20). Hikers start at level 0. */
