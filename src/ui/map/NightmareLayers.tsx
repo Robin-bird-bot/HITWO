@@ -455,6 +455,7 @@ export function AreaBanner({
     <div className={styles.banner} role="status">
       <div className={styles.bannerTitle}>{event.title}</div>
       <div className={styles.bannerLine}>{event.line}</div>
+      {event.heal && <div className={styles.bannerHeal}>{event.heal}</div>}
     </div>
   );
 }

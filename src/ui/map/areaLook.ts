@@ -62,7 +62,12 @@ export interface BannerWords {
   id: number;
   title: string;
   line: string;
+  /** Black Diamond's party injuries: a slot came back with it (59, section 3). */
+  heal?: string;
 }
+
+/** The banner's second line when the party gets an injury slot back (59-60-game-text.md). */
+export const PARTY_HEAL_LINE = 'The party heals: an injury slot is back.';
 
 /**
  * The latest banner this hike: a new area (`AREA 2 · THE EMBERS`), or
@@ -71,8 +76,10 @@ export interface BannerWords {
 export function lastBanner(state: GameState): BannerWords | undefined {
   for (let i = state.log.length - 1; i >= 0; i--) {
     const e = state.log[i]!;
-    if (e.kind === 'areaReached') return { id: e.id, ...areaBanner(e.area, e.tier) };
-    if (e.kind === 'loopReached') return { id: e.id, ...loopBanner(e.loop) };
+    // A party slot healed with it (written just after it).
+    const heal = state.log[i + 1]?.kind === 'partyInjuryHealed' ? { heal: PARTY_HEAL_LINE } : {};
+    if (e.kind === 'areaReached') return { id: e.id, ...areaBanner(e.area, e.tier), ...heal };
+    if (e.kind === 'loopReached') return { id: e.id, ...loopBanner(e.loop), ...heal };
   }
   return undefined;
 }

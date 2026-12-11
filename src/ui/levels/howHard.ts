@@ -133,6 +133,12 @@ export function addedChallenges(id: DifficultyId): string[] {
   if (d.areaLooks) {
     out.push('Smog every afternoon and night in the last area: you only see the tiles next to you');
   }
+  // Black Diamond's party injuries (59, section 3).
+  if (d.partyInjuries) {
+    out.push(
+      `The party shares ${d.partyInjuries.slots} injuries. When they’re full, an injury knocks a hiker out.`,
+    );
+  }
   if (d.kitPicks.max !== null) out.push(`At most ${d.kitPicks.max} items to start`);
   if (d.luckBonus < 0) out.push(`−${-d.luckBonus} Luck for every hiker`);
   if (d.nightEventsCertain) out.push('A night event every night without a watch');
