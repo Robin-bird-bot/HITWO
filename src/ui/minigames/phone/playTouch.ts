@@ -36,6 +36,7 @@ export function way4(way: Way): Way4 | null {
  * The kit's gestures on the game while the player plays it on the phone
  * layer (never the demo, nor the count-in). `screen`: a finger on a strip,
  * off its controls, reaches them too (64-touch-reworks.md, section 4).
+ * `doubleMs`: the game's own double tap (the ranger stations').
  */
 export function usePlayerTouch(
   sceneRef: RefObject<HTMLElement | null>,
@@ -44,6 +45,7 @@ export function usePlayerTouch(
   gestures: GameGestures,
   ways: 4 | 8 = 4,
   screen = false,
+  doubleMs?: number,
 ): ReturnType<typeof useGameGestures> {
   const demo = useDemoMode();
   const counting = useCountingIn();
@@ -51,6 +53,7 @@ export function usePlayerTouch(
     on: phone.on && live && !demo && !counting,
     ways,
     screen,
+    ...(doubleMs === undefined ? {} : { doubleMs }),
   });
 }
 

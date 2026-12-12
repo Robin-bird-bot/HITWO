@@ -18,9 +18,14 @@
  * Click or tap to walk (double-click, or hold Shift, to run); next to
  * furniture, click it or press E to search it, or to hide in a locker or
  * barrel (E or a click again gets out); click a door or walk into it to go
- * through. In Phone mode (60-phone-controls.md, section 8.2) the left
- * stick walks (all the way runs), the right one points the headlamp, and
- * SEARCH does what E does there (HIDE, GET OUT, or OPEN at a door).
+ * through. A click on a piece further off walks to it, then searches it or
+ * hides in it (64-touch-reworks.md, section 5). In Phone mode, MOVE: TAP
+ * (64, section 5): tap where to go or what to use, tap twice to run, the
+ * LIGHT stick points the headlamp (let go, it points ahead), the piece
+ * headed for blinks and a floor target gets a ring; or STICKS
+ * (60-phone-controls.md, section 8.2): the left stick walks (all the way
+ * runs), the right one points the headlamp, and SEARCH does what E does
+ * there (HIDE, GET OUT, or OPEN at a door).
  *
  * Every bear's steps are heard (57-minigame-changes.md, section 1.1), louder
  * as it comes closer along the way through the station and from its side;
@@ -62,7 +67,19 @@ import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { cameraShift, sx, sy, toCellAt } from '../station/coords';
 import { StationScene } from '../station/StationScene';
-import { creepyButton, creepyPress, creepySticks, PHONE_CREEPY } from '../station/phoneStation';
+import {
+  blinkOn,
+  creepyButton,
+  creepyHint,
+  creepyLight,
+  creepyPress,
+  creepySticks,
+  creepyTap,
+  PHONE_CREEPY,
+  ringOpacity,
+  walkTarget,
+} from '../station/phoneStation';
+import { usePlayerTouch } from '../phone/playTouch';
 import { usePhoneInput } from '../phone/usePhoneInput';
 import { useJumpScares } from '../../app/lookSettings';
 import { useReducedMotion } from '../../app/useReducedMotion';
@@ -74,6 +91,7 @@ import { useStepsSilent } from './stepSense';
 
 const CS = BALANCE.minigames.creepyStation;
 const ST = BALANCE.minigames.station;
+const G = BALANCE.phone.gesture;
 /** The middle of an area (cells): the camera that shows it whole. */
 const areaMiddle = (area: number) => ({ x: area * ST.cols + ST.cols / 2, y: ST.rows / 2 });
 
@@ -90,6 +108,9 @@ const KEYS: Readonly<Record<string, [number, number]>> = {
 
 export function CreepyStation({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
+  // `&lit=1` on #debug-minigame: the lights on and every bear shown, for
+  // stills of the rooms, the doors and where the bears go (64, section 1–2).
+  const allLit = settings.lit === '1';
   // The bear jumpscare (48, section 7): not in a demo or a still, and the catch
   // holds the game while it plays.
   const demo = useDemoMode();
@@ -122,15 +143,37 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
     phoneRef.current = phone;
   });
   const sticks = phone.on && !demo;
+  // MOVE: TAP (64, section 5): taps on the game, and the LIGHT stick.
+  const tapPick = phone.on && phone.choice === 'tap';
   useFixedLoop(
     running,
     setGame,
     sticks
       ? (s, dt) => {
           const ph = phoneRef.current;
-          return tick(creepySticks(s, ph.stick('walk'), ph.stick('look')), dt);
+          return tick(
+            tapPick
+              ? creepyLight(s, ph.stick('look'))
+              : creepySticks(s, ph.stick('walk'), ph.stick('look')),
+            dt,
+          );
         }
       : tick,
+  );
+  // A tap: walk to what it picks (its cell in the hiker's area); a double tap runs there.
+  const cellAt = (s: typeof game, p: { x: number; y: number }) =>
+    toCellAt(p, areaMiddle(areaOf(s, s.pos)));
+  const touch = usePlayerTouch(
+    sceneRef,
+    phone,
+    running && tapPick,
+    {
+      onTap: (p) => setGame((s) => creepyTap(s, cellAt(s, p))),
+      onDoubleTap: (p) => setGame((s) => creepyTap(s, cellAt(s, p), true)),
+    },
+    4,
+    false,
+    G.stationDoubleMs,
   );
   useReportOnce(game, still, onDone, result);
   const button = creepyButton(game);
@@ -237,12 +280,13 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
     if (!running || demo) return;
     const p = toCellAt(toScene(sceneRef.current, e.clientX, e.clientY), camera);
     const cell = { x: Math.floor(p.x), y: Math.floor(p.y) };
-    // A double tap runs.
-    // real time: two taps close together run (input).
+    // A double-click runs.
+    // real time: two clicks close together run (input).
     const t = performance.now();
     const twice =
-      t - lastTap.current.at < 350 &&
-      Math.abs(cell.x - lastTap.current.x) + Math.abs(cell.y - lastTap.current.y) <= 1;
+      t - lastTap.current.at < G.stationDoubleMs &&
+      Math.abs(cell.x - lastTap.current.x) + Math.abs(cell.y - lastTap.current.y) <=
+        G.stationDoubleCells;
     lastTap.current = { at: t, ...cell };
     setGame((s) => walkTo(s, cell, twice || shift.current));
   };
@@ -281,6 +325,12 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
     game.stage === 'door'
       ? Math.max(0, 1 - Math.abs(game.stageTime - CS.fadeSec / 2) / (CS.fadeSec / 2))
       : 0;
+  // TAP: where the walk is headed (the piece blinks, a floor cell gets a ring).
+  const headed = tapPick && !demo && game.stage === 'search' ? walkTarget(game) : null;
+  const headedPiece =
+    headed && 'piece' in headed
+      ? game.plan.furniture.find((f) => f.id === headed.piece)
+      : undefined;
 
   return (
     <GameShell
@@ -295,11 +345,7 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
           ? { body: <AreaStrip count={game.areas} here={area} keys={keysByArea(game)} /> }
           : {}),
       }}
-      hint={
-        open
-          ? 'THE EXIT →'
-          : `FIND ${needed} KEYS. IF A BEAR SEES YOU, HIDE IN A LOCKER OR BARREL. RUNNING IS LOUD.`
-      }
+      hint={creepyHint(game, tapPick)}
       banner={
         game.stage === 'caught'
           ? 'CAUGHT!'
@@ -321,8 +367,7 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
         ) : null
       }
       active={game.over ? undefined : who}
-      onPointerDown={onDown}
-      onPointerMove={onMove}
+      {...(tapPick ? touch : { onPointerDown: onDown, onPointerMove: onMove })}
       overlay={
         scare && game.stage === 'caught' ? (
           <Jumpscare key={game.events.findLast((e) => e.kind === 'caught')?.at} options={scare} />
@@ -339,7 +384,7 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
           hiker={who ? byId(who) : undefined}
           searched={game.searched}
           hidden={game.hidden !== null}
-          darkness={0.96}
+          darkness={allLit ? 0 : 0.96}
           camera={camera}
           highlight={unsearched}
           pose={
@@ -396,7 +441,7 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
               )}
               {/* Bears and their sight, where the light falls on them. */}
               {game.bears.map((b, k) => {
-                if (!lit(game.plan, game.pos, game.facing, b.pos)) return null;
+                if (!allLit && !lit(game.plan, game.pos, game.facing, b.pos)) return null;
                 const half = (CS.bear.coneDeg * Math.PI) / 360;
                 const r = bearFor(tier).sight * ST.cell;
                 const x = sx(b.pos.x);
@@ -494,6 +539,29 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
                   +{prizeLabel({ kind: 'resources', ids: [e.resource ?? ''] })}
                 </text>
               ))}
+              {/* TAP: the piece the hiker's headed for blinks; a floor target's ring fades on arrival. */}
+              {headedPiece && blinkOn(game.time, reduced) && (
+                <rect
+                  x={sx(headedPiece.x) - 0.5}
+                  y={sy(headedPiece.y) - 0.5}
+                  width={headedPiece.w * ST.cell + 1}
+                  height={ST.cell + 1}
+                  fill="none"
+                  stroke={g(9)}
+                  strokeWidth={0.8}
+                />
+              )}
+              {headed && 'floor' in headed && (
+                <circle
+                  cx={sx(headed.floor.x + 0.5)}
+                  cy={sy(headed.floor.y + 0.5)}
+                  r={ST.cell * 0.55}
+                  fill="none"
+                  stroke={g(9)}
+                  strokeWidth={0.7}
+                  opacity={ringOpacity(headed.left)}
+                />
+              )}
               {hiding && (
                 <rect
                   x={sx(hiding.x) - 0.5}

@@ -65,11 +65,18 @@ type Handlers = Required<
 /**
  * Pointer handlers for the game's play area; `on` false (a computer, the
  * demo) gives none. `screen`: a strip's finger reaches them too (section 4).
+ * `doubleMs`: a game's own double tap, in place of the usual `doubleMs`
+ * (the ranger stations', 64 section 5).
  */
 export function useGameGestures(
   sceneRef: RefObject<HTMLElement | null>,
   gestures: GameGestures,
-  { on = true, ways = 4, screen = false }: { on?: boolean; ways?: 4 | 8; screen?: boolean } = {},
+  {
+    on = true,
+    ways = 4,
+    screen = false,
+    doubleMs,
+  }: { on?: boolean; ways?: 4 | 8; screen?: boolean; doubleMs?: number } = {},
 ): Partial<Handlers> {
   const fingers = useRef(new Map<number, Finger>());
   const lastTap = useRef<Sample | null>(null);
@@ -116,7 +123,8 @@ export function useGameGestures(
     const g = lifted ? classifyGesture([...f.samples, sampleOf(e)], ways) : null;
     if (g?.kind === 'tap' && !f.held) {
       const tap = f.samples[0]!;
-      if (lastTap.current && isDoubleTap(lastTap.current, tap)) {
+      const G = doubleMs === undefined ? undefined : { ...BALANCE.phone.gesture, doubleMs };
+      if (lastTap.current && isDoubleTap(lastTap.current, tap, G)) {
         lastTap.current = null;
         latest.current.onDoubleTap?.(p);
       } else {

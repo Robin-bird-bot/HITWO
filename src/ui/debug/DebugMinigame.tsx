@@ -9,6 +9,9 @@
  * `&popup=1`: its challenge pop-up first, on the stage, as the Gallery opens
  * it (PLAY, Prepare with made-up packs; the phone's sheet in Phone mode), for
  * stills of the pop-up and of PLAY (63-phone-patch.md, sections 6 and 8).
+ * Abandoned Ranger Station's `&lit=1`: the lights on and every bear shown
+ * (64-touch-reworks.md, sections 1–2), e.g.
+ * `#debug-minigame?game=creepyStation&tier=2&seed=4&lit=1`.
  */
 import { useState } from 'react';
 import { defaultSettings, MINIGAME_BY_ID } from '../../minigames/catalog';

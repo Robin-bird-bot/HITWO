@@ -354,3 +354,30 @@ export const WALK_SWITCH: PhoneSwitch = {
     { id: 'stick', word: 'STICK', line: 'Lean the stick to walk or back up.' },
   ],
 };
+
+/**
+ * MOVE: TAP · STICKS, the ranger stations' (64-touch-reworks.md, sections 3
+ * and 5). TAP first, the default; STICKS is today's scheme, unchanged.
+ */
+export const CREEPY_SWITCH: PhoneSwitch = {
+  action: 'MOVE',
+  picks: [
+    {
+      id: 'tap',
+      word: 'TAP',
+      line: 'Tap where to go. Tap something to search it or hide in it. The right stick points your light.',
+    },
+    { id: 'sticks', word: 'STICKS', line: 'The left stick walks, the right stick looks.' },
+  ],
+};
+export const BOUNTIFUL_SWITCH: PhoneSwitch = {
+  action: 'MOVE',
+  picks: [
+    {
+      id: 'tap',
+      word: 'TAP',
+      line: 'Tap where to go. Tap something to search it. The right stick points your light.',
+    },
+    { id: 'sticks', word: 'STICKS', line: 'The left stick walks, the right stick looks.' },
+  ],
+};
