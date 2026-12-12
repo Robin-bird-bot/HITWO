@@ -6,21 +6,24 @@
  * frame; a strip each side holds the controls the game's scheme asks for,
  * so thumbs never cover the game. The notch's safe areas are shaded with
  * faint diagonal lines, and the game's hint shows at the top of the left
- * strip.
+ * strip. With `screen` (64-touch-reworks.md, section 4), a finger on a
+ * strip, off its controls, reaches the game's gestures (screenTouch.ts).
  */
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { BALANCE } from '../../../config/balance';
-import { GAME } from '../../../minigames/screen';
+import { GAME, SCENE } from '../../../minigames/screen';
 import { useJoysticks, useStickSize, stickScale } from '../../app/device';
 import { TriText } from '../../icons/Tri';
 import { FadeIn } from '../../loading/FadeIn';
 import { usePhoneChoice } from './choice';
 import { phoneLayout, type Strip } from './layout';
 import { PhoneButton } from './PhoneButton';
+import { PhonePad } from './PhonePad';
 import { PhoneToggle } from './PhoneToggle';
-import { controlsFor, type PhoneControl } from './scheme';
+import { controlsFor, floatReachPx, hintFor, screenFor, type PhoneControl } from './scheme';
 import { usePhoneScreen } from './screen';
+import { stripTouch } from './screenTouch';
 import { Stick } from './Stick';
 import { createPhoneStore, PhoneStoreContext, useStoreVersion } from './store';
 import styles from './phone.module.css';
@@ -30,20 +33,28 @@ export function PhoneControls({
   controls,
   float = false,
   scale = 1,
+  side = 'left',
+  reach = 0,
 }: {
   controls: readonly PhoneControl[];
   float?: boolean;
   scale?: number;
+  /** The strip they're in. */
+  side?: 'left' | 'right';
+  /** Float: how far a stick's area reaches into the game (px). */
+  reach?: number;
 }) {
   return (
     <>
       {controls.map((c) =>
         c.kind === 'stick' ? (
-          <Stick key={c.id} control={c} float={float} scale={scale} />
+          <Stick key={c.id} control={c} float={float} scale={scale} side={side} reach={reach} />
         ) : c.kind === 'button' ? (
           <PhoneButton key={c.id} control={c} scale={scale} />
         ) : c.kind === 'toggle' ? (
           <PhoneToggle key={c.id} control={c} scale={scale} />
+        ) : c.kind === 'pad' ? (
+          <PhonePad key={c.id} control={c} scale={scale} />
         ) : (
           <p key={c.text} className={styles.note}>
             {c.text}
@@ -67,17 +78,25 @@ export function PhoneGameLayer({
   useStoreVersion(store);
   const screen = usePhoneScreen();
   const L = phoneLayout(screen.width, screen.height, screen.safe);
+  // The game reads it as it draws (pieces lifted above the finger, 64-touch-reworks.md,
+  // section 11): set as the layer lays out, before the game under it renders.
+  store.setUnitPx(L.scale * (GAME.width / SCENE.width));
   const scheme = store.scheme();
   const [choice] = usePhoneChoice(scheme?.game ?? '');
   const float = useJoysticks() === 'float';
   const scale = stickScale(useStickSize());
-  const hint = scheme?.hint ?? store.hint();
+  const hint = hintFor(scheme, choice) ?? store.hint();
+  const reach = floatReachPx(scheme, choice, L.scene.w);
+  // `screen`: a finger on a strip's empty part goes to the game's gestures.
+  const touch = screenFor(scheme, choice) ? stripTouch(() => store.screen()) : null;
 
   const strip = (side: 'left' | 'right', s: Strip) => (
     <div
       className={styles.strip}
       data-side={side}
+      data-screen={touch ? '' : undefined}
       style={{ left: s.usable.x, top: s.usable.y, width: s.usable.w, height: s.usable.h }}
+      {...touch}
     >
       {side === 'left' && hint && (
         <p className={styles.hint} style={{ fontSize: BALANCE.phone.hintPx }}>
@@ -94,6 +113,8 @@ export function PhoneGameLayer({
           controls={controlsFor(side === 'left' ? scheme?.left : scheme?.right, choice)}
           float={float}
           scale={scale}
+          side={side}
+          reach={reach}
         />
       </div>
     </div>

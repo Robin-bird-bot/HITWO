@@ -9,9 +9,12 @@
  *
  * WASD or the arrows walk; E takes a mug at a brewer with cocoa, brews
  * faster held at a dry one, and slides the next mug at a counter's end. In
- * Phone mode (60-phone-controls.md, section 8) the WALK stick walks and MUG
- * is E, lit when it would do something. When the shift ends, everyone's
- * results stay up: {NAME} SERVED {n}, with the prize steps they reached.
+ * Phone mode, MOVE: TAP (64-touch-reworks.md, section 6): tap a brewer, a
+ * counter or the floor to go there, swipe down for a mug, left to slide
+ * it, and hold to brew faster (phoneCocoaCounter.ts); or STICK
+ * (60-phone-controls.md, section 8): the WALK stick walks and MUG is E, lit
+ * when it would do something. When the shift ends, everyone's results stay
+ * up: {NAME} SERVED {n}, with the prize steps they reached.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { cocoaCounterBot, type CocoaAction } from '../../../minigames/cocoaCounter/bot';
@@ -98,7 +101,19 @@ import {
   SLASH_ROWS,
   stillGame,
 } from './art';
-import { PHONE } from './phoneCocoaCounter';
+import {
+  cocoaTap,
+  doKept,
+  holdBrew,
+  keepSwipe,
+  onTheWay,
+  PHONE,
+  swipeAt,
+  tapTarget,
+} from './phoneCocoaCounter';
+import type { Way } from '../phone/gestures';
+import { usePlayerTouch } from '../phone/playTouch';
+import { hintFor } from '../phone/scheme';
 import { usePhoneInput } from '../phone/usePhoneInput';
 
 const PIXEL = { imageRendering: 'pixelated' } as const;
@@ -481,15 +496,75 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
   const reduced = useReducedMotion();
   // Phone mode (60, section 8): the WALK stick holds the arrows, MUG holds E.
   const phone = usePhoneInput(PHONE, { active: hikers.find((h) => h.id === game.server) });
-  useFixedLoop(running, setGame, tick);
+  // MOVE: TAP (64-touch-reworks.md, section 6): taps, swipes and holds; swipes and holds
+  // reach the game from the strips too (`screen`).
+  const tapPick = phone.on && phone.choice === 'tap';
+  // The swipes made on the way to a spot, for the arrival, and the finger holding still.
+  const kept = useRef<readonly Way[]>([]);
+  const holder = useRef<number | null>(null);
+  // A mug onto the tray clinks, one slid off it slides (as E's do, from the frame on screen).
+  const mugSound = (before: CocoaCounterState, after: CocoaCounterState) => {
+    if (after.tray.length > before.tray.length) mgSfx('infoboard.clink', { volume: 0.6 });
+    else if (after.mugs.length > before.mugs.length) mgSfx('shuffle.slide');
+  };
+  const touch = usePlayerTouch(
+    sceneRef,
+    phone,
+    running && tapPick,
+    {
+      // A tap that picks something walks there, and clears the swipes kept for the last spot.
+      onTap(at) {
+        if (!tapTarget(game, at.x, at.y)) return;
+        kept.current = [];
+        setGame((s) => cocoaTap(s, at));
+      },
+      onSwipe(way) {
+        if (onTheWay(game)) {
+          kept.current = keepSwipe(kept.current, way);
+          return;
+        }
+        mugSound(game, swipeAt(game, way));
+        setGame((s) => swipeAt(s, way));
+      },
+      onHold(_at, finger) {
+        holder.current = finger;
+      },
+      onUp(_at, finger) {
+        if (holder.current !== finger) return;
+        holder.current = null;
+        setGame((s) => release(s));
+      },
+    },
+    4,
+    true,
+  );
+  const tapLive = running && tapPick && !demo;
+  // On arrival, the swipes kept on the way, in order.
+  useEffect(() => {
+    if (!tapLive || onTheWay(game) || !kept.current.length) return;
+    const ways = kept.current;
+    kept.current = [];
+    mugSound(game, doKept(game, ways));
+    setGame((s) => doKept(s, ways));
+  }, [tapLive, game]);
+  // Gestures off (the shift's end): nothing kept, no finger holding.
+  useEffect(() => {
+    if (tapLive) return;
+    kept.current = [];
+    holder.current = null;
+  }, [tapLive]);
+  // A finger held still at a dry brewer holds E while it's down.
+  useFixedLoop(
+    running,
+    setGame,
+    tapLive ? (s, dt) => tick(holder.current === null ? s : holdBrew(s), dt) : tick,
+  );
   useReportOnce(game, still, onDone, result);
   const colorOf = (id: string) => hikers.find((h) => h.id === id)?.color ?? g(5);
 
   // E: takes a mug or slides one (the sound from the frame on screen).
   const pressDown = () => {
-    const out = press(game);
-    if (out.tray.length > game.tray.length) mgSfx('infoboard.clink', { volume: 0.6 });
-    else if (out.mugs.length > game.mugs.length) mgSfx('shuffle.slide');
+    mugSound(game, press(game));
     setGame((s) => press(s));
   };
   const letGo = () => setGame((s) => release(s));
@@ -559,6 +634,24 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
   };
 
   useDemoBot(demo && running, game, cocoaCounterBot, (a: CocoaAction) => {
+    // TAP's demo (64-touch-reworks.md, section 13): a tap ring where the bot taps a brewer or
+    // a counter (or holds at a dry brewer), and a swipe arrow as it takes (down) or slides (left).
+    if (tapPick && a !== 'release') {
+      if (a === 'press') {
+        const does = eDoes(game);
+        if (does === 'take' || does === 'slide')
+          phone.mark({
+            kind: 'swipe',
+            x: game.x,
+            y: game.y,
+            way: does === 'take' ? 'down' : 'left',
+          });
+        else if (does === 'brew') phone.mark({ kind: 'tap', x: game.x, y: game.y });
+      } else {
+        const spot = game.spots[a.to];
+        if (spot) phone.mark({ kind: 'tap', x: spot.x, y: spot.y });
+      }
+    }
     if (a === 'press') setGame((s) => press(s));
     else if (a === 'release') setGame((s) => release(s));
     else setGame((s) => walkToSpot(s, a.to));
@@ -650,7 +743,11 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
         value: game.shiftSec > 0 ? Math.max(0, game.clock) / game.shiftSec : 0,
         live: running && !game.shiftOver,
       }}
-      hint={phone.on ? PHONE.hint : 'WASD MOVES · E: TAKE A MUG, HOLD TO BREW, SLIDE A MUG'}
+      hint={
+        phone.on
+          ? hintFor(PHONE, phone.choice)
+          : 'WASD MOVES · E: TAKE A MUG, HOLD TO BREW, SLIDE A MUG'
+      }
       hikers={hikers}
       word={(id) => `SERVED ${game.served[id] ?? 0}`}
       extra={(id) => (
@@ -662,9 +759,7 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
         />
       )}
       active={game.over ? undefined : game.server}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
+      {...(tapPick ? touch : { onPointerDown, onPointerMove, onPointerUp })}
     >
       <Scene>
         <image href={art('room.png')} width={320} height={240} style={PIXEL} />

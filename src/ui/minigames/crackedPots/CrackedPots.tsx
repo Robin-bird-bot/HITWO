@@ -10,6 +10,12 @@
  *
  * Drag a shard to its spot: it snaps in within [6] and locks; dropped
  * anywhere else it goes back to the blanket. No turning.
+ *
+ * On a phone (64-touch-reworks.md, section 11): the blanket takes all the
+ * room between the pots, the shards laid out on it in rows, biggest first,
+ * not overlapping; a finger picks a shard by its own pixels (or the nearest
+ * within [12 px]); the held shard is drawn [30 px] above the finger, with a
+ * faint shadow at its spot when it'll snap in, and lands where it's drawn.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
@@ -40,10 +46,13 @@ import q from '../quick/Quick.module.css';
 import { TurnBar } from '../quick/TurnBar';
 import { useFixedLoop, useReportOnce } from '../quick/useQuick';
 import styles from './CrackedPots.module.css';
-import { PHONE } from './phoneCrackedPots';
+import { blanketFor, pickShard, PHONE } from './phoneCrackedPots';
+import { usePlayerTouch } from '../phone/playTouch';
+import { usePieceTouch } from '../phone/pieces';
 import { usePhoneHint, usePhoneInput } from '../phone/usePhoneInput';
 
 const C = BALANCE.minigames.crackedPots;
+const PB = BALANCE.phone.touch.pieces.crackedPots;
 const potFile = (k: number) => `minigames/cracked-pots/${POT_MASKS[k]!.file}`;
 const EDGE = [29, 41, 24] as const;
 
@@ -155,7 +164,8 @@ async function makeArt(
 const HINT = 'PUT EACH SHARD BACK WHERE IT BROKE OFF. NO TURNING: THE SHAPES ARE THE PUZZLE.';
 
 export function CrackedPots({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
-  usePhoneInput(PHONE);
+  const phone = usePhoneInput(PHONE);
+  const pieceTouch = usePieceTouch();
   const hintInStrip = usePhoneHint(HINT);
   const tier = tierOf(settings);
   const cracks = pickOf(settings, 'cracks');
@@ -185,7 +195,25 @@ export function CrackedPots({ settings, hikers, seed, onDone, still = false }: P
     dy: number;
     x: number;
     y: number;
+    /** The finger holding it (a phone's drag is the first finger's alone). */
+    finger?: number;
   } | null>(null);
+  // On a phone (and its demo): the box between the pots, the round's shards in rows.
+  const box = pieceTouch.look
+    ? {
+        x: PB.box.left,
+        y: PB.box.top,
+        w: PB.box.right - PB.box.left,
+        h: PB.box.bottom - PB.box.top,
+      }
+    : null;
+  // The round's shards, placed ones too, so the rest keep their places (once a round).
+  const laidKey = game.shards
+    .map((x) => `${x.pot}.${x.id}.${x.x0}.${x.y0}.${x.w}.${x.h}`)
+    .join(',');
+  const laid = box ? blanketFor(laidKey, game, box, PB.gap) : null;
+  /** Where a loose shard lies: on a phone, its place in the rows; else where the game says. */
+  const restOf = (x: Shard) => (x.placed ? x.home : (laid?.get(x.id) ?? x.at));
   const byId = (id: string) => hikers.find((h) => h.id === id);
 
   // The round's art, cut once per round (and kept while the round plays).
@@ -249,6 +277,28 @@ export function CrackedPots({ settings, hikers, seed, onDone, still = false }: P
     act({ id: d.id, at: { x: d.x - d.dx, y: d.y - d.dy } });
   };
 
+  // On a phone: the first finger picks a shard by its pixels (or the nearest within
+  // [12 px]) and drags it, drawn `lift` above the finger; it lands where it's drawn.
+  const lift = pieceTouch.lift;
+  const fingerTouch = usePlayerTouch(sceneRef, phone, running, {
+    onDown(at, finger) {
+      if (drag || game.phase !== 'play') return;
+      const shard = pickShard(game, restOf, at, pieceTouch.reach);
+      if (!shard) return;
+      const rest = restOf(shard);
+      setDrag({ id: shard.id, dx: at.x - rest.x, dy: at.y - rest.y, x: at.x, y: at.y, finger });
+    },
+    onDrag(_by, at, _far, finger) {
+      if (drag?.finger !== finger) return;
+      setDrag({ ...drag, x: at.x, y: at.y });
+    },
+    onUp(at, finger) {
+      if (drag?.finger !== finger) return;
+      setDrag(null);
+      act({ id: drag.id, at: { x: at.x - drag.dx, y: at.y - drag.dy - lift } });
+    },
+  });
+
   const drawShard = (shard: Shard, x: number, y: number, lifted: boolean) => {
     const src = ready?.shards[shard.id];
     return (
@@ -278,15 +328,23 @@ export function CrackedPots({ settings, hikers, seed, onDone, still = false }: P
     return 'WAITING';
   };
   const dragged = drag ? game.shards.find((x) => x.id === drag.id) : undefined;
+  // Where the held shard is drawn (lifted on a phone), and whether it'd snap in there.
+  const held = drag && { x: drag.x - drag.dx, y: drag.y - drag.dy - lift };
+  const snaps =
+    !!dragged && !!held && Math.hypot(held.x - dragged.home.x, held.y - dragged.home.y) <= C.snap;
 
   return (
     <PixelScreen ref={sceneRef} measure={!still}>
       <div
         className={`${q.play} ${styles.play}`}
-        onPointerDown={onDown}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
-        onPointerLeave={onUp}
+        {...(pieceTouch.on
+          ? fingerTouch
+          : {
+              onPointerDown: onDown,
+              onPointerMove: onMove,
+              onPointerUp: onUp,
+              onPointerLeave: onUp,
+            })}
         onContextMenu={(e) => e.preventDefault()}
       >
         {/* The pots: a ghost picture (CAMERA), the outline, Tier I's cracks, and the shards in. */}
@@ -356,27 +414,54 @@ export function CrackedPots({ settings, hikers, seed, onDone, still = false }: P
           </span>
         ))}
 
-        {/* The blanket. */}
+        {/* The blanket (on a phone, all the room between the pots). */}
         <span
           className={`${ui.text} ${styles.blanketTitle}`}
-          style={{ left: C.blanket.left, width: C.blanket.right - C.blanket.left }}
+          style={
+            box
+              ? { left: box.x, width: box.w }
+              : { left: C.blanket.left, width: C.blanket.right - C.blanket.left }
+          }
         >
           THE SHARDS
         </span>
         <span
           className={styles.blanket}
-          style={{
-            left: C.blanket.left,
-            top: C.blanket.top,
-            width: C.blanket.right - C.blanket.left,
-            height: C.blanket.bottom - C.blanket.top,
-          }}
+          style={
+            box
+              ? { left: box.x, top: box.y, width: box.w, height: box.h }
+              : {
+                  left: C.blanket.left,
+                  top: C.blanket.top,
+                  width: C.blanket.right - C.blanket.left,
+                  height: C.blanket.bottom - C.blanket.top,
+                }
+          }
         />
         {game.shards.filter((x) => x.placed).map((x) => drawShard(x, x.home.x, x.home.y, false))}
+        {/* On a phone, a faint shadow at the shard's spot when it'll snap in there. */}
+        {pieceTouch.on && dragged && snaps && (
+          <span
+            className={styles.shadow}
+            style={{
+              left: dragged.home.x,
+              top: dragged.home.y,
+              width: dragged.w,
+              height: dragged.h,
+            }}
+          >
+            {ready?.shards[dragged.id] && (
+              <img className={ui.sprite} src={ready.shards[dragged.id]} alt="" draggable={false} />
+            )}
+          </span>
+        )}
         {game.shards
           .filter((x) => !x.placed && x.id !== drag?.id)
-          .map((x) => drawShard(x, x.at.x, x.at.y, false))}
-        {dragged && drag && drawShard(dragged, drag.x - drag.dx, drag.y - drag.dy, true)}
+          .map((x) => {
+            const at = restOf(x);
+            return drawShard(x, at.x, at.y, false);
+          })}
+        {dragged && held && drawShard(dragged, held.x, held.y, true)}
 
         {game.phase === 'between' && !game.over && game.rounds[game.round + 1] && (
           <span className={`${ui.box} ${q.handoff}`}>

@@ -43,6 +43,7 @@ import { Squares } from '../quick/TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { usePhoneInput } from '../phone';
 import { PILE_JUMP_PHONE } from './phonePileJump';
+import { hintFor } from '../phone/scheme';
 import { GameShell, Scene } from '../shell/GameShell';
 import { PixelHiker, PixelSprite } from '../shell/PixelSprite';
 import { chunkyByFeet } from '../shell/pixelPlacement';
@@ -275,7 +276,9 @@ export function PileJump({ settings, hikers, seed, onDone, still = false }: Puzz
     window.addEventListener('blur', clear);
     return () => window.removeEventListener('blur', clear);
   }, [running]);
-  // Phone mode (60, section 8): the STEER stick holds ← and →; the demo moves its knob.
+  // Phone mode (60, section 8): the STEER stick holds ← and →, or (STEER:
+  // BUTTONS, 63-phone-patch.md, section 12) ◀ STEER and STEER ▶ do; the demo
+  // moves the knob or lights the button.
   const stepping = current(game.turns);
   const phone = usePhoneInput(
     PILE_JUMP_PHONE,
@@ -283,6 +286,8 @@ export function PileJump({ settings, hikers, seed, onDone, still = false }: Puzz
   );
   useDemoBot(demo && running, game, pileJumpBot, (d) => {
     phone.mirror('steer', { x: d, y: 0 });
+    phone.mirror('steerLeft', d < 0);
+    phone.mirror('steerRight', d > 0);
     setGame((s) => steer(s, d));
   });
   // The jump's whoosh, a hit, a gust, and the landing.
@@ -403,7 +408,7 @@ export function PileJump({ settings, hikers, seed, onDone, still = false }: Puzz
       name={words.name}
       tier={tier}
       meter={{ label: 'DOWN', value: progress, live: game.stage === 'fall' }}
-      hint={phone.on ? words.phone : words.hint}
+      hint={phone.on ? (hintFor(PILE_JUMP_PHONE, phone.choice) ?? words.phone) : words.hint}
       banner={!game.over && who && !playing(game.turns) ? `${name}, YOUR TURN` : null}
       hikers={hikers}
       word={(id) => turnWord(game.turns, id)}

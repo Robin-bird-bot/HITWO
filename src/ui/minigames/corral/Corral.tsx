@@ -2,7 +2,8 @@
  * Corral on the GPS (48-hikers-games-and-gallery.md, section 9.8): a meadow
  * from above. Roped-off ground turns to pasture; the rope being laid is a
  * dark line; the elk bounds about the open meadow. On a phone
- * (60-phone-controls.md, section 8), the WALK stick, four ways.
+ * (60-phone-controls.md, section 8), the WALK stick, four ways; or MOVE:
+ * SWIPE (64-touch-reworks.md, section 7), swipes anywhere and a tap to stop.
  *
  * The look (50-gallery-mode-fixes-and-new-looks.md, section 10): a fenced
  * meadow in the pines, trampled grass for the roped-off ground, the rope
@@ -22,13 +23,23 @@ import {
   ROWS,
   share,
   tick,
+  type CorralState,
   type Dir,
 } from '../../../minigames/corral/logic';
 import { g, RED } from '../../../minigames/greens';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import { usePhoneInput } from '../phone';
+import { usePlayerTouch } from '../phone/playTouch';
+import { hintFor } from '../phone/scheme';
 import { DIR_VECTOR } from '../berryPatch/phoneBerryPatch';
-import { CORRAL_PHONE } from './phoneCorral';
+import { DIR_WAY } from '../phone/markShapes';
+import {
+  CORRAL_INPUT,
+  CORRAL_PHONE,
+  corralEarly,
+  corralSwipe,
+  type CorralInput,
+} from './phoneCorral';
 import { useDemoBot, useDemoMode } from '../demo';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
@@ -78,27 +89,64 @@ export function Corral({ settings, hikers, seed, onDone, still = false }: Puzzle
   const sceneRef = useRef<HTMLDivElement>(null);
   const running = !still && !game.over;
   const demo = useDemoMode();
-  useFixedLoop(running, setGame, tick);
-  useReportOnce(game, still, onDone, result);
   const who = current(game.turns);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
+  // Phone mode: the WALK stick holds the arrows; the demo moves its knob as the bot walks.
+  const phone = usePhoneInput(CORRAL_PHONE, who ? { active: byId(who) } : {});
+  // MOVE: SWIPE (64-touch-reworks.md, section 7): swipes and taps anywhere, the strips too.
+  const swipe = phone.on && phone.choice === 'swipe';
+  const touch = usePlayerTouch(
+    sceneRef,
+    phone,
+    running && swipe,
+    {
+      onSwipe: (way) => setGame((s) => corralSwipe(s, way)),
+      onTap: () => setGame((s) => corralSwipe(s, 'tap')),
+    },
+    4,
+    true,
+  );
+  // On a phone a turn pushed a moment early still counts (63-phone-patch.md,
+  // section 9.4): the way held goes through `corralEarly`, each frame and as
+  // it changes. A swipe holds its way in the game itself.
+  const early = phone.on && !demo && !swipe;
+  const heldWay = useRef<Dir | null>(null);
+  const input = useRef<CorralInput>(CORRAL_INPUT);
+  const give = (s: CorralState): CorralState => {
+    const e = corralEarly(s, input.current, heldWay.current);
+    input.current = e.input;
+    return e.state;
+  };
+  useFixedLoop(running, setGame, early ? (s, dt) => tick(give(s), dt) : tick);
+  useReportOnce(game, still, onDone, result);
 
   useKeys(
     running,
     (k) => {
       const d = KEY_DIR[k];
       if (d === undefined) return false;
-      setGame((s) => hold(s, d));
+      heldWay.current = d;
+      setGame((s) => (early ? give(s) : hold(s, d)));
       return true;
     },
     (k) => {
-      if (KEY_DIR[k] !== undefined) setGame((s) => (s.held === KEY_DIR[k] ? hold(s, null) : s));
+      const d = KEY_DIR[k];
+      if (d === undefined) return;
+      if (heldWay.current === d) heldWay.current = null;
+      setGame((s) => (early ? give(s) : s.held === d ? hold(s, null) : s));
     },
   );
-  // Phone mode: the WALK stick holds the arrows; the demo moves its knob as the bot walks.
-  const phone = usePhoneInput(CORRAL_PHONE, who ? { active: byId(who) } : {});
+  // SWIPE's demo (64-touch-reworks.md, section 13): a swipe arrow from the hiker as the bot
+  // turns, and a tap ring as it stops.
+  const demoWay = useRef<Dir | null | undefined>(undefined);
   useDemoBot(demo && running, game, corralBot, (d) => {
     phone.mirror('walk', d === null ? { x: 0, y: 0 } : DIR_VECTOR[d]!);
+    if (swipe && d !== demoWay.current) {
+      const x = X0 + (game.hiker.x + 0.5) * CELL;
+      const y = Y0 + (game.hiker.y + 0.5) * CELL;
+      phone.mark(d === null ? { kind: 'tap', x, y } : { kind: 'swipe', x, y, way: DIR_WAY[d]! });
+    }
+    demoWay.current = d;
     setGame((s) => hold(s, d));
   });
 
@@ -140,7 +188,7 @@ export function Corral({ settings, hikers, seed, onDone, still = false }: Puzzle
       }}
       hint={
         phone.on
-          ? CORRAL_PHONE.hint
+          ? hintFor(CORRAL_PHONE, phone.choice)
           : 'WALK THE FENCE, STEP OFF TO LAY ROPE, AND MEET THE FENCE AGAIN. KEEP IT FROM THE ELK.'
       }
       banner={
@@ -153,6 +201,7 @@ export function Corral({ settings, hikers, seed, onDone, still = false }: Puzzle
       hikers={hikers}
       word={(id) => turnWord(game.turns, id)}
       active={game.over ? undefined : who}
+      {...touch}
     >
       <Scene>
         <defs>

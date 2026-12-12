@@ -5,6 +5,12 @@
  * doors between rooms (every room reachable), an entrance at the bottom
  * left, and furniture along the room walls.
  *
+ * Each area's start room (where the hiker comes in) has doors to at least
+ * `startDoors` [2] other rooms, and there are `extraDoors` [2] doors beyond
+ * the ones every room needs, so one bear in a doorway never shuts the hiker
+ * in (64-touch-reworks.md, section 1). The plan keeps its doors as a graph
+ * (`doorways`) for the patrols (section 2).
+ *
  * Pure and seeded. Cells are (x, y), x across, y down; a position is in
  * cell units, (0.5, 0.5) the middle of cell (0, 0).
  */
@@ -33,12 +39,28 @@ export interface Room {
   y1: number;
 }
 
+/** A door between two rooms (their indexes) and its cells (64, section 1). */
+export interface Doorway {
+  a: number;
+  b: number;
+  cells: { x: number; y: number }[];
+}
+
 export interface Plan {
   cols: number;
   rows: number;
   /** true: a wall. Index y * cols + x. */
   walls: boolean[];
   rooms: Room[];
+  /** The doors between rooms: the rooms and the doors between them (64, section 1). */
+  doorways: Doorway[];
+  /**
+   * The doors out of the rooms that don't lead to another room here: the
+   * entrance, the back door, and the ways to other areas (wall cells).
+   */
+  exits: { x: number; y: number }[];
+  /** The room where the hiker comes in (each area's, in a station of areas). */
+  startRooms: number[];
   furniture: Furniture[];
   /** Where a hiker starts: just inside the entrance. */
   start: { x: number; y: number };
@@ -158,6 +180,8 @@ export function makePlan(
       if (j + 1 < rr) pairs.push([cellRoom(i, j), cellRoom(i, j + 1), 'h']);
     }
   const doors = new Set<number>();
+  // The doors opened between cells of the room grid, and their cells.
+  const opened: { a: number; b: number; cells: number[] }[] = [];
   const open = (a: number, kind: 'v' | 'h', whole: boolean) => {
     const ai = a % rc;
     const aj = Math.floor(a / rc);
@@ -168,9 +192,12 @@ export function makePlan(
       if (whole) for (let y = y0; y <= y1; y++) walls[y * cols + x] = false;
       else {
         const y = int(rng, y0 + 1, y1 - 2);
-        walls[y * cols + x] = false;
-        walls[(y + 1) * cols + x] = false;
-        doors.add(y * cols + x).add((y + 1) * cols + x);
+        const cells = [y * cols + x, (y + 1) * cols + x];
+        for (const c of cells) {
+          walls[c] = false;
+          doors.add(c);
+        }
+        opened.push({ a, b: a + 1, cells });
       }
     } else {
       const y = ys[aj + 1]!;
@@ -179,9 +206,12 @@ export function makePlan(
       if (whole) for (let x = x0; x <= x1; x++) walls[y * cols + x] = false;
       else {
         const x = int(rng, x0 + 1, x1 - 2);
-        walls[y * cols + x] = false;
-        walls[y * cols + x + 1] = false;
-        doors.add(y * cols + x).add(y * cols + x + 1);
+        const cells = [y * cols + x, y * cols + x + 1];
+        for (const c of cells) {
+          walls[c] = false;
+          doors.add(c);
+        }
+        opened.push({ a, b: a + rc, cells });
       }
     }
   };
@@ -193,8 +223,8 @@ export function makePlan(
     conn[find(a)] = find(b);
     mergedWith.set(a, b).set(b, a);
   }
-  // Doors: a random spanning tree over the rooms, and one more.
-  let extra = 1;
+  // Doors: a random spanning tree over the rooms, and `extraDoors` more.
+  let extra = ST.extraDoors;
   for (const [a, b, kind] of shuffle(rng, pairs)) {
     if (mergedWith.get(a) === b) continue;
     if (find(a) !== find(b)) {
@@ -205,14 +235,17 @@ export function makePlan(
       extra--;
     }
   }
-  // The rooms as rectangles (a merged pair as one).
+  // The rooms as rectangles (a merged pair as one), and each grid cell's room.
   const roomList: Room[] = [];
+  const gridRoom: number[] = [];
   for (let j = 0; j < rr; j++)
     for (let i = 0; i < rc; i++) {
       const k = cellRoom(i, j);
       const with_ = mergedWith.get(k);
       if (with_ !== undefined && with_ < k) continue;
       const last = with_ !== undefined ? with_ % rc : i;
+      gridRoom[k] = roomList.length;
+      if (with_ !== undefined) gridRoom[with_] = roomList.length;
       roomList.push({ x0: xs[i]! + 1, y0: ys[j]! + 1, x1: xs[last + 1]! - 1, y1: ys[j + 1]! - 1 });
     }
   // The entrance: the bottom wall of the bottom-left room.
@@ -243,13 +276,52 @@ export function makePlan(
     return w;
   });
   const first = !entrance ? insideOf(ways[0]!) : null;
+  const start = first ? { x: first.x + 0.5, y: first.y + 0.5 } : { x: ex + 0.5, y: rows - 1.5 };
+  // Two ways out of the start room (64, section 1): when the doors give it
+  // fewer, one more to a room beside it (either half of a merged room),
+  // before the furniture so it keeps clear.
+  const startRoom = roomList.findIndex(
+    (r) => start.x >= r.x0 && start.x < r.x1 + 1 && start.y >= r.y0 && start.y < r.y1 + 1,
+  );
+  const linked = () =>
+    new Set(
+      opened.flatMap((o) =>
+        gridRoom[o.a] === startRoom
+          ? [gridRoom[o.b]!]
+          : gridRoom[o.b] === startRoom
+            ? [gridRoom[o.a]!]
+            : [],
+      ),
+    );
+  for (let now = linked(); now.size < ST.startDoors; now = linked()) {
+    const beside = pairs.filter(([a, b]) => {
+      const ra = gridRoom[a]!;
+      const rb = gridRoom[b]!;
+      if (ra === rb) return false;
+      const other = ra === startRoom ? rb : rb === startRoom ? ra : -1;
+      return other >= 0 && !now.has(other);
+    });
+    if (!beside.length) break;
+    const [a, , kind] = beside[int(rng, 0, beside.length - 1)]!;
+    open(a, kind, false);
+  }
   const plan: Plan = {
     cols,
     rows,
     walls,
     rooms: roomList,
+    doorways: opened.map((o) => ({
+      a: gridRoom[o.a]!,
+      b: gridRoom[o.b]!,
+      cells: o.cells.map((c) => ({ x: c % cols, y: Math.floor(c / cols) })),
+    })),
+    exits: [
+      ...(entrance ? [{ x: ex, y: rows - 1 }] : []),
+      ...ways.map((w) => ({ x: w.x, y: w.y })),
+    ],
+    startRooms: [startRoom],
     furniture: [],
-    start: first ? { x: first.x + 0.5, y: first.y + 0.5 } : { x: ex + 0.5, y: rows - 1.5 },
+    start,
     entrance: first ? { x: ways[0]!.x, y: ways[0]!.y } : { x: ex, y: rows - 1 },
     ...(options.ways ? { ways } : {}),
   };
@@ -269,6 +341,7 @@ export function makePlan(
     );
     const bx = int(rng, far.x0 + 1, far.x1 - 1);
     plan.backDoor = { x: bx, y: 0 };
+    plan.exits.push({ x: bx, y: 0 });
     doors.add(bx);
   }
   placeFurniture(plan, rng, furniture, extras, doors);
@@ -388,4 +461,56 @@ export const cellOf = (pos: { x: number; y: number }) => ({
 export function distTo(f: Furniture, pos: { x: number; y: number }): number {
   const cx = Math.max(f.x + 0.5, Math.min(f.x + f.w - 0.5, pos.x));
   return Math.hypot(cx - pos.x, f.y + 0.5 - pos.y);
+}
+
+/** The room a cell is in (its index), or -1 (a wall or a doorway). */
+export function roomAt(p: Pick<Plan, 'rooms'>, c: { x: number; y: number }): number {
+  return p.rooms.findIndex((r) => c.x >= r.x0 && c.x <= r.x1 && c.y >= r.y0 && c.y <= r.y1);
+}
+
+const linkCache = new WeakMap<Plan, number[][]>();
+
+/** The rooms each room has a door to (64, section 1), from the plan's doorways. */
+export function linksOf(p: Plan): number[][] {
+  const known = linkCache.get(p);
+  if (known) return known;
+  const sets = p.rooms.map(() => new Set<number>());
+  for (const d of p.doorways) {
+    sets[d.a]?.add(d.b);
+    sets[d.b]?.add(d.a);
+  }
+  const out = sets.map((x) => [...x].sort((a, b) => a - b));
+  linkCache.set(p, out);
+  return out;
+}
+
+/** How many doors from one room to each room (the room itself 0; none: -1). */
+export function roomSteps(p: Plan, from: number): number[] {
+  const links = linksOf(p);
+  const out = p.rooms.map(() => -1);
+  if (from < 0 || from >= out.length) return out;
+  out[from] = 0;
+  let edge = [from];
+  while (edge.length) {
+    const next: number[] = [];
+    for (const r of edge)
+      for (const n of links[r]!)
+        if (out[n] === -1) {
+          out[n] = out[r]! + 1;
+          next.push(n);
+        }
+    edge = next;
+  }
+  return out;
+}
+
+const doorCellCache = new WeakMap<Plan, { x: number; y: number }[]>();
+
+/** Every doorway's cells and every exit: the doors a patrol keeps its stops and turns away from. */
+export function doorCellsOf(p: Plan): { x: number; y: number }[] {
+  const known = doorCellCache.get(p);
+  if (known) return known;
+  const out = [...p.doorways.flatMap((d) => d.cells), ...p.exits];
+  doorCellCache.set(p, out);
+  return out;
 }

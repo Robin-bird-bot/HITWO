@@ -11,6 +11,8 @@ import { newRaccoonShuffle } from '../raccoonShuffle/logic';
 import { VERSIONS as BLOCK_VERSIONS } from '../trailBlocks/logic';
 import type { MinigameSettings } from '../types';
 import {
+  AIM_ROWS,
+  AIM_SWITCH,
   countBar,
   FAIL_ENERGY,
   FAIL_PASSING,
@@ -798,7 +800,9 @@ export const SQUIRREL_THEFT_POPUP: GamePopup = {
         ),
     ),
   controls: [{ action: 'THROW', inputs: [mouse('Click')] }],
-  phoneControls: [{ action: 'THROW', inputs: [{ gesture: 'Tap' }] }],
+  // Phone mode: AIM: TAP · STICK (63-phone-patch.md, section 11).
+  phoneControls: AIM_ROWS,
+  phoneSwitch: AIM_SWITCH,
   chips: () => ['TAKE TURNS'],
   ifFail: [{ who: 'everyone', label: 'Below the line:', value: 'what they took is lost' }],
   bars(s) {

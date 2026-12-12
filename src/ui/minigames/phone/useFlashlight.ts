@@ -1,8 +1,10 @@
 /**
  * A flashlight game's light on a phone (60-phone-controls.md, section 8.1),
  * shared by Spooky Ghost!, Find the Object, Resource Memory and Safari: the
- * FINGER light (above the finger, gliding) or the STICK light (the right
- * stick's `light`), and a tap in the light picks. The math is light.ts.
+ * FINGER light (above the finger, gliding, once the finger has been held
+ * [0.15 s] or moved [8 px]: 63-phone-patch.md, section 14) or the STICK
+ * light (the right stick's `light`), and a tap in the light picks. The
+ * math is light.ts.
  *
  *   const handlers = useFlashlight({ phone, sceneRef, on, light, radius, move, pick });
  *
@@ -17,6 +19,7 @@ import { useCountingIn } from '../gameClock';
 import {
   aboveFinger,
   glide,
+  lightFollows,
   lightTap,
   lightWay,
   stickLight,
@@ -63,6 +66,11 @@ export function useFlashlight(opts: FlashlightOptions): ReturnType<typeof useGam
   const pos = useRef<LightPoint>(opts.light);
   const target = useRef<LightPoint | null>(null);
   const atDown = useRef<LightPoint>(opts.light);
+  /** FINGER: the finger down now (real time ms it came down, where it is), and whether the light follows it yet. */
+  const finger = useRef<{ downMs: number; at: LightPoint; follows: boolean } | null>(null);
+  const follow = (at: LightPoint) => {
+    target.current = aboveFinger(at, pos.current, latest.current.axis);
+  };
 
   // The frame loop: the glide (FINGER) or the stick (STICK).
   // real time: the light follows a finger or a thumb, not the game's clock.
@@ -70,6 +78,7 @@ export function useFlashlight(opts: FlashlightOptions): ReturnType<typeof useGam
     if (!on) return;
     pos.current = latest.current.light;
     target.current = null;
+    finger.current = null;
     let last = performance.now();
     let frame = requestAnimationFrame(function step(now) {
       const dt = Math.min(0.1, (now - last) / 1000);
@@ -77,6 +86,12 @@ export function useFlashlight(opts: FlashlightOptions): ReturnType<typeof useGam
       const o = latest.current;
       const keep = o.clamp ?? ((p: LightPoint) => p);
       let next: LightPoint | null = null;
+      // FINGER: a finger held long enough without moving far: the light comes to it.
+      const f = finger.current;
+      if (way === 'finger' && f && !f.follows && lightFollows((now - f.downMs) / 1000, 0)) {
+        f.follows = true;
+        target.current = aboveFinger(f.at, pos.current, o.axis);
+      }
       if (way === 'stick') {
         const v = o.phone.stick(stickId);
         if (v.x || v.y) next = keep(stickLight(pos.current, v, dt, o.axis));
@@ -127,20 +142,28 @@ export function useFlashlight(opts: FlashlightOptions): ReturnType<typeof useGam
   const gestures: GameGestures = {
     onDown(at) {
       if (way !== 'finger') return;
+      // The light stays put until the finger is held or moves (63, section 14).
       atDown.current = pos.current;
-      target.current = aboveFinger(at, pos.current, latest.current.axis);
+      // real time: a finger's timing, whatever the game's speed.
+      finger.current = { downMs: performance.now(), at, follows: false };
     },
-    onDrag(_by, at) {
-      if (way !== 'finger') return;
-      target.current = aboveFinger(at, pos.current, latest.current.axis);
+    onDrag(_by, at, far) {
+      const f = finger.current;
+      if (way !== 'finger' || !f) return;
+      f.at = at;
+      if (!f.follows && lightFollows(0, far)) f.follows = true;
+      if (f.follows) follow(at);
     },
     onTap(at) {
       const o = latest.current;
       const from = way === 'finger' ? atDown.current : pos.current;
       if (lightTap(way, at, from, o.radius, o.axis) !== 'pick') return;
       o.pick(at);
-      // The light stays ours: above the finger (FINGER), or where the stick left it.
+      // The light stays ours: where it was (a quick tap), above the finger, or where the stick left it.
       o.move(pos.current);
+    },
+    onUp() {
+      finger.current = null;
     },
   };
   return useGameGestures(opts.sceneRef, gestures, { on });

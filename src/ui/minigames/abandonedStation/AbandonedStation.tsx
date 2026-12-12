@@ -4,8 +4,12 @@
  * from above. The headlamp points at the pointer (on a phone, the way the
  * hiker walks); click or tap to walk somewhere, or to search a piece of
  * furniture once next to it. WASD or the arrows walk too; E searches what's
- * in reach. Search before time runs out. In Phone mode
- * (60-phone-controls.md, section 8.2) the left stick walks, the right one
+ * in reach; a click on a piece further off walks to it and searches it
+ * there (64-touch-reworks.md, section 5). Search before time runs out. In
+ * Phone mode, MOVE: TAP (64, section 5): tap where to go or what to search,
+ * and the LIGHT stick points the headlamp (let go, it points ahead); the
+ * piece headed for blinks and a floor target gets a ring. Or STICKS
+ * (60-phone-controls.md, section 8.2): the left stick walks, the right one
  * points the headlamp, and SEARCH searches what's in reach, as E does.
  *
  * Rangers carry flashlights: their beams light the dark like the headlamp,
@@ -46,17 +50,25 @@ import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { sx, sy, toCell } from '../station/coords';
+import { demoTapAt } from '../station/demoTaps';
 import { StationScene } from '../station/StationScene';
 import {
-  BOUNTIFUL_HINT,
+  blinkOn,
   bountifulButton,
+  bountifulLight,
   bountifulSticks,
+  bountifulTap,
   PHONE_BOUNTIFUL,
+  ringOpacity,
+  walkTarget,
 } from '../station/phoneStation';
+import { usePlayerTouch } from '../phone/playTouch';
+import { hintFor } from '../phone/scheme';
 import { usePhoneInput } from '../phone/usePhoneInput';
 
 const AS = BALANCE.minigames.abandonedStation;
 const ST = BALANCE.minigames.station;
+const G = BALANCE.phone.gesture;
 const KEYS: Readonly<Record<string, [number, number]>> = {
   w: [0, -1],
   ArrowUp: [0, -1],
@@ -113,15 +125,33 @@ export function AbandonedStation({
     phoneRef.current = phone;
   });
   const sticks = phone.on && !demo;
+  // MOVE: TAP (64, section 5): taps on the game, and the LIGHT stick.
+  const tapPick = phone.on && phone.choice === 'tap';
   useFixedLoop(
     running,
     setGame,
     sticks
       ? (s, dt) => {
           const ph = phoneRef.current;
-          return tick(bountifulSticks(s, ph.stick('walk'), ph.stick('look')), dt);
+          return tick(
+            tapPick
+              ? bountifulLight(s, ph.stick('look'))
+              : bountifulSticks(s, ph.stick('walk'), ph.stick('look')),
+            dt,
+          );
         }
       : tick,
+  );
+  // A tap: walk to what it picks and search it there (no running here: a double tap walks too).
+  const tapAt = (p: { x: number; y: number }) => setGame((s) => bountifulTap(s, toCell(p)));
+  const touch = usePlayerTouch(
+    sceneRef,
+    phone,
+    running && tapPick,
+    { onTap: tapAt, onDoubleTap: tapAt },
+    4,
+    false,
+    G.stationDoubleMs,
   );
   useReportOnce(game, still, onDone, result);
   const button = bountifulButton(game);
@@ -139,6 +169,13 @@ export function AbandonedStation({
     phone.mirror('walk', len > 1e-4 ? { x: dx / len, y: dy / len } : { x: 0, y: 0 });
   }, [demo, phone, game.pos]);
 
+  // A search starts (a click, a tap, E, or on arrival after a walk to it): its sound.
+  const searchAt = game.searching?.at;
+  useEffect(() => {
+    if (running && !demo && searchAt !== undefined) mgSfx('scav.uncover', { volume: 0.7 });
+    // Only when a new search starts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchAt]);
   // A ranger spots you; kicked out; a ghost takes time; a haunted box rattles, or says BOO!
   const last = game.events.at(-1);
   useEffect(() => {
@@ -167,12 +204,7 @@ export function AbandonedStation({
     }
     setGame((s) => steer(s, x, y));
   };
-  const doSearch = (id: number) => {
-    const out = search(game, id);
-    if (out === game) return;
-    mgSfx('scav.uncover', { volume: 0.7 });
-    setGame(out);
-  };
+  const doSearch = (id: number) => setGame((s) => search(s, id));
   useKeys(
     running,
     (k) => {
@@ -203,13 +235,17 @@ export function AbandonedStation({
     if (!running || demo) return;
     const p = toCell(toScene(sceneRef.current, e.clientX, e.clientY));
     const cell = { x: Math.floor(p.x), y: Math.floor(p.y) };
-    const out = walkTo(game, cell);
-    if (out.searching && !game.searching) mgSfx('scav.uncover', { volume: 0.7 });
-    setGame(out);
+    setGame((s) => walkTo(s, cell));
   };
-  useDemoBot(demo && running, game, abandonedBot, (a) =>
-    'walk' in a ? setGame((s) => walkTo(s, a.walk)) : setGame((s) => search(s, a.search)),
-  );
+  useDemoBot(demo && running, game, abandonedBot, (a) => {
+    // TAP's demo (64-touch-reworks.md, section 13): a tap ring where the bot walks to or clicks.
+    if (tapPick) {
+      const at = demoTapAt(a, game.plan.furniture, game.pos);
+      if (at) phone.mark({ kind: 'tap', ...at });
+    }
+    if ('walk' in a) setGame((s) => walkTo(s, a.walk));
+    else setGame((s) => search(s, a.search));
+  });
 
   const found = game.found && game.time - game.found.at < 1.6 ? game.found : null;
   const foundPiece = found ? game.plan.furniture.find((f) => f.id === found.id) : undefined;
@@ -225,6 +261,12 @@ export function AbandonedStation({
   const boos = game.events.filter((e) => e.kind === 'boo' && game.time - e.at < BOO_SEC);
   // The rangers the hiker can see: only those in their own light (Wyatt, Dec 7).
   const seen = game.rangers.filter((r) => lit(game.plan, game.pos, game.facing, r.pos));
+  // TAP: where the walk is headed (the piece blinks, a floor cell gets a ring).
+  const headed = tapPick && !demo && game.kicked === null ? walkTarget(game) : null;
+  const headedPiece =
+    headed && 'piece' in headed
+      ? game.plan.furniture.find((f) => f.id === headed.piece)
+      : undefined;
 
   return (
     <GameShell
@@ -239,7 +281,7 @@ export function AbandonedStation({
       }}
       hint={
         phone.on
-          ? BOUNTIFUL_HINT
+          ? hintFor(PHONE_BOUNTIFUL, phone.choice)
           : 'CLICK TO WALK. NEXT TO SOMETHING, CLICK IT (OR PRESS E) TO SEARCH IT. KEEP AWAY FROM RANGERS. LOOK AWAY FROM GHOSTS.'
       }
       banner={
@@ -258,8 +300,7 @@ export function AbandonedStation({
           : turnWord(game.turns, id)
       }
       active={game.over ? undefined : who}
-      onPointerDown={onDown}
-      onPointerMove={onMove}
+      {...(tapPick ? touch : { onPointerDown: onDown, onPointerMove: onMove })}
     >
       <Scene>
         <rect width={320} height={240} fill="#0b1209" />
@@ -419,6 +460,29 @@ export function AbandonedStation({
                   </g>
                 );
               })}
+              {/* TAP: the piece the hiker's headed for blinks; a floor target's ring fades on arrival. */}
+              {headedPiece && blinkOn(game.time, reduced) && (
+                <rect
+                  x={sx(headedPiece.x) - 0.5}
+                  y={sy(headedPiece.y) - 0.5}
+                  width={headedPiece.w * ST.cell + 1}
+                  height={ST.cell + 1}
+                  fill="none"
+                  stroke={g(9)}
+                  strokeWidth={0.8}
+                />
+              )}
+              {headed && 'floor' in headed && (
+                <circle
+                  cx={sx(headed.floor.x + 0.5)}
+                  cy={sy(headed.floor.y + 0.5)}
+                  r={ST.cell * 0.55}
+                  fill="none"
+                  stroke={g(9)}
+                  strokeWidth={0.7}
+                  opacity={ringOpacity(headed.left)}
+                />
+              )}
               {game.searching && (
                 <text
                   x={sx(game.pos.x)}

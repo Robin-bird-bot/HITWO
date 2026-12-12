@@ -6,7 +6,9 @@
  * Each hiker's leaves are in their color, the plain ones in the greens. The
  * first hiker in line walks with WASD or the arrows; the rake points the way
  * the mouse is from the screen's middle (a faint ring), and leaves its head
- * touches move with it. On a phone (60-phone-controls.md, section 8): the
+ * touches move with it. On a phone, RAKE: DRAG (64-touch-reworks.md,
+ * section 8): a finger on the lawn, the rake pointing at it from the hiker
+ * and the hiker following; or STICKS (60-phone-controls.md, section 8): the
  * WALK stick, and the RAKE stick or a drag on the game points the rake. Each
  * hiker's count shows in the strip; the LEAVES meter counts the party's
  * leaves that count; the clock box at the top left counts down.
@@ -26,6 +28,7 @@ import { BALANCE } from '../../../config/balance';
 import { applyMove, leafRakerBot, playFor } from '../../../minigames/leafRaker/bot';
 import {
   aimAt,
+  dragTo,
   headOf,
   made,
   newLeafRaker,
@@ -48,7 +51,9 @@ import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { toScene } from '../sceneCoords';
 import { usePhoneInput } from '../phone';
-import { LEAF_RAKER_PHONE, rakePointer } from './phoneLeafRaker';
+import { usePlayerTouch } from '../phone/playTouch';
+import { hintFor } from '../phone/scheme';
+import { LEAF_RAKER_PHONE, rakeFinger, rakePointer } from './phoneLeafRaker';
 import { GameShell, Scene } from '../shell/GameShell';
 import { PixelHiker, PixelSprite } from '../shell/PixelSprite';
 import { chunkyByFeet } from '../shell/pixelPlacement';
@@ -210,6 +215,29 @@ export function LeafRaker({ settings, hikers, seed, onDone, still = false }: Puz
   useEffect(() => {
     phoneRef.current = phone;
   });
+  // RAKE: DRAG (64-touch-reworks.md, section 8): the first finger on the lawn rakes; let go, the hiker stops.
+  const dragPick = phone.on && phone.choice === 'drag';
+  const raking = useRef<number | null>(null);
+  const touch = usePlayerTouch(sceneRef, phone, running && dragPick, {
+    onDown(p, finger) {
+      const r = rakeFinger(raking.current, finger, 'down');
+      raking.current = r.raking;
+      if (r.mine) setGame((s) => dragTo(s, p));
+    },
+    onDrag(_by, p, _far, finger) {
+      if (finger === raking.current) setGame((s) => dragTo(s, p));
+    },
+    onUp(_p, finger) {
+      const r = rakeFinger(raking.current, finger, 'up');
+      raking.current = r.raking;
+      if (r.mine) setGame((s) => dragTo(s, null));
+    },
+  });
+  // Gestures off (the turn's end, a game over): no finger rakes.
+  const dragLive = running && dragPick;
+  useEffect(() => {
+    if (!dragLive) raking.current = null;
+  }, [dragLive]);
 
   // The held keys walk the hiker, every step; the RAKE stick aims.
   useFixedLoop(running, setGame, (s, dt) => {
@@ -246,6 +274,14 @@ export function LeafRaker({ settings, hikers, seed, onDone, still = false }: Puz
     return () => window.removeEventListener('blur', clear);
   }, []);
   useDemoBot(demo && running, game, leafRakerBot, (m) => setGame((s) => applyMove(s, m)));
+  // DRAG's demo (64-touch-reworks.md, section 13): a finger mark at the rake's head.
+  const demoHead = demo && dragPick && running ? headOf(game) : null;
+  const headX = demoHead && Math.round(demoHead.cx);
+  const headY = demoHead && Math.round(demoHead.cy);
+  useEffect(() => {
+    phone.finger(headX === null || headY === null ? null : { x: headX, y: headY });
+  }, [headX, headY, phone]);
+  useEffect(() => () => phone.finger(null), [phone]);
 
   // The rake catching leaves, a leaf onto the tarp, a gust, and enough leaves.
   useFrameSounds(game, (a, b) => {
@@ -305,7 +341,7 @@ export function LeafRaker({ settings, hikers, seed, onDone, still = false }: Puz
         value: count / Math.max(1, goalAll),
         live: running && game.stage === 'play',
       }}
-      hint={phone.on ? LEAF_RAKER_PHONE.hint : WORDS.hint}
+      hint={phone.on ? hintFor(LEAF_RAKER_PHONE, phone.choice) : WORDS.hint}
       hikers={hikers}
       word={(id) => {
         // Each hiker's leaves on the tarp (Claude's: like Camp Cleanup's strip).
@@ -314,35 +350,42 @@ export function LeafRaker({ settings, hikers, seed, onDone, still = false }: Puz
         return n >= game.goal ? 'DONE' : `${n} OF ${game.goal}`;
       }}
       active={game.over ? undefined : who}
-      onPointerDown={(e) => {
-        if (!running || demo) return;
-        e.preventDefault();
-        aiming.current = e.pointerId;
-        (e.target as Element).setPointerCapture?.(e.pointerId);
-        const p = at(e);
-        setGame((s) => aimAt(s, p.x, p.y));
-      }}
-      onPointerMove={(e) => {
-        if (!running || demo) return;
-        // The mouse aims as it moves; a finger only while it drags on the scene.
-        if (e.pointerType !== 'mouse' && e.pointerId !== aiming.current) return;
-        const p = at(e);
-        setGame((s) => aimAt(s, p.x, p.y));
-      }}
-      onPointerUp={(e) => {
-        if (e.pointerId === aiming.current) aiming.current = null;
-      }}
+      {...(dragPick
+        ? touch
+        : {
+            onPointerDown: (e: ReactPointerEvent) => {
+              if (!running || demo) return;
+              e.preventDefault();
+              aiming.current = e.pointerId;
+              (e.target as Element).setPointerCapture?.(e.pointerId);
+              const p = at(e);
+              setGame((s) => aimAt(s, p.x, p.y));
+            },
+            onPointerMove: (e: ReactPointerEvent) => {
+              if (!running || demo) return;
+              // The mouse aims as it moves; a finger only while it drags on the scene.
+              if (e.pointerType !== 'mouse' && e.pointerId !== aiming.current) return;
+              const p = at(e);
+              setGame((s) => aimAt(s, p.x, p.y));
+            },
+            onPointerUp: (e: ReactPointerEvent) => {
+              if (e.pointerId === aiming.current) aiming.current = null;
+            },
+          })}
     >
       <Scene>
         <g shapeRendering="crispEdges">
           <Lawn seed={seed} />
           <Tarp edge={game.edge && game.lawn.gusts.length > 0} />
-          <PixelSprite
-            art={MIDDLE_RING}
-            colors={{ a: g(6) }}
-            x={LR.middle.x - 2}
-            y={LR.middle.y - 2}
-          />
+          {/* Where the rake aims from; not with DRAG, where it aims from the hiker. */}
+          {!dragPick && (
+            <PixelSprite
+              art={MIDDLE_RING}
+              colors={{ a: g(6) }}
+              x={LR.middle.x - 2}
+              y={LR.middle.y - 2}
+            />
+          )}
           {game.leaves.map((l) => (
             <LeafSprite
               key={l.id}

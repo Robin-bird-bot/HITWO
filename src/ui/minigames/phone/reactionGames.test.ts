@@ -57,7 +57,9 @@ const short = (c: PhoneControl): string =>
       ? `button ${unmarked(c.label)}`
       : c.kind === 'toggle'
         ? `toggle ${c.halves.join('/')}`
-        : `note ${c.text}`;
+        : c.kind === 'pad'
+          ? `pad ${unmarked(c.label)}`
+          : `note ${c.text}`;
 
 const word = (i: TouchInput): string =>
   i === 'or'
@@ -107,10 +109,11 @@ const REACTION: Record<string, Expect> = {
   emberWatch: {
     scheme: EMBER_WATCH_PHONE,
     source: emberSource,
-    left: [],
-    right: [],
+    // AIM: TAP · STICK (63, section 11).
+    left: ['stick AIM'],
+    right: ['button THROW'],
     onGame: ['tap'],
-    rows: ['THROW WATER: Tap where'],
+    rows: ['AIM: Tap where', 'AIM: Left stick THROW'],
   },
   flyBlock: {
     scheme: FLY_BLOCK_PHONE,
@@ -163,10 +166,11 @@ const REACTION: Record<string, Expect> = {
   squirrelTheft: {
     scheme: SQUIRREL_THEFT_PHONE,
     source: squirrelSource,
-    left: [],
-    right: [],
+    // AIM: TAP · STICK (63, section 11).
+    left: ['stick AIM'],
+    right: ['button THROW'],
     onGame: ['tap'],
-    rows: ['THROW: Tap'],
+    rows: ['AIM: Tap where', 'AIM: Left stick THROW'],
   },
   trailBlazes: {
     scheme: TRAIL_BLAZES_PHONE,
@@ -250,6 +254,8 @@ describe('every Reaction and rhythm game has its phone scheme (section 8)', () =
     expect(unmarked(WRONG_TURN_PHONE.hint!)).toBe('TURN WITH ◀ AND ▶');
     expect(FALLEN_BRANCH_PHONE.hint).toBe("SWIPE BACK AND FORTH IN TIME. CUT EVERYONE'S LOG.");
     expect(emberWatchPhoneHint(1)).toBe('TAP WHERE TO THROW WATER · LOSE NO MORE THAN 1 TENT');
+    expect(EMBER_WATCH_PHONE.hints?.stick).toBe('AIM WITH THE STICK · HOLD THROW TO SPLASH');
+    expect(SQUIRREL_THEFT_PHONE.hints?.stick).toBe('AIM WITH THE STICK · HOLD THROW');
   });
 
   it('the strips’ buttons hold the games’ own keys', () => {

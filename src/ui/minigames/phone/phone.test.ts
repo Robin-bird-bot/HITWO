@@ -75,7 +75,8 @@ describe('the phone layer’s sizes (section 5)', () => {
 describe('the stick’s math (section 6)', () => {
   const r = 52;
 
-  it('the middle [12]% does nothing', () => {
+  it('the middle [8]% does nothing (63, section 9.2; was 12%)', () => {
+    expect(S.deadZone).toBe(0.08);
     expect(stickVector(0, 0, r).push).toBe(0);
     expect(stickVector(r * S.deadZone * 0.9, 0, r).push).toBe(0);
     const just = stickVector(r * 0.2, 0, r);
@@ -104,7 +105,12 @@ describe('the stick’s math (section 6)', () => {
     expect(stickToKeys({ x: 0.41, y: 0 }).right).toBe(true);
   });
 
-  it('four ways (Berry Patch, Corral) take only the bigger axis', () => {
+  it('four ways (Berry Patch, Corral) take only the bigger axis, from [0.25] (63, section 9.2)', () => {
+    expect(S.keyAxisFour).toBe(0.25);
+    expect(stickToKeys({ x: 0.24, y: 0 }, 'four').right).toBe(false);
+    expect(stickToKeys({ x: 0.26, y: 0 }, 'four').right).toBe(true);
+    // Eight ways keep [0.4].
+    expect(stickToKeys({ x: 0.3, y: 0 }).right).toBe(false);
     expect(stickToKeys({ x: 0.6, y: -0.7 }, 'four')).toEqual({
       up: true,
       down: false,

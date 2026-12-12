@@ -12,6 +12,9 @@ import { birdKinds, gustsFor } from '../pileJump/logic';
 import { item, prepNumber } from '../prepare';
 import type { MinigameSettings } from '../types';
 import {
+  RAKE_SWITCH,
+  STEER_ROWS,
+  STEER_SWITCH,
   countBar,
   fromTier,
   hikerCount,
@@ -137,8 +140,10 @@ export const PILE_JUMP_POPUP: GamePopup = {
     );
   },
   controls: [{ action: 'STEER', inputs: [...key('A', 'D'), OR, ...key('←', '→')] }],
-  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
-  phoneControls: [{ action: 'STEER', inputs: [{ stick: 'LEFT' }] }],
+  // Phone mode: STEER: BUTTONS · STICK, one switch for both skins
+  // (63-phone-patch.md, section 12).
+  phoneControls: STEER_ROWS,
+  phoneSwitch: STEER_SWITCH,
   chips: (s) => {
     const hearts = numOr(s, 'hearts', PJ.hearts) + extraLivesOf(s);
     return ['ONE AT A TIME', `${hearts} HEART${hearts === 1 ? '' : 'S'}`];
@@ -208,11 +213,19 @@ export const LEAF_RAKER_POPUP: GamePopup = {
     { action: 'MOVE', inputs: [...WASD, OR, ...key('←', '↑', '→', '↓')] },
     { action: 'AIM THE RAKE', inputs: [mouse('Point')] },
   ],
-  // Phone mode (60, section 8).
+  // Phone mode (60, section 8). RAKE: DRAG · STICKS (64-touch-reworks.md, sections 3 and 8;
+  // 64-game-text.md): DRAG's row is the switch's; STICKS keeps today's rows under its own.
   phoneControls: [
-    { action: 'WALK', inputs: [{ stick: 'LEFT' }] },
-    { action: 'AIM THE RAKE', inputs: [{ stick: 'RIGHT' }, 'or', { finger: 'Drag' }] },
+    { action: 'RAKE', inputs: [{ finger: 'Drag on the lawn' }], when: 'drag' },
+    { action: 'RAKE', inputs: [{ stick: 'LEFT' }, { stick: 'RIGHT' }], when: 'sticks' },
+    { action: 'WALK', inputs: [{ stick: 'LEFT' }], when: 'sticks' },
+    {
+      action: 'AIM THE RAKE',
+      inputs: [{ stick: 'RIGHT' }, 'or', { finger: 'Drag' }],
+      when: 'sticks',
+    },
   ],
+  phoneSwitch: RAKE_SWITCH,
   chips: () => ['ALL TOGETHER'],
   // Claude's label.
   ifFail: [{ who: 'each', label: 'Too few on the tarp:', value: 'fails' }],

@@ -57,7 +57,9 @@ const short = (c: PhoneControl): string =>
       ? `button ${unmarked(c.label)}`
       : c.kind === 'toggle'
         ? `toggle ${c.halves.join('/')}`
-        : `note ${c.text}`;
+        : c.kind === 'pad'
+          ? `pad ${unmarked(c.label)}`
+          : `note ${c.text}`;
 
 /**
  * A phone row as the pop-up reads it (PhoneSheet's TouchInputPic), in plain words: the
@@ -118,10 +120,11 @@ const MOVE: Record<string, Expect> = {
   trails: {
     scheme: TRAILS_PHONE,
     source: trailsSource,
-    left: ['stick STEER x'],
-    right: [],
+    // STEER: BUTTONS · STICK (64, section 10): Pile Dive's buttons and rows.
+    left: ['button ◀ STEER', 'stick STEER x'],
+    right: ['button STEER ▶'],
     onGame: [],
-    rows: ['STEER: Left stick'],
+    rows: ['STEER: ◀ STEER STEER ▶', 'STEER: Left stick'],
   },
   rockClimb: {
     scheme: ROCK_CLIMB_PHONE,
@@ -142,10 +145,16 @@ const MOVE: Record<string, Expect> = {
   fallingRocks: {
     scheme: FALLING_ROCKS_PHONE,
     source: rocksSource,
-    left: ['stick WALK x'],
-    right: [],
+    // WALK: BUTTONS · STICK (64, section 10; 64-game-text.md).
+    left: ['button ◀ BACK UP', 'stick WALK x'],
+    right: ['button WALK ▶'],
     onGame: [],
-    rows: ['WALK, BACK UP: Left stick'],
+    rows: [
+      'WALK: WALK ▶ ◀ BACK UP',
+      'WALK, BACK UP: WALK ▶ ◀ BACK UP',
+      'WALK: Left stick',
+      'WALK, BACK UP: Left stick',
+    ],
   },
   campCleanup: {
     scheme: CAMP_CLEANUP_PHONE,
@@ -174,50 +183,85 @@ const MOVE: Record<string, Expect> = {
   floorIsLava: {
     scheme: FLOOR_IS_LAVA_PHONE,
     source: lavaSource,
-    left: ['stick RUN x'],
-    right: ['button JUMP'],
-    onGame: ['tap'],
-    rows: ['RUN: Left stick', 'JUMP: JUMP', 'THROW A ROCK: Tap where'],
+    // MOVE: TOUCH · STICK (64, section 9): the pads, holds, swipes and double taps with TOUCH;
+    // today's stick, JUMP and tap with STICK.
+    left: ['pad ◀', 'stick RUN x'],
+    right: ['pad ▶', 'button JUMP'],
+    onGame: ['hold', 'swipe', 'double tap', 'tap'],
+    rows: [
+      'MOVE: Hold a side',
+      'RUN: Hold a side',
+      'JUMP: Swipe up, or up and to a side',
+      'THROW: Tap twice (from Tier II)',
+      'MOVE: Left stick',
+      'RUN: Left stick',
+      'JUMP: JUMP',
+      'THROW A ROCK: Tap where',
+    ],
   },
   berryPatch: {
     scheme: BERRY_PATCH_PHONE,
     source: berrySource,
+    // MOVE: STICK · SWIPE (64, section 7): the stick only with STICK, the swipes and taps with SWIPE.
     left: ['stick WALK four'],
     right: ['button HONEY'],
-    onGame: [],
-    rows: ['WALK: Left stick', 'DROP HONEY: HONEY'],
+    onGame: ['swipe', 'tap'],
+    rows: [
+      'MOVE: Left stick',
+      'WALK: Left stick',
+      'DROP HONEY: HONEY',
+      'MOVE: Swipe that way',
+      'WALK: Swipe that way',
+      'STOP: Tap',
+      'HONEY: HONEY',
+    ],
   },
   hailstorm: {
     scheme: HAILSTORM_PHONE,
     source: hailSource,
-    left: [],
-    right: [],
+    // AIM: TAP · STICK (63, section 11): the stick and THROW only with STICK, the tap only with TAP.
+    left: ['stick AIM'],
+    right: ['button THROW'],
     onGame: ['tap'],
-    rows: ['THROW: Tap where'],
+    rows: ['AIM: Tap where', 'AIM: Left stick THROW'],
   },
   corral: {
     scheme: CORRAL_PHONE,
     source: corralSource,
+    // MOVE: STICK · SWIPE (64, section 7).
     left: ['stick WALK four'],
     right: [],
-    onGame: [],
-    rows: ['WALK: Left stick'],
+    onGame: ['swipe', 'tap'],
+    rows: [
+      'MOVE: Left stick',
+      'WALK: Left stick',
+      'MOVE: Swipe that way',
+      'WALK: Swipe that way',
+      'STOP: Tap',
+    ],
   },
   pileJump: {
     scheme: PILE_JUMP_PHONE,
     source: pileSource,
-    left: ['stick STEER x'],
-    right: [],
+    // STEER: BUTTONS · STICK (63, section 12): the buttons with BUTTONS, the stick with STICK.
+    left: ['button ◀ STEER', 'stick STEER x'],
+    right: ['button STEER ▶'],
     onGame: [],
-    rows: ['STEER: Left stick'],
+    rows: ['STEER: ◀ STEER STEER ▶', 'STEER: Left stick'],
   },
   leafRaker: {
     scheme: LEAF_RAKER_PHONE,
     source: rakerSource,
+    // RAKE: DRAG · STICKS (64, section 8): the sticks only with STICKS; a drag either way.
     left: ['stick WALK'],
     right: ['stick RAKE'],
-    onGame: ['drag'],
-    rows: ['WALK: Left stick', 'AIM THE RAKE: Right stick, or drag'],
+    onGame: ['drag', 'drag'],
+    rows: [
+      'RAKE: Drag on the lawn',
+      'RAKE: Left stick Right stick',
+      'WALK: Left stick',
+      'AIM THE RAKE: Right stick, or drag',
+    ],
   },
 };
 
@@ -263,6 +307,8 @@ describe('every Move game has its phone scheme (section 8)', () => {
     expect(FLOOR_IS_LAVA_HINT.rocks).toBe('STICK RUNS · JUMP · TAP TO THROW A ROCK');
     expect(ROPE_SWING_PHONE.hint).toBe('HOLD TO POWER UP · LET GO TO JUMP');
     expect(HAILSTORM_PHONE.hint).toBe('TAP TO THROW A SNOWBALL THERE');
+    expect(HAILSTORM_PHONE.hints?.stick).toBe('AIM WITH THE STICK · HOLD THROW');
+    expect(PILE_JUMP_PHONE.hints?.buttons).toBe('HOLD A SIDE TO STEER');
     expect(CORRAL_PHONE.hint).toBe('STICK WALKS THE FENCE · STEP OFF TO LAY ROPE');
     expect(pileSource).toContain("phone: 'STICK STEERS · LAND IN THE PILE'");
     expect(pileSource).toContain("phone: 'STICK STEERS · LAND IN THE DEEP WATER'");
@@ -279,9 +325,23 @@ describe('every Move game has its phone scheme (section 8)', () => {
       TRAIN_PHONE,
       FLOOR_IS_LAVA_PHONE,
     ])
-      expect(s.left?.[0]).toMatchObject({ mode: 'x', keys: true });
+      expect(s.left?.find((c) => c.kind === 'stick')).toMatchObject({ mode: 'x', keys: true });
+    // STEER: BUTTONS (63, section 12): tall like Rafting's paddles, holding ← and →.
+    expect(PILE_JUMP_PHONE.left?.[0]).toMatchObject({
+      key: 'ArrowLeft',
+      size: 'tall',
+      when: 'buttons',
+    });
+    expect(PILE_JUMP_PHONE.right?.[0]).toMatchObject({
+      key: 'ArrowRight',
+      size: 'tall',
+      when: 'buttons',
+    });
     // Buttons that are keys: JUMP is Space, HONEY is E, the paddles the arrows.
-    expect(FLOOR_IS_LAVA_PHONE.right?.[0]).toMatchObject({ key: ' ', size: 'jump' });
+    expect(FLOOR_IS_LAVA_PHONE.right?.find((c) => c.kind === 'button')).toMatchObject({
+      key: ' ',
+      size: 'jump',
+    });
     expect(BERRY_PATCH_PHONE.right?.[0]).toMatchObject({ key: 'e' });
     expect(RAFTING_PHONE.left?.[0]).toMatchObject({ key: 'ArrowLeft', size: 'tall' });
     expect(RAFTING_PHONE.right?.[0]).toMatchObject({ key: 'ArrowRight', size: 'tall' });

@@ -7,6 +7,8 @@
 import { BALANCE } from '../../config/balance';
 import { extraLivesOf } from '../customMods';
 import {
+  BOUNTIFUL_SWITCH,
+  CREEPY_SWITCH,
   countBar,
   hikerCount,
   key,
@@ -23,6 +25,7 @@ import {
   timeBar,
   fromTier,
   ARROWS,
+  LAVA_SWITCH,
   WASD,
 } from './common';
 import { ropeCount } from '../ropeSwing/logic';
@@ -467,12 +470,20 @@ export const FLOOR_IS_LAVA_POPUP: GamePopup = {
     // 52-game-text.md: "THROW A ROCK: E (aim with the mouse)".
     { action: 'THROW A ROCK', inputs: [...key('E'), mouse('Aim with the mouse')] },
   ],
-  // Phone mode (60, section 8; words from 59-60-game-text.md).
+  // Phone mode (60, section 8; words from 59-60-game-text.md). MOVE: TOUCH · STICK
+  // (64-touch-reworks.md, sections 3 and 9; 64-game-text.md): the switch's row for each
+  // pick, then its rows. STICK keeps today's.
   phoneControls: [
-    { action: 'RUN', inputs: [{ stick: 'LEFT' }] },
-    { action: 'JUMP', inputs: [{ button: 'JUMP' }] },
-    { action: 'THROW A ROCK', inputs: [{ gesture: 'Tap where' }] },
+    { action: 'MOVE', inputs: [{ finger: 'Hold a side' }], when: 'touch' },
+    { action: 'RUN', inputs: [{ finger: 'Hold a side' }], when: 'touch' },
+    { action: 'JUMP', inputs: [{ swipe: 'up, or up and to a side' }], when: 'touch' },
+    { action: 'THROW', inputs: [{ gesture: 'Tap twice (from Tier II)' }], when: 'touch' },
+    { action: 'MOVE', inputs: [{ stick: 'LEFT' }], when: 'stick' },
+    { action: 'RUN', inputs: [{ stick: 'LEFT' }], when: 'stick' },
+    { action: 'JUMP', inputs: [{ button: 'JUMP' }], when: 'stick' },
+    { action: 'THROW A ROCK', inputs: [{ gesture: 'Tap where' }], when: 'stick' },
   ],
+  phoneSwitch: LAVA_SWITCH,
   chips: () => ['ONE AT A TIME', 'PASSING'],
   ifFail: [{ who: 'each', label: 'Each hiker caught:', value: 'go back, Burning' }],
   bars: (s) => {
@@ -611,11 +622,23 @@ export const ABANDONED_STATION_POPUP: GamePopup = {
     { action: 'SEARCH', inputs: [mouse('Click'), OR, ...key('E')] },
   ],
   // Phone mode (60-phone-controls.md, sections 8 and 8.2; words from 59-60-game-text.md).
+  // MOVE: TAP · STICKS (64-touch-reworks.md, sections 3 and 5; 64-game-text.md): the
+  // switch's row for each pick, then its rows. STICKS keeps today's.
   phoneControls: [
-    { action: 'WALK', inputs: [{ stick: 'LEFT' }] },
-    { action: 'LOOK', inputs: [{ stick: 'RIGHT' }] },
-    { action: 'SEARCH', inputs: [{ button: 'SEARCH' }, 'or', { finger: 'tap it' }] },
+    { action: 'MOVE', inputs: [{ finger: 'Tap where to go' }], when: 'tap' },
+    { action: 'WALK', inputs: [{ finger: 'Tap where to go' }], when: 'tap' },
+    { action: 'SEARCH', inputs: [{ finger: 'Tap it' }], when: 'tap' },
+    { action: 'LIGHT', inputs: [{ stick: 'RIGHT' }], when: 'tap' },
+    { action: 'MOVE', inputs: [{ stick: 'LEFT' }, { stick: 'RIGHT' }], when: 'sticks' },
+    { action: 'WALK', inputs: [{ stick: 'LEFT' }], when: 'sticks' },
+    { action: 'LOOK', inputs: [{ stick: 'RIGHT' }], when: 'sticks' },
+    {
+      action: 'SEARCH',
+      inputs: [{ button: 'SEARCH' }, 'or', { finger: 'tap it' }],
+      when: 'sticks',
+    },
   ],
+  phoneSwitch: BOUNTIFUL_SWITCH,
   chips: (s) => ['ONE AT A TIME', seconds(numOr(s, 'sec', ABS.tiers[tierIn(s)].sec))],
   ifFail: KEEP_WINNINGS,
   bars: (s) => {
@@ -691,13 +714,26 @@ export const CREEPY_STATION_POPUP: GamePopup = {
     { action: 'RUN', inputs: [mouse('Double-click'), OR, ...key('SHIFT')] },
     { action: 'SEARCH, HIDE', inputs: [mouse('Click'), OR, ...key('E')] },
   ],
-  // Phone mode (60-phone-controls.md, section 8.2; words from 59-60-game-text.md).
+  // Phone mode (60-phone-controls.md, section 8.2; words from 59-60-game-text.md). MOVE:
+  // TAP · STICKS (64-touch-reworks.md, sections 3 and 5; 64-game-text.md): the switch's row
+  // for each pick, then its rows. STICKS keeps today's.
   phoneControls: [
-    { action: 'WALK', inputs: [{ stick: 'LEFT' }] },
-    { action: 'RUN', inputs: [{ finger: 'Left stick all the way' }] },
-    { action: 'LOOK', inputs: [{ stick: 'RIGHT' }] },
-    { action: 'SEARCH, HIDE', inputs: [{ button: 'SEARCH' }, 'or', { finger: 'tap it' }] },
+    { action: 'MOVE', inputs: [{ finger: 'Tap where to go' }], when: 'tap' },
+    { action: 'WALK', inputs: [{ finger: 'Tap where to go' }], when: 'tap' },
+    { action: 'RUN', inputs: [{ finger: 'Tap twice' }], when: 'tap' },
+    { action: 'SEARCH, HIDE', inputs: [{ finger: 'Tap it' }], when: 'tap' },
+    { action: 'LIGHT', inputs: [{ stick: 'RIGHT' }], when: 'tap' },
+    { action: 'MOVE', inputs: [{ stick: 'LEFT' }, { stick: 'RIGHT' }], when: 'sticks' },
+    { action: 'WALK', inputs: [{ stick: 'LEFT' }], when: 'sticks' },
+    { action: 'RUN', inputs: [{ finger: 'Left stick all the way' }], when: 'sticks' },
+    { action: 'LOOK', inputs: [{ stick: 'RIGHT' }], when: 'sticks' },
+    {
+      action: 'SEARCH, HIDE',
+      inputs: [{ button: 'SEARCH' }, 'or', { finger: 'tap it' }],
+      when: 'sticks',
+    },
   ],
+  phoneSwitch: CREEPY_SWITCH,
   chips: (s) => ['ONE AT A TIME', `${CRS.tiers[tierIn(s)].keysNeeded} KEYS`],
   ifFail: [{ who: 'each', label: 'Each hiker caught:', value: 'Bleeding' }],
   // The whole station's bears and rooms: each area's, times the areas.

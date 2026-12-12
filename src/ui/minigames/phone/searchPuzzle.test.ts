@@ -97,11 +97,17 @@ describe('Search and Puzzle on a phone (section 8)', () => {
       right: ['stick LIGHT'],
       game: ['tap'],
     });
-    // The station: WALK (ALL THE WAY: RUN) left, SEARCH above LOOK right, a tap too.
-    expect(strips(PHONE_CREEPY)).toEqual({
+    // The station with STICKS (64, section 5: today's): WALK (ALL THE WAY: RUN) left,
+    // SEARCH above LOOK right, a tap too. TAP: the LIGHT stick, taps and double taps.
+    expect(strips(PHONE_CREEPY, 'sticks')).toEqual({
       left: ['stick WALK'],
       right: ['button SEARCH', 'stick LOOK'],
       game: ['tap'],
+    });
+    expect(strips(PHONE_CREEPY, 'tap')).toEqual({
+      left: [],
+      right: ['stick LIGHT'],
+      game: ['tap', 'double tap'],
     });
     expect(PHONE_CREEPY.left![0]).toMatchObject({ sub: 'ALL THE WAY: RUN' });
     // Find the Object: a tap; the dark modes add the light.
@@ -125,7 +131,13 @@ describe('Search and Puzzle on a phone (section 8)', () => {
     // The toggles' games: a tap, and a long-press does the second half.
     for (const p of [TRAIL_MAP, MINEFIELD, THIN_ICE])
       expect(strips(p)).toMatchObject({ left: [], game: ['tap', 'hold'] });
-    expect(strips(PACK_IT_UP)).toEqual({ left: [], right: ['button TURN'], game: ['drag', 'tap'] });
+    // 64, section 12: a second finger's swipe (anywhere, the strips too) turns the piece held.
+    expect(strips(PACK_IT_UP)).toEqual({
+      left: [],
+      right: ['button TURN'],
+      game: ['drag', 'tap', 'swipe'],
+    });
+    expect(PACK_IT_UP.screen).toBe(true);
     expect(strips(FAKE_SIGNS)).toEqual({
       left: ['button REAL'],
       right: ['button FAKE'],
@@ -161,7 +173,8 @@ describe('the pop-up’s phone rows (59-60-game-text.md)', () => {
       'LIGHT: Right stick',
       'FIND: Tap a mitten in the light',
     ]);
-    expect(rows('creepyStation')).toEqual([
+    expect(rows('creepyStation', 'sticks')).toEqual([
+      'MOVE: Left stick Right stick',
       'WALK: Left stick',
       'RUN: Left stick all the way',
       'LOOK: Right stick',
@@ -191,7 +204,10 @@ describe('the pop-up’s phone rows (59-60-game-text.md)', () => {
       'PICK: Tap 2 away',
       'FLAG: Set FLAG, then tap',
     ]);
-    expect(rows('packItUp')).toEqual(['MOVE: Drag a piece', 'TURN: TURN or tap a placed piece']);
+    expect(rows('packItUp')).toEqual([
+      'MOVE: Drag a piece',
+      'TURN: Tap it, TURN, or swipe with a second finger',
+    ]);
     expect(rows('fakeSigns')).toEqual(['REAL: REAL', 'FAKE: FAKE']);
     expect(rows('snaggedPack')).toEqual(['DRAG: Drag', 'CLEAR: Tap a rope']);
     expect(rows('logjam')).toEqual(['SLIDE A LOG: Drag']);

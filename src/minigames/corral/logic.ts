@@ -273,18 +273,31 @@ function caughtNow(s: CorralState): CorralState {
   return allDone(turns) ? { ...base, over: true } : base;
 }
 
+/**
+ * Can the hiker step this way now? Not off the meadow, not onto their own
+ * rope, and along the fence only where it borders open meadow (a fence
+ * closes a rope being laid anywhere). The phone's early turns ask it
+ * (63-phone-patch.md, section 9.4).
+ */
+export function canStep(s: CorralState, d: Dir): boolean {
+  const nx = s.hiker.x + DIRS[d][0];
+  const ny = s.hiker.y + DIRS[d][1];
+  if (!inside(nx, ny)) return false;
+  const cell = s.cells[at(nx, ny)];
+  if (cell === ROPE) return false;
+  return cell !== FENCE || s.rope.length > 0 || onEdge(s.cells, nx, ny);
+}
+
 function stepHiker(s: CorralState): CorralState {
-  if (s.held === null) return s;
+  if (s.held === null || !canStep(s, s.held)) return s;
   const [dx, dy] = DIRS[s.held];
   const nx = s.hiker.x + dx;
   const ny = s.hiker.y + dy;
-  if (!inside(nx, ny)) return s;
   const k = at(nx, ny);
   const here = s.cells[at(s.hiker.x, s.hiker.y)];
-  if (s.cells[k] === ROPE) return s;
   if (s.cells[k] === FENCE) {
     if (s.rope.length) return close({ ...s, hiker: { x: nx, y: ny } });
-    return onEdge(s.cells, nx, ny) ? { ...s, hiker: { x: nx, y: ny } } : s;
+    return { ...s, hiker: { x: nx, y: ny } };
   }
   // Into the open: lay rope.
   const cells = new Uint8Array(s.cells);

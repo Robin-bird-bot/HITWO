@@ -6,7 +6,16 @@
 import { BALANCE } from '../../config/balance';
 import { FOOD, prepNumber, type CardColor, type Option, type Thing, category } from '../prepare';
 import { isTier, TIER_LABELS, TIERS, type MinigameSettings, type Tier } from '../types';
-import type { Bar, ControlRow, IfFail, Input, Phrase, RuleLine } from './types';
+import type {
+  Bar,
+  ControlRow,
+  IfFail,
+  Input,
+  PhoneRow,
+  PhoneSwitch,
+  Phrase,
+  RuleLine,
+} from './types';
 
 const P = BALANCE.minigames.prepare;
 
@@ -212,3 +221,163 @@ export const seconds = (sec: number): string =>
   sec >= 90
     ? `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`
     : `${Math.round(sec)} SECONDS`;
+
+/**
+ * AIM: TAP · STICK on a phone (63-phone-patch.md, section 11; words from
+ * 63-game-text.md): Hailstorm, Ember Watch and Squirrel Theft. TAP, today's,
+ * first (the default).
+ */
+export const AIM_SWITCH: PhoneSwitch = {
+  action: 'AIM',
+  picks: [
+    { id: 'tap', word: 'TAP', line: 'Tap where to throw.' },
+    { id: 'stick', word: 'STICK', line: 'Move the aim with the stick. Hold THROW to throw.' },
+  ],
+};
+
+/** AIM's Controls rows, one for each pick (the switch sits on them). */
+export const AIM_ROWS: readonly PhoneRow[] = [
+  { action: 'AIM', inputs: [{ gesture: 'Tap where' }], when: 'tap' },
+  { action: 'AIM', inputs: [{ stick: 'LEFT' }, { button: 'THROW' }], when: 'stick' },
+];
+
+/**
+ * STEER: BUTTONS · STICK on a phone (63-phone-patch.md, section 12; words
+ * from 63-game-text.md): Pile Dive and Cliff Dive. BUTTONS first, the
+ * default on a phone (Claude's call in the spec). ◀ and ▶ carry the
+ * plain-text mark (63, section 5.1); the pop-up draws them as the game's
+ * triangle.
+ */
+export const STEER_SWITCH: PhoneSwitch = {
+  action: 'STEER',
+  picks: [
+    { id: 'buttons', word: 'BUTTONS', line: 'Hold ◀\uFE0E STEER or STEER ▶\uFE0E.' },
+    { id: 'stick', word: 'STICK', line: 'Lean the stick left or right.' },
+  ],
+};
+
+/** STEER's Controls rows, one for each pick. */
+export const STEER_ROWS: readonly PhoneRow[] = [
+  {
+    action: 'STEER',
+    inputs: [{ button: '◀\uFE0E STEER' }, { button: 'STEER ▶\uFE0E' }],
+    when: 'buttons',
+  },
+  { action: 'STEER', inputs: [{ stick: 'LEFT' }], when: 'stick' },
+];
+
+// ── The touch reworks (64-touch-reworks.md, section 3; words from 64-game-text.md) ──
+
+/**
+ * MOVE: TAP · STICK, Cocoa Counter's (section 6). TAP first, the default;
+ * STICK is today's scheme, unchanged.
+ */
+export const COCOA_SWITCH: PhoneSwitch = {
+  action: 'MOVE',
+  picks: [
+    {
+      id: 'tap',
+      word: 'TAP',
+      line: 'Tap a brewer or a counter to go there. Swipe down for a mug, swipe left to slide it.',
+    },
+    { id: 'stick', word: 'STICK', line: 'The stick walks. MUG pours and slides.' },
+  ],
+};
+
+/**
+ * MOVE: STICK · SWIPE, Berry Patch's and Corral's (section 7). STICK, today's,
+ * stays first, the default (Claude's call in the spec), so the smoother
+ * stick and the swipe can be compared.
+ */
+export const BERRY_SWITCH: PhoneSwitch = {
+  action: 'MOVE',
+  picks: [
+    { id: 'stick', word: 'STICK', line: 'The stick walks.' },
+    { id: 'swipe', word: 'SWIPE', line: 'Swipe to walk that way. Tap to stop.' },
+  ],
+};
+export const CORRAL_SWITCH: PhoneSwitch = {
+  action: 'MOVE',
+  picks: [
+    { id: 'stick', word: 'STICK', line: 'The stick walks the fence.' },
+    { id: 'swipe', word: 'SWIPE', line: 'Swipe to walk that way. Tap to stop.' },
+  ],
+};
+
+/** RAKE: DRAG · STICKS, Leaf Raker's (section 8). DRAG first, the default. */
+export const RAKE_SWITCH: PhoneSwitch = {
+  action: 'RAKE',
+  picks: [
+    {
+      id: 'drag',
+      word: 'DRAG',
+      line: 'Drag the leaves where they go. The rake follows your finger.',
+    },
+    {
+      id: 'sticks',
+      word: 'STICKS',
+      line: 'The left stick walks, the right stick points the rake.',
+    },
+  ],
+};
+
+/**
+ * MOVE: TOUCH · STICK, Floor Is Lava's (section 9). TOUCH first, the default;
+ * STICK is today's scheme, unchanged.
+ */
+export const LAVA_SWITCH: PhoneSwitch = {
+  action: 'MOVE',
+  picks: [
+    {
+      id: 'touch',
+      word: 'TOUCH',
+      line: 'Hold a side to run. Swipe up to jump that way. Tap twice to throw.',
+    },
+    { id: 'stick', word: 'STICK', line: 'The stick runs. JUMP jumps. Tap to throw.' },
+  ],
+};
+
+/**
+ * STEER: BUTTONS · STICK for Trails (section 10): the same switch, words and
+ * rows as Pile Dive's (63, section 12), so it's `STEER_SWITCH` and
+ * `STEER_ROWS`. WALK: BUTTONS · STICK, Falling Rocks' (section 10): BUTTONS
+ * first, the default; ◀ and ▶ carry the plain-text mark (63, section 5.1).
+ */
+export const WALK_SWITCH: PhoneSwitch = {
+  action: 'WALK',
+  picks: [
+    {
+      id: 'buttons',
+      word: 'BUTTONS',
+      line: 'Hold WALK ▶︎ to walk, ◀︎ BACK UP to back up.',
+    },
+    { id: 'stick', word: 'STICK', line: 'Lean the stick to walk or back up.' },
+  ],
+};
+
+/**
+ * MOVE: TAP · STICKS, the ranger stations' (64-touch-reworks.md, sections 3
+ * and 5). TAP first, the default; STICKS is today's scheme, unchanged.
+ */
+export const CREEPY_SWITCH: PhoneSwitch = {
+  action: 'MOVE',
+  picks: [
+    {
+      id: 'tap',
+      word: 'TAP',
+      line: 'Tap where to go. Tap something to search it or hide in it. The right stick points your light.',
+    },
+    { id: 'sticks', word: 'STICKS', line: 'The left stick walks, the right stick looks.' },
+  ],
+};
+export const BOUNTIFUL_SWITCH: PhoneSwitch = {
+  action: 'MOVE',
+  picks: [
+    {
+      id: 'tap',
+      word: 'TAP',
+      line: 'Tap where to go. Tap something to search it. The right stick points your light.',
+    },
+    { id: 'sticks', word: 'STICKS', line: 'The left stick walks, the right stick looks.' },
+  ],
+};

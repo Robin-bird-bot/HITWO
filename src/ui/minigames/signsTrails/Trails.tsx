@@ -11,7 +11,7 @@
  * (60-phone-controls.md, section 8) the STEER stick holds Left and Right,
  * and the game itself takes no finger.
  */
-import { useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useFrameSounds, useMgLoop, type FrameSound } from '../sound';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
@@ -46,9 +46,15 @@ import { trailsBot } from '../../../minigames/trails/bot';
 import { useDemoBot, useDemoMode } from '../demo';
 import { usePhoneInput } from '../phone';
 import { usePhoneHintLine } from '../phone/playTouch';
-import { TRAILS_PHONE, TRAILS_PHONE_HINT } from './phoneTrailsClimb';
+import {
+  TRAILS_BUTTONS_HINT,
+  TRAILS_PHONE,
+  TRAILS_PHONE_HINT,
+  trailsLit,
+} from './phoneTrailsClimb';
 
 const T = BALANCE.minigames.trails;
+const TRAILS_BAND = BALANCE.phone.touch.demo.trailsBand;
 const file = (f: string) => `minigames/trails/${f}`;
 const art = (f: string) => asset(file(f));
 const TOP = 22;
@@ -207,14 +213,24 @@ export function Trails({ settings, hikers, seed, onDone, still = false }: Puzzle
 
   // The pop-up's demo: the bot aims, as the pointer would.
   useDemoBot(demo && running, game, trailsBot, (x) => setGame((s) => aim(s, x)));
-  // Phone mode: the STEER stick's keys steer; the hint moves to the left strip.
+  // Phone mode: the STEER stick's keys steer, or (BUTTONS, the default: 64-touch-reworks.md,
+  // section 10) the two tall buttons hold ← and →; the hint moves to the left strip.
   const phone = usePhoneInput(TRAILS_PHONE, who ? { active: byId(who) } : {});
   const comeback = `${who ? byId(who).name.toUpperCase() : ''} IS BACK TO FINISH THE TRAIL.`;
   const hint = usePhoneHintLine(
     phone,
     game.comeback ? comeback : 'MOVE LEFT AND RIGHT TO STAY ON THE TRAIL. REACH YOUR CHECKPOINT.',
-    game.comeback ? comeback : TRAILS_PHONE_HINT,
+    game.comeback ? comeback : phone.choice === 'stick' ? TRAILS_PHONE_HINT : TRAILS_BUTTONS_HINT,
   );
+  // The demo on a phone (section 13): the side the bot aims at lights its button (BUTTONS) or
+  // leans the stick's knob (STICK), as a player holding it would.
+  const demoLit = demo && phone.on ? trailsLit(game.target, game.x, TRAILS_BAND) : 0;
+  useEffect(() => {
+    if (!demo || !phone.on) return;
+    phone.mirror('steerLeft', demoLit < 0);
+    phone.mirror('steerRight', demoLit > 0);
+    phone.mirror('steer', { x: demoLit, y: 0 });
+  }, [demoLit, demo, phone]);
   return (
     <PixelScreen ref={sceneRef} measure={!still}>
       <div

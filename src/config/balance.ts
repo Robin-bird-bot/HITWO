@@ -3373,20 +3373,79 @@ export const BALANCE = {
       /** A pinch zooms only once the fingers are this far apart (screen px). TODO(wyatt): [24], Claude's guess. */
       pinchMinPx: 24,
     },
-    /** The stick (§6). TODO(wyatt): every number here is in brackets in spec 60. */
+    /**
+     * The stick (§6). TODO(wyatt): every number here is in brackets in spec 60,
+     * and the smoother stick's in 63-phone-patch.md, sections 9 and 10.
+     */
     stick: {
       /** The ring and the knob across (px, before Stick size). */
       ringPx: 104,
       knobPx: 46,
       /** Fixed: this far up from the bottom of its strip (px). */
       upPx: 18,
-      /** The middle that does nothing, and the push that counts as all the way (share of the reach). */
-      deadZone: 0.12,
+      /**
+       * The middle that does nothing (share of the reach), every stick.
+       * TODO(wyatt): [0.08] (63, §9.2; was 0.12).
+       */
+      deadZone: 0.08,
+      /** The push that counts as all the way (share of the reach). */
       allTheWay: 0.9,
       /** Let go: the knob springs back this fast (s). */
       springSec: 0.08,
-      /** A game built on keys: an axis past this push holds its key. */
+      /** A game built on keys, eight ways or left and right only: an axis past this push holds its key. */
       keyAxis: 0.4,
+      /**
+       * Four-way games (Berry Patch, Corral): the bigger axis past this push
+       * holds its way. TODO(wyatt): [0.25] (63, §9.2; was the eight-way 0.4).
+       */
+      keyAxisFour: 0.25,
+      /**
+       * Four ways, no flicker: the way held changes only once the thumb is
+       * this far past the diagonal into the new way (degrees). TODO(wyatt): [10] (63, §9.3).
+       */
+      turnDeg: 10,
+      /**
+       * Early turns (Berry Patch, Corral): a way pushed this long before the
+       * hiker can turn into it still turns them (s, game time). TODO(wyatt): [0.2] (63, §9.4).
+       */
+      earlySec: 0.2,
+      /**
+       * Float: the area that takes the thumb reaches this share of the game's
+       * width into the game, on its side (not with gestures on the game).
+       * TODO(wyatt): [20%] (63, §10).
+       */
+      floatReach: 0.2,
+    },
+    /**
+     * AIM: TAP · STICK (63-phone-patch.md, section 11): Hailstorm, Ember Watch
+     * and Squirrel Theft. STICK: the left strip's AIM stick moves an aim mark,
+     * the right strip's tall THROW (Rafting's paddle size) throws where it is.
+     */
+    aim: {
+      /** All the way, the mark moves this fast (scene units a second). TODO(wyatt): [180]. */
+      speed: 180,
+      /**
+       * Hailstorm aims by angle: with the mark this close to the hiker the
+       * angle stays as it was (scene units). TODO(wyatt): 6, Claude's call.
+       */
+      hailNearPx: 6,
+      /** Squirrel Theft's mark starts here (scene units; the gallery's middle). TODO(wyatt): Claude's call. */
+      squirrelStart: { x: 160, y: 110 },
+    },
+    /** Bigger buttons on a phone (63-phone-patch.md, section 13). */
+    bigger: {
+      /** Broken Trail Signs (Traildle): each sign's ▲, ▼ and digit this much bigger. TODO(wyatt): [1.5]. */
+      traildleSigns: 1.5,
+      /**
+       * Traildle: the digit strip (with ENTER, BACK and the legend) moves
+       * down to this far under the bigger signs (scene units), never higher
+       * than the computer's. TODO(wyatt): 2, Claude's call.
+       */
+      traildleStripGap: 2,
+      /** Campfire Sing-Along: each lane's pad along the bottom, this share of the height. TODO(wyatt): [30%]. */
+      singAlongPad: 0.3,
+      /** Campfire Sing-Along: a tapped pad stays lit this long (s, real time). TODO(wyatt): 0.15, Claude's call. */
+      singAlongLitSec: 0.15,
     },
     /** The buttons across (px, §6). TODO(wyatt): every number here is in brackets in spec 60. */
     button: {
@@ -3407,6 +3466,15 @@ export const BALANCE = {
       /** A double tap: two taps this close in time (ms) and place (px). */
       doubleMs: 320,
       doublePx: 30,
+      /**
+       * The ranger stations' double tap, and Abandoned's double-click on a
+       * computer (64-touch-reworks.md, section 5): two within this long (ms)
+       * run there (Abandoned only; in Bountiful a second tap walks as the
+       * first). Was Abandoned's own; its clicks also count within this many
+       * cells of each other. TODO(wyatt): [350] ms, [1] cell (today's).
+       */
+      stationDoubleMs: 350,
+      stationDoubleCells: 1,
       /** A hold: pressed past this long (ms). */
       holdMs: 150,
     },
@@ -3452,6 +3520,14 @@ export const BALANCE = {
         glideSec: 0.06,
         /** STICK: all the way moves the light this fast (scene px a second; the field in about 2 s). TODO(wyatt): [140], Claude's call. */
         stickSpeed: 140,
+        /**
+         * FINGER (63-phone-patch.md, section 14): the light moves only once
+         * the finger has been held this long (s) or moved this far (screen
+         * px from where it came down), so a quick tap leaves it where it
+         * was. TODO(wyatt): [0.15] and [8].
+         */
+        holdSec: 0.15,
+        movePx: 8,
       },
       /** Minefield, Thin Ice and Trail Map (§8.6): the toggle springs back to its first half after this many taps. TODO(wyatt): [1], Claude's call. */
       toggleTaps: 1,
@@ -3507,6 +3583,113 @@ export const BALANCE = {
       fallenBranch: { strokeTravel: 10 },
       /** In the pop-up's demo, the strip's button the bot just pressed stays lit this long (s). TODO(wyatt): [0.15], Claude's call. */
       mirrorSec: 0.15,
+    },
+    /**
+     * The touch reworks (64-touch-reworks.md, Part C): new picks on the
+     * pop-up's switch. Berry Patch and Corral's SWIPE and Leaf Raker's DRAG
+     * use the gestures' own numbers (`gesture` above) and the games' own
+     * (Leaf Raker's `walk` [70] and `reach` [26]).
+     */
+    touch: {
+      /** Cocoa Counter's TAP (§6). */
+      cocoa: {
+        /**
+         * A tap this close to a brewer's box (scene units) picks it, and a tap
+         * this far above or below a counter picks the counter (the nearest
+         * one where they overlap). TODO(wyatt): [10].
+         */
+        reach: 10,
+        /** Swipes made on the way to a spot, kept and done on arrival, in order: at most this many. TODO(wyatt): [3]. */
+        keep: 3,
+      },
+      /**
+       * Bigger pieces, lifted (§11, phone only): Pack It Up, Snagged Pack,
+       * Picture Puzzle and Cracked Pots. Screen px are turned into scene
+       * units by the phone layer's px a scene unit (about 1.55 on an iPhone 15).
+       */
+      pieces: {
+        /** While a finger drags a piece, it's drawn this far above the finger (screen px). TODO(wyatt): [30]. */
+        liftPx: 30,
+        /** A finger on no piece picks the nearest one within this (screen px). TODO(wyatt): [12]. */
+        pickPx: 12,
+        /** Pack It Up: the tray. */
+        packItUp: {
+          /** The tray's pieces at this share of the pack's cell. TODO(wyatt): [¾]. */
+          cell: 0.75,
+          /** Packed by shape in rows, this far apart (scene units). TODO(wyatt): [6]. */
+          gap: 6,
+          /**
+           * The title on top takes this much of the tray (scene units), and
+           * the pieces keep this far inside its edges. TODO(wyatt): 12 and 6, Claude's call.
+           */
+          titleRoom: 12,
+          inset: 6,
+          /**
+           * The tray's cell is a whole number of units (¾ of the pack's,
+           * rounded down) so the pixel art stays crisp. If a tray's pieces
+           * can't all fit, it shrinks a unit at a time until they do, never
+           * under this. TODO(wyatt): 6, Claude's call.
+           */
+          smallest: 6,
+          /** With the biggest piece in the sack, the tray's pieces stop above its line (scene y). TODO(wyatt): 172, Claude's call. */
+          sackLine: 172,
+        },
+        /** Snagged Pack: the board. */
+        snaggedPack: {
+          /** The board as big as the scene allows, aiming for cells this big (screen px). TODO(wyatt): [40]. */
+          cellPx: 40,
+          /** The cell under the finger gets a ring this many cells across, round the fingertip. TODO(wyatt): [1.5]. */
+          ringCells: 1.5,
+          /**
+           * The board's top, and the room kept under it for its line (two
+           * lines when every cell needs a rope), above the hikers' bar at
+           * 203 (scene units). TODO(wyatt): 23, 9 and 13, Claude's call.
+           */
+          top: 23,
+          under: 9,
+          underFill: 13,
+        },
+        /** Cracked Pots: the box of shards on a phone. */
+        crackedPots: {
+          /**
+           * The box takes all the room between the two pots (the left pot ends
+           * at 98, the right one starts at 222) and down to the hikers' bar
+           * (scene units). TODO(wyatt): Claude's call.
+           */
+          box: { left: 101, top: 34, right: 219, bottom: 199 },
+          /** The shards lie this far apart in their rows (scene units). TODO(wyatt): 2, Claude's call. */
+          gap: 2,
+        },
+      },
+      /** The pop-up's demo: the bot's input in the new picks (§13). */
+      demo: {
+        /** A tap ring or a swipe arrow shows this long (s, real time). TODO(wyatt): 0.6, Claude's call. */
+        markSec: 0.6,
+        /** At most this many show at once (the oldest go first). TODO(wyatt): 4, Claude's call. */
+        marks: 4,
+        /** A swipe arrow's length (scene units). TODO(wyatt): 22, Claude's call. */
+        arrow: 22,
+        /**
+         * Trails: the bot's aim this far (scene units) or more to one side of
+         * the hiker lights that side's button. TODO(wyatt): 3, Claude's call.
+         */
+        trailsBand: 3,
+      },
+      /** The ranger stations' TAP (§5). */
+      station: {
+        /**
+         * The thing nearest a tap within this many cells counts as tapped: a
+         * piece of furniture, a door or stairs, the open back door. TODO(wyatt): [1.5].
+         */
+        pick: 1.5,
+        /** The piece the hiker's headed for blinks its outline this many times a second. TODO(wyatt): [2]. */
+        blinkHz: 2,
+        /**
+         * A floor target's ring fades over the hiker's last this many cells
+         * to it (Claude's call). TODO(wyatt): [2].
+         */
+        ringFadeCells: 2,
+      },
     },
   },
   /**
@@ -8380,6 +8563,15 @@ export const BALANCE = {
       /** How close (cells) the hiker must be to search or hide. */
       reachCells: 1.6,
       /**
+       * The doors (64-touch-reworks.md, section 1): each area's start room has
+       * doors to at least `startDoors` other rooms (the way back to the area
+       * before doesn't count), and there are `extraDoors` doors beyond the ones
+       * every room needs (was 1), for both stations.
+       * TODO(wyatt): [2] and [2].
+       */
+      startDoors: 2,
+      extraDoors: 2,
+      /**
        * The stations' pixel art (57-minigame-changes.md, section 2): the
        * share of Abandoned's furniture that's torn up, the share of free
        * floor with something lying about (torn, dusty), the share of floor
@@ -8502,8 +8694,6 @@ export const BALANCE = {
         /** How many even rays draw a flashlight's beam (walls' corners add their own). */
         beamRays: 24,
       },
-      /** A ranger's route goes through up to this many rooms. */
-      rangerStops: 3,
       /** A kicked-out hiker's moment before the next one starts. */
       kickedSec: 1.2,
       /** A ghost in the light this long (seconds, by tier) takes ghostCost seconds off the clock. */
@@ -8642,8 +8832,57 @@ export const BALANCE = {
        * TODO(wyatt): [15] s (Claude's).
        */
       bot: { hideSec: 15 },
-      /** A bear's route goes through up to this many rooms. */
-      bearStops: 4,
+      /**
+       * Bears that wander, not camp (64-touch-reworks.md, section 2).
+       * Bountiful Ranger Station's rangers wander the same way (2.5).
+       * - **The next room** (2.1), each time it reaches its stop: the rooms in
+       *   its area but the start room and its own, each weighing the rooms
+       *   between here and there by the doors (at least 1); one of its last
+       *   `recent` rooms × `recentWeight`; a room another bear is in or
+       *   heading for × `otherBear`; in a hiker's turn's first `startSec`, the
+       *   start room's neighbors × `startNear`; while the hiker hides (not for
+       *   one chasing, looking or sniffing), the hiker's room × `hidingRoom`
+       *   and the rooms beside it × `besideHiding`. Its stop there: a free
+       *   cell at least `doorCells` from the doors (the middle if none is).
+       * - **No standing guard** (2.2): after losing the hiker or sniffing, that
+       *   room counts as one of its last and the rooms beside it × `lostBeside`;
+       *   it turns around only `turnDoorCells` or more from a doorway; within
+       *   `stayCells` of one spot for `staySec` (not chasing, looking or
+       *   sniffing), it picks a new room at once.
+       * - **Leaving a hiding hiker alone** (2.3): `leaveSec` in all within
+       *   `leaveCells` of the spot since the hiker hid sends it to the
+       *   farthest room in its area.
+       * - **Starting away** (2.4): at least `startRooms` rooms (by the doors)
+       *   from the start room, no two in one room.
+       * TODO(wyatt): last [2] rooms × [0.15]; another bear's × [0.25]; first
+       * [6] s × [0.1]; the hiker's room × [0.1], beside it × [0.4]; stops
+       * [2] cells from doors; after losing × [0.4]; turning [2] cells from
+       * doors; [3] cells for [5] s; [4] s within [5] cells; start [2] rooms away.
+       */
+      wander: {
+        recent: 2,
+        recentWeight: 0.15,
+        otherBear: 0.25,
+        startSec: 6,
+        startNear: 0.1,
+        hidingRoom: 0.1,
+        besideHiding: 0.4,
+        doorCells: 2,
+        lostBeside: 0.4,
+        turnDoorCells: 2,
+        stayCells: 3,
+        staySec: 5,
+        leaveSec: 4,
+        leaveCells: 5,
+        startRooms: 2,
+        /**
+         * Claude's call: a stop is at least this far (cells) from where the
+         * bear comes into the room, when the room has such a cell, so a visit
+         * goes well in instead of turning back by the door (twice `stayCells`).
+         * TODO(wyatt): [6] (Claude's call).
+         */
+        deepCells: 6,
+      },
       /** How close (cells) the hiker picks up a resource lying about, and reaches the back door. */
       pickupCells: 0.7,
       exitCells: 1.1,

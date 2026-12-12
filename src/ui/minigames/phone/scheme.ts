@@ -53,7 +53,20 @@ export interface NoteControl extends When {
   text: string;
 }
 
-export type PhoneControl = StickControl | ButtonControl | ToggleControl | NoteControl;
+/**
+ * A tall faint pad (PhonePad.tsx; 64-touch-reworks.md, section 9): it shows
+ * which half of the screen does what (Floor Is Lava's ◀ and ▶). It isn't a
+ * button: a finger on it reaches the game like the rest of the strip
+ * (`screen`). The game lights it (`phone.show(id, { lit })`) while it runs
+ * that way, and the demo too.
+ */
+export interface PadControl extends When {
+  kind: 'pad';
+  id: string;
+  label: string;
+}
+
+export type PhoneControl = StickControl | ButtonControl | ToggleControl | NoteControl | PadControl;
 
 /** What a finger on the game itself does (for the pop-up and the tests; the game handles it). */
 export type OnGame = When & {
@@ -75,6 +88,20 @@ export interface PhoneScheme {
    * `usePhoneInput` instead.
    */
   hint?: string;
+  /**
+   * The hint with a pick of the pop-up's switch, in place of `hint` (or the
+   * game's live one): AIM: STICK's `AIM WITH THE STICK · HOLD THROW`
+   * (63-phone-patch.md, sections 11 and 12).
+   */
+  hints?: Readonly<Record<string, string>>;
+  /**
+   * Touches beyond the game (64-touch-reworks.md, section 4): a finger on a
+   * strip, anywhere but on one of its controls, counts as on the game, at
+   * its scene position (x below 0 or above 320). `true` for every pick, or
+   * the picks that use it (Berry Patch and Corral's `swipe`, Cocoa
+   * Counter's `tap`).
+   */
+  screen?: true | readonly string[];
 }
 
 /** A strip's controls with this pick of the switch. */
@@ -83,6 +110,41 @@ export function controlsFor(
   choice: string,
 ): PhoneControl[] {
   return (controls ?? []).filter((c) => !c.when || c.when === choice);
+}
+
+/** What the game itself takes with this pick of the switch. */
+export function onGameFor(scheme: PhoneScheme | null | undefined, choice: string): OnGame[] {
+  return (scheme?.onGame ?? []).filter((g) => !g.when || g.when === choice);
+}
+
+/** Does a finger on a strip reach the game with this pick of the switch (64, section 4)? */
+export function screenFor(scheme: PhoneScheme | null | undefined, choice: string): boolean {
+  const screen = scheme?.screen;
+  return screen === true || (!!screen && screen.includes(choice));
+}
+
+/**
+ * Float: how far a stick's area reaches into the game, on its strip's side
+ * (px): [20%] of the game's width (63-phone-patch.md, section 10), or none
+ * when the game takes taps or drags itself with this pick, or a finger on
+ * the strip reaches the game (`screen`, 64-touch-reworks.md, section 4).
+ */
+export function floatReachPx(
+  scheme: PhoneScheme | null | undefined,
+  choice: string,
+  sceneW: number,
+): number {
+  return onGameFor(scheme, choice).length || screenFor(scheme, choice)
+    ? 0
+    : Math.round(sceneW * BALANCE.phone.stick.floatReach);
+}
+
+/** The scheme's hint with this pick of the switch (undefined: the game's live one). */
+export function hintFor(
+  scheme: PhoneScheme | null | undefined,
+  choice: string,
+): string | undefined {
+  return scheme?.hints?.[choice] ?? scheme?.hint;
 }
 
 /** A button's size (px, before Stick size) by its kind. */

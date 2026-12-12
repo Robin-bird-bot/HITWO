@@ -18,7 +18,8 @@
  *
  * Arrows or WASD walk (held); E or Space drops the honey. On a phone
  * (60-phone-controls.md, section 8): the WALK stick (four ways) and HONEY
- * in the strips.
+ * in the strips. MOVE: SWIPE (64-touch-reworks.md, section 7): a swipe
+ * anywhere keeps walking that way, a tap stops at the next tile.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { berryPatchBot, type BerryMove } from '../../../minigames/berryPatch/bot';
@@ -56,7 +57,11 @@ import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { HikerFigure } from '../shell/HikerFigure';
 import { usePhoneInput } from '../phone';
-import { BERRY_PATCH_PHONE, DIR_VECTOR } from './phoneBerryPatch';
+import { DIR_WAY } from '../phone/markShapes';
+import { usePlayerTouch } from '../phone/playTouch';
+import { hintFor } from '../phone/scheme';
+import { BERRY_PATCH_PHONE, berryEarly, berrySwipe, DIR_VECTOR } from './phoneBerryPatch';
+import { NO_TURN, type EarlyTurn } from '../phone/earlyTurn';
 import { useMinigameColors } from '../useMinigameColor';
 
 const CELL = 12;
@@ -117,19 +122,43 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
   const running = !still && !game.over;
   const demo = useDemoMode();
   const reduced = useReducedMotion();
-  useFixedLoop(running, setGame, tick);
-  useReportOnce(game, still, onDone, result);
   const who = current(game.turns);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
   // Phone mode: the WALK stick and HONEY hold this game's keys.
   const phone = usePhoneInput(BERRY_PATCH_PHONE, who ? { active: byId(who) } : {});
+  // MOVE: SWIPE (64-touch-reworks.md, section 7): swipes and taps anywhere, the strips too.
+  const swipe = phone.on && phone.choice === 'swipe';
+  const sceneRef = useRef<HTMLDivElement>(null);
+  const touch = usePlayerTouch(
+    sceneRef,
+    phone,
+    running && swipe,
+    {
+      onSwipe: (way) => setGame((s) => berrySwipe(s, way)),
+      onTap: () => setGame((s) => berrySwipe(s, 'tap')),
+    },
+    4,
+    true,
+  );
 
   // The ways held, the last pressed last: the hiker walks the last one.
   const held = useRef<Dir[]>([]);
+  // On a phone a turn pushed a moment early still counts (63-phone-patch.md,
+  // section 9.4): the way held goes through `berryEarly`, each frame and as
+  // it changes. A swipe holds its way in the game itself.
+  const early = phone.on && !demo && !swipe;
+  const turn = useRef<EarlyTurn>(NO_TURN);
+  const give = (s: BerryPatchState): BerryPatchState => {
+    const e = berryEarly(s, turn.current, held.current.at(-1) ?? null);
+    turn.current = e.turn;
+    return e.state;
+  };
+  useFixedLoop(running, setGame, early ? (s, dt) => tick(give(s), dt) : tick);
+  useReportOnce(game, still, onDone, result);
   const hold = (d: Dir, on: boolean) => {
     held.current = [...held.current.filter((x) => x !== d), ...(on ? [d] : [])];
     const way = held.current.at(-1) ?? null;
-    setGame((s) => steer(s, way));
+    setGame((s) => (early ? give(s) : steer(s, way)));
   };
   const drop = () => setGame((s) => dropHoney(s));
   useKeys(
@@ -160,11 +189,21 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
     window.addEventListener('blur', blur);
     return () => window.removeEventListener('blur', blur);
   }, []);
+  // SWIPE's demo (64-touch-reworks.md, section 13): a swipe arrow from the hiker as the bot
+  // turns, and a tap ring as it stops.
+  const demoWay = useRef<BerryMove | null>(null);
   useDemoBot(demo && running, game, berryPatchBot, (a: BerryMove) => {
     if (a === 'drop') drop();
     else setGame((s) => steer(s, a === 'stop' ? null : a));
     // On a phone the demo moves the WALK stick's knob as the bot walks.
     if (a !== 'drop') phone.mirror('walk', a === 'stop' ? { x: 0, y: 0 } : DIR_VECTOR[a]!);
+    if (swipe && a !== 'drop' && a !== demoWay.current) {
+      const h = posOf(game.hiker);
+      const x = 160 - (game.maze.cols * CELL) / 2 + (h.x + 0.5) * CELL;
+      const y = Y0 + (h.y + 0.5) * CELL;
+      phone.mark(a === 'stop' ? { kind: 'tap', x, y } : { kind: 'swipe', x, y, way: DIR_WAY[a]! });
+    }
+    if (a !== 'drop') demoWay.current = a;
   });
 
   const pickedNow = Object.values(game.picked).reduce((a, b) => a + b, 0);
@@ -254,6 +293,7 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
 
   return (
     <GameShell
+      ref={sceneRef}
       still={still}
       name={WORDS.name}
       tier={game.tier}
@@ -262,12 +302,13 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
         value: game.clock / Math.max(1, startClock),
         live: running,
       }}
-      hint={phone.on ? BERRY_PATCH_PHONE.hint : WORDS.hint}
+      hint={phone.on ? hintFor(BERRY_PATCH_PHONE, phone.choice) : WORDS.hint}
       banner={banner}
       hikers={hikers}
       word={word}
       active={game.over ? undefined : who}
       extra={popped}
+      {...touch}
     >
       <Scene>
         <rect width={320} height={240} fill={g(6)} />
