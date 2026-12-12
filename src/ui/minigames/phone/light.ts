@@ -6,9 +6,11 @@
  *
  * - FINGER: while a finger is down, the light's middle sits [28] scene px
  *   above it and glides there ([0.06 s]), so the beam is never under the
- *   finger. Lifting leaves the light where it was. A quick tap on something
- *   inside the light picks it (the light then moves above that finger); a
- *   tap on the dark only moves the light.
+ *   finger. Lifting leaves the light where it was. The light only starts
+ *   to follow once the finger has been held [0.15 s] or moved [8 px]
+ *   (63-phone-patch.md, section 14): a quick tap on something inside the
+ *   light picks it and the light stays where it was; a quick tap on the
+ *   dark does nothing.
  * - STICK: the right stick moves the light at the push times [140] scene px
  *   a second. A tap on something in the light picks it.
  * - Safari's light only moves left and right (`axis: 'x'`).
@@ -90,17 +92,31 @@ export function inLight(
 }
 
 /**
- * A quick tap on the game: what it does. FINGER picks what's under it when
- * that was inside the light as the finger came down (else it only moves
- * the light); STICK picks what's in the light (else nothing).
+ * A quick tap on the game: what it does. It picks what's under it when
+ * that's inside the light (FINGER: the light as the finger came down), and
+ * else does nothing: in FINGER a quick tap no longer moves the light (63,
+ * section 14).
  */
 export function lightTap(
-  way: LightWay,
+  _way: LightWay,
   at: LightPoint,
   light: LightPoint,
   radius: number,
   axis: LightAxis = 'both',
-): 'pick' | 'move' | 'none' {
-  if (inLight(at, light, radius, axis)) return 'pick';
-  return way === 'finger' ? 'move' : 'none';
+): 'pick' | 'none' {
+  return inLight(at, light, radius, axis) ? 'pick' : 'none';
+}
+
+/**
+ * FINGER (63, section 14): does the light follow a finger yet? Once it has
+ * been held `heldSec` [0.15 s] or moved `movedPx` [8 px] (screen px from
+ * where it came down), and from then on while it's down.
+ */
+export function lightFollows(
+  heldSec: number,
+  movedPx: number,
+  hold: number = L.holdSec,
+  move: number = L.movePx,
+): boolean {
+  return heldSec >= hold || movedPx >= move;
 }
