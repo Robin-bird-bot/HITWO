@@ -12,13 +12,14 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { BALANCE } from '../../../config/balance';
-import { GAME } from '../../../minigames/screen';
+import { GAME, SCENE } from '../../../minigames/screen';
 import { useJoysticks, useStickSize, stickScale } from '../../app/device';
 import { TriText } from '../../icons/Tri';
 import { FadeIn } from '../../loading/FadeIn';
 import { usePhoneChoice } from './choice';
 import { phoneLayout, type Strip } from './layout';
 import { PhoneButton } from './PhoneButton';
+import { PhonePad } from './PhonePad';
 import { PhoneToggle } from './PhoneToggle';
 import { controlsFor, floatReachPx, hintFor, screenFor, type PhoneControl } from './scheme';
 import { usePhoneScreen } from './screen';
@@ -52,6 +53,8 @@ export function PhoneControls({
           <PhoneButton key={c.id} control={c} scale={scale} />
         ) : c.kind === 'toggle' ? (
           <PhoneToggle key={c.id} control={c} scale={scale} />
+        ) : c.kind === 'pad' ? (
+          <PhonePad key={c.id} control={c} scale={scale} />
         ) : (
           <p key={c.text} className={styles.note}>
             {c.text}
@@ -75,6 +78,9 @@ export function PhoneGameLayer({
   useStoreVersion(store);
   const screen = usePhoneScreen();
   const L = phoneLayout(screen.width, screen.height, screen.safe);
+  // The game reads it as it draws (pieces lifted above the finger, 64-touch-reworks.md,
+  // section 11): set as the layer lays out, before the game under it renders.
+  store.setUnitPx(L.scale * (GAME.width / SCENE.width));
   const scheme = store.scheme();
   const [choice] = usePhoneChoice(scheme?.game ?? '');
   const float = useJoysticks() === 'float';

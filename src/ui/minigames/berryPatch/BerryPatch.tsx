@@ -57,6 +57,7 @@ import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { HikerFigure } from '../shell/HikerFigure';
 import { usePhoneInput } from '../phone';
+import { DIR_WAY } from '../phone/markShapes';
 import { usePlayerTouch } from '../phone/playTouch';
 import { hintFor } from '../phone/scheme';
 import { BERRY_PATCH_PHONE, berryEarly, berrySwipe, DIR_VECTOR } from './phoneBerryPatch';
@@ -188,11 +189,21 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
     window.addEventListener('blur', blur);
     return () => window.removeEventListener('blur', blur);
   }, []);
+  // SWIPE's demo (64-touch-reworks.md, section 13): a swipe arrow from the hiker as the bot
+  // turns, and a tap ring as it stops.
+  const demoWay = useRef<BerryMove | null>(null);
   useDemoBot(demo && running, game, berryPatchBot, (a: BerryMove) => {
     if (a === 'drop') drop();
     else setGame((s) => steer(s, a === 'stop' ? null : a));
     // On a phone the demo moves the WALK stick's knob as the bot walks.
     if (a !== 'drop') phone.mirror('walk', a === 'stop' ? { x: 0, y: 0 } : DIR_VECTOR[a]!);
+    if (swipe && a !== 'drop' && a !== demoWay.current) {
+      const h = posOf(game.hiker);
+      const x = 160 - (game.maze.cols * CELL) / 2 + (h.x + 0.5) * CELL;
+      const y = Y0 + (h.y + 0.5) * CELL;
+      phone.mark(a === 'stop' ? { kind: 'tap', x, y } : { kind: 'swipe', x, y, way: DIR_WAY[a]! });
+    }
+    if (a !== 'drop') demoWay.current = a;
   });
 
   const pickedNow = Object.values(game.picked).reduce((a, b) => a + b, 0);

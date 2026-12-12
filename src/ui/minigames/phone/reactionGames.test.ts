@@ -57,7 +57,9 @@ const short = (c: PhoneControl): string =>
       ? `button ${unmarked(c.label)}`
       : c.kind === 'toggle'
         ? `toggle ${c.halves.join('/')}`
-        : `note ${c.text}`;
+        : c.kind === 'pad'
+          ? `pad ${unmarked(c.label)}`
+          : `note ${c.text}`;
 
 const word = (i: TouchInput): string =>
   i === 'or'

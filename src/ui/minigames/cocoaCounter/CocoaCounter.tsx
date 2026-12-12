@@ -634,6 +634,24 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
   };
 
   useDemoBot(demo && running, game, cocoaCounterBot, (a: CocoaAction) => {
+    // TAP's demo (64-touch-reworks.md, section 13): a tap ring where the bot taps a brewer or
+    // a counter (or holds at a dry brewer), and a swipe arrow as it takes (down) or slides (left).
+    if (tapPick && a !== 'release') {
+      if (a === 'press') {
+        const does = eDoes(game);
+        if (does === 'take' || does === 'slide')
+          phone.mark({
+            kind: 'swipe',
+            x: game.x,
+            y: game.y,
+            way: does === 'take' ? 'down' : 'left',
+          });
+        else if (does === 'brew') phone.mark({ kind: 'tap', x: game.x, y: game.y });
+      } else {
+        const spot = game.spots[a.to];
+        if (spot) phone.mark({ kind: 'tap', x: spot.x, y: spot.y });
+      }
+    }
     if (a === 'press') setGame((s) => press(s));
     else if (a === 'release') setGame((s) => release(s));
     else setGame((s) => walkToSpot(s, a.to));

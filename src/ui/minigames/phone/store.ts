@@ -7,7 +7,8 @@
  */
 import { createContext, useSyncExternalStore, type PointerEvent } from 'react';
 import type { MinigameHiker } from '../../../minigames/types';
-import { grab, holding, letGo, NO_FINGERS, type Fingers } from './gestures';
+import { BALANCE } from '../../../config/balance';
+import { grab, holding, letGo, NO_FINGERS, type Fingers, type Way } from './gestures';
 import type { PhoneScheme } from './scheme';
 import { STICK_STILL, type StickVector } from './stickMath';
 
@@ -32,6 +33,21 @@ export interface ScreenTouch {
   onPointerMove?(e: PointerEvent<HTMLElement>): void;
   onPointerUp?(e: PointerEvent<HTMLElement>): void;
   onPointerCancel?(e: PointerEvent<HTMLElement>): void;
+}
+
+/**
+ * What the pop-up's demo shows of the bot's input beyond a knob or a lit
+ * button (64-touch-reworks.md, section 13), in scene units: a tap ring
+ * where it taps (TAP, a throw), a short swipe arrow where it swipes (SWIPE,
+ * a jump in TOUCH).
+ */
+export type DemoMark =
+  { kind: 'tap'; x: number; y: number } | { kind: 'swipe'; x: number; y: number; way: Way };
+
+/** A mark the demo shows, with its own id (each one shows once, then fades). */
+export interface ShownMark {
+  id: number;
+  mark: DemoMark;
 }
 
 /** Whose color the sticks' knobs are drawn in. */
@@ -67,6 +83,20 @@ export interface PhoneStore {
   /** The game's gestures a strip's finger reaches (`screen`), or none. Nothing redraws for it. */
   screen(): ScreenTouch | null;
   setScreen(touch: ScreenTouch | null): void;
+  /**
+   * Screen px a scene unit, as the phone layer draws the game (1.55 on an
+   * iPhone 15; 0 until the layer says). The pieces' lift and pick
+   * (64-touch-reworks.md, section 11) turn screen px into scene units with it.
+   */
+  unitPx(): number;
+  /** The layer (or the pop-up, for its demo) says it as it lays the game out. Nothing redraws for it. */
+  setUnitPx(px: number): void;
+  /** The demo's taps and swipes, the newest last: at most [4], each fading on its own. */
+  marks(): readonly ShownMark[];
+  addMark(mark: DemoMark): void;
+  /** The demo's finger held on the game (DRAG: the rake's head), or none (scene units). */
+  finger(): { x: number; y: number } | null;
+  setFinger(at: { x: number; y: number } | null): void;
 }
 
 const NO_LOOK: PhoneLook = {};
@@ -83,6 +113,10 @@ export function createPhoneStore(demo = false): PhoneStore {
   const toggles = new Map<string, number>();
   const looks = new Map<string, PhoneLook>();
   let screen: ScreenTouch | null = null;
+  let marks: readonly ShownMark[] = [];
+  let nextMark = 1;
+  let finger: { x: number; y: number } | null = null;
+  let unitPx = 0;
   const changed = () => {
     version += 1;
     for (const l of listeners) l();
@@ -161,6 +195,23 @@ export function createPhoneStore(demo = false): PhoneStore {
     screen: () => screen,
     setScreen(touch) {
       screen = touch;
+    },
+    unitPx: () => unitPx,
+    setUnitPx(px) {
+      unitPx = px;
+    },
+    marks: () => marks,
+    addMark(mark) {
+      marks = [...marks, { id: nextMark++, mark }].slice(-BALANCE.phone.touch.demo.marks);
+      changed();
+    },
+    finger: () => finger,
+    setFinger(at) {
+      const same =
+        at === finger || (at !== null && finger !== null && at.x === finger.x && at.y === finger.y);
+      if (same) return;
+      finger = at && { x: at.x, y: at.y };
+      changed();
     },
   };
 }

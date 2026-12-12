@@ -99,3 +99,19 @@
   border-radius: 0.6px;
   background: #3c4e2f;
 }
+
+/* On a phone: a faint shadow at the held shard's spot when it'll snap in (64, section 11). */
+.shadow {
+  position: absolute;
+  opacity: 0.35;
+  filter: brightness(0.2);
+  pointer-events: none;
+}
+
+.shadow > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}

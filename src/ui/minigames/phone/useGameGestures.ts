@@ -33,8 +33,8 @@ export interface GameGestures {
   onTap?(at: ScenePoint): void;
   /** A second tap soon after and close to the first (instead of a second onTap). */
   onDoubleTap?(at: ScenePoint): void;
-  /** As soon as a finger has swiped: once per finger, where it landed. */
-  onSwipe?(way: Way, at: ScenePoint): void;
+  /** As soon as a finger has swiped: once per finger, where it landed (`finger`: its pointer id). */
+  onSwipe?(way: Way, at: ScenePoint, finger: number): void;
   /** Pressed past [150 ms] without moving (`finger`: which one, its pointer id). */
   onHold?(at: ScenePoint, finger: number): void;
   /** A finger came down (before anything above is known). */
@@ -171,7 +171,7 @@ export function useGameGestures(
         const way = swipeNow(f.samples, ways);
         if (way) {
           f.swiped = true;
-          latest.current.onSwipe?.(way, at(f.samples[0]!.x, f.samples[0]!.y));
+          latest.current.onSwipe?.(way, at(f.samples[0]!.x, f.samples[0]!.y), e.pointerId);
         }
       }
     },

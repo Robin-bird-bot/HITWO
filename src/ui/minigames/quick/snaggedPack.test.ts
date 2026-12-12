@@ -119,7 +119,7 @@ describe('58 §21: the answer after a fail', () => {
       /\{drawn && \(\s*<span className=\{`\$\{ui\.box\} \$\{styles\.answer\}`\} role="status">/,
     );
     expect(source).toContain("className={`${styles.rope} ${drawn ? styles.faded : ''}`}");
-    expect(source).toContain('points={partLine(game, p.path, drawn[p.color]!)}');
+    expect(source).toContain('points={partLine(game, p.path, drawn[p.color]!, B)}');
     // A rope part of the way: the cells it passed, and a point between the next two.
     expect(source).toContain('cx: a.cx + (b.cx - a.cx) * k, cy: a.cy + (b.cy - a.cy) * k');
     expect(css).toMatch(/\.faded \{\s*opacity: 0\.25;/);

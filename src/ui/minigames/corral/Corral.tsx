@@ -32,6 +32,7 @@ import { usePhoneInput } from '../phone';
 import { usePlayerTouch } from '../phone/playTouch';
 import { hintFor } from '../phone/scheme';
 import { DIR_VECTOR } from '../berryPatch/phoneBerryPatch';
+import { DIR_WAY } from '../phone/markShapes';
 import {
   CORRAL_INPUT,
   CORRAL_PHONE,
@@ -135,8 +136,17 @@ export function Corral({ settings, hikers, seed, onDone, still = false }: Puzzle
       setGame((s) => (early ? give(s) : s.held === d ? hold(s, null) : s));
     },
   );
+  // SWIPE's demo (64-touch-reworks.md, section 13): a swipe arrow from the hiker as the bot
+  // turns, and a tap ring as it stops.
+  const demoWay = useRef<Dir | null | undefined>(undefined);
   useDemoBot(demo && running, game, corralBot, (d) => {
     phone.mirror('walk', d === null ? { x: 0, y: 0 } : DIR_VECTOR[d]!);
+    if (swipe && d !== demoWay.current) {
+      const x = X0 + (game.hiker.x + 0.5) * CELL;
+      const y = Y0 + (game.hiker.y + 0.5) * CELL;
+      phone.mark(d === null ? { kind: 'tap', x, y } : { kind: 'swipe', x, y, way: DIR_WAY[d]! });
+    }
+    demoWay.current = d;
     setGame((s) => hold(s, d));
   });
 

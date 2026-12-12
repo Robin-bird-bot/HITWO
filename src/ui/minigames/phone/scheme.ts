@@ -53,7 +53,20 @@ export interface NoteControl extends When {
   text: string;
 }
 
-export type PhoneControl = StickControl | ButtonControl | ToggleControl | NoteControl;
+/**
+ * A tall faint pad (PhonePad.tsx; 64-touch-reworks.md, section 9): it shows
+ * which half of the screen does what (Floor Is Lava's ◀ and ▶). It isn't a
+ * button: a finger on it reaches the game like the rest of the strip
+ * (`screen`). The game lights it (`phone.show(id, { lit })`) while it runs
+ * that way, and the demo too.
+ */
+export interface PadControl extends When {
+  kind: 'pad';
+  id: string;
+  label: string;
+}
+
+export type PhoneControl = StickControl | ButtonControl | ToggleControl | NoteControl | PadControl;
 
 /** What a finger on the game itself does (for the pop-up and the tests; the game handles it). */
 export type OnGame = When & {

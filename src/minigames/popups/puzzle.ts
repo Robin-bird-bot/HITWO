@@ -1282,7 +1282,8 @@ export const PACK_IT_UP_POPUP: GamePopup = {
   // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
   phoneControls: [
     { action: 'MOVE', inputs: [{ finger: 'Drag a piece' }] },
-    { action: 'TURN', inputs: [{ button: 'TURN' }, 'or', { finger: 'tap a placed piece' }] },
+    // 64-touch-reworks.md, section 12 (64-game-text.md): a second finger's swipe turns it too.
+    { action: 'TURN', inputs: [{ finger: 'Tap it, TURN, or swipe with a second finger' }] },
   ],
   chips: () => ['ONE AT A TIME'],
   ifFail: [{ who: 'each', label: 'Each hiker who doesn’t finish:', value: '−1 Energy' }],

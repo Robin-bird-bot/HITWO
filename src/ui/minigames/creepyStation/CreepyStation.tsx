@@ -66,6 +66,7 @@ import { mgSfx, useMgLoop } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { cameraShift, sx, sy, toCellAt } from '../station/coords';
+import { demoTapAt } from '../station/demoTaps';
 import { StationScene } from '../station/StationScene';
 import {
   blinkOn,
@@ -301,6 +302,11 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
     phone.mirror('walk', len > 1e-4 ? { x: dx / len, y: dy / len } : { x: 0, y: 0 });
   }, [demo, phone, game.pos]);
   useDemoBot(demo && running, game, creepyBot, (a) => {
+    // TAP's demo (64-touch-reworks.md, section 13): a tap ring where the bot walks to or clicks.
+    if (tapPick) {
+      const at = demoTapAt(a, game.plan.furniture, game.pos, cameraShift(camera));
+      if (at) phone.mark({ kind: 'tap', ...at });
+    }
     if (a === 'unhide') setGame((s) => unhide(s));
     else if ('walk' in a) setGame((s) => walkTo(s, a.walk, a.run));
     else if ('search' in a) setGame((s) => search(s, a.search));

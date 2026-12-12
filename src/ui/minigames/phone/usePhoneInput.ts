@@ -8,7 +8,13 @@
 import { useContext, useEffect, useMemo } from 'react';
 import { usePhoneChoice } from './choice';
 import type { PhoneScheme } from './scheme';
-import { PhoneStoreContext, type KnobHiker, type PhoneLook, type StickState } from './store';
+import {
+  PhoneStoreContext,
+  type DemoMark,
+  type KnobHiker,
+  type PhoneLook,
+  type StickState,
+} from './store';
 
 export interface PhoneInput {
   /** On the phone layer (or the phone pop-up's demo): the strips are there. False on a computer. */
@@ -27,6 +33,14 @@ export interface PhoneInput {
   show(id: string, look: PhoneLook): void;
   /** The pop-up's demo: the bot's input moves a stick's knob (a vector) or lights a button (true). */
   mirror(id: string, input: { x: number; y: number } | boolean): void;
+  /**
+   * The pop-up's demo (64-touch-reworks.md, section 13): a tap ring where the
+   * bot taps, or a short swipe arrow where it swipes, in scene units. One
+   * call each time: `phone.mark({ kind: 'tap', x, y })`.
+   */
+  mark(mark: DemoMark): void;
+  /** The pop-up's demo: a finger mark held at this point (scene units), or none (null). */
+  finger(at: { x: number; y: number } | null): void;
 }
 
 const still: StickState = { x: 0, y: 0, push: 0, full: false, used: false };
@@ -40,6 +54,8 @@ const OFF: PhoneInput = {
   takeToggle: () => 0,
   show: () => undefined,
   mirror: () => undefined,
+  mark: () => undefined,
+  finger: () => undefined,
 };
 
 export function usePhoneInput(
@@ -88,6 +104,12 @@ export function usePhoneInput(
         const push = Math.min(1, Math.hypot(input.x, input.y));
         const k = push && push / Math.hypot(input.x, input.y);
         store.setStick(id, { x: input.x * k, y: input.y * k, push, full: false });
+      },
+      mark(mark) {
+        if (store.demo) store.addMark(mark);
+      },
+      finger(at) {
+        if (store.demo) store.setFinger(at);
       },
     };
   }, [store, choice]);
