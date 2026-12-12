@@ -16,6 +16,10 @@ import {
   SIDEWAYS_TURN_SETTING,
   type FullScreenPage,
 } from '../app/device';
+import { pointFrom, pointTo, viewOf, type ScreenTurn } from '../app/fromScreen';
+import { sideOf } from '../minigames/floorIsLava/phoneFloorIsLava';
+import { heldTopLeft } from '../minigames/packItUp/held';
+import { unitPxOf } from '../minigames/phone/pieces';
 import { ControlsSettings } from '../panels/ControlsSettings';
 import { stopsForTurn } from './heldUpright';
 import {
@@ -291,6 +295,33 @@ describe('the turned page (section 16)', () => {
       "html[data-turn='-90'] body { transform: translate(0, var(--turn-w)) rotate(-90deg); }",
     );
     expect(css).toContain('html[data-turn] #root { height: 100%; }');
+  });
+
+  it('turned, the screen’s halves and “above the finger” are the player’s (64, sections 9 and 11)', () => {
+    // An iPhone 15 held upright (393 × 852), played sideways either way.
+    for (const turn of [90, -90] as const) {
+      const T: ScreenTurn = { turn, width: 393, height: 852 };
+      const view = viewOf(T, 393, 852);
+      expect(view).toEqual({ width: 852, height: 393 });
+      // The phone layer lays the game out on the turned box, as on a phone held sideways.
+      const safe = { top: 0, left: 59, right: 59, bottom: 21 };
+      expect(unitPxOf({ ...view, safe })).toBe(unitPxOf({ width: 852, height: 393, safe }));
+      // The player's right: the app's right edge, wherever it is on the glass.
+      const right = pointTo(T, 800, 200);
+      const left = pointTo(T, 50, 200);
+      const sceneX = (p: { x: number; y: number }) => (pointFrom(T, p.x, p.y).x / 852) * 320;
+      expect(sideOf(sceneX(right))).toBe(1);
+      expect(sideOf(sceneX(left))).toBe(-1);
+      // A held piece is drawn above the finger: toward the app's top edge on the glass.
+      const finger = { x: 400, y: 200 };
+      const top = heldTopLeft([{ col: 0, row: 0 }], 0, 0, finger, 10, 19);
+      const drawn = pointTo(T, top.x + 5, top.y + 5);
+      const under = pointTo(T, finger.x, finger.y);
+      const appTop = pointTo(T, finger.x, 0);
+      const toward = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+        Math.hypot(a.x - b.x, a.y - b.y);
+      expect(toward(drawn, appTop)).toBeCloseTo(toward(under, appTop) - 19);
+    }
   });
 
   it('turns the safe areas with it: the phone’s top is the app’s left (clockwise) or right', () => {
