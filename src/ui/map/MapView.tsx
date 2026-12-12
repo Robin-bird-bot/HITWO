@@ -56,6 +56,7 @@ import { MapGeometryContext, placer, type Placer } from './illustrated/geometryC
 import { shopIcons } from '../trail/popupLook';
 import { BeatenFlags } from '../cosmetics/BeatenFlags';
 import type { Cloth } from '../cosmetics/flagLook';
+import { fromScreen, fromScreenDelta } from '../app/fromScreen';
 
 interface MapViewProps {
   section: Section;
@@ -313,10 +314,12 @@ export function MapView({
       const { fit: f, bounds: b } = live.current;
       if (e.ctrlKey || e.metaKey) {
         const unit = e.deltaMode === 1 ? 32 : 1;
-        const anchor = { x: (e.clientX - f.left) / f.scale, y: (e.clientY - f.top) / f.scale };
+        const p = fromScreen(e.clientX, e.clientY);
+        const anchor = { x: (p.x - f.left) / f.scale, y: (p.y - f.top) / f.scale };
         setCamera((c) => zoomAt(c, Math.exp(-e.deltaY * unit * 0.01), anchor, b));
       } else {
-        const { dx, dy } = wheelPan(e);
+        const pan = wheelPan(e);
+        const { x: dx, y: dy } = fromScreenDelta(pan.dx, pan.dy);
         setCamera((c) => panBy(c, dx / f.scale, dy / f.scale, b));
       }
     };
@@ -334,17 +337,17 @@ export function MapView({
       on.clear();
       draggedRef.current = false;
     }
-    on.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    on.set(e.pointerId, fromScreen(e.clientX, e.clientY));
     // A second finger: a pinch is never a tap on what's under it.
     if (on.size > 1) {
       draggedRef.current = true;
       return;
     }
-    const start = { x: e.clientX, y: e.clientY };
+    const start = fromScreen(e.clientX, e.clientY);
     const move = (ev: PointerEvent) => {
       const last = on.get(ev.pointerId);
       if (!last) return;
-      const now = { x: ev.clientX, y: ev.clientY };
+      const now = fromScreen(ev.clientX, ev.clientY);
       const { fit: f, bounds: b } = live.current;
       const [one, two] = [...on.entries()];
       if (one && two) {

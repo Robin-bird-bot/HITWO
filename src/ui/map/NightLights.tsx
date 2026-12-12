@@ -18,6 +18,7 @@ import { useStage } from '../stage/StageContext';
 import { stageToWorld, worldToStage, type Camera } from './mapLayout';
 import { flicker, type LightPool } from './nightPools';
 import styles from './MapView.module.css';
+import { fromScreen } from '../app/fromScreen';
 
 const N = BALANCE.ui.overhaul.night;
 const W = STAGE_WIDTH;
@@ -154,10 +155,10 @@ export function NightLights({
   useEffect(() => {
     if (!headlamps) return;
     let frame = 0;
-    const toStage = (e: PointerEvent) => ({
-      x: (e.clientX - fit.left) / fit.scale,
-      y: (e.clientY - fit.top) / fit.scale,
-    });
+    const toStage = (e: PointerEvent) => {
+      const p = fromScreen(e.clientX, e.clientY);
+      return { x: (p.x - fit.left) / fit.scale, y: (p.y - fit.top) / fit.scale };
+    };
     const move = (e: PointerEvent) => {
       if (e.pointerType === 'touch') return;
       aim.current = toStage(e);

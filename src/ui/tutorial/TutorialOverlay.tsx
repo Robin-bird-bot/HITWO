@@ -23,6 +23,7 @@ import { fillNumbers } from '../../tutorial/numbers';
 import { deviceLine, useIsPhone } from '../app/device';
 import { boxAt, canBack, dotsOf, subAt, waitsForNext, type TutRun } from '../../tutorial/run';
 import { useReducedMotion } from '../app/useReducedMotion';
+import { boxOf, fromScreenBox, subscribeScreenTurn, viewSize } from '../app/fromScreen';
 import { Icon } from '../icons/Icon';
 import { fitStage, STAGE_HEIGHT, STAGE_WIDTH, type StageFit } from '../stage/fitStage';
 import { LESSON_ICONS, TUTORIAL_COLOR } from './look';
@@ -40,11 +41,14 @@ function targetEls(ids: readonly string[]): HTMLElement[] {
   ]);
 }
 
-/** An element's box on screen; a wrapper with no box of its own (display: contents) uses its children's. */
+/**
+ * An element's box on screen (in the app's frame: `fromScreen`); a wrapper
+ * with no box of its own (display: contents) uses its children's.
+ */
 function screenRect(
   el: Element,
 ): { left: number; top: number; right: number; bottom: number } | null {
-  const r = el.getBoundingClientRect();
+  const r = fromScreenBox(el.getBoundingClientRect());
   if (r.width > 0 && r.height > 0) return r;
   const parts = [...el.children].map(screenRect).filter((p) => p !== null);
   if (!parts.length) return null;
@@ -118,17 +122,23 @@ function usePlaying(): boolean {
   return playing;
 }
 
-/** The window's fit, as the Stage works it out. */
+/** The window's fit, as the Stage works it out (the turned box's, played sideways anyway). */
 function useFit(): StageFit {
+  const fitNow = () => {
+    const v = viewSize();
+    return fitStage(v.width, v.height);
+  };
   const [fit, setFit] = useState(() =>
-    typeof window === 'undefined'
-      ? fitStage(STAGE_WIDTH, STAGE_HEIGHT)
-      : fitStage(window.innerWidth, window.innerHeight),
+    typeof window === 'undefined' ? fitStage(STAGE_WIDTH, STAGE_HEIGHT) : fitNow(),
   );
   useEffect(() => {
-    const update = () => setFit(fitStage(window.innerWidth, window.innerHeight));
+    const update = () => setFit(fitNow());
     window.addEventListener('resize', update);
-    return () => window.removeEventListener('resize', update);
+    const unturn = subscribeScreenTurn(update);
+    return () => {
+      window.removeEventListener('resize', update);
+      unturn();
+    };
   }, []);
   return fit;
 }
@@ -459,8 +469,8 @@ function Rail({
   const [tip, setTip] = useState<{ text: string; y: number } | null>(null);
   const show = (text: string) => (e: React.PointerEvent<HTMLElement>) => {
     const el = e.currentTarget;
-    const stage = el.closest(`.${styles.stage}`)?.getBoundingClientRect();
-    const r = el.getBoundingClientRect();
+    const stage = boxOf(el.closest(`.${styles.stage}`));
+    const r = fromScreenBox(el.getBoundingClientRect());
     const k = stage ? stage.width / STAGE_WIDTH : 1;
     setTip({ text, y: stage ? (r.top - stage.top + r.height / 2) / k : 0 });
   };

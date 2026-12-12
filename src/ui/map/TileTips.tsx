@@ -20,6 +20,7 @@ import { isTouch, stillHolding } from '../touch/touch';
 import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
 import { useStage, useTopLayer } from '../stage/StageContext';
 import styles from './MapView.module.css';
+import { fromScreen, fromScreenBox } from '../app/fromScreen';
 
 interface Shown {
   el: HTMLElement;
@@ -87,7 +88,7 @@ export function TileTips({ root }: { root: RefObject<HTMLElement | null> }) {
         down = null;
         return;
       }
-      down = { x: e.clientX, y: e.clientY };
+      down = fromScreen(e.clientX, e.clientY);
       long = false;
       if (!touchOf(e)) {
         window.clearTimeout(timer);
@@ -103,7 +104,7 @@ export function TileTips({ root }: { root: RefObject<HTMLElement | null> }) {
       }, BALANCE.ui.longPressMs);
     };
     const pmove = (e: PointerEvent) => {
-      if (down && !long && !stillHolding(down, { x: e.clientX, y: e.clientY })) {
+      if (down && !long && !stillHolding(down, fromScreen(e.clientX, e.clientY))) {
         window.clearTimeout(hold);
       }
     };
@@ -124,7 +125,8 @@ export function TileTips({ root }: { root: RefObject<HTMLElement | null> }) {
         return;
       }
       if (!touchOf(e) || !down) return;
-      const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8;
+      const at = fromScreen(e.clientX, e.clientY);
+      const moved = Math.hypot(at.x - down.x, at.y - down.y) > 8;
       down = null;
       const t = tipOf(e.target);
       window.clearTimeout(timer);
@@ -162,7 +164,7 @@ export function TileTips({ root }: { root: RefObject<HTMLElement | null> }) {
       setAt(null);
       return;
     }
-    const r = shown.el.getBoundingClientRect();
+    const r = fromScreenBox(shown.el.getBoundingClientRect());
     const a = {
       left: (r.left - fit.left) / fit.scale,
       right: (r.right - fit.left) / fit.scale,

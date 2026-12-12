@@ -53,6 +53,7 @@ import {
   type ToolsLayout,
 } from './mapTools';
 import styles from './MapView.module.css';
+import { fromScreen } from '../app/fromScreen';
 
 interface MapToolsProps {
   camera: Camera;
@@ -132,10 +133,10 @@ export function MapControls({
       p && p.left === next.left && p.top === next.top && p.w === next.w ? p : next,
     );
   });
-  const toStage = (e: { clientX: number; clientY: number }) => ({
-    x: (e.clientX - fit.left) / fit.scale,
-    y: (e.clientY - fit.top) / fit.scale,
-  });
+  const toStage = (e: { clientX: number; clientY: number }) => {
+    const p = fromScreen(e.clientX, e.clientY);
+    return { x: (p.x - fit.left) / fit.scale, y: (p.y - fit.top) / fit.scale };
+  };
   const grab = (e: ReactPointerEvent<HTMLSpanElement>) => {
     if (e.button !== 0 || !placed) return;
     e.preventDefault();

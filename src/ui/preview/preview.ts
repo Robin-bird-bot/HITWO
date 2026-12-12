@@ -26,6 +26,7 @@ import { mergeHandlers } from '../app/mergeHandlers';
 import { isFinger } from '../touch/touch';
 import type { EffectiveNumbers, ItemId, ItemInstance, ScavengeCard } from '../../engine';
 import type { BadgeInfo } from '../traits/badges';
+import { fromScreen } from '../app/fromScreen';
 
 export type PreviewContent =
   | {
@@ -110,7 +111,7 @@ export function usePreview(
         return;
       }
       const el = e.currentTarget;
-      press.current = { x: e.clientX, y: e.clientY, long: false };
+      press.current = { ...fromScreen(e.clientX, e.clientY), long: false };
       timer.current = window.setTimeout(() => {
         if (press.current) press.current.long = true;
         api.show(content, el, true);
@@ -118,7 +119,9 @@ export function usePreview(
     },
     onPointerMove: (e) => {
       const p = press.current;
-      if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > PRESS_SLOP) clear();
+      if (!p) return;
+      const at = fromScreen(e.clientX, e.clientY);
+      if (Math.hypot(at.x - p.x, at.y - p.y) > PRESS_SLOP) clear();
     },
     onPointerUp: clear,
     onPointerCancel: clear,

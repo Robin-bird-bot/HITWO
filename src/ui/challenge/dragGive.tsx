@@ -21,6 +21,7 @@ import { useStage } from '../stage/StageContext';
 import { canGive, give, select, type Draft, type Source, type Target } from './challengeDraft';
 import { DragGiveContext, type DragGive } from './dragGiveContext';
 import styles from './ChallengeWindow.module.css';
+import { fromScreen, toScreen } from '../app/fromScreen';
 
 /** How far (screen pixels) the pointer moves before a press becomes a drag. */
 const DRAG_START = 6;
@@ -32,9 +33,10 @@ interface Dragging {
   y: number;
 }
 
-/** The space under a screen point, if any. */
+/** The space under a point (the app's frame: `fromScreen`), if any. */
 function targetAt(x: number, y: number): Target | null {
-  for (const el of document.elementsFromPoint(x, y)) {
+  const s = toScreen(x, y);
+  for (const el of document.elementsFromPoint(s.x, s.y)) {
     const spot = (el as HTMLElement).closest<HTMLElement>('[data-drop]');
     if (!spot?.dataset.drop) continue;
     const [section, option, req] = spot.dataset.drop.split(':').map(Number);
@@ -73,13 +75,14 @@ export function DragGiveProvider({
 
   const begin = (e: ReactPointerEvent, source: Source, preview: ReactNode) => {
     if (e.button !== 0) return;
-    const x0 = e.clientX;
-    const y0 = e.clientY;
+    const p0 = fromScreen(e.clientX, e.clientY);
     let active = false;
     const move = (ev: PointerEvent) => {
-      if (!active && Math.hypot(ev.clientX - x0, ev.clientY - y0) < DRAG_START) return;
+      const at = fromScreen(ev.clientX, ev.clientY);
+      if (!active && Math.hypot(at.x - p0.x, at.y - p0.y) < DRAG_START) return;
       active = true;
-      setDrag({ source, preview, x: ev.clientX, y: ev.clientY });
+      // The ghost is fixed in the app's frame (turned with the page when it plays sideways anyway).
+      setDrag({ source, preview, x: at.x, y: at.y });
     };
     const up = (ev: PointerEvent) => {
       end();
@@ -88,7 +91,8 @@ export function DragGiveProvider({
       justDropped.current = true;
       setTimeout(() => (justDropped.current = false), 0);
       setDrag(null);
-      const t = targetAt(ev.clientX, ev.clientY);
+      const at = fromScreen(ev.clientX, ev.clientY);
+      const t = targetAt(at.x, at.y);
       const { state: s, open: o, draft: d, onDraft: set } = live.current;
       if (t && fits(t, source, d)) set(give(s, o, { ...select(d, t), target: t }, source));
     };

@@ -18,6 +18,7 @@ import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
 import { useStage, useTopLayer } from '../stage/StageContext';
 import { stillHolding } from './touch';
 import styles from './TitleTips.module.css';
+import { fromScreen, fromScreenBox } from '../app/fromScreen';
 
 /** Where a long-press already does something of its own. */
 const OWN_PRESS = '[data-previewable], [data-tip], [data-own-press], [data-phone-layer]';
@@ -50,14 +51,14 @@ export function TitleTips() {
       if (!e.isPrimary) return;
       const el = titled(e.target);
       if (!el) return;
-      down = { x: e.clientX, y: e.clientY };
+      down = fromScreen(e.clientX, e.clientY);
       timer = window.setTimeout(() => {
         long = true;
         setShown({ el, text: el.title });
       }, BALANCE.ui.longPressMs);
     };
     const onMove = (e: PointerEvent) => {
-      if (!down || stillHolding(down, { x: e.clientX, y: e.clientY })) return;
+      if (!down || stillHolding(down, fromScreen(e.clientX, e.clientY))) return;
       // Moving on: a drag or a scroll, not a long-press (and a tip already up goes).
       window.clearTimeout(timer);
       down = null;
@@ -95,7 +96,7 @@ export function TitleTips() {
       setAt(null);
       return;
     }
-    const r = shown.el.getBoundingClientRect();
+    const r = fromScreenBox(shown.el.getBoundingClientRect());
     const a = {
       left: (r.left - fit.left) / fit.scale,
       right: (r.right - fit.left) / fit.scale,

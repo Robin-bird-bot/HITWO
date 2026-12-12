@@ -8,6 +8,10 @@
  * `screen` (64-touch-reworks.md, section 4): the gestures are handed to the
  * phone layer too, so a finger on a strip (off its controls) reaches them,
  * at its scene position (x below 0 or above 320).
+ *
+ * Every finger's place goes through `fromScreen` (63-phone-patch.md, section
+ * 16): the samples are in the app's frame, so a swipe is the same way round
+ * when the game plays sideways anyway.
  */
 import {
   useContext,
@@ -18,8 +22,8 @@ import {
   type RefObject,
 } from 'react';
 import { BALANCE } from '../../../config/balance';
-import { SCENE } from '../../../minigames/screen';
-import { toScene } from '../sceneCoords';
+import { fromScreen } from '../../app/fromScreen';
+import { sceneAt, scenePerPx } from '../sceneCoords';
 import { classifyGesture, holdNow, isDoubleTap, swipeNow, type Sample, type Way } from './gestures';
 import { PhoneStoreContext, type ScreenTouch } from './store';
 
@@ -102,18 +106,17 @@ export function useGameGestures(
     };
   }, [store, screen]);
 
-  const at = (x: number, y: number) => toScene(sceneRef.current, x, y);
-  const perPx = () => {
-    const r = sceneRef.current?.getBoundingClientRect();
-    return r && r.width ? SCENE.width / r.width : 1;
-  };
+  /** A sample (in the app's frame) on the scene. */
+  const at = (p: Sample) => sceneAt(sceneRef.current, p);
+  const perPx = () => scenePerPx(sceneRef.current);
   const end = (e: ReactPointerEvent, lifted: boolean) => {
     const f = fingers.current.get(e.pointerId);
     if (!f) return;
     if (f.timer) clearTimeout(f.timer);
     fingers.current.delete(e.pointerId);
-    const p = at(e.clientX, e.clientY);
-    const g = lifted ? classifyGesture([...f.samples, sampleOf(e)], ways) : null;
+    const last = sampleOf(e);
+    const p = at(last);
+    const g = lifted ? classifyGesture([...f.samples, last], ways) : null;
     if (g?.kind === 'tap' && !f.held) {
       const tap = f.samples[0]!;
       if (lastTap.current && isDoubleTap(lastTap.current, tap)) {
@@ -132,7 +135,7 @@ export function useGameGestures(
       e.currentTarget.setPointerCapture?.(e.pointerId);
       const f: Finger = { samples: [sampleOf(e)], swiped: false, held: false, timer: null };
       fingers.current.set(e.pointerId, f);
-      const p = at(e.clientX, e.clientY);
+      const p = at(f.samples[0]!);
       latest.current.onDown?.(p, e.pointerId);
       // A hold, once it's been pressed long enough without moving.
       // real time: a finger's timing, whatever the game's speed.
@@ -155,7 +158,7 @@ export function useGameGestures(
       const first = f.samples[0]!;
       latest.current.onDrag?.(
         { x: (now.x - last.x) * k, y: (now.y - last.y) * k },
-        at(e.clientX, e.clientY),
+        at(now),
         Math.hypot(now.x - first.x, now.y - first.y),
         e.pointerId,
       );
@@ -163,7 +166,7 @@ export function useGameGestures(
         const way = swipeNow(f.samples, ways);
         if (way) {
           f.swiped = true;
-          latest.current.onSwipe?.(way, at(f.samples[0]!.x, f.samples[0]!.y));
+          latest.current.onSwipe?.(way, at(f.samples[0]!));
         }
       }
     },
@@ -178,7 +181,6 @@ export function useGameGestures(
 
 // real time: when a finger moved (taps, swipes and holds are in real time).
 const sampleOf = (e: { clientX: number; clientY: number }): Sample => ({
-  x: e.clientX,
-  y: e.clientY,
+  ...fromScreen(e.clientX, e.clientY),
   t: performance.now(),
 });

@@ -12,6 +12,7 @@ import {
 } from './mapLayout';
 import styles from './MapView.module.css';
 import { HikerPortrait } from '../hikers/HikerPortrait';
+import { fromScreen, fromScreenBox } from '../app/fromScreen';
 
 /** The rail's track, in stage pixels (from Main.dc.html). */
 const RAIL = { left: 1200, top: 204, height: 640 };
@@ -60,8 +61,8 @@ export function SideRail({ section, hikers, camera, bounds, onJump }: SideRailPr
         style={{ top: TRACK.top, height: TRACK.height }}
         aria-label="Scroll the map to this part of the trail"
         onClick={(e) => {
-          const box = e.currentTarget.getBoundingClientRect();
-          const ratio = (e.clientY - box.top) / box.height;
+          const box = fromScreenBox(e.currentTarget.getBoundingClientRect());
+          const ratio = (fromScreen(e.clientX, e.clientY).y - box.top) / box.height;
           const y = bounds.minY + ratio * (bounds.maxY - bounds.minY);
           onJump(focusOn({ x: camera.x, y }, camera.zoom, bounds));
         }}
