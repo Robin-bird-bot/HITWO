@@ -20,8 +20,23 @@ export const SQUIRREL_THEFT_PHONE: PhoneScheme = {
   hints: { stick: 'AIM WITH THE STICK · HOLD THROW' },
 };
 
-/** Where a nut can be thrown (and the mark can go): the gallery, between the top bar and the hand. */
-export const SQUIRREL_AIM_BOX: AimBox = { x0: 0, y0: 24, x1: 320, y1: 194 };
+/** AIM: STICK's mark across (scene units; its look in the CSS). */
+export const SQUIRREL_MARK = 12;
+
+/** The bottom of the thrower's clock under the HAPPY bar (SquirrelTheft.module.css: top 21, 7 tall, a border each side). */
+export const CLOCK_BOTTOM = 30;
+
+/**
+ * Where the stick's mark can go (and a nut be thrown from it): the gallery,
+ * the whole ring below the clock and above the hand. The top squirrels sit
+ * far lower, so none is out of reach.
+ */
+export const SQUIRREL_AIM_BOX: AimBox = {
+  x0: 0,
+  y0: CLOCK_BOTTOM + SQUIRREL_MARK / 2,
+  x1: 320,
+  y1: 194,
+};
 
 /** Where the mark starts. */
 export const SQUIRREL_MARK_START: AimPoint = BALANCE.phone.aim.squirrelStart;

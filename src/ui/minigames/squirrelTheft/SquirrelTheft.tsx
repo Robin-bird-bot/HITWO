@@ -48,6 +48,7 @@ import { TurnBar } from '../quick/TurnBar';
 import { useFixedLoop, useReportOnce } from '../quick/useQuick';
 import {
   SQUIRREL_AIM_BOX,
+  SQUIRREL_MARK,
   SQUIRREL_MARK_START,
   SQUIRREL_THEFT_PHONE,
   throwAtMark,
@@ -61,8 +62,6 @@ const ST = BALANCE.minigames.squirrelTheft;
 const art = (f: string) => asset(`minigames/squirrel-theft/${f}`);
 /** The thrower's hand, at the bottom middle. */
 const HAND = { x: 160, y: 192 };
-/** AIM: STICK's mark across (scene units; its look in the CSS). */
-const AIM_MARK = 12;
 
 export function SquirrelTheft({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
@@ -265,7 +264,7 @@ export function SquirrelTheft({ settings, hikers, seed, onDone, still = false }:
             {stickAim && !ended && (
               <span
                 className={styles.aimMark}
-                style={{ left: mark.x - AIM_MARK / 2, top: mark.y - AIM_MARK / 2 }}
+                style={{ left: mark.x - SQUIRREL_MARK / 2, top: mark.y - SQUIRREL_MARK / 2 }}
                 aria-hidden="true"
               />
             )}

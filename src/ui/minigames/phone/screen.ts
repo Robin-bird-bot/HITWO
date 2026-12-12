@@ -49,19 +49,39 @@ const measure = (): PhoneScreen => ({
   safe: readSafeArea(),
 });
 
+const sameScreen = (a: PhoneScreen, b: PhoneScreen): boolean =>
+  a.width === b.width &&
+  a.height === b.height &&
+  a.safe.left === b.safe.left &&
+  a.safe.right === b.safe.right &&
+  a.safe.top === b.safe.top &&
+  a.safe.bottom === b.safe.bottom;
+
+/**
+ * Tells `set` the screen now and again whenever it turns or resizes. "Now"
+ * matters: the page turns in a layout effect (`useSidewaysPage`), which runs
+ * before this subscribes, so a layer that mounts with the turn would
+ * otherwise keep the upright size until the next resize.
+ */
+export function watchPhoneScreen(set: (screen: PhoneScreen) => void): () => void {
+  const update = () => set(measure());
+  window.addEventListener('resize', update);
+  window.addEventListener('orientationchange', update);
+  const unturn = subscribeScreenTurn(update);
+  update();
+  return () => {
+    window.removeEventListener('resize', update);
+    window.removeEventListener('orientationchange', update);
+    unturn();
+  };
+}
+
 /** The screen's size and safe areas, again whenever it turns or resizes (or the game turns itself). */
 export function usePhoneScreen(): PhoneScreen {
   const [screen, setScreen] = useState(measure);
-  useEffect(() => {
-    const update = () => setScreen(measure());
-    window.addEventListener('resize', update);
-    window.addEventListener('orientationchange', update);
-    const unturn = subscribeScreenTurn(update);
-    return () => {
-      window.removeEventListener('resize', update);
-      window.removeEventListener('orientationchange', update);
-      unturn();
-    };
-  }, []);
+  useEffect(
+    () => watchPhoneScreen((next) => setScreen((was) => (sameScreen(was, next) ? was : next))),
+    [],
+  );
   return screen;
 }

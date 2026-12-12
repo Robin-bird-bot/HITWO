@@ -311,7 +311,9 @@ describe('a phone’s How to play and rule lines (sections 8.4 and 8.5)', () => 
 
   it('Wrong Turn and Ember Watch say the phone’s way (Claude’s call)', () => {
     expect(text('wrongTurn', 1)).toContain('◀ TURN and TURN ▶');
-    expect(text('emberWatch', 1)).toContain('Tap where to throw water');
+    // Ember Watch names no way to aim: the AIM switch's line (TAP or STICK) says it.
+    expect(text('emberWatch', 1)).toContain('Throw water where you aim');
+    expect(text('emberWatch', 1)).not.toMatch(/\b[Tt]ap\b|\b[Cc]lick\b/);
   });
 });
 

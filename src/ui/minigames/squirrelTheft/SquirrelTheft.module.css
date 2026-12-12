@@ -173,7 +173,7 @@
 
 /*
  * AIM: STICK's mark (63-phone-patch.md, section 11; the look is Claude's
- * call): a light ring with a cross, 12 across (AIM_MARK).
+ * call): a light ring with a cross, 12 across (SQUIRREL_MARK).
  */
 .aimMark {
   position: absolute;
