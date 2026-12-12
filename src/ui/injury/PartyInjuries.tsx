@@ -29,6 +29,7 @@ import {
   type InjuryGroup,
 } from './injuryStrips';
 import styles from './PartyInjuries.module.css';
+import { fromScreenBox } from '../app/fromScreen';
 
 const F = BALANCE.injuries.flash;
 const P = BALANCE.injuries.plate;
@@ -105,7 +106,7 @@ export function PartyInjuries({
       const frame = document.querySelector<HTMLElement>(`[data-frame="${s.hikerId}"]`);
       if (!chip || !line || !slot || !frame) return;
       const centre = (el: HTMLElement) => {
-        const r = el.getBoundingClientRect();
+        const r = fromScreenBox(el.getBoundingClientRect());
         return {
           x: (r.left + r.width / 2 - fit.left) / fit.scale,
           y: (r.top + r.height / 2 - fit.top) / fit.scale,

@@ -14,6 +14,7 @@ import { BALANCE } from '../../../config/balance';
 import { lighter } from '../../app/device';
 import { startShader, type BackgroundEnv, type ShaderSpec } from './backgroundGl';
 import { backgroundCovered, onBackgroundCover } from './cover';
+import { fromScreen, fromScreenBox } from '../../app/fromScreen';
 
 export const browserEnv = (reducedMotion: boolean): BackgroundEnv => ({
   reducedMotion,
@@ -38,9 +39,10 @@ export function useShaderCanvas(
     if (!bg) return;
 
     const onMove = (e: PointerEvent) => {
-      const r = canvas.getBoundingClientRect();
+      const r = fromScreenBox(canvas.getBoundingClientRect());
       if (!r.width || !r.height) return;
-      bg.point({ x: (e.clientX - r.left) / r.width, y: 1 - (e.clientY - r.top) / r.height });
+      const p = fromScreen(e.clientX, e.clientY);
+      bg.point({ x: (p.x - r.left) / r.width, y: 1 - (p.y - r.top) / r.height });
     };
     // Off the window, or a finger lifted: the bend drifts again.
     const onAway = () => bg.point(null);

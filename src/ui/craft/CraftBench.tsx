@@ -55,6 +55,7 @@ import { matchBench } from './bench';
 import { RecipeBook } from './RecipeBook';
 import countTag from '../items/CountTag.module.css';
 import styles from './CraftBench.module.css';
+import { fromScreenBox } from '../app/fromScreen';
 
 const C = BALANCE.ui.overhaul.craft;
 const NODES: readonly NodeType[] = ['forest', 'river', 'wildlife', 'mountain'];
@@ -157,10 +158,10 @@ export function CraftBench({
   const fly = (src: string, from: Element | null, to: Element | null) => {
     const box = root.current;
     if (!box || !from || !to || reduced) return;
-    const b = box.getBoundingClientRect();
+    const b = fromScreenBox(box.getBoundingClientRect());
     const scale = b.width / box.offsetWidth || 1;
-    const f = from.getBoundingClientRect();
-    const t = to.getBoundingClientRect();
+    const f = fromScreenBox(from.getBoundingClientRect());
+    const t = fromScreenBox(to.getBoundingClientRect());
     const img = document.createElement('img');
     img.src = src;
     img.className = styles.fly ?? '';
@@ -287,8 +288,8 @@ export function CraftBench({
         const box = root.current;
         const b = benchRef.current;
         if (box && b) {
-          const r = box.getBoundingClientRect();
-          const s = b.getBoundingClientRect();
+          const r = fromScreenBox(box.getBoundingClientRect());
+          const s = fromScreenBox(b.getBoundingClientRect());
           const scale = r.width / box.offsetWidth || 1;
           burst(
             box,

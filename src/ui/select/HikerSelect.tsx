@@ -147,6 +147,7 @@ import {
   type HikerGroup,
   type ListEntry,
 } from './sorting';
+import { fromScreen, fromScreenBox } from '../app/fromScreen';
 
 /** A list card: 240 × 336, 5 to a row (41-phase-12d.md, section 1). */
 const LIST_SCALE = 240 / 300;
@@ -515,12 +516,12 @@ function SelectScreen({
       setRail((r) => (r.on ? { on: false, here: undefined } : r));
       return;
     }
-    const top = list.getBoundingClientRect().top;
-    const on = strip.getBoundingClientRect().bottom < top;
+    const top = fromScreenBox(list.getBoundingClientRect()).top;
+    const on = fromScreenBox(strip.getBoundingClientRect()).bottom < top;
     const rows = [...list.querySelectorAll<HTMLElement>('[data-group]')];
-    const line = top + list.getBoundingClientRect().height * R.inViewShare;
+    const line = top + fromScreenBox(list.getBoundingClientRect()).height * R.inViewShare;
     const at = rowInView(
-      rows.map((r) => r.getBoundingClientRect().top),
+      rows.map((r) => fromScreenBox(r.getBoundingClientRect()).top),
       line,
     );
     const here = rows[at]?.dataset.group;
@@ -535,9 +536,9 @@ function SelectScreen({
     const root = screenRef.current;
     const el = root?.querySelector<HTMLElement>(`[data-lift-key="${CSS.escape(key)}"]`);
     if (!root || !el) return null;
-    const box = root.getBoundingClientRect();
+    const box = fromScreenBox(root.getBoundingClientRect());
     const k = box.width / 1600 || 1;
-    const r = el.getBoundingClientRect();
+    const r = fromScreenBox(el.getBoundingClientRect());
     return { x: (r.left - box.left) / k, y: (r.top - box.top) / k, w: r.width / k };
   };
   const lift = (card: Omit<Lifted, 'from'>) => {
@@ -1473,7 +1474,10 @@ function ListCard({
       return;
     }
     if (phone) {
-      const tap = nextTap(lastTap.current, { x: e.clientX, y: e.clientY, t: e.timeStamp });
+      const tap = nextTap(lastTap.current, {
+        ...fromScreen(e.clientX, e.clientY),
+        t: e.timeStamp,
+      });
       lastTap.current = tap.last;
       if (tap.double) addNow();
       else wait.current = window.setTimeout(onLift, liftWaitMs(true, BALANCE.ui.cardLift.waitMs));
@@ -1684,9 +1688,13 @@ function LiftedCard({
     emitTut('flipCard', lifted.hikerId);
     setTurn((t) => t + d * 180);
   };
-  const sideOf = (e: { clientX: number; target: EventTarget }, card: HTMLElement) => {
-    const r = card.getBoundingClientRect();
-    return turnSideAt(e.target as Element, (e.clientX - r.left) / r.width, L.side.share);
+  const sideOf = (
+    e: { clientX: number; clientY: number; target: EventTarget },
+    card: HTMLElement,
+  ) => {
+    const r = fromScreenBox(card.getBoundingClientRect());
+    const x = fromScreen(e.clientX, e.clientY).x;
+    return turnSideAt(e.target as Element, (x - r.left) / r.width, L.side.share);
   };
   const press = (e?: MouseEvent<HTMLDivElement>) => {
     if (leaving) return;

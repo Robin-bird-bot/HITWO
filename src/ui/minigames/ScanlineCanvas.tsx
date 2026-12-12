@@ -10,6 +10,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { BALANCE } from '../../config/balance';
 import { drawScanlines, scanlineLayout } from './scanlines';
 import styles from './PartyGps.module.css';
+import { fromScreenBox } from '../app/fromScreen';
 
 const S = BALANCE.minigames.gps.scanlines;
 
@@ -34,7 +35,7 @@ export function ScanlineCanvas({ drift, settleKey }: { drift: boolean; settleKey
     const host = canvas?.parentElement;
     if (!canvas || !host) return;
     const draw = () => {
-      const r = host.getBoundingClientRect();
+      const r = fromScreenBox(host.getBoundingClientRect());
       if (!r.width || !r.height) return;
       const ratio = window.devicePixelRatio || 1;
       const { width, height, every } = scanlineLayout(r.width, r.height, ratio);

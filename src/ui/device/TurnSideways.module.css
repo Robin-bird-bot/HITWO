@@ -9,7 +9,7 @@
   align-items: center;
   justify-content: center;
   gap: 28px;
-  padding: env(safe-area-inset-top) 24px env(safe-area-inset-bottom);
+  padding: var(--safe-top) 24px var(--safe-bottom);
   color: #f4ecd9;
   background: #141a13;
   touch-action: none;
@@ -60,6 +60,42 @@
   font-family: var(--font-pixel);
   font-size: 12px;
   letter-spacing: 0.12em;
+  color: #a0b37d;
+  text-align: center;
+}
+
+/* PLAY SIDEWAYS ANYWAY (63-phone-patch.md, section 16): a big button and its small line. */
+.anyway {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.anywayButton {
+  min-height: 52px;
+  padding: 10px 22px;
+  border: 3px solid #f4ecd9;
+  border-radius: 10px;
+  background: transparent;
+  color: #f4ecd9;
+  font-family: var(--font-pixel);
+  font-size: 15px;
+  letter-spacing: 0.08em;
+  touch-action: manipulation;
+}
+
+.anywayButton:active {
+  background: #f4ecd9;
+  color: #141a13;
+}
+
+.anywayLine {
+  max-width: 280px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.35;
   color: #a0b37d;
   text-align: center;
 }

@@ -9,6 +9,7 @@ import { useEffect, useRef, type MouseEvent, type PointerEvent } from 'react';
 import { BALANCE } from '../../config/balance';
 import { isPhone } from '../app/device';
 import { stillHolding, type Pt } from './touch';
+import { fromScreen } from '../app/fromScreen';
 
 export interface LongPressHandlers {
   onPointerDown(e: PointerEvent<HTMLElement>): void;
@@ -41,7 +42,7 @@ export function useLongPress(
       press.current = null;
       if (!on || !isPhone() || e.button > 0) return;
       const el = e.currentTarget;
-      press.current = { x: e.clientX, y: e.clientY, long: false };
+      press.current = { ...fromScreen(e.clientX, e.clientY), long: false };
       timer.current = window.setTimeout(() => {
         if (press.current) press.current.long = true;
         live.current(el);
@@ -49,7 +50,7 @@ export function useLongPress(
     },
     onPointerMove: (e) => {
       const p = press.current;
-      if (p && !p.long && !stillHolding(p, { x: e.clientX, y: e.clientY })) {
+      if (p && !p.long && !stillHolding(p, fromScreen(e.clientX, e.clientY))) {
         clear();
         press.current = null;
       }

@@ -16,6 +16,7 @@ import { useReducedMotion } from '../app/useReducedMotion';
 import { ItemCard } from '../items/ItemCard';
 import { ScavCard } from './ScavCard';
 import styles from './TakeFly.module.css';
+import { type Box, fromScreenBox } from '../app/fromScreen';
 
 export interface Fly {
   key: number;
@@ -35,11 +36,11 @@ const SLIDE_MS = 600;
 const LABEL_MS = 1400;
 
 /** The hiker's pack on screen: the turn panel's, when it's theirs; else their portrait. */
-function packOf(fly: Fly): DOMRect | null {
+function packOf(fly: Fly): Box | null {
   const pack = document.querySelector(`[data-pack-of="${fly.hikerId}"][data-pack="${fly.into}"]`);
   const portrait = document.querySelector(`[data-drop-id="hiker"][data-drop-arg="${fly.hikerId}"]`);
   const el = pack ?? portrait;
-  return el ? el.getBoundingClientRect() : null;
+  return el ? fromScreenBox(el.getBoundingClientRect()) : null;
 }
 
 export function TakeFly({ fly, onDone }: { fly: Fly; onDone(): void }) {
@@ -47,7 +48,7 @@ export function TakeFly({ fly, onDone }: { fly: Fly; onDone(): void }) {
   const cardRef = useRef<HTMLDivElement>(null);
   const labelRef = useRef<HTMLDivElement>(null);
   // Measured once the screen has updated (the next hiker may be selected by now).
-  const [target, setTarget] = useState<DOMRect | null | undefined>(undefined);
+  const [target, setTarget] = useState<Box | null | undefined>(undefined);
   const [phase, setPhase] = useState<'wait' | 'reveal' | 'slide' | 'label'>('wait');
   const start = useRef({ fly, reduced });
   useEffect(() => {

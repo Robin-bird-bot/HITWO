@@ -2,11 +2,15 @@
  * Runs every drag (see drag.ts): follows the pointer after a press moves a
  * few pixels, finds the spot under it, drops or cancels, and draws a copy of
  * the dragged thing under the pointer. Put it inside the Stage, around the game.
+ *
+ * Points are in the app's frame (`fromScreen`, 63-phone-patch.md, section 16);
+ * `document.elementFromPoint` gets them back on the window (`toScreen`).
  */
 import { sfx } from '../../audio/engine';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { isPhone } from '../app/device';
+import { fromScreen, fromScreenBox, toScreen } from '../app/fromScreen';
 import { useStage } from '../stage/StageContext';
 import { nearestDrop, nearestIn, takesStack } from '../touch/touch';
 import {
@@ -25,7 +29,7 @@ import {
 import styles from './DragLayer.module.css';
 
 /**
- * The first spot under a screen point that the target says would take it.
+ * The first spot under a point (the app's frame) that the target says would take it.
  * In Phone mode, with none right under the finger, the nearest within a
  * few pixels (60-phone-controls.md, section 9).
  */
@@ -46,8 +50,9 @@ function spotUnder(
   payload: DragPayload,
   targets: Map<string, DropTarget>,
 ): DropSpot | null {
-  const top = document.elementFromPoint(x, y);
-  for (const el of document.elementsFromPoint(x, y)) {
+  const s = toScreen(x, y);
+  const top = document.elementFromPoint(s.x, s.y);
+  for (const el of document.elementsFromPoint(s.x, s.y)) {
     const spot = (el as HTMLElement).closest<HTMLElement>('[data-drop-id]');
     const id = spot?.dataset.dropId;
     if (!spot || !id) continue;
@@ -79,13 +84,14 @@ function spotNear(
       !!targets.get(id)?.accepts(payload, el.dataset.dropArg)
     );
   });
-  const boxes = spots.map((el) => el.getBoundingClientRect());
+  const boxes = spots.map((el) => fromScreenBox(el.getBoundingClientRect()));
   const i = nearestDrop({ x, y }, boxes);
   const el = i === null ? undefined : spots[i];
   const box = i === null ? undefined : boxes[i];
   if (!el || !box) return null;
   const at = nearestIn({ x, y }, box);
-  const top = document.elementFromPoint(at.x, at.y);
+  const s = toScreen(at.x, at.y);
+  const top = document.elementFromPoint(s.x, s.y);
   if (top && !el.contains(top)) return null;
   const arg = el.dataset.dropArg;
   return { id: el.dataset.dropId!, ...(arg ? { arg } : {}) };
@@ -144,12 +150,12 @@ export function DragLayer({
         const whole = takesStack({ phone, shift: e.shiftKey, onHandle, stack });
         const payload = withShift(picked, whole);
         const badge = stackBadge(payload);
-        const x0 = e.clientX;
-        const y0 = e.clientY;
+        const p0 = fromScreen(e.clientX, e.clientY);
         let active = false;
         let hover: DropSpot | null = null;
         const move = (ev: PointerEvent) => {
-          if (!active && !startsDrag(ev.clientX - x0, ev.clientY - y0, phone)) return;
+          const at = fromScreen(ev.clientX, ev.clientY);
+          if (!active && !startsDrag(at.x - p0.x, at.y - p0.y, phone)) return;
           if (!active) {
             active = true;
             sfx('ui.dragPick');
@@ -165,8 +171,8 @@ export function DragLayer({
             );
             update({ payload, hover: null });
           }
-          pointer.set({ x: ev.clientX, y: ev.clientY });
-          const next = spotAt(ev.clientX, ev.clientY, payload, targets.current, phone);
+          pointer.set(at);
+          const next = spotAt(at.x, at.y, payload, targets.current, phone);
           if (next?.id !== hover?.id || next?.arg !== hover?.arg) {
             hover = next;
             update({ payload, hover });
@@ -185,13 +191,14 @@ export function DragLayer({
             sfx('ui.dragNo');
             return;
           }
-          const spot = spotAt(ev.clientX, ev.clientY, payload, targets.current, phone);
+          const at = fromScreen(ev.clientX, ev.clientY);
+          const spot = spotAt(at.x, at.y, payload, targets.current, phone);
           // Dropped somewhere it can't go: it slides back.
           sfx(spot ? 'ui.dragDrop' : 'ui.dragNo');
           if (spot) {
             targets.current.get(spot.id)?.onDrop(payload, spot.arg, {
-              x: (ev.clientX - fitRef.current.left) / fitRef.current.scale,
-              y: (ev.clientY - fitRef.current.top) / fitRef.current.scale,
+              x: (at.x - fitRef.current.left) / fitRef.current.scale,
+              y: (at.y - fitRef.current.top) / fitRef.current.scale,
             });
           }
         };

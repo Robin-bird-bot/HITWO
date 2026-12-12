@@ -9,6 +9,7 @@
  */
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { BALANCE } from '../../config/balance';
+import { viewSize } from '../app/fromScreen';
 import { STAGE_WIDTH } from '../stage/fitStage';
 import { clock } from '../who/clock';
 import { adjustFilter, flashDoneAt, switchAt, whiteAt } from '../who/whoTimeline';
@@ -32,7 +33,8 @@ function Run({ flash }: { flash: Flash }) {
     const skips = whiteFlash.skips();
     const at = switchAt(flash.reduced);
     // The blur is 7 stage px: on the window, times the stage's scale.
-    const scale = Math.min(window.innerWidth / STAGE_WIDTH, window.innerHeight / 1000);
+    const view = viewSize();
+    const scale = Math.min(view.width / STAGE_WIDTH, view.height / 1000);
     const tick = () => {
       const t = (clock() - flash.t0) / 1000;
       if (!switched && t >= at) {

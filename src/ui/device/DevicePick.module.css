@@ -32,8 +32,7 @@
   position: absolute;
   inset: 0;
   display: flex;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-    env(safe-area-inset-left);
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
 }
 
 /* A half: one big button, anywhere in it picks. */
@@ -170,7 +169,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(4.5vh + env(safe-area-inset-bottom));
+  bottom: calc(4.5vh + var(--safe-bottom));
   margin: 0;
   padding: 0 4vw;
   text-align: center;

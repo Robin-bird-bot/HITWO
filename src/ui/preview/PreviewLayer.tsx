@@ -16,6 +16,7 @@ import { PreviewContext, type PreviewApi, type PreviewContent } from './preview'
 import { whyLine, type EffectiveNumbers, type NumberWhy } from '../../engine';
 import { placePopup } from '../layout/placePopup';
 import styles from './PreviewLayer.module.css';
+import { fromScreenBox } from '../app/fromScreen';
 
 /**
  * The preview's size on the stage: an item card 260 wide (364 tall), a
@@ -63,7 +64,7 @@ export function PreviewLayer({ children }: { children: ReactNode }) {
   const api = useMemo<PreviewApi>(
     () => ({
       show(content, anchor, pinned) {
-        const r = anchor.getBoundingClientRect();
+        const r = fromScreenBox(anchor.getBoundingClientRect());
         setShown({
           content,
           anchor,

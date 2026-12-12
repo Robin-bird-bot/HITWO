@@ -66,6 +66,7 @@ import { useIsPhone } from '../app/device';
 import { PhoneSheet } from './PhoneSheet';
 import { SPECIAL_LOOK } from '../map/looks';
 import styles from './ChallengePopup.module.css';
+import { fromScreenBox } from '../app/fromScreen';
 
 const CATEGORY: Readonly<Record<string, string>> = {
   move: 'MOVEMENT',
@@ -195,8 +196,8 @@ export function ChallengePopup({
   /** Where a panel goes: above the slot, kept inside the window (window px). */
   const anchor = (el: HTMLElement): PanelAt => {
     const w = win.current!;
-    const wr = w.getBoundingClientRect();
-    const r = el.getBoundingClientRect();
+    const wr = fromScreenBox(w.getBoundingClientRect());
+    const r = fromScreenBox(el.getBoundingClientRect());
     const k = wr.width / (w.offsetWidth || 1);
     return {
       x: (r.left + r.width / 2 - wr.left) / k,

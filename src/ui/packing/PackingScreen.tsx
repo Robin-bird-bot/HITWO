@@ -50,6 +50,7 @@ import { useDirector } from './useDirector';
 import { emitTut } from '../tutorial/bus';
 import { FADE_IN, fadeStyle } from '../loading/fade';
 import styles from './PackingScreen.module.css';
+import { boxOf, fromScreen, fromScreenBox } from '../app/fromScreen';
 
 const SKINS: Readonly<Record<PackingLook, Skin>> = {
   trailmate: TRAILMATE,
@@ -132,8 +133,8 @@ export function PackingScreen({
   const [leaving, setLeaving] = useState<'back' | 'title' | null>(null);
 
   const rectOf = (el: Element): Rect => {
-    const r = el.getBoundingClientRect();
-    const box = root.current?.getBoundingClientRect();
+    const r = fromScreenBox(el.getBoundingClientRect());
+    const box = boxOf(root.current);
     const s = fit.scale || 1;
     return {
       x: (r.left - (box?.left ?? 0)) / s,
@@ -143,9 +144,10 @@ export function PackingScreen({
     };
   };
   const toStage = (e: { clientX: number; clientY: number }) => {
-    const box = root.current?.getBoundingClientRect();
+    const box = boxOf(root.current);
     const s = fit.scale || 1;
-    return { x: (e.clientX - (box?.left ?? 0)) / s, y: (e.clientY - (box?.top ?? 0)) / s };
+    const p = fromScreen(e.clientX, e.clientY);
+    return { x: (p.x - (box?.left ?? 0)) / s, y: (p.y - (box?.top ?? 0)) / s };
   };
   const find = (selector: string) => root.current?.querySelector<HTMLElement>(selector) ?? null;
 

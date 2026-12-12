@@ -15,6 +15,7 @@ import type { StageFit } from '../stage/fitStage';
 import { useStage } from '../stage/StageContext';
 import { windowOffset } from '../touch/touch';
 import { placeWindow, useWindowOffset, type Box, type Offset, type WindowId } from './windowLayout';
+import { fromScreen, fromScreenBox } from '../app/fromScreen';
 
 interface DragState {
   pointerId: number;
@@ -32,7 +33,7 @@ const NOT_A_HANDLE = 'button, a, input, select, textarea, label, [data-no-drag]'
  * (a pop-out inside the ☰ button's box, say), minus the current offset.
  */
 function baseBox(el: HTMLElement, fit: StageFit, offset: Offset): Box {
-  const r = el.getBoundingClientRect();
+  const r = fromScreenBox(el.getBoundingClientRect());
   return {
     x: (r.left - fit.left) / fit.scale - offset.x,
     y: (r.top - fit.top) / fit.scale - offset.y,
@@ -88,10 +89,11 @@ export function useDraggable<T extends HTMLElement>(
     if (!target.closest('[data-drag-handle]') || target.closest(NOT_A_HANDLE)) return;
     e.preventDefault();
     el.setPointerCapture(e.pointerId);
+    const at = fromScreen(e.clientX, e.clientY);
     drag.current = {
       pointerId: e.pointerId,
-      startX: e.clientX,
-      startY: e.clientY,
+      startX: at.x,
+      startY: at.y,
       from: saved,
       base: baseBox(el, fit, saved),
     };
@@ -101,8 +103,9 @@ export function useDraggable<T extends HTMLElement>(
   const onPointerMove = (e: ReactPointerEvent<T>) => {
     const d = drag.current;
     if (!d || e.pointerId !== d.pointerId) return;
-    const dx = (e.clientX - d.startX) / fit.scale;
-    const dy = (e.clientY - d.startY) / fit.scale;
+    const at = fromScreen(e.clientX, e.clientY);
+    const dx = (at.x - d.startX) / fit.scale;
+    const dy = (at.y - d.startY) / fit.scale;
     setLive(placeWindow(d.base, { x: d.from.x + dx, y: d.from.y + dy }, true, keepOnStage));
   };
 

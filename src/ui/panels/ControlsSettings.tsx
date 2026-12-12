@@ -3,18 +3,23 @@
  * Settings and the ☰ menu in a hike: Playing on (switches at once), the
  * joysticks fixed in the corners or floating where the thumb lands, the
  * stick size (Claude's call), and Lighter effects (63-phone-patch.md,
- * section 1). All four belong to this browser, not a pass.
+ * section 1). Once PLAY SIDEWAYS ANYWAY has been used (section 16): Play
+ * sideways when the screen won't turn, and under it, while motion isn't
+ * read, Turn it the other way. All of them belong to this browser, not a pass.
  */
 import { useDeviceSetting } from '../app/deviceSetting';
 import {
   JOYSTICKS_SETTING,
   LIGHTER_SETTING,
+  SIDEWAYS_SETTING,
+  SIDEWAYS_TURN_SETTING,
   STICK_SIZE_SETTING,
   setDevice,
   useDevice,
   useJoysticks,
   useStickSize,
 } from '../app/device';
+import { followingMotion, turnOtherWay, useMotion } from '../device/sideways';
 import styles from './ControlsSettings.module.css';
 import top from './TopBar.module.css';
 
@@ -58,6 +63,9 @@ export function ControlsSettings() {
   const joysticks = useJoysticks();
   const stickSize = useStickSize();
   const lighter = useDeviceSetting(LIGHTER_SETTING);
+  const sideways = useDeviceSetting(SIDEWAYS_SETTING);
+  const sidewaysTurn = useDeviceSetting(SIDEWAYS_TURN_SETTING);
+  const motion = useMotion();
   return (
     <div className={top.setting}>
       <span className={top.settingName}>Controls</span>
@@ -101,6 +109,22 @@ export function ControlsSettings() {
         line="· Smoother on phones. AUTO turns it on in Phone mode."
         onPick={(id) => LIGHTER_SETTING.set(id)}
       />
+      {sideways !== 'unset' && (
+        <Row
+          name="Play sideways when the screen won't turn"
+          value={sideways}
+          choices={[
+            { id: 'on', label: 'ON' },
+            { id: 'off', label: 'OFF' },
+          ]}
+          onPick={(id) => SIDEWAYS_SETTING.set(id)}
+        />
+      )}
+      {sideways === 'on' && !followingMotion(sidewaysTurn, motion) && (
+        <button type="button" className={styles.other} onClick={turnOtherWay}>
+          Turn it the other way
+        </button>
+      )}
     </div>
   );
 }

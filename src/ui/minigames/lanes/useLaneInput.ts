@@ -11,6 +11,7 @@ import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type RefObje
 import { useDemoMode } from '../demo';
 import { useCountingIn } from '../gameClock';
 import { toScene } from '../sceneCoords';
+import { fromScreen } from '../../app/fromScreen';
 
 export type LaneDir = 'up' | 'down' | 'left' | 'right';
 
@@ -84,20 +85,21 @@ export function useLaneInput({
     onPointerDown(e: ReactPointerEvent) {
       if (!live) return;
       e.preventDefault();
-      down.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      down.current = { ...fromScreen(e.clientX, e.clientY), id: e.pointerId };
     },
     onPointerUp(e: ReactPointerEvent) {
       const start = down.current;
       down.current = null;
       if (!live || !start || start.id !== e.pointerId) return;
-      const dx = e.clientX - start.x;
-      const dy = e.clientY - start.y;
+      const at = fromScreen(e.clientX, e.clientY);
+      const dx = at.x - start.x;
+      const dy = at.y - start.y;
       let d: LaneDir | null;
       if (Math.hypot(dx, dy) >= SWIPE_PX) d = toward(dx, dy);
       else {
         const p = toScene(sceneRef.current, e.clientX, e.clientY);
-        const at = anchor();
-        d = toward(p.x - at.x, p.y - at.y);
+        const from = anchor();
+        d = toward(p.x - from.x, p.y - from.y);
       }
       if (d && allowed(d)) fire.current(d);
     },

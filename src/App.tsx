@@ -63,6 +63,7 @@ import { DevicePick } from './ui/device/DevicePick';
 import { HomeScreenTip } from './ui/device/HomeScreenTip';
 import { homeTipDue } from './ui/device/homeTip';
 import { TurnSideways } from './ui/device/TurnSideways';
+import { useSidewaysPage } from './ui/device/sideways';
 import { usePhonePage } from './ui/device/usePhonePage';
 
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
@@ -81,6 +82,9 @@ export function App() {
   // How are you playing? (60-phone-controls.md, section 1): asked every launch,
   // unless the URL already says (`?device=phone`, for testing).
   const [picked, setPicked] = useState(() => deviceFromThisUrl() !== null);
+  // PLAY SIDEWAYS ANYWAY (63-phone-patch.md, section 16): held upright with it on,
+  // the whole page is drawn turned (not over the pick itself).
+  useSidewaysPage(picked);
   // The Safari tip (section 4), as Phone mode starts: once a launch at most.
   const [tip, setTip] = useState(() => picked && homeTipDue(isPhone()));
   return (
@@ -95,7 +99,7 @@ export function App() {
       <Spotlight />
       <WhiteFlash />
       {tip && <HomeScreenTip onClose={() => setTip(false)} />}
-      {/* Phone mode held upright: turn sideways (section 3). Not over the pick itself. */}
+      {/* Phone mode held upright: turn sideways (section 3), or play sideways anyway. Not over the pick itself. */}
       {picked && <TurnSideways />}
     </>
   );

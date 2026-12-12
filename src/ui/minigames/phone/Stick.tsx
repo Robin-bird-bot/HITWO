@@ -13,9 +13,13 @@
  * resting ring lets touches through, so a thumb on the stick's usual spot
  * starts it there; the area reaches [20%] of the game's width into the
  * game, unless the game takes gestures there.
+ *
+ * The finger's place goes through `fromScreen` (63-phone-patch.md, section
+ * 16): played sideways anyway, the stick reads the same way round.
  */
 import { useContext, useState, type CSSProperties, type PointerEvent } from 'react';
 import { BALANCE } from '../../../config/balance';
+import { fromScreen, fromScreenBox } from '../../app/fromScreen';
 import { useMinigameColor } from '../useMinigameColor';
 import type { StickControl } from './scheme';
 import { PhoneStoreContext } from './store';
@@ -40,7 +44,7 @@ const NO_HIKER = { color: '#d3dfaf' };
 interface Held {
   pointerId: number;
   /**
-   * The stick's middle on the screen: the ring's (Fixed) or where the thumb
+   * The stick's middle on the screen (the app's frame): the ring's (Fixed) or where the thumb
    * landed (Float), then one reach behind the finger once it goes past (the
    * leash). It goes home when the finger lifts.
    */
@@ -104,12 +108,13 @@ export function Stick({
     if (!store || store.demo || held || !store.grab(e.pointerId, control.id)) return;
     e.stopPropagation();
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    const box = e.currentTarget.getBoundingClientRect();
+    const box = fromScreenBox(e.currentTarget.getBoundingClientRect());
+    const finger = fromScreen(e.clientX, e.clientY);
     const h: Held = landing
       ? {
           pointerId: e.pointerId,
-          cx: e.clientX,
-          cy: e.clientY,
+          cx: finger.x,
+          cy: finger.y,
           // The right strip's area starts `reach` before the strip, in the game.
           origin: { x: box.left + (side === 'right' ? into : 0), y: box.top },
           knob: { x: 0, y: 0 },
@@ -125,10 +130,12 @@ export function Stick({
           v: STICK_STILL,
           ways: NO_WAYS,
         };
-    setHeld(follow(h, e.clientX, e.clientY));
+    setHeld(follow(h, finger.x, finger.y));
   };
   const move = (e: PointerEvent<HTMLElement>) => {
-    if (held?.pointerId === e.pointerId) setHeld(follow(held, e.clientX, e.clientY));
+    if (held?.pointerId !== e.pointerId) return;
+    const finger = fromScreen(e.clientX, e.clientY);
+    setHeld(follow(held, finger.x, finger.y));
   };
   const end = (e: PointerEvent<HTMLElement>) => {
     if (held?.pointerId !== e.pointerId || !store) return;

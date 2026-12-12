@@ -58,6 +58,7 @@ import { usePhoneHint, usePhoneInput } from '../phone/usePhoneInput';
 import { heldTopLeft, landingAt, turnBy } from './held';
 import { PACK_TRAY, packCell, trayLayout, trayRoom } from './tray';
 import styles from './PackItUp.module.css';
+import { fromScreen } from '../../app/fromScreen';
 
 const art = (f: string) => asset(`minigames/pack-it-up/${f}.png`);
 const PU = BALANCE.minigames.packItUp;
@@ -185,7 +186,10 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
   // Phone mode: a tap on a placed piece turns it.
   const touch = useRef<{ samples: Sample[]; placed: boolean } | null>(null);
   // A tap is told from a drag by the finger's own timing (the event's time stamp).
-  const sample = (e: ReactPointerEvent): Sample => ({ x: e.clientX, y: e.clientY, t: e.timeStamp });
+  const sample = (e: ReactPointerEvent): Sample => ({
+    ...fromScreen(e.clientX, e.clientY),
+    t: e.timeStamp,
+  });
 
   const scene = (e: ReactPointerEvent) => toScene(sceneRef.current, e.clientX, e.clientY);
   const startDrag = (e: ReactPointerEvent, p: Piece, k: number) => {

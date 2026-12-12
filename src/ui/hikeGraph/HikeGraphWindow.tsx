@@ -86,6 +86,7 @@ import {
 import { lineInk } from './ink';
 import { ResultsTable, TurnByTurn } from './ResultsTable';
 import styles from './HikeGraphWindow.module.css';
+import { fromScreen, fromScreenBox } from '../app/fromScreen';
 
 const G = BALANCE.hikeGraph;
 
@@ -227,9 +228,9 @@ export function HikeGraphWindow({
     });
 
   const onMove = (e: PointerEvent<SVGSVGElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
+    const r = fromScreenBox(e.currentTarget.getBoundingClientRect());
     if (!r.width || last < 0) return;
-    const x = ((e.clientX - r.left) / r.width) * W;
+    const x = ((fromScreen(e.clientX, e.clientY).x - r.left) / r.width) * W;
     const col = (x - frame.left) / frame.colW;
     setAt(col < 0 || col >= columns ? null : rowAt(col, slots));
   };

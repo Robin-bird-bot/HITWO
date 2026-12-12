@@ -13,16 +13,19 @@ import { sfx } from '../../audio/engine';
 import { footstepFor, panAt, stepMs } from '../../audio/footsteps';
 import { BALANCE } from '../../config/balance';
 import type { Hiker, HikerId, Section, TileId } from '../../engine';
+import { fromScreenBox, viewSize } from '../app/fromScreen';
 import { useReducedMotion } from '../app/useReducedMotion';
 import type { Placer } from './illustrated/geometryContext';
 
 const WALK_MS = BALANCE.audio.walkSec * 1000;
 
-/** Where an element sits left to right on screen, as a pan. */
+/** Where an element sits left to right on screen (as the player sees it, turned or not), as a pan. */
 function panOf(el: HTMLElement | undefined): number {
-  if (!el || typeof window === 'undefined' || !window.innerWidth) return 0;
-  const r = el.getBoundingClientRect();
-  return panAt((r.left + r.width / 2) / window.innerWidth);
+  if (!el || typeof window === 'undefined') return 0;
+  const width = viewSize().width;
+  if (!width) return 0;
+  const r = fromScreenBox(el.getBoundingClientRect());
+  return panAt((r.left + r.width / 2) / width);
 }
 
 /**

@@ -24,6 +24,7 @@ import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
 import { useStage, useTopLayer } from '../stage/StageContext';
 import { useLongPress, useTapAway, type LongPressHandlers } from '../touch/useLongPress';
 import { placePopup, type Side } from './placePopup';
+import { fromScreenBox } from '../app/fromScreen';
 
 export interface TooltipAnchor extends Partial<LongPressHandlers> {
   ref: RefCallback<HTMLElement>;
@@ -70,7 +71,7 @@ export function useTooltip(
       setPlace(null);
       return;
     }
-    const r = el.getBoundingClientRect();
+    const r = fromScreenBox(el.getBoundingClientRect());
     const a = {
       left: (r.left - fit.left) / fit.scale,
       right: (r.right - fit.left) / fit.scale,

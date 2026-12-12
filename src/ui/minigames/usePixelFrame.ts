@@ -12,6 +12,7 @@ import { useEffect, useState, type RefObject } from 'react';
 import { FILL, pixelFrame, type Frame } from '../../minigames/screen';
 import { useIsPhone } from '../app/device';
 import { useStage } from '../stage/StageContext';
+import { fromScreenBox } from '../app/fromScreen';
 
 export function usePixelFrame(ref: RefObject<HTMLElement | null>, measure = true): Frame {
   const { scale } = useStage();
@@ -23,7 +24,8 @@ export function usePixelFrame(ref: RefObject<HTMLElement | null>, measure = true
     const update = () => {
       const el = ref.current;
       if (!el) return;
-      const width = el.getBoundingClientRect().width * (window.devicePixelRatio || 1);
+      const width =
+        fromScreenBox(el.getBoundingClientRect()).width * (window.devicePixelRatio || 1);
       const next = pixelFrame(width);
       setFrame((f) => (f.unit === next.unit && f.x === next.x && f.y === next.y ? f : next));
     };

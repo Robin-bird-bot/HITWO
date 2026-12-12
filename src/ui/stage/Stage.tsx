@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { viewSize } from '../app/fromScreen';
 import { fitStage, STAGE_HEIGHT, STAGE_WIDTH, type StageFit } from './fitStage';
 import { TitleTips } from '../touch/TitleTips';
 import { BleedContext, StageContext, TopLayerContext, useBleed, useStage } from './StageContext';
@@ -13,8 +14,15 @@ import styles from './Stage.module.css';
  */
 export function Stage({ children, backdrop }: { children: ReactNode; backdrop?: ReactNode }) {
   const viewportRef = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState<StageFit>(() => fitStage(window.innerWidth, window.innerHeight));
-  const [view, setView] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
+  // Played sideways anyway (63-phone-patch.md, section 16), the window is the turned box.
+  const [fit, setFit] = useState<StageFit>(() => {
+    const v = viewSize();
+    return fitStage(v.width, v.height);
+  });
+  const [view, setView] = useState(() => {
+    const v = viewSize();
+    return { w: v.width, h: v.height };
+  });
   const [topLayer, setTopLayer] = useState<HTMLDivElement | null>(null);
   const [bleedLayer, setBleedLayer] = useState<HTMLDivElement | null>(null);
   const bleed = useMemo(

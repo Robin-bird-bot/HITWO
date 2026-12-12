@@ -8,10 +8,12 @@
  * instead.
  *
  * One overlay (`Spotlight.tsx`) draws it; this runs it. Points are window
- * pixels; `stageToClient` turns a stage point (a tile's middle) into one.
+ * pixels (in the app's frame when it plays sideways anyway: `fromScreen`);
+ * `stageToClient` turns a stage point (a tile's middle) into one.
  */
 import { sfx } from '../../audio/engine';
 import { BALANCE } from '../../config/balance';
+import { boxOf, fromScreen, viewSize, type Box } from '../app/fromScreen';
 import { coverBackground } from '../select/background/cover';
 import { STAGE_WIDTH } from '../stage/fitStage';
 
@@ -136,7 +138,7 @@ export interface SpotlightView {
   r: number;
   fade: number | null;
   /** Checking in: the sign on black, and how far round the clock wipe is (0–1). */
-  sign: (StationSign & { wipe: number; rect: DOMRect | null }) | null;
+  sign: (StationSign & { wipe: number; rect: Box | null }) | null;
 }
 
 const IDLE: SpotlightView = { active: false, x: 0, y: 0, r: 0, fade: null, sign: null };
@@ -168,9 +170,9 @@ export const spotlightView = {
   },
 };
 
-/** The stage's box on the window. */
-function stageRect(): DOMRect | null {
-  return document.querySelector('[data-stage]')?.getBoundingClientRect() ?? null;
+/** The stage's box on the window (in the app's frame, if the game plays sideways anyway). */
+function stageRect(): Box | null {
+  return boxOf(document.querySelector('[data-stage]'));
 }
 
 /** A stage point (1600 × 1000) on the window. */
@@ -181,7 +183,10 @@ export function stageToClient(p: Point): Point {
   return { x: rect.left + p.x * scale, y: rect.top + p.y * scale };
 }
 
-const middle = (): Point => ({ x: window.innerWidth / 2, y: window.innerHeight / 2 });
+const middle = (): Point => {
+  const v = viewSize();
+  return { x: v.width / 2, y: v.height / 2 };
+};
 
 // The last click, so a change can close around it.
 let lastClick: { p: Point; at: number } | null = null;
@@ -190,7 +195,7 @@ const CLICK_FRESH_MS = 1500;
 /** Starts noting clicks (once). */
 export function noteClicks(): () => void {
   const onDown = (e: PointerEvent) => {
-    lastClick = { p: { x: e.clientX, y: e.clientY }, at: performance.now() };
+    lastClick = { p: fromScreen(e.clientX, e.clientY), at: performance.now() };
   };
   window.addEventListener('pointerdown', onDown, true);
   return () => window.removeEventListener('pointerdown', onDown, true);
@@ -231,7 +236,8 @@ const reducedMotion = () =>
 
 async function run(req: SpotlightRequest): Promise<void> {
   const from = req.from ?? recentClick() ?? middle();
-  const cover = (p: Point) => coverRadius(p, window.innerWidth, window.innerHeight);
+  const v = viewSize();
+  const cover = (p: Point) => coverRadius(p, v.width, v.height);
   const reduced = reducedMotion();
   const steps = spotlightSteps({ cover: cover(from), reduced, sign: !!req.sign });
   set({ active: true, x: from.x, y: from.y, r: cover(from), fade: reduced ? 0 : null });

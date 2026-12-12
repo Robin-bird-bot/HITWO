@@ -47,6 +47,7 @@ import { badgeColors, traitBadges } from '../traits/badges';
 import { TraitBadge } from '../traits/TraitBadge';
 import { TraitButtons } from '../traits/TraitButtons';
 import styles from './TurnPanel.module.css';
+import { fromScreenBox } from '../app/fromScreen';
 
 const PHASE_NAME = { morning: 'Morning', afternoon: 'Afternoon', night: 'Night' } as const;
 
@@ -977,7 +978,7 @@ export type StashPick =
 /** The clicked element's top, in stage pixels. */
 function useStageTop() {
   const fit = useStage();
-  return (el: HTMLElement) => (el.getBoundingClientRect().top - fit.top) / fit.scale;
+  return (el: HTMLElement) => (fromScreenBox(el.getBoundingClientRect()).top - fit.top) / fit.scale;
 }
 
 export function Bag({

@@ -49,6 +49,7 @@ import { PHONE } from './phoneSpookyGhost';
 import { useFlashlight } from '../phone/useFlashlight';
 import { usePhoneHint, usePhoneInput } from '../phone/usePhoneInput';
 import styles from './SpookyGhost.module.css';
+import { fromScreen } from '../../app/fromScreen';
 
 const G = BALANCE.minigames.spookyGhost;
 const file = (f: string) => `minigames/spooky-ghost/${f}`;
@@ -129,7 +130,7 @@ export function SpookyGhost({ settings, hikers, seed, onDone, still = false }: P
   const scene = (e: ReactPointerEvent) => toScene(sceneRef.current, e.clientX, e.clientY);
   const onDown = (e: ReactPointerEvent) => {
     if (!running || demo) return;
-    press.current = { x: e.clientX, y: e.clientY };
+    press.current = fromScreen(e.clientX, e.clientY);
     const p = scene(e);
     setGame((s) => moveLight(s, p));
   };
@@ -142,7 +143,8 @@ export function SpookyGhost({ settings, hikers, seed, onDone, still = false }: P
     const start = press.current;
     press.current = null;
     if (!start || !running || demo) return;
-    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < TAP_PX) doTap(scene(e));
+    const at = fromScreen(e.clientX, e.clientY);
+    if (Math.hypot(at.x - start.x, at.y - start.y) < TAP_PX) doTap(scene(e));
   };
 
   const { light, lightR } = game;
