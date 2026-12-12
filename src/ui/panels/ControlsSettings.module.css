@@ -13,3 +13,18 @@
   font-size: 13px;
   color: var(--text-muted);
 }
+
+/* Turn it the other way (63-phone-patch.md, section 16): one button under the sideways row. */
+.other {
+  min-height: 40px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font-family: var(--font-pixel);
+  font-size: 13px;
+}
+
+.other:hover {
+  background: rgba(255, 255, 255, 0.12);
+}

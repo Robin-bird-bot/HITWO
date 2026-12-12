@@ -3345,6 +3345,13 @@ export const BALANCE = {
     },
     /** Turn your phone sideways: the phone outline turns once per this long (s, §3). TODO(wyatt): 2.4, Wyatt's. */
     turnLoopSec: 2.4,
+    /**
+     * PLAY SIDEWAYS ANYWAY (63-phone-patch.md, section 16), with motion
+     * allowed: the game turns to the phone's top once the phone leans this
+     * far that way (`deviceorientation`'s gamma, degrees from flat); flatter
+     * than that it keeps the way it was. TODO(wyatt): 30, Claude's call.
+     */
+    sideways: { gammaDeg: 30 },
     /** Typing: the focused field scrolls into view once the keyboard is up, this long after (ms, §4). TODO(wyatt): [300], Claude's guess. */
     keyboardWaitMs: 300,
     /**

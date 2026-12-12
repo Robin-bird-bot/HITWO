@@ -1,10 +1,13 @@
 /**
  * The phone's screen for the phone layer (60-phone-controls.md, section 5):
  * its size, and its safe areas (the notch's sides and the home bar), read
- * from CSS's `env(safe-area-inset-*)`. Dev: `?safe=59,21` in the URL fakes
- * an iPhone's sides and home bar on a computer.
+ * from CSS's `env(safe-area-inset-*)` (global.css's `--safe-*`, which turn
+ * with the page). Dev: `?safe=59,21` in the URL fakes an iPhone's sides and
+ * home bar on a computer. Played sideways anyway (63-phone-patch.md, section
+ * 16), the screen is the turned box: the window's height wide, its width tall.
  */
 import { useEffect, useState } from 'react';
+import { subscribeScreenTurn, viewSize } from '../../app/fromScreen';
 import { debugEnabled } from '../../debug/debugEnabled';
 import { NO_SAFE_AREA, type SafeArea } from './layout';
 
@@ -21,7 +24,7 @@ export function readSafeArea(): SafeArea {
   const probe = document.createElement('div');
   probe.style.cssText =
     'position:fixed;visibility:hidden;pointer-events:none;' +
-    'padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+    'padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left)';
   document.body.appendChild(probe);
   const cs = getComputedStyle(probe);
   const px = (v: string) => parseFloat(v) || 0;
@@ -42,21 +45,22 @@ export interface PhoneScreen {
 }
 
 const measure = (): PhoneScreen => ({
-  width: window.innerWidth,
-  height: window.innerHeight,
+  ...viewSize(),
   safe: readSafeArea(),
 });
 
-/** The screen's size and safe areas, again whenever it turns or resizes. */
+/** The screen's size and safe areas, again whenever it turns or resizes (or the game turns itself). */
 export function usePhoneScreen(): PhoneScreen {
   const [screen, setScreen] = useState(measure);
   useEffect(() => {
     const update = () => setScreen(measure());
     window.addEventListener('resize', update);
     window.addEventListener('orientationchange', update);
+    const unturn = subscribeScreenTurn(update);
     return () => {
       window.removeEventListener('resize', update);
       window.removeEventListener('orientationchange', update);
+      unturn();
     };
   }, []);
   return screen;

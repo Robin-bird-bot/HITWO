@@ -53,7 +53,7 @@
 
 .back {
   position: absolute;
-  left: max(3vw, env(safe-area-inset-left));
+  left: max(3vw, var(--safe-left));
   top: 4vh;
   font-family: var(--font-pixel);
   font-size: max(12px, 1.9vh);

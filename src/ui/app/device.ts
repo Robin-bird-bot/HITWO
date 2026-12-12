@@ -63,10 +63,65 @@ export function lastPick(): Device | null {
   return stored === 'unset' ? null : stored;
 }
 
-/** Phone mode on or off: remembered on this browser, and it beats the URL from now on. */
+/**
+ * Phone mode on or off: remembered on this browser, and it beats the URL from
+ * now on. Picked by a tap (How are you playing?'s PHONE, Settings → Controls),
+ * Phone also goes full screen and sideways where the browser allows it
+ * (63-phone-patch.md, section 15).
+ */
 export function setDevice(device: Device): void {
   urlDevice = null;
   DEVICE_SETTING.set(device);
+  if (device === 'phone') fullScreenSideways();
+}
+
+/** What going full screen needs from the browser (a fake one in tests). */
+export interface FullScreenPage {
+  userAgent: string;
+  /** How many fingers the screen takes (0: no touch screen). */
+  maxTouchPoints: number;
+  requestFullscreen?: (() => Promise<void> | void) | undefined;
+  lockLandscape?: (() => Promise<void> | void) | undefined;
+}
+
+function browserPage(): FullScreenPage | null {
+  if (typeof document === 'undefined' || typeof navigator === 'undefined') return null;
+  const root = document.documentElement;
+  const orientation = (
+    globalThis.screen as { orientation?: { lock?: (o: string) => Promise<void> } } | undefined
+  )?.orientation;
+  const lock = orientation?.lock;
+  return {
+    userAgent: navigator.userAgent,
+    maxTouchPoints: navigator.maxTouchPoints ?? 0,
+    requestFullscreen:
+      typeof root.requestFullscreen === 'function' ? () => root.requestFullscreen() : undefined,
+    lockLandscape:
+      typeof lock === 'function' ? () => lock.call(orientation, 'landscape') : undefined,
+  };
+}
+
+/** Each step in its own try/catch: a refusal (or a throw) is silent. */
+async function quietly(step: (() => Promise<void> | void) | undefined): Promise<void> {
+  try {
+    await step?.();
+  } catch {
+    // Not allowed here: carry on.
+  }
+}
+
+/**
+ * Android (63-phone-patch.md, section 15): `requestFullscreen()` on the page,
+ * then `screen.orientation.lock('landscape')`, both failing silently. Nothing
+ * on an iPhone (a page can't go full screen there; PLAY SIDEWAYS ANYWAY covers
+ * rotation lock), nor on a screen without touch (a computer trying Phone
+ * mode: Claude's call). Called inside the tap, as browsers need.
+ */
+export function fullScreenSideways(page: FullScreenPage | null = browserPage()): Promise<void> {
+  if (!page || /iPhone|iPod/.test(page.userAgent) || !(page.maxTouchPoints > 0)) {
+    return Promise.resolve();
+  }
+  return quietly(page.requestFullscreen).then(() => quietly(page.lockLandscape));
 }
 
 /** The device in play, re-rendering when it changes. */
@@ -126,6 +181,26 @@ export function useLighter(): boolean {
   const setting = useDeviceSetting(LIGHTER_SETTING);
   return lighterOn(setting, useDevice());
 }
+
+/**
+ * PLAY SIDEWAYS ANYWAY (63-phone-patch.md, section 16; `ui/device/sideways.ts`):
+ * Settings → Controls' Play sideways when the screen won't turn, never used
+ * yet (no row), ON or OFF.
+ */
+export type Sideways = 'unset' | 'on' | 'off';
+export const SIDEWAYS_SETTING = deviceSetting<Sideways>(
+  'hitwo.sideways',
+  ['unset', 'on', 'off'],
+  'unset',
+);
+
+/** Its turn: follow the phone (motion allowed), or the phone's top to the left or the right. */
+export type SidewaysTurn = 'follow' | 'left' | 'right';
+export const SIDEWAYS_TURN_SETTING = deviceSetting<SidewaysTurn>(
+  'hitwo.sidewaysTurn',
+  ['follow', 'left', 'right'],
+  'left',
+);
 
 /** The Safari tip's DON'T SHOW AGAIN (section 4). */
 export const HOME_TIP_SETTING = deviceSetting<'show' | 'never'>(

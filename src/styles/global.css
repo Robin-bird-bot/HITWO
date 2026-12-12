@@ -15,6 +15,61 @@ body,
   overscroll-behavior: none;
 }
 
+/*
+ * The safe areas (the notch's sides, the home bar), as the app sees them:
+ * the phone's own, or turned with the page (below).
+ */
+:root {
+  --safe-top: env(safe-area-inset-top);
+  --safe-right: env(safe-area-inset-right);
+  --safe-bottom: env(safe-area-inset-bottom);
+  --safe-left: env(safe-area-inset-left);
+}
+
+/*
+ * PLAY SIDEWAYS ANYWAY (63-phone-patch.md, section 16; ui/device/sideways.ts):
+ * the whole page drawn in a box the window's height wide (--turn-w) and its
+ * width tall (--turn-h), turned a quarter and centered. Fixed things inside
+ * the body (the stage, the phone layer, windows, overlays) are placed in this
+ * box. 90: the phone's top to the left; -90: to the right. Not turned, none
+ * of this applies.
+ */
+html[data-turn] body {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: var(--turn-w);
+  height: var(--turn-h);
+  transform-origin: 0 0;
+}
+
+html[data-turn] #root {
+  height: 100%;
+}
+
+html[data-turn='90'] body {
+  transform: translate(var(--turn-h), 0) rotate(90deg);
+}
+
+html[data-turn='-90'] body {
+  transform: translate(0, var(--turn-w)) rotate(-90deg);
+}
+
+/* Turned clockwise, the phone's top is the app's left and its bottom the app's right. */
+html[data-turn='90'] {
+  --safe-top: env(safe-area-inset-right);
+  --safe-right: env(safe-area-inset-bottom);
+  --safe-bottom: env(safe-area-inset-left);
+  --safe-left: env(safe-area-inset-top);
+}
+
+html[data-turn='-90'] {
+  --safe-top: env(safe-area-inset-left);
+  --safe-right: env(safe-area-inset-top);
+  --safe-bottom: env(safe-area-inset-right);
+  --safe-left: env(safe-area-inset-bottom);
+}
+
 body {
   background: var(--page);
   color: var(--text);
