@@ -33,6 +33,7 @@ The control lines under them (DM Sans):
 | --- | --- |
 | AIM: TAP | Tap where to throw. |
 | AIM: STICK | Move the aim with the stick. Hold THROW to throw. |
+| AIM: STICK (Squirrel Theft) | Move the aim with the stick. Press THROW to throw. (Wyatt, Dec 11: its THROW throws once per press.) |
 | STEER: BUTTONS | Hold ◀ STEER or STEER ▶. |
 | STEER: STICK | Lean the stick left or right. |
 
@@ -49,7 +50,7 @@ Their hints, at the top of the left strip:
 | --- | --- |
 | Hailstorm (STICK) | `AIM WITH THE STICK · HOLD THROW` |
 | Ember Watch (STICK) | `AIM WITH THE STICK · HOLD THROW TO SPLASH` |
-| Squirrel Theft (STICK) | `AIM WITH THE STICK · HOLD THROW` |
+| Squirrel Theft (STICK) | `AIM WITH THE STICK · PRESS THROW` (Wyatt, Dec 11) |
 | Pile Dive, Cliff Dive (BUTTONS) | `HOLD A SIDE TO STEER` |
 
 ## Words that lose their emoji

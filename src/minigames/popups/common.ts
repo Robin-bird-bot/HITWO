@@ -235,6 +235,14 @@ export const AIM_SWITCH: PhoneSwitch = {
   ],
 };
 
+/** Squirrel Theft's AIM switch: its THROW throws once per press (Wyatt, Dec 11), so STICK says Press. */
+export const SQUIRREL_AIM_SWITCH: PhoneSwitch = {
+  ...AIM_SWITCH,
+  picks: AIM_SWITCH.picks.map((p) =>
+    p.id === 'stick' ? { ...p, line: 'Move the aim with the stick. Press THROW to throw.' } : p,
+  ),
+};
+
 /** AIM's Controls rows, one for each pick (the switch sits on them). */
 export const AIM_ROWS: readonly PhoneRow[] = [
   { action: 'AIM', inputs: [{ gesture: 'Tap where' }], when: 'tap' },
