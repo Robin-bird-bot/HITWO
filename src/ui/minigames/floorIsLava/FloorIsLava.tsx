@@ -4,7 +4,9 @@
  * rising from below, spiked ledges and erupting rocks higher up.
  * The camera follows the climber. ← → (or A, D) to run, Space, W or ↑ to
  * jump; on a phone (60-phone-controls.md, section 8), the RUN stick and JUMP
- * in the strips.
+ * in the strips, or (TOUCH, the default: 64-touch-reworks.md, section 9) a
+ * finger held on either half runs that way and a swipe up jumps, leaning
+ * the swipe's way (phoneFloorIsLava.ts).
  *
  * The look (50-gallery-mode-fixes-and-new-looks.md, section 10): a rock
  * shaft, rock ledges with their marks, the rim and the sky, Wyatt's magma
@@ -12,9 +14,10 @@
  *
  * Rocks to throw (52-gallery-dodge-biome-games-and-muffin.md, section 6):
  * from Tier II, E throws a rock at the pointer (on a phone, a tap throws at
- * that spot), at bats, embers and crows with their health pips.
+ * that spot; a double tap in TOUCH), at bats, embers and crows with their
+ * health pips.
  */
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { floorIsLavaBot } from '../../../minigames/floorIsLava/bot';
 import {
@@ -42,7 +45,20 @@ import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { usePhoneInput } from '../phone';
-import { FLOOR_IS_LAVA_HINT, FLOOR_IS_LAVA_PHONE } from './phoneFloorIsLava';
+import { usePlayerTouch } from '../phone/playTouch';
+import {
+  FLOOR_IS_LAVA_PHONE,
+  fingerDown,
+  fingerMove,
+  fingerUp,
+  landed,
+  lavaHint,
+  NO_TOUCH,
+  swipeJump,
+  touchDir,
+  touchThrows,
+  type LavaTouch,
+} from './phoneFloorIsLava';
 import { GameShell, Scene } from '../shell/GameShell';
 import { MagmaPattern } from '../shell/MagmaPattern';
 import { PixelHiker, PixelSprite } from '../shell/PixelSprite';
@@ -197,9 +213,10 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
   useReportOnce(game, still, onDone, result);
   const who = current(game.turns);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
-  // Phone mode: the RUN stick and JUMP hold this game's keys; a tap throws.
+  // Phone mode: the RUN stick and JUMP hold this game's keys; a tap throws. Or TOUCH.
   const phone = usePhoneInput(FLOOR_IS_LAVA_PHONE, who ? { active: byId(who) } : {});
   const counting = useCountingIn();
+  const touchPick = phone.on && phone.choice === 'touch';
 
   const update = () =>
     setGame((s) => steer(s, (held.current.right ? 1 : 0) - (held.current.left ? 1 : 0)));
@@ -237,6 +254,71 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
       update();
     },
   );
+  // TOUCH (64-touch-reworks.md, section 9): the fingers on either half (the strips too,
+  // `screen`) and a jump's lean decide the way; while any finger is down or a lean
+  // lasts, the hiker runs by them (a new turn too), and once they're gone it stops.
+  const lava = useRef<LavaTouch>(NO_TOUCH);
+  const touchOwned = useRef(false);
+  const applyTouch = () => {
+    const t = lava.current;
+    const owns = t.fingers.length > 0 || t.lean !== null;
+    const dir = touchDir(t);
+    if (owns || touchOwned.current) setGame((s) => steer(s, dir));
+    touchOwned.current = owns;
+    phone.show('padLeft', { lit: dir < 0 });
+    phone.show('padRight', { lit: dir > 0 });
+  };
+  // A double tap throws, as a tap does in STICK: on the picture, not the boxes over it.
+  const downOnPicture = useRef(false);
+  const touch = usePlayerTouch(
+    sceneRef,
+    phone,
+    running && touchPick,
+    {
+      onDown(at, finger) {
+        lava.current = fingerDown(lava.current, finger, at.x);
+        applyTouch();
+      },
+      onDrag(_by, at, _far, finger) {
+        const next = fingerMove(lava.current, finger, at.x);
+        if (next === lava.current) return;
+        lava.current = next;
+        applyTouch();
+      },
+      onUp(_at, finger) {
+        lava.current = fingerUp(lava.current, finger);
+        applyTouch();
+      },
+      onSwipe(way) {
+        const r = swipeJump(lava.current, way);
+        lava.current = r.touch;
+        if (r.jump) hop();
+        applyTouch();
+      },
+      onDoubleTap(at) {
+        // Taps on the strips don't throw (64, section 4).
+        if (!touchThrows(tier, at) || !downOnPicture.current) return;
+        pointer.current = at;
+        fling(at);
+      },
+    },
+    8,
+    touchPick,
+  );
+  // After each frame: a jump's lean ends once the hiker lands. (The demo lights its pads itself.)
+  useEffect(() => {
+    if (!touchPick || demo) return;
+    lava.current = landed(lava.current, game);
+    applyTouch();
+  });
+  // The fingers stop counting when the game stops taking them (the count-in, the end).
+  const touchLive = running && touchPick && !counting && !demo;
+  useEffect(() => {
+    if (touchLive) return;
+    lava.current = NO_TOUCH;
+    touchOwned.current = false;
+  }, [touchLive]);
+
   // A bounce off spikes, or a rock's hit.
   const knockAt = game.knock?.at;
   const knockBy = game.knock?.by;
@@ -255,18 +337,30 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
   useEffect(() => {
     if (!still && lastPoof !== undefined) mgSfx('mg.pop', { volume: 0.7 });
   }, [still, lastPoof]);
+  /** A world y on the scene now (the demo's marks). */
+  const camY = (y: number) => y - camOf(game) + TOP;
   useDemoBot(
     demo && running,
     game,
     (s, mem, rng) => floorIsLavaBot(s, mem, rng),
     (a) => {
-      if (a === 'jump') setGame((s) => jump(s));
-      else if ('throw' in a) {
+      if (a === 'jump') {
+        // TOUCH's demo: a swipe arrow from the hiker, leaning the way they run (64, section 13).
+        if (touchPick) {
+          const way = game.dir < 0 ? 'up-left' : game.dir > 0 ? 'up-right' : 'up';
+          phone.mark({ kind: 'swipe', way, x: game.x, y: camY(game.y) - 8 });
+        }
+        setGame((s) => jump(s));
+      } else if ('throw' in a) {
+        // A tap ring where it throws (a tap in STICK, a double tap in TOUCH).
+        if (a.throw) phone.mark({ kind: 'tap', x: a.throw.x, y: camY(a.throw.y) });
         setGame((s) => throwRock(s, a.throw));
         mgSfx('dodge.throw', { volume: 0.6 });
       } else {
-        // On a phone the demo moves the RUN stick's knob as the bot runs.
+        // On a phone the demo moves the RUN stick's knob as the bot runs, or lights TOUCH's pad.
         phone.mirror('run', { x: a.dir, y: 0 });
+        phone.mirror('padLeft', a.dir < 0);
+        phone.mirror('padRight', a.dir > 0);
         setGame((s) => steer(s, a.dir));
       }
     },
@@ -320,7 +414,7 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
       meter={{ label: 'TO THE RIM', value: climbed, live: true }}
       hint={
         phone.on
-          ? FLOOR_IS_LAVA_HINT[throwsAt(tier) ? 'rocks' : 'noRocks']
+          ? lavaHint(phone.choice, throwsAt(tier))
           : throwsAt(tier)
             ? '← → OR A D RUN · SPACE JUMPS · E THROWS A ROCK AT THE POINTER'
             : '← → TO RUN, SPACE TO JUMP. REACH THE RIM BEFORE THE LAVA CATCHES YOU.'
@@ -330,9 +424,16 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
       word={(id) => turnWord(game.turns, id)}
       active={game.over ? undefined : who}
       onPointerMove={(e) => {
-        pointer.current = toScene(sceneRef.current, e.clientX, e.clientY);
+        if (touchPick) touch.onPointerMove?.(e as ReactPointerEvent<HTMLElement>);
+        else pointer.current = toScene(sceneRef.current, e.clientX, e.clientY);
       }}
       onPointerDown={(e) => {
+        // TOUCH: the kit's gestures (64, section 9).
+        if (touchPick) {
+          downOnPicture.current = onScenePicture(e.target);
+          touch.onPointerDown?.(e as ReactPointerEvent<HTMLElement>);
+          return;
+        }
         // On a phone (or a touch screen), a tap on the scene throws at that spot at
         // once (60, section 8.7), not a tap on the boxes over it.
         if (!running || demo || counting || !throwsAt(tier)) return;
@@ -342,6 +443,8 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
         pointer.current = at;
         fling(at);
       }}
+      onPointerUp={touchPick ? touch.onPointerUp : undefined}
+      onPointerCancel={touchPick ? touch.onPointerCancel : undefined}
     >
       <Scene>
         <defs>

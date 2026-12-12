@@ -320,3 +320,37 @@ export const RAKE_SWITCH: PhoneSwitch = {
     },
   ],
 };
+
+/**
+ * MOVE: TOUCH · STICK, Floor Is Lava's (section 9). TOUCH first, the default;
+ * STICK is today's scheme, unchanged.
+ */
+export const LAVA_SWITCH: PhoneSwitch = {
+  action: 'MOVE',
+  picks: [
+    {
+      id: 'touch',
+      word: 'TOUCH',
+      line: 'Hold a side to run. Swipe up to jump that way. Tap twice to throw.',
+    },
+    { id: 'stick', word: 'STICK', line: 'The stick runs. JUMP jumps. Tap to throw.' },
+  ],
+};
+
+/**
+ * STEER: BUTTONS · STICK for Trails (section 10): the same switch, words and
+ * rows as Pile Dive's (63, section 12), so it's `STEER_SWITCH` and
+ * `STEER_ROWS`. WALK: BUTTONS · STICK, Falling Rocks' (section 10): BUTTONS
+ * first, the default; ◀ and ▶ carry the plain-text mark (63, section 5.1).
+ */
+export const WALK_SWITCH: PhoneSwitch = {
+  action: 'WALK',
+  picks: [
+    {
+      id: 'buttons',
+      word: 'BUTTONS',
+      line: 'Hold WALK ▶︎ to walk, ◀︎ BACK UP to back up.',
+    },
+    { id: 'stick', word: 'STICK', line: 'Lean the stick to walk or back up.' },
+  ],
+};

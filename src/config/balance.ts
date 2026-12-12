@@ -3593,6 +3593,79 @@ export const BALANCE = {
         /** Swipes made on the way to a spot, kept and done on arrival, in order: at most this many. TODO(wyatt): [3]. */
         keep: 3,
       },
+      /**
+       * Bigger pieces, lifted (§11, phone only): Pack It Up, Snagged Pack,
+       * Picture Puzzle and Cracked Pots. Screen px are turned into scene
+       * units by the phone layer's px a scene unit (about 1.55 on an iPhone 15).
+       */
+      pieces: {
+        /** While a finger drags a piece, it's drawn this far above the finger (screen px). TODO(wyatt): [30]. */
+        liftPx: 30,
+        /** A finger on no piece picks the nearest one within this (screen px). TODO(wyatt): [12]. */
+        pickPx: 12,
+        /** Pack It Up: the tray. */
+        packItUp: {
+          /** The tray's pieces at this share of the pack's cell. TODO(wyatt): [¾]. */
+          cell: 0.75,
+          /** Packed by shape in rows, this far apart (scene units). TODO(wyatt): [6]. */
+          gap: 6,
+          /**
+           * The title on top takes this much of the tray (scene units), and
+           * the pieces keep this far inside its edges. TODO(wyatt): 12 and 6, Claude's call.
+           */
+          titleRoom: 12,
+          inset: 6,
+          /**
+           * The tray's cell is a whole number of units (¾ of the pack's,
+           * rounded down) so the pixel art stays crisp. If a tray's pieces
+           * can't all fit, it shrinks a unit at a time until they do, never
+           * under this. TODO(wyatt): 6, Claude's call.
+           */
+          smallest: 6,
+          /** With the biggest piece in the sack, the tray's pieces stop above its line (scene y). TODO(wyatt): 172, Claude's call. */
+          sackLine: 172,
+        },
+        /** Snagged Pack: the board. */
+        snaggedPack: {
+          /** The board as big as the scene allows, aiming for cells this big (screen px). TODO(wyatt): [40]. */
+          cellPx: 40,
+          /** The cell under the finger gets a ring this many cells across, round the fingertip. TODO(wyatt): [1.5]. */
+          ringCells: 1.5,
+          /**
+           * The board's top, and the room kept under it for its line (two
+           * lines when every cell needs a rope), above the hikers' bar at
+           * 203 (scene units). TODO(wyatt): 23, 9 and 13, Claude's call.
+           */
+          top: 23,
+          under: 9,
+          underFill: 13,
+        },
+        /** Cracked Pots: the box of shards on a phone. */
+        crackedPots: {
+          /**
+           * The box takes all the room between the two pots (the left pot ends
+           * at 98, the right one starts at 222) and down to the hikers' bar
+           * (scene units). TODO(wyatt): Claude's call.
+           */
+          box: { left: 101, top: 34, right: 219, bottom: 199 },
+          /** The shards lie this far apart in their rows (scene units). TODO(wyatt): 2, Claude's call. */
+          gap: 2,
+        },
+      },
+      /** The pop-up's demo: the bot's input in the new picks (§13). */
+      demo: {
+        /** A tap ring or a swipe arrow shows this long (s, real time). TODO(wyatt): 0.6, Claude's call. */
+        markSec: 0.6,
+        /** At most this many show at once (the oldest go first). TODO(wyatt): 4, Claude's call. */
+        marks: 4,
+        /** A swipe arrow's length (scene units). TODO(wyatt): 22, Claude's call. */
+        arrow: 22,
+        /**
+         * Trails: the bot's aim this far (scene units) or more to one side of
+         * the hiker lights that side's button. TODO(wyatt): 3, Claude's call.
+         */
+        trailsBand: 3,
+      },
     },
   },
   /**
