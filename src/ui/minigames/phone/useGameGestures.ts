@@ -33,8 +33,11 @@ export interface GameGestures {
   onHold?(at: ScenePoint): void;
   /** A finger came down (before anything above is known). */
   onDown?(at: ScenePoint): void;
-  /** Every move of a finger: how far it went since its last move, in scene units. */
-  onDrag?(by: ScenePoint, at: ScenePoint): void;
+  /**
+   * Every move of a finger: how far it went since its last move, in scene
+   * units, where it is, and how far it is from where it came down (screen px).
+   */
+  onDrag?(by: ScenePoint, at: ScenePoint, far: number): void;
   /** A finger lifted or was cancelled. */
   onUp?(at: ScenePoint): void;
 }
@@ -124,9 +127,11 @@ export function useGameGestures(
       const now = sampleOf(e);
       f.samples.push(now);
       const k = perPx();
+      const first = f.samples[0]!;
       latest.current.onDrag?.(
         { x: (now.x - last.x) * k, y: (now.y - last.y) * k },
         at(e.clientX, e.clientY),
+        Math.hypot(now.x - first.x, now.y - first.y),
       );
       if (!f.swiped) {
         const way = swipeNow(f.samples, ways);

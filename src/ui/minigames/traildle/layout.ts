@@ -71,16 +71,85 @@ export function followRow(used: number, total: number, visible: number): number 
   return Math.max(0, Math.min(total - visible, used + 1 - visible));
 }
 
-/** The big signs of the guess: their size, step and where the first one starts. */
-export function bigSigns(signs: number): {
+export interface BigSigns {
   scale: number;
   w: number;
   h: number;
   pitch: number;
   left: number;
-} {
-  const scale = signs >= F.bigSignsFrom ? F.bigSignScale : 1;
+}
+
+/**
+ * The big signs of the guess: their size, step and where the first one
+ * starts. `grow`: a phone's bigger signs (63-phone-patch.md, section 13).
+ */
+export function bigSigns(signs: number, grow = 1): BigSigns {
+  const scale = (signs >= F.bigSignsFrom ? F.bigSignScale : 1) * grow;
   const w = 24 * scale;
   const pitch = 28 * scale;
   return { scale, w, h: 20 * scale, pitch, left: (320 - (signs * pitch - (pitch - w))) / 2 };
+}
+
+/**
+ * The guess and what's under it, top to bottom (scene units): each big
+ * sign's slot (▲ 7, a gap of 2, the sign 20, 2, ▼ 7, all times its scale),
+ * then the digit strip with ENTER and BACK beside it, and the legend's two
+ * lines.
+ */
+export const GUESS = {
+  slotTop: 139,
+  slotH: 38,
+  /** A sign's own top inside its slot (under ▲ and its gap), and its height. */
+  signTop: 9,
+  signH: 20,
+  stripTop: 190,
+  stripH: 16,
+  /** ENTER, BACK and the legend's lines, below the strip's top. */
+  enter: 1,
+  back: 21,
+  legend: 24,
+  small: 34,
+} as const;
+
+export interface GuessPlaces {
+  big: BigSigns;
+  slotTop: number;
+  stripTop: number;
+  enterTop: number;
+  backTop: number;
+  legendTop: number;
+  smallTop: number;
+}
+
+/**
+ * Where the guess goes. On a phone (63-phone-patch.md, section 13) each
+ * sign's ▲, ▼ and digit are [1.5×] bigger, which would cover the digit
+ * strip, so the strip (with ENTER, BACK and the legend) moves down to just
+ * under them: with 3 to 6 signs it starts at 198 and the legend's last line
+ * ends by about 236, inside the 240 (the phone layer shows all of it; on an
+ * 852 × 393 phone the scene is 496 × 372, so a sign is about 56 × 46 px).
+ */
+export function guessPlaces(signs: number, phone = false): GuessPlaces {
+  const B = BALANCE.phone.bigger;
+  const big = bigSigns(signs, phone ? B.traildleSigns : 1);
+  const under = GUESS.slotTop + GUESS.slotH * big.scale + B.traildleStripGap;
+  const stripTop = phone ? Math.max(GUESS.stripTop, under) : GUESS.stripTop;
+  return {
+    big,
+    slotTop: GUESS.slotTop,
+    stripTop,
+    enterTop: stripTop + GUESS.enter,
+    backTop: stripTop + GUESS.back,
+    legendTop: stripTop + GUESS.legend,
+    smallTop: stripTop + GUESS.small,
+  };
+}
+
+/**
+ * A tap on a phone's sign (`y` in scene units): its top half counts as ▲
+ * (+1), its bottom half as ▼ (−1) (63-phone-patch.md, section 13).
+ */
+export function signHalf(y: number, places: GuessPlaces): 1 | -1 {
+  const middle = places.slotTop + (GUESS.signTop + GUESS.signH / 2) * places.big.scale;
+  return y < middle ? 1 : -1;
 }

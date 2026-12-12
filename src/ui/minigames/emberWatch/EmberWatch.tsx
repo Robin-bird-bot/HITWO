@@ -3,9 +3,10 @@
  * camp below a smoking cone at night. Embers streak down at the tents;
  * the hiker throws water from the bucket, and each splash rings out.
  * On a phone (60-phone-controls.md, section 8.7), a tap aims and throws
- * there at once.
+ * there at once. With AIM: STICK (63-phone-patch.md, section 11) the AIM
+ * stick moves the aim and a held THROW keeps throwing there.
  */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { emberWatchBot } from '../../../minigames/emberWatch/bot';
 import {
@@ -29,7 +30,15 @@ import { toScene } from '../sceneCoords';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
-import { EMBER_WATCH_PHONE, emberWatchPhoneHint } from './phoneEmberWatch';
+import {
+  EMBER_AIM_BOX,
+  EMBER_WATCH_PHONE,
+  emberWatchPhoneHint,
+  throwAtAim,
+} from './phoneEmberWatch';
+import { aimWay } from '../phone/aim';
+import { hintFor } from '../phone/scheme';
+import { useAimStick } from '../phone/useAimStick';
 import { HikerFigure } from '../shell/HikerFigure';
 
 const EW = BALANCE.minigames.emberWatch;
@@ -92,6 +101,35 @@ export function EmberWatch({ settings, hikers, seed, onDone, still = false }: Pu
     true,
   );
   useDemoBot(demo && running, game, emberWatchBot, fire);
+  // AIM: STICK (63, section 11): the stick moves the game's own aim; THROW throws there.
+  const stickAim = phone.on && aimWay(phone.choice) === 'stick';
+  const latest = useRef(game);
+  useEffect(() => {
+    latest.current = game;
+  });
+  useAimStick({
+    phone,
+    on: stickAim && running && !demo,
+    mark: () => latest.current.aim,
+    setMark: (p) => {
+      latest.current = { ...latest.current, aim: p };
+      setGame((s) => ({ ...s, aim: p }));
+    },
+    box: EMBER_AIM_BOX,
+    fire: () => {
+      const s = latest.current;
+      // The game's own wait between throws: a held THROW throws as soon as it allows.
+      if (throwAtAim(s) === s) return;
+      mgSfx('crossing.splash', { volume: 0.6 });
+      setGame((x) => throwAtAim(x));
+    },
+    repeat: true,
+  });
+  // The pop-up's demo lights THROW as the bot throws.
+  const botThrew = demo && game.time - game.lastThrow < BALANCE.phone.reaction.mirrorSec;
+  useEffect(() => {
+    phone.mirror('throw', botThrew);
+  }, [phone, botThrew]);
 
   const name = who ? byId(who).name.toUpperCase() : '';
   const lost = game.standing.filter((x) => !x).length;
@@ -109,7 +147,7 @@ export function EmberWatch({ settings, hikers, seed, onDone, still = false }: Pu
       }}
       hint={
         phone.on
-          ? emberWatchPhoneHint(allowed)
+          ? (hintFor(EMBER_WATCH_PHONE, phone.choice) ?? emberWatchPhoneHint(allowed))
           : `CLICK TO THROW WATER. LOSE NO MORE THAN ${allowed} TENT${allowed === 1 ? '' : 'S'}.`
       }
       banner={!game.over && who && !playing(game.turns) ? `${name}, YOUR WATCH` : null}
@@ -117,12 +155,12 @@ export function EmberWatch({ settings, hikers, seed, onDone, still = false }: Pu
       word={(id) => turnWord(game.turns, id)}
       active={game.over ? undefined : who}
       onPointerMove={(e) => {
-        if (!running || demo) return;
+        if (!running || demo || stickAim) return;
         const p = toScene(sceneRef.current, e.clientX, e.clientY);
         setGame((s) => ({ ...s, aim: p }));
       }}
       onPointerDown={(e) => {
-        if (!running || demo) return;
+        if (!running || demo || stickAim) return;
         e.preventDefault();
         fire(toScene(sceneRef.current, e.clientX, e.clientY), phone.on);
       }}

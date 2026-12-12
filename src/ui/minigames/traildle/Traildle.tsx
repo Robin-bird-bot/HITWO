@@ -13,6 +13,10 @@
  * Input, all together: the arrows; typing or tapping a key (fills the
  * selected sign and moves on); a digit typed while pointing at a sign;
  * clicking a sign; ← →; Backspace; Enter.
+ *
+ * On a phone (63-phone-patch.md, section 13) each sign's ▲, ▼ and digit are
+ * [1.5×] bigger, a tap on a sign's top half is ▲ and on its bottom half ▼,
+ * and the digit strip moves down under the signs (`guessPlaces`).
  */
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { mgSfx, useClockTicks } from '../sound';
@@ -34,7 +38,8 @@ import { HikerToken } from '../HikerToken';
 import { PixelScreen } from '../PixelScreen';
 import { clock, pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
 import ui from '../gpsUi.module.css';
-import { BOARD, bigSigns, boardLayout, followRow } from './layout';
+import { BOARD, boardLayout, followRow, guessPlaces, signHalf } from './layout';
+import { toScene } from '../sceneCoords';
 import styles from './Traildle.module.css';
 import { prepNumber } from '../../../minigames/prepare';
 import { useDemoMode } from '../demo';
@@ -54,7 +59,7 @@ const KEY_FILL: Record<Knowledge, string> = {
 const possessive = (name: string) => `${name.toUpperCase()}${name.endsWith('s') ? '’' : '’S'} CODE`;
 
 export function Traildle({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
-  usePhoneInput(PHONE);
+  const phone = usePhoneInput(PHONE);
   const demo = useDemoMode();
   const signsSetting = pickOf(settings, 'signs');
   const timer = pickOf(settings, 'timer');
@@ -74,6 +79,7 @@ export function Traildle({ settings, hikers, seed, onDone, still = false }: Puzz
   const [cur, setCur] = useState<(number | null)[]>(() => Array(game.signs).fill(null));
   const [sel, setSel] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
+  const sceneRef = useRef<HTMLDivElement>(null);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
   const playing = game.phase === 'playing' && !still;
   const timed = game.timeLeft !== null;
@@ -161,10 +167,12 @@ export function Traildle({ settings, hikers, seed, onDone, still = false }: Puzz
   const two = game.boards.length > 1;
   const knowledge = game.boards.map(digitKnowledge);
   const guessNo = Math.min(game.guessCount + 1, game.guessesAllowed);
-  const big = bigSigns(game.signs);
+  // On a phone the signs are bigger and the digit strip moves under them (63, section 13).
+  const places = guessPlaces(game.signs, phone.on);
+  const big = places.big;
 
   return (
-    <PixelScreen measure={!still}>
+    <PixelScreen measure={!still} ref={sceneRef}>
       <div className={`${ui.box} ${styles.top}`} style={{ left: 6, width: 64 }}>
         PAIR {game.pairIndex + 1}/{game.pairs.length}
       </div>
@@ -200,7 +208,9 @@ export function Traildle({ settings, hikers, seed, onDone, still = false }: Puzz
           <div
             key={i}
             className={styles.signSlot}
-            style={{ left: x, width: big.w, '--big': big.scale } as CSSProperties}
+            style={
+              { left: x, top: places.slotTop, width: big.w, '--big': big.scale } as CSSProperties
+            }
           >
             <button
               type="button"
@@ -216,7 +226,12 @@ export function Traildle({ settings, hikers, seed, onDone, still = false }: Puzz
               className={styles.sign}
               data-selected={(playing && sel === i) || undefined}
               aria-label={`Sign ${i + 1}: ${d ?? 'blank'}`}
-              onClick={() => setSel(i)}
+              onClick={(e) =>
+                // On a phone, the sign's top half is ▲ and its bottom half ▼ (63, section 13).
+                phone.on
+                  ? nudge(i, signHalf(toScene(sceneRef.current, e.clientX, e.clientY).y, places))
+                  : setSel(i)
+              }
               onPointerEnter={() => setHover(i)}
               onPointerLeave={() => setHover((h) => (h === i ? null : h))}
               disabled={!playing}
@@ -250,6 +265,7 @@ export function Traildle({ settings, hikers, seed, onDone, still = false }: Puzz
             style={
               {
                 left: 22 + digit * 25,
+                top: places.stripTop,
                 background: `linear-gradient(to right, ${left} 50%, ${right} 50%)`,
                 color:
                   dark(knowledge[0]?.[digit]) && (!two || dark(knowledge[1]?.[digit]))
@@ -268,7 +284,7 @@ export function Traildle({ settings, hikers, seed, onDone, still = false }: Puzz
       <button
         type="button"
         className={`${ui.button} ${styles.side}`}
-        style={{ top: 191 }}
+        style={{ top: places.enterTop }}
         onClick={enter}
         disabled={!playing || !canSubmit(game, cur)}
       >
@@ -277,16 +293,19 @@ export function Traildle({ settings, hikers, seed, onDone, still = false }: Puzz
       <button
         type="button"
         className={`${ui.button} ${styles.side}`}
-        style={{ top: 211 }}
+        style={{ top: places.backTop }}
         onClick={back}
         disabled={!playing}
       >
         ‹ BACK
       </button>
-      <p className={`${ui.muted} ${styles.legend}`} style={{ top: 214 }}>
+      <p className={`${ui.muted} ${styles.legend}`} style={{ top: places.legendTop }}>
         Tap a digit, type, or use the arrows. Enter checks.
       </p>
-      <p className={`${ui.muted} ${styles.legend} ${styles.small}`} style={{ top: 224 }}>
+      <p
+        className={`${ui.muted} ${styles.legend} ${styles.small}`}
+        style={{ top: places.smallTop }}
+      >
         Solid = right spot · Dashed = wrong spot · Crossed = not in code
       </p>
 

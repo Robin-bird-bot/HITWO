@@ -134,7 +134,11 @@
 }
 
 /* The current guess. */
-/* The guess's big signs, scaled by --big (0.85 for 7 or 8 signs). */
+/*
+ * The guess's big signs, scaled by --big (0.85 for 7 or 8 signs; 1.5 times
+ * that on a phone, 63-phone-patch.md, section 13). Their top, and the digit
+ * strip's, come from guessPlaces (layout.ts).
+ */
 .signSlot {
   position: absolute;
   top: 139px;

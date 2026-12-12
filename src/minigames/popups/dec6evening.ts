@@ -12,6 +12,8 @@ import { birdKinds, gustsFor } from '../pileJump/logic';
 import { item, prepNumber } from '../prepare';
 import type { MinigameSettings } from '../types';
 import {
+  STEER_ROWS,
+  STEER_SWITCH,
   countBar,
   fromTier,
   hikerCount,
@@ -137,8 +139,10 @@ export const PILE_JUMP_POPUP: GamePopup = {
     );
   },
   controls: [{ action: 'STEER', inputs: [...key('A', 'D'), OR, ...key('←', '→')] }],
-  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
-  phoneControls: [{ action: 'STEER', inputs: [{ stick: 'LEFT' }] }],
+  // Phone mode: STEER: BUTTONS · STICK, one switch for both skins
+  // (63-phone-patch.md, section 12).
+  phoneControls: STEER_ROWS,
+  phoneSwitch: STEER_SWITCH,
   chips: (s) => {
     const hearts = numOr(s, 'hearts', PJ.hearts) + extraLivesOf(s);
     return ['ONE AT A TIME', `${hearts} HEART${hearts === 1 ? '' : 'S'}`];

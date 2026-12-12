@@ -48,12 +48,12 @@ describe('the STICK light (section 8.1)', () => {
 
 describe('a tap with a flashlight (section 8.1)', () => {
   const light = { x: 100, y: 100 };
-  it('inside the light picks; on the dark, FINGER only moves the light and STICK does nothing', () => {
+  it('inside the light picks; on the dark a quick tap does nothing, FINGER or STICK (63, section 14)', () => {
     expect(inLight({ x: 110, y: 110 }, light, 20)).toBe(true);
     expect(inLight({ x: 130, y: 100 }, light, 20)).toBe(false);
     expect(lightTap('finger', { x: 105, y: 95 }, light, 20)).toBe('pick');
     expect(lightTap('stick', { x: 105, y: 95 }, light, 20)).toBe('pick');
-    expect(lightTap('finger', { x: 200, y: 95 }, light, 20)).toBe('move');
+    expect(lightTap('finger', { x: 200, y: 95 }, light, 20)).toBe('none');
     expect(lightTap('stick', { x: 200, y: 95 }, light, 20)).toBe('none');
     // Safari's band: any height in the light's x counts.
     expect(lightTap('finger', { x: 110, y: 10 }, light, 20, 'x')).toBe('pick');

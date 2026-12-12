@@ -10,9 +10,11 @@
  *   (and from Tier III, bears) pop up; from Tier II some run along a
  *   branch. Tap or click a spot to throw a nut there from the hand at the
  *   bottom; it lands a moment later. On a phone (60-phone-controls.md,
- *   section 8), a tap throws.
+ *   section 8), a tap throws; with AIM: STICK (63-phone-patch.md, section
+ *   11) the AIM stick moves an aim mark and THROW throws there, once per
+ *   press.
  */
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { testPack } from '../../../minigames/hikers';
@@ -44,13 +46,23 @@ import hud from '../hud.module.css';
 import q from '../quick/Quick.module.css';
 import { TurnBar } from '../quick/TurnBar';
 import { useFixedLoop, useReportOnce } from '../quick/useQuick';
-import { SQUIRREL_THEFT_PHONE } from './phoneSquirrelTheft';
+import {
+  SQUIRREL_AIM_BOX,
+  SQUIRREL_MARK_START,
+  SQUIRREL_THEFT_PHONE,
+  throwAtMark,
+} from './phoneSquirrelTheft';
+import { aimWay, type AimPoint } from '../phone/aim';
+import { hintFor } from '../phone/scheme';
+import { useAimStick } from '../phone/useAimStick';
 import styles from './SquirrelTheft.module.css';
 
 const ST = BALANCE.minigames.squirrelTheft;
 const art = (f: string) => asset(`minigames/squirrel-theft/${f}`);
 /** The thrower's hand, at the bottom middle. */
 const HAND = { x: 160, y: 192 };
+/** AIM: STICK's mark across (scene units; its look in the CSS). */
+const AIM_MARK = 12;
 
 export function SquirrelTheft({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
@@ -99,21 +111,57 @@ export function SquirrelTheft({ settings, hikers, seed, onDone, still = false }:
     }
   };
   useDemoBot(demo && running, game, squirrelTheftBot, act);
+  const phone = usePhoneInput(SQUIRREL_THEFT_PHONE);
+  // AIM: STICK (63, section 11): a mark the stick moves; THROW throws there, once per press.
+  const stickAim = phone.on && aimWay(phone.choice) === 'stick';
+  const [mark, setMark] = useState<AimPoint>(SQUIRREL_MARK_START);
+  const latest = useRef({ game, mark });
+  useEffect(() => {
+    latest.current = { game, mark };
+  });
+  useAimStick({
+    phone,
+    on: stickAim && running && !demo,
+    mark: () => latest.current.mark,
+    setMark: (p) => {
+      latest.current.mark = p;
+      setMark(p);
+    },
+    box: SQUIRREL_AIM_BOX,
+    fire: () => {
+      if (latest.current.game.phase === 'intro') return act({ kind: 'skip' });
+      const m = latest.current.mark;
+      setGame((s) => throwAtMark(s, m));
+    },
+    repeat: false,
+  });
+  // The pop-up's demo lights THROW as the bot throws.
+  const lastNut = game.nuts.at(-1)?.thrownAt ?? -Infinity;
+  const botThrew = demo && game.time - lastNut < BALANCE.phone.reaction.mirrorSec;
+  useEffect(() => {
+    phone.mirror('throw', botThrew);
+  }, [phone, botThrew]);
+
   const onDown = (e: ReactPointerEvent) => {
     if (!running || demo) return;
     e.preventDefault();
     if (game.phase === 'intro') return act({ kind: 'skip' });
+    // With AIM: STICK a tap on the game only skips the intro.
+    if (stickAim) return;
     const p = toScene(sceneRef.current, e.clientX, e.clientY);
     if (p.y < 24 || p.y > 194) return;
     act({ kind: 'throw', to: p });
   };
 
-  const phone = usePhoneInput(SQUIRREL_THEFT_PHONE);
   const hintText =
     game.phase === 'intro'
       ? 'THROW NUTS TO MAKE THE SQUIRRELS HAPPY, AND THEY’LL GIVE IT BACK.'
       : 'TAP A SQUIRREL TO THROW. NUTS TAKE A MOMENT TO LAND: AIM WHERE THEY’LL BE.';
-  const hint = usePhoneHintLine(phone, hintText, hintText);
+  const hint = usePhoneHintLine(
+    phone,
+    hintText,
+    hintFor(SQUIRREL_THEFT_PHONE, phone.choice) ?? hintText,
+  );
 
   const last = game.last && game.time - game.last.at < 0.7 ? game.last : null;
   const lineShare = Math.min(1, game.line / Math.max(1, game.nutsAll));
@@ -212,6 +260,14 @@ export function SquirrelTheft({ settings, hikers, seed, onDone, still = false }:
               <span className={q.word} style={{ left: last.x, top: last.y - 12 }}>
                 {last.kind === 'fed' ? '+1' : last.kind === 'bear' ? `−${ST.bear.cost}` : ''}
               </span>
+            )}
+            {/* AIM: STICK's mark, always there while they throw. */}
+            {stickAim && !ended && (
+              <span
+                className={styles.aimMark}
+                style={{ left: mark.x - AIM_MARK / 2, top: mark.y - AIM_MARK / 2 }}
+                aria-hidden="true"
+              />
             )}
             {/* The thrower's hand, in their color. */}
             {who && !ended && (

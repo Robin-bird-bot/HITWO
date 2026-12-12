@@ -190,10 +190,11 @@ const MOVE: Record<string, Expect> = {
   hailstorm: {
     scheme: HAILSTORM_PHONE,
     source: hailSource,
-    left: [],
-    right: [],
+    // AIM: TAP · STICK (63, section 11): the stick and THROW only with STICK, the tap only with TAP.
+    left: ['stick AIM'],
+    right: ['button THROW'],
     onGame: ['tap'],
-    rows: ['THROW: Tap where'],
+    rows: ['AIM: Tap where', 'AIM: Left stick THROW'],
   },
   corral: {
     scheme: CORRAL_PHONE,
@@ -206,10 +207,11 @@ const MOVE: Record<string, Expect> = {
   pileJump: {
     scheme: PILE_JUMP_PHONE,
     source: pileSource,
-    left: ['stick STEER x'],
-    right: [],
+    // STEER: BUTTONS · STICK (63, section 12): the buttons with BUTTONS, the stick with STICK.
+    left: ['button ◀ STEER', 'stick STEER x'],
+    right: ['button STEER ▶'],
     onGame: [],
-    rows: ['STEER: Left stick'],
+    rows: ['STEER: ◀ STEER STEER ▶', 'STEER: Left stick'],
   },
   leafRaker: {
     scheme: LEAF_RAKER_PHONE,
@@ -263,6 +265,8 @@ describe('every Move game has its phone scheme (section 8)', () => {
     expect(FLOOR_IS_LAVA_HINT.rocks).toBe('STICK RUNS · JUMP · TAP TO THROW A ROCK');
     expect(ROPE_SWING_PHONE.hint).toBe('HOLD TO POWER UP · LET GO TO JUMP');
     expect(HAILSTORM_PHONE.hint).toBe('TAP TO THROW A SNOWBALL THERE');
+    expect(HAILSTORM_PHONE.hints?.stick).toBe('AIM WITH THE STICK · HOLD THROW');
+    expect(PILE_JUMP_PHONE.hints?.buttons).toBe('HOLD A SIDE TO STEER');
     expect(CORRAL_PHONE.hint).toBe('STICK WALKS THE FENCE · STEP OFF TO LAY ROPE');
     expect(pileSource).toContain("phone: 'STICK STEERS · LAND IN THE PILE'");
     expect(pileSource).toContain("phone: 'STICK STEERS · LAND IN THE DEEP WATER'");
@@ -279,7 +283,18 @@ describe('every Move game has its phone scheme (section 8)', () => {
       TRAIN_PHONE,
       FLOOR_IS_LAVA_PHONE,
     ])
-      expect(s.left?.[0]).toMatchObject({ mode: 'x', keys: true });
+      expect(s.left?.find((c) => c.kind === 'stick')).toMatchObject({ mode: 'x', keys: true });
+    // STEER: BUTTONS (63, section 12): tall like Rafting's paddles, holding ← and →.
+    expect(PILE_JUMP_PHONE.left?.[0]).toMatchObject({
+      key: 'ArrowLeft',
+      size: 'tall',
+      when: 'buttons',
+    });
+    expect(PILE_JUMP_PHONE.right?.[0]).toMatchObject({
+      key: 'ArrowRight',
+      size: 'tall',
+      when: 'buttons',
+    });
     // Buttons that are keys: JUMP is Space, HONEY is E, the paddles the arrows.
     expect(FLOOR_IS_LAVA_PHONE.right?.[0]).toMatchObject({ key: ' ', size: 'jump' });
     expect(BERRY_PATCH_PHONE.right?.[0]).toMatchObject({ key: 'e' });

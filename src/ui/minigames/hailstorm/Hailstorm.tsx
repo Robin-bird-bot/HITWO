@@ -8,9 +8,11 @@
  * the crosshair, and the mock-ups' chunky hiker.
  *
  * On a phone (60-phone-controls.md, section 8.7) a tap aims and throws at
- * once: the hiker turns to it and the aim line flashes there.
+ * once: the hiker turns to it and the aim line flashes there. With AIM:
+ * STICK (63-phone-patch.md, section 11) the AIM stick moves the aim mark and
+ * a held THROW keeps throwing through it, at the game's own wait.
  */
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { extraLivesOf } from '../../../minigames/customMods';
 import { g, RED } from '../../../minigames/greens';
@@ -35,7 +37,17 @@ import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { GameShell, Scene } from '../shell/GameShell';
 import { usePhoneInput } from '../phone';
-import { aimFlashing, HAILSTORM_PHONE } from './phoneHailstorm';
+import { aimWay, type AimPoint } from '../phone/aim';
+import { hintFor } from '../phone/scheme';
+import { useAimStick } from '../phone/useAimStick';
+import {
+  aimFlashing,
+  aimThrough,
+  CROSS_HALF,
+  HAIL_AIM_BOX,
+  HAILSTORM_PHONE,
+  throwThrough,
+} from './phoneHailstorm';
 import { PixelLayer } from '../shell/PixelLayer';
 import { PixelHiker, PixelSprite } from '../shell/PixelSprite';
 import { CHUNKY, chunkyByFeet, pxPath } from '../shell/pixelPlacement';
@@ -97,8 +109,41 @@ export function Hailstorm({ settings, hikers, seed, onDone, still = false }: Puz
   // Phone mode: a tap turns the hiker, flashes the aim line there, and throws.
   const phone = usePhoneInput(HAILSTORM_PHONE);
   const [flashAt, setFlashAt] = useState<number | null>(null);
+  // AIM: STICK (63, section 11): the mark starts on the crosshair and sets the angle.
+  const stickAim = phone.on && aimWay(phone.choice) === 'stick';
+  const [mark, setMark] = useState<AimPoint | null>(null);
+  const latest = useRef({ game, mark });
+  useEffect(() => {
+    latest.current = { game, mark };
+  });
+  const markNow = (): AimPoint => latest.current.mark ?? crossMiddle(latest.current.game.aim);
+  useAimStick({
+    phone,
+    on: stickAim && running && !demo,
+    mark: markNow,
+    setMark: (p) => {
+      latest.current.mark = p;
+      setMark(p);
+      setGame((s) => aimThrough(s, p));
+    },
+    box: HAIL_AIM_BOX,
+    fire: () => {
+      const m = markNow();
+      const s = latest.current.game;
+      // The game's own wait between throws: a held THROW throws as soon as it allows.
+      if (throwThrough(s, m).lastThrow === s.lastThrow) return;
+      mgSfx('dodge.throw', { volume: 0.6 });
+      setGame((x) => throwThrough(x, m));
+    },
+    repeat: true,
+  });
+  // The pop-up's demo lights THROW as the bot throws.
+  const botThrew = demo && game.time - game.lastThrow < BALANCE.phone.reaction.mirrorSec;
+  useEffect(() => {
+    phone.mirror('throw', botThrew);
+  }, [phone, botThrew]);
   const throwAt = (e: ReactPointerEvent) => {
-    if (!running || demo) return;
+    if (!running || demo || stickAim) return;
     e.preventDefault();
     const p = toScene(sceneRef.current, e.clientX, e.clientY);
     const out = throwBall(aimAt(game, p.x, p.y));
@@ -119,7 +164,11 @@ export function Hailstorm({ settings, hikers, seed, onDone, still = false }: Puz
     flip,
   );
   const aiming = playing(game.turns) && !game.done;
-  const cross = crosshairAt(HERO.x, HERO.y, game.aim);
+  // With AIM: STICK the crosshair is the mark; else it sits along the aim.
+  const markAt = mark ?? crossMiddle(game.aim);
+  const cross = stickAim
+    ? { x: Math.round(markAt.x) - CROSS_HALF, y: Math.round(markAt.y) - CROSS_HALF }
+    : crosshairAt(HERO.x, HERO.y, game.aim);
   const trails = reduced
     ? []
     : game.stones.flatMap((st) => streaks(st.x, st.y, st.vx, st.vy, HS.radius[st.size]));
@@ -136,7 +185,7 @@ export function Hailstorm({ settings, hikers, seed, onDone, still = false }: Puz
       }}
       hint={
         phone.on
-          ? HAILSTORM_PHONE.hint
+          ? (hintFor(HAILSTORM_PHONE, phone.choice) ?? '')
           : 'AIM WITH THE POINTER (OR ← →) AND THROW. BIG HAIL BREAKS INTO SMALLER HAIL.'
       }
       banner={!game.over && who && !playing(game.turns) ? `${name}, YOUR TURN` : null}
@@ -245,4 +294,10 @@ export function Hailstorm({ settings, hikers, seed, onDone, still = false }: Puz
       </Scene>
     </GameShell>
   );
+}
+
+/** The crosshair's middle along an aim (the stick's mark starts there). */
+function crossMiddle(aim: number): AimPoint {
+  const c = crosshairAt(HERO.x, HERO.y, aim);
+  return { x: c.x + CROSS_HALF, y: c.y + CROSS_HALF };
 }
