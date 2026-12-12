@@ -39,6 +39,7 @@ import styles from './PicturePuzzle.module.css';
 import { prepNumber } from '../../../minigames/prepare';
 import { frameSec, useGameSpeedRef } from '../gameClock';
 import { PHONE } from './phonePicturePuzzle';
+import { pickPiece, usePieceTouch, type PieceShape } from '../phone/pieces';
 import { usePhoneInput } from '../phone/usePhoneInput';
 
 const PP = BALANCE.minigames.picturePuzzle;
@@ -67,6 +68,11 @@ function layout(s: PicturePuzzleState) {
 
 export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   usePhoneInput(PHONE);
+  // On a phone (64-touch-reworks.md, section 11): the held piece is drawn [30 px] above the
+  // finger, with a faint shadow where it'll land, and lands there; a finger on no piece
+  // picks the nearest within [12 px]. The pieces keep their size.
+  const pieceTouch = usePieceTouch();
+  const lift = pieceTouch.lift;
   const tier = tierOf(settings);
   const gridPick = pickOf(settings, 'grid');
   const thumbPick = pickOf(settings, 'thumbnail');
@@ -189,15 +195,51 @@ export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }:
     const at = toScene(sceneRef.current, e.clientX, e.clientY);
     setHeld({ from, pointer: e.pointerId, at, start: at, moved: false });
   };
+  // On a phone, a finger on no piece (and nothing picked to put down) picks the nearest
+  // movable one within [12 px]: a pile's top, or an unlocked piece in a picture.
+  const onDownNear = (e: ReactPointerEvent) => {
+    if (!pieceTouch.on || !running || held || selected) return;
+    const p = toScene(sceneRef.current, e.clientX, e.clientY);
+    const near: PieceShape<Spot>[] = [];
+    game.grids.forEach((g, picture) => {
+      const at = L.grids[picture]!;
+      g.forEach((id, cell) => {
+        if (id === null || game.locked[id]) return;
+        near.push({
+          id: { kind: 'cell', picture, cell },
+          boxes: [
+            {
+              x: at.x + (cell % game.grid) * L.piece,
+              y: at.y + Math.floor(cell / game.grid) * L.piece,
+              w: L.piece,
+              h: L.piece,
+            },
+          ],
+        });
+      });
+    });
+    game.piles.forEach((pile, k) => {
+      if (pile.length === 0) return;
+      const at = L.piles[k]!;
+      near.push({
+        id: { kind: 'pile', pile: k },
+        boxes: [{ x: at.x, y: at.y, w: L.piece, h: L.piece }],
+      });
+    });
+    const hit = pickPiece(p, near, pieceTouch.reach);
+    if (hit) onDown(e, hit.id);
+  };
   const onMove = (e: ReactPointerEvent) => {
     if (!held || held.pointer !== e.pointerId) return;
     const at = toScene(sceneRef.current, e.clientX, e.clientY);
     const moved = held.moved || Math.hypot(at.x - held.start.x, at.y - held.start.y) > 3;
     setHeld({ ...held, at, moved });
   };
+  /** Where a dragged piece lands: the spot under it as drawn (lifted on a phone). */
+  const landingOf = (at: { x: number; y: number }) => spotAt({ x: at.x, y: at.y - lift });
   const onUp = (e: ReactPointerEvent) => {
     if (held && held.pointer === e.pointerId) {
-      const to = spotAt(toScene(sceneRef.current, e.clientX, e.clientY));
+      const to = landingOf(toScene(sceneRef.current, e.clientX, e.clientY));
       if (held.moved) {
         if (to) doMove(held.from, to);
         setSelected(null);
@@ -237,6 +279,7 @@ export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }:
     <PixelScreen ref={sceneRef} measure={!still}>
       <div
         className={styles.play}
+        onPointerDown={pieceTouch.on ? onDownNear : undefined}
         onPointerMove={onMove}
         onPointerUp={onUp}
         onPointerCancel={() => setHeld(null)}
@@ -361,14 +404,36 @@ export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }:
           );
         })}
 
-        {/* The piece being dragged. */}
+        {/* On a phone, a faint shadow where the dragged piece will land. */}
+        {pieceTouch.on &&
+          held?.moved &&
+          heldId !== null &&
+          (() => {
+            const to = landingOf(held.at);
+            if (!to) return null;
+            const at =
+              to.kind === 'pile'
+                ? L.piles[to.pile]!
+                : {
+                    x: L.grids[to.picture]!.x + (to.cell % game.grid) * L.piece,
+                    y: L.grids[to.picture]!.y + Math.floor(to.cell / game.grid) * L.piece,
+                  };
+            return (
+              <span
+                className={styles.shadow}
+                style={{ left: at.x, top: at.y, width: L.piece, height: L.piece }}
+              />
+            );
+          })()}
+
+        {/* The piece being dragged (drawn above the finger on a phone). */}
         {held?.moved && heldId !== null && (
           <span
             className={`${styles.piece} ${styles.dragging}`}
             style={{
               ...pieceStyle(heldId, L.piece),
               left: held.at.x - L.piece / 2,
-              top: held.at.y - L.piece / 2,
+              top: held.at.y - lift - L.piece / 2,
             }}
           />
         )}

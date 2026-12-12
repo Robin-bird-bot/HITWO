@@ -170,3 +170,25 @@ describe('every block is an item (42-phase-12e.md, section 3)', () => {
     }
   });
 });
+
+describe('turning back (64-touch-reworks.md, section 12)', () => {
+  it('a quarter back is rot + 3; back then forward comes home; in the pack only if it fits', () => {
+    const s = ready(newPackItUp({ tier: 3 }, ['a'], 9));
+    const p = s.pieces[0]!;
+    const back = turn(s, p.id, 3);
+    expect(back.pieces[0]!.rot).toBe((p.rot + 3) % 4);
+    expect(turn(back, p.id).pieces[0]!.rot).toBe(p.rot);
+    // Three quarters back is one forward.
+    let b = s;
+    for (let k = 0; k < 3; k++) b = turn(b, p.id, 3);
+    expect(b.pieces[0]!.rot).toBe(turn(s, p.id).pieces[0]!.rot);
+    // Placed: turned back only where it still fits.
+    let home = s;
+    for (let k = 0; k < 4 && home.pieces[0]!.rot !== p.homeRot; k++) home = turn(home, p.id);
+    const placed = place(home, p.id, p.home);
+    const there = placed.pieces.find((x) => x.id === p.id)!;
+    const t = turn(placed, p.id, 3);
+    const after = t.pieces.find((x) => x.id === p.id)!;
+    expect(after.rot === there.rot || fits(t, p.id, there.at!, after.rot)).toBe(true);
+  });
+});

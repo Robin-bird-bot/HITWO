@@ -110,3 +110,12 @@
   width: 84px;
   font-size: 3px;
 }
+
+/* On a phone: a faint shadow where the held piece will land (64-touch-reworks.md, section 11). */
+.shadow {
+  position: absolute;
+  box-sizing: border-box;
+  border: 0.5px solid rgba(29, 41, 24, 0.55);
+  background: rgba(29, 41, 24, 0.35);
+  pointer-events: none;
+}

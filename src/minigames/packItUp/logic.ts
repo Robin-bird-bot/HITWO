@@ -280,11 +280,15 @@ export function takeOut(s: PackItUpState, id: number): PackItUpState {
   return { ...s, pieces: s.pieces.map((p) => (p.id === id ? { ...p, at: null } : p)) };
 }
 
-/** Turn a piece a quarter clockwise (in the pack, only if it still fits there). */
-export function turn(s: PackItUpState, id: number): PackItUpState {
+/**
+ * Turn a piece a quarter clockwise (`by` 1), or a quarter back (`by` 3: a
+ * second finger's swipe left or up, 64-touch-reworks.md, section 12). In the
+ * pack, only if it still fits there.
+ */
+export function turn(s: PackItUpState, id: number, by: 1 | 3 = 1): PackItUpState {
   const p = s.pieces.find((x) => x.id === id);
   if (!live(s) || !p) return s;
-  const rot = (p.rot + 1) % 4;
+  const rot = (p.rot + by) % 4;
   if (p.at && !fits(s, id, p.at, rot)) return s;
   return { ...s, pieces: s.pieces.map((x) => (x.id === id ? { ...x, rot } : x)) };
 }
