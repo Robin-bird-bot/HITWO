@@ -170,3 +170,41 @@
     animation: none;
   }
 }
+
+/*
+ * AIM: STICK's mark (63-phone-patch.md, section 11; the look is Claude's
+ * call): a light ring with a cross, 12 across (AIM_MARK).
+ */
+.aimMark {
+  position: absolute;
+  z-index: 3;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 1px solid #d3dfaf;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 0.5px #1d2918,
+    inset 0 0 0 0.5px #1d2918;
+  pointer-events: none;
+}
+
+.aimMark::before,
+.aimMark::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  background: #d3dfaf;
+  transform: translate(-50%, -50%);
+}
+
+.aimMark::before {
+  width: 1px;
+  height: 16px;
+}
+
+.aimMark::after {
+  width: 16px;
+  height: 1px;
+}

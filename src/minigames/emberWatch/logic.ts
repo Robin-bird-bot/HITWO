@@ -141,21 +141,23 @@ function aimAt(
 }
 
 /** Throw water at a point (a click, or Space at the aim). */
+/** Where water can be thrown (and the aim can go): over the camp, above the ground. */
+export const AIM_FIELD = { x0: 4, y0: TOP, x1: 316, y1: GROUND - 4 } as const;
+
+const inField = (x: number, y: number) => ({
+  x: Math.max(AIM_FIELD.x0, Math.min(AIM_FIELD.x1, x)),
+  y: Math.max(AIM_FIELD.y0, Math.min(AIM_FIELD.y1, y)),
+});
+
 export function throwAt(s: EmberWatchState, x: number, y: number): EmberWatchState {
   if (s.over || !playing(s.turns) || s.waveOver || s.time - s.lastThrow < EW.coolSec) return s;
-  const p = { x: Math.max(4, Math.min(316, x)), y: Math.max(TOP, Math.min(GROUND - 4, y)) };
+  const p = inField(x, y);
   return { ...s, lastThrow: s.time, splashes: [...s.splashes, { ...p, at: s.time }] };
 }
 
 export function moveAim(s: EmberWatchState, dx: number, dy: number): EmberWatchState {
   if (s.over) return s;
-  return {
-    ...s,
-    aim: {
-      x: Math.max(4, Math.min(316, s.aim.x + dx)),
-      y: Math.max(TOP, Math.min(GROUND - 4, s.aim.y + dy)),
-    },
-  };
+  return { ...s, aim: inField(s.aim.x + dx, s.aim.y + dy) };
 }
 
 /** A splash's radius now (0 before it lands or after it's gone). */
