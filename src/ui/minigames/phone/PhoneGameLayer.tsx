@@ -19,7 +19,7 @@ import { usePhoneChoice } from './choice';
 import { phoneLayout, type Strip } from './layout';
 import { PhoneButton } from './PhoneButton';
 import { PhoneToggle } from './PhoneToggle';
-import { controlsFor, type PhoneControl } from './scheme';
+import { controlsFor, floatReachPx, hintFor, type PhoneControl } from './scheme';
 import { usePhoneScreen } from './screen';
 import { Stick } from './Stick';
 import { createPhoneStore, PhoneStoreContext, useStoreVersion } from './store';
@@ -30,16 +30,22 @@ export function PhoneControls({
   controls,
   float = false,
   scale = 1,
+  side = 'left',
+  reach = 0,
 }: {
   controls: readonly PhoneControl[];
   float?: boolean;
   scale?: number;
+  /** The strip they're in. */
+  side?: 'left' | 'right';
+  /** Float: how far a stick's area reaches into the game (px). */
+  reach?: number;
 }) {
   return (
     <>
       {controls.map((c) =>
         c.kind === 'stick' ? (
-          <Stick key={c.id} control={c} float={float} scale={scale} />
+          <Stick key={c.id} control={c} float={float} scale={scale} side={side} reach={reach} />
         ) : c.kind === 'button' ? (
           <PhoneButton key={c.id} control={c} scale={scale} />
         ) : c.kind === 'toggle' ? (
@@ -71,7 +77,8 @@ export function PhoneGameLayer({
   const [choice] = usePhoneChoice(scheme?.game ?? '');
   const float = useJoysticks() === 'float';
   const scale = stickScale(useStickSize());
-  const hint = scheme?.hint ?? store.hint();
+  const hint = hintFor(scheme, choice) ?? store.hint();
+  const reach = floatReachPx(scheme, choice, L.scene.w);
 
   const strip = (side: 'left' | 'right', s: Strip) => (
     <div
@@ -94,6 +101,8 @@ export function PhoneGameLayer({
           controls={controlsFor(side === 'left' ? scheme?.left : scheme?.right, choice)}
           float={float}
           scale={scale}
+          side={side}
+          reach={reach}
         />
       </div>
     </div>

@@ -3373,20 +3373,79 @@ export const BALANCE = {
       /** A pinch zooms only once the fingers are this far apart (screen px). TODO(wyatt): [24], Claude's guess. */
       pinchMinPx: 24,
     },
-    /** The stick (§6). TODO(wyatt): every number here is in brackets in spec 60. */
+    /**
+     * The stick (§6). TODO(wyatt): every number here is in brackets in spec 60,
+     * and the smoother stick's in 63-phone-patch.md, sections 9 and 10.
+     */
     stick: {
       /** The ring and the knob across (px, before Stick size). */
       ringPx: 104,
       knobPx: 46,
       /** Fixed: this far up from the bottom of its strip (px). */
       upPx: 18,
-      /** The middle that does nothing, and the push that counts as all the way (share of the reach). */
-      deadZone: 0.12,
+      /**
+       * The middle that does nothing (share of the reach), every stick.
+       * TODO(wyatt): [0.08] (63, §9.2; was 0.12).
+       */
+      deadZone: 0.08,
+      /** The push that counts as all the way (share of the reach). */
       allTheWay: 0.9,
       /** Let go: the knob springs back this fast (s). */
       springSec: 0.08,
-      /** A game built on keys: an axis past this push holds its key. */
+      /** A game built on keys, eight ways or left and right only: an axis past this push holds its key. */
       keyAxis: 0.4,
+      /**
+       * Four-way games (Berry Patch, Corral): the bigger axis past this push
+       * holds its way. TODO(wyatt): [0.25] (63, §9.2; was the eight-way 0.4).
+       */
+      keyAxisFour: 0.25,
+      /**
+       * Four ways, no flicker: the way held changes only once the thumb is
+       * this far past the diagonal into the new way (degrees). TODO(wyatt): [10] (63, §9.3).
+       */
+      turnDeg: 10,
+      /**
+       * Early turns (Berry Patch, Corral): a way pushed this long before the
+       * hiker can turn into it still turns them (s, game time). TODO(wyatt): [0.2] (63, §9.4).
+       */
+      earlySec: 0.2,
+      /**
+       * Float: the area that takes the thumb reaches this share of the game's
+       * width into the game, on its side (not with gestures on the game).
+       * TODO(wyatt): [20%] (63, §10).
+       */
+      floatReach: 0.2,
+    },
+    /**
+     * AIM: TAP · STICK (63-phone-patch.md, section 11): Hailstorm, Ember Watch
+     * and Squirrel Theft. STICK: the left strip's AIM stick moves an aim mark,
+     * the right strip's tall THROW (Rafting's paddle size) throws where it is.
+     */
+    aim: {
+      /** All the way, the mark moves this fast (scene units a second). TODO(wyatt): [180]. */
+      speed: 180,
+      /**
+       * Hailstorm aims by angle: with the mark this close to the hiker the
+       * angle stays as it was (scene units). TODO(wyatt): 6, Claude's call.
+       */
+      hailNearPx: 6,
+      /** Squirrel Theft's mark starts here (scene units; the gallery's middle). TODO(wyatt): Claude's call. */
+      squirrelStart: { x: 160, y: 110 },
+    },
+    /** Bigger buttons on a phone (63-phone-patch.md, section 13). */
+    bigger: {
+      /** Broken Trail Signs (Traildle): each sign's ▲, ▼ and digit this much bigger. TODO(wyatt): [1.5]. */
+      traildleSigns: 1.5,
+      /**
+       * Traildle: the digit strip (with ENTER, BACK and the legend) moves
+       * down to this far under the bigger signs (scene units), never higher
+       * than the computer's. TODO(wyatt): 2, Claude's call.
+       */
+      traildleStripGap: 2,
+      /** Campfire Sing-Along: each lane's pad along the bottom, this share of the height. TODO(wyatt): [30%]. */
+      singAlongPad: 0.3,
+      /** Campfire Sing-Along: a tapped pad stays lit this long (s, game time). TODO(wyatt): 0.15, Claude's call. */
+      singAlongLitSec: 0.15,
     },
     /** The buttons across (px, §6). TODO(wyatt): every number here is in brackets in spec 60. */
     button: {
@@ -3452,6 +3511,14 @@ export const BALANCE = {
         glideSec: 0.06,
         /** STICK: all the way moves the light this fast (scene px a second; the field in about 2 s). TODO(wyatt): [140], Claude's call. */
         stickSpeed: 140,
+        /**
+         * FINGER (63-phone-patch.md, section 14): the light moves only once
+         * the finger has been held this long (s) or moved this far (screen
+         * px from where it came down), so a quick tap leaves it where it
+         * was. TODO(wyatt): [0.15] and [8].
+         */
+        holdSec: 0.15,
+        movePx: 8,
       },
       /** Minefield, Thin Ice and Trail Map (§8.6): the toggle springs back to its first half after this many taps. TODO(wyatt): [1], Claude's call. */
       toggleTaps: 1,
