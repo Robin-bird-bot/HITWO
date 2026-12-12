@@ -261,6 +261,7 @@ import { biome } from '../../content/biomes';
 import { rulesLines } from '../custom/customWindow';
 import { LevelRow, PerfectionTrackerWindow } from '../perfection/PerfectionTracker';
 import { trackerOn } from '../../engine/perfection';
+import { boxOf } from '../app/fromScreen';
 
 const PHASE_WORD = { morning: 'morning', afternoon: 'afternoon', night: 'night' } as const;
 
@@ -1005,7 +1006,7 @@ export function GameScreen({
     const open = state.scavenge;
     const card = open?.cards[action.card];
     // Where the card lies now, before the window closes.
-    const at = document.querySelector(`[data-scav-card="${action.card}"]`)?.getBoundingClientRect();
+    const at = boxOf(document.querySelector(`[data-scav-card="${action.card}"]`));
     if (!dispatch(action) || !card || !open) return;
     // The window stays a moment as the cards left over fall away (35-ui-overhaul.md, section 5).
     if (!gameStore.getState()?.scavenge) {

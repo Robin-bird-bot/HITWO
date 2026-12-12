@@ -22,6 +22,7 @@ import { PixelScreen } from './PixelScreen';
 import { toScene } from './sceneCoords';
 import ui from './gpsUi.module.css';
 import styles from './LineUp.module.css';
+import { fromScreen } from '../app/fromScreen';
 
 const CARD = { w: 47, h: 72, gap: 13, top: 78 };
 const DRAG_PX = BALANCE.minigames.lineUp.dragStartPx;
@@ -78,7 +79,8 @@ export function LineUp({
     if (!drag) return;
     const move = (e: PointerEvent) => {
       if (e.pointerId !== drag.pointerId) return;
-      const far = Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > DRAG_PX;
+      const at = fromScreen(e.clientX, e.clientY);
+      const far = Math.hypot(at.x - drag.sx, at.y - drag.sy) > DRAG_PX;
       if (!drag.moving && !far) return;
       setDrag({ ...drag, moving: true, x: toScene(sceneRef.current, e.clientX, e.clientY).x });
     };
@@ -129,11 +131,12 @@ export function LineUp({
 
   const press = (i: number, e: ReactPointerEvent) => {
     if (e.button > 0) return;
+    const at = fromScreen(e.clientX, e.clientY);
     setDrag({
       from: i,
       pointerId: e.pointerId,
-      sx: e.clientX,
-      sy: e.clientY,
+      sx: at.x,
+      sy: at.y,
       x: left0 + i * pitch + CARD.w / 2,
       moving: false,
     });

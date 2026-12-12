@@ -69,6 +69,7 @@ import {
   type RevealKind,
 } from './revealTimeline';
 import styles from './CardReveal.module.css';
+import { boxOf, fromScreenBox, type Box as AppBox } from '../app/fromScreen';
 
 const R = BALANCE.ui.cardReveal;
 
@@ -269,8 +270,8 @@ export function CardReveal({
   });
 
   /** A point on the stage from a screen rect's center (the root fills the stage). */
-  const toStage = (r: DOMRect, top = false): Point | null => {
-    const root = rootRef.current?.getBoundingClientRect();
+  const toStage = (r: AppBox, top = false): Point | null => {
+    const root = boxOf(rootRef.current);
     if (!root) return null;
     const s = latest.current.fit.scale || 1;
     return {
@@ -310,7 +311,7 @@ export function CardReveal({
       if (t < faceUpAt(opts)) {
         const id = latest.current.hikerId;
         const token = id ? document.querySelector(`[data-token="${CSS.escape(id)}"]`) : null;
-        const at = token ? toStage(token.getBoundingClientRect(), true) : null;
+        const at = token ? toStage(fromScreenBox(token.getBoundingClientRect()), true) : null;
         if (at) {
           setBangAt(at);
           setFrom(at);
@@ -320,7 +321,7 @@ export function CardReveal({
       if (liftStart.current !== null) {
         const p = liftAt((now - liftStart.current) / 1000);
         const el = document.querySelector('[data-reveal-target]');
-        const r = el?.getBoundingClientRect();
+        const r = boxOf(el);
         const c = r && toStage(r);
         const s = latest.current.fit.scale || 1;
         setLift({ p, target: r && c ? { ...c, w: r.width / s, h: r.height / s } : null });

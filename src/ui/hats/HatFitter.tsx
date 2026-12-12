@@ -30,6 +30,7 @@ import {
 import { hatBox, hatSrc, pointedTilt, sizedWidth } from './hatFit';
 import styles from './HatFitter.module.css';
 import { HatLayer } from './HatLayer';
+import { boxOf, fromScreen } from '../app/fromScreen';
 
 /** Every hiker who can wear hats and has a portrait with anchors, in the roster's order. */
 const FITTABLE = ROSTER.filter((h) => !h.variantOf && h.portrait && SEED_ANCHORS[h.portrait]).map(
@@ -90,19 +91,20 @@ export function HatFitter() {
     if (!handle) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { handle, x: e.clientX, y: e.clientY, start: anchor };
+    drag.current = { handle, ...fromScreen(e.clientX, e.clientY), start: anchor };
   };
   const onMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const d = drag.current;
-    const r = frame.current?.getBoundingClientRect();
+    const r = boxOf(frame.current);
     if (!d || !r?.width) return;
     const [x, y, w, tilt] = d.start;
+    const p = fromScreen(e.clientX, e.clientY);
     if (d.handle === 'move') {
-      setAnchor([x + (e.clientX - d.x) / r.width, y + (e.clientY - d.y) / r.height, w, tilt]);
+      setAnchor([x + (p.x - d.x) / r.width, y + (p.y - d.y) / r.height, w, tilt]);
       return;
     }
-    const dx = e.clientX - (r.left + x * r.width);
-    const dy = e.clientY - (r.top + y * r.height);
+    const dx = p.x - (r.left + x * r.width);
+    const dy = p.y - (r.top + y * r.height);
     if (d.handle === 'size') setAnchor([x, y, sizedWidth(hat, d.start, dx, dy, r.width), tilt]);
     else setAnchor([x, y, w, pointedTilt(dx, dy)]);
   };

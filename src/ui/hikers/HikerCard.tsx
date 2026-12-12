@@ -105,6 +105,7 @@ import { usePaths } from './pathsContext';
 import { ART_FADE, bgFadeRef, imgFadeRef } from '../loading/fade';
 import { portraitArt } from './portraitArt';
 import { stampOf } from './stampLook';
+import { fromScreen, fromScreenBox } from '../app/fromScreen';
 
 /** The card's own size; `scale` sizes it everywhere else. */
 export const CARD_W = 300;
@@ -343,9 +344,10 @@ export function HikerCard({
   const tiltTo = (e: PointerEvent<HTMLDivElement>) => {
     const el = tiltOf(e.currentTarget);
     if (!el || reduced || e.pointerType === 'touch') return;
-    const r = e.currentTarget.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width;
-    const y = (e.clientY - r.top) / r.height;
+    const r = fromScreenBox(e.currentTarget.getBoundingClientRect());
+    const p = fromScreen(e.clientX, e.clientY);
+    const x = (p.x - r.left) / r.width;
+    const y = (p.y - r.top) / r.height;
     el.style.setProperty('--px', `${x * 100}%`);
     el.style.setProperty('--py', `${y * 100}%`);
     el.style.setProperty('--gx', `${x * 110 - 5}%`);
@@ -926,7 +928,7 @@ function PathTabs({
     onPointerDown: (e: PointerEvent<HTMLElement>) => {
       window.clearTimeout(wait.current);
       const el = e.currentTarget;
-      held.current = { x: e.clientX, y: e.clientY, long: false };
+      held.current = { ...fromScreen(e.clientX, e.clientY), long: false };
       wait.current = window.setTimeout(() => {
         if (held.current) held.current.long = true;
         setHover({ id, el });
@@ -934,7 +936,7 @@ function PathTabs({
     },
     onPointerMove: (e: PointerEvent<HTMLElement>) => {
       const h = held.current;
-      if (h && !h.long && !stillHolding(h, { x: e.clientX, y: e.clientY })) {
+      if (h && !h.long && !stillHolding(h, fromScreen(e.clientX, e.clientY))) {
         window.clearTimeout(wait.current);
         held.current = null;
       }
@@ -1054,7 +1056,7 @@ function PathTip({
   const tip = pathTipFor(hikerId, path, picked);
   useLayoutEffect(() => {
     if (!ref.current) return;
-    const r = anchor.getBoundingClientRect();
+    const r = fromScreenBox(anchor.getBoundingClientRect());
     const a = {
       left: (r.left - fit.left) / fit.scale,
       right: (r.right - fit.left) / fit.scale,

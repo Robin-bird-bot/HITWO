@@ -46,6 +46,7 @@ import { useDemoMode } from '../demo';
 import { frameSec, useGameSpeedRef } from '../gameClock';
 import { PHONE } from './phoneTraildle';
 import { usePhoneInput } from '../phone/usePhoneInput';
+import { fromScreen, fromScreenBox } from '../../app/fromScreen';
 
 const art = (f: string) => asset(`minigames/traildle/${f}`);
 
@@ -380,14 +381,19 @@ function BoardView({
         className={styles.rows}
         style={{ top: BOARD.header, height: fit.visibleRows * fit.rowH }}
         onWheel={fit.scroll ? (e) => scrollTo(first + Math.sign(e.deltaY)) : undefined}
-        onPointerDown={fit.scroll ? (e) => (drag.current = { y: e.clientY, first }) : undefined}
+        onPointerDown={
+          fit.scroll
+            ? (e) => (drag.current = { y: fromScreen(e.clientX, e.clientY).y, first })
+            : undefined
+        }
         onPointerMove={
           fit.scroll
             ? (e) => {
                 if (!drag.current) return;
-                const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                const r = fromScreenBox((e.currentTarget as HTMLElement).getBoundingClientRect());
                 const perRow = r.height / fit.visibleRows;
-                scrollTo(drag.current.first - Math.round((e.clientY - drag.current.y) / perRow));
+                const y = fromScreen(e.clientX, e.clientY).y;
+                scrollTo(drag.current.first - Math.round((y - drag.current.y) / perRow));
               }
             : undefined
         }

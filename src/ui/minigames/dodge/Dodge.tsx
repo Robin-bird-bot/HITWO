@@ -62,7 +62,7 @@ import { useReducedMotion } from '../../app/useReducedMotion';
 import { PixelHeart } from '../../icons/PixelHeart';
 import { PixelScreen } from '../PixelScreen';
 import { pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
-import { toScene } from '../sceneCoords';
+import { scenePerPx, toScene } from '../sceneCoords';
 import ui from '../gpsUi.module.css';
 import { Floor } from './Floor';
 import { WindChip } from './WindChip';
@@ -81,6 +81,7 @@ import { HOT_FLOOR_PX, HOT_FLOOR_TILE } from '../shell/magma';
 import { frameSec, useCountingIn, useGameSpeedRef } from '../gameClock';
 import { useGameGestures, usePhoneInput } from '../phone';
 import { addDrag, dragInput, PHONE } from './phoneDodge';
+import { fromScreen } from '../../app/fromScreen';
 
 /** The Floor pick, when it names a floor ('auto' leaves it to the animal). */
 const floorOf = (v: string) => (isDodgeFloor(v) ? { floor: v } : {});
@@ -299,16 +300,15 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
     if (still || demo || stick.current) return;
     const p = toScene(sceneRef.current, e.clientX, e.clientY);
     if (p.y < 26 || p.y > 206) return;
-    const client = { x: e.clientX, y: e.clientY };
+    const client = fromScreen(e.clientX, e.clientY);
     stick.current = { id: e.pointerId, start: client, now: client, startScene: p };
     setJoy({ base: p, knob: p });
   };
   const onMove = (e: ReactPointerEvent) => {
     const s = stick.current;
     if (!s || s.id !== e.pointerId) return;
-    s.now = { x: e.clientX, y: e.clientY };
-    const r = sceneRef.current?.getBoundingClientRect();
-    const perPx = r && r.width ? 320 / r.width : 1;
+    s.now = fromScreen(e.clientX, e.clientY);
+    const perPx = scenePerPx(sceneRef.current);
     const v = joystickVector(s.start, s.now);
     setJoy({
       base: s.startScene,

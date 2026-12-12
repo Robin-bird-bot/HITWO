@@ -64,6 +64,7 @@ import styles from './TradingPost.module.css';
 import { UnlockMark } from './LockMarks';
 import { unlockNotice } from './unlockWords';
 import { yourHikers } from './yourHikers';
+import { type Box, fromScreenBox } from '../app/fromScreen';
 
 /** Each tab's pane, a file of its own. */
 const PANES: Record<ShopTab, ComponentType> = {
@@ -202,9 +203,9 @@ export function TradingPost({
         release(chipId, n);
         return;
       }
-      const box = root.getBoundingClientRect();
+      const box = fromScreenBox(root.getBoundingClientRect());
       const scale = box.width / (root.offsetWidth || 1);
-      const mid = (r: DOMRect) => ({
+      const mid = (r: Box) => ({
         x: (r.left + r.width / 2 - box.left) / scale,
         y: (r.top + r.height / 2 - box.top) / scale,
       });
@@ -215,8 +216,8 @@ export function TradingPost({
           id,
           chip: chipId,
           n,
-          from: mid(from.getBoundingClientRect()),
-          to: mid(chip.getBoundingClientRect()),
+          from: mid(fromScreenBox(from.getBoundingClientRect())),
+          to: mid(fromScreenBox(chip.getBoundingClientRect())),
         },
       ]);
     },

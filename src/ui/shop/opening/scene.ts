@@ -45,6 +45,7 @@ import {
   type Rgb,
   type Spark,
 } from './rays';
+import { fromScreen, fromScreenBox } from '../../app/fromScreen';
 
 const O = BALANCE.ui.shop.opening;
 
@@ -262,9 +263,10 @@ export class Scene {
 
   /** Stage px from a pointer. */
   private toStage(e: PointerEvent): { x: number; y: number } {
-    const r = this.els.room.getBoundingClientRect();
+    const r = fromScreenBox(this.els.room.getBoundingClientRect());
     const k = r.width / STAGE.w || 1;
-    return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k };
+    const p = fromScreen(e.clientX, e.clientY);
+    return { x: (p.x - r.left) / k, y: (p.y - r.top) / k };
   }
 
   private readonly down = (e: PointerEvent): void => {

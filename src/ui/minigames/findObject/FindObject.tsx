@@ -48,6 +48,7 @@ import { frameSec, gameMs, useGameSpeed, useGameSpeedRef } from '../gameClock';
 import { PHONE, PHONE_DARK } from './phoneFindObject';
 import { useFlashlight } from '../phone/useFlashlight';
 import { usePhoneInput } from '../phone/usePhoneInput';
+import { fromScreen } from '../../app/fromScreen';
 
 const F = BALANCE.minigames.findObject;
 /** A snack's sprite, or Fossil Dig's fossil (47, section 9.1). */
@@ -167,8 +168,6 @@ export function FindObject({ settings, hikers, seed, onDone, still = false }: Pu
     return () => window.clearTimeout(id);
   }, [game, still, onDone]);
 
-  const pickAt = (clientX: number, clientY: number) =>
-    pickScene(toScene(sceneRef.current, clientX, clientY));
   const pickScene = (p: { x: number; y: number }) => {
     if (!running) return;
     const out = click(game, p, t, isDark(game.mode) ? p : undefined);
@@ -182,7 +181,7 @@ export function FindObject({ settings, hikers, seed, onDone, still = false }: Pu
 
   // Mouse: a click picks; the light follows the pointer. Touch: the light follows the finger; a tap picks.
   const onDown = (e: ReactPointerEvent) => {
-    press.current = { x: e.clientX, y: e.clientY };
+    press.current = fromScreen(e.clientX, e.clientY);
     setLight(toScene(sceneRef.current, e.clientX, e.clientY));
   };
   const onMove = (e: ReactPointerEvent) =>
@@ -191,8 +190,9 @@ export function FindObject({ settings, hikers, seed, onDone, still = false }: Pu
     const start = press.current;
     press.current = null;
     if (!start) return;
-    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < F.light.tapPx) {
-      pickAt(e.clientX, e.clientY);
+    const at = fromScreen(e.clientX, e.clientY);
+    if (Math.hypot(at.x - start.x, at.y - start.y) < F.light.tapPx) {
+      pickScene(toScene(sceneRef.current, e.clientX, e.clientY));
     }
   };
 

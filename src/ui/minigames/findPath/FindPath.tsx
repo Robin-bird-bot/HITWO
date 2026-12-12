@@ -153,8 +153,7 @@ export function FindPath({ settings, hikers, seed, onDone, still = false }: Puzz
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const tileAt = (clientX: number, clientY: number): Tile | null => {
-    const p = toScene(sceneRef.current, clientX, clientY);
+  const tileAt = (p: { x: number; y: number }): Tile | null => {
     const c = Math.floor((p.x - left) / TILE);
     const r = Math.floor((p.y - top) / TILE);
     return c >= 0 && c < game.cols && r >= 0 && r < game.rows ? { c, r } : null;
@@ -249,7 +248,7 @@ export function FindPath({ settings, hikers, seed, onDone, still = false }: Puzz
         className={styles.grid}
         style={{ left, top, width: game.cols * TILE, height: game.rows * TILE }}
         onPointerUp={(e) => {
-          const tile = tileAt(e.clientX, e.clientY);
+          const tile = tileAt(toScene(sceneRef.current, e.clientX, e.clientY));
           setDragging(false);
           if (tile) tryPick(tile);
         }}

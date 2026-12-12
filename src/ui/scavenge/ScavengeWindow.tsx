@@ -68,6 +68,7 @@ import { usePreview, withPreview } from '../preview/preview';
 import { fitCardRow } from '../layout/fitCardRow';
 import styles from './ScavengeWindow.module.css';
 import { HikerPortrait } from '../hikers/HikerPortrait';
+import { fromScreen, fromScreenBox } from '../app/fromScreen';
 
 type TakeAction = Extract<Action, { type: 'scavengeTake' }>;
 
@@ -814,8 +815,8 @@ function DealtCard({
     });
     const step = RARITIES.indexOf(rarity);
     if (step >= 2) {
-      const a = el.getBoundingClientRect();
-      const b = box.getBoundingClientRect();
+      const a = fromScreenBox(el.getBoundingClientRect());
+      const b = fromScreenBox(box.getBoundingClientRect());
       const scale = b.width / box.offsetWidth || 1;
       burst(
         box,
@@ -914,8 +915,8 @@ const Covered = forwardRef<
     const c = canvasRef.current;
     const box = layer.current;
     if (c && box && !reduced) {
-      const a = c.getBoundingClientRect();
-      const b = box.getBoundingClientRect();
+      const a = fromScreenBox(c.getBoundingClientRect());
+      const b = fromScreenBox(box.getBoundingClientRect());
       const scale = b.width / box.offsetWidth || 1;
       burst(
         box,
@@ -934,10 +935,11 @@ const Covered = forwardRef<
     if (c && uncovers(clearedShare(c))) uncover();
   };
   const at = (e: ReactPointerEvent<HTMLCanvasElement>): [number, number] => {
-    const r = e.currentTarget.getBoundingClientRect();
+    const r = fromScreenBox(e.currentTarget.getBoundingClientRect());
+    const p = fromScreen(e.clientX, e.clientY);
     return [
-      ((e.clientX - r.left) * e.currentTarget.width) / r.width,
-      ((e.clientY - r.top) * e.currentTarget.height) / r.height,
+      ((p.x - r.left) * e.currentTarget.width) / r.width,
+      ((p.y - r.top) * e.currentTarget.height) / r.height,
     ];
   };
   const erase = (p: [number, number], client: { x: number; y: number }) => {
@@ -959,7 +961,7 @@ const Covered = forwardRef<
       sfx(sound, { volume: 0.7 });
       const box = layer.current;
       if (box && !reduced) {
-        const b = box.getBoundingClientRect();
+        const b = fromScreenBox(box.getBoundingClientRect());
         const scale = b.width / box.offsetWidth || 1;
         brushBits(box, (client.x - b.left) / scale, (client.y - b.top) / scale, node);
       }
@@ -1015,11 +1017,11 @@ const Covered = forwardRef<
           state.current.down = true;
           state.current.last = null;
           e.currentTarget.setPointerCapture(e.pointerId);
-          erase(at(e), { x: e.clientX, y: e.clientY });
+          erase(at(e), fromScreen(e.clientX, e.clientY));
           e.stopPropagation();
         }}
         onPointerMove={(e) => {
-          if (state.current.down) erase(at(e), { x: e.clientX, y: e.clientY });
+          if (state.current.down) erase(at(e), fromScreen(e.clientX, e.clientY));
         }}
         onPointerUp={() => {
           state.current.down = false;
