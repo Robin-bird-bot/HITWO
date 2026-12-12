@@ -30,6 +30,9 @@
  *   wanders whatever area it's in.
  * - **Running** (hold Shift, or double-click) is faster but loud: bears in
  *   earshot (in the same area) come to look. Walking is quiet.
+ * - **Walking to a piece** (a click or a tap) hides in it or searches it on
+ *   arrival (64-touch-reworks.md, section 5: `then`); a click or tap while
+ *   searching stops the search and walks there.
  * - **One hiker at a time:** a caught hiker fails; keys found stay found;
  *   the next hiker starts at the entrance (and the bears go back to where
  *   they started). Out the back door: everyone not caught passes. All caught: all
@@ -76,7 +79,7 @@ import {
   type Way,
   type WaySide,
 } from '../station/plan';
-import { follow, slide } from '../station/walk';
+import { follow, nearestFree, slide } from '../station/walk';
 import { areaAtX, areaOf, doorToward } from './areas';
 import { hearStep, type Heard } from './hearing';
 
@@ -167,6 +170,12 @@ export interface CreepyState {
   running: boolean;
   /** Walking to this door (its index) to go through it. */
   toDoor: number | null;
+  /**
+   * Walking to a piece: what to do once the path ends with it in reach
+   * (64-touch-reworks.md, section 5). A new walk, a held key, hiding,
+   * searching or getting caught clears it.
+   */
+  then: { act: 'search' | 'hide'; id: number } | null;
   /** Hiding in this piece (its id). */
   hidden: number | null;
   /** `door`: going through a door (`through`), the screen fading. */
@@ -450,6 +459,7 @@ export function newCreepy(
     move: { x: 0, y: 0 },
     running: false,
     toDoor: null,
+    then: null,
     hidden: null,
     stage: 'search',
     stageTime: 0,
@@ -471,7 +481,8 @@ export function newCreepy(
 const active = (s: CreepyState) => !s.over && playing(s.turns) && s.stage === 'search';
 
 /** The back door's open: enough keys are found. */
-export const exitOpen = (s: CreepyState): boolean => s.keysFound >= s.keysNeeded;
+export const exitOpen = (s: Pick<CreepyState, 'keysFound' | 'keysNeeded'>): boolean =>
+  s.keysFound >= s.keysNeeded;
 
 /** The cell just inside the back door (where the hiker walks to get out). */
 export const exitCell = (s: CreepyState): Pt | null =>
@@ -521,14 +532,38 @@ export const steer = (s: CreepyState, x: number, y: number, run: boolean): Creep
         ...s,
         move: { x, y },
         running: run && (x !== 0 || y !== 0),
-        ...(x || y ? { path: [], toDoor: null } : {}),
+        ...(x || y ? { path: [], toDoor: null, then: null } : {}),
       };
 
-/** Click or tap a cell: walk (or run) there; next to a piece, search it or hide in it; a door, go through it. */
+/** The piece of furniture on a cell, if any. */
+export const pieceAt = (p: Plan, cell: Pt): Furniture | undefined =>
+  p.furniture.find((f) => cell.y === f.y && cell.x >= f.x && cell.x < f.x + f.w);
+
+/** An area's cells, its outer walls included. */
+const areaBox = (area: number) => ({
+  x0: area * ST.cols,
+  y0: 0,
+  x1: (area + 1) * ST.cols - 1,
+  y1: ST.rows - 1,
+});
+
+/**
+ * Click or tap a cell: walk (or run) there (a wall: the free cell nearest
+ * it in that area); a piece in reach: search it or hide in it at once; out
+ * of reach, walk beside it and do that on arrival (`then`); a door, go
+ * through it. While hiding: get out (the next one walks). While searching:
+ * the piece being searched carries on; anywhere else stops the search (the
+ * piece stays unsearched) and walks there (64-touch-reworks.md, section 5).
+ */
 export function walkTo(s: CreepyState, cell: Pt, run = false): CreepyState {
-  if (!active(s) || s.searching) return s;
+  if (!active(s)) return s;
   if (s.hidden !== null) return unhide(s);
-  const piece = s.plan.furniture.find((f) => cell.y === f.y && cell.x >= f.x && cell.x < f.x + f.w);
+  const piece = pieceAt(s.plan, cell);
+  if (s.searching) {
+    if (piece?.id === s.searching.id) return s;
+    const out = walkTo({ ...s, searching: null }, cell, run);
+    return out.path.length || out.searching || out.hidden !== null ? out : s;
+  }
   if (piece && distTo(piece, s.pos) <= ST.reachCells)
     return hidingKinds(piece) ? hide(s, piece.id) : search(s, piece.id);
   // The open back door: walk to just inside it. A door or stairs: walk to it, then through.
@@ -537,6 +572,9 @@ export function walkTo(s: CreepyState, cell: Pt, run = false): CreepyState {
   const toDoor = !!door && !!exit && exitOpen(s) && cell.x === door.x && cell.y === door.y;
   const way = s.doors.findIndex((d) => d.x === cell.x && d.y === cell.y);
   const from = cellOf(s.pos);
+  const floor = s.solid.has(cell.y * s.plan.cols + cell.x)
+    ? nearestFree(s.plan, s.solid, cell, areaBox(areaAtX(cell.x)))
+    : cell;
   const targets = piece
     ? [
         { x: piece.x - 1, y: piece.y },
@@ -544,13 +582,18 @@ export function walkTo(s: CreepyState, cell: Pt, run = false): CreepyState {
         { x: piece.x, y: piece.y - 1 },
         { x: piece.x, y: piece.y + 1 },
       ]
-    : [way >= 0 ? s.doors[way]!.inside : toDoor ? exit! : cell];
+    : [way >= 0 ? s.doors[way]!.inside : toDoor ? exit! : floor];
   let best: Pt[] | null = null;
   for (const t of targets) {
-    const p = pathTo(s.plan, s.solid, from, t);
+    const p = t && pathTo(s.plan, s.solid, from, t);
     if (p && (!best || p.length < best.length)) best = p;
   }
-  return best ? { ...s, path: best, running: run, toDoor: way >= 0 ? way : null } : s;
+  // What to do there: hide, or search what's not searched yet.
+  const then =
+    piece && (hidingKinds(piece) || !s.searched.includes(piece.id))
+      ? { act: hidingKinds(piece) ? ('hide' as const) : ('search' as const), id: piece.id }
+      : null;
+  return best ? { ...s, path: best, running: run, toDoor: way >= 0 ? way : null, then } : s;
 }
 
 /** Searches a piece of furniture in reach. */
@@ -558,7 +601,7 @@ export function search(s: CreepyState, id: number): CreepyState {
   if (!active(s) || s.searching || s.hidden !== null || s.searched.includes(id)) return s;
   const f = s.plan.furniture.find((x) => x.id === id);
   if (!f || hidingKinds(f) || distTo(f, s.pos) > ST.reachCells) return s;
-  return { ...s, searching: { id, at: s.turnTime }, path: [], running: false };
+  return { ...s, searching: { id, at: s.turnTime }, path: [], running: false, then: null };
 }
 
 /**
@@ -583,6 +626,7 @@ export function hide(s: CreepyState, id: number): CreepyState {
     move: { x: 0, y: 0 },
     running: false,
     toDoor: null,
+    then: null,
     bears,
   };
 }
@@ -700,6 +744,7 @@ export function tick(s0: CreepyState, dt: number): CreepyState {
       move: { x: 0, y: 0 },
       running: false,
       toDoor: null,
+      then: null,
       hidden: null,
       searching: null,
       through: null,
@@ -755,6 +800,8 @@ export function tick(s0: CreepyState, dt: number): CreepyState {
       };
       if (!f.path.length) s = { ...s, running: false };
     }
+    // There: hide in or search the piece walked to, if it's in reach (64, section 5).
+    if (s.then && !s.path.length) s = arrive(s);
   }
   // Picking up what lies about.
   const who = current(s.turns)!;
@@ -840,6 +887,8 @@ export function tick(s0: CreepyState, dt: number): CreepyState {
       ...s,
       stage: 'caught',
       stageTime: 0,
+      path: [],
+      then: null,
       caught: [...s.caught, who],
       picked,
       events: [...events, { at: s.time, kind: 'caught', x: s.pos.x, y: s.pos.y }],
@@ -849,6 +898,16 @@ export function tick(s0: CreepyState, dt: number): CreepyState {
 }
 
 const near = (a: Pt, b: Pt, r: number) => Math.hypot(a.x - b.x, a.y - b.y) <= r;
+
+/** The end of a walk to a piece: hide in it or search it, if it's in reach (else nothing). */
+function arrive(s0: CreepyState): CreepyState {
+  const then = s0.then;
+  const s = { ...s0, then: null };
+  if (!then) return s;
+  const f = s.plan.furniture.find((x) => x.id === then.id);
+  if (!f || distTo(f, s.pos) > ST.reachCells) return s;
+  return then.act === 'hide' ? hide(s, then.id) : search(s, then.id);
+}
 
 /**
  * The bears' footsteps (57, section 1.1): a step each `stepCells` a bear goes,

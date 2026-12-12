@@ -111,7 +111,8 @@ describe('Memory and luck, and the Opportunities, on a phone (section 8)', () =>
   });
 
   it('Opportunities: the strips and the game, as the table says', () => {
-    expect(strips(PHONE_BOUNTIFUL)).toEqual({
+    // STICKS (64, section 5: today's).
+    expect(strips(PHONE_BOUNTIFUL, 'sticks')).toEqual({
       left: ['stick WALK'],
       right: ['button SEARCH', 'stick LOOK'],
       game: ['tap'],
@@ -188,7 +189,8 @@ describe('the pop-up’s phone rows (59-60-game-text.md)', () => {
   });
 
   it('Opportunities', () => {
-    expect(rows('abandonedStation')).toEqual([
+    expect(rows('abandonedStation', 'sticks')).toEqual([
+      'MOVE: Left stick Right stick',
       'WALK: Left stick',
       'LOOK: Right stick',
       'SEARCH: SEARCH or tap it',

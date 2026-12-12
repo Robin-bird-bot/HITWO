@@ -9,7 +9,9 @@
  *   and a small ring around them are lit. Walls block the light.
  * - **Moving:** click (or tap) a spot to walk there, or hold WASD / the arrows.
  * - **Searching:** next to a piece of furniture, click it (or press E) to
- *   search it for a moment. Fewer finds (53, section 10): [35] % of the
+ *   search it for a moment. A piece clicked from further away is walked to
+ *   and searched on arrival (64-touch-reworks.md, section 5: `then`); a click
+ *   while searching stops the search and walks there. Fewer finds (53, section 10): [35] % of the
  *   boxes and cabinets hold 1 resource, a few an item (the old odds beside
  *   resources); from Tier II one footlocker holds a tool, clothing item or
  *   blueprint; the rest are empty or haunted.
@@ -53,7 +55,7 @@ import {
   type Plan,
 } from '../station/plan';
 import { lampPolygon, lit } from '../station/sight';
-import { follow, slide } from '../station/walk';
+import { follow, nearestFree, slide } from '../station/walk';
 
 const AS = BALANCE.minigames.abandonedStation;
 const ST = BALANCE.minigames.station;
@@ -109,6 +111,12 @@ export interface AbandonedState {
   /** The pointer aims the headlamp (a mouse); otherwise it points the way they walk. */
   aimed: boolean;
   path: { x: number; y: number }[];
+  /**
+   * Walking to a piece: search it once the path ends with it in reach
+   * (64-touch-reworks.md, section 5). A new walk, a held key, searching or
+   * being kicked out clears it.
+   */
+  then: { act: 'search'; id: number } | null;
   /** Held keys: a direction (or 0, 0). */
   move: { x: number; y: number };
   rangers: Patroller[];
@@ -214,6 +222,7 @@ function startTurn(s: AbandonedState): AbandonedState {
     pos: { x: 0, y: 0 },
     facing: -Math.PI / 2,
     path: [],
+    then: null,
     move: { x: 0, y: 0 },
     kicked: null,
     left: AS.tiers[s.tier].sec,
@@ -259,6 +268,7 @@ export function newAbandoned(
     facing: -Math.PI / 2,
     aimed: false,
     path: [],
+    then: null,
     move: { x: 0, y: 0 },
     kicked: null,
     kickedOut: [],
@@ -278,12 +288,27 @@ export function newAbandoned(
 export const look = (s: AbandonedState, angle: number): AbandonedState =>
   s.over ? s : { ...s, facing: angle, aimed: true };
 
-/** Walk to a cell (click or tap); a piece of furniture there: walk next to it and search it. */
-export function walkTo(s: AbandonedState, cell: { x: number; y: number }): AbandonedState {
-  if (s.over || !playing(s.turns) || s.searching || s.kicked !== null) return s;
-  const piece = s.plan.furniture.find((f) => cell.y === f.y && cell.x >= f.x && cell.x < f.x + f.w);
+/** The piece of furniture on a cell, if any. */
+export const pieceAt = (p: Plan, cell: Pt): Furniture | undefined =>
+  p.furniture.find((f) => cell.y === f.y && cell.x >= f.x && cell.x < f.x + f.w);
+
+/**
+ * Walk to a cell (click or tap; a wall: the free cell nearest it). A piece
+ * of furniture there: in reach, search it at once; else walk next to it and
+ * search it on arrival (`then`). While searching, the piece being searched
+ * carries on; anywhere else stops the search (the piece stays unsearched)
+ * and walks there (64-touch-reworks.md, section 5).
+ */
+export function walkTo(s: AbandonedState, cell: Pt): AbandonedState {
+  if (s.over || !playing(s.turns) || s.kicked !== null) return s;
+  const piece = pieceAt(s.plan, cell);
+  if (s.searching) {
+    if (piece?.id === s.searching.id) return s;
+    const out = walkTo({ ...s, searching: null }, cell);
+    return out.path.length || out.searching ? out : s;
+  }
   if (piece && distTo(piece, s.pos) <= ST.reachCells) return search(s, piece.id);
-  // To the free cell itself, or the free cell nearest the piece.
+  // To the free cell itself (a wall: the nearest one), or the free cell nearest the piece.
   const from = cellOf(s.pos);
   const targets = piece
     ? [
@@ -292,18 +317,20 @@ export function walkTo(s: AbandonedState, cell: { x: number; y: number }): Aband
         { x: piece.x, y: piece.y - 1 },
         { x: piece.x, y: piece.y + 1 },
       ]
-    : [cell];
-  let best: { x: number; y: number }[] | null = null;
+    : [s.solid.has(cell.y * s.plan.cols + cell.x) ? nearestFree(s.plan, s.solid, cell) : cell];
+  let best: Pt[] | null = null;
   for (const t of targets) {
-    const p = pathTo(s.plan, s.solid, from, t);
+    const p = t && pathTo(s.plan, s.solid, from, t);
     if (p && (!best || p.length < best.length)) best = p;
   }
-  return best ? { ...s, path: best } : s;
+  const then =
+    piece && !s.searched.includes(piece.id) ? { act: 'search' as const, id: piece.id } : null;
+  return best ? { ...s, path: best, then } : s;
 }
 
 /** Held keys: a direction. */
 export const steer = (s: AbandonedState, x: number, y: number): AbandonedState =>
-  s.over ? s : { ...s, move: { x, y }, ...(x || y ? { path: [] } : {}) };
+  s.over ? s : { ...s, move: { x, y }, ...(x || y ? { path: [], then: null } : {}) };
 
 /** Searches a piece of furniture next to the hiker. */
 export function search(s: AbandonedState, id: number): AbandonedState {
@@ -315,8 +342,17 @@ export function search(s: AbandonedState, id: number): AbandonedState {
     ...s,
     searching: { id, at: s.turnTime },
     path: [],
+    then: null,
     facing: Math.atan2(f.y + 0.5 - s.pos.y, f.x + f.w / 2 - s.pos.x),
   };
+}
+
+/** The end of a walk to a piece: search it, if it's in reach (else nothing). */
+function arrive(s0: AbandonedState): AbandonedState {
+  const then = s0.then;
+  const s = { ...s0, then: null };
+  const f = then && s.plan.furniture.find((x) => x.id === then.id);
+  return f && distTo(f, s.pos) <= ST.reachCells ? search(s, f.id) : s;
 }
 
 /** The nearest unsearched piece within reach (for E). */
@@ -366,14 +402,16 @@ function moveHiker(s: AbandonedState, dt: number): AbandonedState {
   }
   if (s.path.length) {
     const f = follow(s.plan, s.solid, s.pos, s.path, step);
-    return {
+    const out = {
       ...s,
       pos: f.pos,
       path: f.path,
       ...(f.heading !== null && !s.aimed ? { facing: f.heading } : {}),
     };
+    // There: search the piece walked to, if it's in reach (64, section 5).
+    return out.then && !out.path.length ? arrive(out) : out;
   }
-  return s;
+  return s.then ? arrive(s) : s;
 }
 
 /** Haunted pieces not opened yet that have been in the light long enough to shake. */
@@ -457,6 +495,7 @@ function patrol(s: AbandonedState, dt: number): AbandonedState {
     kickedOut: [...s.kickedOut, current(s.turns)!],
     searching: null,
     path: [],
+    then: null,
     move: { x: 0, y: 0 },
     events: [...events, { at: s.time, kind: 'kicked', x: s.pos.x, y: s.pos.y }],
   };
