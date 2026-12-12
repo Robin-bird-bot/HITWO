@@ -16,8 +16,9 @@
  * - **Haunted** pieces ([15] %) look like the rest until they've been in the
  *   hiker's light a moment ([0.6] s); then they shake. Opening one costs
  *   [5] s of the clock (BOO!).
- * - **Rangers** patrol with flashlights (station/patrol.ts). One that sees
- *   the hiker chases them, slower than the hiker walks; caught means kicked
+ * - **Rangers** patrol with flashlights (station/patrol.ts), wandering the
+ *   station as Abandoned's bears do (64-touch-reworks.md, section 2.5).
+ *   One that sees the hiker chases them, slower than the hiker walks; caught means kicked
  *   out, keeping what they found. Their beams show only where the hiker
  *   could see (the screen clips them to the hiker's line of sight).
  * - **Ghosts** drift through the walls, seen only in the light. One kept in
@@ -41,7 +42,7 @@ import {
   type Turns,
 } from '../quick/turns';
 import type { MinigameResult, Tier, Win } from '../types';
-import { caughtBy, makePatrol, stepPatroller, type Patroller, type Watch } from '../station/patrol';
+import { caughtBy, makePatrol, stepPatrol, type Patroller, type Watch } from '../station/patrol';
 import {
   cellOf,
   distTo,
@@ -56,6 +57,8 @@ import { follow, slide } from '../station/walk';
 
 const AS = BALANCE.minigames.abandonedStation;
 const ST = BALANCE.minigames.station;
+/** The rangers wander as the bears do (64, section 2.5). */
+const WANDER = BALANCE.minigames.creepyStation.wander;
 
 type Pt = { x: number; y: number };
 
@@ -187,12 +190,13 @@ function newStation(
     if (got === 'haunted') haunted.push(f.id);
     else if (got.kind !== 'nothing') holds[f.id] = got;
   }
-  const rangers = makePatrol(plan, solid, rng, {
-    count: s.rangerCount,
-    wanderers: 0,
-    stops: AS.rangerStops,
-    turnEverySec: AS.ranger.turnEverySec,
-  });
+  const rangers = makePatrol(
+    plan,
+    solid,
+    rng,
+    { count: s.rangerCount, wanderers: 0, turnEverySec: AS.ranger.turnEverySec },
+    WANDER,
+  );
   const ghosts = Array.from({ length: s.ghostCount }, () => farGhost(plan, rng, plan.start));
   return { plan, solid, holds, haunted, rangers, ghosts };
 }
@@ -425,7 +429,7 @@ function haunt(s: AbandonedState, dt: number): AbandonedState {
   return { ...s, rng, ghosts, left, events };
 }
 
-/** The rangers walk their routes and chase; one that reaches the hiker kicks them out. */
+/** The rangers wander and chase; one that reaches the hiker kicks them out. */
 function patrol(s: AbandonedState, dt: number): AbandonedState {
   if (!s.rangers.length) return s;
   const rng: RngState = [...s.rng];
@@ -437,7 +441,7 @@ function patrol(s: AbandonedState, dt: number): AbandonedState {
     turnTime: s.turnTime,
   };
   const turnAround = AS.tiers[s.tier].turnAround;
-  const rangers = s.rangers.map((r) => stepPatroller(w, r, dt, rng, AS.ranger, turnAround));
+  const rangers = stepPatrol(w, s.rangers, dt, rng, AS.ranger, turnAround, WANDER);
   const events = [...s.events];
   rangers.forEach((r, k) => {
     if (r.mode === 'chase' && s.rangers[k]!.mode !== 'chase')

@@ -79,7 +79,7 @@ describe('Abandoned Ranger Station (the challenge)', () => {
       // Each area's bears stay in it: none can walk to another area.
       for (const b of s.bears) {
         const a = areaOf(s, b.pos);
-        for (const stop of b.route) expect(areaOf(s, stop)).toBe(a);
+        for (const r of b.recent) expect(areaOf(s, { x: s.plan.rooms[r]!.x0, y: 1 })).toBe(a);
       }
       expect(s.bears.filter((b) => b.wanders)).toHaveLength(t.wanderers);
       expect(s.bears.filter((b) => areaOf(s, b.pos) === 0)).toHaveLength(t.bears);
@@ -356,7 +356,8 @@ describe('Abandoned Ranger Station (the challenge)', () => {
     // It stays and wanders this area.
     s = wait(s, 20);
     expect(areaOf(s, s.bears[0]!.pos)).toBe(1);
-    for (const stop of s.bears[0]!.route) expect(areaOf(s, stop)).toBe(1);
+    expect(s.bears[0]!.goal).not.toBeNull();
+    expect(areaOf(s, s.bears[0]!.goal!.cell)).toBe(1);
     // Other areas' bears never follow.
     const four = newCreepy({ tier: 4 }, ['a'], 6);
     expect(four.bears.some((b) => b.wanders)).toBe(false);

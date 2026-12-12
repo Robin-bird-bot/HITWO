@@ -18,20 +18,21 @@
  *   it gets the party out. Extra keys do nothing.
  * - **Resources lie about** on the floor: walking over one picks it up. A
  *   hiker the bear catches loses what they picked up; the rest keep theirs.
- * - **Bears** walk set routes in their own area and see in a cone in front
- *   of them (`station/patrol.ts`). One that sees the hiker **chases** them.
- *   A chase ends by hiding in a locker or barrel: **hiding is always safe**
- *   (55, 2.3). A bear that watched the hiker hide walks to the spot, sniffs
- *   about, then goes back to its route. A bear that reaches the hiker
- *   **catches** them.
- * - **The wanderer** (Tier V): one of the first area's bears wanders at
- *   random, and follows the hiker through every door, coming in a few
- *   seconds after them.
+ * - **Bears** wander the rooms of their own area and see in a cone in front
+ *   of them (`station/patrol.ts`; 64-touch-reworks.md, section 2: they move
+ *   on instead of standing guard, start away from the hiker and leave a
+ *   hiding hiker alone). One that sees the hiker **chases** them. A chase
+ *   ends by hiding in a locker or barrel: **hiding is always safe** (55,
+ *   2.3). A bear that watched the hiker hide walks to the spot, sniffs about,
+ *   then moves on. A bear that reaches the hiker **catches** them.
+ * - **The wanderer** (Tier V): one of the first area's bears follows the
+ *   hiker through every door, coming in a few seconds after them, and
+ *   wanders whatever area it's in.
  * - **Running** (hold Shift, or double-click) is faster but loud: bears in
  *   earshot (in the same area) come to look. Walking is quiet.
  * - **One hiker at a time:** a caught hiker fails; keys found stay found;
- *   the next hiker starts at the entrance (and the bears go back to their
- *   routes). Out the back door: everyone not caught passes. All caught: all
+ *   the next hiker starts at the entrance (and the bears go back to where
+ *   they started). Out the back door: everyone not caught passes. All caught: all
  *   fail.
  *
  * Pure and seeded.
@@ -52,11 +53,10 @@ import {
 import type { MinigameResult, Tier } from '../types';
 import {
   caughtBy,
-  freeIn,
   goTo,
   makePatrol,
   sees as patrolSees,
-  stepPatroller,
+  stepPatrol,
   type PatrolNumbers,
   type Patroller,
   type Watch,
@@ -67,7 +67,9 @@ import {
   insideOf,
   makePlan,
   pathTo,
+  roomAt,
   solidSet,
+  type Doorway,
   type Furniture,
   type Plan,
   type Room,
@@ -78,7 +80,7 @@ import { follow, slide } from '../station/walk';
 import { areaAtX, areaOf, doorToward } from './areas';
 import { hearStep, type Heard } from './hearing';
 
-export { areaOf, doorToward };
+export { areaOf, doorToward, roomAt };
 
 const CS = BALANCE.minigames.creepyStation;
 const ST = BALANCE.minigames.station;
@@ -228,11 +230,6 @@ const watch = (s: CreepyState): Watch => ({
   turnTime: s.turnTime,
 });
 
-/** The room a cell is in (its index), or -1. */
-export function roomAt(p: Plan, c: Pt): number {
-  return p.rooms.findIndex((r) => c.x >= r.x0 && c.x <= r.x1 && c.y >= r.y0 && c.y <= r.y1);
-}
-
 /**
  * The keys: each in a different room, the start room last of all; with
  * more than one area, one in each area first (55, 2.2).
@@ -317,6 +314,9 @@ function join(parts: readonly Part[]): { plan: Plan; bears: Bear[]; doors: AreaD
     return parts[a]!.plan.walls[Math.floor(k / cols) * w + (x - a * w)]!;
   });
   const rooms: Room[] = [];
+  const doorways: Doorway[] = [];
+  const exits: Pt[] = [];
+  const startRooms: number[] = [];
   const furniture: Furniture[] = [];
   const bears: Bear[] = [];
   const shift = (p: Pt, dx: number) => ({ x: p.x + dx, y: p.y });
@@ -325,15 +325,26 @@ function join(parts: readonly Part[]): { plan: Plan; bears: Bear[]; doors: AreaD
     const dx = a * w;
     const base = rooms.length;
     rooms.push(...plan.rooms.map((r) => ({ ...r, x0: r.x0 + dx, x1: r.x1 + dx })));
+    doorways.push(
+      ...plan.doorways.map((d) => ({
+        a: d.a + base,
+        b: d.b + base,
+        cells: d.cells.map((c) => shift(c, dx)),
+      })),
+    );
+    exits.push(...plan.exits.map((c) => shift(c, dx)));
+    startRooms.push(...plan.startRooms.map((r) => r + base));
     for (const f of plan.furniture)
       furniture.push({ ...f, id: id++, x: f.x + dx, room: f.room + base });
     for (const b of own)
       bears.push({
         ...b,
         pos: shift(b.pos, dx),
-        route: b.route.map((c) => shift(c, dx)),
+        recent: b.recent.map((r) => r + base),
+        goal: b.goal && { room: b.goal.room + base, cell: shift(b.goal.cell, dx) },
         path: b.path.map((c) => shift(c, dx)),
         target: b.target && shift(b.target, dx),
+        stay: { ...shift(b.stay, dx), at: b.stay.at },
       });
   });
   const doors: AreaDoor[] = [];
@@ -354,6 +365,9 @@ function join(parts: readonly Part[]): { plan: Plan; bears: Bear[]; doors: AreaD
       rows,
       walls,
       rooms,
+      doorways,
+      exits,
+      startRooms,
       furniture,
       start: first.start,
       entrance: first.entrance,
@@ -396,14 +410,15 @@ export function newCreepy(
       backDoor: k === areas - 1,
       ...(ways.length ? { ways, entrance: k === 0 } : {}),
     });
-    // Each area's own bears, never in the room the hiker comes in by; one of the
-    // first area's may wander (and follows the hiker through doors).
-    const bears = makePatrol(plan, solidSet(plan), rng, {
-      count: t.bears,
-      wanderers: k === 0 ? t.wanderers : 0,
-      stops: CS.bearStops,
-      turnEverySec: BEAR.turnEverySec,
-    });
+    // Each area's own bears, starting away from the room the hiker comes in by
+    // (64, 2.4); one of the first area's may wander (and follows the hiker through doors).
+    const bears = makePatrol(
+      plan,
+      solidSet(plan),
+      rng,
+      { count: t.bears, wanderers: k === 0 ? t.wanderers : 0, turnEverySec: BEAR.turnEverySec },
+      CS.wander,
+    );
     return { plan, bears };
   });
   const { plan, bears, doors } = join(parts);
@@ -639,26 +654,28 @@ function comeThrough(s: CreepyState, i: number): CreepyState {
   };
 }
 
-/** The wanderer reaches the door and comes in; it looks around, then wanders this area. */
-function comeIn(s: CreepyState, bears: Bear[], rng: RngState, door: AreaDoor): Bear[] {
+/**
+ * The wanderer reaches the door and comes in; it looks around, then wanders
+ * this area, picking its rooms as every bear does (64, 2.1).
+ */
+function comeIn(s: CreepyState, bears: Bear[], door: AreaDoor): Bear[] {
   const k = bears.findIndex((b) => b.wanders);
   if (k < 0) return bears;
-  const rooms = s.plan.rooms.filter((r) => areaAtX(r.x0) === door.area);
-  const route = shuffle(rng, rooms)
-    .slice(0, Math.min(CS.bearStops, rooms.length))
-    .map((r) => freeIn(s.plan, s.solid, r, rng));
   const out = [...bears];
+  const pos = middle(door.inside);
   out[k] = {
     ...bears[k]!,
-    pos: middle(door.inside),
+    pos,
     facing: Math.atan2(-door.out.y, -door.out.x),
     mode: 'search',
     until: s.turnTime + BEAR.searchSec,
-    route,
-    stop: 0,
+    recent: [],
+    goal: null,
     path: [],
     target: null,
     sawHide: false,
+    stay: { ...pos, at: s.turnTime },
+    nearHide: null,
   };
   return out;
 }
@@ -671,7 +688,7 @@ export function tick(s0: CreepyState, dt: number): CreepyState {
     if (s.stageTime + dt < s.caughtSec) return { ...s, stageTime: s.stageTime + dt };
     const turns = endTurn(s.turns, false);
     if (allDone(turns)) return finishAll({ ...s, turns });
-    // The next hiker at the entrance; the bears back on their routes.
+    // The next hiker at the entrance; the bears back where they started.
     return {
       ...s,
       turns,
@@ -799,14 +816,14 @@ export function tick(s0: CreepyState, dt: number): CreepyState {
   let followed = s.follow;
   if (followed && s.turnTime >= followed.at) {
     const door = s.doors[followed.door]!;
-    bears = comeIn(s, bears, rng, door);
+    bears = comeIn(s, bears, door);
     events.push({ at: s.time, kind: 'follow', x: door.x + 0.5, y: door.y + 0.5 });
     followed = null;
   }
   const before = bears;
   const turnAround = CS.tiers[s.tier].turnAround;
   const numbers = bearFor(s.tier);
-  bears = bears.map((b) => stepPatroller(w, b, dt, rng, numbers, turnAround));
+  bears = stepPatrol(w, bears, dt, rng, numbers, turnAround, CS.wander);
   bears.forEach((b, k) => {
     if (b.mode === 'chase' && before[k]!.mode !== 'chase')
       events.push({ at: s.time, kind: 'seen', x: b.pos.x, y: b.pos.y });

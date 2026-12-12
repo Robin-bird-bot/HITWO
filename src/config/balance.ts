@@ -8447,6 +8447,15 @@ export const BALANCE = {
       /** How close (cells) the hiker must be to search or hide. */
       reachCells: 1.6,
       /**
+       * The doors (64-touch-reworks.md, section 1): each area's start room has
+       * doors to at least `startDoors` other rooms (the way back to the area
+       * before doesn't count), and there are `extraDoors` doors beyond the ones
+       * every room needs (was 1), for both stations.
+       * TODO(wyatt): [2] and [2].
+       */
+      startDoors: 2,
+      extraDoors: 2,
+      /**
        * The stations' pixel art (57-minigame-changes.md, section 2): the
        * share of Abandoned's furniture that's torn up, the share of free
        * floor with something lying about (torn, dusty), the share of floor
@@ -8569,8 +8578,6 @@ export const BALANCE = {
         /** How many even rays draw a flashlight's beam (walls' corners add their own). */
         beamRays: 24,
       },
-      /** A ranger's route goes through up to this many rooms. */
-      rangerStops: 3,
       /** A kicked-out hiker's moment before the next one starts. */
       kickedSec: 1.2,
       /** A ghost in the light this long (seconds, by tier) takes ghostCost seconds off the clock. */
@@ -8709,8 +8716,57 @@ export const BALANCE = {
        * TODO(wyatt): [15] s (Claude's).
        */
       bot: { hideSec: 15 },
-      /** A bear's route goes through up to this many rooms. */
-      bearStops: 4,
+      /**
+       * Bears that wander, not camp (64-touch-reworks.md, section 2).
+       * Bountiful Ranger Station's rangers wander the same way (2.5).
+       * - **The next room** (2.1), each time it reaches its stop: the rooms in
+       *   its area but the start room and its own, each weighing the rooms
+       *   between here and there by the doors (at least 1); one of its last
+       *   `recent` rooms × `recentWeight`; a room another bear is in or
+       *   heading for × `otherBear`; in a hiker's turn's first `startSec`, the
+       *   start room's neighbors × `startNear`; while the hiker hides (not for
+       *   one chasing, looking or sniffing), the hiker's room × `hidingRoom`
+       *   and the rooms beside it × `besideHiding`. Its stop there: a free
+       *   cell at least `doorCells` from the doors (the middle if none is).
+       * - **No standing guard** (2.2): after losing the hiker or sniffing, that
+       *   room counts as one of its last and the rooms beside it × `lostBeside`;
+       *   it turns around only `turnDoorCells` or more from a doorway; within
+       *   `stayCells` of one spot for `staySec` (not chasing, looking or
+       *   sniffing), it picks a new room at once.
+       * - **Leaving a hiding hiker alone** (2.3): `leaveSec` in all within
+       *   `leaveCells` of the spot since the hiker hid sends it to the
+       *   farthest room in its area.
+       * - **Starting away** (2.4): at least `startRooms` rooms (by the doors)
+       *   from the start room, no two in one room.
+       * TODO(wyatt): last [2] rooms × [0.15]; another bear's × [0.25]; first
+       * [6] s × [0.1]; the hiker's room × [0.1], beside it × [0.4]; stops
+       * [2] cells from doors; after losing × [0.4]; turning [2] cells from
+       * doors; [3] cells for [5] s; [4] s within [5] cells; start [2] rooms away.
+       */
+      wander: {
+        recent: 2,
+        recentWeight: 0.15,
+        otherBear: 0.25,
+        startSec: 6,
+        startNear: 0.1,
+        hidingRoom: 0.1,
+        besideHiding: 0.4,
+        doorCells: 2,
+        lostBeside: 0.4,
+        turnDoorCells: 2,
+        stayCells: 3,
+        staySec: 5,
+        leaveSec: 4,
+        leaveCells: 5,
+        startRooms: 2,
+        /**
+         * Claude's call: a stop is at least this far (cells) from where the
+         * bear comes into the room, when the room has such a cell, so a visit
+         * goes well in instead of turning back by the door (twice `stayCells`).
+         * TODO(wyatt): [6] (Claude's call).
+         */
+        deepCells: 6,
+      },
       /** How close (cells) the hiker picks up a resource lying about, and reaches the back door. */
       pickupCells: 0.7,
       exitCells: 1.1,
