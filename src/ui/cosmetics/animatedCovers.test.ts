@@ -4,7 +4,9 @@
  * as a box of layers and a strip behind the words of the trail pass's top,
  * the menu's pass chip and the shop's previews, still under reduced motion;
  * and the three earned first, locked on the shelf with their goal and
- * progress until earned (their rules: `store/coverUnlocks.test.ts`).
+ * progress until earned (their rules: `store/coverUnlocks.test.ts`). The
+ * Nightmare is the more epic one of 63-phone-patch.md, section 17 (tests in
+ * section 19): twelve layers and the strip.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -162,6 +164,83 @@ describe('62 §4.2 How they’re drawn', () => {
     expect(chip).toContain('position: relative;');
     expect(chip).toContain('overflow: hidden;');
     expect(chip).toContain('isolation: isolate;');
+  });
+});
+
+describe('63 §17 The Nightmare, more epic', () => {
+  /** `dec11-cover-layers-v2.json`'s Nightmare, bottom to top. */
+  const TWELVE = ['cl', 'cl2', 'ey', 'fl', 'cg', 'er', 'vo', 'lv', 'em', 'rk', 'fg', 'vg'];
+  const rule = (sel: string) => {
+    const at = coversCss.indexOf(`${sel} {`);
+    expect(at).toBeGreaterThan(-1);
+    return coversCss.slice(at, coversCss.indexOf('\n}', at));
+  };
+
+  it('renders its twelve layers, bottom to top, then the strip', () => {
+    expect(COVER_LAYERS.nightmare.map((classes) => classes.join(' '))).toEqual(TWELVE);
+    const html = renderToStaticMarkup(createElement(CoverArt, { id: 'nightmare' }));
+    const spans = [...html.matchAll(/<span class="cvL ([\w ]+)"><\/span>/g)].map((m) => m[1]);
+    expect(spans).toEqual([...TWELVE, 'cvStrip']);
+  });
+
+  it('the first Nightmare’s cracks are gone, and its old eyes’ blink with them', () => {
+    expect(coversCss).not.toContain(".cvArt[data-cv='nightmare'] .ck");
+    expect(coversCss).not.toContain('cvBlink');
+  });
+
+  it('a red sky; smoke drifting two ways; lightning; eyes that open and blink; sparks bursting; lava and the crater pulsing; flames licking; the vignette breathing', () => {
+    const nm = ".cvArt[data-cv='nightmare']";
+    expect(rule(nm)).toContain('linear-gradient(180deg, #140204');
+    expect(rule(`${nm} .cl`)).toContain('animation: cvDrift3 26s linear infinite;');
+    expect(rule(`${nm} .cl2`)).toContain('animation: cvDrift4 18s linear infinite;');
+    expect(rule(`${nm} .fl`)).toContain('animation: cvFlash 7s linear infinite;');
+    expect(rule(`${nm} .ey`)).toContain('animation: cvEyes 6s ease-in-out infinite;');
+    expect(rule(`${nm} .er`)).toContain('animation: cvErupt 1.2s linear infinite;');
+    expect(rule(`${nm} .cg`)).toContain('animation: cvPulse 1.1s');
+    expect(rule(`${nm} .lv`)).toContain('animation: cvPulse 0.7s');
+    expect(rule(`${nm} .em`)).toContain('animation: cvRise 3.4s');
+    expect(rule(`${nm} .fg`)).toContain('animation: cvLick 0.4s');
+    expect(rule(`${nm} .vg`)).toContain('animation: cvPulse 2.2s');
+    // The volcano and the rocks are pictures that hold still.
+    expect(rule(`${nm} .vo`)).not.toContain('animation');
+    expect(rule(`${nm} .rk`)).not.toContain('animation');
+  });
+
+  it('its five new keyframes are in the sheet, and every keyframe there is used', () => {
+    const kfs = [...coversCss.matchAll(/@keyframes (\w+)/g)].map((m) => m[1]!);
+    for (const kf of ['cvDrift3', 'cvDrift4', 'cvFlash', 'cvErupt', 'cvEyes']) {
+      expect(kfs).toContain(kf);
+    }
+    const rules = coversCss.replace(/@keyframes \w+ \{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
+    for (const kf of kfs) expect(rules).toMatch(new RegExp(`animation:[^;]*\\b${kf}\\b`));
+  });
+
+  it('the other eight covers are as they were', () => {
+    expect(COVER_LAYERS.aurora).toEqual([['s1'], ['s2'], ['c1'], ['c2'], ['rg']]);
+    expect(COVER_LAYERS.golden).toEqual([['em'], ['sp'], ['gl']]);
+    expect(COVER_LAYERS.prismatic).toEqual([['ln'], ['sp'], ['gl']]);
+    expect(Object.keys(COVER_LAYERS)).toEqual([...NINE]);
+  });
+
+  it('on a trail pass: the box first in its top, all twelve, behind TRAIL PASS and the name', () => {
+    const html = renderToStaticMarkup(
+      createElement(TrailPassCard, {
+        pass: wearing(newPass(), 'cover', 'nightmare'),
+        now: new Date(NOW),
+        inkDate: '',
+      }),
+    );
+    const top = html.slice(html.indexOf('data-cover="nightmare"'));
+    expect(top.indexOf('class="cvArt" data-cv="nightmare"')).toBeLessThan(
+      top.indexOf('TRAIL PASS'),
+    );
+    const box = boxOf(html, 'nightmare');
+    for (const cls of TWELVE) expect(box).toContain(`class="cvL ${cls}"`);
+    expect(PASS_COVER_BY_ID.nightmare).toMatchObject({
+      name: 'Nightmare',
+      unlock: 'nightmareCover',
+    });
+    expect(BALANCE.cosmetics.covers.price.nightmare).toEqual({ prism: 12 });
   });
 });
 
