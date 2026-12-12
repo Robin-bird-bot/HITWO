@@ -31,7 +31,7 @@ import { moreBelow } from '../layout/moreBelow';
 import { FADE_IN, fadeStyle } from '../loading/fade';
 import type { MinigameSettings } from '../../minigames/types';
 import type { RuleLine } from '../../minigames/popups/types';
-import { GAME } from '../../minigames/screen';
+import { GAME, SCENE } from '../../minigames/screen';
 import { resultLine } from '../../minigames/results';
 import type { MinigameResult } from '../../minigames/types';
 import { InputPic } from './ChallengePopup';
@@ -42,6 +42,8 @@ import {
   PhoneStoreContext,
   usePhoneChoice,
 } from './phone';
+import { DemoMarks } from './phone/DemoMarks';
+import { unitPxOf } from './phone/pieces';
 import { usePhoneScreen } from './phone/screen';
 import { useStoreVersion } from './phone/store';
 import styles from './ChallengePopup.module.css';
@@ -221,6 +223,8 @@ export function PhoneSheet({
   // After a game, How to play shows how each hiker did.
   const shown: Tab = tab === 'prepare' && !hasCards ? 'how' : tab;
   const scheme = demoStore.scheme();
+  // The demo lays a game out as the phone layer would (Snagged Pack's board, 64, section 11).
+  demoStore.setUnitPx(unitPxOf(screen));
 
   // Phone rows when the game has them (else the computer's, until it does: section 8).
   const phoneRows: readonly PhoneRow[] | null = popup?.phoneControls
@@ -277,6 +281,8 @@ export function PhoneSheet({
               >
                 <PhoneStoreContext.Provider value={demoStore}>{demo}</PhoneStoreContext.Provider>
               </div>
+              {/* The bot's taps, swipes and finger in the new picks (64-touch-reworks.md, section 13). */}
+              <DemoMarks store={demoStore} unit={gpsW / SCENE.width} />
             </div>
             <div className={styles.phoneUnder}>
               <PhoneStoreContext.Provider value={demoStore}>

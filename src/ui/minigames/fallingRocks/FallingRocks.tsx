@@ -43,7 +43,13 @@ import { TurnBar } from '../quick/TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { usePhoneInput } from '../phone';
 import { usePhoneHintLine } from '../phone/playTouch';
-import { FALLING_ROCKS_PHONE } from './phoneFallingRocks';
+import {
+  FALLING_ROCKS_PHONE,
+  pressWay,
+  releaseWay,
+  wayOf,
+  type HeldWays,
+} from './phoneFallingRocks';
 import styles from './FallingRocks.module.css';
 
 /** The hint (it names no key: the same on a phone, in the left strip). */
@@ -108,23 +114,34 @@ export function FallingRocks({ settings, hikers, seed, onDone, still = false }: 
     tints[tintKey(HIKER_FILES[k]!, color)] ?? asset(HIKER_FILES[k]!);
 
   const walk = (dir: -1 | 0 | 1) => running && setGame((s) => setDir(s, dir));
+  // The keys held: letting one go keeps the other walking (64-touch-reworks.md, section 10).
+  const held = useRef<HeldWays>([]);
+  const wayKey = (key: string): -1 | 1 | null =>
+    key === 'ArrowRight' || key === 'd' ? 1 : key === 'ArrowLeft' || key === 'a' ? -1 : null;
   useKeys(
     running,
     (key) => {
-      if (key === 'ArrowRight' || key === 'd') walk(1);
-      else if (key === 'ArrowLeft' || key === 'a') walk(-1);
-      else return false;
+      const way = wayKey(key);
+      if (way === null) return false;
+      held.current = pressWay(held.current, way);
+      walk(wayOf(held.current));
       return true;
     },
     (key) => {
-      if (key === 'ArrowRight' || key === 'd' || key === 'ArrowLeft' || key === 'a') walk(0);
+      const way = wayKey(key);
+      if (way === null) return;
+      held.current = releaseWay(held.current, way);
+      walk(wayOf(held.current));
     },
   );
-  // Phone mode: the WALK stick's keys; the demo moves its knob as the bot walks.
+  // Phone mode: the WALK stick's keys, or the two tall buttons (BUTTONS); the demo moves
+  // the knob or lights the button as the bot walks.
   const who = walker(game);
   const phone = usePhoneInput(FALLING_ROCKS_PHONE, who ? { active: byId(who) } : {});
   useDemoBot(demo && running, game, fallingRocksBot, (d) => {
     phone.mirror('walk', { x: d, y: 0 });
+    phone.mirror('backUp', d < 0);
+    phone.mirror('walkOn', d > 0);
     setGame((s) => setDir(s, d));
   });
   const hint = usePhoneHintLine(phone, HINT, HINT);

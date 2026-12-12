@@ -50,6 +50,7 @@ import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { sx, sy, toCell } from '../station/coords';
+import { demoTapAt } from '../station/demoTaps';
 import { StationScene } from '../station/StationScene';
 import {
   blinkOn,
@@ -236,9 +237,15 @@ export function AbandonedStation({
     const cell = { x: Math.floor(p.x), y: Math.floor(p.y) };
     setGame((s) => walkTo(s, cell));
   };
-  useDemoBot(demo && running, game, abandonedBot, (a) =>
-    'walk' in a ? setGame((s) => walkTo(s, a.walk)) : setGame((s) => search(s, a.search)),
-  );
+  useDemoBot(demo && running, game, abandonedBot, (a) => {
+    // TAP's demo (64-touch-reworks.md, section 13): a tap ring where the bot walks to or clicks.
+    if (tapPick) {
+      const at = demoTapAt(a, game.plan.furniture, game.pos);
+      if (at) phone.mark({ kind: 'tap', ...at });
+    }
+    if ('walk' in a) setGame((s) => walkTo(s, a.walk));
+    else setGame((s) => search(s, a.search));
+  });
 
   const found = game.found && game.time - game.found.at < 1.6 ? game.found : null;
   const foundPiece = found ? game.plan.furniture.find((f) => f.id === found.id) : undefined;

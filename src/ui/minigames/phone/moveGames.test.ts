@@ -57,7 +57,9 @@ const short = (c: PhoneControl): string =>
       ? `button ${unmarked(c.label)}`
       : c.kind === 'toggle'
         ? `toggle ${c.halves.join('/')}`
-        : `note ${c.text}`;
+        : c.kind === 'pad'
+          ? `pad ${unmarked(c.label)}`
+          : `note ${c.text}`;
 
 /**
  * A phone row as the pop-up reads it (PhoneSheet's TouchInputPic), in plain words: the
@@ -118,10 +120,11 @@ const MOVE: Record<string, Expect> = {
   trails: {
     scheme: TRAILS_PHONE,
     source: trailsSource,
-    left: ['stick STEER x'],
-    right: [],
+    // STEER: BUTTONS · STICK (64, section 10): Pile Dive's buttons and rows.
+    left: ['button ◀ STEER', 'stick STEER x'],
+    right: ['button STEER ▶'],
     onGame: [],
-    rows: ['STEER: Left stick'],
+    rows: ['STEER: ◀ STEER STEER ▶', 'STEER: Left stick'],
   },
   rockClimb: {
     scheme: ROCK_CLIMB_PHONE,
@@ -142,10 +145,16 @@ const MOVE: Record<string, Expect> = {
   fallingRocks: {
     scheme: FALLING_ROCKS_PHONE,
     source: rocksSource,
-    left: ['stick WALK x'],
-    right: [],
+    // WALK: BUTTONS · STICK (64, section 10; 64-game-text.md).
+    left: ['button ◀ BACK UP', 'stick WALK x'],
+    right: ['button WALK ▶'],
     onGame: [],
-    rows: ['WALK, BACK UP: Left stick'],
+    rows: [
+      'WALK: WALK ▶ ◀ BACK UP',
+      'WALK, BACK UP: WALK ▶ ◀ BACK UP',
+      'WALK: Left stick',
+      'WALK, BACK UP: Left stick',
+    ],
   },
   campCleanup: {
     scheme: CAMP_CLEANUP_PHONE,
@@ -174,10 +183,21 @@ const MOVE: Record<string, Expect> = {
   floorIsLava: {
     scheme: FLOOR_IS_LAVA_PHONE,
     source: lavaSource,
-    left: ['stick RUN x'],
-    right: ['button JUMP'],
-    onGame: ['tap'],
-    rows: ['RUN: Left stick', 'JUMP: JUMP', 'THROW A ROCK: Tap where'],
+    // MOVE: TOUCH · STICK (64, section 9): the pads, holds, swipes and double taps with TOUCH;
+    // today's stick, JUMP and tap with STICK.
+    left: ['pad ◀', 'stick RUN x'],
+    right: ['pad ▶', 'button JUMP'],
+    onGame: ['hold', 'swipe', 'double tap', 'tap'],
+    rows: [
+      'MOVE: Hold a side',
+      'RUN: Hold a side',
+      'JUMP: Swipe up, or up and to a side',
+      'THROW: Tap twice (from Tier II)',
+      'MOVE: Left stick',
+      'RUN: Left stick',
+      'JUMP: JUMP',
+      'THROW A ROCK: Tap where',
+    ],
   },
   berryPatch: {
     scheme: BERRY_PATCH_PHONE,
@@ -318,7 +338,10 @@ describe('every Move game has its phone scheme (section 8)', () => {
       when: 'buttons',
     });
     // Buttons that are keys: JUMP is Space, HONEY is E, the paddles the arrows.
-    expect(FLOOR_IS_LAVA_PHONE.right?.[0]).toMatchObject({ key: ' ', size: 'jump' });
+    expect(FLOOR_IS_LAVA_PHONE.right?.find((c) => c.kind === 'button')).toMatchObject({
+      key: ' ',
+      size: 'jump',
+    });
     expect(BERRY_PATCH_PHONE.right?.[0]).toMatchObject({ key: 'e' });
     expect(RAFTING_PHONE.left?.[0]).toMatchObject({ key: 'ArrowLeft', size: 'tall' });
     expect(RAFTING_PHONE.right?.[0]).toMatchObject({ key: 'ArrowRight', size: 'tall' });

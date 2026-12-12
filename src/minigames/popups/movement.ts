@@ -42,8 +42,11 @@ import {
   seconds,
   slowerOpt,
   slowerShare,
+  STEER_ROWS,
+  STEER_SWITCH,
   tierIn,
   timeBar,
+  WALK_SWITCH,
   WASD,
 } from './common';
 import type { GamePopup } from './types';
@@ -703,7 +706,10 @@ export const TRAILS_POPUP: GamePopup = {
   controls: [
     { action: 'STEER', inputs: [...key('A', 'D'), OR, ...key('←', '→'), OR, mouse('Point')] },
   ],
-  phoneControls: [{ action: 'STEER', inputs: [{ stick: 'LEFT' }] }],
+  // Phone mode: STEER: BUTTONS · STICK (64-touch-reworks.md, sections 3 and 10): Pile
+  // Dive's switch and rows, the same words (63, section 12).
+  phoneControls: STEER_ROWS,
+  phoneSwitch: STEER_SWITCH,
   chips: (s) => ['TAKE TURNS', trailType(s).name.toUpperCase()],
   ifFail: FAIL_ENERGY,
   bars(s) {
@@ -957,7 +963,23 @@ export const FALLING_ROCKS_POPUP: GamePopup = {
     { action: 'WALK', inputs: [...key('→'), OR, ...key('D')] },
     { action: 'BACK UP', inputs: [...key('←'), OR, ...key('A')] },
   ],
-  phoneControls: [{ action: 'WALK, BACK UP', inputs: [{ stick: 'LEFT' }] }],
+  // Phone mode: WALK: BUTTONS · STICK (64-touch-reworks.md, sections 3 and 10;
+  // 64-game-text.md): the switch's row for each pick, then its row. STICK keeps today's.
+  phoneControls: [
+    {
+      action: 'WALK',
+      inputs: [{ button: 'WALK ▶\uFE0E' }, { button: '◀\uFE0E BACK UP' }],
+      when: 'buttons',
+    },
+    {
+      action: 'WALK, BACK UP',
+      inputs: [{ button: 'WALK ▶\uFE0E' }, { button: '◀\uFE0E BACK UP' }],
+      when: 'buttons',
+    },
+    { action: 'WALK', inputs: [{ stick: 'LEFT' }], when: 'stick' },
+    { action: 'WALK, BACK UP', inputs: [{ stick: 'LEFT' }], when: 'stick' },
+  ],
+  phoneSwitch: WALK_SWITCH,
   chips: () => ['ONE AT A TIME'],
   ifFail: [{ who: 'each', label: 'Each hiker out of lives:', value: 'hurt' }],
   bars(s) {

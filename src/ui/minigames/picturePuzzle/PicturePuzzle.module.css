@@ -180,3 +180,12 @@
     animation: none;
   }
 }
+
+/* On a phone: a faint shadow where the dragged piece will land (64-touch-reworks.md, section 11). */
+.shadow {
+  position: absolute;
+  box-sizing: border-box;
+  border: 0.75px solid rgba(29, 41, 24, 0.6);
+  background: rgba(29, 41, 24, 0.3);
+  pointer-events: none;
+}

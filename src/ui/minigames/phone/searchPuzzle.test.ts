@@ -131,7 +131,13 @@ describe('Search and Puzzle on a phone (section 8)', () => {
     // The toggles' games: a tap, and a long-press does the second half.
     for (const p of [TRAIL_MAP, MINEFIELD, THIN_ICE])
       expect(strips(p)).toMatchObject({ left: [], game: ['tap', 'hold'] });
-    expect(strips(PACK_IT_UP)).toEqual({ left: [], right: ['button TURN'], game: ['drag', 'tap'] });
+    // 64, section 12: a second finger's swipe (anywhere, the strips too) turns the piece held.
+    expect(strips(PACK_IT_UP)).toEqual({
+      left: [],
+      right: ['button TURN'],
+      game: ['drag', 'tap', 'swipe'],
+    });
+    expect(PACK_IT_UP.screen).toBe(true);
     expect(strips(FAKE_SIGNS)).toEqual({
       left: ['button REAL'],
       right: ['button FAKE'],
@@ -198,7 +204,10 @@ describe('the pop-up’s phone rows (59-60-game-text.md)', () => {
       'PICK: Tap 2 away',
       'FLAG: Set FLAG, then tap',
     ]);
-    expect(rows('packItUp')).toEqual(['MOVE: Drag a piece', 'TURN: TURN or tap a placed piece']);
+    expect(rows('packItUp')).toEqual([
+      'MOVE: Drag a piece',
+      'TURN: Tap it, TURN, or swipe with a second finger',
+    ]);
     expect(rows('fakeSigns')).toEqual(['REAL: REAL', 'FAKE: FAKE']);
     expect(rows('snaggedPack')).toEqual(['DRAG: Drag', 'CLEAR: Tap a rope']);
     expect(rows('logjam')).toEqual(['SLIDE A LOG: Drag']);

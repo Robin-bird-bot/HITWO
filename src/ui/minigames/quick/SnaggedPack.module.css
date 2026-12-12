@@ -117,3 +117,18 @@
     transition: none;
   }
 }
+
+/* On a phone (64-touch-reworks.md, section 11): PAIRS and HINT move to the left edge
+   when the bigger board would meet them. */
+.pairs[data-moved],
+.hintButton[data-moved] {
+  left: 5px;
+}
+
+/* On a phone: a ring 1.5× a cell round the cell under the finger, showing round the fingertip. */
+.fingerRing {
+  fill: rgba(244, 248, 220, 0.12);
+  stroke: #f4f8dc;
+  stroke-width: 1.2;
+  pointer-events: none;
+}

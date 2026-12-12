@@ -19,6 +19,7 @@
  */
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useReducedMotion } from '../../app/useReducedMotion';
+import { BALANCE } from '../../../config/balance';
 import { g } from '../../../minigames/greens';
 import { MISTAKE_RED } from '../../../minigames/palette';
 import { prepNumber } from '../../../minigames/prepare';
@@ -61,7 +62,8 @@ import q from './Quick.module.css';
 import styles from './SnaggedPack.module.css';
 import { Squares, TurnBar } from './TurnBar';
 import { useFixedLoop, useReportOnce } from './useQuick';
-import { PHONE } from './phoneSnaggedPack';
+import { BOARD, cellNear, pairsMoved, phoneBoard, PHONE, type Board } from './phoneSnaggedPack';
+import { usePieceTouch } from '../phone/pieces';
 import { usePhoneHint, usePhoneInput } from '../phone/usePhoneInput';
 
 /** The rope colors: the party's four, then four more, all easy to tell apart. */
@@ -103,43 +105,32 @@ const WORDS = {
   },
 };
 
-/** The board: its panel, and the grid inside it. */
-const BOARD = { left: 84, top: 28, size: 152, pad: 4 };
-
-function cellBox(s: SnaggedState, cell: number) {
-  const pitch = (BOARD.size - BOARD.pad * 2) / s.size;
+/** A cell's box on the board (today's on a computer; bigger on a phone, phoneSnaggedPack.ts). */
+function cellBox(s: SnaggedState, cell: number, B: Board = BOARD) {
+  const pitch = (B.size - B.pad * 2) / s.size;
   const { x, y } = xy(s.size, cell);
   return {
-    x: BOARD.left + BOARD.pad + pitch * x,
-    y: BOARD.top + BOARD.pad + pitch * y,
+    x: B.left + B.pad + pitch * x,
+    y: B.top + B.pad + pitch * y,
     pitch,
-    cx: BOARD.left + BOARD.pad + pitch * (x + 0.5),
-    cy: BOARD.top + BOARD.pad + pitch * (y + 0.5),
+    cx: B.left + B.pad + pitch * (x + 0.5),
+    cy: B.top + B.pad + pitch * (y + 0.5),
   };
 }
 
-/** The cell under a scene point, or null off the board. */
-function cellAt(s: SnaggedState, p: { x: number; y: number }): number | null {
-  const pitch = (BOARD.size - BOARD.pad * 2) / s.size;
-  const x = Math.floor((p.x - BOARD.left - BOARD.pad) / pitch);
-  const y = Math.floor((p.y - BOARD.top - BOARD.pad) / pitch);
-  if (x < 0 || y < 0 || x >= s.size || y >= s.size) return null;
-  return y * s.size + x;
-}
-
-const line = (s: SnaggedState, cells: readonly number[]) =>
-  cells.map((c) => `${cellBox(s, c).cx},${cellBox(s, c).cy}`).join(' ');
+const line = (s: SnaggedState, cells: readonly number[], B: Board = BOARD) =>
+  cells.map((c) => `${cellBox(s, c, B).cx},${cellBox(s, c, B).cy}`).join(' ');
 
 /** A path drawn `f` of the way along (0–1): the cells it has passed, and a point between the last two. */
-function partLine(s: SnaggedState, cells: readonly number[], f: number): string {
+function partLine(s: SnaggedState, cells: readonly number[], f: number, B: Board = BOARD): string {
   const along = Math.max(0, Math.min(1, f)) * (cells.length - 1);
   const whole = Math.floor(along);
-  const pts = cells.slice(0, whole + 1).map((c) => cellBox(s, c));
+  const pts = cells.slice(0, whole + 1).map((c) => cellBox(s, c, B));
   const from = cells[whole];
   const to = cells[whole + 1];
   if (from !== undefined && to !== undefined && along > whole) {
-    const a = cellBox(s, from);
-    const b = cellBox(s, to);
+    const a = cellBox(s, from, B);
+    const b = cellBox(s, to, B);
     const k = along - whole;
     pts.push({ ...b, cx: a.cx + (b.cx - a.cx) * k, cy: a.cy + (b.cy - a.cy) * k });
   }
@@ -147,8 +138,8 @@ function partLine(s: SnaggedState, cells: readonly number[], f: number): string 
 }
 
 /** A ring (a cream circle) or a diamond (its color, a cream heart); pulsing, a red edge too. */
-function SpotMark({ s, spot }: { s: SnaggedState; spot: Spot }) {
-  const b = cellBox(s, spot.cell);
+function SpotMark({ s, spot, board }: { s: SnaggedState; spot: Spot; board: Board }) {
+  const b = cellBox(s, spot.cell, board);
   const miss = pulsing(s, spot);
   const cls = miss ? styles.pulse : undefined;
   if (spot.color === null) {
@@ -182,10 +173,20 @@ function SpotMark({ s, spot }: { s: SnaggedState; spot: Spot }) {
 }
 
 /** A MAX or MIN tag by a socket: up and to the right (to the left on the right half). */
-function Tag({ s, pair, cell }: { s: SnaggedState; pair: Pair; cell: number }) {
+function Tag({
+  s,
+  pair,
+  cell,
+  board,
+}: {
+  s: SnaggedState;
+  pair: Pair;
+  cell: number;
+  board: Board;
+}) {
   const n = pair.max ?? pair.min;
   if (n === undefined) return null;
-  const b = cellBox(s, cell);
+  const b = cellBox(s, cell, board);
   const text = pair.max !== undefined ? WORDS.max(n) : WORDS.min(n);
   const font = b.pitch * 0.24;
   const w = (text.length * 0.62 + 0.9) * font;
@@ -226,6 +227,8 @@ const HINT =
 
 export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   usePhoneInput(PHONE);
+  // On a phone (64-touch-reworks.md, section 11): a bigger board, and a ring round the finger.
+  const pieceTouch = usePieceTouch();
   const hintInStrip = usePhoneHint(HINT);
   const tier = tierOf(settings);
   const [game, setGame] = useState(() =>
@@ -274,14 +277,30 @@ export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: P
   });
   useClockTicks(game.timeLeft, running);
 
+  // The board: bigger on a phone (and its demo), today's on a computer.
+  const B = pieceTouch.look ? phoneBoard(game.size, pieceTouch.unitPx, game.fill) : BOARD;
+  const below = B.top + B.size;
+  const moved = pieceTouch.look && pairsMoved(B);
+  /** The cell under a scene point: on a phone, a point just off the board takes the nearest edge cell. */
+  const cellAt = (p: { x: number; y: number }) => cellNear(B, game.size, p, pieceTouch.reach);
+  // On a phone, the cell under the finger, for its ring.
+  const [fingerCell, setFingerCell] = useState<number | null>(null);
+
   // A LUCKY CHARM's hint waits for a socket to be tapped.
   const [hintArmed, setHintArmed] = useState(false);
-  const press = useRef<{ cell: number; moved: boolean; onRope: number | null } | null>(null);
+  const press = useRef<{
+    cell: number;
+    moved: boolean;
+    onRope: number | null;
+    finger: number;
+  } | null>(null);
   const onDown = (e: ReactPointerEvent) => {
     if (!running || demo || !playing(game.turns) || game.answer) return;
+    // One finger draws (a second one does nothing).
+    if (press.current) return;
     e.preventDefault();
     (e.target as Element).setPointerCapture?.(e.pointerId);
-    const cell = cellAt(game, toScene(sceneRef.current, e.clientX, e.clientY));
+    const cell = cellAt(toScene(sceneRef.current, e.clientX, e.clientY));
     if (cell === null) return;
     const socket = socketAt(game, cell);
     if (hintArmed && socket) {
@@ -289,21 +308,30 @@ export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: P
       setGame((s) => showHint(s, socket.color));
       return;
     }
-    press.current = { cell, moved: false, onRope: socket ? null : ropeAt(game, cell) };
+    press.current = {
+      cell,
+      moved: false,
+      onRope: socket ? null : ropeAt(game, cell),
+      finger: e.pointerId,
+    };
+    if (pieceTouch.on) setFingerCell(cell);
     setGame((s) => grab(s, cell));
   };
   const onMove = (e: ReactPointerEvent) => {
     const pr = press.current;
-    if (!pr) return;
-    const cell = cellAt(game, toScene(sceneRef.current, e.clientX, e.clientY));
+    if (!pr || pr.finger !== e.pointerId) return;
+    const cell = cellAt(toScene(sceneRef.current, e.clientX, e.clientY));
     if (cell === null || cell === pr.cell) return;
     pr.cell = cell;
     pr.moved = true;
+    if (pieceTouch.on) setFingerCell(cell);
     setGame((s) => dragTo(s, cell));
   };
-  const onUp = () => {
+  const onUp = (e: ReactPointerEvent) => {
     const pr = press.current;
+    if (pr && pr.finger !== e.pointerId) return;
     press.current = null;
+    setFingerCell(null);
     if (!pr) return;
     // A tap on a rope clears it.
     const tapped = !pr.moved && pr.onRope !== null ? pr.onRope : null;
@@ -327,7 +355,7 @@ export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: P
   const dragging = game.drag !== null ? rope(game.drag) : null;
   const cells = Array.from({ length: game.size * game.size }, (_, k) => k);
   const hint = game.hint ? pairOf(game, game.hint.color) : undefined;
-  const thick = cellBox(game, 0).pitch * 0.32;
+  const thick = cellBox(game, 0, B).pitch * 0.32;
   // Every cell needed (from Tier III): the empty cells a shade darker, and how many under the board.
   const empty = (c: number) =>
     game.fill && onTurn && ropeAt(game, c) === null && !socketAt(game, c);
@@ -345,17 +373,17 @@ export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: P
       >
         <svg className={styles.board} viewBox="0 0 320 240" aria-hidden="true">
           <rect
-            x={BOARD.left}
-            y={BOARD.top}
-            width={BOARD.size}
-            height={BOARD.size}
+            x={B.left}
+            y={B.top}
+            width={B.size}
+            height={B.size}
             rx={3}
             fill={g(1)}
             stroke={g(0)}
             strokeWidth={1}
           />
           {cells.map((c) => {
-            const b = cellBox(game, c);
+            const b = cellBox(game, c, B);
             return (
               <rect
                 key={c}
@@ -373,7 +401,7 @@ export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: P
               {Object.entries(game.ropes).map(([c, r]) => (
                 <polyline
                   key={c}
-                  points={line(game, r)}
+                  points={line(game, r, B)}
                   className={`${styles.rope} ${drawn ? styles.faded : ''}`}
                   stroke={rope(Number(c)).color}
                   strokeWidth={thick}
@@ -385,7 +413,7 @@ export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: P
                     <polyline
                       key={`answer-${p.color}`}
                       data-answer={p.color}
-                      points={partLine(game, p.path, drawn[p.color]!)}
+                      points={partLine(game, p.path, drawn[p.color]!, B)}
                       className={styles.rope}
                       stroke={rope(p.color).color}
                       strokeWidth={thick}
@@ -394,18 +422,18 @@ export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: P
                 )}
               {hint && (
                 <polyline
-                  points={line(game, hint.path)}
+                  points={line(game, hint.path, B)}
                   className={styles.hint}
                   stroke={rope(hint.color).color}
                   strokeWidth={thick * 0.5}
                 />
               )}
               {game.board.spots.map((spot) => (
-                <SpotMark key={spot.cell} s={game} spot={spot} />
+                <SpotMark key={spot.cell} s={game} spot={spot} board={B} />
               ))}
               {game.board.pairs.flatMap((p) =>
                 [p.a, p.b].map((cell) => {
-                  const b = cellBox(game, cell);
+                  const b = cellBox(game, cell, B);
                   return (
                     <g key={cell}>
                       <circle
@@ -422,13 +450,29 @@ export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: P
                 }),
               )}
               {game.board.pairs.flatMap((p) =>
-                [p.a, p.b].map((cell) => <Tag key={cell} s={game} pair={p} cell={cell} />),
+                [p.a, p.b].map((cell) => (
+                  <Tag key={cell} s={game} pair={p} cell={cell} board={B} />
+                )),
               )}
+              {/* On a phone: a ring 1.5× a cell round the cell under the finger. */}
+              {fingerCell !== null &&
+                (() => {
+                  const b = cellBox(game, fingerCell, B);
+                  return (
+                    <circle
+                      data-finger-ring=""
+                      className={styles.fingerRing}
+                      cx={b.cx}
+                      cy={b.cy}
+                      r={(b.pitch * BALANCE.phone.touch.pieces.snaggedPack.ringCells) / 2}
+                    />
+                  );
+                })()}
             </>
           )}
         </svg>
 
-        <div className={`${ui.box} ${styles.pairs}`}>
+        <div className={`${ui.box} ${styles.pairs}`} data-moved={moved || undefined}>
           PAIRS {joinedCount(game)}/{game.board.pairs.length}
         </div>
         {drawn && (
@@ -440,6 +484,7 @@ export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: P
           <button
             type="button"
             className={`${ui.button} ${styles.hintButton}`}
+            data-moved={moved || undefined}
             disabled={game.hintsLeft <= 0 || hintArmed || demo}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={() => setHintArmed(true)}
@@ -449,10 +494,19 @@ export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: P
         )}
 
         {game.fill && onTurn && (
-          <span className={`${ui.text} ${styles.empty}`}>{WORDS.emptyCells(emptyCells(game))}</span>
+          <span
+            className={`${ui.text} ${styles.empty}`}
+            style={pieceTouch.look ? { top: below + 2 } : undefined}
+          >
+            {WORDS.emptyCells(emptyCells(game))}
+          </span>
         )}
         {dragging && (
-          <span className={`${ui.text} ${styles.note}`} data-low={game.fill || undefined}>
+          <span
+            className={`${ui.text} ${styles.note}`}
+            data-low={game.fill || undefined}
+            style={pieceTouch.look ? { top: below + (game.fill ? 6.5 : 2) } : undefined}
+          >
             DRAGGING {dragging.name}: NO CROSSING OTHER ROPES
           </span>
         )}
@@ -460,6 +514,7 @@ export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: P
           <span
             className={`${ui.text} ${styles.note} ${styles.wrong}`}
             data-low={game.fill || undefined}
+            style={pieceTouch.look ? { top: below + (game.fill ? 6.5 : 2) } : undefined}
             role="status"
           >
             {WORDS.problem(wrong)}

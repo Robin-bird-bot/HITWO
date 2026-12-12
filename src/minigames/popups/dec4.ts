@@ -25,6 +25,7 @@ import {
   timeBar,
   fromTier,
   ARROWS,
+  LAVA_SWITCH,
   WASD,
 } from './common';
 import { ropeCount } from '../ropeSwing/logic';
@@ -469,12 +470,20 @@ export const FLOOR_IS_LAVA_POPUP: GamePopup = {
     // 52-game-text.md: "THROW A ROCK: E (aim with the mouse)".
     { action: 'THROW A ROCK', inputs: [...key('E'), mouse('Aim with the mouse')] },
   ],
-  // Phone mode (60, section 8; words from 59-60-game-text.md).
+  // Phone mode (60, section 8; words from 59-60-game-text.md). MOVE: TOUCH · STICK
+  // (64-touch-reworks.md, sections 3 and 9; 64-game-text.md): the switch's row for each
+  // pick, then its rows. STICK keeps today's.
   phoneControls: [
-    { action: 'RUN', inputs: [{ stick: 'LEFT' }] },
-    { action: 'JUMP', inputs: [{ button: 'JUMP' }] },
-    { action: 'THROW A ROCK', inputs: [{ gesture: 'Tap where' }] },
+    { action: 'MOVE', inputs: [{ finger: 'Hold a side' }], when: 'touch' },
+    { action: 'RUN', inputs: [{ finger: 'Hold a side' }], when: 'touch' },
+    { action: 'JUMP', inputs: [{ swipe: 'up, or up and to a side' }], when: 'touch' },
+    { action: 'THROW', inputs: [{ gesture: 'Tap twice (from Tier II)' }], when: 'touch' },
+    { action: 'MOVE', inputs: [{ stick: 'LEFT' }], when: 'stick' },
+    { action: 'RUN', inputs: [{ stick: 'LEFT' }], when: 'stick' },
+    { action: 'JUMP', inputs: [{ button: 'JUMP' }], when: 'stick' },
+    { action: 'THROW A ROCK', inputs: [{ gesture: 'Tap where' }], when: 'stick' },
   ],
+  phoneSwitch: LAVA_SWITCH,
   chips: () => ['ONE AT A TIME', 'PASSING'],
   ifFail: [{ who: 'each', label: 'Each hiker caught:', value: 'go back, Burning' }],
   bars: (s) => {

@@ -274,6 +274,14 @@ export function LeafRaker({ settings, hikers, seed, onDone, still = false }: Puz
     return () => window.removeEventListener('blur', clear);
   }, []);
   useDemoBot(demo && running, game, leafRakerBot, (m) => setGame((s) => applyMove(s, m)));
+  // DRAG's demo (64-touch-reworks.md, section 13): a finger mark at the rake's head.
+  const demoHead = demo && dragPick && running ? headOf(game) : null;
+  const headX = demoHead && Math.round(demoHead.cx);
+  const headY = demoHead && Math.round(demoHead.cy);
+  useEffect(() => {
+    phone.finger(headX === null || headY === null ? null : { x: headX, y: headY });
+  }, [headX, headY, phone]);
+  useEffect(() => () => phone.finger(null), [phone]);
 
   // The rake catching leaves, a leaf onto the tarp, a gust, and enough leaves.
   useFrameSounds(game, (a, b) => {
