@@ -23,6 +23,9 @@ import { category, prepNumber, res } from '../prepare';
 import {
   AIM_ROWS,
   AIM_SWITCH,
+  BERRY_SWITCH,
+  COCOA_SWITCH,
+  CORRAL_SWITCH,
   countBar,
   fromTier,
   hikerCount,
@@ -164,11 +167,20 @@ export const COCOA_COUNTER_POPUP: GamePopup = {
     // One short label (the column is 66 wide), so the pop-up's left column fits.
     { action: 'MUG', inputs: [...key('E')] },
   ],
-  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md). MOVE:
+  // TAP · STICK (64-touch-reworks.md, sections 3 and 6; 64-game-text.md): the switch's row
+  // for each pick, then its rows. STICK keeps today's.
   phoneControls: [
-    { action: 'WALK', inputs: [{ stick: 'LEFT' }] },
-    { action: 'MUG', inputs: [{ button: 'MUG' }] },
+    { action: 'MOVE', inputs: [{ finger: 'Tap a brewer or a counter' }], when: 'tap' },
+    { action: 'GO', inputs: [{ finger: 'Tap a brewer or a counter' }], when: 'tap' },
+    { action: 'TAKE A MUG', inputs: [{ swipe: 'down at a brewer' }], when: 'tap' },
+    { action: 'SLIDE A MUG', inputs: [{ swipe: 'left at a counter' }], when: 'tap' },
+    { action: 'BREW FASTER', inputs: [{ finger: 'Hold at an empty brewer' }], when: 'tap' },
+    { action: 'MOVE', inputs: [{ stick: 'LEFT' }], when: 'stick' },
+    { action: 'WALK', inputs: [{ stick: 'LEFT' }], when: 'stick' },
+    { action: 'MUG', inputs: [{ button: 'MUG' }], when: 'stick' },
   ],
+  phoneSwitch: COCOA_SWITCH,
   chips: (s) => [seconds(shiftTime(s)), 'ALL TOGETHER', 'KEEP WHAT YOU WIN'],
   ifFail: KEEP_WINNINGS,
   bars: (s) => {
@@ -256,11 +268,19 @@ export const BERRY_PATCH_POPUP: GamePopup = {
     { action: 'MOVE', inputs: [...ARROWS, OR, ...WASD] },
     { action: 'DROP HONEY', inputs: [...key('E'), OR, ...key('SPACE')] },
   ],
-  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md). MOVE:
+  // STICK · SWIPE (64-touch-reworks.md, sections 3 and 7; 64-game-text.md): the switch's row
+  // for each pick, then its rows. STICK keeps today's.
   phoneControls: [
-    { action: 'WALK', inputs: [{ stick: 'LEFT' }] },
-    { action: 'DROP HONEY', inputs: [{ button: 'HONEY' }] },
+    { action: 'MOVE', inputs: [{ stick: 'LEFT' }], when: 'stick' },
+    { action: 'WALK', inputs: [{ stick: 'LEFT' }], when: 'stick' },
+    { action: 'DROP HONEY', inputs: [{ button: 'HONEY' }], when: 'stick' },
+    { action: 'MOVE', inputs: [{ swipe: 'that way' }], when: 'swipe' },
+    { action: 'WALK', inputs: [{ swipe: 'that way' }], when: 'swipe' },
+    { action: 'STOP', inputs: [{ gesture: 'Tap' }], when: 'swipe' },
+    { action: 'HONEY', inputs: [{ button: 'HONEY' }], when: 'swipe' },
   ],
+  phoneSwitch: BERRY_SWITCH,
   chips: (s) => {
     const o = berryOptions(s);
     const n = bearsIn(o).length;
@@ -408,8 +428,16 @@ export const CORRAL_POPUP: GamePopup = {
         line('A fox runs the fence. It catches you on the fence.', fromTier(3)),
     ),
   controls: [{ action: 'WALK', inputs: [...ARROWS, OR, ...WASD] }],
-  // Phone mode (60, section 8).
-  phoneControls: [{ action: 'WALK', inputs: [{ stick: 'LEFT' }] }],
+  // Phone mode (60, section 8). MOVE: STICK · SWIPE (64-touch-reworks.md, sections 3 and 7;
+  // 64-game-text.md): the switch's row for each pick, then its rows. STICK keeps today's.
+  phoneControls: [
+    { action: 'MOVE', inputs: [{ stick: 'LEFT' }], when: 'stick' },
+    { action: 'WALK', inputs: [{ stick: 'LEFT' }], when: 'stick' },
+    { action: 'MOVE', inputs: [{ swipe: 'that way' }], when: 'swipe' },
+    { action: 'WALK', inputs: [{ swipe: 'that way' }], when: 'swipe' },
+    { action: 'STOP', inputs: [{ gesture: 'Tap' }], when: 'swipe' },
+  ],
+  phoneSwitch: CORRAL_SWITCH,
   chips: () => ['ONE AT A TIME', 'SHARED MEADOW'],
   ifFail: [{ who: 'each', label: 'Rope snapped:', value: 'fails' }],
   bars: (s) => {

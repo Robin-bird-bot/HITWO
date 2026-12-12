@@ -182,10 +182,19 @@ const MOVE: Record<string, Expect> = {
   berryPatch: {
     scheme: BERRY_PATCH_PHONE,
     source: berrySource,
+    // MOVE: STICK · SWIPE (64, section 7): the stick only with STICK, the swipes and taps with SWIPE.
     left: ['stick WALK four'],
     right: ['button HONEY'],
-    onGame: [],
-    rows: ['WALK: Left stick', 'DROP HONEY: HONEY'],
+    onGame: ['swipe', 'tap'],
+    rows: [
+      'MOVE: Left stick',
+      'WALK: Left stick',
+      'DROP HONEY: HONEY',
+      'MOVE: Swipe that way',
+      'WALK: Swipe that way',
+      'STOP: Tap',
+      'HONEY: HONEY',
+    ],
   },
   hailstorm: {
     scheme: HAILSTORM_PHONE,
@@ -199,10 +208,17 @@ const MOVE: Record<string, Expect> = {
   corral: {
     scheme: CORRAL_PHONE,
     source: corralSource,
+    // MOVE: STICK · SWIPE (64, section 7).
     left: ['stick WALK four'],
     right: [],
-    onGame: [],
-    rows: ['WALK: Left stick'],
+    onGame: ['swipe', 'tap'],
+    rows: [
+      'MOVE: Left stick',
+      'WALK: Left stick',
+      'MOVE: Swipe that way',
+      'WALK: Swipe that way',
+      'STOP: Tap',
+    ],
   },
   pileJump: {
     scheme: PILE_JUMP_PHONE,
@@ -216,10 +232,16 @@ const MOVE: Record<string, Expect> = {
   leafRaker: {
     scheme: LEAF_RAKER_PHONE,
     source: rakerSource,
+    // RAKE: DRAG · STICKS (64, section 8): the sticks only with STICKS; a drag either way.
     left: ['stick WALK'],
     right: ['stick RAKE'],
-    onGame: ['drag'],
-    rows: ['WALK: Left stick', 'AIM THE RAKE: Right stick, or drag'],
+    onGame: ['drag', 'drag'],
+    rows: [
+      'RAKE: Drag on the lawn',
+      'RAKE: Left stick Right stick',
+      'WALK: Left stick',
+      'AIM THE RAKE: Right stick, or drag',
+    ],
   },
 };
 

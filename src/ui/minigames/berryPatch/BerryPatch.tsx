@@ -18,7 +18,8 @@
  *
  * Arrows or WASD walk (held); E or Space drops the honey. On a phone
  * (60-phone-controls.md, section 8): the WALK stick (four ways) and HONEY
- * in the strips.
+ * in the strips. MOVE: SWIPE (64-touch-reworks.md, section 7): a swipe
+ * anywhere keeps walking that way, a tap stops at the next tile.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { berryPatchBot, type BerryMove } from '../../../minigames/berryPatch/bot';
@@ -56,7 +57,9 @@ import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { HikerFigure } from '../shell/HikerFigure';
 import { usePhoneInput } from '../phone';
-import { BERRY_PATCH_PHONE, berryEarly, DIR_VECTOR } from './phoneBerryPatch';
+import { usePlayerTouch } from '../phone/playTouch';
+import { hintFor } from '../phone/scheme';
+import { BERRY_PATCH_PHONE, berryEarly, berrySwipe, DIR_VECTOR } from './phoneBerryPatch';
 import { NO_TURN, type EarlyTurn } from '../phone/earlyTurn';
 import { useMinigameColors } from '../useMinigameColor';
 
@@ -122,13 +125,27 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
   // Phone mode: the WALK stick and HONEY hold this game's keys.
   const phone = usePhoneInput(BERRY_PATCH_PHONE, who ? { active: byId(who) } : {});
+  // MOVE: SWIPE (64-touch-reworks.md, section 7): swipes and taps anywhere, the strips too.
+  const swipe = phone.on && phone.choice === 'swipe';
+  const sceneRef = useRef<HTMLDivElement>(null);
+  const touch = usePlayerTouch(
+    sceneRef,
+    phone,
+    running && swipe,
+    {
+      onSwipe: (way) => setGame((s) => berrySwipe(s, way)),
+      onTap: () => setGame((s) => berrySwipe(s, 'tap')),
+    },
+    4,
+    true,
+  );
 
   // The ways held, the last pressed last: the hiker walks the last one.
   const held = useRef<Dir[]>([]);
   // On a phone a turn pushed a moment early still counts (63-phone-patch.md,
   // section 9.4): the way held goes through `berryEarly`, each frame and as
-  // it changes.
-  const early = phone.on && !demo;
+  // it changes. A swipe holds its way in the game itself.
+  const early = phone.on && !demo && !swipe;
   const turn = useRef<EarlyTurn>(NO_TURN);
   const give = (s: BerryPatchState): BerryPatchState => {
     const e = berryEarly(s, turn.current, held.current.at(-1) ?? null);
@@ -265,6 +282,7 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
 
   return (
     <GameShell
+      ref={sceneRef}
       still={still}
       name={WORDS.name}
       tier={game.tier}
@@ -273,12 +291,13 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
         value: game.clock / Math.max(1, startClock),
         live: running,
       }}
-      hint={phone.on ? BERRY_PATCH_PHONE.hint : WORDS.hint}
+      hint={phone.on ? hintFor(BERRY_PATCH_PHONE, phone.choice) : WORDS.hint}
       banner={banner}
       hikers={hikers}
       word={word}
       active={game.over ? undefined : who}
       extra={popped}
+      {...touch}
     >
       <Scene>
         <rect width={320} height={240} fill={g(6)} />

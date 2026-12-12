@@ -226,7 +226,8 @@ describe('early turns (63, section 9.4)', () => {
 
   it('the games use it only on a phone, and the demo keeps its own steering', () => {
     for (const src of [berrySource, corralSource]) {
-      expect(src).toContain('const early = phone.on && !demo;');
+      // Not with SWIPE (64-touch-reworks.md, section 7): a swipe holds its way in the game itself.
+      expect(src).toContain('const early = phone.on && !demo && !swipe;');
       expect(src).toMatch(
         /useFixedLoop\(running, setGame, early \? \(s, dt\) => tick\(give\(s\), dt\) : tick\)/,
       );

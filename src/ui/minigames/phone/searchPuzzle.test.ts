@@ -97,11 +97,17 @@ describe('Search and Puzzle on a phone (section 8)', () => {
       right: ['stick LIGHT'],
       game: ['tap'],
     });
-    // The station: WALK (ALL THE WAY: RUN) left, SEARCH above LOOK right, a tap too.
-    expect(strips(PHONE_CREEPY)).toEqual({
+    // The station with STICKS (64, section 5: today's): WALK (ALL THE WAY: RUN) left,
+    // SEARCH above LOOK right, a tap too. TAP: the LIGHT stick, taps and double taps.
+    expect(strips(PHONE_CREEPY, 'sticks')).toEqual({
       left: ['stick WALK'],
       right: ['button SEARCH', 'stick LOOK'],
       game: ['tap'],
+    });
+    expect(strips(PHONE_CREEPY, 'tap')).toEqual({
+      left: [],
+      right: ['stick LIGHT'],
+      game: ['tap', 'double tap'],
     });
     expect(PHONE_CREEPY.left![0]).toMatchObject({ sub: 'ALL THE WAY: RUN' });
     // Find the Object: a tap; the dark modes add the light.
@@ -161,7 +167,8 @@ describe('the pop-up’s phone rows (59-60-game-text.md)', () => {
       'LIGHT: Right stick',
       'FIND: Tap a mitten in the light',
     ]);
-    expect(rows('creepyStation')).toEqual([
+    expect(rows('creepyStation', 'sticks')).toEqual([
+      'MOVE: Left stick Right stick',
       'WALK: Left stick',
       'RUN: Left stick all the way',
       'LOOK: Right stick',

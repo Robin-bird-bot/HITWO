@@ -88,6 +88,12 @@ export interface LeafRakerState {
   /** Walking: −1, 0 or 1 each way (held keys or Pad buttons). */
   walkX: -1 | 0 | 1;
   walkY: -1 | 0 | 1;
+  /**
+   * RAKE: DRAG on a phone (64-touch-reworks.md, section 8): the finger on the
+   * lawn, or null. The rake points from the hiker toward it, and the hiker
+   * walks to stand the rake's reach behind it.
+   */
+  drag: { x: number; y: number } | null;
   /** Whether leaves near the tarp's edge blow off in a gust (Tier IV and V). */
   edge: boolean;
   stage: Stage;
@@ -318,6 +324,7 @@ export function newLeafRaker(
     pointer: null,
     walkX: 0,
     walkY: 0,
+    drag: null,
     edge: edgeFor(tier, opts.edge),
     stage: 'play',
     stageTime: 0,
@@ -353,22 +360,61 @@ export function aimAt(s: LeafRakerState, x: number, y: number): LeafRakerState {
   return { ...s, pointer: { x, y } };
 }
 
+/**
+ * DRAG (64-touch-reworks.md, section 8): a finger on the lawn at (x, y), or
+ * let go (null): the hiker stops where they are and the rake stays as it
+ * was.
+ */
+export function dragTo(s: LeafRakerState, p: { x: number; y: number } | null): LeafRakerState {
+  if (p === null) return s.drag === null ? s : { ...s, drag: null };
+  if (s.drag && s.drag.x === p.x && s.drag.y === p.y) return s;
+  return { ...s, drag: { x: p.x, y: p.y } };
+}
+
 // ── The physics ───────────────────────────────────────────────────────────
+
+/**
+ * DRAG (64, section 8): where the hiker walks to, at `walk` [70], to stand
+ * the rake's `reach` [26] behind the finger, so the head ends up under it;
+ * within that reach they stand. And the rake's way from the hiker to the
+ * finger (null right by the hiker, where it means nothing).
+ */
+export function dragStep(
+  s: Pick<LeafRakerState, 'x' | 'y'>,
+  finger: { x: number; y: number },
+  h: number,
+): { x: number; y: number; angle: number | null } {
+  const dx = finger.x - s.x;
+  const dy = finger.y - s.y;
+  const d = Math.hypot(dx, dy);
+  const go = Math.min(LR.walk * h, d - LR.reach);
+  const B = LR.hikerBox;
+  const x = go > 0 ? clamp(s.x + (dx / d) * go, B.left, B.right) : s.x;
+  const y = go > 0 ? clamp(s.y + (dy / d) * go, B.top, B.bottom) : s.y;
+  const ax = finger.x - x;
+  const ay = finger.y - y;
+  return { x, y, angle: Math.hypot(ax, ay) >= LR.minAim ? Math.atan2(ay, ax) : null };
+}
 
 /** One short step: the hiker walks, the rake turns, the head moves the leaves it touches. */
 function step(s: LeafRakerState, leaves: Leaf[], h: number): LeafRakerState {
-  // The hiker walks (diagonals no faster).
+  // The hiker walks (diagonals no faster); with a finger down (DRAG), toward it.
   let x = s.x;
   let y = s.y;
   const len = Math.hypot(s.walkX, s.walkY);
-  if (len > 0) {
+  const dragged = s.drag ? dragStep(s, s.drag, h) : null;
+  if (dragged) {
+    x = dragged.x;
+    y = dragged.y;
+  } else if (len > 0) {
     const B = LR.hikerBox;
     x = clamp(x + (LR.walk * s.walkX * h) / len, B.left, B.right);
     y = clamp(y + (LR.walk * s.walkY * h) / len, B.top, B.bottom);
   }
-  // The rake turns toward the pointer's way from the middle, quickly but not at once.
+  // The rake turns toward the pointer's way from the middle (DRAG: from the
+  // hiker to the finger), quickly but not at once.
   let angle = s.angle;
-  const want = s.pointer ? aimAngle(s.pointer) : null;
+  const want = dragged ? dragged.angle : s.pointer ? aimAngle(s.pointer) : null;
   if (want !== null) {
     const turn = wrap(want - angle);
     const most = LR.turnRate * h;
@@ -472,6 +518,7 @@ function finish(s: LeafRakerState, outcome: Outcome): LeafRakerState {
     stageTime: 0,
     walkX: 0,
     walkY: 0,
+    drag: null,
     outcome,
     final: counts(s),
   };

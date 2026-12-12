@@ -3466,6 +3466,15 @@ export const BALANCE = {
       /** A double tap: two taps this close in time (ms) and place (px). */
       doubleMs: 320,
       doublePx: 30,
+      /**
+       * The ranger stations' double tap, and Abandoned's double-click on a
+       * computer (64-touch-reworks.md, section 5): two within this long (ms)
+       * run there (Abandoned only; in Bountiful a second tap walks as the
+       * first). Was Abandoned's own; its clicks also count within this many
+       * cells of each other. TODO(wyatt): [350] ms, [1] cell (today's).
+       */
+      stationDoubleMs: 350,
+      stationDoubleCells: 1,
       /** A hold: pressed past this long (ms). */
       holdMs: 150,
     },
@@ -3574,6 +3583,40 @@ export const BALANCE = {
       fallenBranch: { strokeTravel: 10 },
       /** In the pop-up's demo, the strip's button the bot just pressed stays lit this long (s). TODO(wyatt): [0.15], Claude's call. */
       mirrorSec: 0.15,
+    },
+    /**
+     * The touch reworks (64-touch-reworks.md, Part C): new picks on the
+     * pop-up's switch. Berry Patch and Corral's SWIPE and Leaf Raker's DRAG
+     * use the gestures' own numbers (`gesture` above) and the games' own
+     * (Leaf Raker's `walk` [70] and `reach` [26]).
+     */
+    touch: {
+      /** Cocoa Counter's TAP (§6). */
+      cocoa: {
+        /**
+         * A tap this close to a brewer's box (scene units) picks it, and a tap
+         * this far above or below a counter picks the counter (the nearest
+         * one where they overlap). TODO(wyatt): [10].
+         */
+        reach: 10,
+        /** Swipes made on the way to a spot, kept and done on arrival, in order: at most this many. TODO(wyatt): [3]. */
+        keep: 3,
+      },
+      /** The ranger stations' TAP (§5). */
+      station: {
+        /**
+         * The thing nearest a tap within this many cells counts as tapped: a
+         * piece of furniture, a door or stairs, the open back door. TODO(wyatt): [1.5].
+         */
+        pick: 1.5,
+        /** The piece the hiker's headed for blinks its outline this many times a second. TODO(wyatt): [2]. */
+        blinkHz: 2,
+        /**
+         * A floor target's ring fades over the hiker's last this many cells
+         * to it (Claude's call). TODO(wyatt): [2].
+         */
+        ringFadeCells: 2,
+      },
     },
   },
   /**

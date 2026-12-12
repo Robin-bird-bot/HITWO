@@ -2,7 +2,8 @@
  * Corral on the GPS (48-hikers-games-and-gallery.md, section 9.8): a meadow
  * from above. Roped-off ground turns to pasture; the rope being laid is a
  * dark line; the elk bounds about the open meadow. On a phone
- * (60-phone-controls.md, section 8), the WALK stick, four ways.
+ * (60-phone-controls.md, section 8), the WALK stick, four ways; or MOVE:
+ * SWIPE (64-touch-reworks.md, section 7), swipes anywhere and a tap to stop.
  *
  * The look (50-gallery-mode-fixes-and-new-looks.md, section 10): a fenced
  * meadow in the pines, trampled grass for the roped-off ground, the rope
@@ -28,8 +29,16 @@ import {
 import { g, RED } from '../../../minigames/greens';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import { usePhoneInput } from '../phone';
+import { usePlayerTouch } from '../phone/playTouch';
+import { hintFor } from '../phone/scheme';
 import { DIR_VECTOR } from '../berryPatch/phoneBerryPatch';
-import { CORRAL_INPUT, CORRAL_PHONE, corralEarly, type CorralInput } from './phoneCorral';
+import {
+  CORRAL_INPUT,
+  CORRAL_PHONE,
+  corralEarly,
+  corralSwipe,
+  type CorralInput,
+} from './phoneCorral';
 import { useDemoBot, useDemoMode } from '../demo';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
@@ -83,10 +92,23 @@ export function Corral({ settings, hikers, seed, onDone, still = false }: Puzzle
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
   // Phone mode: the WALK stick holds the arrows; the demo moves its knob as the bot walks.
   const phone = usePhoneInput(CORRAL_PHONE, who ? { active: byId(who) } : {});
+  // MOVE: SWIPE (64-touch-reworks.md, section 7): swipes and taps anywhere, the strips too.
+  const swipe = phone.on && phone.choice === 'swipe';
+  const touch = usePlayerTouch(
+    sceneRef,
+    phone,
+    running && swipe,
+    {
+      onSwipe: (way) => setGame((s) => corralSwipe(s, way)),
+      onTap: () => setGame((s) => corralSwipe(s, 'tap')),
+    },
+    4,
+    true,
+  );
   // On a phone a turn pushed a moment early still counts (63-phone-patch.md,
   // section 9.4): the way held goes through `corralEarly`, each frame and as
-  // it changes.
-  const early = phone.on && !demo;
+  // it changes. A swipe holds its way in the game itself.
+  const early = phone.on && !demo && !swipe;
   const heldWay = useRef<Dir | null>(null);
   const input = useRef<CorralInput>(CORRAL_INPUT);
   const give = (s: CorralState): CorralState => {
@@ -156,7 +178,7 @@ export function Corral({ settings, hikers, seed, onDone, still = false }: Puzzle
       }}
       hint={
         phone.on
-          ? CORRAL_PHONE.hint
+          ? hintFor(CORRAL_PHONE, phone.choice)
           : 'WALK THE FENCE, STEP OFF TO LAY ROPE, AND MEET THE FENCE AGAIN. KEEP IT FROM THE ELK.'
       }
       banner={
@@ -169,6 +191,7 @@ export function Corral({ settings, hikers, seed, onDone, still = false }: Puzzle
       hikers={hikers}
       word={(id) => turnWord(game.turns, id)}
       active={game.over ? undefined : who}
+      {...touch}
     >
       <Scene>
         <defs>

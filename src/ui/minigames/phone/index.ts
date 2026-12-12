@@ -29,7 +29,11 @@
  *
  * 3. Taps, swipes, holds and drags on the game itself:
  *    `{...useGameGestures(sceneRef, { onTap, onSwipe, onDrag }, { on: phone.on && !demo })}`
- *    on the play area (points in scene units).
+ *    on the play area (points in scene units). With `screen: true` in the
+ *    scheme (or for some picks) and in the hook's options, a finger on a
+ *    strip, off its controls, reaches them too, at its scene position (x
+ *    below 0 or above 320); a tap that picks a spot checks `inScene`
+ *    (64-touch-reworks.md, section 4).
  *
  * 4. In the pop-up's demo, let the bot show the controls it would use:
  *    `phone.mirror('run', vector)` or `phone.mirror('jump', true)`.
@@ -71,6 +75,7 @@ export { PhoneToggle } from './PhoneToggle';
 export {
   buttonSize,
   controlsFor,
+  screenFor,
   type ButtonControl,
   type NoteControl,
   type OnGame,
@@ -79,6 +84,7 @@ export {
   type StickControl,
   type ToggleControl,
 } from './scheme';
+export { inScene, onControl, stripTouch } from './screenTouch';
 export { Stick } from './Stick';
 export {
   ARROW_KEYS,
@@ -98,6 +104,7 @@ export {
   PhoneStoreContext,
   type PhoneLook,
   type PhoneStore,
+  type ScreenTouch,
   type StickState,
   useStoreVersion,
 } from './store';

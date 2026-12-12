@@ -37,6 +37,8 @@ export interface ShellProps {
   onPointerDown?(e: ReactPointerEvent): void;
   onPointerMove?(e: ReactPointerEvent): void;
   onPointerUp?(e: ReactPointerEvent): void;
+  /** A cancelled finger (a phone's gestures tell it from a lift); `onPointerUp` when not given. */
+  onPointerCancel?(e: ReactPointerEvent): void;
   /** Drawn over the HUD (buttons the player presses). */
   overlay?: ReactNode;
   children: ReactNode;
@@ -57,6 +59,7 @@ export const GameShell = forwardRef<HTMLDivElement, ShellProps>(function GameShe
     onPointerDown,
     onPointerMove,
     onPointerUp,
+    onPointerCancel = onPointerUp,
     overlay,
     children,
   },
@@ -70,7 +73,7 @@ export const GameShell = forwardRef<HTMLDivElement, ShellProps>(function GameShe
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
+        onPointerCancel={onPointerCancel}
         onContextMenu={(e) => e.preventDefault()}
       >
         <HikerSprites hikers={hikers}>{children}</HikerSprites>
