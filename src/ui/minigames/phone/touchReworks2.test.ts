@@ -47,8 +47,16 @@ import { TRAILS_BUTTONS_HINT, TRAILS_PHONE, trailsLit } from '../signsTrails/pho
 import { DemoMarks } from './DemoMarks';
 import { arrowOf, DIR_WAY } from './markShapes';
 import { liftOf, pickPiece, pickReachOf, unitPxOf } from './pieces';
-import { createPhoneStore } from './store';
+import { createPhoneStore, PhoneStoreContext } from './store';
+import { usePhoneInput } from './usePhoneInput';
+import { PHONE_BOUNTIFUL } from '../station/phoneStation';
+import { abandonedBot } from '../../../minigames/abandonedStation/bot';
+import { newAbandoned, tick as abandonedTick } from '../../../minigames/abandonedStation/logic';
+import { VIEW } from '../station/coords';
+import { demoTapAt } from '../station/demoTaps';
 import cocoaSource from '../cocoaCounter/CocoaCounter.tsx?raw';
+import creepySource from '../creepyStation/CreepyStation.tsx?raw';
+import bountifulSource from '../abandonedStation/AbandonedStation.tsx?raw';
 import berrySource from '../berryPatch/BerryPatch.tsx?raw';
 import corralSource from '../corral/Corral.tsx?raw';
 import rakerSource from '../leafRaker/LeafRaker.tsx?raw';
@@ -507,6 +515,68 @@ describe('the pop-up’s demo (section 13)', () => {
     expect(up.end.x).toBeCloseTo(10);
     expect(up.end.y).toBeCloseTo(50 - BALANCE.phone.touch.demo.arrow);
     expect(DIR_WAY).toEqual(['up', 'right', 'down', 'left']);
+  });
+
+  it('the stations’ TAP: a tap ring where the bot walks to or clicks (the demo only)', () => {
+    const ST = BALANCE.minigames.station;
+    const furniture = [
+      { id: 4, x: 6, y: 3, w: 2, kind: 'desk', room: 0 },
+      { id: 7, x: 10, y: 5, w: 1, kind: 'locker', room: 1 },
+    ] as const;
+    const pos = { x: 2.5, y: 8.5 };
+    // A walk: the cell's middle; a search or a hide: the piece's middle; getting out: the hiker.
+    expect(demoTapAt({ walk: { x: 3, y: 4 } }, furniture, pos)).toEqual({
+      x: ST.left + 3.5 * ST.cell,
+      y: ST.top + 4.5 * ST.cell,
+    });
+    expect(demoTapAt({ search: 4 }, furniture, pos)).toEqual({
+      x: ST.left + 7 * ST.cell,
+      y: ST.top + 3.5 * ST.cell,
+    });
+    expect(demoTapAt({ hide: 7 }, furniture, pos)).toEqual({
+      x: ST.left + 10.5 * ST.cell,
+      y: ST.top + 5.5 * ST.cell,
+    });
+    expect(demoTapAt('unhide', furniture, pos)).toEqual({
+      x: ST.left + 2.5 * ST.cell,
+      y: ST.top + 8.5 * ST.cell,
+    });
+    expect(demoTapAt({ search: 99 }, furniture, pos)).toBeNull();
+    // A big station's camera moves the ring with the picture.
+    expect(demoTapAt({ walk: { x: 3, y: 4 } }, furniture, pos, { x: -40, y: 12 })).toEqual({
+      x: ST.left + 3.5 * ST.cell - 40,
+      y: ST.top + 4.5 * ST.cell + 12,
+    });
+    // Bountiful's bot: its first walk's ring lands on the station, where a player would tap.
+    let st = newAbandoned({ tier: 2, pool: ['wood', 'metal'] }, ['a'], 3);
+    for (let k = 0; k < 600 && !playing(st.turns); k++) st = abandonedTick(st, 1 / 60);
+    const a = abandonedBot(st, {});
+    expect(a).not.toBeNull();
+    const at = demoTapAt(a!, st.plan.furniture, st.pos)!;
+    expect(at.x).toBeGreaterThanOrEqual(VIEW.x);
+    expect(at.x).toBeLessThanOrEqual(VIEW.x + VIEW.w);
+    expect(at.y).toBeGreaterThanOrEqual(VIEW.y);
+    expect(at.y).toBeLessThanOrEqual(VIEW.y + VIEW.h);
+    // Both stations mark only in TAP, through the demo's `phone.mark` (a no-op in play).
+    expect(creepySource).toMatch(
+      /if \(tapPick\) \{\s+const at = demoTapAt\(a, game\.plan\.furniture, game\.pos, cameraShift\(camera\)\);\s+if \(at\) phone\.mark\(\{ kind: 'tap', \.\.\.at \}\);/,
+    );
+    expect(bountifulSource).toMatch(
+      /if \(tapPick\) \{\s+const at = demoTapAt\(a, game\.plan\.furniture, game\.pos\);\s+if \(at\) phone\.mark\(\{ kind: 'tap', \.\.\.at \}\);/,
+    );
+    // `phone.mark` shows only in the pop-up's demo: on the phone layer (play) it adds nothing.
+    const Marks = () => {
+      usePhoneInput(PHONE_BOUNTIFUL).mark({ kind: 'tap', x: 1, y: 2 });
+      return null;
+    };
+    const marksIn = (store: ReturnType<typeof createPhoneStore>) => {
+      renderToStaticMarkup(
+        createElement(PhoneStoreContext.Provider, { value: store }, createElement(Marks)),
+      );
+      return store.marks().length;
+    };
+    expect(marksIn(createPhoneStore(false))).toBe(0);
+    expect(marksIn(createPhoneStore(true))).toBe(1);
   });
 
   it('each new pick shows the bot’s input', () => {
