@@ -33,6 +33,10 @@ function twoRooms(): Plan {
       { x0: 1, y0: 1, x1: 9, y1: 19 },
       { x0: 11, y0: 1, x1: 36, y1: 19 },
     ],
+    // No doorways in the graph: the bears stay where they're put.
+    doorways: [],
+    exits: [],
+    startRooms: [0],
     furniture: [],
     start: { x: 1.5, y: 19.5 },
     entrance: { x: 1, y: 20 },
@@ -43,8 +47,8 @@ const bearAt = (x: number, y: number, wanders = false): Bear => ({
   pos: { x, y },
   facing: 0,
   mode: 'patrol',
-  route: [],
-  stop: 0,
+  recent: [],
+  goal: null,
   path: [],
   target: null,
   sawAt: -9,
@@ -52,6 +56,8 @@ const bearAt = (x: number, y: number, wanders = false): Bear => ({
   turnAt: 99,
   sawHide: false,
   wanders,
+  stay: { x, y, at: 0 },
+  nearHide: null,
 });
 
 /** The open station with the hiker and one bear placed (cell middles). */

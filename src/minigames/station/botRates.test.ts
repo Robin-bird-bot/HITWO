@@ -11,10 +11,11 @@
  *
  * Every seed (300 a tier) with
  * `SLOW_TESTS=1 npx vitest run src/minigames/station/botRates.test.ts --silent=false`;
- * a few without SLOW_TESTS.
+ * a few without SLOW_TESTS. With every seed, each rate must be at least
+ * main's (`MAIN`, measured the same way before sections 1–2).
  */
 import { afterAll, describe, expect, it } from 'vitest';
-import { samples } from '../../test/slow';
+import { samples, SLOW_TESTS } from '../../test/slow';
 import { abandonedBot } from '../abandonedStation/bot';
 import {
   newAbandoned,
@@ -38,6 +39,32 @@ import type { Tier } from '../types';
 const TIERS = [1, 2, 3, 4, 5] as const;
 const PARTY = ['a', 'b', 'c'];
 const POOL = ['wood', 'metal'];
+/** Main's rates (Dec 11, 300 seeds a tier, before 64 sections 1–2), by tier. */
+const MAIN = {
+  creepy: {
+    1: { a: 0.993, b: 0.967 },
+    2: { a: 0.95, b: 0.846 },
+    3: { a: 0.967, b: 0.863 },
+    4: { a: 0.84, b: 0.663 },
+    5: { a: 0.667, b: 0.477 },
+  },
+  bountiful: {
+    1: { a: 0.367, b: 2.99 },
+    2: { a: 0.341, b: 3.62 },
+    3: { a: 0.076, b: 2.74 },
+    4: { a: 0.079, b: 3.02 },
+    5: { a: 0.06, b: 2.57 },
+  },
+} as const;
+
+/** At least main's rate (every seed only: a few samples swing too much). Rounding slack: 0.001. */
+function atLeastMain(r: { a: number; b: number }, main: { a: number; b: number }) {
+  expect(r.a).toBeGreaterThanOrEqual(0);
+  if (!SLOW_TESTS) return;
+  expect(r.a).toBeGreaterThanOrEqual(main.a - 0.001);
+  expect(r.b).toBeGreaterThanOrEqual(main.b - 0.001);
+}
+
 const SEEDS = samples(
   Array.from({ length: 300 }, (_, k) => k + 1),
   3,
@@ -126,7 +153,7 @@ describe('the station bots’ pass rates (64, section 2.6)', () => {
     (tier) => {
       const r = creepyRates(tier);
       creepy.set(tier, r);
-      expect(r.a).toBeGreaterThanOrEqual(0);
+      atLeastMain(r, MAIN.creepy[tier]);
     },
     SLOW_MS,
   );
@@ -136,7 +163,7 @@ describe('the station bots’ pass rates (64, section 2.6)', () => {
     (tier) => {
       const r = bountifulRates(tier);
       bountiful.set(tier, r);
-      expect(r.a).toBeGreaterThanOrEqual(0);
+      atLeastMain(r, MAIN.bountiful[tier]);
     },
     SLOW_MS,
   );

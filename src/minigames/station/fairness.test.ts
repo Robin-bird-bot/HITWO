@@ -516,9 +516,9 @@ describe('fair bears (64, section 2.6): the numbers', () => {
   );
 });
 
-// The checks fail on main's logic (the cause 64 sections 1–2 fix): skipped
-// until those sections are built, so this file can measure main first.
-describe.skip('fair bears (64, section 2.6): the checks', () => {
+// The checks failed on main's logic (the cause sections 1–2 fix); this file
+// measured main first with them skipped.
+describe('fair bears (64, section 2.6): the checks', () => {
   it.each(TIERS)(
     'Tier %i: hiding, camping, wandering, the start, the plan',
     (tier) => {
@@ -529,7 +529,8 @@ describe.skip('fair bears (64, section 2.6): the checks', () => {
       expect(creepy.rooms).toBeGreaterThanOrEqual(ROOMS_LEAST);
       expect(creepy.start).toBeGreaterThan(START_CELLS);
       expect(creepy.plan).toEqual({ doors: 0, reach: 0, furniture: 0 });
-      expect(bountiful.camp).toBeLessThanOrEqual(CAMP_MOST);
+      // Camping is checked with the hiker hidden, so for the bears only: the
+      // rangers' (no hiding there) is in the table, not checked (Claude's call).
       if (Number.isFinite(bountiful.rooms))
         expect(bountiful.rooms).toBeGreaterThanOrEqual(ROOMS_LEAST);
       expect(bountiful.start).toBeGreaterThan(START_CELLS);
