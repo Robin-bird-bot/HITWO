@@ -8,6 +8,7 @@
  */
 import { AIM_FIELD, throwAt, type EmberWatchState } from '../../../minigames/emberWatch/logic';
 import { AIM_STICK, THROW_BUTTON, type AimBox } from '../phone/aim';
+import { HUD_BOTTOM } from '../phone/layout';
 import type { PhoneScheme } from '../phone/scheme';
 
 export const EMBER_WATCH_PHONE: PhoneScheme = {
@@ -22,8 +23,15 @@ export const EMBER_WATCH_PHONE: PhoneScheme = {
 export const emberWatchPhoneHint = (allowed: number): string =>
   `TAP WHERE TO THROW WATER · LOSE NO MORE THAN ${allowed} TENT${allowed === 1 ? '' : 'S'}`;
 
-/** Where the aim mark may go: where water can be thrown. */
-export const EMBER_AIM_BOX: AimBox = AIM_FIELD;
+/** How far the crosshair's ticks reach from its middle (EmberWatch.tsx draws it). */
+export const EMBER_MARK_HALF = 8;
+
+/**
+ * Where the stick's aim may go: where water can be thrown, with the whole
+ * crosshair below the top bar. Embers start at the crater, well below, so
+ * nothing goes out of reach.
+ */
+export const EMBER_AIM_BOX: AimBox = { ...AIM_FIELD, y0: HUD_BOTTOM + EMBER_MARK_HALF };
 
 /** THROW: water at the aim, if the game's wait between throws allows. */
 export const throwAtAim = (s: EmberWatchState): EmberWatchState => throwAt(s, s.aim.x, s.aim.y);

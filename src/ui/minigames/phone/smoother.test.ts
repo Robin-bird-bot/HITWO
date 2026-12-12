@@ -40,15 +40,22 @@ import { unmarked } from '../../../test/tri';
 import { berryEarly, BERRY_PATCH_PHONE } from '../berryPatch/phoneBerryPatch';
 import { laneAt, padFor } from '../campfireSingAlong/phoneCampfireSingAlong';
 import { CORRAL_INPUT, corralEarly, type CorralInput } from '../corral/phoneCorral';
-import { EMBER_AIM_BOX, throwAtAim } from '../emberWatch/phoneEmberWatch';
+import { EMBER_AIM_BOX, EMBER_MARK_HALF, throwAtAim } from '../emberWatch/phoneEmberWatch';
 import {
   aimThrough,
+  CROSS_HALF,
   HAIL_AIM_BOX,
   HAILSTORM_PHONE,
   throwThrough,
 } from '../hailstorm/phoneHailstorm';
 import { PILE_JUMP_PHONE } from '../pileJump/phonePileJump';
-import { SQUIRREL_AIM_BOX, throwAtMark } from '../squirrelTheft/phoneSquirrelTheft';
+import {
+  CLOCK_BOTTOM,
+  SQUIRREL_AIM_BOX,
+  SQUIRREL_MARK,
+  throwAtMark,
+} from '../squirrelTheft/phoneSquirrelTheft';
+import { BAR_TOP, HUD_BOTTOM } from './layout';
 import { guessPlaces, signHalf } from '../traildle/layout';
 import sheetSource from '../PhoneSheet.tsx?raw';
 import berrySource from '../berryPatch/BerryPatch.tsx?raw';
@@ -311,10 +318,29 @@ describe('AIM: TAP · STICK (63, section 11)', () => {
       y: 82,
     });
     expect(moveMark({ x: 300, y: 100 }, { x: 1, y: 0 }, 1, HAIL_AIM_BOX).x).toBe(HAIL_AIM_BOX.x1);
-    expect(moveMark({ x: 160, y: 60 }, { x: 0, y: -1 }, 1, EMBER_AIM_BOX).y).toBe(AIM_FIELD.y0);
+    expect(moveMark({ x: 160, y: 60 }, { x: 0, y: -1 }, 1, EMBER_AIM_BOX).y).toBe(
+      HUD_BOTTOM + EMBER_MARK_HALF,
+    );
     expect(moveMark({ x: 160, y: 60 }, { x: 0, y: 1 }, 1, SQUIRREL_AIM_BOX).y).toBe(194);
     // Still: it stays.
     expect(moveMark({ x: 1, y: 2 }, { x: 0, y: 0 }, 1, HAIL_AIM_BOX)).toEqual({ x: 1, y: 2 });
+  });
+
+  it("Hailstorm's mark stays between the top bar and the hikers' bar (none of it under them)", () => {
+    const up = moveMark({ x: 160, y: 60 }, { x: 0, y: -1 }, 1, HAIL_AIM_BOX);
+    const down = moveMark({ x: 160, y: 150 }, { x: 0, y: 1 }, 1, HAIL_AIM_BOX);
+    expect(up.y - CROSS_HALF).toBe(HUD_BOTTOM);
+    expect(down.y + CROSS_HALF).toBe(BAR_TOP);
+    expect([HUD_BOTTOM, BAR_TOP]).toEqual([24, 203]);
+  });
+
+  it("Ember Watch's and Squirrel Theft's marks stay clear of the bars over them", () => {
+    const ember = moveMark({ x: 160, y: 60 }, { x: 0, y: -1 }, 1, EMBER_AIM_BOX);
+    expect(ember.y - EMBER_MARK_HALF).toBe(HUD_BOTTOM);
+    expect(EMBER_AIM_BOX.y0).toBeGreaterThan(AIM_FIELD.y0);
+    expect({ ...EMBER_AIM_BOX, y0: AIM_FIELD.y0 }).toEqual(AIM_FIELD);
+    const nut = moveMark({ x: 160, y: 60 }, { x: 0, y: -1 }, 1, SQUIRREL_AIM_BOX);
+    expect(nut.y - SQUIRREL_MARK / 2).toBe(CLOCK_BOTTOM);
   });
 
   it('THROW: held keeps throwing (Hailstorm, Ember Watch) or once per press (Squirrel Theft)', () => {

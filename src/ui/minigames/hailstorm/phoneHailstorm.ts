@@ -11,6 +11,7 @@
  */
 import { BALANCE } from '../../../config/balance';
 import { SCENE } from '../../../minigames/screen';
+import { BAR_TOP, HUD_BOTTOM } from '../phone/layout';
 import { aimAt, HERO, throwBall, type HailstormState } from '../../../minigames/hailstorm/logic';
 import { AIM_STICK, THROW_BUTTON, type AimBox, type AimPoint } from '../phone/aim';
 import type { PhoneScheme } from '../phone/scheme';
@@ -37,12 +38,12 @@ export function aimFlashing(
 /** Half the crosshair (its sprite is drawn from its top-left). */
 export const CROSS_HALF = CROSSHAIR.length / 2;
 
-/** Where the aim mark may go: the whole clearing, the crosshair kept on the screen. */
+/** Where the aim mark may go: the clearing between the bars, the whole crosshair in sight. */
 export const HAIL_AIM_BOX: AimBox = {
   x0: CROSS_HALF,
-  y0: CROSS_HALF,
+  y0: HUD_BOTTOM + CROSS_HALF,
   x1: SCENE.width - CROSS_HALF,
-  y1: SCENE.height - CROSS_HALF,
+  y1: BAR_TOP - CROSS_HALF,
 };
 
 /**

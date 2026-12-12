@@ -325,11 +325,12 @@ export const EMBER_WATCH_POPUP: GamePopup = {
     tapRow('THROW WATER'),
     { action: 'AIM (KEYS)', inputs: [...ARROWS, OR, ...WASD, OR, ...key('SPACE')] },
   ],
-  // Claude's call: How to play in a phone's words (a tap, not a click).
+  // Claude's call: How to play on a phone, without a click. It names no way to aim, since
+  // the AIM switch's own line (TAP or STICK) says that, as Hailstorm's does.
   phoneHowToPlay: (s) => {
     const lose = EW.tiers[tierIn(s)].lose + extraLivesOf(s);
     return phrases(
-      `Embers rain down on the camp. Tap where to throw water: it splashes a moment later and puts out every ember it touches. **${lose ? `Lose more than ${lose} tent` : 'Lose a tent'} and you fail.** One wave each.`,
+      `Embers rain down on the camp. Throw water where you aim: it splashes a moment later and puts out every ember it touches. **${lose ? `Lose more than ${lose} tent` : 'Lose a tent'} and you fail.** One wave each.`,
     );
   },
   // Phone mode: AIM: TAP · STICK (63-phone-patch.md, section 11).

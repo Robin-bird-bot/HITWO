@@ -22,6 +22,12 @@ export interface SafeArea {
 
 export const NO_SAFE_AREA: SafeArea = { left: 0, right: 0, top: 0, bottom: 0 };
 
+/** The shared top HUD's bottom edge (hud.module.css), in scene units: aim marks stay below it. */
+export const HUD_BOTTOM = 24;
+
+/** The hikers' bar's top edge (hud.module.css), in scene units: aim marks stay above it. */
+export const BAR_TOP = 203;
+
 export interface Box {
   x: number;
   y: number;
