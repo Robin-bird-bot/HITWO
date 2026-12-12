@@ -81,6 +81,14 @@ export interface PhoneScheme {
    * (63-phone-patch.md, sections 11 and 12).
    */
   hints?: Readonly<Record<string, string>>;
+  /**
+   * Touches beyond the game (64-touch-reworks.md, section 4): a finger on a
+   * strip, anywhere but on one of its controls, counts as on the game, at
+   * its scene position (x below 0 or above 320). `true` for every pick, or
+   * the picks that use it (Berry Patch and Corral's `swipe`, Cocoa
+   * Counter's `tap`).
+   */
+  screen?: true | readonly string[];
 }
 
 /** A strip's controls with this pick of the switch. */
@@ -96,17 +104,26 @@ export function onGameFor(scheme: PhoneScheme | null | undefined, choice: string
   return (scheme?.onGame ?? []).filter((g) => !g.when || g.when === choice);
 }
 
+/** Does a finger on a strip reach the game with this pick of the switch (64, section 4)? */
+export function screenFor(scheme: PhoneScheme | null | undefined, choice: string): boolean {
+  const screen = scheme?.screen;
+  return screen === true || (!!screen && screen.includes(choice));
+}
+
 /**
  * Float: how far a stick's area reaches into the game, on its strip's side
  * (px): [20%] of the game's width (63-phone-patch.md, section 10), or none
- * when the game takes taps or drags itself with this pick.
+ * when the game takes taps or drags itself with this pick, or a finger on
+ * the strip reaches the game (`screen`, 64-touch-reworks.md, section 4).
  */
 export function floatReachPx(
   scheme: PhoneScheme | null | undefined,
   choice: string,
   sceneW: number,
 ): number {
-  return onGameFor(scheme, choice).length ? 0 : Math.round(sceneW * BALANCE.phone.stick.floatReach);
+  return onGameFor(scheme, choice).length || screenFor(scheme, choice)
+    ? 0
+    : Math.round(sceneW * BALANCE.phone.stick.floatReach);
 }
 
 /** The scheme's hint with this pick of the switch (undefined: the game's live one). */

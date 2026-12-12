@@ -32,19 +32,25 @@ export function way4(way: Way): Way4 | null {
   return way === 'up' || way === 'down' || way === 'left' || way === 'right' ? way : null;
 }
 
-/** The kit's gestures on the game while the player plays it on the phone layer (never the demo, nor the count-in). */
+/**
+ * The kit's gestures on the game while the player plays it on the phone
+ * layer (never the demo, nor the count-in). `screen`: a finger on a strip,
+ * off its controls, reaches them too (64-touch-reworks.md, section 4).
+ */
 export function usePlayerTouch(
   sceneRef: RefObject<HTMLElement | null>,
   phone: PhoneInput,
   live: boolean,
   gestures: GameGestures,
   ways: 4 | 8 = 4,
+  screen = false,
 ): ReturnType<typeof useGameGestures> {
   const demo = useDemoMode();
   const counting = useCountingIn();
   return useGameGestures(sceneRef, gestures, {
     on: phone.on && live && !demo && !counting,
     ways,
+    screen,
   });
 }
 

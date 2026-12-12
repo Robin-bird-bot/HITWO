@@ -4,8 +4,13 @@
  * area. Each finger is tracked on its own (`setPointerCapture`); a lifted
  * or cancelled finger ends what it was doing. The thresholds are
  * `BALANCE.phone.gesture` (`classifyGesture` and friends in gestures.ts).
+ *
+ * `screen` (64-touch-reworks.md, section 4): the gestures are handed to the
+ * phone layer too, so a finger on a strip (off its controls) reaches them,
+ * at its scene position (x below 0 or above 320).
  */
 import {
+  useContext,
   useEffect,
   useRef,
   type DOMAttributes,
@@ -16,6 +21,7 @@ import { BALANCE } from '../../../config/balance';
 import { SCENE } from '../../../minigames/screen';
 import { toScene } from '../sceneCoords';
 import { classifyGesture, holdNow, isDoubleTap, swipeNow, type Sample, type Way } from './gestures';
+import { PhoneStoreContext, type ScreenTouch } from './store';
 
 export interface ScenePoint {
   x: number;
@@ -29,17 +35,17 @@ export interface GameGestures {
   onDoubleTap?(at: ScenePoint): void;
   /** As soon as a finger has swiped: once per finger, where it landed. */
   onSwipe?(way: Way, at: ScenePoint): void;
-  /** Pressed past [150 ms] without moving. */
-  onHold?(at: ScenePoint): void;
+  /** Pressed past [150 ms] without moving (`finger`: which one, its pointer id). */
+  onHold?(at: ScenePoint, finger: number): void;
   /** A finger came down (before anything above is known). */
-  onDown?(at: ScenePoint): void;
+  onDown?(at: ScenePoint, finger: number): void;
   /**
    * Every move of a finger: how far it went since its last move, in scene
    * units, where it is, and how far it is from where it came down (screen px).
    */
-  onDrag?(by: ScenePoint, at: ScenePoint, far: number): void;
+  onDrag?(by: ScenePoint, at: ScenePoint, far: number, finger: number): void;
   /** A finger lifted or was cancelled. */
-  onUp?(at: ScenePoint): void;
+  onUp?(at: ScenePoint, finger: number): void;
 }
 
 interface Finger {
@@ -56,15 +62,21 @@ type Handlers = Required<
   >
 >;
 
-/** Pointer handlers for the game's play area; `on` false (a computer, the demo) gives none. */
+/**
+ * Pointer handlers for the game's play area; `on` false (a computer, the
+ * demo) gives none. `screen`: a strip's finger reaches them too (section 4).
+ */
 export function useGameGestures(
   sceneRef: RefObject<HTMLElement | null>,
   gestures: GameGestures,
-  { on = true, ways = 4 }: { on?: boolean; ways?: 4 | 8 } = {},
+  { on = true, ways = 4, screen = false }: { on?: boolean; ways?: 4 | 8; screen?: boolean } = {},
 ): Partial<Handlers> {
   const fingers = useRef(new Map<number, Finger>());
   const lastTap = useRef<Sample | null>(null);
   const latest = useRef(gestures);
+  const store = useContext(PhoneStoreContext);
+  // The handlers of the last render while on, for a strip's finger (`screen`).
+  const mine = useRef<ScreenTouch | null>(null);
   useEffect(() => {
     latest.current = gestures;
   });
@@ -75,7 +87,20 @@ export function useGameGestures(
       all.clear();
     };
   }, []);
-  if (!on) return {};
+  // `screen`: the layer passes a strip's finger on to this render's handlers.
+  useEffect(() => {
+    if (!store || !screen) return;
+    const pass: ScreenTouch = {
+      onPointerDown: (e) => mine.current?.onPointerDown?.(e),
+      onPointerMove: (e) => mine.current?.onPointerMove?.(e),
+      onPointerUp: (e) => mine.current?.onPointerUp?.(e),
+      onPointerCancel: (e) => mine.current?.onPointerCancel?.(e),
+    };
+    store.setScreen(pass);
+    return () => {
+      if (store.screen() === pass) store.setScreen(null);
+    };
+  }, [store, screen]);
 
   const at = (x: number, y: number) => toScene(sceneRef.current, x, y);
   const perPx = () => {
@@ -99,16 +124,16 @@ export function useGameGestures(
         latest.current.onTap?.(p);
       }
     }
-    latest.current.onUp?.(p);
+    latest.current.onUp?.(p, e.pointerId);
   };
 
-  return {
+  const handlers: Handlers = {
     onPointerDown(e) {
       e.currentTarget.setPointerCapture?.(e.pointerId);
       const f: Finger = { samples: [sampleOf(e)], swiped: false, held: false, timer: null };
       fingers.current.set(e.pointerId, f);
       const p = at(e.clientX, e.clientY);
-      latest.current.onDown?.(p);
+      latest.current.onDown?.(p, e.pointerId);
       // A hold, once it's been pressed long enough without moving.
       // real time: a finger's timing, whatever the game's speed.
       f.timer = setTimeout(() => {
@@ -116,7 +141,7 @@ export function useGameGestures(
         if (fingers.current.get(e.pointerId) !== f) return;
         if (holdNow(f.samples, performance.now())) {
           f.held = true;
-          latest.current.onHold?.(p);
+          latest.current.onHold?.(p, e.pointerId);
         }
       }, BALANCE.phone.gesture.holdMs + 1);
     },
@@ -132,6 +157,7 @@ export function useGameGestures(
         { x: (now.x - last.x) * k, y: (now.y - last.y) * k },
         at(e.clientX, e.clientY),
         Math.hypot(now.x - first.x, now.y - first.y),
+        e.pointerId,
       );
       if (!f.swiped) {
         const way = swipeNow(f.samples, ways);
@@ -144,6 +170,10 @@ export function useGameGestures(
     onPointerUp: (e) => end(e, true),
     onPointerCancel: (e) => end(e, false),
   };
+  useEffect(() => {
+    mine.current = on ? handlers : null;
+  });
+  return on ? handlers : {};
 }
 
 // real time: when a finger moved (taps, swipes and holds are in real time).

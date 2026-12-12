@@ -5,7 +5,7 @@
  * DOM: the controls write it, the game reads it in its frame loop, and the
  * strips re-render when it changes.
  */
-import { createContext, useSyncExternalStore } from 'react';
+import { createContext, useSyncExternalStore, type PointerEvent } from 'react';
 import type { MinigameHiker } from '../../../minigames/types';
 import { grab, holding, letGo, NO_FINGERS, type Fingers } from './gestures';
 import type { PhoneScheme } from './scheme';
@@ -20,6 +20,18 @@ export interface StickState extends StickVector {
 export interface PhoneLook {
   lit?: boolean;
   label?: string;
+}
+
+/**
+ * The game's own gestures, for a finger on a strip that reaches the game
+ * (`screen`, 64-touch-reworks.md, section 4): `useGameGestures` hands them
+ * over, and the strips pass such a finger's events on to them.
+ */
+export interface ScreenTouch {
+  onPointerDown?(e: PointerEvent<HTMLElement>): void;
+  onPointerMove?(e: PointerEvent<HTMLElement>): void;
+  onPointerUp?(e: PointerEvent<HTMLElement>): void;
+  onPointerCancel?(e: PointerEvent<HTMLElement>): void;
 }
 
 /** Whose color the sticks' knobs are drawn in. */
@@ -52,6 +64,9 @@ export interface PhoneStore {
   takeToggle(id: string): number;
   look(id: string): PhoneLook;
   setLook(id: string, look: PhoneLook): void;
+  /** The game's gestures a strip's finger reaches (`screen`), or none. Nothing redraws for it. */
+  screen(): ScreenTouch | null;
+  setScreen(touch: ScreenTouch | null): void;
 }
 
 const NO_LOOK: PhoneLook = {};
@@ -67,6 +82,7 @@ export function createPhoneStore(demo = false): PhoneStore {
   let fingers: Fingers = NO_FINGERS;
   const toggles = new Map<string, number>();
   const looks = new Map<string, PhoneLook>();
+  let screen: ScreenTouch | null = null;
   const changed = () => {
     version += 1;
     for (const l of listeners) l();
@@ -141,6 +157,10 @@ export function createPhoneStore(demo = false): PhoneStore {
       if (was.lit === look.lit && was.label === look.label) return;
       looks.set(id, look);
       changed();
+    },
+    screen: () => screen,
+    setScreen(touch) {
+      screen = touch;
     },
   };
 }

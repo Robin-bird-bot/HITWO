@@ -6,7 +6,8 @@
  * frame; a strip each side holds the controls the game's scheme asks for,
  * so thumbs never cover the game. The notch's safe areas are shaded with
  * faint diagonal lines, and the game's hint shows at the top of the left
- * strip.
+ * strip. With `screen` (64-touch-reworks.md, section 4), a finger on a
+ * strip, off its controls, reaches the game's gestures (screenTouch.ts).
  */
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -19,8 +20,9 @@ import { usePhoneChoice } from './choice';
 import { phoneLayout, type Strip } from './layout';
 import { PhoneButton } from './PhoneButton';
 import { PhoneToggle } from './PhoneToggle';
-import { controlsFor, floatReachPx, hintFor, type PhoneControl } from './scheme';
+import { controlsFor, floatReachPx, hintFor, screenFor, type PhoneControl } from './scheme';
 import { usePhoneScreen } from './screen';
+import { stripTouch } from './screenTouch';
 import { Stick } from './Stick';
 import { createPhoneStore, PhoneStoreContext, useStoreVersion } from './store';
 import styles from './phone.module.css';
@@ -79,12 +81,16 @@ export function PhoneGameLayer({
   const scale = stickScale(useStickSize());
   const hint = hintFor(scheme, choice) ?? store.hint();
   const reach = floatReachPx(scheme, choice, L.scene.w);
+  // `screen`: a finger on a strip's empty part goes to the game's gestures.
+  const touch = screenFor(scheme, choice) ? stripTouch(() => store.screen()) : null;
 
   const strip = (side: 'left' | 'right', s: Strip) => (
     <div
       className={styles.strip}
       data-side={side}
+      data-screen={touch ? '' : undefined}
       style={{ left: s.usable.x, top: s.usable.y, width: s.usable.w, height: s.usable.h }}
+      {...touch}
     >
       {side === 'left' && hint && (
         <p className={styles.hint} style={{ fontSize: BALANCE.phone.hintPx }}>
