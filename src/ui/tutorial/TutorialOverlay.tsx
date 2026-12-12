@@ -135,6 +135,8 @@ function useFit(): StageFit {
     const update = () => setFit(fitNow());
     window.addEventListener('resize', update);
     const unturn = subscribeScreenTurn(update);
+    // The page may have turned since the first render (in a layout effect, before this subscribed).
+    update();
     return () => {
       window.removeEventListener('resize', update);
       unturn();
