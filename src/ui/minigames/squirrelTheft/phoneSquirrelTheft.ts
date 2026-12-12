@@ -17,7 +17,8 @@ export const SQUIRREL_THEFT_PHONE: PhoneScheme = {
   left: [AIM_STICK],
   right: [THROW_BUTTON],
   onGame: [{ gesture: 'tap', does: 'throw a nut there', when: 'tap' }],
-  hints: { stick: 'AIM WITH THE STICK · HOLD THROW' },
+  // PRESS, not HOLD: THROW throws once per press (Wyatt, Dec 11).
+  hints: { stick: 'AIM WITH THE STICK · PRESS THROW' },
 };
 
 /** AIM: STICK's mark across (scene units; its look in the CSS). */

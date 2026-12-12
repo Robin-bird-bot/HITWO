@@ -255,7 +255,7 @@ describe('every Reaction and rhythm game has its phone scheme (section 8)', () =
     expect(FALLEN_BRANCH_PHONE.hint).toBe("SWIPE BACK AND FORTH IN TIME. CUT EVERYONE'S LOG.");
     expect(emberWatchPhoneHint(1)).toBe('TAP WHERE TO THROW WATER · LOSE NO MORE THAN 1 TENT');
     expect(EMBER_WATCH_PHONE.hints?.stick).toBe('AIM WITH THE STICK · HOLD THROW TO SPLASH');
-    expect(SQUIRREL_THEFT_PHONE.hints?.stick).toBe('AIM WITH THE STICK · HOLD THROW');
+    expect(SQUIRREL_THEFT_PHONE.hints?.stick).toBe('AIM WITH THE STICK · PRESS THROW');
   });
 
   it('the strips’ buttons hold the games’ own keys', () => {

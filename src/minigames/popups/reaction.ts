@@ -12,7 +12,6 @@ import { VERSIONS as BLOCK_VERSIONS } from '../trailBlocks/logic';
 import type { MinigameSettings } from '../types';
 import {
   AIM_ROWS,
-  AIM_SWITCH,
   countBar,
   FAIL_ENERGY,
   FAIL_PASSING,
@@ -33,6 +32,7 @@ import {
   seconds,
   slowerOpt,
   slowerShare,
+  SQUIRREL_AIM_SWITCH,
   tapRow,
   tierIn,
   timeBar,
@@ -802,7 +802,7 @@ export const SQUIRREL_THEFT_POPUP: GamePopup = {
   controls: [{ action: 'THROW', inputs: [mouse('Click')] }],
   // Phone mode: AIM: TAP · STICK (63-phone-patch.md, section 11).
   phoneControls: AIM_ROWS,
-  phoneSwitch: AIM_SWITCH,
+  phoneSwitch: SQUIRREL_AIM_SWITCH,
   chips: () => ['TAKE TURNS'],
   ifFail: [{ who: 'everyone', label: 'Below the line:', value: 'what they took is lost' }],
   bars(s) {

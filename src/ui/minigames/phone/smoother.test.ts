@@ -281,9 +281,11 @@ describe('AIM: TAP · STICK (63, section 11)', () => {
     for (const id of GAMES) {
       const sw = POPUPS[id]!.phoneSwitch!;
       expect(sw.action).toBe('AIM');
+      // Squirrel Theft throws once per press (Wyatt, Dec 11), so its STICK line says Press.
+      const press = id === 'squirrelTheft' ? 'Press' : 'Hold';
       expect(sw.picks.map((p) => [p.word, p.line])).toEqual([
         ['TAP', 'Tap where to throw.'],
-        ['STICK', 'Move the aim with the stick. Hold THROW to throw.'],
+        ['STICK', `Move the aim with the stick. ${press} THROW to throw.`],
       ]);
       expect(picksOf(id)).toEqual(['tap', 'stick']);
       const setting = phoneChoiceSetting(id)!;
