@@ -90,6 +90,9 @@ const KEYS: Readonly<Record<string, [number, number]>> = {
 
 export function CreepyStation({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
+  // `&lit=1` on #debug-minigame: the lights on and every bear shown, for
+  // stills of the rooms, the doors and where the bears go (64, section 1–2).
+  const allLit = settings.lit === '1';
   // The bear jumpscare (48, section 7): not in a demo or a still, and the catch
   // holds the game while it plays.
   const demo = useDemoMode();
@@ -339,7 +342,7 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
           hiker={who ? byId(who) : undefined}
           searched={game.searched}
           hidden={game.hidden !== null}
-          darkness={0.96}
+          darkness={allLit ? 0 : 0.96}
           camera={camera}
           highlight={unsearched}
           pose={
@@ -396,7 +399,7 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
               )}
               {/* Bears and their sight, where the light falls on them. */}
               {game.bears.map((b, k) => {
-                if (!lit(game.plan, game.pos, game.facing, b.pos)) return null;
+                if (!allLit && !lit(game.plan, game.pos, game.facing, b.pos)) return null;
                 const half = (CS.bear.coneDeg * Math.PI) / 360;
                 const r = bearFor(tier).sight * ST.cell;
                 const x = sx(b.pos.x);
