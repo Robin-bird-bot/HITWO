@@ -3444,7 +3444,7 @@ export const BALANCE = {
       traildleStripGap: 2,
       /** Campfire Sing-Along: each lane's pad along the bottom, this share of the height. TODO(wyatt): [30%]. */
       singAlongPad: 0.3,
-      /** Campfire Sing-Along: a tapped pad stays lit this long (s, game time). TODO(wyatt): 0.15, Claude's call. */
+      /** Campfire Sing-Along: a tapped pad stays lit this long (s, real time). TODO(wyatt): 0.15, Claude's call. */
       singAlongLitSec: 0.15,
     },
     /** The buttons across (px, §6). TODO(wyatt): every number here is in brackets in spec 60. */
