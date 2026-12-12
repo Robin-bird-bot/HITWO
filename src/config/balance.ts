@@ -3575,6 +3575,25 @@ export const BALANCE = {
       /** In the pop-up's demo, the strip's button the bot just pressed stays lit this long (s). TODO(wyatt): [0.15], Claude's call. */
       mirrorSec: 0.15,
     },
+    /**
+     * The touch reworks (64-touch-reworks.md, Part C): new picks on the
+     * pop-up's switch. Berry Patch and Corral's SWIPE and Leaf Raker's DRAG
+     * use the gestures' own numbers (`gesture` above) and the games' own
+     * (Leaf Raker's `walk` [70] and `reach` [26]).
+     */
+    touch: {
+      /** Cocoa Counter's TAP (§6). */
+      cocoa: {
+        /**
+         * A tap this close to a brewer's box (scene units) picks it, and a tap
+         * this far above or below a counter picks the counter (the nearest
+         * one where they overlap). TODO(wyatt): [10].
+         */
+        reach: 10,
+        /** Swipes made on the way to a spot, kept and done on arrival, in order: at most this many. TODO(wyatt): [3]. */
+        keep: 3,
+      },
+    },
   },
   /**
    * Play Together, the multiplayer test (61-play-together-test.md). Nothing

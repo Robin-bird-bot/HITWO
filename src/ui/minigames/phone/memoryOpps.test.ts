@@ -120,10 +120,16 @@ describe('Memory and luck, and the Opportunities, on a phone (section 8)', () =>
     expect(strips(CAIRN_STACKER).game).toContain('tap');
     for (const p of [SING_ALONG, CITRO_TUB, PLINKO, RACCOON_CARDS, ROCCO, SNAKE_SLOTS])
       expect(strips(p)).toEqual(TAP);
-    expect(strips(COCOA_COUNTER)).toEqual({
+    // MOVE: TAP · STICK (64-touch-reworks.md, section 6): STICK is today's; TAP has nothing in the strips.
+    expect(strips(COCOA_COUNTER, 'stick')).toEqual({
       left: ['stick WALK'],
       right: ['button MUG'],
       game: [],
+    });
+    expect(strips(COCOA_COUNTER, 'tap')).toEqual({
+      left: [],
+      right: [],
+      game: ['tap', 'swipe', 'hold'],
     });
     expect(strips(FIREFLY_CATCH)).toEqual({
       left: ['stick MOVE THE RING'],
@@ -190,7 +196,18 @@ describe('the pop-up’s phone rows (59-60-game-text.md)', () => {
     expect(rows('cairnStacker')).toEqual(['DROP: DROP or tap', 'TAKE IT: Tap TAKE IT']);
     expect(rows('campfireSingAlong')).toEqual(['SING: Tap the lane as the note reaches the fire']);
     expect(rows('citroTub')).toEqual(['PICK A BOTTLE: Tap it', 'ANOTHER PICK, DONE: Tap them']);
-    expect(rows('cocoaCounter')).toEqual(['WALK: Left stick', 'MUG: MUG']);
+    expect(rows('cocoaCounter', 'stick')).toEqual([
+      'MOVE: Left stick',
+      'WALK: Left stick',
+      'MUG: MUG',
+    ]);
+    expect(rows('cocoaCounter', 'tap')).toEqual([
+      'MOVE: Tap a brewer or a counter',
+      'GO: Tap a brewer or a counter',
+      'TAKE A MUG: Swipe down at a brewer',
+      'SLIDE A MUG: Swipe left at a counter',
+      'BREW FASTER: Hold at an empty brewer',
+    ]);
     expect(rows('fireflyCatch')).toEqual(['MOVE THE RING: Left stick', 'CATCH: CATCH']);
     expect(rows('goneFishin')).toEqual([
       'SLIDE THE HOOK: Drag',

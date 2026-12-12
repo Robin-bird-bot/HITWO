@@ -265,3 +265,58 @@ export const STEER_ROWS: readonly PhoneRow[] = [
   },
   { action: 'STEER', inputs: [{ stick: 'LEFT' }], when: 'stick' },
 ];
+
+// ── The touch reworks (64-touch-reworks.md, section 3; words from 64-game-text.md) ──
+
+/**
+ * MOVE: TAP · STICK, Cocoa Counter's (section 6). TAP first, the default;
+ * STICK is today's scheme, unchanged.
+ */
+export const COCOA_SWITCH: PhoneSwitch = {
+  action: 'MOVE',
+  picks: [
+    {
+      id: 'tap',
+      word: 'TAP',
+      line: 'Tap a brewer or a counter to go there. Swipe down for a mug, swipe left to slide it.',
+    },
+    { id: 'stick', word: 'STICK', line: 'The stick walks. MUG pours and slides.' },
+  ],
+};
+
+/**
+ * MOVE: STICK · SWIPE, Berry Patch's and Corral's (section 7). STICK, today's,
+ * stays first, the default (Claude's call in the spec), so the smoother
+ * stick and the swipe can be compared.
+ */
+export const BERRY_SWITCH: PhoneSwitch = {
+  action: 'MOVE',
+  picks: [
+    { id: 'stick', word: 'STICK', line: 'The stick walks.' },
+    { id: 'swipe', word: 'SWIPE', line: 'Swipe to walk that way. Tap to stop.' },
+  ],
+};
+export const CORRAL_SWITCH: PhoneSwitch = {
+  action: 'MOVE',
+  picks: [
+    { id: 'stick', word: 'STICK', line: 'The stick walks the fence.' },
+    { id: 'swipe', word: 'SWIPE', line: 'Swipe to walk that way. Tap to stop.' },
+  ],
+};
+
+/** RAKE: DRAG · STICKS, Leaf Raker's (section 8). DRAG first, the default. */
+export const RAKE_SWITCH: PhoneSwitch = {
+  action: 'RAKE',
+  picks: [
+    {
+      id: 'drag',
+      word: 'DRAG',
+      line: 'Drag the leaves where they go. The rake follows your finger.',
+    },
+    {
+      id: 'sticks',
+      word: 'STICKS',
+      line: 'The left stick walks, the right stick points the rake.',
+    },
+  ],
+};
