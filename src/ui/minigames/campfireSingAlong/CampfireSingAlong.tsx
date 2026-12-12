@@ -3,8 +3,12 @@
  * 9.4): the party round a fire at night. Three lanes of sparks fall to the
  * line over the flames; each hit plays the next note of the tune, on the
  * hiker's own instrument (50, section 7), which the strip shows.
+ *
+ * On a phone (63-phone-patch.md, section 13) the scene splits into three
+ * equal thirds, one per lane, with a big pad along the bottom of each that
+ * shows the lane's mark and lights on a tap.
  */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { singAlongBot } from '../../../minigames/campfireSingAlong/bot';
 import {
@@ -26,7 +30,7 @@ import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { HikerFigure } from '../shell/HikerFigure';
 import quick from '../quick/Quick.module.css';
-import { PHONE } from './phoneCampfireSingAlong';
+import { laneAt, padFor, PHONE } from './phoneCampfireSingAlong';
 import { usePhoneInput } from '../phone/usePhoneInput';
 
 const CF = BALANCE.minigames.campfireSingAlong;
@@ -68,7 +72,16 @@ export function CampfireSingAlong({
   const who = current(game.turns);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
 
+  // The pad a tap (or the demo's bot) last played lights for a moment (Claude's call: [0.15 s]).
+  const [lit, setLit] = useState<{ lane: number; n: number } | null>(null);
+  useEffect(() => {
+    if (!lit) return;
+    // real time: how long the pad stays lit, not a rule.
+    const id = window.setTimeout(() => setLit(null), BALANCE.phone.bigger.singAlongLitSec * 1000);
+    return () => window.clearTimeout(id);
+  }, [lit]);
   const hit = (lane: number) => {
+    if (phone.on) setLit((l) => ({ lane, n: (l?.n ?? 0) + 1 }));
     const out = strum(game, lane);
     if (out === game) return;
     mgSfx(noteSound(game.instruments[current(game.turns) ?? ''] ?? 'beeps', lane, out.hits));
@@ -108,7 +121,7 @@ export function CampfireSingAlong({
         if (!running || demo) return;
         e.preventDefault();
         const p = toScene(sceneRef.current, e.clientX, e.clientY);
-        hit(p.x < 142 ? 0 : p.x < 178 ? 1 : 2);
+        hit(laneAt(p.x, phone.on));
       }}
     >
       <Scene>
@@ -131,6 +144,37 @@ export function CampfireSingAlong({
           />
         ))}
         <path d="M0 166 q60 -24 120 -10 q50 10 90 -4 q60 -16 110 6 v78 h-320z" fill={g(0)} />
+        {/* A phone's pads, one a third wide along the bottom, under the fire and the party. */}
+        {phone.on &&
+          LANE_X.map((_, k) => {
+            const pad = padFor(k);
+            const on = lit?.lane === k;
+            return (
+              <g key={`pad${k}`} data-pad={k} data-lit={on || undefined}>
+                <rect
+                  x={pad.x + 2}
+                  y={pad.y + 2}
+                  width={pad.w - 4}
+                  height={pad.h - 4}
+                  rx={4}
+                  fill={on ? g(7) : g(2)}
+                  opacity={on ? 0.75 : 0.45}
+                  stroke={on ? g(9) : g(5)}
+                  strokeWidth={1}
+                />
+                <text
+                  x={pad.x + pad.w / 2}
+                  y={pad.y + pad.h - 10}
+                  fontSize={14}
+                  textAnchor="middle"
+                  fill={on ? g(1) : g(8)}
+                  fontFamily="var(--font-pixel)"
+                >
+                  {GLYPH[k]}
+                </text>
+              </g>
+            );
+          })}
         {/* The lanes and the line. */}
         {LANE_X.map((x, k) => (
           <g key={k}>

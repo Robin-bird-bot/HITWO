@@ -342,9 +342,11 @@ export function PhoneSheet({
                         <div key={`${r.action}${r.when ?? ''}`} className={styles.phoneRow}>
                           <span className={styles.what}>{r.action}</span>
                           <span className={styles.phoneHow}>
-                            {lit
-                              ? lit.line
-                              : r.inputs.map((input, i) => <TouchInputPic key={i} input={input} />)}
+                            {lit ? (
+                              <TriText text={lit.line} />
+                            ) : (
+                              r.inputs.map((input, i) => <TouchInputPic key={i} input={input} />)
+                            )}
                           </span>
                           {switched && (
                             <span

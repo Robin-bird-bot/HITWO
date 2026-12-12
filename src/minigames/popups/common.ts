@@ -6,7 +6,16 @@
 import { BALANCE } from '../../config/balance';
 import { FOOD, prepNumber, type CardColor, type Option, type Thing, category } from '../prepare';
 import { isTier, TIER_LABELS, TIERS, type MinigameSettings, type Tier } from '../types';
-import type { Bar, ControlRow, IfFail, Input, Phrase, RuleLine } from './types';
+import type {
+  Bar,
+  ControlRow,
+  IfFail,
+  Input,
+  PhoneRow,
+  PhoneSwitch,
+  Phrase,
+  RuleLine,
+} from './types';
 
 const P = BALANCE.minigames.prepare;
 
@@ -212,3 +221,47 @@ export const seconds = (sec: number): string =>
   sec >= 90
     ? `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`
     : `${Math.round(sec)} SECONDS`;
+
+/**
+ * AIM: TAP · STICK on a phone (63-phone-patch.md, section 11; words from
+ * 63-game-text.md): Hailstorm, Ember Watch and Squirrel Theft. TAP, today's,
+ * first (the default).
+ */
+export const AIM_SWITCH: PhoneSwitch = {
+  action: 'AIM',
+  picks: [
+    { id: 'tap', word: 'TAP', line: 'Tap where to throw.' },
+    { id: 'stick', word: 'STICK', line: 'Move the aim with the stick. Hold THROW to throw.' },
+  ],
+};
+
+/** AIM's Controls rows, one for each pick (the switch sits on them). */
+export const AIM_ROWS: readonly PhoneRow[] = [
+  { action: 'AIM', inputs: [{ gesture: 'Tap where' }], when: 'tap' },
+  { action: 'AIM', inputs: [{ stick: 'LEFT' }, { button: 'THROW' }], when: 'stick' },
+];
+
+/**
+ * STEER: BUTTONS · STICK on a phone (63-phone-patch.md, section 12; words
+ * from 63-game-text.md): Pile Dive and Cliff Dive. BUTTONS first, the
+ * default on a phone (Claude's call in the spec). ◀ and ▶ carry the
+ * plain-text mark (63, section 5.1); the pop-up draws them as the game's
+ * triangle.
+ */
+export const STEER_SWITCH: PhoneSwitch = {
+  action: 'STEER',
+  picks: [
+    { id: 'buttons', word: 'BUTTONS', line: 'Hold ◀\uFE0E STEER or STEER ▶\uFE0E.' },
+    { id: 'stick', word: 'STICK', line: 'Lean the stick left or right.' },
+  ],
+};
+
+/** STEER's Controls rows, one for each pick. */
+export const STEER_ROWS: readonly PhoneRow[] = [
+  {
+    action: 'STEER',
+    inputs: [{ button: '◀\uFE0E STEER' }, { button: 'STEER ▶\uFE0E' }],
+    when: 'buttons',
+  },
+  { action: 'STEER', inputs: [{ stick: 'LEFT' }], when: 'stick' },
+];

@@ -196,7 +196,12 @@
   transition: none;
 }
 
-/* Float: the whole strip takes the thumb (under its buttons). */
+/*
+ * Float: the whole strip takes the thumb (under its buttons), and reaches a
+ * little into the game on its inner side (the stick sets how far, 63 §10).
+ * The resting ring above it lets touches through (pointer-events: none on
+ * the stick's box), so its usual spot starts the stick too.
+ */
 .floatArea {
   position: absolute;
   inset: 0;

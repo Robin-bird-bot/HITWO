@@ -75,6 +75,12 @@ export interface PhoneScheme {
    * `usePhoneInput` instead.
    */
   hint?: string;
+  /**
+   * The hint with a pick of the pop-up's switch, in place of `hint` (or the
+   * game's live one): AIM: STICK's `AIM WITH THE STICK · HOLD THROW`
+   * (63-phone-patch.md, sections 11 and 12).
+   */
+  hints?: Readonly<Record<string, string>>;
 }
 
 /** A strip's controls with this pick of the switch. */
@@ -83,6 +89,32 @@ export function controlsFor(
   choice: string,
 ): PhoneControl[] {
   return (controls ?? []).filter((c) => !c.when || c.when === choice);
+}
+
+/** What the game itself takes with this pick of the switch. */
+export function onGameFor(scheme: PhoneScheme | null | undefined, choice: string): OnGame[] {
+  return (scheme?.onGame ?? []).filter((g) => !g.when || g.when === choice);
+}
+
+/**
+ * Float: how far a stick's area reaches into the game, on its strip's side
+ * (px): [20%] of the game's width (63-phone-patch.md, section 10), or none
+ * when the game takes taps or drags itself with this pick.
+ */
+export function floatReachPx(
+  scheme: PhoneScheme | null | undefined,
+  choice: string,
+  sceneW: number,
+): number {
+  return onGameFor(scheme, choice).length ? 0 : Math.round(sceneW * BALANCE.phone.stick.floatReach);
+}
+
+/** The scheme's hint with this pick of the switch (undefined: the game's live one). */
+export function hintFor(
+  scheme: PhoneScheme | null | undefined,
+  choice: string,
+): string | undefined {
+  return scheme?.hints?.[choice] ?? scheme?.hint;
 }
 
 /** A button's size (px, before Stick size) by its kind. */

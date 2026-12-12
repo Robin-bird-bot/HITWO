@@ -22,13 +22,14 @@ import {
   ROWS,
   share,
   tick,
+  type CorralState,
   type Dir,
 } from '../../../minigames/corral/logic';
 import { g, RED } from '../../../minigames/greens';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import { usePhoneInput } from '../phone';
 import { DIR_VECTOR } from '../berryPatch/phoneBerryPatch';
-import { CORRAL_PHONE } from './phoneCorral';
+import { CORRAL_INPUT, CORRAL_PHONE, corralEarly, type CorralInput } from './phoneCorral';
 import { useDemoBot, useDemoMode } from '../demo';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
@@ -78,25 +79,40 @@ export function Corral({ settings, hikers, seed, onDone, still = false }: Puzzle
   const sceneRef = useRef<HTMLDivElement>(null);
   const running = !still && !game.over;
   const demo = useDemoMode();
-  useFixedLoop(running, setGame, tick);
-  useReportOnce(game, still, onDone, result);
   const who = current(game.turns);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
+  // Phone mode: the WALK stick holds the arrows; the demo moves its knob as the bot walks.
+  const phone = usePhoneInput(CORRAL_PHONE, who ? { active: byId(who) } : {});
+  // On a phone a turn pushed a moment early still counts (63-phone-patch.md,
+  // section 9.4): the way held goes through `corralEarly`, each frame and as
+  // it changes.
+  const early = phone.on && !demo;
+  const heldWay = useRef<Dir | null>(null);
+  const input = useRef<CorralInput>(CORRAL_INPUT);
+  const give = (s: CorralState): CorralState => {
+    const e = corralEarly(s, input.current, heldWay.current);
+    input.current = e.input;
+    return e.state;
+  };
+  useFixedLoop(running, setGame, early ? (s, dt) => tick(give(s), dt) : tick);
+  useReportOnce(game, still, onDone, result);
 
   useKeys(
     running,
     (k) => {
       const d = KEY_DIR[k];
       if (d === undefined) return false;
-      setGame((s) => hold(s, d));
+      heldWay.current = d;
+      setGame((s) => (early ? give(s) : hold(s, d)));
       return true;
     },
     (k) => {
-      if (KEY_DIR[k] !== undefined) setGame((s) => (s.held === KEY_DIR[k] ? hold(s, null) : s));
+      const d = KEY_DIR[k];
+      if (d === undefined) return;
+      if (heldWay.current === d) heldWay.current = null;
+      setGame((s) => (early ? give(s) : s.held === d ? hold(s, null) : s));
     },
   );
-  // Phone mode: the WALK stick holds the arrows; the demo moves its knob as the bot walks.
-  const phone = usePhoneInput(CORRAL_PHONE, who ? { active: byId(who) } : {});
   useDemoBot(demo && running, game, corralBot, (d) => {
     phone.mirror('walk', d === null ? { x: 0, y: 0 } : DIR_VECTOR[d]!);
     setGame((s) => hold(s, d));

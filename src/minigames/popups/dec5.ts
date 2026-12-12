@@ -21,6 +21,8 @@ import {
 } from '../berryPatch/logic';
 import { category, prepNumber, res } from '../prepare';
 import {
+  AIM_ROWS,
+  AIM_SWITCH,
   countBar,
   fromTier,
   hikerCount,
@@ -310,7 +312,9 @@ export const EMBER_WATCH_POPUP: GamePopup = {
       `Embers rain down on the camp. Tap where to throw water: it splashes a moment later and puts out every ember it touches. **${lose ? `Lose more than ${lose} tent` : 'Lose a tent'} and you fail.** One wave each.`,
     );
   },
-  phoneControls: [{ action: 'THROW WATER', inputs: [{ gesture: 'Tap where' }] }],
+  // Phone mode: AIM: TAP · STICK (63-phone-patch.md, section 11).
+  phoneControls: AIM_ROWS,
+  phoneSwitch: AIM_SWITCH,
   chips: () => ['ONE AT A TIME'],
   ifFail: [{ who: 'each', label: 'Tents burned:', value: 'fails' }],
   bars: (s) => {
@@ -365,8 +369,10 @@ export const HAILSTORM_POPUP: GamePopup = {
     { action: 'AIM', inputs: [mouse('Point'), OR, ...key('←', '→')] },
     tapRow('THROW', 'SPACE'),
   ],
-  // Phone mode (60, section 8.7): a tap aims and throws at once.
-  phoneControls: [{ action: 'THROW', inputs: [{ gesture: 'Tap where' }] }],
+  // Phone mode (60, section 8.7): a tap aims and throws at once; or AIM:
+  // STICK, the stick and THROW (63-phone-patch.md, section 11).
+  phoneControls: AIM_ROWS,
+  phoneSwitch: AIM_SWITCH,
   chips: (s) => {
     const hearts = HS.tiers[tierIn(s)].hearts + extraLivesOf(s);
     return ['ONE AT A TIME', `${hearts} HEART${hearts === 1 ? '' : 'S'}`];

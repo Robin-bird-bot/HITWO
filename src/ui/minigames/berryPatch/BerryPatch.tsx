@@ -56,7 +56,8 @@ import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { HikerFigure } from '../shell/HikerFigure';
 import { usePhoneInput } from '../phone';
-import { BERRY_PATCH_PHONE, DIR_VECTOR } from './phoneBerryPatch';
+import { BERRY_PATCH_PHONE, berryEarly, DIR_VECTOR } from './phoneBerryPatch';
+import { NO_TURN, type EarlyTurn } from '../phone/earlyTurn';
 import { useMinigameColors } from '../useMinigameColor';
 
 const CELL = 12;
@@ -117,8 +118,6 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
   const running = !still && !game.over;
   const demo = useDemoMode();
   const reduced = useReducedMotion();
-  useFixedLoop(running, setGame, tick);
-  useReportOnce(game, still, onDone, result);
   const who = current(game.turns);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
   // Phone mode: the WALK stick and HONEY hold this game's keys.
@@ -126,10 +125,22 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
 
   // The ways held, the last pressed last: the hiker walks the last one.
   const held = useRef<Dir[]>([]);
+  // On a phone a turn pushed a moment early still counts (63-phone-patch.md,
+  // section 9.4): the way held goes through `berryEarly`, each frame and as
+  // it changes.
+  const early = phone.on && !demo;
+  const turn = useRef<EarlyTurn>(NO_TURN);
+  const give = (s: BerryPatchState): BerryPatchState => {
+    const e = berryEarly(s, turn.current, held.current.at(-1) ?? null);
+    turn.current = e.turn;
+    return e.state;
+  };
+  useFixedLoop(running, setGame, early ? (s, dt) => tick(give(s), dt) : tick);
+  useReportOnce(game, still, onDone, result);
   const hold = (d: Dir, on: boolean) => {
     held.current = [...held.current.filter((x) => x !== d), ...(on ? [d] : [])];
     const way = held.current.at(-1) ?? null;
-    setGame((s) => steer(s, way));
+    setGame((s) => (early ? give(s) : steer(s, way)));
   };
   const drop = () => setGame((s) => dropHoney(s));
   useKeys(
