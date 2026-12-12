@@ -8,8 +8,8 @@
  * instead.
  *
  * One overlay (`Spotlight.tsx`) draws it; this runs it. Points are window
- * pixels (in the app.s frame when it plays sideways anyway: `fromScreen`);
- * `stageToClient` turns a stage point (a tile.s middle) into one.
+ * pixels (in the app's frame when it plays sideways anyway: `fromScreen`);
+ * `stageToClient` turns a stage point (a tile's middle) into one.
  */
 import { sfx } from '../../audio/engine';
 import { BALANCE } from '../../config/balance';
