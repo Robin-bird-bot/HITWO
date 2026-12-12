@@ -173,12 +173,15 @@ describe('Bountiful Ranger Station on a phone (section 8.2, as Abandoned)', () =
     expect(on.facing).toBeCloseTo(Math.PI / 2);
   });
 
-  it('the scheme: WALK left; SEARCH (E) above LOOK right; the phone hint', () => {
+  it('the scheme with STICKS: WALK left; SEARCH (E) above LOOK right; the phone hint', () => {
     expect(PHONE_BOUNTIFUL.game).toBe('abandonedStation');
-    expect(PHONE_BOUNTIFUL.left).toEqual([{ kind: 'stick', id: 'walk', label: 'WALK' }]);
+    expect(PHONE_BOUNTIFUL.left).toEqual([
+      { kind: 'stick', id: 'walk', label: 'WALK', when: 'sticks' },
+    ]);
     expect(PHONE_BOUNTIFUL.right!.map((c) => ('label' in c ? c.label : ''))).toEqual([
       'SEARCH',
       'LOOK',
+      'LIGHT',
     ]);
     expect(PHONE_BOUNTIFUL.right![0]).toMatchObject({ key: 'e' });
     expect(BOUNTIFUL_HINT).toBe(

@@ -65,3 +65,36 @@ export function follow(
   }
   return { pos: here, path: rest, heading };
 }
+
+/** A box of cells, inclusive (a whole plan, or one area of it). */
+export interface CellBox {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/**
+ * The free cell nearest a cell, by their middles, within `box` (the whole
+ * plan by default), or null if there's none: where a tap on a wall walks
+ * to (64-touch-reworks.md, section 5). A free cell is itself.
+ */
+export function nearestFree(
+  p: Plan,
+  solid: Set<number>,
+  cell: { x: number; y: number },
+  box: CellBox = { x0: 0, y0: 0, x1: p.cols - 1, y1: p.rows - 1 },
+): { x: number; y: number } | null {
+  let best: { x: number; y: number } | null = null;
+  let gap = Infinity;
+  for (let y = Math.max(0, box.y0); y <= Math.min(p.rows - 1, box.y1); y++)
+    for (let x = Math.max(0, box.x0); x <= Math.min(p.cols - 1, box.x1); x++) {
+      if (solid.has(idx(p, x, y))) continue;
+      const d = Math.hypot(x - cell.x, y - cell.y);
+      if (d < gap) {
+        best = { x, y };
+        gap = d;
+      }
+    }
+  return best;
+}
