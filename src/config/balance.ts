@@ -10949,6 +10949,29 @@ export const BALANCE = {
      */
     cardAwayMarginPx: 100,
     /**
+     * Hiker Select without the lag (66-hiker-select-light.md, sections 3 and 7).
+     * TODO(wyatt): all of these are the spec's [brackets].
+     */
+    selectLight: {
+      /** A list card is built once it's this many screens away or nearer, in any direction. */
+      nearScreens: 1,
+      /** A built list card is kept until it's this many screens away. */
+      keepScreens: 2,
+      /** Opening (and after sorting, grouping or SHOW LOCKED): these first cards… */
+      eagerCards: 6,
+      /** …of these first groups are built at once. */
+      eagerGroups: 2,
+      /** The targets at 852 × 393, for the measuring and the tests. */
+      targets: {
+        builtCards: 24,
+        elements: 3000,
+        layers: 150,
+        layerMB: 150,
+        fpsStill: 45,
+        fpsMoving: 30,
+      },
+    },
+    /**
      * The trading card's hover (41-phase-12d.md, section 1): it tilts toward
      * the pointer, `tiltUpDown` degrees up and down and `tiltSideways` side
      * to side, and rises `liftPx` (card pixels), with a holo shine.

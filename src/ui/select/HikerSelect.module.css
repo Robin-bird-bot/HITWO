@@ -1206,6 +1206,14 @@
   opacity: 0.35;
 }
 
+/* A card not built yet (66-hiker-select-light.md, section 3): its outline, faint, so a fast scroll
+   shows shapes, not holes. */
+.cellCard[data-empty] {
+  box-sizing: border-box;
+  border: 2px solid rgba(241, 234, 219, 0.12);
+  border-radius: 6px;
+}
+
 /*
  * On a touchscreen the list scrolls with an up-or-down swipe; a card is
  * picked up by a sideways move (or added with a double-tap).

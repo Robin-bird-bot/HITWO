@@ -29,7 +29,7 @@ import { TRAITS } from '../../content/traits';
 import type { StartingBag } from '../../engine/newGame';
 import type { ClassId, MoraleTypeId, TraitSlot } from '../../engine/types';
 import { initials, kindWord, SLOT_WORD, type BadgeInfo } from '../traits/badges';
-import { familyIcon, type FamilyIcon } from './portraitArt';
+import { familyIcon, type ArtSize, type FamilyIcon } from './portraitArt';
 import {
   atLevel,
   levelCount,
@@ -160,8 +160,27 @@ const SCENES: Readonly<Record<string, string>> = {
   human: 'backgrounds/241-mountains-blue.webp',
   cat: 'backgrounds/266-pine-forest-dense.webp',
 };
-export const sceneFor = (family: string): string =>
-  asset(SCENES[family] ?? SCENES.human ?? 'backgrounds/241-mountains-blue.webp');
+export const sceneFor = (family: string, size: ArtSize = 'full'): string =>
+  backgroundFile(SCENES[family] ?? SCENES.human ?? 'backgrounds/241-mountains-blue.webp', size);
+
+/** The small background copies on disk (public/assets/cards/list/), read when the game is built. */
+const LIST_BACKGROUNDS = new Set(
+  Object.keys(import.meta.glob('/public/assets/cards/list/*.webp')).map((path) =>
+    path.slice(path.lastIndexOf('/') + 1, -'.webp'.length),
+  ),
+);
+
+/**
+ * A scene's or watercolor's file at this size (66-hiker-select-light.md,
+ * section 4): its 800 × 500 copy in cards/list/ when there is one, else the
+ * full file.
+ */
+export function backgroundFile(path: string, size: ArtSize = 'full'): string {
+  const name = path.slice(path.lastIndexOf('/') + 1).replace(/\.\w+$/, '');
+  return size === 'list' && LIST_BACKGROUNDS.has(name)
+    ? asset(`cards/list/${name}.webp`)
+    : asset(path);
+}
 
 /**
  * The Trail Post stamp's background art (43-phase-12f.md, section 1): Wyatt's
@@ -192,13 +211,41 @@ const ART_BY_HIKER: Readonly<Record<string, keyof typeof CARD_ART>> = {
 };
 
 /** A hiker's card art: the table's, or the four in turn by collector number (roster order for the rest). */
-export function cardArtFor(hikerId: string): { src: string; y: string } {
+export function cardArtFor(hikerId: string, size: ArtSize = 'full'): { src: string; y: string } {
   const own = ART_BY_HIKER[hikerId];
   const n = DESIGNED.indexOf(hikerId);
   const i = n >= 0 ? n : ROSTER.findIndex((h) => h.id === hikerId);
   const key = own ?? ART_ORDER[Math.max(0, i) % ART_ORDER.length] ?? 'forestMist';
   const art = CARD_ART[key];
-  return { src: asset(art.src), y: art.y };
+  return { src: backgroundFile(art.src, size), y: art.y };
+}
+
+const listCards = new WeakMap<HikerCardData, HikerCardData>();
+
+/**
+ * The card's data with its art at this size (66, section 4): at `list`, the
+ * scene and the watercolor are the small copies (the portrait's size is
+ * HikerCard's). Kept per card, so the same card gives the same object.
+ */
+export function sizedArt(
+  data: HikerCardData | undefined,
+  size: ArtSize,
+): HikerCardData | undefined {
+  if (!data || size === 'full') return data;
+  const hit = listCards.get(data);
+  if (hit) return hit;
+  const hiker = ROSTER_BY_ID.get(data.id);
+  const fileOf = (src: string) => {
+    const at = src.indexOf('/assets/');
+    return at >= 0 ? src.slice(at + '/assets/'.length) : src;
+  };
+  const out: HikerCardData = {
+    ...data,
+    scene: hiker ? sceneFor(hiker.family, 'list') : backgroundFile(fileOf(data.scene), 'list'),
+    cardArt: { ...data.cardArt, src: backgroundFile(fileOf(data.cardArt.src), 'list') },
+  };
+  listCards.set(data, out);
+  return out;
 }
 
 /** A locked hiker's frame. */

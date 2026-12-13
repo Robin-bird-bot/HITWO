@@ -5,7 +5,7 @@
  * background. The browser restyles and repaints those every frame, on every
  * card whether it's seen or not: about 600 on Hiker Select, enough to hold it
  * near 20 frames a second on a slow phone. A card out of view (by
- * `cardAwayMarginPx`) gets `data-away`, and its CSS pauses them, so only the
+ * `cardAwayMarginPx`) gets `data-away`, and its CSS stops them, so only the
  * cards on screen move. Every device; nothing on screen looks different.
  *
  * One observer watches every card, and sets the attribute itself (no

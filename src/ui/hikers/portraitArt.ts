@@ -51,6 +51,28 @@ export const FACE_Y: Readonly<Record<string, number>> = Object.fromEntries(
   ]),
 );
 
+/**
+ * The art's size (66-hiker-select-light.md, section 4): `list` for cards drawn
+ * at Hiker Select's list size or smaller, from the small copies (portraits 400
+ * px wide, the backgrounds 800 × 500, WebP; docs/ASSETS.md); `full` for the
+ * lifted card, the reveal and anything bigger.
+ */
+export type ArtSize = 'list' | 'full';
+
+/** The small portrait copies on disk (public/assets/portraits/list/), read when the game is built. */
+const LIST_PORTRAITS = new Set(
+  Object.keys(import.meta.glob('/public/assets/portraits/list/*.webp')).map((path) =>
+    path.slice(path.lastIndexOf('/') + 1, -'.webp'.length),
+  ),
+);
+
+/** A portrait's file at this size: the small copy when there is one, else the full PNG. */
+export function portraitFile(name: string, size: ArtSize = 'full'): string {
+  return size === 'list' && LIST_PORTRAITS.has(name)
+    ? asset(`portraits/list/${name}.webp`)
+    : asset(`portraits/${name}.png`);
+}
+
 export type PortraitArt =
   | { kind: 'portrait'; src: string; faceY: number }
   | { kind: 'icon'; icon: FamilyIcon }
@@ -72,14 +94,14 @@ function initialsSrc(hikerId: string, color: string, initials: string): string {
   return src;
 }
 
-/** What to draw for a hiker (or a roster id on the selection screen). */
-export function portraitArt(hikerId: string): PortraitArt {
+/** What to draw for a hiker (or a roster id on the selection screen), at this size. */
+export function portraitArt(hikerId: string, size: ArtSize = 'full'): PortraitArt {
   const roster = ROSTER_BY_ID.get(hikerId);
   if (roster) {
     if (roster.portrait) {
       return {
         kind: 'portrait',
-        src: asset(`portraits/${roster.portrait}.png`),
+        src: portraitFile(roster.portrait, size),
         faceY: FACE_Y[roster.portrait] ?? FACE_Y_DEFAULT,
       };
     }
