@@ -60,6 +60,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type FocusEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent,
   type ReactNode,
@@ -73,7 +74,7 @@ import { keyCost, lockOf, type HikerLock } from '../../content/hikerLocks';
 import type { KeyKind } from '../../content/packs';
 import { ROSTER, ROSTER_BY_ID } from '../../content/roster';
 import { useDeviceSetting } from '../app/deviceSetting';
-import { deviceLine, useIsPhone } from '../app/device';
+import { deviceLine, useIsPhone, useLighter } from '../app/device';
 import { liftWaitMs, nextTap, type Tap } from '../touch/touch';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { useShowDifficulty } from '../debug/debugFlags';
@@ -91,6 +92,7 @@ import { Key } from '../parchment/Key';
 import { ParchConfirm } from '../parchment/ParchWindow';
 import { PreviewLayer } from '../preview/PreviewLayer';
 import { useStage } from '../stage/StageContext';
+import { eagerCard, scheduleNearCheck, useNearCard } from './nearCards';
 import { PathsWindow } from './PathsWindow';
 import { emitTut } from '../tutorial/bus';
 import { EMPTY_BUILDS, noneFit, pickTeam, type Lineup, type TeamBuilds } from './teamBuilder';
@@ -392,6 +394,10 @@ function SelectScreen({
     () => listHikers(ROSTER, { order, group: grouping, perPath, hidden, showLocked, lock }),
     [order, grouping, perPath, hidden, showLocked, lock],
   );
+  // The list moved without a scroll (sorted, grouped, SHOW LOCKED): which cards are near now (66, section 3).
+  useEffect(() => scheduleNearCheck(), [groups]);
+  // Lighter effects (63, section 1; 66, section 5): the list cards hold still and go flat.
+  const lite = useLighter();
   /**
    * Character Keys (49, section 3.3): key mode, the hiker asked about, the
    * one being unlocked (the padlock falls, then the card turns), the
@@ -818,9 +824,11 @@ function SelectScreen({
                 </p>
               </div>
             )}
-            {groups.map((group) => (
+            {groups.map((group, index) => (
               <Group
                 key={group.key}
+                index={index}
+                lite={lite}
                 group={group}
                 row={grouped}
                 party={party}
@@ -999,7 +1007,7 @@ function Ghost({ hikerId, start }: { hikerId: string; start?: string | undefined
       data-still={reduced || undefined}
       style={{ '--go': TP.shine.pickedUp, '--ts': TP.lift } as CSSProperties}
     >
-      <HikerCard hikerId={hikerId} start={start} side="front" scale={GHOST_SCALE} />
+      <HikerCard hikerId={hikerId} start={start} side="front" scale={GHOST_SCALE} art="list" />
       {spark && !reduced && (
         <svg
           key={spark.n}
@@ -1306,6 +1314,8 @@ function Dropdown<T extends string>({
 
 /** A ribbon across the list (none when GROUP BY is None), then the group's cards. */
 function Group({
+  index,
+  lite,
   group,
   row,
   party,
@@ -1324,6 +1334,10 @@ function Group({
   onLift,
   onPickStart,
 }: {
+  /** The group's place in the list: the first groups' first cards are built at once (66, section 3). */
+  index: number;
+  /** Lighter effects: the list cards hold still and go flat (66, section 5). */
+  lite: boolean;
   group: HikerGroup;
   /** Grouped: one row that scrolls sideways; otherwise the grid. */
   row: boolean;
@@ -1348,11 +1362,13 @@ function Group({
   onPickStart(id: string, tree: string): void;
 }) {
   const c = group.category;
-  const cards = group.cards.map((entry) => {
+  const cards = group.cards.map((entry, at) => {
     const key = `${group.key}/${entry.key}`;
     return (
       <ListCard
         key={entry.key}
+        eager={eagerCard(index, at)}
+        lite={lite}
         entry={entry}
         liftKey={key}
         copy={group.key}
@@ -1413,6 +1429,8 @@ function Group({
 }
 
 function ListCard({
+  eager,
+  lite,
   entry,
   liftKey,
   copy,
@@ -1431,6 +1449,10 @@ function ListCard({
   onLift,
   onPickStart,
 }: {
+  /** Built at once, before the watcher answers (66, section 3). */
+  eager: boolean;
+  /** Lighter effects: it holds still and goes flat (66, section 5). */
+  lite: boolean;
   entry: ListEntry;
   /** Just dropped back in the list: the shine sweeps across it. */
   sweep: boolean;
@@ -1496,6 +1518,15 @@ function ListCard({
   );
   const spot = spotOf(party, hikerId);
   const spotColors = useContext(SpotColorsContext);
+  // Built only near the screen (66, section 3); always while dragged, lifted, sweeping, focused or chosen.
+  const [focused, setFocused] = useState(false);
+  const [nearRef, built] = useNearCard(eager, dragged || up || sweep || focused || spot >= 0);
+  const focus = {
+    onFocus: () => setFocused(true),
+    onBlur: (e: FocusEvent<HTMLDivElement>) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
+    },
+  };
   const inWay = spot < 0 && !locked ? blocker(party, hikerId) : undefined;
   // One card per path: once the hiker is in, their other starts grey out.
   const otherStart = spot >= 0 && !!start && starts[hikerId] !== start;
@@ -1504,10 +1535,18 @@ function ListCard({
       {difficulty}
     </span>
   );
+  if (!built) {
+    // Its place, with a faint outline, so a fast scroll shows shapes, not holes.
+    return (
+      <div ref={nearRef} className={styles.cell}>
+        <div className={styles.cellCard} data-empty aria-hidden="true" />
+      </div>
+    );
+  }
   if (locked) {
     const l: HikerLock = lock === 'open' ? 'locked' : lock;
     return (
-      <div className={styles.cell}>
+      <div ref={nearRef} className={styles.cell} {...focus}>
         <div
           className={styles.cellCard}
           data-locked
@@ -1525,6 +1564,8 @@ function ListCard({
             scale={LIST_SCALE}
             silhouette={!unlocking?.card}
             onPress={() => onLocked(l)}
+            art="list"
+            lite={lite}
           />
           {l === 'locked' && (
             <span className={styles.padlock} data-falling={unlocking ? true : undefined}>
@@ -1545,7 +1586,7 @@ function ListCard({
   }
   const startTree = start ? cardFor(hikerId)?.paths.find((p) => p.id === start) : undefined;
   return (
-    <div className={styles.cell}>
+    <div ref={nearRef} className={styles.cell} {...focus}>
       <div
         className={styles.cellCard}
         data-dim={spot >= 0 || !!inWay || keyMode || undefined}
@@ -1564,6 +1605,8 @@ function ListCard({
           onEnter={addNow}
           onPress={press}
           rootProps={{ ...drag, ...(phone ? {} : { onDoubleClick: addNow }) }}
+          art="list"
+          lite={lite}
         />
       </div>
       {startTree && !up && (
@@ -2013,6 +2056,7 @@ function Spot({
           <HikerCard
             hikerId={data.id}
             scale={SPOT_SCALE}
+            art="list"
             noFlip
             onPress={onLift}
             className={styles.spotCard}

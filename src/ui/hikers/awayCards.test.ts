@@ -1,6 +1,6 @@
 /**
  * Cards out of view hold still (awayCards.ts): one observer marks a card
- * `data-away` while it's out of view, and the card's CSS pauses its moving
+ * `data-away` while it's out of view, and the card's CSS stops its moving
  * colors, shine and foil there.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -85,11 +85,12 @@ describe('cards out of view hold still', () => {
     expect(card.attrs.size).toBe(0);
   });
 
-  it("pauses every animation in an away card, last in the card's CSS", () => {
+  it("stops every animation in an away card, last in the card's CSS", () => {
     const rule = cardCss.lastIndexOf('.card[data-away] *::before');
     expect(rule).toBeGreaterThan(0);
     const body = cardCss.slice(rule);
-    expect(body).toMatch(/animation-play-state: paused !important;/);
-    expect(cardCss.slice(rule).match(/animation:/g)).toBeNull();
+    // Stopped, not paused: a paused transform animation keeps its layer (66, section 2).
+    expect(body).toMatch(/animation: none !important;/);
+    expect(body.match(/animation/g)).toHaveLength(1);
   });
 });

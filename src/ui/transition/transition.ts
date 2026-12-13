@@ -13,6 +13,7 @@
  */
 import { sfx } from '../../audio/engine';
 import { BALANCE } from '../../config/balance';
+import { lighter } from '../app/device';
 import { boxOf, fromScreen, viewSize, type Box } from '../app/fromScreen';
 import { coverBackground } from '../select/background/cover';
 import { STAGE_WIDTH } from '../stage/fitStage';
@@ -61,7 +62,7 @@ export function signNameFit(name: string): { size: number; squeeze: boolean } {
 
 export type SpotStep =
   | { kind: 'iris'; r0: number; r1: number; ms: number; ease: 'in' | 'out'; sound?: string }
-  | { kind: 'fade'; to: 0 | 1; ms: number; then?: string }
+  | { kind: 'fade'; to: 0 | 1; ms: number; sound?: string; then?: string }
   | { kind: 'wait'; ms: number }
   | { kind: 'change' }
   | { kind: 'sign'; ms: number; landMs: number; sound: string }
@@ -72,11 +73,26 @@ export function spotlightSteps({
   cover,
   reduced = false,
   sign = false,
+  lighter = false,
 }: {
   cover: number;
   reduced?: boolean;
   sign?: boolean;
+  /**
+   * Lighter effects (66-hiker-select-light.md, section 6): a plain fade of the
+   * black, with the iris's sounds, in place of the iris, which redraws a
+   * full-screen mask every frame. The station's sign stays as it is.
+   */
+  lighter?: boolean;
 }): SpotStep[] {
+  if (lighter && !reduced && !sign) {
+    return [
+      { kind: 'fade', to: 1, ms: S.fadeMs, sound: 'trans.irisIn' },
+      { kind: 'change' },
+      { kind: 'wait', ms: S.gapMs },
+      { kind: 'fade', to: 0, ms: S.fadeMs, sound: 'trans.irisOut' },
+    ];
+  }
   if (reduced) {
     // Checking in: a slower fade (section 6).
     if (!sign) {
@@ -239,8 +255,14 @@ async function run(req: SpotlightRequest): Promise<void> {
   const v = viewSize();
   const cover = (p: Point) => coverRadius(p, v.width, v.height);
   const reduced = reducedMotion();
-  const steps = spotlightSteps({ cover: cover(from), reduced, sign: !!req.sign });
-  set({ active: true, x: from.x, y: from.y, r: cover(from), fade: reduced ? 0 : null });
+  const steps = spotlightSteps({
+    cover: cover(from),
+    reduced,
+    sign: !!req.sign,
+    lighter: lighter(),
+  });
+  const fading = steps[0]?.kind === 'fade';
+  set({ active: true, x: from.x, y: from.y, r: cover(from), fade: fading ? 0 : null });
   try {
     for (const step of steps) {
       if (step.kind === 'wait') await wait(step.ms);
@@ -250,6 +272,7 @@ async function run(req: SpotlightRequest): Promise<void> {
         const r1 = step.ease === 'out' ? cover(view) : step.r1;
         await tween(step.ms, (t) => set({ r: step.r0 + (r1 - step.r0) * ease[step.ease](t) }));
       } else if (step.kind === 'fade') {
+        if (step.sound) sfx(step.sound);
         const from0 = view.fade ?? 0;
         await tween(step.ms, (t) => set({ fade: from0 + (step.to - from0) * t }));
         if (step.then) sfx(step.then);

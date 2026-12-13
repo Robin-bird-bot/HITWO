@@ -87,6 +87,7 @@ import { SHAPE, stepLook } from '../trails/stepLook';
 import { marked } from '../trails/trailsView';
 import {
   cardFor,
+  sizedArt,
   silhouetteFor,
   pathTipFor,
   stepReadout,
@@ -103,7 +104,7 @@ import { useHikerLooks, type CardLook } from './hikerLooks';
 import { FamilyMark } from './HikerPortrait';
 import { usePaths } from './pathsContext';
 import { ART_FADE, bgFadeRef, imgFadeRef } from '../loading/fade';
-import { portraitArt } from './portraitArt';
+import { portraitArt, type ArtSize } from './portraitArt';
 import { stampOf } from './stampLook';
 import { fromScreen, fromScreenBox } from '../app/fromScreen';
 
@@ -200,6 +201,8 @@ export function HikerCard({
   silhouette = false,
   foil,
   hat,
+  art = 'full',
+  lite = false,
 }: {
   /** A roster id. */
   hikerId: string;
@@ -254,11 +257,22 @@ export function HikerCard({
    * out, the hiker wears what they have on with the picked pass.
    */
   hat?: HatsWorn | null;
+  /**
+   * The art's size (66-hiker-select-light.md, section 4): `list` for a card
+   * drawn at Hiker Select's list size or smaller (the small copies), `full`
+   * for the lifted card, the reveal and anything bigger.
+   */
+  art?: ArtSize;
+  /**
+   * A list card with Lighter effects on (66, section 5): it holds still, has no
+   * 3D (it never turns in the list) and no drop-shadow filters.
+   */
+  lite?: boolean;
 }) {
   const [own, setOwn] = useState(defaultFlipped);
   const turned = turn !== undefined ? Math.abs(Math.round(turn / 180)) % 2 === 1 : undefined;
   const flipped = side ? side === 'back' : (turned ?? (!noFlip && (flippedProp ?? own)));
-  const data = silhouette ? silhouetteFor(hikerId) : cardFor(hikerId);
+  const data = sizedArt(silhouette ? silhouetteFor(hikerId) : cardFor(hikerId), art);
   const reduced = useReducedMotion();
   const phone = useIsPhone();
   const paths = usePaths();
@@ -285,7 +299,8 @@ export function HikerCard({
       data={data}
       look={look}
       worn={worn}
-      still={reduced}
+      still={reduced || lite}
+      art={art}
       stamp={stampId}
       picked={onId}
       outline={outline}
@@ -299,7 +314,7 @@ export function HikerCard({
   const turning = turn !== undefined;
   const sides = (
     <div className={styles.scaler} style={{ transform: `scale(${scale})` }}>
-      {side || (noFlip && !turning) ? (
+      {side || (noFlip && !turning) || (lite && !turning && !flipped) ? (
         <div className={styles.static}>{side === 'back' ? back : front}</div>
       ) : (
         <div
@@ -329,6 +344,7 @@ export function HikerCard({
         ref={away}
         className={className ? `${styles.card} ${className}` : styles.card}
         style={box}
+        data-lite={lite || undefined}
         {...(data.locked ? { 'aria-label': 'Locked hiker', 'data-locked': true } : {})}
       >
         <div className={styles.tilt} data-still>
@@ -411,11 +427,12 @@ export function HikerCard({
         .filter(Boolean)
         .join(' ')}
       style={{ ...box, ...rootProps?.style }}
+      data-lite={lite || undefined}
     >
       <div
         data-tilt
         className={styles.tilt}
-        data-still={reduced || undefined}
+        data-still={reduced || lite || undefined}
         style={{ '--lift': `${-TILT.liftPx * scale}px` } as CSSProperties}
       >
         {sides}
@@ -530,6 +547,10 @@ function MoralePill({
         if (!small) setOpen(true);
       }}
     >
+      <span className={styles.morFx} aria-hidden="true">
+        <span className={styles.morShift} />
+        <span className={styles.morGlare} />
+      </span>
       <b>{morale.name.toUpperCase()}</b>
       {open && (
         <span className={styles.tip} role="tooltip">
@@ -599,8 +620,16 @@ export function StepShapeBadge({
  * blend and a soft gleam passes, both masked to its own shape; on a
  * Nightmare card (58, section 15), a red-to-crimson wash.
  */
-function Portrait({ data, foil }: { data: HikerCardData; foil: Foil | undefined }) {
-  const art = portraitArt(data.id);
+function Portrait({
+  data,
+  foil,
+  art: size,
+}: {
+  data: HikerCardData;
+  foil: Foil | undefined;
+  art: ArtSize;
+}) {
+  const art = portraitArt(data.id, size);
   if (art.kind === 'portrait') {
     const img = (
       <img
@@ -608,6 +637,7 @@ function Portrait({ data, foil }: { data: HikerCardData; foil: Foil | undefined 
         className={`${styles.cutout} ${ART_FADE}`}
         src={art.src}
         alt=""
+        decoding="async"
         draggable={false}
       />
     );
@@ -679,6 +709,7 @@ function Front({
   look,
   worn,
   still,
+  art,
   stamp,
   picked,
   outline,
@@ -692,8 +723,10 @@ function Front({
   look: CardLook | null;
   /** The hats on, over the portrait. */
   worn: HatsWorn | null;
-  /** Reduced motion: no glare or sheen movement. */
+  /** Reduced motion (or a Lighter list card): no glare or sheen movement. */
   still: boolean;
+  /** The art's size: the small copies in the list. */
+  art: ArtSize;
   /** The path whose color the stamp takes (none: it drifts). */
   stamp: string | undefined;
   /** The path whose tab is lit. */
@@ -731,6 +764,7 @@ function Front({
       {look?.foil === 'nightmare' && (
         <canvas ref={paperFire} className={styles.paperFire} data-fire="paper" aria-hidden="true" />
       )}
+      {look?.foil === 'prism' && <span className={styles.prismStripes} aria-hidden="true" />}
       {look && (
         <>
           <span className={styles.sheen} aria-hidden="true" />
@@ -768,7 +802,7 @@ function Front({
               {!drift && <span className={styles.wfade} aria-hidden="true" />}
             </>
           )}
-          <Portrait data={data} foil={look?.foil} />
+          <Portrait data={data} foil={look?.foil} art={art} />
         </div>
         <span className={styles.sp} title={data.family}>
           <FamilyMark icon={data.baseFamily} className={styles.spMark} />
