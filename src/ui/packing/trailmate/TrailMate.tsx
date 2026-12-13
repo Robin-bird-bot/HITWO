@@ -11,12 +11,14 @@ import {
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
+  type ReactElement,
 } from 'react';
 import { BALANCE } from '../../../config/balance';
-import { useIsPhone } from '../../app/device';
+import { useIsPhone, useSimpleReels } from '../../app/device';
 import { asset, ASSETS } from '../../../config/assets';
 import { ITEMS } from '../../../content/items';
 import { bundleParts, bundleSize, owed, type ReelSymbol } from '../../../packing/logic';
@@ -29,6 +31,7 @@ import type { Kit, ReelView, SkinFx, SkinProps, StampView } from '../machine';
 import { ReelStrip } from '../parts';
 import { owedWords, TIER_SUFFIX, TYPE_LABEL } from '../words';
 import { GOLD, NEON, TIER2_SPARKS, TIER3, TYPE_COLOR, sizeColor } from './colors';
+import { flickIndex, flickTimes, runFlicks } from './flicks';
 import { wait } from '../useDirector';
 import { TM, TRAILMATE_SOUNDS } from './sounds';
 import styles from './TrailMate.module.css';
@@ -49,6 +52,7 @@ const OVERSHOOT = [18, 6] as const;
 let staticUrl: string | null = null;
 function noiseUrl(): string {
   if (staticUrl) return staticUrl;
+  if (typeof document === 'undefined') return '';
   const c = document.createElement('canvas');
   c.width = 96;
   c.height = 96;
@@ -171,8 +175,70 @@ export const TrailMateSymbol = memo(function TrailMateSymbol({ value }: { value:
   );
 });
 
+const INK = '#111A10';
+const SIMPLE = P.simpleReels;
+
+/**
+ * Simple reels' flick pictures (67-simple-reels.md, section 3): an item
+ * type's icon, big, in brackets of the type's color, or a bundle's size (or
+ * CAPS) in its color. No art, tier marks or type badges. Each is made once and
+ * reused, so a flick only swaps one small cell.
+ */
+const flickFaces = new Map<string, ReactElement>();
+function flickFace(v: ReelSymbol): ReactElement {
+  const n = v.kind === 'bundle' ? bundleParts(v).length : 0;
+  const key = v.kind === 'bundle' ? (v.capsOnly ? 'CAPS' : `×${n}`) : v.type;
+  const made = flickFaces.get(key);
+  if (made) return made;
+  const face =
+    v.kind === 'bundle' ? (
+      <div
+        data-flick={key}
+        className={styles.gbun}
+        style={{ '--tc': v.capsOnly ? GOLD : sizeColor(n) } as CSSProperties}
+      >
+        <Brackets />
+        <span className={styles.flickSize}>{key}</span>
+      </div>
+    ) : (
+      <div
+        data-flick={key}
+        className={styles.gsym}
+        style={{ '--tc': TYPE_COLOR[v.type] } as CSSProperties}
+      >
+        <Brackets />
+        <Icon name={TYPE_ICON[v.type]} size={SIMPLE.iconPx} color={INK} strokeWidth={2.4} />
+      </div>
+    );
+  flickFaces.set(key, face);
+  return face;
+}
+
+/** A flick's picture for this symbol (the same element every time). */
+export function FlickFace({ value }: { value: ReelSymbol }) {
+  return flickFace(value);
+}
+
+/**
+ * Simple reels (67-simple-reels.md, section 3): while the reel spins, one
+ * cell on the payline flicks through the spin's symbols, slowing down, in
+ * place of the strip. Its flick lives in its own state, so only this cell
+ * re-renders; a new spin (a new key) starts it again.
+ */
+export function SimpleReelCell({ spin }: { spin: NonNullable<ReelView['spin']> }) {
+  const [k, setK] = useState(0);
+  const count = useMemo(() => flickTimes(spin.ms).length, [spin.ms]);
+  useEffect(() => runFlicks(spin.ms, setK), [spin]);
+  const v = spin.list[flickIndex(k, count, spin.list.length)] ?? spin.list[0];
+  return (
+    <div className={styles.cell} style={{ top: MID }} data-flicking="">
+      {v && flickFace(v)}
+    </div>
+  );
+}
+
 /** A reel: a little LCD screen with its strip, scanlines, reticle and offline cover. */
-function Reel({
+export function Reel({
   view,
   i,
   left,
@@ -180,6 +246,8 @@ function Reel({
   selected,
   hiker,
   handlers,
+  simple = false,
+  reduced = false,
 }: {
   view: ReelView;
   i: number;
@@ -188,9 +256,29 @@ function Reel({
   selected: boolean;
   hiker: { name: string; color: string } | null;
   handlers: ReturnType<SkinProps['reel']>;
+  /** Simple reels (67): flick in place of the strip while spinning. */
+  simple?: boolean;
+  reduced?: boolean;
 }) {
   const scr = useRef<HTMLDivElement>(null);
+  const land = useRef<HTMLDivElement>(null);
+  const lastStop = useRef(view.stopId);
   const kind = view.shown?.kind;
+  // Simple reels land with a small bounce, by transform only (none with reduced motion).
+  useLayoutEffect(() => {
+    if (view.stopId === lastStop.current) return;
+    lastStop.current = view.stopId;
+    if (!simple || reduced) return;
+    const L = SIMPLE.landing;
+    land.current?.animate(
+      [
+        { transform: `translateY(${-L.upPx}px)` },
+        { transform: `translateY(${L.pastPx}px)`, offset: 0.6 },
+        { transform: 'translateY(0)' },
+      ],
+      { duration: L.ms, easing: 'ease-out' },
+    );
+  }, [view.stopId, simple, reduced]);
   // Lighting up: a bright line that opens into the picture (an old CRT).
   useLayoutEffect(() => {
     if (!view.onId) return;
@@ -238,6 +326,17 @@ function Reel({
     );
   }, [view.upId, kind]);
   const spinning = !!view.spin;
+  const strip = (
+    <ReelStrip
+      view={view}
+      mid={MID}
+      blur={6}
+      overshoot={OVERSHOOT}
+      className={styles.strip}
+      cellClass={styles.cell}
+      render={(v) => v && <TrailMateSymbol value={v} />}
+    />
+  );
   return (
     <div
       data-reel={i}
@@ -248,20 +347,23 @@ function Reel({
         spinning && styles.spinning,
         view.tease && styles.tease,
         selected && styles.sel,
+        simple && styles.simple,
       )}
-      style={{ left, width }}
+      style={
+        simple
+          ? ({ left, width, '--static-op': SIMPLE.staticOpacity } as CSSProperties)
+          : { left, width }
+      }
       {...handlers}
     >
       <div ref={scr} className={styles.scr}>
-        <ReelStrip
-          view={view}
-          mid={MID}
-          blur={6}
-          overshoot={OVERSHOOT}
-          className={styles.strip}
-          cellClass={styles.cell}
-          render={(v) => v && <TrailMateSymbol value={v} />}
-        />
+        {simple ? (
+          <div ref={land} className={styles.land}>
+            {view.spin ? <SimpleReelCell key={view.spin.id} spin={view.spin} /> : strip}
+          </div>
+        ) : (
+          strip
+        )}
         <div className={styles.shd} />
         <div className={styles.payl} />
         <div className={styles.static} style={{ backgroundImage: `url(${noiseUrl()})` }} />
@@ -382,6 +484,7 @@ export function TrailMateMachine({
 }: SkinProps) {
   // Phone mode has no Space bar (60, section 12).
   const phone = useIsPhone();
+  const simple = useSimpleReels();
   const [statusOn, setStatusOn] = useState(false);
   const [stat, setStat] = useState({ text: '', cursor: false });
   const [ticker, setTicker] = useState(TICKER);
@@ -878,6 +981,8 @@ export function TrailMateMachine({
                   selected={selected === i}
                   hiker={taker ? { name: taker.name.toUpperCase(), color: taker.color } : null}
                   handlers={reel(i)}
+                  simple={simple}
+                  reduced={kit.reduced}
                 />
               );
             })}

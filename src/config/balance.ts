@@ -2212,6 +2212,24 @@ export const BALANCE = {
      */
     sheets: { columns: 16, thumbPx: 96 },
     claim: { fullNoteMs: 1600, shakePx: 7, shakeMs: 380, relightMs: 260 },
+    /**
+     * Simple reels (67-simple-reels.md, section 3), TrailMate only. While a
+     * reel spins it flicks through its symbols: each flick lasts
+     * `flickMs.start` at first, slowing to `flickMs.end` at the end
+     * (start + (end − start) × t², t the share of the spin gone); an item
+     * flick is its type's icon, `iconPx` big. Landing, the real symbol drops
+     * in from `landing.upPx` above, goes past by `landing.pastPx` and
+     * settles, over `landing.ms`. The TV static is plain, at
+     * `staticOpacity`. A spin should run at `targetFps` or more (section 5).
+     * TODO(wyatt): [60] → [160] ms, [44] px, up [10] px past by [4] px over [160] ms, [0.35], [20] fps.
+     */
+    simpleReels: {
+      flickMs: { start: 60, end: 160 },
+      iconPx: 44,
+      landing: { upPx: 10, pastPx: 4, ms: 160 },
+      staticOpacity: 0.35,
+      targetFps: 20,
+    },
   },
 
   /** XP and levels (01-design-doc.md, "XP"; Wyatt, Nov 20). Hikers start at level 0. */

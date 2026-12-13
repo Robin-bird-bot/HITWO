@@ -23,7 +23,8 @@ import { followingMotion, turnOtherWay, useMotion } from '../device/sideways';
 import styles from './ControlsSettings.module.css';
 import top from './TopBar.module.css';
 
-function Row<T extends string>({
+/** One setting's row under a heading: its name, the choices and a small line. */
+export function Row<T extends string>({
   name,
   value,
   choices,
