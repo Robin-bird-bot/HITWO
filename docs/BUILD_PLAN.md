@@ -2201,6 +2201,18 @@ Wyatt picked 15 songs from the UNDERTALE soundtrack as placeholders until the Su
 **Not in this update:** the new touch games (phone-only, later; 64, section 17). Nothing goes on a pass or in a save: the new settings are this browser's.
 
 **Tests:** `63`, section 19, and `64`, section 15 (Vitest; 64's fairness test run on `main` first, before and after in the PR).
+
+### Hiker Select without the lag, and simple reels (Dec 13)
+
+(New in the Dec 13 update: `docs/UPDATE-2026-12-13-phone-light.md`. The specs are `docs/design/66-hiker-select-light.md` and `docs/design/67-simple-reels.md`, and the new words are in `docs/design/67-game-text.md`. The list-size card art is in `public/assets/portraits/list/` and `public/assets/cards/list/`.)
+
+**Build,** in 2 branches, in order, the first merged before the second:
+1. **`select-light`:** the cards' moving colors by `transform`, only the cards near the screen built, list-size card art, lighter list cards in Lighter effects, and a fade in place of the iris (66, sections 2 to 6).
+2. **`simple-reels`:** the Simple reels setting (AUTO on in Phone mode) and the TrailMate's flicking reel (67, sections 2 and 3).
+
+**Measure** on `main` first and again after each branch: Hiker Select's elements, layers and frames a second (66, section 7), and the frames a second during a spin (67, section 5).
+
+**Tests:** `66`, section 8, and `67`, section 4 (Vitest).
 ---
 
 ## Phase 13: Objectives and scoring
