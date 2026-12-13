@@ -183,6 +183,29 @@ export function useLighter(): boolean {
 }
 
 /**
+ * Simple reels (67-simple-reels.md, section 2): the TrailMate packing
+ * machine's reels flick through item icons instead of spinning. Its own
+ * switch, like Lighter effects: AUTO (the default) is on in Phone mode and
+ * off on a computer; ON and OFF hold whatever the device.
+ */
+export type SimpleReels = 'auto' | 'on' | 'off';
+export const SIMPLE_REELS_SETTING = deviceSetting<SimpleReels>(
+  'hitwo.simpleReels',
+  ['auto', 'on', 'off'],
+  'auto',
+);
+
+/** Are simple reels on, for this setting on this device? */
+export const simpleReelsOn = (setting: SimpleReels, device: Device): boolean =>
+  setting === 'on' || (setting === 'auto' && device === 'phone');
+
+/** Are simple reels on? Re-renders when the setting or the device changes. */
+export function useSimpleReels(): boolean {
+  const setting = useDeviceSetting(SIMPLE_REELS_SETTING);
+  return simpleReelsOn(setting, useDevice());
+}
+
+/**
  * PLAY SIDEWAYS ANYWAY (63-phone-patch.md, section 16; `ui/device/sideways.ts`):
  * Settings → Controls' Play sideways when the screen won't turn, never used
  * yet (no row), ON or OFF.

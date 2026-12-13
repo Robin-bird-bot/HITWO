@@ -35,12 +35,12 @@ import { SKIP_CRAFT_REVEAL_SETTING, useSkipCraftReveal } from '../craft/craftSet
 import { Panel } from './Panel';
 import { Popout } from './Popout';
 import { SoundSettings } from './SoundSettings';
-import { ControlsSettings } from './ControlsSettings';
+import { ControlsSettings, Row } from './ControlsSettings';
 import { MOVE_ON_SETTING, useMoveOn } from '../game/nextStep';
 import { LOOK_SETTINGS, type LookSetting } from '../app/lookSettings';
 import { MAP_TOOLS_LAYOUT, readLayout, withStripOff, writeLayout } from '../map/mapTools';
 import { useDeviceSetting } from '../app/deviceSetting';
-import { deviceLine, useIsPhone } from '../app/device';
+import { SIMPLE_REELS_SETTING, deviceLine, useIsPhone } from '../app/device';
 import { usePanelCollapsed } from './panelState';
 import panel from './Panel.module.css';
 import styles from './TopBar.module.css';
@@ -310,6 +310,7 @@ export function SettingsBody({
   const showPlaced = useShowPlaced();
   const skipPacking = useSkipPacking();
   const packingLook = usePackingLook();
+  const simpleReels = useDeviceSetting(SIMPLE_REELS_SETTING);
   const skipCraftReveal = useSkipCraftReveal();
   const moveOn = useMoveOn();
   return (
@@ -434,6 +435,20 @@ export function SettingsBody({
           <span className={styles.small}>
             {PACKING_LOOKS.find((m) => m.id === packingLook)?.text}
           </span>
+          {/* Simple reels (67-simple-reels.md, section 2): TrailMate's only. */}
+          {packingLook === 'trailmate' && (
+            <Row
+              name="Simple reels"
+              value={simpleReels}
+              choices={[
+                { id: 'auto', label: 'AUTO' },
+                { id: 'on', label: 'ON' },
+                { id: 'off', label: 'OFF' },
+              ]}
+              line="· The reels flick through item icons instead of spinning. Smoother on phones. AUTO turns it on in Phone mode."
+              onPick={(id) => SIMPLE_REELS_SETTING.set(id)}
+            />
+          )}
         </div>
       )}
       {/*

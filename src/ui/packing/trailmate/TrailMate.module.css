@@ -625,6 +625,32 @@
 .spinning .px {
   filter: drop-shadow(-3px 0 rgba(255, 40, 90, 0.6)) drop-shadow(3px 0 rgba(40, 200, 255, 0.6));
 }
+
+/*
+ * Simple reels (67-simple-reels.md, section 3): one cell flicks on the
+ * payline in place of the strip (no blur, no fringes), and lands with a small
+ * bounce of the box it sits in. The TV static is plain, at --static-op.
+ */
+.land {
+  position: absolute;
+  inset: 0;
+}
+.flickSize {
+  font-family: var(--font-pixel);
+  font-size: 34px;
+  line-height: 1;
+  color: #111a10;
+  background: var(--tc);
+  padding: 6px 12px;
+  border-radius: 7px;
+  box-shadow: 0 0 0 3px #111a10;
+}
+.simple .static {
+  mix-blend-mode: normal;
+}
+.simple.spinning .static {
+  opacity: var(--static-op);
+}
 .shd {
   position: absolute;
   inset: 0;
