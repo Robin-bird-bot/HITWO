@@ -220,3 +220,19 @@
   letter-spacing: 0.04em;
   color: #f2c978;
 }
+
+/* In the phone layout's details drawer (70-phone-hike.md, section 6): chips 36 tall at 14 px. */
+[data-phone-drawer] .pill {
+  height: 36px;
+  gap: 6px;
+  padding: 0 12px 0 10px;
+  border-radius: 18px;
+}
+
+[data-phone-drawer] .pillName {
+  font-size: 14px;
+}
+
+[data-phone-drawer] .pillTime {
+  font-size: 13px;
+}

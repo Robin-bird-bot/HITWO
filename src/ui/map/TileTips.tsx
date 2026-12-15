@@ -17,8 +17,7 @@ import { BALANCE } from '../../config/balance';
 import { isPhone } from '../app/device';
 import { placePopup } from '../layout/placePopup';
 import { isTouch, stillHolding } from '../touch/touch';
-import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
-import { useStage, useTopLayer } from '../stage/StageContext';
+import { useStage, useStageSize, useTopLayer } from '../stage/StageContext';
 import styles from './MapView.module.css';
 import { fromScreen, fromScreenBox } from '../app/fromScreen';
 
@@ -38,6 +37,7 @@ const TAP_MS = 2600;
 export function TileTips({ root }: { root: RefObject<HTMLElement | null> }) {
   const layer = useTopLayer();
   const fit = useStage();
+  const stage = useStageSize();
   const [shown, setShown] = useState<Shown | null>(null);
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
   const tipRef = useRef<HTMLDivElement>(null);
@@ -172,8 +172,8 @@ export function TileTips({ root }: { root: RefObject<HTMLElement | null> }) {
       bottom: (r.bottom - fit.top) / fit.scale,
     };
     const size = { w: tipRef.current.offsetWidth, h: tipRef.current.offsetHeight };
-    setAt(placePopup(a, size, { w: STAGE_WIDTH, h: STAGE_HEIGHT }, 'above', 8));
-  }, [shown, fit]);
+    setAt(placePopup(a, size, { w: stage.width, h: stage.height }, 'above', 8));
+  }, [shown, fit, stage]);
 
   if (!shown || !layer) return null;
   return createPortal(

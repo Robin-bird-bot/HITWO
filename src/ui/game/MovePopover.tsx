@@ -8,6 +8,7 @@ import { STAT_META } from '../panels/hikerInfo';
 import { shortWhy, type BringOption, type MovePreview } from './movePlan';
 import styles from './MovePopover.module.css';
 import { HikerPortrait } from '../hikers/HikerPortrait';
+import { usePhoneStage, useStageSize } from '../stage/StageContext';
 
 const WIDTH = 300;
 
@@ -50,6 +51,9 @@ export function MovePopover({
   onCancel,
   onPreview,
 }: MovePopoverProps) {
+  // The stage: 1600 × 1000, or the phone stage (70-phone-hike.md, section 9.2).
+  const stage = useStageSize();
+  const phoneStage = usePhoneStage();
   const ready = choices.filter((c) => c.reason === null).map((c) => c.hiker.id);
   const [all, setAll] = useState(startWithAll && ready.length > 0);
   const [checked, setChecked] = useState<HikerId[]>(ready);
@@ -80,10 +84,11 @@ export function MovePopover({
 
   if (!preview) return null;
 
-  // Above the tile if there's room, otherwise below; never off the map area.
-  const flip = above.y < 340;
+  // Above the tile if there's room, otherwise below; never off the map area. On the phone
+  // stage, on whichever side of the tile has more room.
+  const flip = phoneStage ? above.y < stage.height - below.y : above.y < 340;
   const left = Math.min(Math.max(above.x - WIDTH / 2, view.x + 8), view.x + view.w - WIDTH - 8);
-  const position = flip ? { top: below.y + 14 } : { bottom: 1000 - above.y + 14 };
+  const position = flip ? { top: below.y + 14 } : { bottom: stage.height - above.y + 14 };
   const arrowLeft = Math.min(Math.max(above.x - left, 20), WIDTH - 20);
   const group = preview.rows.length > 1;
   const injured = preview.rows.filter((r) => r.injury);

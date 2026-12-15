@@ -1,0 +1,435 @@
+/*
+ * The hike's phone layout (70-phone-hike.md, section 3; mock: docs/mockups/dec14 .zp-*), on the
+ * phone stage (its width × 440). Phone-stage px: text at 13 or more, taps at least 48, 8 from
+ * the edges.
+ */
+.hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.hud > * {
+  pointer-events: auto;
+}
+
+/* The paper tag look every piece shares. */
+.paper {
+  position: absolute;
+  z-index: calc(var(--layer-map-ui) + 4);
+  box-sizing: border-box;
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+  box-shadow:
+    inset 0 0 0 3px var(--paper),
+    inset 0 0 0 4px rgba(43, 37, 32, 0.35),
+    0 6px 14px rgba(40, 25, 10, 0.3);
+  font-family: var(--font-pixel);
+  letter-spacing: 0.06em;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+button.paper {
+  cursor: pointer;
+}
+
+button.paper:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button.paper:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* ── The top row ── */
+
+/* The party chip: left 8, top 8, 200 × 48. */
+.partyChip {
+  left: 8px;
+  top: 8px;
+  width: 200px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 10px 0 5px;
+  text-align: left;
+}
+
+.level {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--gold);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.level small {
+  font-size: 13px;
+  color: #f1eadb;
+  letter-spacing: 0.1em;
+}
+
+.level b {
+  font-weight: normal;
+  font-size: 20px;
+  margin-top: 1px;
+}
+
+/* Points to spend, or a roll waiting: the level glows. */
+.partyChip[data-ready] .level {
+  box-shadow:
+    0 0 0 2px var(--gold),
+    0 0 10px rgba(233, 180, 76, 0.8);
+  animation: ready 1.6s ease-in-out infinite;
+}
+
+/* Lighter effects (68, section 3): it holds at its brightest. */
+:global(html[data-lighter]) .partyChip[data-ready] .level {
+  animation-play-state: paused;
+}
+
+@keyframes ready {
+  50% {
+    box-shadow:
+      0 0 0 2px var(--gold),
+      0 0 2px rgba(233, 180, 76, 0.3);
+  }
+}
+
+.partyCol {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.xpRow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+}
+
+.xp {
+  flex: 1;
+  height: 9px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--ink);
+  border-radius: 5px;
+  background: var(--paper-2);
+  overflow: hidden;
+}
+
+.xp i {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+}
+
+.acted {
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+/* The trail log's book (right edge at W − 60) and ☰ (right 8): 48 × 48. */
+.square {
+  top: 8px;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.logButton {
+  right: 60px;
+}
+
+.menuSquare {
+  right: 8px;
+}
+
+.badge {
+  position: absolute;
+  right: -7px;
+  top: -7px;
+  box-sizing: border-box;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--ink);
+  border-radius: 11px;
+  background: #c4562e;
+  color: #fff;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+/* The extra chips: centred, top 62, 36 tall. */
+.extras {
+  position: absolute;
+  left: 50%;
+  top: 62px;
+  z-index: calc(var(--layer-map-ui) + 4);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.extras > * {
+  pointer-events: auto;
+}
+
+.extraChip {
+  position: relative;
+  height: 36px;
+  padding: 0 12px;
+  font-size: 15px;
+}
+
+/* Its hit area: 48 tall (section 2). */
+.extraChip::after {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
+}
+
+/* ── The turn card: right 8, top 64, 236 × 76 ── */
+.turnCard {
+  right: 8px;
+  top: 64px;
+  width: 236px;
+  height: 76px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 0 0 8px;
+  text-align: left;
+}
+
+.turnCard[data-empty] {
+  justify-content: center;
+  padding: 0;
+}
+
+.turnEmpty {
+  font-size: 16px;
+  color: var(--ink-2);
+}
+
+.turnPic {
+  flex: none;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--c);
+  box-shadow: 0 0 0 3px var(--c);
+}
+
+.turnFace {
+  width: 100%;
+  height: 100%;
+}
+
+.turnCard[data-out] .turnFace {
+  filter: grayscale(0.9) brightness(0.9);
+}
+
+.turnText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.turnNameBox {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.turnName {
+  display: inline-block;
+  font-weight: normal;
+  font-size: 16px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.turnPhase {
+  margin-top: 3px;
+  font-size: 13px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.turnCard[data-out] .turnPhase {
+  color: var(--rust);
+}
+
+.turnMinis {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 5px;
+  font-size: 14px;
+}
+
+.turnMinis > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* The ‹ pull tab on its right edge. */
+.turnPull {
+  flex: none;
+  align-self: center;
+  width: 30px;
+  height: 60px;
+  display: grid;
+  place-items: center;
+  border-left: 1.5px solid rgba(43, 37, 32, 0.3);
+}
+
+.turnPull > * {
+  transform: rotate(90deg);
+}
+
+/* ── The bottom row ── */
+
+/* GROUP: left 8, top 362, 106 × 52. DONE while picking. */
+.group {
+  left: 8px;
+  top: 362px;
+  width: 106px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0;
+  font-size: 14px;
+}
+
+.group[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--gold);
+  box-shadow:
+    inset 0 0 0 3px var(--ink),
+    inset 0 0 0 4px rgba(233, 180, 76, 0.5),
+    0 6px 14px rgba(40, 25, 10, 0.3);
+}
+
+/* Zoom + and −: right 8, tops 260 and 316, 52 × 52. */
+.zoom {
+  right: 8px;
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+/*
+ * LEGEND, ROUTES and CENTRE: an icon over the word, 64 × 52, at top 380. The
+ * toolbar is their own box (left, top and width from BottomRow), so the
+ * tutorial's highlight fits them.
+ */
+.tools {
+  position: absolute;
+  height: 52px;
+  pointer-events: none;
+}
+
+.tools > * {
+  pointer-events: auto;
+}
+
+.tool {
+  top: 0;
+  width: 64px;
+  height: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 0;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+
+.tool[data-on] {
+  background: var(--ink);
+  color: var(--gold);
+  box-shadow:
+    inset 0 0 0 3px var(--ink),
+    inset 0 0 0 4px rgba(233, 180, 76, 0.5),
+    0 6px 14px rgba(40, 25, 10, 0.3);
+}
+
+/* Their pop-outs open above them, at their stage-px size. */
+.toolPop {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  z-index: calc(var(--layer-map-ui) + 6);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.toolPop > * {
+  position: static !important;
+}
+
+/* The next step's and the encounter buttons' slot: centred between the tools and END. */
+.slot {
+  position: absolute;
+  z-index: calc(var(--layer-map-ui) + 4);
+  height: 52px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.slot > * {
+  pointer-events: auto;
+}
+
+/* END: right 8, top 376, 212 × 56; SLEEP ALL stacks above it at night. */
+.end {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: calc(var(--layer-map-ui) + 4);
+  width: 212px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .partyChip[data-ready] .level {
+    animation: none;
+  }
+}

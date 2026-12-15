@@ -22,12 +22,17 @@ import type { GameEvent, GameState, ResourceId } from '../../engine';
 import { RESOURCE_BY_ID } from '../../content/resources';
 import { useDraggable } from '../windows/useDraggable';
 import { useIsPhone } from '../app/device';
+import { BALANCE } from '../../config/balance';
+import { usePhoneStage, useStageSize } from '../stage/StageContext';
 import { safeLines, swapsOf } from './nightLines';
 import { trailcamStamp } from './trailcamStamp';
 import styles from './NightEventWindow.module.css';
 import { HikerPortrait } from '../hikers/HikerPortrait';
 
 export type NightEventShown = Extract<GameEvent, { kind: 'nightEvent' }>;
+
+/** The window's foot, above the map tools (its CSS `bottom`). */
+const FOOT_PX = 96;
 
 export function NightEventWindow({
   state,
@@ -44,6 +49,14 @@ export function NightEventWindow({
   const [small, setSmall] = useState(false);
   const ok = useRef<HTMLButtonElement>(null);
   const { ref, windowProps, translate } = useDraggable<HTMLElement>('nightEvent');
+  // On the phone stage (70-phone-hike.md, section 9.2): its stage-px size, kept on the stage,
+  // against its right edge, foot where it is today.
+  const phoneStage = usePhoneStage();
+  const stage = useStageSize();
+  const edge = BALANCE.phone.layout.edgePx;
+  const place = phoneStage
+    ? { left: 'auto', right: edge, maxHeight: stage.height - FOOT_PX - edge }
+    : undefined;
   useEffect(() => ok.current?.focus({ preventScroll: true }), []);
   const creature = NIGHT_CREATURE_BY_ID[event.creatureId];
   const name = creature?.name ?? event.creatureId;
@@ -58,7 +71,7 @@ export function NightEventWindow({
       ref={ref}
       className={styles.window}
       data-tut="night-window"
-      style={{ translate }}
+      style={place ? { translate, ...place } : { translate }}
       role="dialog"
       aria-label={`Night event: ${name}`}
       data-small={small}

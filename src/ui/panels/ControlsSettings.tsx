@@ -1,7 +1,7 @@
 /**
  * Settings → Controls (60-phone-controls.md, section 2), in the main menu's
- * Settings and the ☰ menu in a hike: Playing on (switches at once), the
- * joysticks fixed in the corners or floating where the thumb lands, the
+ * Settings and the ☰ menu in a hike: Playing on (switches at once), in Phone
+ * mode the Phone layout (70-phone-hike.md, section 13), the joysticks fixed in the corners or floating where the thumb lands, the
  * stick size (Claude's call), and Lighter effects (63-phone-patch.md,
  * section 1). Once PLAY SIDEWAYS ANYWAY has been used (section 16): Play
  * sideways when the screen won't turn, and under it, while motion isn't
@@ -11,6 +11,7 @@ import { useDeviceSetting } from '../app/deviceSetting';
 import {
   JOYSTICKS_SETTING,
   LIGHTER_SETTING,
+  PHONE_LAYOUT_SETTING,
   SIDEWAYS_SETTING,
   SIDEWAYS_TURN_SETTING,
   STICK_SIZE_SETTING,
@@ -64,6 +65,7 @@ export function ControlsSettings() {
   const joysticks = useJoysticks();
   const stickSize = useStickSize();
   const lighter = useDeviceSetting(LIGHTER_SETTING);
+  const phoneLayout = useDeviceSetting(PHONE_LAYOUT_SETTING);
   const sideways = useDeviceSetting(SIDEWAYS_SETTING);
   const sidewaysTurn = useDeviceSetting(SIDEWAYS_TURN_SETTING);
   const motion = useMotion();
@@ -80,6 +82,19 @@ export function ControlsSettings() {
         line="Phone: touch controls, held sideways."
         onPick={setDevice}
       />
+      {/* Phone layout (70-phone-hike.md, section 13): Phone mode only. */}
+      {device === 'phone' && (
+        <Row
+          name="PHONE LAYOUT"
+          value={phoneLayout}
+          choices={[
+            { id: 'new', label: 'NEW' },
+            { id: 'old', label: 'OLD' },
+          ]}
+          line="The hike laid out for a phone. OLD shows the computer layout, smaller."
+          onPick={(id) => PHONE_LAYOUT_SETTING.set(id)}
+        />
+      )}
       <Row
         name="Joysticks"
         value={joysticks}

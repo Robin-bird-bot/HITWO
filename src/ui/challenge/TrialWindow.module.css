@@ -96,6 +96,21 @@
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
+/* The hike's phone layout (70-phone-hike.md, section 3): in the extra chips' row, 13 px. */
+.chips[data-phone] {
+  position: relative;
+  z-index: auto;
+  gap: 6px;
+}
+
+.chips[data-phone] .chip {
+  font-size: 13px;
+}
+
+.chips[data-phone] .chipTime {
+  font-size: 13px;
+}
+
 .chip:hover {
   background: #ec9445;
 }

@@ -13,7 +13,7 @@
  * - **Smog:** a drifting warm grey-brown haze over the map, thinning to
  *   clear around the clear tiles. It rolls in and lifts over [2] s.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BannerWords } from './areaLook';
 import { asset } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
@@ -22,6 +22,8 @@ import { HEX, type Bounds, type Point } from './mapLayout';
 import { usePlacer } from './illustrated/geometryContext';
 import { maskAt, type MaskGrid } from './illustrated/land/mask';
 import type { Stamp } from './illustrated/land/features';
+import { bannerScale } from '../stage/popupScale';
+import { usePhoneStage, useStageSize } from '../stage/StageContext';
 import styles from './NightmareLayers.module.css';
 
 const N = BALANCE.ui.nightmare;
@@ -438,10 +440,13 @@ export function SmogLayer({
 export function AreaBanner({
   event,
   hold,
+  top,
 }: {
   /** A new area's or Endless's next loop's words (`lastBanner`). */
   event: BannerWords | undefined;
   hold: boolean;
+  /** On the phone stage: its top, under the top row (70-phone-hike.md, section 3). */
+  top?: number;
 }) {
   const [seen, setSeen] = useState(() => event?.id ?? 0);
   const fresh = !!event && event.id > seen;
@@ -450,9 +455,32 @@ export function AreaBanner({
     const timer = window.setTimeout(() => setSeen(event.id), N.bannerSec * 1000);
     return () => window.clearTimeout(timer);
   }, [fresh, hold, event]);
+  // On the phone stage, wider than the stage less [32] px: scaled down to fit (70, section 3).
+  const phone = usePhoneStage();
+  const stage = useStageSize();
+  const box = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  const shown = fresh && !hold && !!event;
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!phone || !shown || !el) return;
+    setScale(bannerScale(el.offsetWidth, stage.width));
+  }, [phone, shown, event, stage.width]);
   if (!fresh || hold || !event) return null;
   return (
-    <div className={styles.banner} role="status">
+    <div
+      ref={box}
+      className={styles.banner}
+      role="status"
+      {...(phone
+        ? {
+            style: {
+              ...(top !== undefined ? { top } : {}),
+              ...(scale < 1 ? { scale: `${scale}`, transformOrigin: '0 0' } : {}),
+            },
+          }
+        : {})}
+    >
       <div className={styles.bannerTitle}>{event.title}</div>
       <div className={styles.bannerLine}>{event.line}</div>
       {event.heal && <div className={styles.bannerHeal}>{event.heal}</div>}

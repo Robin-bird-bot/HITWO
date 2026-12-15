@@ -1,7 +1,8 @@
 /**
  * The tutorial over the real screens (49-tutorial-gallery-and-rewards.md,
  * sections 9.2–9.5): a layer on top of everything, laid out on the same
- * 1600 × 1000 stage.
+ * 1600 × 1000 stage, or on the phone stage while the hike is on it
+ * (70-phone-hike.md, section 12: the live stage's fit and size).
  *
  * - **The highlight:** the screen dims (60% black) except the box's targets,
  *   found by their `data-tut` ids each frame, cut out with rounded corners
@@ -26,13 +27,17 @@ import { useReducedMotion } from '../app/useReducedMotion';
 import { boxOf, fromScreenBox, subscribeScreenTurn, viewSize } from '../app/fromScreen';
 import { Icon } from '../icons/Icon';
 import { fitStage, STAGE_HEIGHT, STAGE_WIDTH, type StageFit } from '../stage/fitStage';
+import { useLivePhoneFit } from '../stage/liveStage';
 import { LESSON_ICONS, TUTORIAL_COLOR } from './look';
-import { arrowSide, BOX, boxSpot, RAIL_W, type Rect } from './placement';
+import { setStepTargets } from './stepTargets';
+import { arrowSide, BOX, boxSpot, RAIL_W, type Rect, type StageSize } from './placement';
 import styles from './Tutorial.module.css';
 
 const FINN = `${import.meta.env.BASE_URL}assets/tutorial/ranger-finn.png`;
 /** How far the cut-out reaches past a target, in stage pixels. */
 const PAD = 8;
+/** The end box's top on the 1600 × 1000 stage (scaled to the stage's height on the phone's). */
+const END_TOP = 360;
 
 /** The elements a box points at, by `data-tut` id (an element can carry several ids). */
 function targetEls(ids: readonly string[]): HTMLElement[] {
@@ -86,7 +91,7 @@ function useTargetRects(ids: readonly string[], fit: StageFit): Rect[] {
           h: (r!.bottom - r!.top) / fit.scale,
         }))
         // Off the stage (a row scrolled sideways): left out.
-        .filter((r) => r.x + r.w > 0 && r.y + r.h > 0 && r.x < STAGE_WIDTH && r.y < STAGE_HEIGHT);
+        .filter((r) => r.x + r.w > 0 && r.y + r.h > 0 && r.x < fit.width && r.y < fit.height);
       setRects((old) =>
         old.length === next.length &&
         old.every(
@@ -164,13 +169,23 @@ export interface OverlayProps {
 
 export function TutorialOverlay(props: OverlayProps) {
   const { lessons, run } = props;
-  const fit = useFit();
+  // On the phone stage (the hike's phone layout), its fit and size; else the window's own.
+  const phoneFit = useLivePhoneFit();
+  const ownFit = useFit();
+  const fit = phoneFit ?? ownFit;
+  const size: StageSize = { width: fit.width, height: fit.height };
   const reduced = useReducedMotion();
   const phone = useIsPhone();
   const playing = usePlaying();
   const box: TutBox | null = run.end || playing ? null : boxAt(lessons, run);
   const targets = playing ? [] : props.targets;
   const rects = useTargetRects(targets, fit);
+  // The screens hear of them too: the phone layout opens a drawer a target is in (70, section 12).
+  const targetKey = targets.join(' ');
+  useEffect(() => {
+    setStepTargets(targetKey ? targetKey.split(' ') : []);
+  }, [targetKey]);
+  useEffect(() => () => setStepTargets([]), []);
   const [leaving, setLeaving] = useState(false);
   const [shake, setShake] = useState(0);
 
@@ -228,8 +243,13 @@ export function TutorialOverlay(props: OverlayProps) {
     };
   }, []);
 
-  const spot = boxSpot(rects);
+  const spot = boxSpot(rects, size);
   const boxRect = { ...spot, ...BOX };
+  // The end box, centred across, as high as on the 1600 × 1000 stage for its height.
+  const endAt = {
+    left: (size.width - BOX.w) / 2,
+    top: (size.height * END_TOP) / STAGE_HEIGHT,
+  };
   const lesson = lessons[run.pos.lesson]!;
   const sub = run.end ? null : subAt(lessons, run);
   const dots = run.end ? null : dotsOf(lessons, run);
@@ -239,19 +259,15 @@ export function TutorialOverlay(props: OverlayProps) {
       <div
         className={styles.stage}
         style={{
-          width: STAGE_WIDTH,
-          height: STAGE_HEIGHT,
+          width: size.width,
+          height: size.height,
           transform: `translate(${fit.left}px, ${fit.top}px) scale(${fit.scale})`,
         }}
       >
-        <svg
-          className={styles.dim}
-          viewBox={`0 0 ${STAGE_WIDTH} ${STAGE_HEIGHT}`}
-          aria-hidden="true"
-        >
+        <svg className={styles.dim} viewBox={`0 0 ${size.width} ${size.height}`} aria-hidden="true">
           <defs>
             <mask id="tut-holes">
-              <rect width={STAGE_WIDTH} height={STAGE_HEIGHT} fill="white" />
+              <rect width={size.width} height={size.height} fill="white" />
               {rects.map((r, i) => (
                 <rect
                   key={i}
@@ -267,8 +283,8 @@ export function TutorialOverlay(props: OverlayProps) {
           </defs>
           {!playing && !box?.free && (
             <rect
-              width={STAGE_WIDTH}
-              height={STAGE_HEIGHT}
+              width={size.width}
+              height={size.height}
               fill="rgba(0,0,0,0.6)"
               mask="url(#tut-holes)"
             />
@@ -287,14 +303,16 @@ export function TutorialOverlay(props: OverlayProps) {
         </svg>
 
         {box?.arrow && rects[0] && (
-          <Arrow target={rects[0]} side={arrowSide(rects[0], boxRect)} reduced={reduced} />
+          <Arrow target={rects[0]} side={arrowSide(rects[0], boxRect, size)} reduced={reduced} />
         )}
 
         <Rail
           lessons={lessons}
           run={run}
+          stageWidth={size.width}
           onJump={props.onJump}
           faded={playing || rects.some((r) => r.x - PAD < RAIL_W)}
+          phone={!!phoneFit}
         />
 
         {box && sub && dots && (
@@ -348,11 +366,7 @@ export function TutorialOverlay(props: OverlayProps) {
         )}
 
         {run.end && (
-          <div
-            className={`${styles.box} ${styles.endBox}`}
-            data-tut-ui
-            style={{ left: 480, top: 360 }}
-          >
+          <div className={`${styles.box} ${styles.endBox}`} data-tut-ui style={endAt}>
             <span
               className={styles.finn}
               style={{ backgroundImage: `url(${FINN})` }}
@@ -459,21 +473,30 @@ function Arrow({
 function Rail({
   lessons,
   run,
+  stageWidth,
   onJump,
   faded,
+  phone,
 }: {
   lessons: readonly TutLesson[];
   run: TutRun;
+  /** The stage's width in stage pixels (1600, or the phone stage's). */
+  stageWidth: number;
   onJump(lesson: number, sub: number): void;
   /** Something highlighted is under it (the party frames): it fades until hovered. */
   faded: boolean;
+  /**
+   * The phone layout (70-phone-hike.md, section 12): the rail covers half of each strip
+   * tile, so while it's faded a tap goes through it to the hiker under it.
+   */
+  phone: boolean;
 }) {
   const [tip, setTip] = useState<{ text: string; y: number } | null>(null);
   const show = (text: string) => (e: React.PointerEvent<HTMLElement>) => {
     const el = e.currentTarget;
     const stage = boxOf(el.closest(`.${styles.stage}`));
     const r = fromScreenBox(el.getBoundingClientRect());
-    const k = stage ? stage.width / STAGE_WIDTH : 1;
+    const k = stage ? stage.width / stageWidth : 1;
     setTip({ text, y: stage ? (r.top - stage.top + r.height / 2) / k : 0 });
   };
   return (
@@ -482,6 +505,7 @@ function Rail({
       data-tut-ui
       data-tut="tutorial-rail"
       data-faded={faded || undefined}
+      data-phone={phone || undefined}
       aria-label="Lessons"
     >
       {lessons.map((l, i) => {

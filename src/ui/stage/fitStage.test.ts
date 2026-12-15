@@ -1,17 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { fitStage, windowOnStage } from './fitStage';
 
+/** The 1600 × 1000 stage's size, in every fit off the phone stage (70-phone-hike.md, section 2). */
+const STAGE = { width: 1600, height: 1000 };
+
 describe('fitStage', () => {
   it('fits exactly at the stage size', () => {
-    expect(fitStage(1600, 1000)).toEqual({ scale: 1, left: 0, top: 0 });
+    expect(fitStage(1600, 1000)).toEqual({ scale: 1, left: 0, top: 0, ...STAGE });
   });
 
   it('letterboxes left and right in a wide window', () => {
-    expect(fitStage(2000, 1000)).toEqual({ scale: 1, left: 200, top: 0 });
+    expect(fitStage(2000, 1000)).toEqual({ scale: 1, left: 200, top: 0, ...STAGE });
   });
 
   it('letterboxes top and bottom in a tall window', () => {
-    expect(fitStage(1600, 2000)).toEqual({ scale: 1, left: 0, top: 500 });
+    expect(fitStage(1600, 2000)).toEqual({ scale: 1, left: 0, top: 500, ...STAGE });
   });
 
   it('scales down for a phone in landscape', () => {
@@ -29,7 +32,7 @@ describe('fitStage', () => {
   });
 
   it('falls back to scale 1 before the viewport has a size', () => {
-    expect(fitStage(0, 0)).toEqual({ scale: 1, left: 0, top: 0 });
+    expect(fitStage(0, 0)).toEqual({ scale: 1, left: 0, top: 0, ...STAGE });
   });
 });
 

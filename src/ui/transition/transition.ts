@@ -186,16 +186,22 @@ export const spotlightView = {
   },
 };
 
-/** The stage's box on the window (in the app's frame, if the game plays sideways anyway). */
-function stageRect(): Box | null {
-  return boxOf(document.querySelector('[data-stage]'));
+/**
+ * The stage's box on the window (in the app's frame, if the game plays sideways anyway), and
+ * its width in stage px: 1600, or the phone stage's (70-phone-hike.md, section 2).
+ */
+function stageRect(): { rect: Box; width: number } | null {
+  const el = document.querySelector<HTMLElement>('[data-stage]');
+  const rect = boxOf(el);
+  return el && rect ? { rect, width: el.offsetWidth || STAGE_WIDTH } : null;
 }
 
-/** A stage point (1600 × 1000) on the window. */
+/** A stage point (1600 × 1000, or the phone stage's) on the window. */
 export function stageToClient(p: Point): Point {
-  const rect = stageRect();
-  if (!rect) return p;
-  const scale = rect.width / STAGE_WIDTH;
+  const stage = stageRect();
+  if (!stage) return p;
+  const { rect, width } = stage;
+  const scale = rect.width / width;
   return { x: rect.left + p.x * scale, y: rect.top + p.y * scale };
 }
 
@@ -284,7 +290,7 @@ async function run(req: SpotlightRequest): Promise<void> {
         set({ x: to.x, y: to.y });
       } else if (step.kind === 'sign' && req.sign) {
         // On black, the sign drops in and swings to a stop, then holds.
-        set({ sign: { ...req.sign, wipe: 0, rect: stageRect() } });
+        set({ sign: { ...req.sign, wipe: 0, rect: stageRect()?.rect ?? null } });
         window.setTimeout(() => sfx(step.sound), step.landMs);
         await wait(step.ms);
       } else if (step.kind === 'wipe') {

@@ -95,3 +95,8 @@
   color: var(--text-faint);
   text-transform: uppercase;
 }
+
+/* Inside a phone layout drawer (70-phone-hike.md, section 2): labels at 13 px. */
+[data-phone-drawer] .label {
+  font-size: 13px;
+}

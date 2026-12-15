@@ -5,7 +5,7 @@
  * - **Moving:** a grip drags it anywhere on the stage, over the side panels
  *   too. Dropped within [60 px] of the top or bottom edge it sticks there,
  *   [14 px] in; otherwise it stays where it's dropped. It's always flat, and
- *   never leaves the 1600 × 1000 stage.
+ *   never leaves the stage (1600 × 1000, or the phone stage's area).
  * - **Showing:** each tool can be left off the strip; PUT BACK shows them all
  *   and sends it home (bottom centre), HIDE ALL leaves just the grip and ⚙.
  * - **Hidden:** the × hides the whole strip, grip included; Settings → MAP
@@ -114,9 +114,18 @@ export function placeTools(
   area = T.area,
   inset = T.insetPx,
 ): { left: number; top: number } {
-  if (!at) return { left: T.home.centreX - size.w / 2, top: 1000 - T.home.bottomPx - size.h };
   const clampX = (x: number) =>
     Math.max(area.x + inset, Math.min(area.x + area.w - size.w - inset, x));
+  if (!at) {
+    // Home: as far across the area as at 892 of 1600, and the bottom's gap above its foot
+    // (the same spot on the 1600 × 1000 stage; on the phone stage, 70-phone-hike.md, section 9.2).
+    const centre = area.x + ((T.home.centreX - T.area.x) * area.w) / T.area.w;
+    const left = centre - size.w / 2;
+    return {
+      left: area === T.area ? left : clampX(left),
+      top: area.y + area.h - T.home.bottomPx - size.h,
+    };
+  }
   const clampY = (y: number) =>
     Math.max(area.y + inset, Math.min(area.y + area.h - size.h - inset, y));
   switch (at.edge) {

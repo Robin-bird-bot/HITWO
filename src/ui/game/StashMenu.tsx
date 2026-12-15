@@ -49,6 +49,7 @@ import { Popout } from '../panels/Popout';
 import type { StashPick } from '../panels/TurnPanel';
 import { itemVerbs, SLOT_WORDS, whatItDoes } from '../items/whatItDoes';
 import { ItemCard as CardFace } from '../items/ItemCard';
+import { useStageSize } from '../stage/StageContext';
 import styles from './StashMenu.module.css';
 
 interface StashMenuProps {
@@ -62,6 +63,15 @@ interface StashMenuProps {
 }
 
 const WIDTH = 260;
+/** It stays this far inside the stage's edges. */
+const EDGE = 16;
+
+/**
+ * Left of the turn panel (at 1240), and kept on the stage: the phone stage is
+ * narrower (70-phone-hike.md, section 9.2).
+ */
+const menuLeft = (stageWidth: number): number =>
+  Math.min(1240 - WIDTH - 12, stageWidth - WIDTH - EDGE);
 
 /** Using an item: who it's for, what to pick (a condition, a stat…), then a confirm. */
 type UseStep = { targetId: string; value?: string; picking?: UseChoice };
@@ -83,6 +93,7 @@ function WornMenu({
   onDispatch,
   onClose,
 }: StashMenuProps & { slot: EquipSlot; top: number }) {
+  const stage = useStageSize();
   const item = hiker.inventory.equipped[slot];
   if (!item) return null;
   const name = ITEMS[item.itemId]?.name ?? 'Clothes';
@@ -106,8 +117,8 @@ function WornMenu({
       focusFirst
       className={styles.menu}
       style={{
-        left: 1240 - WIDTH - 12,
-        top: Math.max(16, Math.min(top - 20, 1000 - 280)),
+        left: menuLeft(stage.width),
+        top: Math.max(EDGE, Math.min(top - 20, stage.height - 280)),
         width: WIDTH,
       }}
       onClose={onClose}
@@ -146,6 +157,7 @@ function WornMenu({
 
 function PackMenu({ state, hiker, pick, onDispatch, onClose, onMapTool }: StashMenuProps) {
   const [useStep, setUseStep] = useState<UseStep | null>(null);
+  const stage = useStageSize();
   // A passed-out hiker can't act: others here can only take things from them (by a drag).
   const out = hiker.status !== 'active';
   const resource = pick.kind === 'resource' ? RESOURCES.find((r) => r.id === pick.id) : undefined;
@@ -169,9 +181,9 @@ function PackMenu({ state, hiker, pick, onDispatch, onClose, onMapTool }: StashM
       focusFirst
       className={styles.menu}
       style={{
-        left: 1240 - WIDTH - 12,
+        left: menuLeft(stage.width),
         // A usable item lists everyone here, so it needs more room below.
-        top: Math.max(16, Math.min(pick.top - 20, 1000 - (usable ? 520 : 300))),
+        top: Math.max(EDGE, Math.min(pick.top - 20, stage.height - (usable ? 520 : 300))),
         width: WIDTH,
       }}
       onClose={onClose}

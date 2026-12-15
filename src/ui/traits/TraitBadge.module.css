@@ -330,9 +330,10 @@
 }
 
 .name {
-  max-width: 52px;
+  /* The phone's details drawer sets bigger ones (70-phone-hike.md, section 6). */
+  max-width: var(--badge-name-width, 52px);
   font-family: var(--font-pixel);
-  font-size: 8px;
+  font-size: var(--badge-name-px, 8px);
   line-height: 1.15;
   letter-spacing: 0.03em;
   text-align: center;

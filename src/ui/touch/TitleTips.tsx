@@ -14,8 +14,7 @@ import { createPortal } from 'react-dom';
 import { BALANCE } from '../../config/balance';
 import { useIsPhone } from '../app/device';
 import { placePopup } from '../layout/placePopup';
-import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
-import { useStage, useTopLayer } from '../stage/StageContext';
+import { useStage, useStageSize, useTopLayer } from '../stage/StageContext';
 import { stillHolding } from './touch';
 import styles from './TitleTips.module.css';
 import { fromScreen, fromScreenBox } from '../app/fromScreen';
@@ -34,6 +33,7 @@ export function TitleTips() {
   const phone = useIsPhone();
   const layer = useTopLayer();
   const fit = useStage();
+  const stage = useStageSize();
   const [shown, setShown] = useState<{ el: HTMLElement; text: string } | null>(null);
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
   const tipRef = useRef<HTMLDivElement>(null);
@@ -104,8 +104,8 @@ export function TitleTips() {
       bottom: (r.bottom - fit.top) / fit.scale,
     };
     const size = { w: tipRef.current.offsetWidth, h: tipRef.current.offsetHeight };
-    setAt(placePopup(a, size, { w: STAGE_WIDTH, h: STAGE_HEIGHT }, 'above', 8));
-  }, [shown, fit]);
+    setAt(placePopup(a, size, { w: stage.width, h: stage.height }, 'above', 8));
+  }, [shown, fit, stage]);
 
   if (!shown || !layer) return null;
   return createPortal(

@@ -13,6 +13,14 @@
   transform-origin: 0 0;
 }
 
+/*
+ * The phone stage (70-phone-hike.md, section 2): the map and the backgrounds
+ * on it reach the whole window, under the notch and the home bar.
+ */
+.stage[data-layout='phone'] {
+  overflow: visible;
+}
+
 /* Behind the stage, the whole window (63-phone-patch.md, section 7): the menu's map. */
 .bleed {
   position: absolute;

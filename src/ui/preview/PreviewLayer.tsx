@@ -5,8 +5,7 @@
  * anywhere or Esc. Put it inside the Stage, around the game.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
-import { useStage } from '../stage/StageContext';
+import { usePhoneStage, useStage, useStageSize } from '../stage/StageContext';
 import { ItemCard } from '../items/ItemCard';
 import { ScavCard } from '../scavenge/ScavCard';
 import { BALANCE } from '../../config/balance';
@@ -15,6 +14,7 @@ import { TraitHover } from '../traits/TraitHover';
 import { PreviewContext, type PreviewApi, type PreviewContent } from './preview';
 import { whyLine, type EffectiveNumbers, type NumberWhy } from '../../engine';
 import { placePopup } from '../layout/placePopup';
+import { previewScale } from '../stage/popupScale';
 import styles from './PreviewLayer.module.css';
 import { fromScreenBox } from '../app/fromScreen';
 
@@ -49,6 +49,7 @@ interface Shown {
 
 export function PreviewLayer({ children }: { children: ReactNode }) {
   const fit = useStage();
+  const stage = useStageSize();
   const [shown, setShown] = useState<Shown | null>(null);
   // Its real size once it's drawn (Phase 10.6): placed from that, never cut off.
   const box = useRef<HTMLDivElement>(null);
@@ -106,11 +107,16 @@ export function PreviewLayer({ children }: { children: ReactNode }) {
     return () => window.clearInterval(id);
   }, [shown]);
 
+  // On the phone stage, a preview taller (or wider) than the stage less [16] is scaled down to fit (70, section 3).
+  const phone = usePhoneStage();
   let card: ReactNode = null;
   let place: { left: number; top: number } | null = null;
+  let scale = 1;
   if (shown) {
     const guess = SIZE[shown.content.kind];
-    const size = measured?.for === shown ? measured : guess;
+    const real = measured?.for === shown ? measured : guess;
+    scale = phone ? previewScale(real, stage) : 1;
+    const size = { w: real.w * scale, h: real.h * scale };
     // The anchor in stage pixels.
     const a = {
       left: (shown.rect.left - fit.left) / fit.scale,
@@ -120,12 +126,12 @@ export function PreviewLayer({ children }: { children: ReactNode }) {
     };
     // Beside it, on whichever side has room, level with its middle; then nudged
     // inside the game screen (Phase 10.6: never cut off).
-    const p = placePopup(a, size, { w: STAGE_WIDTH, h: STAGE_HEIGHT }, 'right', GAP);
+    const p = placePopup(a, size, { w: stage.width, h: stage.height }, 'right', GAP);
     place = { left: p.left, top: p.top };
     const c = shown.content;
     // A hiker card lifts to the middle of the screen instead.
     if (c.kind === 'hiker') {
-      place = { left: (STAGE_WIDTH - size.w) / 2, top: (STAGE_HEIGHT - size.h) / 2 };
+      place = { left: (stage.width - size.w) / 2, top: (stage.height - size.h) / 2 };
     }
     // Why its holder's numbers changed (59, section 16): "+1 from Meatball Soup".
     const why = c.kind === 'item' ? changedWhy(c.numbers) : [];
@@ -136,7 +142,7 @@ export function PreviewLayer({ children }: { children: ReactNode }) {
             itemId={c.itemId}
             item={c.item}
             unrolled={c.unrolled}
-            width={size.w}
+            width={real.w}
             {...(c.numbers ? { numbers: c.numbers } : {})}
           />
           {why.length > 0 && (
@@ -177,6 +183,7 @@ export function PreviewLayer({ children }: { children: ReactNode }) {
             width: SIZE[shown.content.kind].w,
             // Hidden for the one frame before its real size is known.
             visibility: measured?.for === shown ? 'visible' : 'hidden',
+            ...(scale < 1 ? { scale: `${scale}`, transformOrigin: '0 0' } : {}),
           }}
           role="dialog"
           aria-label={

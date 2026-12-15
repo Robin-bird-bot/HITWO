@@ -3716,6 +3716,220 @@ export const BALANCE = {
         ringFadeCells: 2,
       },
     },
+    /**
+     * The phone stage (70-phone-hike.md, section 2): in Phone mode with the
+     * Phone layout setting on NEW, the hike is laid out on a stage this tall,
+     * as wide as the safe area allows, in place of the 1600 × 1000 stage.
+     * Stage px. The rules for the phone layout's own parts are here too.
+     */
+    layout: {
+      /** The phone stage's height. TODO(wyatt): [440], spec 70 §2. */
+      stageHeight: 440,
+      /** Its width follows the safe area's, kept between these. TODO(wyatt): [760] and [1000], spec 70 §2. */
+      minWidth: 760,
+      maxWidth: 1000,
+      /** Text at least this big; body text this big. TODO(wyatt): [13] and [15], spec 70 §2. */
+      textPx: 13,
+      bodyPx: 15,
+      /** Anything tapped is at least this big on its short side. TODO(wyatt): [48], spec 70 §2. */
+      tapPx: 48,
+      /** The gap between tapped neighbours. TODO(wyatt): [6], spec 70 §2. */
+      gapPx: 6,
+      /** The gap from the stage's edge. TODO(wyatt): [8], spec 70 §2. */
+      edgePx: 8,
+    },
+    /** The hike on the phone stage (70-phone-hike.md, sections 3–12). Stage px. */
+    hike: {
+      /**
+       * The free area (§8): the stage less the strip, the top row and the
+       * bottom row, x from `left` to the stage's width less `rightGap`, y from
+       * `top` to `bottom`. The camera frames it (§10) and the wheel opens in
+       * it. TODO(wyatt): 122, 68, 64 and 376, spec 70 §8.
+       */
+      free: { left: 122, rightGap: 68, top: 64, bottom: 376 },
+      /**
+       * The zoom on the phone layout (§10): the phone stage draws the map
+       * about 2.15× bigger than the old stage at the same zoom, so these are
+       * 0.65×, 1.4× and 3× today's phone. TODO(wyatt): [0.3], [0.64] and [1.4], spec 70 §10.
+       */
+      zoom: { min: 0.3, start: 0.64, max: 1.4 },
+      /**
+       * The top row (§3): the party chip at left 8, the day pill centred, the
+       * caps chip with its right edge `capsRightGap` from the stage's right,
+       * the trail log's book `logRightGap` from it, ☰ at right 8; all `height`
+       * tall. The extra chips (Black Diamond's party injuries, Endless rows,
+       * the Perfection tracker) sit centred at `extrasTop`, `extrasHeight`
+       * tall, only when they apply; the turn note and ✕ CANCEL sit at
+       * `toastTop`, or `toastUnderExtras` under them. The caps chip's
+       * Abundance bar is `capsBar` wide (the mock's). Spec 70 §3's table.
+       */
+      top: {
+        height: 48,
+        partyWidth: 200,
+        dayWidth: 244,
+        capsWidth: 136,
+        capsBar: 52,
+        capsRightGap: 114,
+        logRightGap: 60,
+        extrasTop: 62,
+        extrasHeight: 36,
+        toastTop: 64,
+        toastUnderExtras: 104,
+      },
+      /**
+       * The bottom row (§3): GROUP at left 8, top `groupTop` (`groupWidth` ×
+       * `groupHeight`); zoom + and − at right 8, tops `zoomTops`, `zoomSize`
+       * square; the map tools from `toolsLeft` at `rowTop`, `toolsStep` apart,
+       * `toolWidth` × `toolHeight`; the next step centred between the tools
+       * and END, up to `nextMaxWidth` × `nextHeight`, `nextGap` from each; the
+       * encounter buttons at `encountersTop` while the next step shows (else
+       * in its place); END at right 8, top `endTop`, `endWidth` × `endHeight`.
+       * TODO(wyatt): the tools' [70] apart, spec 70 §3; the rest from §3's table,
+       * but `nextGap` (10, the room each side of the next step) isn't in the spec.
+       */
+      bottom: {
+        groupTop: 362,
+        groupWidth: 106,
+        groupHeight: 52,
+        zoomTops: [260, 316],
+        zoomSize: 52,
+        toolsLeft: 124,
+        rowTop: 380,
+        toolsStep: 70,
+        toolWidth: 64,
+        toolHeight: 52,
+        nextMaxWidth: 300,
+        nextHeight: 52,
+        nextGap: 10,
+        encountersTop: 320,
+        endTop: 376,
+        endWidth: 212,
+        endHeight: 56,
+      },
+      /**
+       * The party strip (§4): paper tags at left `left` from `top`, `tileWidth`
+       * × `tileHeight`, `gap` apart; the portrait `portrait` square on the
+       * party color, three upright bars `barWidth` wide beside it. Selected,
+       * a tag slides `selectedSlide` right. More than 4 hikers share `top` to
+       * `bottom`: min(tileHeight, (bottom − top − gap × (n − 1)) / n) tall, the
+       * portrait `portraitLess` less; under `scrollUnder` tall the strip
+       * scrolls (at that height). A tap on a hiker off screen glides the map
+       * to them in `glideMs`.
+       * TODO(wyatt): [106] × [68], [6] apart, portrait [56], bars [8], slide [6],
+       * scrolls under [48], glide [250] ms, spec 70 §4.
+       */
+      strip: {
+        left: 8,
+        top: 64,
+        bottom: 356,
+        tileWidth: 106,
+        tileHeight: 68,
+        gap: 6,
+        portrait: 56,
+        portraitLess: 12,
+        barWidth: 8,
+        selectedSlide: 6,
+        scrollUnder: 48,
+        glideMs: 250,
+      },
+      /**
+       * The turn card (§5): right 8, top `top`, `width` × `height`; the
+       * portrait a `portrait` px circle; the name `namePx`, shrunk down to
+       * `nameMinPx` for long names. Spec 70 §5's numbers.
+       */
+      turnCard: { top: 64, width: 236, height: 76, portrait: 54, namePx: 16, nameMinPx: 13 },
+      /**
+       * The drawers (§5–§7). The bag, log and menu drawers come from the right,
+       * `width` wide plus the bleed to the screen's edge, from the top down to
+       * `bottom`; the details drawer slides out beside the strip at `details`.
+       * Each slides by transform in `slideMs` (none under reduced motion), and
+       * a swipe of `swipePx` toward its side closes it. The header is
+       * `headerHeight` tall. In the bag drawer: cards `bagCard` wide, resource
+       * chips `resourceChip`, equipped slots `equippedSlot`. The details
+       * drawer's portrait is `detailsPortrait`; the log's faces `logFace`.
+       * TODO(wyatt): [400] wide, [200] ms, swipe [60] px, details left [130]
+       * and [404] wide, cards [84], chips [64], slots [84], portrait [92],
+       * spec 70 §5–§7.
+       */
+      drawer: {
+        width: 400,
+        bottom: 368,
+        slideMs: 200,
+        swipePx: 60,
+        headerHeight: 60,
+        details: { left: 130, top: 8, width: 404, height: 424 },
+        bagCard: 84,
+        resourceChip: 64,
+        equippedSlot: 84,
+        detailsPortrait: 92,
+        logFace: 30,
+      },
+      /**
+       * The action wheel on the phone stage (§8): the ring's `radius`; the
+       * buttons big, normal and small (`sizes`); its labels' `labelPx` (the
+       * CSS's 13 px in ActionWheel.module.css: keep them in step). When it
+       * opens, the camera glides in `glideMs` so the hiker sits at the free
+       * area's middle across, `targetTop` px below its top.
+       */
+      wheel: {
+        // TODO(wyatt): radius [122], spec 70 §8.
+        radius: 122,
+        // TODO(wyatt): buttons [60] / [52] / [44] (big, normal, small), spec 70 §8.
+        sizes: { big: 60, normal: 52, small: 44 },
+        // TODO(wyatt): labels at [13] px, spec 70 §8.
+        labelPx: 13,
+        // TODO(wyatt): the glide [250] ms, spec 70 §8.
+        glideMs: 250,
+        // TODO(wyatt): the hiker [172] px below the free area's top, spec 70 §8.
+        targetTop: 172,
+      },
+      /**
+       * A confirmation on the phone stage (§9.1): a paper card `width` wide,
+       * centred across at `top`, its buttons `buttonHeight` tall, an option
+       * row `optionHeight`, Don't ask again's box `checkPx` (the CSS's 56 and
+       * 36 in ConfirmDialog.module.css: keep them in step).
+       */
+      confirm: {
+        // TODO(wyatt): [540] wide, spec 70 §9.1.
+        width: 540,
+        top: 96,
+        buttonHeight: 56,
+        optionHeight: 56,
+        checkPx: 36,
+      },
+      /**
+       * Scavenging on the phone stage (§9.1), a full-screen sheet: the header
+       * `headerHeight` tall (its bonuses chip `chipHeight`, its book button
+       * `bookPx`); the cards at size `card`, `gap` apart, from `cardsTop`,
+       * shrinking to fit the width down to `minCard` (past that the row
+       * scrolls sideways); the choice chips from `chipsTop`, `pickHeight`
+       * tall; the footer `footerHeight` tall with TAKE `takeHeight` tall
+       * (the CSS's sizes in ScavengeWindow.module.css: keep them in step).
+       */
+      scavenge: {
+        headerHeight: 58,
+        chipHeight: 44,
+        bookPx: 48,
+        // TODO(wyatt): the cards at [150], spec 70 §9.1.
+        card: 150,
+        // TODO(wyatt): 5 or 6 cards shrink down to [104], spec 70 §9.1.
+        minCard: 104,
+        // TODO(wyatt): [12] apart, spec 70 §9.1.
+        gap: 12,
+        cardsTop: 70,
+        // TODO(wyatt): the chips at top [304], spec 70 §9.1.
+        chipsTop: 304,
+        pickHeight: 48,
+        footerHeight: 72,
+        takeHeight: 56,
+      },
+      /**
+       * Pop-ups on the map (§3): a card preview taller than the stage less
+       * `previewRoom` is scaled down to fit; the area banner, if wider than
+       * the stage less `bannerRoom`, too. Spec 70 §3's numbers.
+       */
+      popups: { previewRoom: 16, bannerRoom: 32 },
+    },
   },
   /**
    * Play Together, the multiplayer test (61-play-together-test.md). Nothing

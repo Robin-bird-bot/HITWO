@@ -256,3 +256,28 @@
     opacity: 1;
   }
 }
+
+/* The hike's phone layout (70-phone-hike.md, section 3): an extra chip in the row at top 62, 36 tall. */
+.plate[data-phone] {
+  box-sizing: border-box;
+  height: 36px;
+  gap: 5px;
+  padding: 0 6px 0 10px;
+}
+
+.plate[data-phone] .label {
+  margin-right: 4px;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.plate[data-phone] .slot {
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+}
+
+.plate[data-phone] .cross {
+  width: 16px;
+  height: 16px;
+}

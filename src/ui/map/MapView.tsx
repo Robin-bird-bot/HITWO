@@ -20,7 +20,7 @@ import {
 } from 'react';
 import type { Hiker, HikerId, Section, Tile } from '../../engine';
 import { hikerColor } from '../../content/characters';
-import { useStage } from '../stage/StageContext';
+import { useMapBox, usePhoneStage, useStage } from '../stage/StageContext';
 import { pinchStep, type Pt } from '../touch/touch';
 import { useDragPointer, useDragState, useDrop, type DropTarget } from '../drag/drag';
 import { NO_DROP } from '../drag/itemDrops';
@@ -56,6 +56,7 @@ import type { MapGeometry } from './illustrated/geometry';
 import type { Bridge } from './illustrated/land/features';
 import { revealedTiles } from './illustrated/land/mask';
 import { tableImage } from './illustrated/sheet';
+import { tableLayer, writeTableLayer, type TableLayer } from './tableLayer';
 import { MapGeometryContext, placer, type Placer } from './illustrated/geometryContext';
 import { shopIcons } from '../trail/popupLook';
 import { BeatenFlags } from '../cosmetics/BeatenFlags';
@@ -232,18 +233,39 @@ const DRAG_THRESHOLD = 5;
 function tableAt(
   camera: Camera,
   b: Bounds,
+  shift: StagePoint = NO_SHIFT,
 ): { backgroundSize: string; backgroundPosition: string } {
   const origin = worldToStage(camera, { x: 0, y: 0 }, b);
   const w = 800 * 2 * camera.zoom;
   const h = 500 * 2 * camera.zoom;
   return {
     backgroundSize: `${w}px ${h}px`,
-    backgroundPosition: `${origin.x}px ${origin.y}px`,
+    backgroundPosition: `${origin.x - shift.x}px ${origin.y - shift.y}px`,
   };
 }
 
-function tableStyle(camera: Camera, b: Bounds): CSSProperties {
-  return { backgroundImage: `url(${tableImage()})`, ...tableAt(camera, b) };
+function tableStyle(camera: Camera, b: Bounds, shift?: StagePoint): CSSProperties {
+  return { backgroundImage: `url(${tableImage()})`, ...tableAt(camera, b, shift) };
+}
+
+/** The phone stage's table layer as React draws it (the frames after write it straight). */
+function tableLayerStyle(l: TableLayer): CSSProperties {
+  return {
+    backgroundImage: `url(${tableImage()})`,
+    backgroundSize: `${l.tileWidth}px ${l.tileHeight}px`,
+    width: l.width,
+    height: l.height,
+    transform: `translate(${l.x}px, ${l.y}px)`,
+  };
+}
+
+/** The table on the phone stage: its own layer, moved by transform (`tableLayer.ts`). */
+function phoneTable(cam: Camera, b: Bounds, shift: StagePoint, box: MapBox): TableLayer {
+  const origin = worldToStage(cam, { x: 0, y: 0 }, b);
+  return tableLayer({ x: origin.x - shift.x, y: origin.y - shift.y }, cam.zoom, {
+    width: box.right - box.left,
+    height: box.bottom - box.top,
+  });
 }
 
 /** Writes the camera straight to the page: the world's transform, and the table under it. */
@@ -253,12 +275,22 @@ function showCamera(
   cam: Camera,
   b: Bounds,
   table: boolean,
+  shift?: StagePoint,
+  tableEl?: HTMLElement | null,
+  box?: MapBox,
 ): void {
   if (world) world.style.transform = worldTransform(cam, b);
-  if (viewport && table) Object.assign(viewport.style, tableAt(cam, b));
+  if (tableEl && box) writeTableLayer(tableEl, phoneTable(cam, b, shift ?? NO_SHIFT, box));
+  else if (viewport && table) Object.assign(viewport.style, tableAt(cam, b, shift));
 }
 
 const NO_SIGNS: readonly SignInUse[] = [];
+
+/** A stage point: where the map's box starts (the stage's top left, but on the phone stage). */
+type StagePoint = { x: number; y: number };
+const NO_SHIFT: StagePoint = { x: 0, y: 0 };
+/** The map's box on the stage (`useMapBox`). */
+type MapBox = { left: number; top: number; right: number; bottom: number };
 
 export function MapView({
   section,
@@ -314,6 +346,15 @@ export function MapView({
 }: MapViewProps) {
   const reduced = useReducedMotion();
   const fit = useStage();
+  // On the phone stage the map bleeds to the whole window (70-phone-hike.md, section 2): the
+  // viewport covers the map's box, and the world moves back by its top left so world points
+  // still land on the same stage points.
+  const phoneStage = usePhoneStage();
+  const box = useMapBox();
+  const shift = useMemo(
+    () => (phoneStage ? { x: box.left, y: box.top } : NO_SHIFT),
+    [phoneStage, box],
+  );
   const hearts = new Set(fx.flatMap((f) => f.hearts ?? []));
   const drag = useDragState();
   const dragged = drag?.payload.kind === 'hiker' ? drag.payload.hikerId : null;
@@ -331,6 +372,9 @@ export function MapView({
   const mapDrop = useDrop('map', itemDrag?.map ?? NO_DROP);
   const viewportRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HTMLDivElement>(null);
+  // The table's own layer, on the phone stage only (70-phone-hike.md, section 11).
+  const tableRef = useRef<HTMLDivElement>(null);
+  const tableLayerOn = phoneStage && table;
   const draggedRef = useRef(false);
   // The fingers (or the mouse) on the map now, by pointer: two pinch it.
   const fingers = useRef(new Map<number, Pt>());
@@ -343,23 +387,32 @@ export function MapView({
   const [ownStore] = useState(() => createCameraStore(camera));
   const store = sharedStore ?? ownStore;
   // Latest values for the native listeners and the frame callback below.
-  const live = useRef({ fit, bounds, table });
+  const live = useRef({ fit, bounds, table, shift, box });
   useLayoutEffect(() => {
-    live.current = { fit, bounds, table };
+    live.current = { fit, bounds, table, shift, box };
   });
   // The screen's camera changed (CENTRE, a new section, the end of a gesture): the store takes it,
   // before it's written to the page below.
   useSyncCamera(store, camera);
   // After every render, the page shows the live camera, so a render mid-pan never jumps back…
   useLayoutEffect(() => {
-    showCamera(worldRef.current, viewportRef.current, store.get(), bounds, table);
+    showCamera(
+      worldRef.current,
+      viewportRef.current,
+      store.get(),
+      bounds,
+      table,
+      shift,
+      tableRef.current,
+      box,
+    );
   });
   // …and on each frame a gesture moves it, without a render.
   useLayoutEffect(
     () =>
       onCameraFrame(store, (cam) => {
-        const { bounds: b, table: t } = live.current;
-        showCamera(worldRef.current, viewportRef.current, cam, b, t);
+        const { bounds: b, table: t, shift: sh, box: bx } = live.current;
+        showCamera(worldRef.current, viewportRef.current, cam, b, t, sh, tableRef.current, bx);
       }),
     [store],
   );
@@ -536,9 +589,27 @@ export function MapView({
       data-dragging={dragged ? 'hiker' : undefined}
       data-routes={routes || undefined}
       data-style={mapStyle}
-      style={table ? tableStyle(camera, bounds) : undefined}
+      data-table-layer={tableLayerOn || undefined}
+      style={
+        phoneStage
+          ? {
+              left: box.left,
+              top: box.top,
+              width: box.right - box.left,
+              height: box.bottom - box.top,
+            }
+          : table
+            ? tableStyle(camera, bounds)
+            : undefined
+      }
       {...(itemDrag ? { ...mapDrop.props(), 'data-drop-exact': '' } : {})}
       onPointerDown={onPointerDown}
+      // A new touch clears the last pan's flag before a token (which keeps its press to itself,
+      // as a drag source) gets it: otherwise the first tap on a hiker after a pan did nothing.
+      // A mouse keeps today's path: its pan always ends in a click that clears the flag.
+      onPointerDownCapture={(e) => {
+        if (e.isPrimary && e.pointerType !== 'mouse') draggedRef.current = false;
+      }}
       onClickCapture={(e) => {
         // A drag shouldn't also count as a click on whatever it ended over.
         if (draggedRef.current) {
@@ -548,17 +619,32 @@ export function MapView({
       }}
       onClick={(e) => {
         // Empty map: the viewport itself, or the world layer behind the tiles.
-        if (e.target === e.currentTarget || e.target === e.currentTarget.firstElementChild) {
+        if (e.target === e.currentTarget || e.target === worldRef.current) {
           onEmptyClick?.();
         }
       }}
       aria-label="Trail map"
     >
       <MapGeometryContext.Provider value={geo}>
+        {tableLayerOn && (
+          <>
+            <div
+              ref={tableRef}
+              className={styles.table}
+              style={tableLayerStyle(phoneTable(camera, bounds, shift, box))}
+              aria-hidden
+            />
+            <div className={styles.tableShade} aria-hidden />
+          </>
+        )}
         <div
           ref={worldRef}
           className={styles.world}
-          style={{ transform: worldTransform(camera, bounds) }}
+          style={
+            phoneStage
+              ? { transform: worldTransform(camera, bounds), left: -shift.x, top: -shift.y }
+              : { transform: worldTransform(camera, bounds) }
+          }
         >
           {underlay}
           {water && <MapWater {...water} store={store} bounds={bounds} />}

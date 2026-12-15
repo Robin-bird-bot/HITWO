@@ -55,6 +55,57 @@
   font-size: 26px;
 }
 
+/*
+ * The hike's phone layout (70-phone-hike.md, section 3): in the next step's place in the bottom
+ * row, or just above it; each button 52 tall, sharing the row (up to 300 wide each).
+ */
+.row[data-phone] {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  width: 100%;
+  justify-content: center;
+  gap: 6px;
+  transform: none;
+  animation: slideUpPhone 0.4s cubic-bezier(0.25, 1.4, 0.5, 1) both;
+}
+
+.row[data-phone] .button {
+  box-sizing: border-box;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 300px;
+  height: 52px;
+  padding: 0 12px;
+  gap: 8px;
+  border-width: 2px;
+  border-radius: 6px;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.row[data-phone] .button:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+
+.row[data-phone] .button b {
+  font-size: 15px;
+  line-height: 1.05;
+  white-space: normal;
+  text-align: left;
+}
+
+.row[data-phone] .arrow {
+  font-size: 18px;
+}
+
+@keyframes slideUpPhone {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
 @keyframes slideUp {
   from {
     opacity: 0;
@@ -63,7 +114,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .row {
+  .row,
+  .row[data-phone] {
     animation: none;
   }
 }

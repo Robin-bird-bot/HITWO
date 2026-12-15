@@ -34,7 +34,7 @@ import { PhoneGameLayer, usePhoneInput } from '../minigames/phone';
 import { PixelScreen } from '../minigames/PixelScreen';
 import { useMinigameColor } from '../minigames/useMinigameColor';
 import { StageContext } from '../stage/StageContext';
-import type { StageFit } from '../stage/fitStage';
+import { STAGE_HEIGHT, STAGE_WIDTH, type StageFit } from '../stage/fitStage';
 import { Bars } from './TogetherScreens';
 import {
   linkLine,
@@ -58,8 +58,17 @@ export type TestLink = Pick<Session, 'sendPos' | 'onPos' | 'numbers'>;
 /** Dodge's keys: WASD and the arrows. */
 const KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ...'wasdWASD']);
 
-const windowFit = (): StageFit =>
-  typeof window === 'undefined' ? fitGame(0, 0) : fitGame(window.innerWidth, window.innerHeight);
+/**
+ * The game screen's fit. Its size stays the 1600 × 1000 stage's, what anything
+ * placed inside it has always kept to (70-phone-hike.md, section 2: unchanged).
+ */
+const windowFit = (): StageFit => ({
+  ...(typeof window === 'undefined'
+    ? fitGame(0, 0)
+    : fitGame(window.innerWidth, window.innerHeight)),
+  width: STAGE_WIDTH,
+  height: STAGE_HEIGHT,
+});
 
 /** On a computer: the game screen scaled to fit the window (the scale is the stage's, so the pixel scale follows it). */
 function WindowFit({ children }: { children: ReactNode }) {

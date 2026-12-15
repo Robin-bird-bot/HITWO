@@ -1,6 +1,8 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { BALANCE } from '../../config/balance';
 import { useFocusOnOpen } from '../app/useFocusOnOpen';
 import { useDraggable } from '../windows/useDraggable';
+import { usePhoneStage, useStageSize, useWindowBox } from '../stage/StageContext';
 import styles from './ConfirmDialog.module.css';
 
 interface ConfirmDialogProps {
@@ -30,8 +32,45 @@ interface ConfirmDialogProps {
  * A small confirm box over the game, for anything that can't be undone. Esc
  * cancels; Enter presses whichever button has focus (confirm, unless
  * `focusCancel`).
+ *
+ * On the phone stage (70-phone-hike.md, section 9.1) it's a paper card [540]
+ * wide, centred across at top 96, over a dim that covers the whole window:
+ * the title 22 px, the message 17 px, `lines` 15 px, the buttons 56 tall
+ * (cancel on the left, the confirm gold on the right), `options` as 56 px
+ * rows and Don't ask again's box 36 px. The words and rules are the same.
+ * Anywhere else (a computer, Phone layout OLD, or inside a ComputerBox) it's
+ * as it always was.
  */
-export function ConfirmDialog({
+export function ConfirmDialog(props: ConfirmDialogProps) {
+  const phone = usePhoneStage();
+  return <ConfirmBox {...props} phone={phone} />;
+}
+
+const C = BALANCE.phone.hike.confirm;
+
+/** The phone card's place in the dim (which covers the window: its left and top are the window's). */
+function usePhonePlace(on: boolean): { dim: CSSProperties; card: CSSProperties } | null {
+  const win = useWindowBox();
+  const stage = useStageSize();
+  if (!on) return null;
+  const L = BALANCE.phone.layout;
+  return {
+    dim: {
+      left: win.left,
+      top: win.top,
+      width: win.right - win.left,
+      height: win.bottom - win.top,
+    },
+    card: {
+      left: (stage.width - C.width) / 2 - win.left,
+      top: C.top - win.top,
+      width: C.width,
+      maxHeight: stage.height - C.top - L.edgePx,
+    },
+  };
+}
+
+function ConfirmBox({
   title,
   message,
   confirmLabel,
@@ -44,7 +83,9 @@ export function ConfirmDialog({
   onOption,
   onConfirm,
   onCancel,
-}: ConfirmDialogProps) {
+  phone,
+}: ConfirmDialogProps & { phone: boolean }) {
+  const place = usePhonePlace(phone);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const { ref, windowProps, translate } = useDraggable<HTMLDivElement>('confirm');
@@ -60,12 +101,19 @@ export function ConfirmDialog({
   }, [onCancel, focusCancel]);
 
   return (
-    <div ref={backdrop} tabIndex={-1} className={styles.backdrop} onClick={onCancel}>
+    <div
+      ref={backdrop}
+      tabIndex={-1}
+      className={styles.backdrop}
+      onClick={onCancel}
+      {...(place ? { 'data-phone': '', style: place.dim } : {})}
+    >
       <div
         ref={ref}
         className={styles.dialog}
-        style={{ translate }}
-        {...windowProps}
+        // On the phone it stays put (no dragging).
+        style={place ? place.card : { translate }}
+        {...(place ? { 'data-phone': '' } : windowProps)}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-title"

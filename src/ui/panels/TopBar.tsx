@@ -664,16 +664,8 @@ function CodeSetting({ onCode }: { onCode(text: string): boolean }) {
   );
 }
 
-/** The ☰ menu: settings and the way back to the main menu. Closes on click-away or Esc. */
-export function MenuButton({
-  onTitle,
-  testing,
-  moreTesting,
-  note = 'Your hike is saved after every action.',
-  list = 'hike',
-  onEndHike,
-  rules,
-}: {
+/** What the ☰ menu holds (MenuButton's pop-out, and the phone layout's menu drawer). */
+export interface MenuProps {
   onTitle(): void;
   /**
    * A Custom hike's RULES (56-custom-black-diamond-and-shop.md, section 8):
@@ -690,7 +682,83 @@ export function MenuButton({
   note?: string;
   /** Endless (56, section 15.3): END THE HIKE, in place of a hiker's Abandon. */
   onEndHike?(): void;
+}
+
+/**
+ * The ☰ menu's contents: the RULES, SETTINGS, Reset window layout, END THE
+ * HIKE, Main menu and the note. On the hike's phone layout (70-phone-hike.md,
+ * section 7) its buttons are rows at least 52 tall, and Reset window layout
+ * isn't there (windows don't move in Phone mode).
+ */
+export function MenuBody({
+  onTitle,
+  testing,
+  moreTesting,
+  note = 'Your hike is saved after every action.',
+  list = 'hike',
+  onEndHike,
+  rules,
+  onClose,
+  phone = false,
+}: MenuProps & {
+  /** Closes the menu (before END THE HIKE asks). */
+  onClose(): void;
+  /** The phone layout's menu drawer. */
+  phone?: boolean;
 }) {
+  return (
+    <>
+      {rules && rules.length > 0 && (
+        <>
+          <span className={panel.label} data-drag-handle>
+            RULES
+          </span>
+          <ul className={styles.rulesList}>
+            {rules.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      <span className={panel.label} data-drag-handle>
+        SETTINGS
+      </span>
+      <SettingsBody list={list} {...(testing ? { testing } : {})} moreTesting={moreTesting} />
+      {!phone && (
+        <button type="button" className={styles.menuItem} onClick={resetWindowLayout}>
+          Reset window layout
+        </button>
+      )}
+      {onEndHike && (
+        <button
+          type="button"
+          className={styles.menuItem}
+          data-phone={phone || undefined}
+          onClick={() => {
+            onClose();
+            onEndHike();
+          }}
+        >
+          END THE HIKE
+        </button>
+      )}
+      <button
+        type="button"
+        className={styles.menuItem}
+        data-phone={phone || undefined}
+        onClick={onTitle}
+      >
+        Main menu
+      </button>
+      <span className={styles.small} data-phone={phone || undefined}>
+        {note}
+      </span>
+    </>
+  );
+}
+
+/** The ☰ menu: settings and the way back to the main menu. Closes on click-away or Esc. */
+export function MenuButton(props: MenuProps) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   return (
@@ -714,41 +782,7 @@ export function MenuButton({
           ignore={[buttonRef]}
           dragId="settings"
         >
-          {rules && rules.length > 0 && (
-            <>
-              <span className={panel.label} data-drag-handle>
-                RULES
-              </span>
-              <ul className={styles.rulesList}>
-                {rules.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-            </>
-          )}
-          <span className={panel.label} data-drag-handle>
-            SETTINGS
-          </span>
-          <SettingsBody list={list} {...(testing ? { testing } : {})} moreTesting={moreTesting} />
-          <button type="button" className={styles.menuItem} onClick={resetWindowLayout}>
-            Reset window layout
-          </button>
-          {onEndHike && (
-            <button
-              type="button"
-              className={styles.menuItem}
-              onClick={() => {
-                setOpen(false);
-                onEndHike();
-              }}
-            >
-              END THE HIKE
-            </button>
-          )}
-          <button type="button" className={styles.menuItem} onClick={onTitle}>
-            Main menu
-          </button>
-          <span className={styles.small}>{note}</span>
+          <MenuBody {...props} onClose={() => setOpen(false)} />
         </Popout>
       )}
     </div>

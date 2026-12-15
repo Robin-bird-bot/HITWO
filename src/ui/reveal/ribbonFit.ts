@@ -35,9 +35,17 @@ export const RIBBON_ROOM = 280 - 4 + 20 - 52 - 4;
 
 /** How wide a name is in the ribbon's font at this size. */
 export function ribbonWidth(text: string, px: number): number {
+  return editUndoWidth(text, px, SPACING);
+}
+
+/**
+ * How wide a line of Edit Undo is at this size, with `spacing` em of letter
+ * spacing between its letters (none after the last).
+ */
+export function editUndoWidth(text: string, px: number, spacing: number): number {
   const chars = [...text];
   const em = chars.reduce((sum, c) => sum + advance(c), 0);
-  return (em + SPACING * Math.max(0, chars.length - 1)) * px;
+  return (em + spacing * Math.max(0, chars.length - 1)) * px;
 }
 
 /** The largest size, down to the smallest, at which the name fits. */

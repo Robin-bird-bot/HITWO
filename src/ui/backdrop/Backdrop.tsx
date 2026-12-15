@@ -8,6 +8,7 @@ import { useMemo, type CSSProperties } from 'react';
 import { ASSETS } from '../../config/assets';
 import { PHASES, type BiomeId, type Phase } from '../../engine';
 import { useReducedMotion } from '../app/useReducedMotion';
+import { useMapBox, usePhoneStage } from '../stage/StageContext';
 import styles from './Backdrop.module.css';
 import { areaGrade } from './areaGrades';
 import { BIOME_LAND } from './land';
@@ -15,7 +16,7 @@ import { makeStars } from './stars';
 
 interface PhaseLook {
   sky: string;
-  /** Sun or moon position and size, as fractions of the 1600-wide stage. */
+  /** Sun or moon position and size, as fractions of the 1600-wide stage (or the map's box). */
   body: { x: number; y: number; size: number };
   /** Same function list in every phase so the browser can fade between them. */
   land: string;
@@ -50,8 +51,9 @@ const WASH_DAY =
 const WASH_NIGHT =
   'linear-gradient(to bottom, rgba(236,230,215,0) 0%, rgba(236,230,215,0.10) 50%, rgba(20,30,26,0.10) 100%)';
 
-const W = 1600;
-const H = 1000;
+/** The stage's size; on the phone stage it covers the map's box instead (70, section 2). */
+const STAGE_W = 1600;
+const STAGE_H = 1000;
 
 export interface BackdropProps {
   phase: Phase;
@@ -69,10 +71,19 @@ export interface BackdropProps {
 
 export function Backdrop({ phase, biome, scrollY = 0, faded = false, area }: BackdropProps) {
   const reduced = useReducedMotion();
-  const stars = useMemo(() => makeStars(), []);
+  // On the phone stage the backdrop bleeds to the whole window (70-phone-hike.md, section 2).
+  const phoneStage = usePhoneStage();
+  const box = useMapBox();
+  const W = phoneStage ? box.right - box.left : STAGE_W;
+  const H = phoneStage ? box.bottom - box.top : STAGE_H;
+  const stars = useMemo(() => makeStars(undefined, W, H), [W, H]);
+  const place: CSSProperties | undefined = phoneStage
+    ? { left: box.left, top: box.top, width: W, height: H }
+    : undefined;
   const night = phase === 'night';
   const look = PHASE_LOOK[phase];
   const grade = area === undefined ? undefined : areaGrade(area);
+  const filter = grade && !faded ? { filter: grade.filter } : undefined;
   const shift = (factor: number) => `translateY(${reduced ? 0 : scrollY * factor}px)`;
   const body = (b: PhaseLook['body']): CSSProperties => ({
     left: W * b.x,
@@ -86,7 +97,7 @@ export function Backdrop({ phase, biome, scrollY = 0, faded = false, area }: Bac
       className={styles.backdrop}
       aria-hidden="true"
       data-faded={faded || undefined}
-      style={grade && !faded ? { filter: grade.filter } : undefined}
+      style={place ? { ...place, ...filter } : filter}
     >
       {PHASES.map((p) => (
         <div

@@ -48,6 +48,8 @@ export interface LogLine {
   text: string;
   tone:
     'move' | 'rest' | 'drain' | 'injury' | 'phase' | 'ability' | 'scavenge' | 'challenge' | 'debug';
+  /** The hiker it's about, when its event names one (the phone's log shows their face: 70, section 7). */
+  hikerId?: HikerId;
 }
 
 const STAT_LABEL: Record<StatName, string> = {
@@ -1085,7 +1087,22 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
         break;
     }
   }
-  return lines.slice(-limit);
+  return withHikers(state, lines.slice(-limit));
+}
+
+/** Each line's hiker, where its event is about one hiker in the party. */
+function withHikers(state: GameState, lines: LogLine[]): LogLine[] {
+  const ids = new Set(lines.map((l) => l.id));
+  const whose = new Map<number, HikerId>();
+  for (const e of state.log) {
+    if (!ids.has(e.id) || !('hikerId' in e) || typeof e.hikerId !== 'string') continue;
+    const id = e.hikerId;
+    if (state.hikers.some((h) => h.id === id)) whose.set(e.id, id);
+  }
+  return lines.map((l) => {
+    const hikerId = whose.get(l.id);
+    return hikerId ? { ...l, hikerId } : l;
+  });
 }
 
 /** A pop-up's name ("Fancy Finn’s Pop-Up"). */

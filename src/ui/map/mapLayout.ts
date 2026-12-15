@@ -51,6 +51,19 @@ export interface Bounds {
   edgePx?: number;
   /** The part of the stage the map shows (else MAP_VIEW): the camera's frame. */
   view?: View;
+  /** The zoom a new camera starts at (else ZOOM.default): the phone layout's (70, section 10). */
+  startZoom?: number;
+}
+
+/**
+ * The camera's frame, where it isn't the computer's: the part of the stage
+ * the map shows, and its zooms (68, section 4; 70, section 10).
+ */
+export interface Frame {
+  view?: View;
+  minZoom?: number;
+  maxZoom?: number;
+  startZoom?: number;
 }
 
 /** The world point shown at the centre of the view (MAP_VIEW, or the bounds' own), and the zoom. */
@@ -92,6 +105,9 @@ export const minZoomOf = (b: Bounds): number => b.minZoom ?? ZOOM.min;
 /** The largest zoom these bounds allow. */
 export const maxZoomOf = (b: Bounds): number => b.maxZoom ?? ZOOM.max;
 
+/** The zoom a new camera starts at with these bounds. */
+export const startZoomOf = (b: Bounds): number => b.startZoom ?? ZOOM.default;
+
 /** The part of the stage the map shows: the bounds' frame, or MAP_VIEW. */
 export const viewOf = (b?: Bounds): View => b?.view ?? MAP_VIEW;
 
@@ -120,13 +136,14 @@ export function clampCamera(cam: Camera, b: Bounds): Camera {
 /**
  * The illustrated map's bounds (Phase 10.6): the paper sheet, with the zoom
  * that fits all of it in the view with a little table around it. `frame`:
- * the view and the furthest zoom, where they aren't the computer's.
+ * the view and the zooms, where they aren't the computer's (a frame's own
+ * smallest zoom replaces the fit).
  */
 export function sheetBounds(
   sheet: { x0: number; y0: number; width: number; height: number },
   fitMargin: number,
   edgePx: number,
-  frame: { view?: View; maxZoom?: number } = {},
+  frame: Frame = {},
 ): Bounds {
   const view = frame.view ?? MAP_VIEW;
   const fit = Math.min(
@@ -138,10 +155,11 @@ export function sheetBounds(
     minY: sheet.y0,
     maxX: sheet.x0 + sheet.width,
     maxY: sheet.y0 + sheet.height,
-    minZoom: Math.min(ZOOM.default, fit),
+    minZoom: frame.minZoom ?? Math.min(ZOOM.default, fit),
     edgePx,
     ...(frame.view ? { view: frame.view } : {}),
     ...(frame.maxZoom !== undefined ? { maxZoom: frame.maxZoom } : {}),
+    ...(frame.startZoom !== undefined ? { startZoom: frame.startZoom } : {}),
   };
 }
 

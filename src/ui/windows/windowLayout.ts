@@ -46,6 +46,14 @@ export const GUTTER = 16;
 
 const ZERO: Offset = { x: 0, y: 0 };
 
+/** The stage's size: 1600 × 1000, or the phone stage's (70-phone-hike.md, section 2). */
+export interface StageSize {
+  width: number;
+  height: number;
+}
+
+const FULL_STAGE: StageSize = { width: STAGE_WIDTH, height: STAGE_HEIGHT };
+
 /**
  * Where a window ends up: kept fully on the stage, and snapped to the gutter
  * when it's dragged close to an edge.
@@ -54,27 +62,33 @@ const ZERO: Offset = { x: 0, y: 0 };
  * dragged aside, partly off the stage, as long as this many pixels of it stay
  * on. Its top never goes above the stage, so the title bar can't be lost.
  */
-export function placeWindow(base: Box, wanted: Offset, snap = true, keep?: number): Offset {
+export function placeWindow(
+  base: Box,
+  wanted: Offset,
+  snap = true,
+  keep?: number,
+  stage: StageSize = FULL_STAGE,
+): Offset {
   let x = base.x + wanted.x;
   let y = base.y + wanted.y;
   const minX = keep === undefined ? 0 : keep - base.w;
-  const maxX = keep === undefined ? Math.max(0, STAGE_WIDTH - base.w) : STAGE_WIDTH - keep;
-  const maxY = keep === undefined ? Math.max(0, STAGE_HEIGHT - base.h) : STAGE_HEIGHT - keep;
+  const maxX = keep === undefined ? Math.max(0, stage.width - base.w) : stage.width - keep;
+  const maxY = keep === undefined ? Math.max(0, stage.height - base.h) : stage.height - keep;
 
-  if (snap) [x, y] = snapToGutter(x, y, base);
+  if (snap) [x, y] = snapToGutter(x, y, base, stage);
 
   x = Math.min(maxX, Math.max(minX, x));
   y = Math.min(maxY, Math.max(0, y));
   return { x: Math.round(x - base.x), y: Math.round(y - base.y) };
 }
 
-function snapToGutter(x: number, y: number, base: Box): [number, number] {
+function snapToGutter(x: number, y: number, base: Box, stage: StageSize): [number, number] {
   if (Math.abs(x - GUTTER) < SNAP_DISTANCE) x = GUTTER;
-  if (Math.abs(x + base.w - (STAGE_WIDTH - GUTTER)) < SNAP_DISTANCE)
-    x = STAGE_WIDTH - GUTTER - base.w;
+  if (Math.abs(x + base.w - (stage.width - GUTTER)) < SNAP_DISTANCE)
+    x = stage.width - GUTTER - base.w;
   if (Math.abs(y - GUTTER) < SNAP_DISTANCE) y = GUTTER;
-  if (Math.abs(y + base.h - (STAGE_HEIGHT - GUTTER)) < SNAP_DISTANCE)
-    y = STAGE_HEIGHT - GUTTER - base.h;
+  if (Math.abs(y + base.h - (stage.height - GUTTER)) < SNAP_DISTANCE)
+    y = stage.height - GUTTER - base.h;
   return [x, y];
 }
 
