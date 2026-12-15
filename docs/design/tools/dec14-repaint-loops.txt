@@ -1,0 +1,134 @@
+# Every @keyframes that repaints (Dec 14, main at 3eef7f90)
+# file: keyframe [properties it animates]   -> for spec 68 section 3: pause the infinite ones under Lighter (html[data-lighter]), keep one-shots
+
+src/ui/cosmetics/DeviceSwatch.module.css
+  deviceGleam [background-position]  (infinite)
+src/ui/cosmetics/PlayerColor.module.css
+  fire [background-position]  (infinite)
+  flick [filter]  (infinite)
+  gleamFill [background-position]  (infinite)
+  drift [background-position]  (infinite)
+  twinkle [filter]  (infinite)
+  shimmer [background-position]  (infinite)
+  hue [filter]  (infinite)
+  bubble [background-position]  (infinite)
+  toxpulse [filter]  (infinite)
+  lava [background-position]  (infinite)
+  zap [background-position]  (infinite)
+  zapFlicker [filter]  (infinite)
+  slide [background-position]  (infinite)
+  glow [filter]  (infinite)
+  waves [background-position]  (infinite)
+  aur [background-position]  (infinite)
+  haze [filter]  (infinite)
+  rain [background-position]  (infinite)
+  thunder [background-position]  (infinite)
+  bolt [filter]  (infinite)
+  heat [background-position]  (infinite)
+  snow [background-position]  (infinite)
+  wind [background-position]  (infinite)
+  holo [background-position]  (infinite)
+  gemGleam [background-position]  (infinite)
+  opalHues [filter]  (infinite)
+src/ui/cosmetics/covers.css
+  cvDrift1 [background-position]  (infinite)
+  cvDrift2 [background-position]  (infinite)
+  cvWv1 [background-position]  (infinite)
+  cvWv2 [background-position]  (infinite)
+  cvWv3 [background-position]  (infinite)
+  cvRise [background-position]  (infinite)
+  cvRise2 [background-position]  (infinite)
+  cvSnow1 [background-position]  (infinite)
+  cvSnow2 [background-position]  (infinite)
+  cvPrism [background-position]  (infinite)
+  cvDrift3 [background-position]  (infinite)
+  cvDrift4 [background-position]  (infinite)
+  cvErupt [background-position]  (infinite)
+src/ui/craft/CraftBench.module.css
+  ready [box-shadow]  (infinite)
+src/ui/gallery/PastHikes.module.css
+  holo [background-position]  (infinite)
+src/ui/game/NextStepButton.module.css
+  pulse [box-shadow]  (infinite)
+  ring [stroke-dashoffset]
+src/ui/hikers/HikerCard.module.css
+  nmBreathe [filter]  (infinite)
+src/ui/hikers/HikerPortrait.module.css
+  tintSlide [background-position]  (infinite)
+  gleam [background-position]  (infinite)
+  sheenDrift [background-position]  (infinite)
+src/ui/hikers/InjuryDiamonds.module.css
+  next [box-shadow]  (infinite)
+src/ui/infoboard/InfoboardWindow.module.css
+  glow [box-shadow]  (infinite)
+src/ui/injury/PartyInjuries.module.css
+  pulse [box-shadow]  (infinite)
+  heal [box-shadow]
+src/ui/items/ItemCard.module.css
+  spent [background,box-shadow]
+src/ui/levelUp/LevelUpScreen.module.css
+  fill [width]
+  slotPulse [box-shadow]  (infinite)
+src/ui/map/MapView.module.css
+  march [stroke-dashoffset]  (infinite)
+src/ui/map/StormLayer.module.css
+  stormDrift [background-position]  (infinite)
+src/ui/minigames/PartyGps.module.css
+  deviceGleam [background-position]  (infinite)
+src/ui/minigames/birdsong/Birdsong.module.css
+  blink [box-shadow]  (infinite)
+src/ui/minigames/findPath/FindPath.module.css
+  draw [stroke-dashoffset]
+src/ui/night/LevelReel.module.css
+  win [box-shadow]
+  pulse [box-shadow]  (infinite)
+src/ui/night/NightCamp.module.css
+  sheen [background-position]  (infinite)
+  flash [box-shadow]
+  ready [box-shadow]  (infinite)
+src/ui/packing/cabinet/Cabinet.module.css
+  ping [box-shadow]
+  hit [background]
+  pressme [box-shadow]  (infinite)
+  winglow [box-shadow]
+  tease [box-shadow]  (infinite)
+  lglow [box-shadow]  (infinite)
+src/ui/packing/trailmate/TrailMate.module.css
+  ping [box-shadow]
+  hit [background]
+  stat [background-position]  (infinite)
+  winb [box-shadow]
+  inv [filter]
+  crtoff [filter]
+  crton [filter]
+  batEmpty [box-shadow]
+  charge [background,box-shadow]
+  drain [background,box-shadow]
+  rdy [box-shadow]  (infinite)
+  mat [filter]
+  download [width]
+src/ui/panels/TurnPanel.module.css
+  focusFlash [box-shadow]
+src/ui/select/HikerSelect.module.css
+  spotGlow [box-shadow]  (infinite)
+  pickPulse [box-shadow]  (infinite)
+  keyGlow [box-shadow]  (infinite)
+src/ui/shop/opening/PackOpening.module.css
+  pipFill [background]
+src/ui/shop/packs/VendingMachine.module.css
+  trayGlow [box-shadow]  (infinite)
+src/ui/station/Counter.module.css
+  goldShift [background-position]  (infinite)
+src/ui/summit/SummitScreen.module.css
+  shine [filter]
+  holo [background-position]  (infinite)
+  glitch [clip-path]  (infinite)
+src/ui/trails/SkillTrails.module.css
+  march [stroke-dashoffset]  (infinite)
+  pulse [filter]  (infinite)
+src/ui/traits/TraitBadge.module.css
+  glow [box-shadow]  (infinite)
+src/ui/weather/WeatherIcon.module.css
+  gust [stroke-dashoffset]
+src/ui/wonder/WonderWindow.module.css
+  shift [background-position]  (infinite)
