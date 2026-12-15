@@ -1,6 +1,7 @@
 /**
  * The map edge and corners (Phase 10.6 part A and the map-corners update):
- * the camera stops with the whole sheet on screen, the sheet isn't rotated,
+ * the camera stops with the whole sheet on screen and keeps the paper on
+ * screen as it pans (68-hike-lag-and-crashes.md, section 4), the sheet isn't rotated,
  * and the corner pieces sit in the land's corners clear of tiles, paths and
  * place names.
  */
@@ -8,7 +9,19 @@ import { describe, expect, it } from 'vitest';
 import { MAP_STYLE, u } from '../../../config/mapStyle';
 import { STARTING_PARTY } from '../../../content/characters';
 import { createGame } from '../../../engine';
-import { MAP_VIEW, ZOOM, clampCamera, sheetBounds } from '../mapLayout';
+import {
+  MAP_VIEW,
+  ZOOM,
+  clampCamera,
+  mapBounds,
+  maxZoomOf,
+  sheetBounds,
+  viewCenter,
+  viewOf,
+  worldToStage,
+  zoomAt,
+} from '../mapLayout';
+import { hikeBounds } from '../hikeBounds';
 import { mapGeometry } from './geometry';
 import { cornerBoxes } from './land/corners';
 import { buildFeatures } from './land/features';
@@ -37,8 +50,8 @@ const sheetOf = (seed: number) => {
 };
 
 describe('the camera on the paper sheet', () => {
-  const { sheet } = sheetOf(3);
-  const b = sheetBounds(sheet, MAP_STYLE.camera.fitMargin, MAP_STYLE.camera.edgeAt);
+  const { sheet, game } = sheetOf(3);
+  const b = sheetBounds(sheet, MAP_STYLE.camera.fitMargin, MAP_STYLE.camera.edgePx);
 
   it('zooming out stops with the whole sheet on screen, a little table around it', () => {
     const out = clampCamera({ x: 0, y: 0, zoom: 0.01 }, b);
@@ -64,14 +77,97 @@ describe('the camera on the paper sheet', () => {
     }
   });
 
-  it('panning stops once the sheet’s edge is 40% of the way across the view', () => {
-    const zoom = 1;
-    const far = clampCamera({ x: -1e6, y: -1e6, zoom }, b);
-    // The sheet's left edge on screen, as a share of the view from its left.
-    const left = ((sheet.x0 - (far.x - MAP_VIEW.w / 2 / zoom)) * zoom) / MAP_VIEW.w;
-    const top = ((sheet.y0 - (far.y - MAP_VIEW.h / 2 / zoom)) * zoom) / MAP_VIEW.h;
-    expect(left).toBeCloseTo(MAP_STYLE.camera.edgeAt, 6);
-    expect(top).toBeCloseTo(MAP_STYLE.camera.edgeAt, 6);
+  // 68-hike-lag-and-crashes.md, section 4: the paper stays on screen.
+  const edge = MAP_STYLE.camera.edgePx;
+  /** The sheet's four edges, in stage pixels from the view's matching edge (+ inside). */
+  const inset = (cam: { x: number; y: number; zoom: number }, bb = b) => {
+    const view = viewOf(bb);
+    const tl = worldToStage(cam, { x: bb.minX, y: bb.minY }, bb);
+    const br = worldToStage(cam, { x: bb.maxX, y: bb.maxY }, bb);
+    return {
+      left: tl.x - view.x,
+      top: tl.y - view.y,
+      right: view.x + view.w - br.x,
+      bottom: view.y + view.h - br.y,
+    };
+  };
+
+  it(`panning stops with the sheet’s edge ${edge} stage pixels inside the view, on every side`, () => {
+    // Zooms where the sheet is bigger than the view less its two edges, both ways.
+    const zooms = [1, 1.25, ZOOM.max].filter(
+      (z) => sheet.width * z > MAP_VIEW.w - 2 * edge && sheet.height * z > MAP_VIEW.h - 2 * edge,
+    );
+    expect(zooms.length).toBeGreaterThanOrEqual(2);
+    for (const zoom of zooms) {
+      const topLeft = inset(clampCamera({ x: -1e6, y: -1e6, zoom }, b));
+      expect(topLeft.left, `left at ${zoom}`).toBeCloseTo(edge, 6);
+      expect(topLeft.top, `top at ${zoom}`).toBeCloseTo(edge, 6);
+      const bottomRight = inset(clampCamera({ x: 1e6, y: 1e6, zoom }, b));
+      expect(bottomRight.right, `right at ${zoom}`).toBeCloseTo(edge, 6);
+      expect(bottomRight.bottom, `bottom at ${zoom}`).toBeCloseTo(edge, 6);
+      // Anywhere between, the paper covers the view up to that edge.
+      const mid = inset(clampCamera({ x: sheet.x0 + sheet.width / 3, y: sheet.y0, zoom }, b));
+      for (const side of [mid.left, mid.top, mid.right, mid.bottom]) {
+        expect(side).toBeLessThanOrEqual(edge + 1e-6);
+      }
+    }
+  });
+
+  it('a sheet smaller than the view less its edges sits in the middle that way', () => {
+    // At the furthest zoom out the sheet fits: it can't be pushed off the middle.
+    const minZ = b.minZoom ?? ZOOM.min;
+    for (const at of [-1e6, 0, 1e6]) {
+      const c = clampCamera({ x: at, y: at, zoom: minZ }, b);
+      const i = inset(c);
+      if (sheet.width * minZ < MAP_VIEW.w - 2 * edge) expect(i.left).toBeCloseTo(i.right, 6);
+      if (sheet.height * minZ < MAP_VIEW.h - 2 * edge) expect(i.top).toBeCloseTo(i.bottom, 6);
+    }
+    // A small sheet: centred both ways, wherever the camera was.
+    const small = sheetBounds(
+      { x0: 100, y0: 50, width: 400, height: 300 },
+      MAP_STYLE.camera.fitMargin,
+      edge,
+    );
+    for (const at of [-1e6, 0, 1e6]) {
+      expect(clampCamera({ x: at, y: -at, zoom: 1 }, small)).toEqual({ x: 300, y: 200, zoom: 1 });
+    }
+    // Wide but short: it slides sideways (to its edges) and stays in the middle up and down.
+    const wide = sheetBounds(
+      { x0: 0, y0: 0, width: 3000, height: 300 },
+      MAP_STYLE.camera.fitMargin,
+      edge,
+    );
+    const w = clampCamera({ x: -1e6, y: 1e6, zoom: 1 }, wide);
+    expect(inset(w, wide).left).toBeCloseTo(edge, 6);
+    expect(w.y).toBeCloseTo(150, 6);
+  });
+
+  it('the classic map keeps its rule: the tiles’ box reaches the view’s edge', () => {
+    const classic = mapBounds(game.section);
+    expect(classic.edgePx).toBeUndefined();
+    const c = clampCamera({ x: -1e6, y: -1e6, zoom: 1 }, classic);
+    const i = inset(c, classic);
+    if (classic.maxX - classic.minX > MAP_VIEW.w) expect(i.left).toBeCloseTo(0, 6);
+    if (classic.maxY - classic.minY > MAP_VIEW.h) expect(i.top).toBeCloseTo(0, 6);
+  });
+
+  it('Phone mode zooms in to 3; a computer stops at 1.5', () => {
+    expect(MAP_STYLE.camera.phoneMaxZoom).toBe(3);
+    expect(ZOOM.max).toBe(1.5);
+    const phone = hikeBounds(game.section, sheet, true);
+    const computer = hikeBounds(game.section, sheet, false);
+    expect(maxZoomOf(phone)).toBe(3);
+    expect(maxZoomOf(computer)).toBe(1.5);
+    expect(clampCamera({ x: 0, y: 0, zoom: 99 }, phone).zoom).toBe(3);
+    expect(clampCamera({ x: 0, y: 0, zoom: 99 }, computer).zoom).toBe(1.5);
+    // The same on the classic map; and the computer's bounds are the ones it had.
+    expect(maxZoomOf(hikeBounds(game.section, undefined, true))).toBe(3);
+    expect(hikeBounds(game.section, undefined, false)).toEqual(mapBounds(game.section));
+    expect(computer).toEqual(b);
+    // Zooming in by the buttons' step still stops at the furthest zoom.
+    let cam = clampCamera({ x: 0, y: 0, zoom: 1 }, phone);
+    for (let i = 0; i < 10; i++) cam = zoomAt(cam, ZOOM.step, viewCenter(phone), phone);
+    expect(cam.zoom).toBe(3);
   });
 });
 

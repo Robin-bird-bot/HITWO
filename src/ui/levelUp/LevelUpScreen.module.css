@@ -451,6 +451,11 @@
   cursor: pointer;
   animation: slotPulse 1.6s ease-in-out infinite;
 }
+/* Lighter effects (68-hike-lag-and-crashes.md, section 3): each loop here holds its first frame. */
+:global(html[data-lighter]) .tile[data-fit='replace'],
+:global(html[data-lighter]) .tile[data-fit='empty'] {
+  animation-play-state: paused;
+}
 
 .tile[data-fit='empty'] {
   border-style: dashed;

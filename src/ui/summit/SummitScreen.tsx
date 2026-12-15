@@ -16,6 +16,11 @@
  * The scene is a canvas (summitScene.ts); the words are drawn over it and
  * moved each frame by the same clock, without re-rendering.
  *
+ * The crash guard (68-hike-lag-and-crashes.md, section 5): a hike's own end
+ * (not a Past Hike's replay) keeps the busy marker while it's up. If it closed
+ * the game last time, it plays in its reduced-motion form, with the "picked
+ * up here" note for a few seconds.
+ *
  * It can't lose a score (51-past-hikes-pop-up-shops-and-trail-signs.md,
  * sections 1.4 and 1.5): the clock never runs below 0, and if a frame
  * throws, the screen jumps to its end and saves the crash. If even that
@@ -31,6 +36,8 @@ import { TrailLine } from '../levels/TrailLine';
 import type { PastHiker } from '../../store/pastHikes';
 import { usePasses } from '../app/gameStore';
 import { useReducedMotion } from '../app/useReducedMotion';
+import { useBusy } from '../app/busyMarker';
+import { PickedUpNote } from '../app/PickedUpNote';
 import { playerColor } from '../../content/playerColors';
 import { flagLookOf, equippedFlag, flagColors } from '../cosmetics/flagLook';
 import { PlayerRing } from '../cosmetics/playerColorLook';
@@ -75,6 +82,8 @@ export function SummitScreen({
   closeLabel = 'BACK TO THE HIKE',
   graph,
   caps,
+  guarded = false,
+  pickedUp = false,
 }: {
   /** What it draws: the summit, the party and the words (a hike's, or a past hike's). */
   view: SummitView;
@@ -99,9 +108,14 @@ export function SummitScreen({
    * under the board, and (when it just paid) the caps flying to the wallet.
    */
   caps?: CapsOnBoard | undefined;
+  /** A hike's own end (68, section 5): the busy marker is kept while it's up. */
+  guarded?: boolean;
+  /** It closed the game last time: its reduced-motion form, and the "picked up" note. */
+  pickedUp?: boolean;
 }) {
   const phone = useIsPhone();
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotion() || pickedUp;
+  useBusy('summit', guarded, { finishes: true });
   const [graphOpen, setGraphOpen] = useState(false);
   const look: SummitLook = abandoned ? 'abandoned' : view.look;
   // Black Diamond's board (54, section 7.2): rows climbed and two plain rows, no letters.
@@ -381,6 +395,7 @@ export function SummitScreen({
     >
       <canvas ref={canvas} className={styles.art} width={320} height={200} aria-hidden="true" />
       {abandoned && <div className={styles.scan} aria-hidden="true" />}
+      {pickedUp && <PickedUpNote timed className={styles.pickedUp} />}
       <h1 ref={titleRef} className={styles.title} aria-label={title}>
         {[...title].map((ch, i) =>
           ch === ' ' ? (

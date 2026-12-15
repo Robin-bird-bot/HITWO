@@ -24,6 +24,7 @@ import { freeMoveFor } from '../../engine/items/freeMoves';
 import { adjacentTileIds } from '../../engine/map';
 import type { IconName } from '../icons/paths';
 import { groupActionStates, type ActionId, type ActionState } from '../panels/hikerInfo';
+import { lastCall } from '../panels/actionLists';
 
 export type WheelId = ActionId | 'abilities';
 
@@ -209,6 +210,13 @@ export function wheelActions(
     return [free ? { ...action, bonus: 'FREE MOVE', text: free } : action];
   });
 }
+
+/**
+ * The wheel's buttons, worked out once per game state, hiker and group
+ * (68-hike-lag-and-crashes.md, section 2): a render that changes nothing in
+ * the game (a pan's end, a note) reuses them.
+ */
+export const wheelActionsFor = lastCall(wheelActions);
 
 /** The action a number key presses (1 is the first button). */
 export function actionForKey(actions: readonly WheelAction[], key: string): WheelAction | null {

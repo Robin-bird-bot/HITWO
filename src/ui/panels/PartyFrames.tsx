@@ -22,7 +22,15 @@
  * Shift- or Ctrl-click (or Select, on touch) picks hikers for a group
  * instead. Pack things dropped on a tag give, eat or feed, as before.
  */
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  memo,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { sfx } from '../../audio/engine';
 import { BALANCE } from '../../config/balance';
 import { injuryLimit } from '../../config/difficulty';
@@ -93,7 +101,8 @@ export interface PartyFramesProps {
   covered?: boolean;
 }
 
-export function PartyFrames(props: PartyFramesProps) {
+/** Memoised (68, section 2): the game screen passes steady props, so a pan's end doesn't redo it. */
+export const PartyFrames = memo(function PartyFrames(props: PartyFramesProps) {
   const { state, selectedId, onSelect, order = {}, picking = false, onPicking, top } = props;
   const [opened, setOpened] = useState<ReadonlySet<HikerId>>(() => new Set());
   // Pack things dropped on a tag: give, eat or feed (Nov 14 update).
@@ -162,7 +171,7 @@ export function PartyFrames(props: PartyFramesProps) {
       <FrameStrips state={state} column={column} />
     </>
   );
-}
+});
 
 /** Lost's card text (54-game-text.md): the chip's hover. */
 const LOST_CARD =
@@ -228,8 +237,15 @@ function Frame({
   const looks = [...thresholdLooks(h), ...timedLooks(h)];
   const tone = worstTone(looks);
   const out = h.status !== 'active';
-  const bars = hikerBars(state, h);
-  const carry = carryNote(state, h);
+  // The numbers, once per game state (68, section 2): a hover or a drag's preview reuses them.
+  const { bars, carry, forecast } = useMemo(() => {
+    const all = hikerBars(state, h);
+    return {
+      bars: all,
+      carry: carryNote(state, h),
+      forecast: all.some((b) => b.stat === 'morale') ? moraleForecast(state, h) : undefined,
+    };
+  }, [state, h]);
   const note =
     h.status === 'passedOut' && carry
       ? `Passed out · ${carry.short}`
@@ -310,7 +326,7 @@ function Frame({
               value={b.value}
               max={b.max}
               stacks={b.stacks}
-              forecast={b.stat === 'morale' ? moraleForecast(state, h) : undefined}
+              forecast={b.stat === 'morale' ? forecast : undefined}
             />
           ))}
         </span>

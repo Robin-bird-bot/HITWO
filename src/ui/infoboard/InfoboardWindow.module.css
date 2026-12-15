@@ -572,6 +572,10 @@
   outline: 4px solid var(--gold);
   animation: glow 1s ease-in-out infinite;
 }
+/* Lighter effects (68-hike-lag-and-crashes.md, section 3): each loop here holds its first frame. */
+:global(html[data-lighter]) .root[data-picking] .poster[data-up]:not([data-found]) .face {
+  animation-play-state: paused;
+}
 
 @keyframes glow {
   50% {

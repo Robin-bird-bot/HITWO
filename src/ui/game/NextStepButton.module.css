@@ -21,6 +21,16 @@
     popIn 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both,
     pulse 1.8s ease-in-out 1s infinite;
 }
+/*
+ * Lighter effects (68-hike-lag-and-crashes.md, section 3): it still pops in, then glows without
+ * pulsing. The pulse holds at its middle (half of its 1.8 s), the full glow.
+ */
+:global(html[data-lighter]) .next {
+  animation-play-state: running, paused;
+  animation-delay:
+    0s,
+    -0.9s;
+}
 
 .next:hover {
   filter: brightness(1.06);

@@ -1,4 +1,5 @@
-import type { CSSProperties } from 'react';
+import { memo, type CSSProperties } from 'react';
+import { propsEqual } from '../app/propsEqual';
 import { tierLabel } from '../../minigames/types';
 import { tileLabel } from '../../content/tileLabels';
 import { ASSETS, asset } from '../../config/assets';
@@ -51,7 +52,11 @@ interface MapTileProps {
   smog?: boolean;
   /** What clicking a reachable tile does ("Move here", "Use the Scanner here"). */
   reachLabel?: string;
-  onClick?(): void;
+  /**
+   * The handlers get the tile's id, so the map can pass the same function to
+   * every tile and the tiles skip re-rendering (68, section 2).
+   */
+  onClick?(tileId: string): void;
   /** Simple mode: the checkpoint's label shows only on hover. */
   checkpointLabelOnHover?: boolean;
   /**
@@ -60,20 +65,20 @@ interface MapTileProps {
    */
   mark?: TileMark | undefined;
   /** A card revealed early here: its icon opens the card. */
-  onRevealed?(): void;
+  onRevealed?(tileId: string): void;
   /** A Wonder found here: its icon opens the Wonder. */
-  onWonder?(): void;
+  onWonder?(tileId: string): void;
   /**
    * The Merchant's pop-up or the Traveling Trader here (51, section 4): big
    * icons in the tile's row, with their tooltips.
    */
   shops?: readonly ShopIconLook[];
   /** One of this turn's active hikers stands here: a shop icon opens its window. */
-  onShop?(): void;
+  onShop?(tileId: string): void;
   /** The trailhead's kiosk: opens the Trail Infoboard. */
   onInfoboard?(): void;
   /** Binoculars looked here: the mark opens their window again, look only (42, section 5). */
-  onGuess?(): void;
+  onGuess?(tileId: string): void;
   /** Settings → Testing → Show placed cards: show the card placed here, still hidden. */
   showPlaced?: boolean;
   /** Goggle Maps (48, section 5): the card picked here shows this phase, as if revealed. */
@@ -84,7 +89,7 @@ interface MapTileProps {
    */
   signShown?: number;
   /** A Trail Sign in use: hovering its tile brings its banner back (51, section 6.2). */
-  onSignHover?(on: boolean): void;
+  onSignHover?(on: boolean, tileId: string): void;
   /**
    * Traveller II (44-phase-12g.md, section 13): the card here waits for this
    * hiker, by name; it opens if they stay. Its icon shows with a WAITING tag.
@@ -119,7 +124,12 @@ export const STORM_TIP = 'In the storm: Lost goes up and costs Energy each phase
 /** A tile under the smog (56-game-text.md, "Smog"). */
 export const SMOG_TIP = 'Covered by smog.';
 
-export function MapTile({
+/**
+ * A tile. Memoised (68, section 2): with the same props (a fresh point or
+ * drop object with the same contents counts as the same), it doesn't
+ * re-render when the map does.
+ */
+export const MapTile = memo(function MapTile({
   tile,
   at,
   scale = 1,
@@ -129,24 +139,31 @@ export function MapTile({
   stormy = false,
   smog = false,
   reachLabel = 'Move here',
-  onClick,
+  onClick: clickTile,
   checkpointLabelOnHover,
   mark,
-  onRevealed,
-  onWonder,
+  onRevealed: revealedOn,
+  onWonder: wonderOn,
   shops = NO_SHOPS,
-  onShop,
+  onShop: shopOn,
   onInfoboard,
-  onGuess,
+  onGuess: guessOn,
   showPlaced,
   goggles = false,
   signShown,
-  onSignHover,
+  onSignHover: signHoverOn,
   waiting,
   checkpoint = { number: 1, summit: false, checkedIn: 0, total: 4 },
   drop,
   illustrated,
 }: MapTileProps) {
+  const id = tile.id;
+  const onClick = clickTile && (() => clickTile(id));
+  const onRevealed = revealedOn && (() => revealedOn(id));
+  const onWonder = wonderOn && (() => wonderOn(id));
+  const onShop = shopOn && (() => shopOn(id));
+  const onGuess = guessOn && (() => guessOn(id));
+  const onSignHover = signHoverOn && ((on: boolean) => signHoverOn(on, id));
   if (tile.kind === 'checkpoint') {
     return (
       <CheckpointTile
@@ -435,7 +452,7 @@ export function MapTile({
       </div>
     </div>
   );
-}
+}, propsEqual);
 
 const NO_SHOPS: readonly ShopIconLook[] = [];
 

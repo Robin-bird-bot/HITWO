@@ -117,6 +117,12 @@
 .square[data-blink] {
   animation: blink 0.25s steps(2) infinite;
 }
+/* Lighter effects (68-hike-lag-and-crashes.md, section 3): each loop here holds its first frame. */
+:global(html[data-lighter]) .square[data-blink] {
+  animation-play-state: paused;
+  /* Held on its ring, as with reduced motion: the right color still shows. */
+  box-shadow: 0 0 0 2px #1d2918;
+}
 
 @keyframes blink {
   50% {

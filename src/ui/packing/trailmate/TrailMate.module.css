@@ -603,6 +603,10 @@
   opacity: 0.55;
   animation: stat 0.18s steps(3) infinite;
 }
+/* Lighter effects (68-hike-lag-and-crashes.md, section 3): each loop here holds its first frame. */
+:global(html[data-lighter]) .spinning .static {
+  animation-play-state: paused;
+}
 @keyframes stat {
   33% {
     background-position: 37px 61px;
@@ -1231,6 +1235,9 @@
 }
 .scan.scanReady span {
   animation: rdy 1.1s ease-in-out infinite;
+}
+:global(html[data-lighter]) .scan.scanReady span {
+  animation-play-state: paused;
 }
 @keyframes rdy {
   50% {

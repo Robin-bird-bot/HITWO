@@ -204,6 +204,26 @@ export const MAP_STYLE = {
       tint: 0.25,
     },
     fps: 30,
+    /**
+     * With Lighter effects on (68-hike-lag-and-crashes.md, section 3), the
+     * canvas redraws this many times a second instead of `fps`.
+     */
+    lighterFps: 15, // TODO(wyatt): [15], spec 68 §3 (and [30] for `fps`)
+  },
+
+  /**
+   * The map's weather canvas (41-phase-12d.md, section 6; 68-hike-lag-and-
+   * crashes.md, section 3): it redraws at most `fps` times a second, and
+   * `lighterFps` with Lighter effects on. It stops while a window, the
+   * reveal or a pop-up covers the map.
+   */
+  weather: {
+    fps: 30, // TODO(wyatt): [30], spec 68 §3
+    lighterFps: 15, // TODO(wyatt): [15], spec 68 §3
+    /** The longest step the particles take at once (s): a slower frame takes several. */
+    maxStepSec: 0.05,
+    /** After a long gap (a hidden tab, a pause), at most this much time passes (s). */
+    maxGapSec: 0.25,
   },
 
   /** Place names. TODO(wyatt): sizes [14–17] px; woods over [6] tiles' area, meadows over [4]. */
@@ -263,11 +283,25 @@ export const MAP_STYLE = {
   table: { plank: 118, color: '#8A5B3B', vignette: 0.35 },
 
   /**
-   * The camera on the illustrated map (Phase 10.6). Zooming out stops once the
-   * whole sheet fits with this share of table around it; panning stops when
-   * the sheet's edge is this far across the view. TODO(wyatt): [8%], [40%].
+   * The camera on the illustrated map (Phase 10.6; 68-hike-lag-and-crashes.md,
+   * sections 2 and 4). Zooming out stops once the whole sheet fits with this
+   * share of table around it (TODO(wyatt): [8%]).
    */
-  camera: { fitMargin: 0.08, edgeAt: 0.4 },
+  camera: {
+    fitMargin: 0.08,
+    /**
+     * Panning stops when the sheet's edge is this many stage pixels inside the
+     * view's edge, on every side (the view: the map's open area).
+     */
+    edgePx: 80, // TODO(wyatt): [80], spec 68 §4
+    /** How far the zoom goes in Phone mode (a computer stops at ZOOM.max, 1.5). */
+    phoneMaxZoom: 3, // TODO(wyatt): [3], spec 68 §4
+    /**
+     * A pan or pinch moves the map at once; the game screen hears of it when the
+     * gesture ends, and of a wheel or the zoom buttons at most this often (ms).
+     */
+    commitMs: 150, // TODO(wyatt): [150], spec 68 §2
+  },
 
   /**
    * The map's corner pieces (map-corners update): the section box bottom

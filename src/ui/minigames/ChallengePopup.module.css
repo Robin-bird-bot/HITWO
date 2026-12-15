@@ -700,6 +700,10 @@
     spin var(--turn, 2.4s) linear infinite,
     breathe var(--breathe, 1.6s) ease-in-out infinite;
 }
+/* Lighter effects (68-hike-lag-and-crashes.md, section 3): each loop here holds its first frame. */
+:global(html[data-lighter]) .slotRing[data-who]::before {
+  animation-play-state: paused;
+}
 
 @keyframes spin {
   to {

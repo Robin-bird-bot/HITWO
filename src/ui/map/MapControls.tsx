@@ -16,6 +16,7 @@
  * its right end hides it all; Settings → MAP TOOLS: SHOW brings it back.
  */
 import {
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -23,20 +24,23 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
+import { MAP_STYLE } from '../../config/mapStyle';
 import { useDeviceSetting } from '../app/deviceSetting';
 import { useIsPhone } from '../app/device';
 import { Icon } from '../icons/Icon';
 import { usePanelCollapsed } from '../panels/panelState';
 import { useStage } from '../stage/StageContext';
 import { Glyph } from '../trails/classGlyphs';
+import { useStableCallback } from '../app/useStableCallback';
+import { useLiveZoom, zoomCamera, type CameraStore } from './cameraStore';
 import {
-  MAP_VIEW,
   ZOOM,
-  zoomAt,
+  maxZoomOf,
+  minZoomOf,
+  viewCenter,
   zoomPercent,
   type Bounds,
   type Camera,
-  minZoomOf,
 } from './mapLayout';
 import {
   dropAt,
@@ -56,7 +60,11 @@ import styles from './MapView.module.css';
 import { fromScreen } from '../app/fromScreen';
 
 interface MapToolsProps {
-  camera: Camera;
+  /**
+   * The live camera (68, section 2): − and + move it at once, and hand it to
+   * `onCamera` at most every MAP_STYLE.camera.commitMs.
+   */
+  store: CameraStore;
   bounds: Bounds;
   onCamera(cam: Camera): void;
   onCenter(): void;
@@ -69,7 +77,6 @@ interface MapToolsProps {
   routeLegend?: ReactNode;
 }
 
-const CENTER = { x: MAP_VIEW.x + MAP_VIEW.w / 2, y: MAP_VIEW.y + MAP_VIEW.h / 2 };
 /** Half the widest card over the strip (the legend): closer to a side, it lines up with the strip's end. */
 const POP_ROOM = 220;
 /** The ⚙: a gear (the prototype's). */
@@ -92,7 +99,7 @@ export function RouteLegend({ hikers }: { hikers: { id: string; name: string; co
 }
 
 export function MapControls({
-  camera,
+  store,
   bounds,
   onCamera,
   onCenter,
@@ -105,6 +112,27 @@ export function MapControls({
   const phone = useIsPhone();
   const [legendOn, setLegendOn] = useState(false);
   const [menu, setMenu] = useState(false);
+  // The zoom: the live one, stepped around the view's middle; the game screen hears of it after.
+  const zoom = useLiveZoom(store);
+  const commitAt = useRef(0);
+  const commitZoom = useStableCallback(() => {
+    window.clearTimeout(commitAt.current);
+    commitAt.current = 0;
+    const cam = store.commit();
+    if (cam) onCamera(cam);
+  });
+  // Put away with a zoom still waiting: the screen takes it now.
+  useEffect(
+    () => () => {
+      if (commitAt.current) commitZoom();
+    },
+    [commitZoom],
+  );
+  const zoomBy = (factor: number) => {
+    zoomCamera(store, factor, viewCenter(bounds), bounds);
+    if (!commitAt.current)
+      commitAt.current = window.setTimeout(commitZoom, MAP_STYLE.camera.commitMs);
+  };
   const stored = useDeviceSetting(MAP_TOOLS_LAYOUT);
   const layout = useMemo(() => readLayout(stored), [stored]);
   const save = (next: ToolsLayout) => MAP_TOOLS_LAYOUT.set(writeLayout(next));
@@ -261,21 +289,21 @@ export function MapControls({
                       className={styles.tool}
                       aria-label="Zoom out"
                       title="Zoom out"
-                      disabled={camera.zoom <= minZoomOf(bounds) + 1e-6}
-                      onClick={() => onCamera(zoomAt(camera, 1 / ZOOM.step, CENTER, bounds))}
+                      disabled={zoom <= minZoomOf(bounds) + 1e-6}
+                      onClick={() => zoomBy(1 / ZOOM.step)}
                     >
                       <Icon name="minus" size={16} strokeWidth={2.6} />
                     </button>
                     <span className={styles.zoomText} aria-label="Zoom">
-                      {zoomPercent(camera.zoom)}
+                      {zoomPercent(zoom)}
                     </span>
                     <button
                       type="button"
                       className={styles.tool}
                       aria-label="Zoom in"
                       title="Zoom in"
-                      disabled={camera.zoom >= ZOOM.max}
-                      onClick={() => onCamera(zoomAt(camera, ZOOM.step, CENTER, bounds))}
+                      disabled={zoom >= maxZoomOf(bounds) - 1e-6}
+                      onClick={() => zoomBy(ZOOM.step)}
                     >
                       <Icon name="plus" size={16} strokeWidth={2.6} />
                     </button>

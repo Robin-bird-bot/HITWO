@@ -3886,6 +3886,18 @@ export const BALANCE = {
       shadowPx: 200,
       /** The field's slow sideways drift: [6] px a second. */
       driftPxPerSec: 6,
+      /**
+       * The drift by transform (68-hike-lag-and-crashes.md, section 3): the cloud tile sits on a
+       * box this much wider than the field, which slides this far and starts over. A whole
+       * number of tiles (512 px each), or the loop jumps. TODO(wyatt): [512], spec 68 §3.
+       */
+      driftWiderPx: 512,
+      /**
+       * The drift with Lighter effects on (68, section 3): 0 holds it still. The spec offered a
+       * crawl of [8] px a second, faster than today's 6, so Wyatt picked stopping it. Above 0, it
+       * drifts this fast instead. TODO(wyatt): [0], spec 68 §3.
+       */
+      lighterDriftPxPerSec: 0,
       /** A faint lightning flash on a patch of cloud, every [8–14] s. */
       flashEverySec: [8, 14] as const,
       /** The front sliding up to its new row at dawn: [1.2] s. */
@@ -10554,6 +10566,17 @@ export const BALANCE = {
        * [0.45 s], [0.9 s].
        */
       monster: { holdSec: 0.7, shakePx: 3, turnSec: 0.45, musicAfterSec: 0.9 },
+    },
+    /**
+     * The crash guard (68-hike-lag-and-crashes.md, section 5): a busy marker
+     * left behind less than `freshMin` minutes ago means the page closed while
+     * a heavy moment was on screen, so the game picks up there in its lightest
+     * form. Where there's no CONTINUE button to sit under (the night's reel,
+     * the summit, a pack opening), its line shows as a note for `noteSec`.
+     */
+    crashGuard: {
+      freshMin: 10, // TODO(wyatt): [10], spec 68 §5
+      noteSec: 6, // TODO(wyatt): Claude's guess, [6 s] ("a few seconds"), spec 68 §5
     },
     /**
      * A recipe slot that takes several resources shows each in turn, this

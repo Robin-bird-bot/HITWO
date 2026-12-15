@@ -117,6 +117,7 @@ export function PackRip({
   inner,
   pack,
   inBundle,
+  forceLighter = false,
   onStage,
   onBack,
   onClose,
@@ -129,6 +130,8 @@ export function PackRip({
   /** The pack shown until it tears. */
   pack: PackId;
   inBundle: boolean;
+  /** The crash guard: Lighter whatever the setting (68-hike-lag-and-crashes.md, section 5). */
+  forceLighter?: boolean;
   onStage(s: RipStage): void;
   /** BACK TO THE PACKS (a bundle's pack is done). */
   onBack(kept: KeptPack | null): void;
@@ -138,7 +141,7 @@ export function PackRip({
   const reduced = useReducedMotion();
   const phone = useIsPhone();
   // Lighter effects, as the pack opens: the canvases keep their size for the whole pack.
-  const [light] = useState(lighter);
+  const [light] = useState(() => lighter() || forceLighter);
   const [phase, setPhase] = useState<ScenePhase>('idle');
   const [drawn, setDrawn] = useState<Drawn | null>(null);
   const [chosen, setChosen] = useState<number[]>([]);

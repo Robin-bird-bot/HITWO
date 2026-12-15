@@ -211,6 +211,10 @@
     300% 100%;
   animation: holo 3s linear infinite;
 }
+/* Lighter effects (68-hike-lag-and-crashes.md, section 3): each loop here holds its first frame. */
+:global(html[data-lighter]) .grade[data-letter='Pp'] {
+  animation-play-state: paused;
+}
 .grade[data-letter='P'] {
   color: #2b2140;
   text-shadow: none;

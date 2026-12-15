@@ -13,8 +13,19 @@
  *   Hard?'s map, Painted (the default), Bold or Bold color.
  * - **Injury flash** (59-injuries-slots-and-black-diamond.md, section 1): On
  *   (the default) or Off.
+ *
+ * A look can have its own default with Lighter effects on: Weather effects is
+ * Light then (68-hike-lag-and-crashes.md, section 3). The value in effect is
+ * the player's pick when there is one, else that default, else the usual one;
+ * Settings lights the value in effect.
  */
-import { deviceSetting, useDeviceSetting, type DeviceSetting } from './deviceSetting';
+import { useLighter } from './device';
+import {
+  deviceSetting,
+  useDeviceSetting,
+  useStoredSetting,
+  type DeviceSetting,
+} from './deviceSetting';
 
 export type ActionsLook = 'wheel' | 'grid';
 export type ScavengeReveal = 'deal' | 'brush';
@@ -76,7 +87,10 @@ export const INJURY_FLASH_SETTING = deviceSetting<InjuryFlash>(
 );
 export const useInjuryFlash = (): boolean => useDeviceSetting(INJURY_FLASH_SETTING) === 'on';
 
-/** Weather on the map (41-phase-12d.md, section 6): Full by default. */
+/**
+ * Weather on the map (41-phase-12d.md, section 6): Full by default, and Light
+ * with Lighter effects on (68-hike-lag-and-crashes.md, section 3).
+ */
 export const WEATHER_EFFECTS_SETTING = deviceSetting<WeatherEffects>(
   'hike-in-the-woods/weather-effects',
   ['full', 'light', 'off'],
@@ -91,7 +105,6 @@ export const TRAIL_MAP_LOOK_SETTING = deviceSetting<TrailMapLook>(
 );
 
 export const useActionsLook = (): ActionsLook => useDeviceSetting(ACTIONS_SETTING);
-export const useWeatherEffects = (): WeatherEffects => useDeviceSetting(WEATHER_EFFECTS_SETTING);
 export const useNightLight = (): NightLight => useDeviceSetting(NIGHT_LIGHT_SETTING);
 export const useScavengeReveal = (): ScavengeReveal => useDeviceSetting(SCAVENGE_REVEAL_SETTING);
 export const useCraftingLook = (): CraftingLook => useDeviceSetting(CRAFTING_LOOK_SETTING);
@@ -108,8 +121,41 @@ interface Choice<T extends string> {
 export interface LookSetting<T extends string> {
   name: string;
   setting: DeviceSetting<T>;
+  /** Its default with Lighter effects on, when that differs (68, section 3). */
+  lighterDefault?: T;
   choices: readonly Choice<T>[];
 }
+
+/** The value in effect: the player's pick, else the Lighter effects default when it's on, else the usual default. */
+export function lookInEffect<T extends string>(
+  look: Pick<LookSetting<T>, 'setting' | 'lighterDefault'>,
+  stored: T | undefined,
+  lighter: boolean,
+): T {
+  if (stored !== undefined) return stored;
+  if (lighter && look.lighterDefault !== undefined) return look.lighterDefault;
+  return look.setting.fallback;
+}
+
+/** A look's value in effect, re-rendering when the pick or Lighter effects change. */
+export function useLook<T extends string>(look: LookSetting<T>): T {
+  const stored = useStoredSetting(look.setting);
+  return lookInEffect(look, stored, useLighter());
+}
+
+const WEATHER_EFFECTS_LOOK = {
+  name: 'Weather effects',
+  setting: WEATHER_EFFECTS_SETTING,
+  lighterDefault: 'light',
+  choices: [
+    { id: 'full', label: 'Full', text: 'Rain, snow, wind and heat play on the map.' },
+    { id: 'light', label: 'Light', text: 'Half as much, and no heat shimmer.' },
+    { id: 'off', label: 'Off', text: 'No weather on the map.' },
+  ],
+} satisfies LookSetting<WeatherEffects>;
+
+/** Weather effects in effect: the player's pick, else Light with Lighter effects on, else Full. */
+export const useWeatherEffects = (): WeatherEffects => useLook(WEATHER_EFFECTS_LOOK);
 
 export const LOOK_SETTINGS = [
   {
@@ -153,15 +199,7 @@ export const LOOK_SETTINGS = [
       { id: 'red', label: 'Red headlamps', text: 'The same, in red, like real night mode.' },
     ],
   } satisfies LookSetting<NightLight>,
-  {
-    name: 'Weather effects',
-    setting: WEATHER_EFFECTS_SETTING,
-    choices: [
-      { id: 'full', label: 'Full', text: 'Rain, snow, wind and heat play on the map.' },
-      { id: 'light', label: 'Light', text: 'Half as much, and no heat shimmer.' },
-      { id: 'off', label: 'Off', text: 'No weather on the map.' },
-    ],
-  } satisfies LookSetting<WeatherEffects>,
+  WEATHER_EFFECTS_LOOK,
   {
     name: 'Trail map look',
     setting: TRAIL_MAP_LOOK_SETTING,

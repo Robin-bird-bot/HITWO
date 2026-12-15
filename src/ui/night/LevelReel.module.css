@@ -16,6 +16,16 @@
   }
 }
 
+/* The crash guard's note (68-hike-lag-and-crashes.md, section 5): just over the reel, a few seconds. */
+.pickedUp {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  z-index: 2;
+  width: max-content;
+  transform: translate(-50%, -8px);
+}
+
 .head {
   display: flex;
   justify-content: space-between;
@@ -302,6 +312,10 @@
   font-size: 24px;
   letter-spacing: 0.14em;
   animation: pulse 1.6s ease-in-out infinite;
+}
+/* Lighter effects (68-hike-lag-and-crashes.md, section 3): each loop here holds its first frame. */
+:global(html[data-lighter]) .stop {
+  animation-play-state: paused;
 }
 
 .go {

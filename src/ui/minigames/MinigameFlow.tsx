@@ -24,6 +24,11 @@
  * In test mode (the Minigame testing tab) the pop-up then offers Back to
  * testing and Play again, and nothing is saved anywhere but the tab's own
  * settings: the flow never touches the game store.
+ *
+ * The crash guard (68-hike-lag-and-crashes.md, section 5): in a hike, the
+ * busy marker is kept from the pop-up to the end. After a crash on this
+ * challenge, the demo holds one still frame until PLAY; twice in a row, it
+ * isn't there at all.
  */
 import { audio, sfx } from '../../audio/engine';
 import { useTmHum } from '../../audio/useTmHum';
@@ -58,6 +63,7 @@ import type { ChangesByHiker } from './EndScreen';
 import { PlayStage } from './PlayStage';
 import { PhoneGameLayer } from './phone';
 import { useIsPhone } from '../app/device';
+import { useBusy } from '../app/busyMarker';
 import styles from './MinigameFlow.module.css';
 import { withCustomMods, type MinigameMods } from '../../minigames/customMods';
 
@@ -92,6 +98,7 @@ export function MinigameFlow({
   onFinish,
   changesFor,
   mods,
+  lightDemo,
 }: {
   challenge: MinigameChallenge;
   hikers: readonly MinigameHiker[];
@@ -112,6 +119,8 @@ export function MinigameFlow({
   changesFor?(result: MinigameResult, spent: readonly Spent[], skipped: boolean): ChangesByHiker;
   /** A Custom hike's Extra Heart and Slower Minigames (56, section 9.7). */
   mods?: MinigameMods;
+  /** After a crash (68, section 5): the demo a still frame until PLAY, or none. */
+  lightDemo?: 'still' | 'off';
 }) {
   const fit = useStage();
   const phone = useIsPhone();
@@ -224,6 +233,9 @@ export function MinigameFlow({
     return () => audio.duck('ambience', 'minigame', 1, minigameFadeSec);
   }, [stage]);
 
+  // The crash guard: up from the pop-up to the end, in a hike (not the testing tab or the Gallery).
+  useBusy('minigame', !testMode, { again: stage });
+
   const turned = stage === 'turning' || stage === 'playing';
   const playStage =
     stage === 'playing' && info ? (
@@ -239,9 +251,15 @@ export function MinigameFlow({
         onDone={done}
       />
     ) : null;
-  const demo = (
-    <DemoRunner gameId={challenge.minigame} settings={prepared} hikers={hikers} still={skip} />
-  );
+  const demo =
+    lightDemo === 'off' ? null : (
+      <DemoRunner
+        gameId={challenge.minigame}
+        settings={prepared}
+        hikers={hikers}
+        still={skip || lightDemo === 'still'}
+      />
+    );
   // The pop-up's minigame preview is a TrailMate screen: it hums (36-phase-12b.md, section 3).
   useTmHum(stage === 'popup');
   // The music (32-audio-system.md, section 5): the game's piece under the
@@ -311,7 +329,7 @@ export function MinigameFlow({
           slot={slot}
           layout={layout}
           mode={stage === 'playing' ? 'game' : 'demo'}
-          showContent={stage === 'popup' || stage === 'playing'}
+          showContent={(stage === 'popup' && !!demo) || stage === 'playing'}
           moved={moved}
           playing={stage === 'playing'}
           skipped={skip}

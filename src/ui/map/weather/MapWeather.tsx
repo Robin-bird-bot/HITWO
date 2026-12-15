@@ -5,14 +5,22 @@
  * over the land and paths, under the tiles; at night over the darkness
  * (dimmed), under the tokens. It fades in and out as the weather changes.
  * The loop runs only while there is weather to draw; under reduced motion it
- * draws once, with nothing moving.
+ * draws once, with nothing moving. While the map pans, the canvas follows the
+ * live camera on each frame (68, section 2), without a render.
+ *
+ * It redraws at most [30] times a second, [15] with Lighter effects on, and
+ * stops while a window, the reveal or a pop-up covers the map, keeping its
+ * last frame (68-hike-lag-and-crashes.md, section 3).
  */
 import { BALANCE } from '../../../config/balance';
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { WeatherId } from '../../../engine';
+import { useLighter } from '../../app/device';
 import { debugEnabled } from '../../debug/debugEnabled';
 import { STAGE_HEIGHT, STAGE_WIDTH } from '../../stage/fitStage';
-import { stageToWorld, type Camera } from '../mapLayout';
+import { canvasFps, frameCap, weatherRuns, weatherSteps } from '../canvasFrames';
+import { onCameraFrame, placeCover, stageCover, type CameraStore } from '../cameraStore';
+import type { Bounds } from '../mapLayout';
 import { WeatherPainter } from './draw';
 import { WeatherSim, type WeatherLevel, type WeatherPalette } from './sim';
 import styles from '../MapView.module.css';
@@ -26,7 +34,11 @@ export interface MapWeatherProps {
   level: WeatherLevel;
   night: boolean;
   reduced: boolean;
-  camera: Camera;
+  /** A window, the reveal or a pop-up covers the map: hold still on the last frame. */
+  paused?: boolean;
+  /** The live camera, and the map's bounds (their view). */
+  store: CameraStore;
+  bounds?: Bounds | undefined;
   /** Testing and screenshots: start at full strength, with the dusting built up. */
   settled?: boolean;
 }
@@ -37,27 +49,54 @@ export function MapWeather({
   level,
   night,
   reduced,
-  camera,
+  paused = false,
+  store,
+  bounds,
   settled,
 }: MapWeatherProps) {
   const ref = useRef<HTMLCanvasElement>(null);
+  // Covering the view: after every render, and on each frame the map moves.
+  const placed = useRef(bounds);
+  useLayoutEffect(() => {
+    placed.current = bounds;
+    placeCover(ref.current, store.get(), bounds);
+  });
+  useLayoutEffect(
+    () => onCameraFrame(store, (cam) => placeCover(ref.current, cam, placed.current)),
+    [store],
+  );
   const sim = useRef<WeatherSim | null>(null);
   const painter = useRef<WeatherPainter | null>(null);
   const frame = useRef(0);
   const last = useRef(0);
+  // At most [30] frames a second, [15] with Lighter effects on.
+  const fps = canvasFps('weather', useLighter());
+  const cap = useMemo(() => frameCap(fps), [fps]);
+  const live = useRef({ cap, paused });
+  useLayoutEffect(() => {
+    live.current = { cap, paused };
+  });
 
   const draw = () => {
     const ctx = ref.current?.getContext('2d');
     if (ctx && sim.current && painter.current) painter.current.draw(ctx, sim.current, W, H);
   };
+  const stop = () => {
+    cancelAnimationFrame(frame.current);
+    frame.current = 0;
+    last.current = 0;
+  };
   const loop = (now: number) => {
     const s = sim.current;
     if (!s) return;
-    const dt = Math.min(0.05, last.current ? (now - last.current) / 1000 : 0);
+    if (!live.current.cap.due(now)) {
+      frame.current = requestAnimationFrame(loop);
+      return;
+    }
+    for (const dt of weatherSteps(last.current ? (now - last.current) / 1000 : 0)) s.step(dt);
     last.current = now;
-    s.step(dt);
     draw();
-    if (s.idle) {
+    if (!weatherRuns({ paused: live.current.paused, reduced: false, idle: s.idle })) {
       frame.current = 0;
       last.current = 0;
       return;
@@ -72,15 +111,26 @@ export function MapWeather({
     s.set({ kind, level, palette, night, reduced });
     if (settled) s.settle();
     if (reduced) {
-      cancelAnimationFrame(frame.current);
-      frame.current = 0;
+      stop();
       draw();
       return;
     }
-    if (!frame.current && !s.idle) frame.current = requestAnimationFrame(loop);
+    if (!frame.current && weatherRuns({ paused, reduced, idle: s.idle })) {
+      frame.current = requestAnimationFrame(loop);
+    }
     if (s.idle) draw();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, level, palette, night, reduced, settled]);
+
+  // Covered: the loop stops on the frame it last drew; uncovered, it goes on.
+  useLayoutEffect(() => {
+    const s = sim.current;
+    if (paused) stop();
+    else if (s && !frame.current && weatherRuns({ paused, reduced, idle: s.idle })) {
+      frame.current = requestAnimationFrame(loop);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paused]);
 
   useEffect(() => {
     // Testing (debug tools on): `__mapWeather.settle()` jumps to full strength with
@@ -102,7 +152,6 @@ export function MapWeather({
   }, []);
 
   // The view's top left, in the world: the canvas covers the view at any zoom.
-  const at = stageToWorld(camera, { x: 0, y: 0 });
   return (
     <canvas
       ref={ref}
@@ -111,13 +160,7 @@ export function MapWeather({
       height={H}
       aria-hidden="true"
       data-night={night || undefined}
-      style={{
-        left: at.x,
-        top: at.y,
-        width: W / camera.zoom,
-        height: H / camera.zoom,
-        backdropFilter: tone(kind, level),
-      }}
+      style={{ ...stageCover(store.get(), bounds), backdropFilter: tone(kind, level) }}
     />
   );
 }

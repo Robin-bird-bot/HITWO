@@ -194,7 +194,10 @@ export interface RevealFrame {
   dim: number;
   /** CLICK TO OPEN's opacity. */
   hint: number;
-  /** The face-up card's slow bob (px). */
+  /**
+   * The face-up card's slow bob (px). CardReveal draws the same wave in CSS
+   * once the card has settled (68-hike-lag-and-crashes.md, section 5).
+   */
   bob: number;
   settled: boolean;
 }
@@ -218,11 +221,14 @@ function bangScale(p: number): number {
     : R.bangScale + (1 - R.bangScale) * ((p - peak) / (1 - peak));
 }
 
+/** CLICK TO OPEN's fade in (s). */
+const HINT_FADE_SEC = 0.4;
+
 /** Everything's look at time `t` (seconds from the landing). */
 export function revealFrame(t: number, o: RevealOptions): RevealFrame {
   const settledAt = faceUpAt(o);
   const settled = t >= settledAt;
-  const hint = settled ? clamp01((t - settledAt - R.hintAfterSec) / 0.4) : 0;
+  const hint = settled ? clamp01((t - settledAt - R.hintAfterSec) / HINT_FADE_SEC) : 0;
   const bob = settled ? R.bobPx * Math.sin(((t - settledAt) / R.bobSec) * Math.PI * 2) : 0;
   if (o.monster) return monsterFrame(t, o, { settled, hint, bob });
 
@@ -327,6 +333,19 @@ function monsterFrame(
     bob: at.bob,
     settled: at.settled,
   };
+}
+
+/**
+ * When nothing changes any more but the bob (68-hike-lag-and-crashes.md,
+ * section 5): every card face up (a Split Path's second a little later),
+ * every cue played and CLICK TO OPEN faded in. From here the reveal stops
+ * drawing frames until the click, and the bob is CSS; a reopened hike's
+ * reveal starts here.
+ */
+export function stillAt(o: RevealOptions, split: boolean): number {
+  const up = faceUpAt(o);
+  const cues = revealCues(o).map((c) => c.at);
+  return Math.max(up + (split ? R.splitGapSec : 0), up + R.hintAfterSec + HINT_FADE_SEC, ...cues);
 }
 
 /** The lift into the window: 0 → 1 over `liftSec`, eased. */

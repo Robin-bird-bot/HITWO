@@ -4,12 +4,13 @@
  * and the same Equipped, Bag and Resources slot grids as Informative mode,
  * with short labels and counts. Fewer words, not fewer visuals.
  */
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { memo, useState, type CSSProperties, type ReactNode } from 'react';
 import { BALANCE } from '../../config/balance';
 import { abilitiesFor, type Action, type GameState, type Hiker, type HikerId } from '../../engine';
 import { Icon } from '../icons/Icon';
 import { TraitButtons } from '../traits/TraitButtons';
-import { nothingToDoReason, simpleActions, type ActionId } from '../panels/hikerInfo';
+import { nothingToDoReason, type ActionId, type ActionState } from '../panels/hikerInfo';
+import { simpleActionsFor } from '../panels/actionLists';
 import { Panel } from '../panels/Panel';
 import {
   Abilities,
@@ -59,7 +60,10 @@ interface SimpleTurnProps {
   onToggleTrait?(traitId: string): void;
 }
 
-export function SimpleTurn({
+const NO_ACTIONS: readonly ActionState[] = [];
+
+/** Memoised (68, section 2): the game screen passes steady props, so a pan's end doesn't redo it. */
+export const SimpleTurn = memo(function SimpleTurn({
   state,
   hiker,
   onAction,
@@ -79,7 +83,8 @@ export function SimpleTurn({
   onUseTrait,
   onToggleTrait,
 }: SimpleTurnProps) {
-  const actions = simpleActions(state, hiker, group);
+  // With the wheel on, the buttons are on the wheel: nothing to work out here.
+  const actions = wheel ? NO_ACTIONS : simpleActionsFor(state, hiker, group);
   // Why a red action is stopped, after tapping it.
   // Shown only while that action is still red for this hiker.
   const [why, setWhy] = useState<{ hikerId: string; action: ActionId } | null>(null);
@@ -178,4 +183,4 @@ export function SimpleTurn({
       </div>
     </>
   );
-}
+});

@@ -14,6 +14,11 @@
  *
  * Reduced motion: no spin; STOP shows the result after a short fade.
  *
+ * The crash guard (68-hike-lag-and-crashes.md, section 5): the busy marker is
+ * kept while the reel is up. If it closed the game last time, the reel plays
+ * in its reduced-motion form, with the "picked up here" note over it for a
+ * few seconds.
+ *
  * STOP never does nothing (53-dec-7, section 1.5): with the free trinket's
  * carrier still to pick it asks WHO CARRIES IT?, and with no level waiting
  * it lands on nothing and CONTINUE goes on. A reel that opens with a trinket
@@ -22,6 +27,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { sfx } from '../../audio/engine';
 import { useIsPhone } from '../app/device';
+import { useBusy } from '../app/busyMarker';
+import { PickedUpNote } from '../app/PickedUpNote';
 import { ASSETS } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content/items';
@@ -94,6 +101,7 @@ export function LevelReel({
   onGive,
   onLanded,
   onContinue,
+  pickedUp = false,
 }: {
   /** The live game: the roll reads it at STOP. */
   state: GameState;
@@ -108,8 +116,12 @@ export function LevelReel({
   onLanded(e: LevelRollEvent | null): void;
   /** Points landed and CONTINUE was pressed. */
   onContinue(): void;
+  /** The reel closed the game last time: the "picked up here" note, for a few seconds. */
+  pickedUp?: boolean;
 }) {
   const phone = useIsPhone();
+  // The crash guard: up while the reel is; its end ends a recovered reel's lightest form.
+  useBusy('levelReel', true, { finishes: true });
   const [round, setRound] = useState(0);
   const [strip, setStrip] = useState(() => newStrip(level));
   // A trinket already waiting for its carrier asks who carries it straight away.
@@ -299,6 +311,7 @@ export function LevelReel({
 
   return (
     <div className={styles.box} data-won={won || undefined} data-reduced={reduced || undefined}>
+      {pickedUp && <PickedUpNote timed className={styles.pickedUp} />}
       <div className={styles.head}>
         <b>ROLL FOR SKILL POINTS</b>
         <span>{bandWords(level)}</span>

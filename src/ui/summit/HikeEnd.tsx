@@ -12,7 +12,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { summitReached, type GameState } from '../../engine';
 import { hikeScore } from '../../engine/score';
 import type { PastBlackDiamond } from '../../store/pastHikes';
-import { passStore, usePasses } from '../app/gameStore';
+import { busyGuard, recoveredIn } from '../app/busyMarker';
+import { gameStore, passStore, usePasses } from '../app/gameStore';
 import type { CapsOnBoard } from './CapsEarned';
 import { SafeBoard } from './SafeBoard';
 import { SummitBoundary } from './SummitBoundary';
@@ -104,8 +105,14 @@ function HikeEndScreen({ state, onNewHike, onTitle }: EndProps) {
   const graph = useGraph(state);
   const caps = useCaps(state);
   useEffect(() => recordHike(state, score), [state, score]);
+  // The crash guard (68-hike-lag-and-crashes.md, section 5): this end closed the game last time.
+  const [pickedUp] = useState(
+    () => !!recoveredIn(busyGuard.recovered(), ['summit'], gameStore.where()),
+  );
   return (
     <SummitScreen
+      guarded
+      pickedUp={pickedUp}
       caps={caps}
       view={view}
       card={score}

@@ -16,12 +16,18 @@
  *   opened one holds still.
  * - **No blank moments** (63, section 8): it fades in, and a pack shows the
  *   loading mark if the cards' art is still loading [0.4 s] after the rip.
+ * - **The crash guard** (68-hike-lag-and-crashes.md, section 5): the busy
+ *   marker is kept while it's up. If an opening closed the game last time,
+ *   the next one uses its Lighter form, with the "picked up here" note for a
+ *   few seconds.
  */
-import { useEffect, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useState, type CSSProperties } from 'react';
 import { PACKS, type PackId } from '../../../content/packs';
 import type { KeptPack } from '../../../store/packOpening';
 import type { TrailPass, UnopenedPack } from '../../../store/passes';
 import { lighter } from '../../app/device';
+import { busyGuard, recoveredIn, useBusy } from '../../app/busyMarker';
+import { PickedUpNote } from '../../app/PickedUpNote';
 import { passStore } from '../../app/gameStore';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { FADE_IN, fadeStyle } from '../../loading/fade';
@@ -55,6 +61,9 @@ export function PackOpening({
   const [open, setOpen] = useState<{ inner: number | 'ripped'; pack: PackId } | null>(null);
   /** A bundle as it was after its last keep (it leaves the tray once all are opened). */
   const [after, setAfter] = useState<UnopenedPack | null>(null);
+  // The crash guard: an opening closed the game last time, so this one is Lighter.
+  const [pickedUp] = useState(() => !!recoveredIn(busyGuard.recovered(), ['pack'], null));
+  useBusy('pack', !!first, { finishes: true });
 
   useEffect(() => {
     if (bundle) passStore.openBundle(pass.id, index);
@@ -63,17 +72,22 @@ export function PackOpening({
   }, []);
 
   if (!first) return null;
+  const note = pickedUp && <PickedUpNote timed className={styles.pickedUp} />;
   if (!bundle)
     return (
-      <PackRip
-        passId={pass.id}
-        index={index}
-        pack={first.pack}
-        inBundle={false}
-        onStage={onPhase}
-        onBack={onClose}
-        onClose={onClose}
-      />
+      <Fragment>
+        <PackRip
+          passId={pass.id}
+          index={index}
+          pack={first.pack}
+          inBundle={false}
+          forceLighter={pickedUp}
+          onStage={onPhase}
+          onBack={onClose}
+          onClose={onClose}
+        />
+        {note}
+      </Fragment>
     );
 
   const live = pass.unopened[index];
@@ -82,42 +96,53 @@ export function PackOpening({
 
   if (open)
     return (
-      <PackRip
-        passId={pass.id}
-        index={index}
-        inner={open.inner === 'ripped' ? undefined : open.inner}
-        pack={open.pack}
-        inBundle
-        onStage={onPhase}
-        onBack={(kept: KeptPack | null) => {
-          if (kept?.bundle) setAfter(kept.bundle);
-          setOpen(null);
-          onPhase('pack');
-        }}
-        onClose={onClose}
-      />
+      <Fragment>
+        <PackRip
+          passId={pass.id}
+          index={index}
+          inner={open.inner === 'ripped' ? undefined : open.inner}
+          pack={open.pack}
+          inBundle
+          forceLighter={pickedUp}
+          onStage={onPhase}
+          onBack={(kept: KeptPack | null) => {
+            if (kept?.bundle) setAfter(kept.bundle);
+            setOpen(null);
+            onPhase('pack');
+          }}
+          onClose={onClose}
+        />
+        {note}
+      </Fragment>
     );
   return (
-    <BundleView
-      entry={entry}
-      onOpen={(inner, pack) => setOpen({ inner, pack })}
-      onClose={onClose}
-    />
+    <Fragment>
+      <BundleView
+        entry={entry}
+        forceLighter={pickedUp}
+        onOpen={(inner, pack) => setOpen({ inner, pack })}
+        onClose={onClose}
+      />
+      {note}
+    </Fragment>
   );
 }
 
 /** A Booster Set or Box, open: its packs side by side, floating (14, `box-open.png`). */
 function BundleView({
   entry,
+  forceLighter = false,
   onOpen,
   onClose,
 }: {
   entry: UnopenedPack;
+  /** The crash guard: Lighter whatever the setting (68, section 5). */
+  forceLighter?: boolean;
   onOpen(inner: number | 'ripped', pack: PackId): void;
   onClose(): void;
 }) {
   const reduced = useReducedMotion();
-  const [light] = useState(lighter);
+  const [light] = useState(() => lighter() || forceLighter);
   // Its packs are picked as it opens (a moment after this first draw).
   const picked = !!entry.inside || !!entry.draw || !!entry.done?.length;
   const def = PACKS[entry.pack];

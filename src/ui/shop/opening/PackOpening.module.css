@@ -15,6 +15,16 @@
   color: #fff6e4;
 }
 
+/* The crash guard's note (68-hike-lag-and-crashes.md, section 5): over the room, a few seconds. */
+.pickedUp {
+  position: absolute;
+  left: 50%;
+  bottom: 32px;
+  z-index: 26;
+  width: max-content;
+  transform: translateX(-50%);
+}
+
 /* The Trading Post's background, dimmed (scene.ts sets how much). */
 .dim {
   position: absolute;

@@ -31,6 +31,14 @@
     fire var(--loop, 0.7s) linear infinite,
     flick 0.23s steps(2) infinite;
 }
+/*
+ * Lighter effects (68-hike-lag-and-crashes.md, section 3): with html[data-lighter], each loop here
+ * holds its first frame, by a pause rule beside it, except inside [data-keep-moving] (Hiker
+ * Select's chosen spots and lifted card).
+ */
+:global(html[data-lighter]) .fill[data-look='fiery']:not([data-keep-moving] *) {
+  animation-play-state: paused;
+}
 
 @keyframes fire {
   from {
@@ -65,6 +73,9 @@
   background-position: 50% 0;
   animation: gleamFill var(--loop, 2.6s) ease-in-out infinite;
 }
+:global(html[data-lighter]) .fill[data-look='gold']:not([data-keep-moving] *) {
+  animation-play-state: paused;
+}
 
 @keyframes gleamFill {
   0% {
@@ -89,6 +100,9 @@
     #ff6b9e
   );
   animation: spin var(--loop, 3s) linear infinite;
+}
+:global(html[data-lighter]) .fill[data-look='prism']:not([data-keep-moving] *) {
+  animation-play-state: paused;
 }
 
 @keyframes spin {
@@ -115,6 +129,9 @@
   animation:
     drift var(--loop, 6s) ease-in-out infinite alternate,
     twinkle 1.6s steps(3) infinite;
+}
+:global(html[data-lighter]) .fill[data-look='galaxy']:not([data-keep-moving] *) {
+  animation-play-state: paused;
 }
 
 @keyframes drift {
@@ -163,6 +180,9 @@
   background-size: 60px 60px;
   animation: shimmer var(--loop, 2.8s) linear infinite;
 }
+:global(html[data-lighter]) .fill[data-look='frost']:not([data-keep-moving] *) {
+  animation-play-state: paused;
+}
 
 @keyframes shimmer {
   from {
@@ -186,6 +206,9 @@
     spin var(--loop, 1.6s) linear infinite,
     hue var(--loop2, 2.4s) linear infinite;
 }
+:global(html[data-lighter]) .fill[data-look='trippy']:not([data-keep-moving] *) {
+  animation-play-state: paused;
+}
 
 @keyframes hue {
   to {
@@ -207,6 +230,9 @@
   animation:
     bubble var(--loop, 1.8s) linear infinite,
     toxpulse 1.2s ease-in-out infinite alternate;
+}
+:global(html[data-lighter]) .fill[data-look='toxic']:not([data-keep-moving] *) {
+  animation-play-state: paused;
 }
 
 @keyframes bubble {
@@ -248,6 +274,9 @@
     100% 100%;
   animation: lava var(--loop, 5s) ease-in-out infinite alternate;
 }
+:global(html[data-lighter]) .fill[data-look='lavaLamp']:not([data-keep-moving] *) {
+  animation-play-state: paused;
+}
 
 @keyframes lava {
   from {
@@ -282,6 +311,9 @@
     zap var(--loop, 0.5s) steps(4) infinite,
     zapFlicker 1.3s steps(5) infinite;
 }
+:global(html[data-lighter]) .fill[data-look='electric']:not([data-keep-moving] *) {
+  animation-play-state: paused;
+}
 
 @keyframes zap {
   to {
@@ -314,6 +346,9 @@
     slide var(--loop, 2.2s) linear infinite,
     glow 1s ease-in-out infinite alternate;
 }
+:global(html[data-lighter]) .fill[data-look='neon']:not([data-keep-moving] *) {
+  animation-play-state: paused;
+}
 
 @keyframes slide {
   to {
@@ -342,6 +377,9 @@
   background-size: 100% 48px;
   animation: waves var(--loop, 1.6s) linear infinite;
 }
+:global(html[data-lighter]) .fill[data-look='ocean']:not([data-keep-moving] *) {
+  animation-play-state: paused;
+}
 
 @keyframes waves {
   to {
@@ -361,6 +399,9 @@
   );
   background-size: 260% 100%;
   animation: aur var(--loop, 5s) ease-in-out infinite alternate;
+}
+:global(html[data-lighter]) .fill[data-look='aurora']:not([data-keep-moving] *) {
+  animation-play-state: paused;
 }
 
 @keyframes aur {
@@ -428,6 +469,9 @@
     rain var(--loop, 0.62s) linear infinite,
     rainClouds var(--loop2, 9s) linear infinite;
 }
+:global(html[data-lighter]) .fill[data-look='rain']:not([data-keep-moving] *) {
+  animation-play-state: paused;
+}
 @keyframes rain {
   /* Claude's fix to the pasted CSS: the cloud layer starts at var(--cx) too, so it drifts
      with rainClouds instead of sliding out and snapping back every rain loop. */
@@ -464,6 +508,9 @@
     thunder var(--loop, 0.5s) linear infinite,
     rainClouds var(--loop2, 12s) linear infinite,
     bolt var(--loop3, 5.5s) linear infinite;
+}
+:global(html[data-lighter]) .fill[data-look='thunderstorm']:not([data-keep-moving] *) {
+  animation-play-state: paused;
 }
 @keyframes thunder {
   /* Claude's fix to the pasted CSS: the cloud layer starts at var(--cx) too, so it drifts
@@ -519,6 +566,9 @@
     glare var(--loop3, 7s) ease-in-out infinite alternate,
     haze var(--loop2, 1.3s) ease-in-out infinite alternate;
 }
+:global(html[data-lighter]) .fill[data-look='heatwave']:not([data-keep-moving] *) {
+  animation-play-state: paused;
+}
 @keyframes heat {
   to {
     background-position:
@@ -544,6 +594,9 @@
     100% 100%;
   animation: snow var(--loop, 2.4s) linear infinite;
 }
+:global(html[data-lighter]) .fill[data-look='snow']:not([data-keep-moving] *) {
+  animation-play-state: paused;
+}
 
 @keyframes snow {
   to {
@@ -566,6 +619,9 @@
       82% / 70px 2px repeat-x,
     linear-gradient(160deg, #3f8580, #69b3aa 60%, #a7d8cf);
   animation: wind var(--loop, 0.9s) linear infinite;
+}
+:global(html[data-lighter]) .fill[data-look='wind']:not([data-keep-moving] *) {
+  animation-play-state: paused;
 }
 
 @keyframes wind {
@@ -592,6 +648,9 @@
   );
   background-size: 300% 300%;
   animation: holo var(--loop, 3s) ease-in-out infinite alternate;
+}
+:global(html[data-lighter]) .fill[data-look='holo']:not([data-keep-moving] *) {
+  animation-play-state: paused;
 }
 
 @keyframes holo {
@@ -627,6 +686,9 @@
     );
   animation: gemGleam var(--loop, 2.8s) ease-in-out infinite;
 }
+:global(html[data-lighter]) .fill[data-look='gem']:not([data-keep-moving] *) {
+  animation-play-state: paused;
+}
 
 .fill[data-look='opal'] {
   background:
@@ -640,6 +702,9 @@
   animation:
     gemGleam var(--loop, 2.8s) ease-in-out infinite,
     opalHues var(--loop2, 5s) linear infinite;
+}
+:global(html[data-lighter]) .fill[data-look='opal']:not([data-keep-moving] *) {
+  animation-play-state: paused;
 }
 
 @keyframes gemGleam {

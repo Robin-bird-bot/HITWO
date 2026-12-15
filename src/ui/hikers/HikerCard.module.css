@@ -1792,6 +1792,14 @@ button.tab:hover {
     linear-gradient(160deg, #1c0a0c, #0b0506 45%, #26090c 75%, #0b0506);
   animation: nmBreathe var(--nm-breathe, 3.4s) ease-in-out infinite alternate;
 }
+/*
+ * Lighter effects (68-hike-lag-and-crashes.md, section 3): with html[data-lighter], each loop here
+ * holds its first frame, by a pause rule beside it, except inside [data-keep-moving] (Hiker
+ * Select's chosen spots and lifted card).
+ */
+:global(html[data-lighter]) .paper[data-foil='nightmare']:not([data-keep-moving] *) {
+  animation-play-state: paused;
+}
 
 @keyframes nmBreathe {
   from {

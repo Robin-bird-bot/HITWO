@@ -1,15 +1,21 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { StorageLike } from '../../store/autosave';
+import { LIGHTER_SETTING } from './device';
 import {
   ACTIONS_SETTING,
   CRAFTING_LOOK_SETTING,
   INJURY_FLASH_SETTING,
   LOADING_LOOK_SETTING,
   LOOK_SETTINGS,
+  lookInEffect,
   NIGHT_LIGHT_SETTING,
   WEATHER_EFFECTS_SETTING,
   SCAVENGE_REVEAL_SETTING,
   TRAIL_MAP_LOOK_SETTING,
+  useLook,
+  useWeatherEffects,
 } from './lookSettings';
 
 const storage = (values: Record<string, string>): StorageLike => ({
@@ -64,5 +70,53 @@ describe('the four look settings (35-ui-overhaul.md, section 1)', () => {
         l.setting === TRAIL_MAP_LOOK_SETTING;
       expect(l.choices).toHaveLength(three ? 3 : 2);
     }
+  });
+});
+
+describe('68 §3: Weather effects with Lighter effects on', () => {
+  const weather = LOOK_SETTINGS.find((l) => l.setting === WEATHER_EFFECTS_SETTING)!;
+
+  it('nothing picked: Light with Lighter effects on, Full with it off; a pick wins either way', () => {
+    expect(lookInEffect(weather, undefined, true)).toBe('light');
+    expect(lookInEffect(weather, undefined, false)).toBe('full');
+    for (const pick of ['full', 'light', 'off'] as const) {
+      expect(lookInEffect(weather, pick, true)).toBe(pick);
+      expect(lookInEffect(weather, pick, false)).toBe(pick);
+    }
+  });
+
+  it('the other looks keep their usual default', () => {
+    for (const look of LOOK_SETTINGS) {
+      if (look === weather) continue;
+      expect(lookInEffect(look, undefined, true)).toBe(look.setting.fallback);
+    }
+  });
+
+  it('knows a pick from nothing stored, and keeps the stored words as they were', () => {
+    const values: Record<string, string> = {};
+    const s = storage(values);
+    // Nothing stored (and no window here): no pick yet.
+    expect(WEATHER_EFFECTS_SETTING.stored()).toBeUndefined();
+    expect(WEATHER_EFFECTS_SETTING.get()).toBe('full');
+    WEATHER_EFFECTS_SETTING.write(s, 'full');
+    expect(values['hike-in-the-woods/weather-effects']).toBe('full');
+  });
+
+  it('in Settings and on the map: the value in effect, and picking FULL still works', () => {
+    const Probe = () => {
+      const row = useLook(weather);
+      const map = useWeatherEffects();
+      return createElement('i', { 'data-row': row, 'data-map': map });
+    };
+    const draw = () => renderToStaticMarkup(createElement(Probe));
+    expect(draw()).toBe('<i data-row="full" data-map="full"></i>');
+    LIGHTER_SETTING.set('on');
+    expect(draw()).toBe('<i data-row="light" data-map="light"></i>');
+    WEATHER_EFFECTS_SETTING.set('full');
+    expect(WEATHER_EFFECTS_SETTING.stored()).toBe('full');
+    expect(draw()).toBe('<i data-row="full" data-map="full"></i>');
+    LIGHTER_SETTING.set('off');
+    WEATHER_EFFECTS_SETTING.set('off');
+    expect(draw()).toBe('<i data-row="off" data-map="off"></i>');
   });
 });

@@ -14,6 +14,8 @@ import { setUiMode, useUiMode, type UiMode } from '../app/uiMode';
 import { resetWindowLayout } from '../windows/windowLayout';
 import { debugEnabled } from '../debug/debugEnabled';
 import { openDebugPanel, useDebugPanelHere } from '../debug/useBacktickToggle';
+import { busyGuard } from '../app/busyMarker';
+import { CLEAR_BUSY } from '../app/crashWords';
 import {
   AUTO_PASS_SETTING,
   SHOW_PLACED_SETTING,
@@ -37,7 +39,7 @@ import { Popout } from './Popout';
 import { SoundSettings } from './SoundSettings';
 import { ControlsSettings, Row } from './ControlsSettings';
 import { MOVE_ON_SETTING, useMoveOn } from '../game/nextStep';
-import { LOOK_SETTINGS, type LookSetting } from '../app/lookSettings';
+import { LOOK_SETTINGS, useLook, type LookSetting } from '../app/lookSettings';
 import { MAP_TOOLS_LAYOUT, readLayout, withStripOff, writeLayout } from '../map/mapTools';
 import { useDeviceSetting } from '../app/deviceSetting';
 import { SIMPLE_REELS_SETTING, deviceLine, useIsPhone } from '../app/device';
@@ -228,9 +230,12 @@ const WARNINGS: { id: TraitWarnings; label: string; text: string }[] = [
   },
 ];
 
-/** One of the UI overhaul's look settings (35-ui-overhaul.md, section 1): two choices. */
+/**
+ * One of the UI overhaul's look settings (35-ui-overhaul.md, section 1): its choices, the one in
+ * effect lit (with nothing picked, a look's Lighter effects default counts: 68, section 3).
+ */
 function LookRow<T extends string>({ look }: { look: LookSetting<T> }) {
-  const value = useDeviceSetting(look.setting);
+  const value = useLook(look);
   return (
     <div className={styles.setting}>
       <span className={styles.settingName}>{look.name}</span>
@@ -481,6 +486,10 @@ export function SettingsBody({
               Open the debug panel
             </button>
           )}
+          {/* The crash guard (68-hike-lag-and-crashes.md, section 5): the stored marker and this visit's. */}
+          <button type="button" className={styles.codeGo} onClick={() => busyGuard.clearAll()}>
+            {CLEAR_BUSY}
+          </button>
           {testing && (
             <label className={styles.switchRow}>
               <input

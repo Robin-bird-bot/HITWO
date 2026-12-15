@@ -3,15 +3,20 @@
  * can scroll (wheel or drag) and zoom (ctrl/pinch + wheel, or the buttons).
  * On a touch screen one finger drags it and two fingers pinch it, zooming
  * around their middle (60-phone-controls.md, section 10).
+ *
+ * A pan, pinch or wheel moves the live camera (a store, 68-hike-lag-and-
+ * crashes.md section 2) and the world is moved on the page directly, at most
+ * once a frame; the screen's camera (`camera`, React state) is told through
+ * `setCamera` only when the gesture ends, or after a wheel's quiet.
  */
 import {
   useEffect,
+  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
-  type Dispatch,
   type ReactNode,
-  type SetStateAction,
 } from 'react';
 import type { Hiker, HikerId, Section, Tile } from '../../engine';
 import { hikerColor } from '../../content/characters';
@@ -26,11 +31,9 @@ import { TileTips } from './TileTips';
 import type { NightLight } from '../app/lookSettings';
 import {
   HEX,
-  panBy,
   stageToWorld,
   worldToStage,
   worldTransform,
-  zoomAt,
   wheelPan,
   type Bounds,
   type Camera,
@@ -47,6 +50,7 @@ import { LineBadges, TrailLines } from './TrailLines';
 import { StormLayer, StormReach, type StormView } from './StormLayer';
 import { AreaLines, SmogLayer, type AreaMark } from './NightmareLayers';
 import { useReducedMotion } from '../app/useReducedMotion';
+import { useStableCallback } from '../app/useStableCallback';
 import { SignBanner, SignLines, type SignInUse } from './TrailSignLayer';
 import type { MapGeometry } from './illustrated/geometry';
 import type { Bridge } from './illustrated/land/features';
@@ -57,6 +61,17 @@ import { shopIcons } from '../trail/popupLook';
 import { BeatenFlags } from '../cosmetics/BeatenFlags';
 import type { Cloth } from '../cosmetics/flagLook';
 import { fromScreen, fromScreenDelta } from '../app/fromScreen';
+import { MAP_STYLE } from '../../config/mapStyle';
+import {
+  createCameraStore,
+  onCameraFrame,
+  panCamera,
+  pinchCamera,
+  useLiveCamera,
+  useSyncCamera,
+  zoomCamera,
+  type CameraStore,
+} from './cameraStore';
 
 interface MapViewProps {
   section: Section;
@@ -107,8 +122,15 @@ interface MapViewProps {
   order?: Partial<Record<HikerId, number>>;
   /** A click on the map away from any tile or token (clears the group). */
   onEmptyClick?(): void;
+  /** The screen's camera (React state): the map follows it when it changes. */
   camera: Camera;
-  setCamera: Dispatch<SetStateAction<Camera>>;
+  /** Told where a pan, pinch or wheel left the camera, when it's done. */
+  setCamera(cam: Camera): void;
+  /**
+   * The live camera (68, section 2), shared with what follows the map. Without
+   * one (Preview Next Trail), the map keeps its own.
+   */
+  store?: CameraStore;
   bounds: Bounds;
   /**
    * Dragging hikers to move them (Nov 14 update): who can be picked up, which
@@ -153,9 +175,9 @@ interface MapViewProps {
   /** Over the tiles, under the tokens: the Illustrated map's place names. */
   labels?: ReactNode;
   /** Weather on the map (41-phase-12d.md, section 6), in either map style. */
-  weather?: Omit<MapWeatherProps, 'camera' | 'night'>;
+  weather?: Omit<MapWeatherProps, 'store' | 'bounds' | 'night'>;
   /** Water that moves (43-phase-12f.md, section 7): the Illustrated map's lakes and ocean. */
-  water?: Omit<MapWaterProps, 'camera'>;
+  water?: Omit<MapWaterProps, 'store' | 'bounds'>;
   /** Lake Country: a tile on the water, its hikers' ride and the lake's color. */
   rideOf?(tileId: string): { kind: Ride; water: string } | undefined;
   /** The Storm in this section (54, section 6.4): the rows it covers and tomorrow's line. */
@@ -207,15 +229,33 @@ const DRAG_THRESHOLD = 5;
  * The wood table (Phase 10.6): an image made once at stage size, repeated,
  * moving and scaling with the camera like the sheet on it.
  */
-function tableStyle(camera: Camera): CSSProperties {
-  const origin = worldToStage(camera, { x: 0, y: 0 });
+function tableAt(
+  camera: Camera,
+  b: Bounds,
+): { backgroundSize: string; backgroundPosition: string } {
+  const origin = worldToStage(camera, { x: 0, y: 0 }, b);
   const w = 800 * 2 * camera.zoom;
   const h = 500 * 2 * camera.zoom;
   return {
-    backgroundImage: `url(${tableImage()})`,
     backgroundSize: `${w}px ${h}px`,
     backgroundPosition: `${origin.x}px ${origin.y}px`,
   };
+}
+
+function tableStyle(camera: Camera, b: Bounds): CSSProperties {
+  return { backgroundImage: `url(${tableImage()})`, ...tableAt(camera, b) };
+}
+
+/** Writes the camera straight to the page: the world's transform, and the table under it. */
+function showCamera(
+  world: HTMLElement | null,
+  viewport: HTMLElement | null,
+  cam: Camera,
+  b: Bounds,
+  table: boolean,
+): void {
+  if (world) world.style.transform = worldTransform(cam, b);
+  if (viewport && table) Object.assign(viewport.style, tableAt(cam, b));
 }
 
 const NO_SIGNS: readonly SignInUse[] = [];
@@ -246,6 +286,7 @@ export function MapView({
   onSelectHiker,
   camera,
   setCamera,
+  store: sharedStore,
   bounds,
   hikerDrag,
   itemDrag,
@@ -289,23 +330,57 @@ export function MapView({
   });
   const mapDrop = useDrop('map', itemDrag?.map ?? NO_DROP);
   const viewportRef = useRef<HTMLDivElement>(null);
+  const worldRef = useRef<HTMLDivElement>(null);
   const draggedRef = useRef(false);
   // The fingers (or the mouse) on the map now, by pointer: two pinch it.
   const fingers = useRef(new Map<number, Pt>());
-  const stopFingers = useRef<(() => void) | null>(null);
-  useEffect(() => () => stopFingers.current?.(), []);
+  const stopFingers = useRef<((commit?: boolean) => void) | null>(null);
   // A click on the map folds the Trail Signs' banners; hovering a sign brings its banner back.
   const [signFold, setSignFold] = useState(0);
   const [signHover, setSignHover] = useState<string | null>(null);
-  // Latest values for the native listeners below.
-  const live = useRef({ fit, bounds });
-  useEffect(() => {
-    live.current = { fit, bounds };
+
+  // ── The live camera (68, section 2) ──
+  const [ownStore] = useState(() => createCameraStore(camera));
+  const store = sharedStore ?? ownStore;
+  // Latest values for the native listeners and the frame callback below.
+  const live = useRef({ fit, bounds, table });
+  useLayoutEffect(() => {
+    live.current = { fit, bounds, table };
   });
+  // The screen's camera changed (CENTRE, a new section, the end of a gesture): the store takes it,
+  // before it's written to the page below.
+  useSyncCamera(store, camera);
+  // After every render, the page shows the live camera, so a render mid-pan never jumps back…
+  useLayoutEffect(() => {
+    showCamera(worldRef.current, viewportRef.current, store.get(), bounds, table);
+  });
+  // …and on each frame a gesture moves it, without a render.
+  useLayoutEffect(
+    () =>
+      onCameraFrame(store, (cam) => {
+        const { bounds: b, table: t } = live.current;
+        showCamera(worldRef.current, viewportRef.current, cam, b, t);
+      }),
+    [store],
+  );
+  // The gesture is over: the screen's camera takes the live one (if it moved).
+  const commit = useStableCallback(() => {
+    const cam = store.commit();
+    if (cam) setCamera(cam);
+  });
+  const wheelQuiet = useRef(0);
+  useEffect(
+    () => () => {
+      stopFingers.current?.(false);
+      window.clearTimeout(wheelQuiet.current);
+    },
+    [],
+  );
 
   // Wheel scrolls (Shift + wheel sideways); ctrl + wheel (and trackpad pinch) zooms around the pointer.
   // Attached natively (not passive) so preventDefault stops the browser from zooming
   // the page, or taking a sideways touchpad swipe as Back (53-dec-7, section 1.8).
+  // A stream of them moves the live camera, and the screen hears of it after a quiet moment.
   useEffect(() => {
     const el = viewportRef.current;
     if (!el) return;
@@ -316,16 +391,18 @@ export function MapView({
         const unit = e.deltaMode === 1 ? 32 : 1;
         const p = fromScreen(e.clientX, e.clientY);
         const anchor = { x: (p.x - f.left) / f.scale, y: (p.y - f.top) / f.scale };
-        setCamera((c) => zoomAt(c, Math.exp(-e.deltaY * unit * 0.01), anchor, b));
+        zoomCamera(store, Math.exp(-e.deltaY * unit * 0.01), anchor, b);
       } else {
         const pan = wheelPan(e);
         const { x: dx, y: dy } = fromScreenDelta(pan.dx, pan.dy);
-        setCamera((c) => panBy(c, dx / f.scale, dy / f.scale, b));
+        panCamera(store, dx / f.scale, dy / f.scale, b);
       }
+      window.clearTimeout(wheelQuiet.current);
+      wheelQuiet.current = window.setTimeout(commit, MAP_STYLE.camera.commitMs);
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, [setCamera]);
+  }, [store, commit]);
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
@@ -333,7 +410,11 @@ export function MapView({
     const on = fingers.current;
     // The first finger (or the mouse) starts afresh, whatever a lost pointerup left behind.
     if (e.isPrimary || !on.size) {
-      stopFingers.current?.();
+      stopFingers.current?.(false);
+      // That, the wheel or a zoom button still settling: the screen takes the live camera now,
+      // so whatever this press opens (the wheel, a pop-up) is placed from where the map is.
+      window.clearTimeout(wheelQuiet.current);
+      commit();
       on.clear();
       draggedRef.current = false;
     }
@@ -344,6 +425,7 @@ export function MapView({
       return;
     }
     const start = fromScreen(e.clientX, e.clientY);
+    // Moves only the live camera: the screen hears of it when the last finger lifts.
     const move = (ev: PointerEvent) => {
       const last = on.get(ev.pointerId);
       if (!last) return;
@@ -357,8 +439,10 @@ export function MapView({
         const after = [on.get(one[0])!, on.get(two[0])!] as const;
         const step = pinchStep(before, after);
         const at = { x: (step.at.x - f.left) / f.scale, y: (step.at.y - f.top) / f.scale };
-        setCamera((c) =>
-          panBy(zoomAt(c, step.factor, at, b), step.dx / f.scale, step.dy / f.scale, b),
+        pinchCamera(
+          store,
+          { factor: step.factor, at, dx: step.dx / f.scale, dy: step.dy / f.scale },
+          b,
         );
         return;
       }
@@ -366,17 +450,18 @@ export function MapView({
       if (!draggedRef.current && dist < DRAG_THRESHOLD) return;
       draggedRef.current = true;
       on.set(ev.pointerId, now);
-      setCamera((c) => panBy(c, (now.x - last.x) / f.scale, (now.y - last.y) / f.scale, b));
+      panCamera(store, (now.x - last.x) / f.scale, (now.y - last.y) / f.scale, b);
     };
     const up = (ev: PointerEvent) => {
       on.delete(ev.pointerId);
       if (!on.size) stop();
     };
-    const stop = () => {
+    const stop = (andCommit = true) => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
       stopFingers.current = null;
+      if (andCommit) commit();
     };
     stopFingers.current = stop;
     window.addEventListener('pointermove', move);
@@ -386,7 +471,33 @@ export function MapView({
 
   const place = placer(section, geo);
   const illustrated = mapStyle === 'illustrated';
-  const painted = illustrated ? new Set(revealedTiles(section)) : undefined;
+  // Made once per section and party, so the lines and tiles (memoised) see the same props.
+  const painted = useMemo(
+    () => (illustrated ? new Set(revealedTiles(section)) : undefined),
+    [illustrated, section],
+  );
+  const reachable = useMemo(
+    () => targets.filter((t) => t.reason === null).map((t) => t.tileId),
+    [targets],
+  );
+  const colors = useMemo(
+    () => Object.fromEntries(hikers.map((h) => [h.id, hikerColor(h)])),
+    [hikers],
+  );
+  const shopsOn = useMemo(
+    () => new Map(Object.values(section.tiles).map((t) => [t.id, shopIcons(section, t)])),
+    [section],
+  );
+  // The tiles' handlers keep one identity and get the tile's id.
+  const tileClick = useStableCallback((tileId: string) => onTileClick(tileId));
+  const revealedClick = useStableCallback((tileId: string) => onRevealedClick?.(tileId));
+  const wonderClick = useStableCallback((tileId: string) => onWonderClick?.(tileId));
+  const shopClick = useStableCallback((tileId: string) => onShopClick?.(tileId));
+  const guessClick = useStableCallback((tileId: string) => onGuessClick?.(tileId));
+  const infoboardClick = useStableCallback(() => onInfoboardClick?.());
+  const signHoverOn = useStableCallback((on: boolean, tileId: string) =>
+    setSignHover(on ? tileId : null),
+  );
   const selected = hikers.find((h) => h.id === selectedId);
   const currentTileId = selected?.tileId ?? null;
   const tiles = Object.values(section.tiles);
@@ -425,7 +536,7 @@ export function MapView({
       data-dragging={dragged ? 'hiker' : undefined}
       data-routes={routes || undefined}
       data-style={mapStyle}
-      style={table ? tableStyle(camera) : undefined}
+      style={table ? tableStyle(camera, bounds) : undefined}
       {...(itemDrag ? { ...mapDrop.props(), 'data-drop-exact': '' } : {})}
       onPointerDown={onPointerDown}
       onClickCapture={(e) => {
@@ -444,20 +555,24 @@ export function MapView({
       aria-label="Trail map"
     >
       <MapGeometryContext.Provider value={geo}>
-        <div className={styles.world} style={{ transform: worldTransform(camera) }}>
+        <div
+          ref={worldRef}
+          className={styles.world}
+          style={{ transform: worldTransform(camera, bounds) }}
+        >
           {underlay}
-          {water && <MapWater {...water} camera={camera} />}
+          {water && <MapWater {...water} store={store} bounds={bounds} />}
           <TrailLines
             section={section}
             bounds={bounds}
             from={currentTileId}
-            reachable={targets.filter((t) => t.reason === null).map((t) => t.tileId)}
-            colors={Object.fromEntries(hikers.map((h) => [h.id, hikerColor(h)]))}
+            reachable={reachable}
+            colors={colors}
             routes={routes}
             illustrated={illustrated}
             {...(bridges ? { bridges } : {})}
           />
-          {weather && <MapWeather {...weather} night={night} camera={camera} />}
+          {weather && <MapWeather {...weather} night={night} store={store} bounds={bounds} />}
           {areas?.length ? (
             <AreaLines
               section={section}
@@ -483,25 +598,21 @@ export function MapView({
               reachLabel={reachLabel}
               checkpoint={checkpointInfo}
               mark={marks?.[t.id]}
-              onRevealed={onRevealedClick ? () => onRevealedClick(t.id) : undefined}
-              onWonder={onWonderClick ? () => onWonderClick(t.id) : undefined}
-              shops={shopIcons(section, t)}
-              {...(onShopClick && t.shop && shopTiles?.includes(t.id)
-                ? { onShop: () => onShopClick(t.id) }
-                : {})}
-              {...(onGuessClick ? { onGuess: () => onGuessClick(t.id) } : {})}
+              onRevealed={onRevealedClick ? revealedClick : undefined}
+              onWonder={onWonderClick ? wonderClick : undefined}
+              shops={shopsOn.get(t.id)}
+              {...(onShopClick && t.shop && shopTiles?.includes(t.id) ? { onShop: shopClick } : {})}
+              {...(onGuessClick ? { onGuess: guessClick } : {})}
               {...(t.kind === 'trailhead' && onInfoboardClick
-                ? { onInfoboard: onInfoboardClick }
+                ? { onInfoboard: infoboardClick }
                 : {})}
               {...(showPlaced ? { showPlaced } : {})}
               {...(goggles ? { goggles } : {})}
               {...(signTurn.has(t.id) ? { signShown: signTurn.get(t.id) } : {})}
-              {...(signInUse.has(t.id)
-                ? { onSignHover: (on: boolean) => setSignHover(on ? t.id : null) }
-                : {})}
+              {...(signInUse.has(t.id) ? { onSignHover: signHoverOn } : {})}
               {...(waiting?.tileId === t.id ? { waiting: waiting.name } : {})}
               checkpointLabelOnHover={checkpointLabelOnHover}
-              onClick={reachOf(t.id) ? () => onTileClick(t.id) : undefined}
+              onClick={reachOf(t.id) ? tileClick : undefined}
               {...(hikerDrag || itemDrag ? { drop: tileDrop.props(t.id) } : {})}
               {...(painted
                 ? {
@@ -588,7 +699,8 @@ export function MapView({
                   headlamps: nightLight !== 'lanterns',
                 },
               )}
-              camera={camera}
+              store={store}
+              bounds={bounds}
               look={nightLight}
             />
           )}
@@ -624,7 +736,8 @@ export function MapView({
             <DragArrow
               from={tileOf(section, hikers.find((h) => h.id === dragged)?.tileId)}
               place={place}
-              camera={camera}
+              store={store}
+              bounds={bounds}
             />
           )}
           {dragged && hikerDrag?.costOn && drag?.hover?.id === 'tile' && drag.hover.arg && (
@@ -713,20 +826,27 @@ const tileOf = (section: Section, id: string | undefined) => (id ? section.tiles
 function DragArrow({
   from,
   place,
-  camera,
+  store,
+  bounds,
 }: {
   from: Tile | undefined;
   place: Placer;
-  camera: Camera;
+  store: CameraStore;
+  bounds: Bounds;
 }) {
   const fit = useStage();
   const at = useDragPointer();
+  const camera = useLiveCamera(store);
   if (!from || !at) return null;
   const a = place.center(from);
-  const b = stageToWorld(camera, {
-    x: (at.x - fit.left) / fit.scale,
-    y: (at.y - fit.top) / fit.scale,
-  });
+  const b = stageToWorld(
+    camera,
+    {
+      x: (at.x - fit.left) / fit.scale,
+      y: (at.y - fit.top) / fit.scale,
+    },
+    bounds,
+  );
   // Stop short of the pointer, so the head sits just under the ghost.
   const len = Math.hypot(b.x - a.x, b.y - a.y);
   if (len < 30) return null;
