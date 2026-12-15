@@ -16,7 +16,6 @@
  * its right end hides it all; Settings → MAP TOOLS: SHOW brings it back.
  */
 import {
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -24,24 +23,15 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
-import { MAP_STYLE } from '../../config/mapStyle';
 import { useDeviceSetting } from '../app/deviceSetting';
 import { useIsPhone } from '../app/device';
 import { Icon } from '../icons/Icon';
 import { usePanelCollapsed } from '../panels/panelState';
 import { usePhoneStage, useStage, useStageSize } from '../stage/StageContext';
 import { Glyph } from '../trails/classGlyphs';
-import { useStableCallback } from '../app/useStableCallback';
-import { useLiveZoom, zoomCamera, type CameraStore } from './cameraStore';
-import {
-  ZOOM,
-  maxZoomOf,
-  minZoomOf,
-  viewCenter,
-  zoomPercent,
-  type Bounds,
-  type Camera,
-} from './mapLayout';
+import type { CameraStore } from './cameraStore';
+import { ZOOM, zoomPercent, type Bounds, type Camera } from './mapLayout';
+import { useZoomStep } from './useZoomStep';
 import {
   dropAt,
   HOME_LAYOUT,
@@ -113,26 +103,7 @@ export function MapControls({
   const [legendOn, setLegendOn] = useState(false);
   const [menu, setMenu] = useState(false);
   // The zoom: the live one, stepped around the view's middle; the game screen hears of it after.
-  const zoom = useLiveZoom(store);
-  const commitAt = useRef(0);
-  const commitZoom = useStableCallback(() => {
-    window.clearTimeout(commitAt.current);
-    commitAt.current = 0;
-    const cam = store.commit();
-    if (cam) onCamera(cam);
-  });
-  // Put away with a zoom still waiting: the screen takes it now.
-  useEffect(
-    () => () => {
-      if (commitAt.current) commitZoom();
-    },
-    [commitZoom],
-  );
-  const zoomBy = (factor: number) => {
-    zoomCamera(store, factor, viewCenter(bounds), bounds);
-    if (!commitAt.current)
-      commitAt.current = window.setTimeout(commitZoom, MAP_STYLE.camera.commitMs);
-  };
+  const { zoom, zoomBy, atMin, atMax } = useZoomStep(store, bounds, onCamera);
   const stored = useDeviceSetting(MAP_TOOLS_LAYOUT);
   const layout = useMemo(() => readLayout(stored), [stored]);
   const save = (next: ToolsLayout) => MAP_TOOLS_LAYOUT.set(writeLayout(next));
@@ -296,7 +267,7 @@ export function MapControls({
                       className={styles.tool}
                       aria-label="Zoom out"
                       title="Zoom out"
-                      disabled={zoom <= minZoomOf(bounds) + 1e-6}
+                      disabled={atMin}
                       onClick={() => zoomBy(1 / ZOOM.step)}
                     >
                       <Icon name="minus" size={16} strokeWidth={2.6} />
@@ -309,7 +280,7 @@ export function MapControls({
                       className={styles.tool}
                       aria-label="Zoom in"
                       title="Zoom in"
-                      disabled={zoom >= maxZoomOf(bounds) - 1e-6}
+                      disabled={atMax}
                       onClick={() => zoomBy(ZOOM.step)}
                     >
                       <Icon name="plus" size={16} strokeWidth={2.6} />

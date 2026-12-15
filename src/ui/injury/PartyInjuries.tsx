@@ -55,6 +55,7 @@ export function PartyInjuries({
   queuedFills,
   hold,
   style,
+  phone = false,
 }: {
   state: GameState;
   /** The injury flash's group showing now (its chips fly here). */
@@ -64,6 +65,8 @@ export function PartyInjuries({
   /** A window or big screen is over the trail: the +1 waits. */
   hold: boolean;
   style?: CSSProperties;
+  /** The hike's phone layout (70-phone-hike.md, section 3): an extra chip, 36 tall. */
+  phone?: boolean;
 }) {
   const rule = partyInjuryRule(state);
   const slots = rule?.slots ?? 0;
@@ -166,6 +169,7 @@ export function PartyInjuries({
         className={styles.plate}
         style={vars}
         data-full={shown >= slots || undefined}
+        data-phone={phone || undefined}
         tabIndex={0}
         aria-label={`Party injuries: ${shown} of ${slots}. ${partyInjuriesTip(slots, rule?.backEachArea ?? 1)}`}
       >

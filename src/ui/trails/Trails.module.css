@@ -130,3 +130,14 @@
 .trailsWide:hover {
   background: rgba(233, 180, 76, 0.28);
 }
+
+/* In the phone layout's details drawer (70-phone-hike.md, section 6): 48 tall, at 13 px. */
+[data-phone-drawer] .trailsWide {
+  height: 48px;
+  margin-left: 0;
+  padding: 0 14px;
+  font-size: 13px;
+  color: #8a5a00;
+  background: rgba(233, 180, 76, 0.28);
+  border: 1.5px solid #b98a2e;
+}

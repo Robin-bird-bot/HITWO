@@ -3753,6 +3753,117 @@ export const BALANCE = {
        * 0.65×, 1.4× and 3× today's phone. TODO(wyatt): [0.3], [0.64] and [1.4], spec 70 §10.
        */
       zoom: { min: 0.3, start: 0.64, max: 1.4 },
+      /**
+       * The top row (§3): the party chip at left 8, the day pill centred, the
+       * caps chip with its right edge `capsRightGap` from the stage's right,
+       * the trail log's book `logRightGap` from it, ☰ at right 8; all `height`
+       * tall. The extra chips (Black Diamond's party injuries, Endless rows,
+       * the Perfection tracker) sit centred at `extrasTop`, `extrasHeight`
+       * tall, only when they apply; the turn note and ✕ CANCEL sit at
+       * `toastTop`, or `toastUnderExtras` under them. The caps chip's
+       * Abundance bar is `capsBar` wide (the mock's). Spec 70 §3's table.
+       */
+      top: {
+        height: 48,
+        partyWidth: 200,
+        dayWidth: 244,
+        capsWidth: 136,
+        capsBar: 52,
+        capsRightGap: 114,
+        logRightGap: 60,
+        extrasTop: 62,
+        extrasHeight: 36,
+        toastTop: 64,
+        toastUnderExtras: 104,
+      },
+      /**
+       * The bottom row (§3): GROUP at left 8, top `groupTop` (`groupWidth` ×
+       * `groupHeight`); zoom + and − at right 8, tops `zoomTops`, `zoomSize`
+       * square; the map tools from `toolsLeft` at `rowTop`, `toolsStep` apart,
+       * `toolWidth` × `toolHeight`; the next step centred between the tools
+       * and END, up to `nextMaxWidth` × `nextHeight`, `nextGap` from each; the
+       * encounter buttons at `encountersTop` while the next step shows (else
+       * in its place); END at right 8, top `endTop`, `endWidth` × `endHeight`.
+       * TODO(wyatt): the tools' [70] apart, spec 70 §3; the rest from §3's table,
+       * but `nextGap` (10, the room each side of the next step) isn't in the spec.
+       */
+      bottom: {
+        groupTop: 362,
+        groupWidth: 106,
+        groupHeight: 52,
+        zoomTops: [260, 316],
+        zoomSize: 52,
+        toolsLeft: 124,
+        rowTop: 380,
+        toolsStep: 70,
+        toolWidth: 64,
+        toolHeight: 52,
+        nextMaxWidth: 300,
+        nextHeight: 52,
+        nextGap: 10,
+        encountersTop: 320,
+        endTop: 376,
+        endWidth: 212,
+        endHeight: 56,
+      },
+      /**
+       * The party strip (§4): paper tags at left `left` from `top`, `tileWidth`
+       * × `tileHeight`, `gap` apart; the portrait `portrait` square on the
+       * party color, three upright bars `barWidth` wide beside it. Selected,
+       * a tag slides `selectedSlide` right. More than 4 hikers share `top` to
+       * `bottom`: min(tileHeight, (bottom − top − gap × (n − 1)) / n) tall, the
+       * portrait `portraitLess` less; under `scrollUnder` tall the strip
+       * scrolls (at that height). A tap on a hiker off screen glides the map
+       * to them in `glideMs`.
+       * TODO(wyatt): [106] × [68], [6] apart, portrait [56], bars [8], slide [6],
+       * scrolls under [48], glide [250] ms, spec 70 §4.
+       */
+      strip: {
+        left: 8,
+        top: 64,
+        bottom: 356,
+        tileWidth: 106,
+        tileHeight: 68,
+        gap: 6,
+        portrait: 56,
+        portraitLess: 12,
+        barWidth: 8,
+        selectedSlide: 6,
+        scrollUnder: 48,
+        glideMs: 250,
+      },
+      /**
+       * The turn card (§5): right 8, top `top`, `width` × `height`; the
+       * portrait a `portrait` px circle; the name `namePx`, shrunk down to
+       * `nameMinPx` for long names. Spec 70 §5's numbers.
+       */
+      turnCard: { top: 64, width: 236, height: 76, portrait: 54, namePx: 16, nameMinPx: 13 },
+      /**
+       * The drawers (§5–§7). The bag, log and menu drawers come from the right,
+       * `width` wide plus the bleed to the screen's edge, from the top down to
+       * `bottom`; the details drawer slides out beside the strip at `details`.
+       * Each slides by transform in `slideMs` (none under reduced motion), and
+       * a swipe of `swipePx` toward its side closes it. The header is
+       * `headerHeight` tall. In the bag drawer: cards `bagCard` wide, resource
+       * chips `resourceChip`, equipped slots `equippedSlot`. The details
+       * drawer's portrait is `detailsPortrait`; the log's faces `logFace`.
+       * TODO(wyatt): [400] wide, [200] ms, swipe [60] px, details left [130]
+       * and [404] wide, cards [84], chips [64], slots [84], portrait [92],
+       * spec 70 §5–§7.
+       */
+      drawer: {
+        width: 400,
+        bottom: 368,
+        slideMs: 200,
+        swipePx: 60,
+        headerHeight: 60,
+        details: { left: 130, top: 8, width: 404, height: 424 },
+        bagCard: 84,
+        resourceChip: 64,
+        equippedSlot: 84,
+        detailsPortrait: 92,
+        logFace: 30,
+      },
     },
   },
   /**

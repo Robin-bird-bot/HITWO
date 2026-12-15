@@ -67,3 +67,8 @@
 .button[data-state='off'] .note {
   background: #8a8273;
 }
+
+/* Inside the phone layout's bag drawer (70-phone-hike.md, section 2): text at 13 px or more. */
+[data-phone-drawer] .note {
+  font-size: 13px;
+}

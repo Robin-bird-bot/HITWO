@@ -731,3 +731,106 @@ button.itemCard:hover {
   color: #2a1840;
   border-color: #8d6ab0;
 }
+
+/*
+ * Inside the phone layout's bag drawer (70-phone-hike.md, sections 2 and 5): text at 13 px or
+ * more, taps at least 48, resources [64], the tile's buttons 48 tall. The drawer's body sets
+ * data-phone-drawer; nothing on a computer does.
+ */
+[data-phone-drawer] .count,
+[data-phone-drawer] .muted,
+[data-phone-drawer] .small,
+[data-phone-drawer] .actionLabel,
+[data-phone-drawer] .actionSub,
+[data-phone-drawer] .reason,
+[data-phone-drawer] .abilityName,
+[data-phone-drawer] .use,
+[data-phone-drawer] .nodeQ,
+[data-phone-drawer] .feature,
+[data-phone-drawer] .empty span,
+[data-phone-drawer] .noArt,
+[data-phone-drawer] .abandon {
+  font-size: 13px;
+}
+
+[data-phone-drawer] .tileName {
+  font-size: 15px;
+}
+
+[data-phone-drawer] .reason {
+  font-size: 15px;
+}
+
+[data-phone-drawer] .feature {
+  height: 48px;
+  min-width: 48px;
+  padding: 0 14px;
+}
+
+[data-phone-drawer] .row {
+  flex-wrap: wrap;
+}
+
+[data-phone-drawer] .resources {
+  gap: 10px;
+}
+
+[data-phone-drawer] .resource {
+  width: 64px;
+  height: 64px;
+}
+
+[data-phone-drawer] .resource img {
+  width: 54px;
+  height: 54px;
+}
+
+[data-phone-drawer] .badge {
+  font-size: 13px;
+}
+
+[data-phone-drawer] .action {
+  min-height: 48px;
+}
+
+[data-phone-drawer] .use,
+[data-phone-drawer] .abandon {
+  min-height: 48px;
+}
+
+/*
+ * END on the hike's phone layout (70-phone-hike.md, section 3; mock: dec14 .zp-end): gold,
+ * 212 × 56, its name at 17 px and its line at 13. SLEEP ALL above it at night, kept left of
+ * the zoom buttons.
+ */
+[data-phone-end] .end {
+  flex: none;
+  height: 56px;
+  box-sizing: border-box;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  color: var(--ink);
+  box-shadow: 0 6px 14px rgba(40, 25, 10, 0.3);
+  gap: 3px;
+}
+
+[data-phone-end] .endLabel {
+  font-size: 17px;
+}
+
+[data-phone-end] .endSub {
+  font-family: var(--font-body);
+  font-size: 13px;
+}
+
+[data-phone-end] .sleepAll {
+  align-self: flex-start;
+  width: calc(100% - 58px);
+  height: 48px;
+  padding: 0 8px;
+  gap: 6px;
+}
+
+[data-phone-end] .sleepAllSub {
+  display: none;
+}

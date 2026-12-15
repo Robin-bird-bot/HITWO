@@ -41,10 +41,13 @@ function useStripQueue(state: GameState) {
 export function FrameStrips({
   state,
   column,
+  left,
 }: {
   state: GameState;
   /** The frames' column: each frame is found by `data-frame` inside it. */
   column: RefObject<HTMLElement | null>;
+  /** Where the strips start across, stage px (the phone layout's strip is narrower: 70, section 4). */
+  left?: number;
 }) {
   const reduced = useReducedMotion();
   const [queue, setQueue] = useStripQueue(state);
@@ -105,7 +108,11 @@ export function FrameStrips({
     return h ? hikerColor(h) : undefined;
   };
   return (
-    <div className={styles.layer} aria-live="polite">
+    <div
+      className={styles.layer}
+      aria-live="polite"
+      style={left === undefined ? undefined : { left }}
+    >
       {shown.map((s) => (
         <div
           key={s.key}

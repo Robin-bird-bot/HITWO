@@ -5,6 +5,8 @@
  * already says it.
  */
 import { useRef, useState } from 'react';
+import { BALANCE } from '../../config/balance';
+import { useStageSize } from '../stage/StageContext';
 import { PHASES, type GameState, type Phase } from '../../engine';
 import { Icon } from '../icons/Icon';
 import { StormChip } from '../storm/StormChip';
@@ -26,17 +28,27 @@ const PHASE_ICON: Record<Phase, { icon: IconName; name: string }> = {
   night: { icon: 'moon', name: 'Night' },
 };
 
-/** "DAY 2" with the three phase icons, and the weather as an icon you can click. */
-export function DayPill({ state }: { state: GameState }) {
+const TOP = BALANCE.phone.hike.top;
+
+/**
+ * "DAY 2" with the three phase icons, and the weather as an icon you can click.
+ * `phone`: the hike's phone layout (70-phone-hike.md, section 3), centred at
+ * top 8, its weather pop-out under it.
+ */
+export function DayPill({ state, phone = false }: { state: GameState; phone?: boolean }) {
   const [weatherOpen, setWeatherOpen] = useState(false);
   const today = WEATHERS[state.weather.today];
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const stage = useStageSize();
+  const middle = phone ? stage.width / 2 : 768;
+  const edge = BALANCE.phone.layout.edgePx;
   return (
     <>
       <div
         className={`${styles.pill} ${styles.centered}`}
         data-tut="day-pill"
-        style={{ left: 768, top: 16 }}
+        data-phone={phone || undefined}
+        style={phone ? { left: middle, top: edge, minWidth: TOP.dayWidth } : { left: 768, top: 16 }}
         aria-label={`Day ${state.day}, ${PHASE_ICON[state.phase].name}`}
       >
         <span className={styles.day}>{dayWords(state)}</span>
@@ -48,7 +60,7 @@ export function DayPill({ state }: { state: GameState }) {
             title={smogIn(state, p) ? `${PHASE_ICON[p].name} · smog` : PHASE_ICON[p].name}
             aria-current={p === state.phase ? 'step' : undefined}
           >
-            <Icon name={PHASE_ICON[p].icon} size={16} />
+            <Icon name={PHASE_ICON[p].icon} size={phone ? 22 : 16} />
             {/* Smog on the afternoon and night (56, section 14.1). */}
             {smogIn(state, p) && <SmogBadge under />}
           </span>
@@ -65,7 +77,7 @@ export function DayPill({ state }: { state: GameState }) {
         >
           <Icon
             name={WEATHER_ICON[state.weather.today]}
-            size={18}
+            size={phone ? 22 : 18}
             color={WEATHER_COLOR[state.weather.today]}
           />
         </button>
@@ -77,7 +89,11 @@ export function DayPill({ state }: { state: GameState }) {
           label="Weather"
           dragId="weather"
           className={styles.popout}
-          style={{ left: 768 - 130, top: 112, width: 260 }}
+          style={{
+            left: middle - 130,
+            top: phone ? edge + TOP.height + BALANCE.phone.layout.gapPx : 112,
+            width: 260,
+          }}
           ignore={[buttonRef]}
           onClose={() => setWeatherOpen(false)}
         >
@@ -151,18 +167,31 @@ export function GoalPill() {
   );
 }
 
-/** The Abundance bar (just the bar in Simple mode), then the party's caps. */
-export function CapsPill({ state }: { state: GameState }) {
+/**
+ * The Abundance bar (just the bar in Simple mode), then the party's caps.
+ * `phone`: the hike's phone layout (70-phone-hike.md, section 3), its right
+ * edge [114] in from the stage's.
+ */
+export function CapsPill({ state, phone = false }: { state: GameState; phone?: boolean }) {
   return (
-    <div className={styles.pill} data-tut="caps-pill" style={{ right: 80, top: 16 }}>
+    <div
+      className={styles.pill}
+      data-tut="caps-pill"
+      data-phone={phone || undefined}
+      style={
+        phone
+          ? { right: TOP.capsRightGap, top: BALANCE.phone.layout.edgePx, width: TOP.capsWidth }
+          : { right: 80, top: 16 }
+      }
+    >
       <AbundanceBar
         level={state.abundance}
         showNumber={false}
-        width={110}
+        width={phone ? TOP.capsBar : 110}
         burned={burnedHere(state)}
       />
       <span className={styles.capsPart} title="Acorn caps: the party purse">
-        <Icon name="acorn" size={18} color="#D9A86A" />
+        <Icon name="acorn" size={phone ? 22 : 18} color="#D9A86A" />
         <span className={styles.capsCount}>{state.caps}</span>
       </span>
     </div>

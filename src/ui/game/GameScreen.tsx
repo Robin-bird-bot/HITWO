@@ -201,6 +201,7 @@ import { Stage } from '../stage/Stage';
 import { ComputerBox } from '../stage/ComputerBox';
 import { useLivePhoneWidth } from '../stage/liveStage';
 import { PhoneHike } from '../phoneHike/PhoneHike';
+import { extraChipsShow, toastTop } from '../phoneHike/layout';
 import { ConfirmDialog, DontAskAgain } from './ConfirmDialog';
 import { checksQuiet, quietChecks, useTraitWarnings } from '../app/traitWarnings';
 import { forecastView, TraitViewContext, type TraitView } from '../traits/forecastView';
@@ -636,6 +637,8 @@ export function GameScreen({
   const [group, setGroup] = useState<HikerId[]>([]);
   /** The Select toggle (for touch): taps pick hikers for the group. */
   const [picking, setPicking] = useState(false);
+  // The phone layout: each tap on the map closes its open drawer (70-phone-hike.md, sections 5–7).
+  const [mapTaps, setMapTaps] = useState(0);
   /** The group's action, waiting for Go (and, for a move, a tile). */
   const [groupAsk, setGroupAsk] = useState<{ kind: GroupKind; tileId?: TileId } | null>(null);
   /** A group action going through its hikers one by one. */
@@ -2048,13 +2051,14 @@ export function GameScreen({
   // Something covers the map (a window, the reveal, a pop-up, a big screen, the loading
   // screen): the water and weather canvases stop on their last frame (68, section 3).
   const mapCovered = injuryHold;
-  const partyPlate = (style: CSSProperties) => (
+  const partyPlate = (style: CSSProperties, phone = false) => (
     <PartyInjuries
       state={state}
       group={injuryFlash.group}
       queuedFills={injuryFlash.queuedFills}
       hold={injuryHold}
       style={style}
+      {...(phone ? { phone } : {})}
     />
   );
   // Steady props for the memoised panels (68, section 2): the same functions every render,
@@ -2127,9 +2131,14 @@ export function GameScreen({
         }
       : {}),
   };
-  // The turn note and ✕ CANCEL on the phone layout: centred under the top row (70, section 3).
+  // The turn note and ✕ CANCEL on the phone layout: centred under the top row, or under the
+  // extra chips when they show (70, section 3).
   const toastAt = phoneLayout
-    ? { left: phoneStageWidth / 2, top: BALANCE.phone.hike.free.top, bottom: 'auto' }
+    ? {
+        left: phoneStageWidth / 2,
+        top: toastTop(extraChipsShow(state, tracker)),
+        bottom: 'auto',
+      }
     : undefined;
 
   return (
@@ -2286,8 +2295,9 @@ export function GameScreen({
                     }
                   : {})}
                 onGuessClick={(tileId) => setBinoculars({ tileId })}
-                onTileClick={(tileId) =>
-                  tactical
+                onTileClick={(tileId) => {
+                  if (phoneLayout) setMapTaps((n) => n + 1);
+                  return tactical
                     ? dispatch({ type: 'tactical', hikerId: tactical.id, tileId })
                     : abilityTile
                       ? setAbilityTileId(tileId)
@@ -2297,9 +2307,10 @@ export function GameScreen({
                           ? setGroupAsk({ kind: 'move', tileId })
                           : mode.kind === 'walk' && selected
                             ? walkTo(selected, tileId)
-                            : setPendingTile(tileId)
-                }
+                            : setPendingTile(tileId);
+                }}
                 onEmptyClick={() => {
+                  if (phoneLayout) setMapTaps((n) => n + 1);
                   setWheelOpen(false);
                   setAbilitiesOpen(false);
                   if (group.length) clearGroup();
@@ -2409,6 +2420,41 @@ export function GameScreen({
                     onPartyLevel={() => setCamp({ step: 'picker', ending: false })}
                     tracker={tracker}
                     onTracker={() => setPerfectOpen(true)}
+                    mapTap={mapTaps}
+                    away={mainWindow && !stash && !pendingTile}
+                    centerOf={centerOf}
+                    next={
+                      view === 'map' && !camp
+                        ? {
+                            next: nextStep(state),
+                            covered: windowOpen || !!loadingBiome,
+                            auto: moveOn,
+                            onPress: endThePhase,
+                          }
+                        : null
+                    }
+                    encounters={
+                      view === 'map' && !camp && selected
+                        ? {
+                            encounters: encountersFor(state, selected),
+                            at: `${selected.id}@${selected.tileId}`,
+                            covered:
+                              windowOpen ||
+                              !!loadingBiome ||
+                              !!shopTile ||
+                              infoboardOpen ||
+                              !!springsTile,
+                            raised: !!nextStep(state),
+                            onPick: (e) => {
+                              if (e.kind === 'infoboard') openInfoboard();
+                              else if (e.kind === 'hotSprings') setSpringsTile(selected.tileId);
+                              else setShopTile(selected.tileId);
+                            },
+                          }
+                        : null
+                    }
+                    partyPlate={(style) => partyPlate(style, true)}
+                    endlessBest={pass?.record.bestBlackDiamond?.climbed}
                   />
                 ) : simple ? (
                   <>
@@ -2555,8 +2601,8 @@ export function GameScreen({
                 {!phoneLayout && <TrailLog state={state} />}
                 {/* After the party frames, so it's above them anywhere on the stage (53-dec-7, section 2). */}
                 {!phoneLayout && <MapControls {...mapTools} />}
-                {/* Everyone has acted: move on (36-phase-12b.md, section 7). */}
-                {view === 'map' && !camp && (
+                {/* Everyone has acted: move on (36-phase-12b.md, section 7). The phone layout places its own. */}
+                {!phoneLayout && view === 'map' && !camp && (
                   <NextStepButton
                     next={nextStep(state)}
                     covered={windowOpen || !!loadingBiome}
@@ -2565,7 +2611,7 @@ export function GameScreen({
                   />
                 )}
                 {/* The Merchant, Trader or Infoboard where the hiker stands (47, section 15.4). */}
-                {view === 'map' && !camp && selected && (
+                {!phoneLayout && view === 'map' && !camp && selected && (
                   <EncounterButtons
                     encounters={encountersFor(state, selected)}
                     at={`${selected.id}@${selected.tileId}`}

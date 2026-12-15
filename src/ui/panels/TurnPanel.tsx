@@ -170,7 +170,8 @@ export const TurnPanel = memo(function TurnPanel({
   );
 });
 
-function ActionGrid({
+/** The actions as a grid, with the why line or the note (the grid look; the phone's bag drawer too). */
+export function ActionGrid({
   state,
   hiker,
   onAction,
@@ -852,9 +853,18 @@ interface InventoryProps {
   compact?: boolean;
   /** Clicking a resource or bag item opens its give / return menu. */
   onPick?(pick: StashPick): void;
+  /**
+   * The cards' width, stage px, for every slot (the phone layout's bag drawer,
+   * 70-phone-hike.md, section 5); else 64 (or 46 in a bag of more than 4).
+   */
+  cardPx?: number;
 }
 
-export function Equipped({ hiker, compact, onPick }: { hiker: Hiker } & InventoryProps) {
+/** A card slot's box for a card this wide: the compact card's shape (64 × 90). */
+const slotBox = (cardPx: number | undefined): CSSProperties | undefined =>
+  cardPx ? { width: cardPx, height: Math.round((cardPx * 90) / 64) } : undefined;
+
+export function Equipped({ hiker, compact, onPick, cardPx }: { hiker: Hiker } & InventoryProps) {
   const worn = EQUIP.filter(({ slot }) => hiker.inventory.equipped[slot]).length;
   const stageTop = useStageTop();
   // Clothes dragged from the bag go on their own slot (Nov 14 update).
@@ -878,6 +888,7 @@ export function Equipped({ hiker, compact, onPick }: { hiker: Hiker } & Inventor
               key={slot}
               item={item}
               size="large"
+              {...(cardPx ? { width: cardPx } : {})}
               drop={slotDrop.props(slot)}
               worn
               {...(onPick
@@ -892,6 +903,7 @@ export function Equipped({ hiker, compact, onPick }: { hiker: Hiker } & Inventor
               key={slot}
               className={styles.empty}
               data-size="large"
+              style={slotBox(cardPx)}
               title={`${label}: empty`}
               {...slotDrop.props(slot)}
             >
@@ -909,6 +921,7 @@ export function Equipped({ hiker, compact, onPick }: { hiker: Hiker } & Inventor
 function ItemCard({
   item,
   size,
+  width,
   numbers,
   worn = false,
   dragFrom,
@@ -917,6 +930,8 @@ function ItemCard({
 }: {
   item: ItemInstance;
   size: 'large' | 'small';
+  /** The card's width in place of the size's (the phone's bag drawer). */
+  width?: number;
   /** The numbers its holder would really get (59, section 16). */
   numbers?: EffectiveNumbers;
   /** Clothes being worn: the menu takes them off. */
@@ -941,18 +956,19 @@ function ItemCard({
     <CardFace
       itemId={item.itemId}
       item={item}
-      width={size === 'large' ? 64 : 46}
+      width={width ?? (size === 'large' ? 64 : 46)}
       compact
       {...(numbers ? { numbers } : {})}
     />
   );
+  const box = slotBox(width);
   const drag = useDrag(
     dragFrom ? { kind: 'item', hikerId: dragFrom, itemUid: item.uid } : null,
     <CardFace itemId={item.itemId} item={item} width={64} compact />,
   );
   if (!onClick) {
     return (
-      <div className={styles.itemCard} data-size={size} {...preview} {...drop}>
+      <div className={styles.itemCard} data-size={size} style={box} {...preview} {...drop}>
         {face}
       </div>
     );
@@ -962,6 +978,7 @@ function ItemCard({
       type="button"
       className={styles.itemCard}
       data-size={size}
+      style={box}
       {...mergeHandlers({ onClick }, preview, drag)}
       {...drop}
       aria-label={`${name}: ${what}`}
@@ -988,6 +1005,7 @@ export function Bag({
   hiker,
   compact,
   onPick,
+  cardPx,
 }: { state: GameState; hiker: Hiker } & InventoryProps) {
   const stageTop = useStageTop();
   const slots = bagSlots(state, hiker);
@@ -1019,6 +1037,7 @@ export function Bag({
                 key={i}
                 item={item}
                 size={size}
+                {...(cardPx ? { width: cardPx } : {})}
                 numbers={effectiveNumbers(state, hiker, item)}
                 {...(dragFrom ? { dragFrom } : {})}
                 {...(onPick
@@ -1035,6 +1054,7 @@ export function Bag({
               key={i}
               className={styles.empty}
               data-size={size}
+              style={slotBox(cardPx)}
               data-from-item={cell.kind === 'item'}
               title={cell.kind === 'item' ? `Extra slot from the ${cell.from}` : 'Empty bag slot'}
             >

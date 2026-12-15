@@ -21,6 +21,7 @@ export function NextStepButton({
   covered,
   auto,
   onPress,
+  phone = false,
 }: {
   next: NextStep | null;
   /** Something is open over the map: it hides. */
@@ -28,6 +29,8 @@ export function NextStepButton({
   /** "Move on when everyone has acted" is on. */
   auto: boolean;
   onPress(): void;
+  /** The hike's phone layout (70-phone-hike.md, section 3): 52 tall, filling its slot in the bottom row. */
+  phone?: boolean;
 }) {
   const wanted = !!next && !covered;
   // It shows a moment after the last action, with its sound.
@@ -68,6 +71,7 @@ export function NextStepButton({
       data-tut="next-step"
       data-sound="none"
       data-auto={autoNow || undefined}
+      data-phone={phone || undefined}
       style={{ '--auto': `${X.autoMs}ms` } as CSSProperties}
       onClick={go}
     >
@@ -100,7 +104,7 @@ export function NextStepButton({
           />
         </svg>
       )}
-      <Icon name={next.icon} size={34} />
+      <Icon name={next.icon} size={phone ? 22 : 34} />
       <span className={styles.words}>
         <small>EVERYONE HAS ACTED</small>
         <b>{next.label}</b>

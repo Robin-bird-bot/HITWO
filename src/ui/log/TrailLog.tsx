@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type { GameState } from '../../engine';
 import { Panel } from '../panels/Panel';
 import { usePanelCollapsed } from '../panels/panelState';
@@ -6,19 +5,14 @@ import panel from '../panels/Panel.module.css';
 import { ItemText } from '../preview/ItemText';
 import { describeLog } from './describeLog';
 import styles from './TrailLog.module.css';
+import { useLogSeen } from './useLogSeen';
 
 /** The last few things that happened, in plain words. Collapsible, with a "N new" count. */
 export function TrailLog({ state }: { state: GameState }) {
   const [collapsed] = usePanelCollapsed('log');
   const lines = describeLog(state);
-  const newest = lines.at(-1)?.id ?? 0;
-  const [seen, setSeen] = useState(newest);
-
-  // While the log is open, everything in it counts as read. (Updating state
-  // during render like this is React's pattern for state derived from props.)
-  if (!collapsed && seen !== newest) setSeen(newest);
-
-  const unread = lines.filter((l) => l.id > seen).length;
+  // While the log is open, everything in it counts as read.
+  const unread = useLogSeen(lines, !collapsed);
   return (
     <Panel
       id="log"

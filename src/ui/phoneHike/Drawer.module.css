@@ -1,0 +1,145 @@
+/*
+ * A drawer on the hike's phone layout (70-phone-hike.md, sections 5–7; mock:
+ * docs/mockups/dec14 .dr). Phone-stage px.
+ */
+.drawer {
+  --text: var(--ink);
+  --text-muted: var(--ink-2);
+  --text-faint: var(--ink-3);
+  --fill: rgba(43, 37, 32, 0.07);
+  --line: rgba(43, 37, 32, 0.32);
+  --warn-text: #a8401f;
+  --track: var(--paper-2);
+  --track-border: 1.5px solid var(--ink);
+  position: absolute;
+  z-index: calc(var(--layer-map-ui) + 8);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(20, 12, 6, 0.45);
+  /* A sideways swipe closes it; up and down scroll its body. */
+  touch-action: pan-y;
+  animation: slideIn var(--slide) ease-out both;
+}
+
+/* From the screen's edge: no border or corner there. */
+.drawer[data-bleed][data-side='right'] {
+  border-top: 0;
+  border-right: 0;
+  border-radius: 0 0 0 8px;
+}
+
+.drawer[data-state='closing'] {
+  animation: slideOut var(--slide) ease-in both;
+  pointer-events: none;
+}
+
+@keyframes slideIn {
+  from {
+    transform: translateX(var(--from));
+  }
+}
+
+@keyframes slideOut {
+  to {
+    transform: translateX(var(--from));
+  }
+}
+
+.head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 60px;
+  padding: 0 6px 0 12px;
+  border-bottom: 2px solid rgba(43, 37, 32, 0.25);
+  font-family: var(--font-pixel);
+  letter-spacing: 0.06em;
+}
+
+/* The details drawer's ribbon in the party color (section 6). */
+.head[data-ribbon] {
+  padding-left: 14px;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  background: var(--c);
+  color: #fff;
+}
+
+.head[data-ribbon] .close {
+  border-color: #fff;
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+}
+
+.close {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  margin-left: auto;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--paper-2);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.bodyWrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.body {
+  position: absolute;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.body::-webkit-scrollbar {
+  display: none;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px 40px;
+}
+
+/* More below: the bottom fades, with the words (63-phone-patch.md, section 6). */
+.more {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 46px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 4px;
+  background: linear-gradient(transparent, var(--paper) 70%);
+  color: var(--ink-2);
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer,
+  .drawer[data-state='closing'] {
+    animation: none;
+  }
+}

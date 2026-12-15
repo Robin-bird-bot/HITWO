@@ -117,8 +117,66 @@
   }
 }
 
+/*
+ * The hike's phone layout (70-phone-hike.md, section 3): in the bottom row, between the map
+ * tools and END, filling its slot (up to 300 wide), 52 tall.
+ */
+.next[data-phone] {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 52px;
+  padding: 0 12px;
+  gap: 10px;
+  border-width: 2px;
+  border-radius: 6px;
+  box-shadow: 3px 3px 0 var(--ink);
+  transform: none;
+  animation:
+    popInPhone 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both,
+    pulse 1.8s ease-in-out 1s infinite;
+}
+
+/* Lighter effects (68, section 3): as on the computer, it pops in, then glows without pulsing. */
+:global(html[data-lighter]) .next[data-phone] {
+  animation-play-state: running, paused;
+  animation-delay:
+    0s,
+    -0.9s;
+}
+
+.next[data-phone]:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+
+.next[data-phone] .words small {
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+.next[data-phone] .words b {
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.next[data-phone] .arrow {
+  font-size: 18px;
+}
+
+@keyframes popInPhone {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .next {
+  .next,
+  .next[data-phone] {
     animation: none;
   }
 

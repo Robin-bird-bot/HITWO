@@ -188,12 +188,15 @@ export function TraitBadge({
 export function TraitBadgeRow({
   badges,
   showNames = false,
+  size,
   as = 'button',
   onUse,
   onToggle,
 }: {
   badges: readonly BadgeInfo[];
   showNames?: boolean;
+  /** The badges' size (small, as in the frames, unless given: the phone's details drawer's are large). */
+  size?: 'small' | 'large';
   as?: 'button' | 'span';
   onUse?(abilityId: string): void;
   /** A toggle badge was clicked (Leash Puller). */
@@ -207,6 +210,7 @@ export function TraitBadgeRow({
           key={b.slot}
           badge={b}
           showName={showNames}
+          {...(size ? { size } : {})}
           as={as}
           {...(onUse ? { onUse } : {})}
           {...(onToggle ? { onToggle } : {})}

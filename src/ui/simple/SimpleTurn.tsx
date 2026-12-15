@@ -9,7 +9,7 @@ import { BALANCE } from '../../config/balance';
 import { abilitiesFor, type Action, type GameState, type Hiker, type HikerId } from '../../engine';
 import { Icon } from '../icons/Icon';
 import { TraitButtons } from '../traits/TraitButtons';
-import { nothingToDoReason, type ActionId, type ActionState } from '../panels/hikerInfo';
+import { nothingToDoReason, type ActionId } from '../panels/hikerInfo';
 import { simpleActionsFor } from '../panels/actionLists';
 import { Panel } from '../panels/Panel';
 import {
@@ -60,7 +60,63 @@ interface SimpleTurnProps {
   onToggleTrait?(traitId: string): void;
 }
 
-const NO_ACTIONS: readonly ActionState[] = [];
+/**
+ * Simple mode's action buttons, and why a red one is stopped after tapping it
+ * (shown only while that action is still red for this hiker); `slot` (the
+ * Move All picker, the Sleep confirm) in their place. Also the phone layout's
+ * bag drawer with the grid look (70-phone-hike.md, section 5).
+ */
+export function SimpleActions({
+  state,
+  hiker,
+  group,
+  slot,
+  activeAction,
+  onAction,
+}: Pick<SimpleTurnProps, 'state' | 'hiker' | 'group' | 'slot' | 'activeAction' | 'onAction'>) {
+  const actions = simpleActionsFor(state, hiker, group);
+  const [why, setWhy] = useState<{ hikerId: string; action: ActionId } | null>(null);
+  const whyText =
+    why?.hikerId === hiker.id
+      ? actions.find((a) => a.id === why.action && a.status === 'status')?.reason
+      : undefined;
+  return (
+    <>
+      {slot ??
+        (actions.length ? (
+          <div
+            className={styles.actions}
+            style={{ '--grid-scale': BALANCE.ui.sideGridScale } as CSSProperties}
+          >
+            {actions.map((a) => {
+              const red = a.status === 'status';
+              return (
+                <button
+                  key={a.id}
+                  type="button"
+                  className={styles.action}
+                  data-status={a.status}
+                  data-night-energy={(a.status === 'ready' && a.nightEnergy) || undefined}
+                  aria-pressed={red ? undefined : activeAction === a.id}
+                  aria-disabled={red || undefined}
+                  title={red ? a.reason : undefined}
+                  onClick={() =>
+                    red ? setWhy({ hikerId: hiker.id, action: a.id }) : onAction(a.id)
+                  }
+                >
+                  <Icon name={a.icon} size={Math.round(22 * BALANCE.ui.sideGridScale)} />
+                  {a.label.toUpperCase()}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <p className={styles.nothing}>{nothingToDoReason(state, hiker)}</p>
+        ))}
+      {!slot && whyText && <p className={styles.why}>{whyText}</p>}
+    </>
+  );
+}
 
 /** Memoised (68, section 2): the game screen passes steady props, so a pan's end doesn't redo it. */
 export const SimpleTurn = memo(function SimpleTurn({
@@ -84,14 +140,6 @@ export const SimpleTurn = memo(function SimpleTurn({
   onToggleTrait,
 }: SimpleTurnProps) {
   // With the wheel on, the buttons are on the wheel: nothing to work out here.
-  const actions = wheel ? NO_ACTIONS : simpleActionsFor(state, hiker, group);
-  // Why a red action is stopped, after tapping it.
-  // Shown only while that action is still red for this hiker.
-  const [why, setWhy] = useState<{ hikerId: string; action: ActionId } | null>(null);
-  const whyText =
-    why?.hikerId === hiker.id
-      ? actions.find((a) => a.id === why.action && a.status === 'status')?.reason
-      : undefined;
   const hasAbilities = abilitiesFor(state, hiker).length > 0;
 
   return (
@@ -118,39 +166,15 @@ export const SimpleTurn = memo(function SimpleTurn({
           {hiker.status !== 'active' ? (
             <OutCard state={state} hiker={hiker} {...(onAbandon ? { onAbandon } : {})} />
           ) : wheel ? null : (
-            (slot ??
-            (actions.length ? (
-              <div
-                className={styles.actions}
-                style={{ '--grid-scale': BALANCE.ui.sideGridScale } as CSSProperties}
-              >
-                {actions.map((a) => {
-                  const red = a.status === 'status';
-                  return (
-                    <button
-                      key={a.id}
-                      type="button"
-                      className={styles.action}
-                      data-status={a.status}
-                      data-night-energy={(a.status === 'ready' && a.nightEnergy) || undefined}
-                      aria-pressed={red ? undefined : activeAction === a.id}
-                      aria-disabled={red || undefined}
-                      title={red ? a.reason : undefined}
-                      onClick={() =>
-                        red ? setWhy({ hikerId: hiker.id, action: a.id }) : onAction(a.id)
-                      }
-                    >
-                      <Icon name={a.icon} size={Math.round(22 * BALANCE.ui.sideGridScale)} />
-                      {a.label.toUpperCase()}
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className={styles.nothing}>{nothingToDoReason(state, hiker)}</p>
-            )))
+            <SimpleActions
+              state={state}
+              hiker={hiker}
+              {...(group ? { group } : {})}
+              slot={slot}
+              activeAction={activeAction}
+              onAction={onAction}
+            />
           )}
-          {!wheel && !slot && whyText && <p className={styles.why}>{whyText}</p>}
           {!wheel && note && <p className={styles.note}>{note}</p>}
           {!wheel && hiker.status === 'active' && hasAbilities && (
             <Abilities

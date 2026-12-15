@@ -155,6 +155,51 @@
   gap: 8px;
 }
 
+/*
+ * The hike's phone layout (70-phone-hike.md, section 3; mock: dec14 .zp-day and
+ * .zp-caps): the day pill 244 × 48 centred at top 8, the caps chip 136 × 48.
+ */
+.pill[data-phone] {
+  box-sizing: border-box;
+  height: 48px;
+  gap: 6px;
+  padding: 0 6px 0 12px;
+}
+
+.pill[data-phone] .day {
+  margin-right: 4px;
+  font-size: 17px;
+}
+
+.pill[data-phone] .phaseIcon {
+  width: 36px;
+  height: 36px;
+}
+
+.pill[data-phone] .weatherButton {
+  position: relative;
+  width: 38px;
+  height: 38px;
+}
+
+/* Its hit area: 48 × 48 (the phone layout's taps, section 2). */
+.pill[data-phone] .weatherButton::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.pill[data-phone] .divider {
+  height: 28px;
+  margin: 0 2px;
+}
+
+.pill[data-phone][data-tut='caps-pill'] {
+  justify-content: center;
+  gap: 8px;
+  padding: 0 10px;
+}
+
 /* ── Turn panel ── */
 
 .actions {
@@ -274,4 +319,9 @@
   background: #cda6ee;
   color: #2a1840;
   border-color: #8d6ab0;
+}
+
+/* Inside the phone layout's bag drawer (70-phone-hike.md, section 5): taps at least 48 tall. */
+[data-phone-drawer] .action {
+  min-height: 48px;
 }
