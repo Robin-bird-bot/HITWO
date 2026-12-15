@@ -11010,6 +11010,8 @@ export const BALANCE = {
         layerMB: 150,
         fpsStill: 45,
         fpsMoving: 30,
+        /** Dragging a card (69-hiker-select-tap-and-drag.md, section 3). TODO(wyatt): [40], spec 69 §3. */
+        fpsDrag: 40,
       },
     },
     /**
@@ -11059,6 +11061,13 @@ export const BALANCE = {
       backMs: 380,
       waitMs: 220,
       side: { share: 0.25, arrowPx: 40, light: 0.38, fadeSec: 0.15 },
+      /**
+       * ADD TO PARTY (69-hiker-select-tap-and-drag.md, section 2): one row
+       * under the lifted card, ◂ TURN · ADD TO PARTY · TURN ▸, this tall, the
+       * button at least this wide (stage px), an easy thumb target on a phone.
+       * TODO(wyatt): [56] / [260], spec 69 §2.
+       */
+      button: { rowPx: 56, minWidthPx: 260 },
     },
     /**
      * Past Hikes (51-past-hikes-pop-up-shops-and-trail-signs.md, section 1.2):

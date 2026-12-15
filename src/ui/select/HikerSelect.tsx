@@ -45,6 +45,12 @@
  *   swaps the two. Enter on a tag opens it; arrows move; Enter picks; Esc
  *   closes. The spot's ring, tag and the list's IN PARTY show the color, and
  *   the run's hikers take it (`colorId`).
+ * - ADD TO PARTY (69-hiker-select-tap-and-drag.md, section 2): the lifted
+ *   card has a big button between ◂ TURN and TURN ▸ that adds the hiker to
+ *   the first open spot (the card then lands there) or takes them out.
+ * - A lighter drag (69, section 3): the ghost follows the pointer by its own
+ *   writes, not re-renders; the list cards don't re-render as it hovers; the
+ *   near-card watcher waits; and the spots' boxes are read once per drag.
  *
  * The Minigame Gallery has its own Who's Playing? (`gallery/GalleryHikerPick`,
  * 52-gallery-dodge-biome-games-and-muffin.md, section 1.1).
@@ -52,6 +58,7 @@
 import { sfx } from '../../audio/engine';
 import {
   createContext,
+  memo,
   useCallback,
   useContext,
   useEffect,
@@ -79,7 +86,7 @@ import { liftWaitMs, nextTap, type Tap } from '../touch/touch';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { useShowDifficulty } from '../debug/debugFlags';
 import type { HikerSetup } from '../../engine/newGame';
-import { useDrag, useDragPointer, useDragState, useDrop } from '../drag/drag';
+import { useDrag, useDragState, useDrop, type DragState } from '../drag/drag';
 import { DragLayer } from '../drag/DragLayer';
 import { cardFor } from '../hikers/cardData';
 import { CARD_H, CARD_W, HikerCard } from '../hikers/HikerCard';
@@ -91,8 +98,16 @@ import { CLASS_GLYPHS, MORALE_GLYPHS } from '../trails/glyphPaths';
 import { Key } from '../parchment/Key';
 import { ParchConfirm } from '../parchment/ParchWindow';
 import { PreviewLayer } from '../preview/PreviewLayer';
-import { useStage } from '../stage/StageContext';
-import { eagerCard, scheduleNearCheck, useNearCard } from './nearCards';
+import { eagerCard, holdNearCards, scheduleNearCheck, useNearCard } from './nearCards';
+import {
+  addFromLift,
+  emptySpotWords,
+  inWayWords,
+  liftButtonFor,
+  type LiftButton,
+} from './liftButton';
+import { PartyButton } from './PartyButton';
+import { SelectGhost } from './SelectGhost';
 import { PathsWindow } from './PathsWindow';
 import { emitTut } from '../tutorial/bus';
 import { EMPTY_BUILDS, noneFit, pickTeam, type Lineup, type TeamBuilds } from './teamBuilder';
@@ -149,14 +164,12 @@ import {
   type HikerGroup,
   type ListEntry,
 } from './sorting';
-import { fromScreen, fromScreenBox } from '../app/fromScreen';
+import { boxOf, fromScreen, fromScreenBox } from '../app/fromScreen';
 
 /** A list card: 240 × 336, 5 to a row (41-phase-12d.md, section 1). */
 const LIST_SCALE = 240 / 300;
 /** A party spot's card: 250 × 350, a little bigger. */
 const SPOT_SCALE = 350 / 420;
-/** The card under the pointer while dragging. */
-const GHOST_SCALE = 0.6;
 
 const nameOf = (id: string) => ROSTER_BY_ID.get(id)?.name ?? id;
 
@@ -229,9 +242,13 @@ export function HikerSelect({
   onStart(hikers: HikerSetup[], selection: Selection): void;
   onBack(): void;
 }) {
+  // Lighter effects: the dragged card is plain, with no drop-shadow filter (69, section 3).
+  const lite = useLighter();
+  // Leaving mid-drag: the near-card watcher goes back to work.
+  useEffect(() => () => holdNearCards(false), []);
   return (
     <PreviewLayer>
-      <DragLayer>
+      <DragLayer cacheSpots plainGhost={lite} onDragChange={holdDuringDrag}>
         <SelectScreen
           remembered={remembered ?? null}
           keys={keys}
@@ -244,6 +261,9 @@ export function HikerSelect({
     </PreviewLayer>
   );
 }
+
+/** The near-card watcher waits while a card is dragged, then checks once (69, section 3). */
+const holdDuringDrag = (drag: DragState | null) => holdNearCards(!!drag);
 
 /** The key's glyph, for KEYS and key mode. */
 function KeyIcon({ size = 16 }: { size?: number }) {
@@ -381,9 +401,9 @@ function SelectScreen({
     filledBefore.current = filled;
   }, [filled]);
   /** A card from BY STARTING TRAIT brings its start along. */
-  const withStart = (hikerId: string, start?: string) => {
+  const withStart = useCallback((hikerId: string, start?: string) => {
     if (start) setStarts((s) => ({ ...s, [hikerId]: start }));
-  };
+  }, []);
   const order = useDeviceSetting(HIKER_ORDER);
   const grouping = useDeviceSetting(HIKER_GROUP);
   const perPath = useDeviceSetting(ONE_CARD_PER_PATH) === 'on';
@@ -474,14 +494,17 @@ function SelectScreen({
     );
   };
   /** A Locked card asks to unlock; a WIP card shakes and says why. */
-  const pressLocked = (id: string, l: HikerLock) => {
-    if (unlocking) return;
-    if (l === 'locked') setAsking(id);
-    else {
-      sfx('ui.error');
-      setWipNote((w) => ({ id, n: (w?.n ?? 0) + 1 }));
-    }
-  };
+  const pressLocked = useCallback(
+    (id: string, l: HikerLock) => {
+      if (unlocking) return;
+      if (l === 'locked') setAsking(id);
+      else {
+        sfx('ui.error');
+        setWipNote((w) => ({ id, n: (w?.n ?? 0) + 1 }));
+      }
+    },
+    [unlocking],
+  );
   const grouped = categories.length > 0;
   const showDifficulty = useShowDifficulty();
   const listRef = useRef<HTMLDivElement>(null);
@@ -537,21 +560,33 @@ function SelectScreen({
   /** The card lifted to the middle (42-phase-12e.md, section 19). */
   const [lifted, setLifted] = useState<Lifted | null>(null);
   const screenRef = useRef<HTMLDivElement>(null);
-  /** Where a card sits on the stage (the stage is scaled to fit the window). */
-  const rectOf = (key: string): Rect | null => {
+  /** Where an element sits on the stage (the stage is scaled to fit the window). */
+  const stageRect = useCallback((el: Element | null | undefined): Rect | null => {
     const root = screenRef.current;
-    const el = root?.querySelector<HTMLElement>(`[data-lift-key="${CSS.escape(key)}"]`);
-    if (!root || !el) return null;
-    const box = fromScreenBox(root.getBoundingClientRect());
+    const box = boxOf(root);
+    const r = boxOf(el);
+    if (!box || !r) return null;
     const k = box.width / 1600 || 1;
-    const r = fromScreenBox(el.getBoundingClientRect());
     return { x: (r.left - box.left) / k, y: (r.top - box.top) / k, w: r.width / k };
-  };
-  const lift = (card: Omit<Lifted, 'from'>) => {
-    if (lifted) return;
-    const from = rectOf(card.key);
-    if (from) setLifted({ ...card, from });
-  };
+  }, []);
+  /** Where a card sits on the stage, by its lift key. */
+  const rectOf = useCallback(
+    (key: string): Rect | null =>
+      stageRect(
+        screenRef.current?.querySelector<HTMLElement>(`[data-lift-key="${CSS.escape(key)}"]`),
+      ),
+    [stageRect],
+  );
+  const lift = useCallback(
+    (card: Omit<Lifted, 'from'>) => {
+      if (lifted) return;
+      const from = rectOf(card.key);
+      if (from) setLifted({ ...card, from });
+    },
+    [lifted, rectOf],
+  );
+  /** ADD TO PARTY: the hiker who'll land in a spot, whose shine sweeps as they do (69, section 2). */
+  const landing = useRef<string | null>(null);
   const drag = useDragState();
   const picking = drag?.payload.kind === 'pick' ? drag.payload : null;
   /** The Paths window's hiker, and the list's hikers with paths, in order. */
@@ -604,14 +639,63 @@ function SelectScreen({
     },
   });
   /** A path tab on any card picks (or unpicks) that hiker's starting tree (44, section 3). */
-  const pickStart = (id: string, tree: string) => setStarts((s) => toggleStart(s, id, tree));
-  const addHiker = (id: string, start?: string) => {
+  const pickStart = useCallback(
+    (id: string, tree: string) => setStarts((s) => toggleStart(s, id, tree)),
+    [],
+  );
+  /** Enter, a double-click or a double tap: into the first open spot, with the drop's sweep (69). */
+  const addHiker = useCallback(
+    (id: string, start?: string) => {
+      sfx('select.add');
+      setParty((q) => add(q, id, isOpen));
+      withStart(id, start);
+      setSwept({ id, to: 'spot' });
+    },
+    [isOpen, withStart],
+  );
+  /**
+   * The lifted card's button (69, section 2): ADD TO PARTY puts the hiker in
+   * the first open spot with the path the card shows, and the card lands
+   * there; TAKE OUT takes them out, and the card goes back to its list card.
+   * Each gives where the card lands (null: its own place).
+   */
+  const liftButton: LiftButton = lifted
+    ? liftButtonFor(party, lifted.hikerId, lock(lifted.hikerId), isOpen)
+    : null;
+  const addLifted = (): Rect | null => {
+    if (!lifted || liftButton?.kind !== 'add') return null;
+    const next = addFromLift(party, starts, lifted.hikerId, lifted.start, perPath, isOpen);
+    if (next.spot === null) return null;
     sfx('select.add');
-    setParty((q) => add(q, id, isOpen));
-    withStart(id, start);
+    setParty(next.party);
+    setStarts(next.starts);
+    landing.current = lifted.hikerId;
+    const to = `spot-${next.spot}`;
+    setLifted({ ...lifted, to });
+    // The spot's card isn't drawn yet: it lands on the spot itself, the same size.
+    return stageRect(screenRef.current?.querySelector(`[data-spot="${next.spot}"]`));
+  };
+  const takeOutLifted = (): Rect | null => {
+    if (!lifted || liftButton?.kind !== 'out') return null;
+    sfx('select.remove');
+    setParty((q) => remove(q, liftButton.spot));
+    // From the list, it goes back to its own place; from a spot, to the hiker's list card.
+    if (!lifted.key.startsWith('spot-')) return null;
+    const cell = listCellOf(
+      screenRef.current,
+      listRef.current,
+      lifted.hikerId,
+      starts[lifted.hikerId],
+    );
+    const key = cell?.dataset.listKey;
+    if (!cell || !key) return null;
+    setLifted({ ...lifted, to: key });
+    return stageRect(cell);
   };
   const removing =
     picking?.spot !== null && picking?.spot !== undefined && drag?.hover?.id === 'away';
+  /** The place left empty for the lifted card: where it came from, or where it's landing. */
+  const upKey = lifted ? (lifted.to ?? lifted.key) : undefined;
 
   return (
     <PathsContext.Provider value={opener}>
@@ -738,7 +822,7 @@ function SelectScreen({
                 start={id ? starts[id] : undefined}
                 sweep={!!id && swept?.to === 'spot' && swept.id === id}
                 onPickStart={(tree) => id && pickStart(id, tree)}
-                up={lifted?.key === `spot-${i}`}
+                up={upKey === `spot-${i}`}
                 onLift={() =>
                   id &&
                   lift({
@@ -834,8 +918,8 @@ function SelectScreen({
                 party={party}
                 starts={starts}
                 swept={swept?.to === 'list' ? swept.id : null}
-                dragged={picking?.spot === null ? picking : null}
-                up={lifted?.key}
+                dragged={picking?.spot === null && picking.copy === group.key ? picking : null}
+                up={upKey}
                 flash={flash?.key === group.key ? flash.n : undefined}
                 showDifficulty={showDifficulty}
                 lock={lock}
@@ -905,8 +989,17 @@ function SelectScreen({
                 start: starts[lifted.hikerId],
                 onPick: (tree) => pickStart(lifted.hikerId, tree),
               }}
-              backTo={() => rectOf(lifted.key)}
-              onDone={() => setLifted(null)}
+              button={liftButton}
+              onAdd={addLifted}
+              onTakeOut={takeOutLifted}
+              backTo={() => rectOf(lifted.to ?? lifted.key)}
+              onDone={() => {
+                // Landed in its new spot: the shine sweeps across it, as after a drop.
+                const id = landing.current;
+                landing.current = null;
+                setLifted(null);
+                if (id) setSwept({ id, to: 'spot' });
+              }}
             />
           )}
           {paths && (
@@ -920,115 +1013,6 @@ function SelectScreen({
         </div>
       </SpotColorsContext.Provider>
     </PathsContext.Provider>
-  );
-}
-
-const TP = BALANCE.ui.trailPost;
-const clamp = (v: number, max: number) => Math.max(-max, Math.min(max, v));
-/** A four-point star (24 × 24). */
-const STAR =
-  'M12 0C12.9 7.6 16.4 11.1 24 12 16.4 12.9 12.9 16.4 12 24 11.1 16.4 7.6 12.9 0 12 7.6 11.1 11.1 7.6 12 0z';
-
-/**
- * The card under the pointer while dragging (43-phase-12f.md, section 2). It
- * lifts, a sweep runs across it and a sparkle pops; then it leans into the
- * motion, the shine's bands slide with it and it's brighter the faster it
- * moves. It straightens up when the pointer stops.
- */
-function Ghost({ hikerId, start }: { hikerId: string; start?: string | undefined }) {
-  const reduced = useReducedMotion();
-  const fit = useStage();
-  const at = useDragPointer();
-  const ref = useRef<HTMLDivElement>(null);
-  const live = useRef({
-    last: null as { x: number; y: number } | null,
-    gx: 50,
-    sparkAt: -Infinity,
-    settle: 0,
-  });
-  const [sweeping, setSweeping] = useState(!reduced);
-  const [spark, setSpark] = useState<{ x: number; y: number; n: number } | null>(null);
-  const pop = useCallback((x: number, y: number) => {
-    const now = performance.now();
-    if (now - live.current.sparkAt < TP.sparkle.everySec * 1000) return;
-    live.current.sparkAt = now;
-    setSpark((s) => ({ x, y, n: (s?.n ?? 0) + 1 }));
-  }, []);
-
-  useEffect(() => {
-    if (reduced) return;
-    const m = live.current;
-    const end = window.setTimeout(() => setSweeping(false), TP.sweepSec * 1000);
-    const first = window.setTimeout(() => pop(70, 14), TP.sparkle.pickUpMs);
-    return () => {
-      window.clearTimeout(end);
-      window.clearTimeout(first);
-      window.clearTimeout(m.settle);
-    };
-  }, [reduced, pop]);
-
-  useLayoutEffect(() => {
-    const el = ref.current;
-    const m = live.current;
-    if (!el || !at || reduced) return;
-    const prev = m.last;
-    m.last = at;
-    if (!prev) return;
-    // In stage pixels, so it feels the same however big the window is.
-    const vx = (at.x - prev.x) / fit.scale;
-    const vy = (at.y - prev.y) / fit.scale;
-    const speed = Math.abs(vx) + Math.abs(vy);
-    if (speed === 0) return;
-    el.style.setProperty('--ry', `${clamp(vx * TP.lean.x, TP.lean.maxX)}deg`);
-    el.style.setProperty('--rx', `${clamp(-vy * TP.lean.y, TP.lean.maxY)}deg`);
-    m.gx = (((m.gx + vx * TP.slide.x + vy * TP.slide.y) % 160) + 160) % 160;
-    const gx = m.gx - 30;
-    el.style.setProperty('--gx', `${gx}%`);
-    const still = TP.shine.dragStill;
-    el.style.setProperty(
-      '--go',
-      String(still + (1 - still) * Math.min(1, speed / TP.shine.fullAtPx)),
-    );
-    if (speed > TP.sparkle.fastPx && gx > 10 && gx < 90) pop(gx + 6, 12 + Math.random() * 18);
-    window.clearTimeout(m.settle);
-    m.settle = window.setTimeout(() => {
-      el.style.setProperty('--rx', '0deg');
-      el.style.setProperty('--ry', '0deg');
-      el.style.setProperty('--go', String(still));
-    }, TP.settleMs);
-  }, [at, reduced, fit.scale, pop]);
-
-  const size = 26 * GHOST_SCALE;
-  return (
-    <div
-      ref={ref}
-      className={styles.ghost}
-      data-sweep={sweeping || undefined}
-      data-still={reduced || undefined}
-      style={{ '--go': TP.shine.pickedUp, '--ts': TP.lift } as CSSProperties}
-    >
-      <HikerCard hikerId={hikerId} start={start} side="front" scale={GHOST_SCALE} art="list" />
-      {spark && !reduced && (
-        <svg
-          key={spark.n}
-          className={styles.spark}
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-          style={
-            {
-              left: `${spark.x}%`,
-              top: `${spark.y}%`,
-              width: size,
-              height: size,
-              margin: -size / 2,
-              '--spark-s': `${TP.sparkle.sec}s`,
-            } as CSSProperties
-          }
-        >
-          <path d={STAR} />
-        </svg>
-      )}
-    </div>
   );
 }
 
@@ -1188,7 +1172,16 @@ function Sidebar({
  * scrolls sideways and snaps gently to cards. A round arrow at each end that
  * has more scrolls [80%] of the row, and a dark fade marks that end.
  */
-function Row({ label, children }: { label: string; children: ReactNode }) {
+function Row({
+  label,
+  count,
+  children,
+}: {
+  label: string;
+  /** How many cards: the arrows look again when it changes. */
+  count: number;
+  children: ReactNode;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
   const [can, setCan] = useState({ left: false, right: false });
@@ -1199,7 +1192,12 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
     const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
     setCan((c) => (c.left === left && c.right === right ? c : { left, right }));
   }, []);
-  useLayoutEffect(update);
+  // When it opens, when its cards change and when the window does: not on every render (69, section 3).
+  useLayoutEffect(update, [update, count]);
+  useEffect(() => {
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, [update]);
   const by = (d: -1 | 1) => {
     const el = ref.current;
     if (!el) return;
@@ -1312,8 +1310,12 @@ function Dropdown<T extends string>({
   );
 }
 
-/** A ribbon across the list (none when GROUP BY is None), then the group's cards. */
-function Group({
+/**
+ * A ribbon across the list (none when GROUP BY is None), then the group's
+ * cards. Kept as it is while a drag moves from spot to spot (69, section 3):
+ * its props hold still, so neither it nor its cards draw again.
+ */
+const Group = memo(function Group({
   index,
   lite,
   group,
@@ -1386,17 +1388,10 @@ function Group({
         keyMode={keyMode}
         unlocking={unlocking?.id === entry.hiker.id ? unlocking : null}
         wipNote={wipNote?.id === entry.hiker.id ? wipNote.n : undefined}
-        onLocked={(l) => onLocked(entry.hiker.id, l)}
+        onLocked={onLocked}
         onAdd={onAdd}
-        onPickStart={(tree) => onPickStart(entry.hiker.id, tree)}
-        onLift={() =>
-          onLift({
-            key,
-            hikerId: entry.hiker.id,
-            ...(entry.start ? { start: entry.start } : {}),
-            ...(entry.outline ? { outline: entry.outline } : {}),
-          })
-        }
+        onPickStart={onPickStart}
+        onLift={onLift}
       />
     );
   });
@@ -1420,15 +1415,18 @@ function Group({
         </h2>
       )}
       {row ? (
-        <Row label={c?.name ?? 'Hikers'}>{cards}</Row>
+        <Row label={c?.name ?? 'Hikers'} count={group.cards.length}>
+          {cards}
+        </Row>
       ) : (
         <div className={styles.grid}>{cards}</div>
       )}
     </section>
   );
-}
+});
 
-function ListCard({
+/** A card in the list; it draws again only when its own props change (69, section 3). */
+const ListCard = memo(function ListCard({
   eager,
   lite,
   entry,
@@ -1475,13 +1473,20 @@ function ListCard({
   unlocking: { card: boolean } | null;
   /** A WIP card was clicked: it shakes and says why (bumped each click). */
   wipNote: number | undefined;
-  onLocked(lock: HikerLock): void;
+  onLocked(id: string, lock: HikerLock): void;
   onAdd(id: string, start?: string): void;
-  onLift(): void;
-  onPickStart(tree: string): void;
+  onLift(card: Omit<Lifted, 'from'>): void;
+  onPickStart(id: string, tree: string): void;
 }) {
   const hikerId = entry.hiker.id;
   const start = entry.start;
+  const lift = () =>
+    onLift({
+      key: liftKey,
+      hikerId,
+      ...(start ? { start } : {}),
+      ...(entry.outline ? { outline: entry.outline } : {}),
+    });
   const locked = lock !== 'open' || !!unlocking;
   // A click lifts the card a moment later, unless it's the first of a double-click (add).
   const wait = useRef<number | undefined>(undefined);
@@ -1492,7 +1497,7 @@ function ListCard({
   const press = (e?: MouseEvent<HTMLDivElement>) => {
     window.clearTimeout(wait.current);
     if (!e) {
-      onLift();
+      lift();
       return;
     }
     if (phone) {
@@ -1502,11 +1507,11 @@ function ListCard({
       });
       lastTap.current = tap.last;
       if (tap.double) addNow();
-      else wait.current = window.setTimeout(onLift, liftWaitMs(true, BALANCE.ui.cardLift.waitMs));
+      else wait.current = window.setTimeout(lift, liftWaitMs(true, BALANCE.ui.cardLift.waitMs));
       return;
     }
     if (e.detail > 1) return;
-    wait.current = window.setTimeout(onLift, BALANCE.ui.cardLift.waitMs);
+    wait.current = window.setTimeout(lift, BALANCE.ui.cardLift.waitMs);
   };
   const addNow = () => {
     window.clearTimeout(wait.current);
@@ -1514,7 +1519,7 @@ function ListCard({
   };
   const drag = useDrag(
     locked ? null : { kind: 'pick', hikerId, spot: null, copy, ...(start ? { start } : {}) },
-    locked ? null : <Ghost hikerId={hikerId} start={start} />,
+    locked ? null : <SelectGhost hikerId={hikerId} start={start} />,
   );
   const spot = spotOf(party, hikerId);
   const spotColors = useContext(SpotColorsContext);
@@ -1535,10 +1540,16 @@ function ListCard({
       {difficulty}
     </span>
   );
+  // Where TAKE OUT finds the hiker's card in the list, built or not (69, section 2).
+  const place = {
+    'data-list-hiker': hikerId,
+    'data-list-key': liftKey,
+    ...(start ? { 'data-list-start': start } : {}),
+  };
   if (!built) {
     // Its place, with a faint outline, so a fast scroll shows shapes, not holes.
     return (
-      <div ref={nearRef} className={styles.cell}>
+      <div ref={nearRef} className={styles.cell} {...place}>
         <div className={styles.cellCard} data-empty aria-hidden="true" />
       </div>
     );
@@ -1563,7 +1574,7 @@ function ListCard({
             hikerId={hikerId}
             scale={LIST_SCALE}
             silhouette={!unlocking?.card}
-            onPress={() => onLocked(l)}
+            onPress={() => onLocked(hikerId, l)}
             art="list"
             lite={lite}
           />
@@ -1586,7 +1597,7 @@ function ListCard({
   }
   const startTree = start ? cardFor(hikerId)?.paths.find((p) => p.id === start) : undefined;
   return (
-    <div ref={nearRef} className={styles.cell} {...focus}>
+    <div ref={nearRef} className={styles.cell} {...place} {...focus}>
       <div
         className={styles.cellCard}
         data-dim={spot >= 0 || !!inWay || keyMode || undefined}
@@ -1601,7 +1612,7 @@ function ListCard({
           outline={entry.outline}
           scale={LIST_SCALE}
           tips
-          pick={{ start: starts[hikerId], onPick: onPickStart }}
+          pick={{ start: starts[hikerId], onPick: (tree) => onPickStart(hikerId, tree) }}
           onEnter={addNow}
           onPress={press}
           rootProps={{ ...drag, ...(phone ? {} : { onDoubleClick: addNow }) }}
@@ -1619,11 +1630,43 @@ function ListCard({
           IN PARTY
         </ColorTag>
       )}
-      {inWay && <span className={styles.tag}>{nameOf(inWay).toUpperCase()} IS IN</span>}
+      {inWay && <span className={styles.tag}>{inWayWords(nameOf(inWay))}</span>}
       {dragged && <span className={styles.outline} />}
       {corner}
     </div>
   );
+});
+
+/**
+ * TAKE OUT on a spot's card (69, section 2): the hiker's place in the list
+ * it goes back to, built or not. The one with their path (ONE CARD PER PATH),
+ * then one in view, then the first.
+ */
+function listCellOf(
+  root: HTMLElement | null,
+  list: HTMLElement | null,
+  hikerId: string,
+  start: string | undefined,
+): HTMLElement | null {
+  const cells = [
+    ...(root?.querySelectorAll<HTMLElement>(`[data-list-hiker="${CSS.escape(hikerId)}"]`) ?? []),
+  ];
+  const onPath = cells.filter((c) => c.dataset.listStart === start);
+  const pool = onPath.length ? onPath : cells;
+  const view = boxOf(list);
+  const seen = view
+    ? pool.find((c) => {
+        const b = boxOf(c);
+        return (
+          !!b &&
+          b.right > view.left &&
+          b.left < view.right &&
+          b.bottom > view.top &&
+          b.top < view.bottom
+        );
+      })
+    : undefined;
+  return seen ?? pool[0] ?? null;
 }
 
 /** A card's place on the stage: its top left and width (the card is 300 × 420, scaled). */
@@ -1640,6 +1683,12 @@ interface Lifted {
   start?: string;
   outline?: string;
   from: Rect;
+  /**
+   * Where it goes back down, when that's not its own place: the spot ADD TO
+   * PARTY put the hiker in, or (TAKE OUT from a spot) their list card. That
+   * place stays empty until it lands, so there's never a second card.
+   */
+  to?: string;
 }
 
 const transformOf = (r: Rect) => `translate(${r.x}px, ${r.y}px) scale(${r.w / CARD_W})`;
@@ -1655,16 +1704,28 @@ const transformOf = (r: Rect) => `translate(${r.x}px, ${r.y}px) scale(${r.w / CA
  * way, as ◂ TURN and TURN ▸ under it do. Over a trait tab, a stamp on the
  * back or the morale chip, the side does nothing and the click does what
  * that thing does. A click in the middle does nothing.
+ *
+ * ADD TO PARTY (69-hiker-select-tap-and-drag.md, section 2) sits between the
+ * TURN buttons: it adds the hiker and the card goes down onto their new spot;
+ * TAKE OUT takes them out and the card goes back to its list card.
  */
 function LiftedCard({
   lifted,
   pick,
+  button,
+  onAdd,
+  onTakeOut,
   backTo,
   onDone,
 }: {
   lifted: Lifted;
   /** The tabs pick the hiker's start, as they do in the list. */
   pick: { start: string | undefined; onPick(tree: string): void };
+  /** ADD TO PARTY, TAKE OUT, dimmed, or none (Locked and WIP). */
+  button: LiftButton;
+  /** Each does its change and gives where the card lands (null: its place, `backTo`). */
+  onAdd(): Rect | null;
+  onTakeOut(): Rect | null;
   /** Where its place is now (the list may have scrolled). */
   backTo(): Rect | null;
   onDone(): void;
@@ -1694,15 +1755,40 @@ function LiftedCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const putBack = () => {
+  // Lifted with the keyboard: the focus goes to the button, and comes back to the card after.
+  const rowRef = useRef<HTMLDivElement>(null);
+  const returnTo = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const was = document.activeElement;
+    if (!(was instanceof HTMLElement) || !keyboardFocus(was)) return;
+    returnTo.current = was;
+    const row = rowRef.current;
+    const to =
+      row?.querySelector<HTMLElement>('[data-party-button]:not(:disabled)') ??
+      row?.querySelector<HTMLElement>('button');
+    to?.focus({ preventScroll: true });
+  }, []);
+  const done = useRef(onDone);
+  useLayoutEffect(() => {
+    done.current = onDone;
+  });
+
+  /** Back down: to `land` (a new spot, or the list card after TAKE OUT), else its own place. */
+  const putBack = (land?: Rect | null) => {
     if (leaving) return;
     setLeaving(true);
     setSide(null);
     setTurn(0);
-    const to = backTo() ?? lifted.from;
+    const to = land ?? backTo() ?? lifted.from;
     const box = boxRef.current;
+    const finish = () => {
+      const back = returnTo.current;
+      if (back?.isConnected) back.focus({ preventScroll: true });
+      // The latest: ADD TO PARTY's sweep is known once the party has changed.
+      done.current();
+    };
     if (!box) {
-      onDone();
+      finish();
       return;
     }
     const a = box.animate([{ transform: transformOf(middle) }, { transform: transformOf(to) }], {
@@ -1710,11 +1796,11 @@ function LiftedCard({
       easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
       fill: 'forwards',
     });
-    a.onfinish = onDone;
+    a.onfinish = finish;
   };
-  const latest = useRef(putBack);
+  const latest = useRef(() => putBack());
   useEffect(() => {
-    latest.current = putBack;
+    latest.current = () => putBack();
   });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1752,7 +1838,7 @@ function LiftedCard({
   const arrow = { '--arrow': `${L.side.arrowPx}px`, '--fade': `${L.side.fadeSec}s` };
   return (
     <>
-      <div className={styles.veil} data-leaving={leaving || undefined} onClick={putBack} />
+      <div className={styles.veil} data-leaving={leaving || undefined} onClick={() => putBack()} />
       <p className={styles.liftHint} data-leaving={leaving || undefined}>
         {deviceLine(
           'Click the card’s left or right side to turn it over · click outside it to put it back',
@@ -1800,15 +1886,37 @@ function LiftedCard({
       </div>
       {!leaving && (
         <div
+          ref={rowRef}
           className={styles.turnButtons}
-          style={{ top: middle.y + CARD_H * (middle.w / CARD_W) + 16 }}
+          data-tut="lifted-card"
+          style={
+            {
+              top: middle.y + CARD_H * (middle.w / CARD_W) + 16,
+              '--row': `${L.button.rowPx}px`,
+            } as CSSProperties
+          }
         >
           <TurnButton onClick={() => turnBy(-1)}>◂ TURN</TurnButton>
+          <PartyButton
+            button={button}
+            minWidth={L.button.minWidthPx}
+            onAdd={() => putBack(onAdd())}
+            onTakeOut={() => putBack(onTakeOut())}
+          />
           <TurnButton onClick={() => turnBy(1)}>TURN ▸</TurnButton>
         </div>
       )}
     </>
   );
+}
+
+/** Was this focused with the keyboard? (False where the browser can't tell.) */
+function keyboardFocus(el: Element): boolean {
+  try {
+    return el.matches(':focus-visible');
+  } catch {
+    return false;
+  }
 }
 
 /** The turning arrows (↶ and ↷), the prototype's. */
@@ -2024,9 +2132,10 @@ function Spot({
 }) {
   const color = playerColor(colorId).shade;
   const data = hikerId ? cardFor(hikerId) : undefined;
+  const phone = useIsPhone();
   const drag = useDrag(
     hikerId ? { kind: 'pick', hikerId, spot: index } : null,
-    hikerId ? <Ghost hikerId={hikerId} start={start} /> : null,
+    hikerId ? <SelectGhost hikerId={hikerId} start={start} /> : null,
   );
   return (
     <div
@@ -2036,6 +2145,8 @@ function Spot({
       data-keep-moving=""
       data-glow={dragging || undefined}
       data-full={!!data || undefined}
+      // Where ADD TO PARTY's card lands before the spot's own card is drawn (69, section 2).
+      data-spot={index}
       data-leaving={leaving || undefined}
       aria-label={data ? `Hiker ${index + 1}: ${data.name}` : `Hiker ${index + 1}: empty`}
       {...dropProps}
@@ -2084,7 +2195,7 @@ function Spot({
           <span className={styles.plus}>
             <Icon name="plus" size={24} strokeWidth={2.6} />
           </span>
-          DRAG A HIKER HERE
+          {emptySpotWords(phone)}
         </div>
       )}
       {hovered && <div className={styles.dropHere}>{data ? 'DROP TO SWAP' : 'DROP TO ADD'}</div>}

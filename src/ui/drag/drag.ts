@@ -141,6 +141,15 @@ export interface DragApi {
 
 export const DragContext = createContext<DragApi | null>(null);
 
+/**
+ * The same handlers as `DragContext`, but a value that never changes: a drag
+ * source (`useDrag`), a target's registration (`useDrop`) and the ghost read
+ * this one, so they don't re-render as a drag starts, moves to another spot
+ * or ends (69-hiker-select-tap-and-drag.md, section 3). Its `state` is always
+ * null: the drag in progress is `useDragState`'s.
+ */
+export const DragApiContext = createContext<DragApi | null>(null);
+
 /** The drag in progress, if any. */
 export const useDragState = () => useContext(DragContext)?.state ?? null;
 
@@ -155,6 +164,41 @@ export function useDragPointer() {
 }
 const noSubscribe = () => () => {};
 const noPoint = () => null;
+
+/**
+ * The pointer's store itself, for code that follows it without re-rendering
+ * (the ghost writes its own style from it).
+ */
+export const useDragPointerStore = (): PointerStore | null =>
+  useContext(DragApiContext)?.pointer ?? null;
+
+/**
+ * Moves `el` to the pointer by `transform`, at most once a frame, until the
+ * returned stop is called: no layout, no paint and no re-render as it moves
+ * (69, section 3). `frame` is requestAnimationFrame (a test's stand-in).
+ */
+export function trackPointer(
+  el: { style: { transform: string } },
+  pointer: Pick<PointerStore, 'get' | 'subscribe'>,
+  frame: (cb: () => void) => number,
+  cancelFrame: (id: number) => void,
+): () => void {
+  let queued: number | null = null;
+  const write = () => {
+    queued = null;
+    const at = pointer.get();
+    if (at) el.style.transform = `translate3d(${at.x}px, ${at.y}px, 0)`;
+  };
+  // Where it is now, before the first paint.
+  write();
+  const stop = pointer.subscribe(() => {
+    if (queued === null) queued = frame(write);
+  });
+  return () => {
+    stop();
+    if (queued !== null) cancelFrame(queued);
+  };
+}
 
 export interface DragHandlers {
   onPointerDown?(e: PointerEvent<Element>): void;
@@ -172,7 +216,8 @@ export function useDrag(
   ghost: ReactNode,
   { disabled = false, stop = false }: { disabled?: boolean; stop?: boolean } = {},
 ): DragHandlers {
-  const api = useContext(DragContext);
+  // The handlers never change: a source doesn't re-render as a drag goes on.
+  const api = useContext(DragApiContext);
   if (!api || !payload || disabled) return {};
   return {
     'data-draggable': true,
@@ -200,7 +245,9 @@ export interface DropProps {
 
 /** Registers a drop target; `props(arg)` marks each of its spots. */
 export function useDrop(id: string, target: DropTarget) {
-  const api = useContext(DragContext);
+  // Registered once with the handlers that never change; marked from the drag's state.
+  const api = useContext(DragApiContext);
+  const state = useContext(DragContext)?.state ?? null;
   const live = useRef(target);
   useEffect(() => {
     live.current = target;
@@ -212,7 +259,6 @@ export function useDrop(id: string, target: DropTarget) {
       onDrop: (p, arg, at) => live.current.onDrop(p, arg, at),
     });
   }, [api, id]);
-  const state = api?.state ?? null;
   return {
     props(arg?: string): DropProps {
       const base: DropProps = { 'data-drop-id': id, ...(arg ? { 'data-drop-arg': arg } : {}) };

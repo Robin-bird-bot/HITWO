@@ -11,6 +11,9 @@
  * each row clips its cards at its own edges, so it can't see a card one
  * screen along a row. Any scroll (caught on the way down) or resize asks for
  * one check on the next frame; a card's state changes only when it crosses.
+ *
+ * While a card is dragged the watcher waits (`holdNearCards`), then checks
+ * once when the drag ends (69-hiker-select-tap-and-drag.md, section 3).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BALANCE } from '../../config/balance';
@@ -64,11 +67,12 @@ export interface NearWatch {
 const watched = new Set<NearWatch>();
 let queued = false;
 let listening = false;
+let held = false;
 
 /** Checks every watched card now (the next frame's check, or a test's). */
 export function checkNearCards(): void {
   queued = false;
-  if (typeof window === 'undefined') return;
+  if (held || typeof window === 'undefined') return;
   // In the app's own frame, so a turned app (PLAY SIDEWAYS ANYWAY) measures along its rows too.
   const view = viewSize();
   for (const w of watched) {
@@ -87,9 +91,20 @@ export function checkNearCards(): void {
 
 /** One check on the next frame (a scroll, a resize, the list sorted or grouped again). */
 export function scheduleNearCheck(): void {
-  if (queued || typeof window === 'undefined') return;
+  if (queued || held || typeof window === 'undefined') return;
   queued = true;
   window.requestAnimationFrame(checkNearCards);
+}
+
+/**
+ * A drag starts (true) or ends (false): while one is on, no checks; when it
+ * ends, one check on the next frame (69, section 3). The card being dragged
+ * stays built either way (`useNearCard`'s `keep`).
+ */
+export function holdNearCards(on: boolean): void {
+  if (held === on) return;
+  held = on;
+  if (!on) scheduleNearCheck();
 }
 
 /**
@@ -154,6 +169,7 @@ export function nearCardCounts(): { watched: number; built: number } {
 export function resetNearCards(): void {
   watched.clear();
   queued = false;
+  held = false;
   if (listening && typeof document !== 'undefined') {
     document.removeEventListener('scroll', scheduleNearCheck, { capture: true });
     window.removeEventListener('resize', scheduleNearCheck);

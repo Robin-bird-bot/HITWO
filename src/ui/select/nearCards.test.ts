@@ -13,12 +13,15 @@ import { lockOf } from '../../content/hikerLocks';
 import { ROSTER } from '../../content/roster';
 import { SHOW_DIFFICULTY } from '../debug/debugFlags';
 import { HikerSelect } from './HikerSelect';
+import selectSource from './HikerSelect.tsx?raw';
 import {
   checkNearCards,
   eagerCard,
+  holdNearCards,
   nearCardCounts,
   nearness,
   resetNearCards,
+  scheduleNearCheck,
   unwatchNear,
   useNearCard,
   watchNear,
@@ -137,6 +140,37 @@ describe('the watcher', () => {
     expect(setA).toHaveBeenCalledWith(true);
     expect(setB).toHaveBeenCalledWith(true);
     expect(nearCardCounts()).toEqual({ watched: 2, built: 2 });
+  });
+});
+
+describe('while a card is dragged (69-hiker-select-tap-and-drag.md, section 3)', () => {
+  it('the watcher waits, then checks once when the drag ends', () => {
+    const { frame } = fakeWindow();
+    const c = card(4, 0);
+    const set = vi.fn();
+    watchNear(c.el, false, set);
+    frame();
+    holdNearCards(true);
+    c.move(0.5, 0);
+    // Scrolls and checks during the drag do nothing.
+    scheduleNearCheck();
+    checkNearCards();
+    frame();
+    expect(set).not.toHaveBeenCalled();
+    // The drag ends: one check on the next frame.
+    holdNearCards(false);
+    expect(set).not.toHaveBeenCalled();
+    frame();
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(set).toHaveBeenLastCalledWith(true);
+  });
+
+  it('Hiker Select holds it from the drag’s start to its end, and lets go when it closes', () => {
+    expect(selectSource).toContain(
+      'const holdDuringDrag = (drag: DragState | null) => holdNearCards(!!drag);',
+    );
+    expect(selectSource).toMatch(/<DragLayer [^>]*onDragChange=\{holdDuringDrag\}/);
+    expect(selectSource).toContain('useEffect(() => () => holdNearCards(false), []);');
   });
 });
 
