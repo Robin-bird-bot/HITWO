@@ -5,15 +5,18 @@
  *
  * It follows the map weather setting: Full, half the amounts on Light, and
  * nothing on Off or under reduced motion. It runs at a steady [30] frames a
- * second, and pauses while a window covers the map or the page is hidden.
+ * second ([15] with Lighter effects on: 68-hike-lag-and-crashes.md, section
+ * 3), and pauses while a window, the reveal or a pop-up covers the map, or
+ * the page is hidden, keeping its last frame.
  *
  * It follows the live camera (68, section 2): each frame it draws, it reads
  * the camera store and moves the canvas to match, so the water stays on the
  * land while the map pans between its frames.
  */
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { MAP_STYLE } from '../../../config/mapStyle';
+import { useLighter } from '../../app/device';
 import { STAGE_HEIGHT, STAGE_WIDTH } from '../../stage/fitStage';
+import { canvasFps, frameCap } from '../canvasFrames';
 import { placeCover, stageCover, type CameraStore } from '../cameraStore';
 import { stageToWorld, type Bounds, type Camera } from '../mapLayout';
 import type { WaterModel } from './model';
@@ -29,7 +32,7 @@ export interface MapWaterProps {
   reduced: boolean;
   /** Wind weather: the ripples drift faster. */
   wind: boolean;
-  /** A window covers the map: hold still. */
+  /** A window, the reveal or a pop-up covers the map: hold still. */
   paused?: boolean;
   /** The land's reveal mask: the Oregon Coast's waves show only where the map is painted. */
   reveal?: RevealSource;
@@ -57,6 +60,7 @@ export function MapWater({
     placeCover(ref.current, drawn.current ?? store.get(), bounds);
   });
   const off = level === 'off' || reduced;
+  const fps = canvasFps('water', useLighter());
 
   useEffect(() => {
     if (off || paused) return;
@@ -65,13 +69,11 @@ export function MapWater({
     if (!canvas || !ctx) return;
     const coast = new CoastPainter();
     const start = performance.now();
-    const step = 1000 / MAP_STYLE.water.fps;
-    let last = 0;
+    const cap = frameCap(fps);
     let frame = 0;
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
-      if (document.hidden || now - last < step) return;
-      last = now;
+      if (document.hidden || !cap.due(now)) return;
       const { model: m, level: lv, wind: wd, reveal: rv, bounds: b } = latest.current;
       const cam = store.get();
       const at = stageToWorld(cam, { x: 0, y: 0 }, b);
@@ -95,7 +97,7 @@ export function MapWater({
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [off, paused, model, store]);
+  }, [off, paused, model, store, fps]);
 
   if (off) return null;
   return (

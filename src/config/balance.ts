@@ -10568,6 +10568,17 @@ export const BALANCE = {
       monster: { holdSec: 0.7, shakePx: 3, turnSec: 0.45, musicAfterSec: 0.9 },
     },
     /**
+     * The crash guard (68-hike-lag-and-crashes.md, section 5): a busy marker
+     * left behind less than `freshMin` minutes ago means the page closed while
+     * a heavy moment was on screen, so the game picks up there in its lightest
+     * form. Where there's no CONTINUE button to sit under (the night's reel,
+     * the summit, a pack opening), its line shows as a note for `noteSec`.
+     */
+    crashGuard: {
+      freshMin: 10, // TODO(wyatt): [10], spec 68 §5
+      noteSec: 6, // TODO(wyatt): Claude's guess, [6 s] ("a few seconds"), spec 68 §5
+    },
+    /**
      * A recipe slot that takes several resources shows each in turn, this
      * long apiece, with a quick fade (39-phase-12c.md, #13; Claude's idea).
      * TODO(wyatt): [1.5 s].

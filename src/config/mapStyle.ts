@@ -204,6 +204,26 @@ export const MAP_STYLE = {
       tint: 0.25,
     },
     fps: 30,
+    /**
+     * With Lighter effects on (68-hike-lag-and-crashes.md, section 3), the
+     * canvas redraws this many times a second instead of `fps`.
+     */
+    lighterFps: 15, // TODO(wyatt): [15], spec 68 §3 (and [30] for `fps`)
+  },
+
+  /**
+   * The map's weather canvas (41-phase-12d.md, section 6; 68-hike-lag-and-
+   * crashes.md, section 3): it redraws at most `fps` times a second, and
+   * `lighterFps` with Lighter effects on. It stops while a window, the
+   * reveal or a pop-up covers the map.
+   */
+  weather: {
+    fps: 30, // TODO(wyatt): [30], spec 68 §3
+    lighterFps: 15, // TODO(wyatt): [15], spec 68 §3
+    /** The longest step the particles take at once (s): a slower frame takes several. */
+    maxStepSec: 0.05,
+    /** After a long gap (a hidden tab, a pause), at most this much time passes (s). */
+    maxGapSec: 0.25,
   },
 
   /** Place names. TODO(wyatt): sizes [14–17] px; woods over [6] tiles' area, meadows over [4]. */

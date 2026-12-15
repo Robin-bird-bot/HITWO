@@ -5,8 +5,9 @@
  * loops forever has a pause rule beside each rule that runs it,
  * `html[data-lighter] <that selector> { animation-play-state: paused }`, and
  * the ones that run once and stop have none. Five loops the checklist missed
- * (they animate custom properties) are held too. The Storm drifts by
- * `transform`, not `background-position`.
+ * (they animate custom properties) are held too, and so are loops added
+ * since (the reveal card's bob, section 5). The Storm drifts by `transform`,
+ * not `background-position`.
  */
 import { describe, expect, it } from 'vitest';
 import checklist from '../../../docs/design/tools/dec14-repaint-loops.txt?raw';
@@ -66,6 +67,11 @@ const MISSED: readonly Loop[] = [
   { file: 'src/ui/items/ItemCard.module.css', name: 'rainbow', infinite: true },
 ];
 
+/** Loops added since the checklist: the settled reveal card's bob (68, section 5). */
+const ADDED: readonly Loop[] = [
+  { file: 'src/ui/reveal/CardReveal.module.css', name: 'revealBob', infinite: true },
+];
+
 /**
  * What a pause rule may add to the selector it holds: the exceptions that keep moving.
  * - `:not([data-keep-moving] *)`: Hiker Select's chosen spots and lifted card (the files they draw).
@@ -116,8 +122,8 @@ describe('68 §3: the checklist of loops that repaint', () => {
     expect(new Set(loops.map((l) => l.file)).size).toBe(27);
   });
 
-  it('every keyframe it lists (and the five it missed) is still in its file, run as listed', () => {
-    for (const loop of [...LISTED, ...MISSED]) {
+  it('every keyframe it lists (and the five it missed, and the ones added) is still in its file, run as listed', () => {
+    for (const loop of [...LISTED, ...MISSED, ...ADDED]) {
       const css = sheet(loop.file);
       expect(keyframeNames(css), `${loop.file}: ${loop.name}`).toContain(loop.name);
       const runs = runners(cssRules(css), loop.name);
@@ -128,7 +134,7 @@ describe('68 §3: the checklist of loops that repaint', () => {
 });
 
 describe('68 §3: with Lighter effects on, every loop holds still', () => {
-  const loops = [...LISTED.filter((l) => l.infinite), ...MISSED];
+  const loops = [...LISTED.filter((l) => l.infinite), ...MISSED, ...ADDED];
 
   it.each(loops.map((l) => [`${l.file.replace('src/ui/', '')}: ${l.name}`, l] as const))(
     '%s has a pause rule beside each rule that runs it',

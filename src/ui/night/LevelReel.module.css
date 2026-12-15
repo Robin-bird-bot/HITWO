@@ -16,6 +16,16 @@
   }
 }
 
+/* The crash guard's note (68-hike-lag-and-crashes.md, section 5): just over the reel, a few seconds. */
+.pickedUp {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  z-index: 2;
+  width: max-content;
+  transform: translate(-50%, -8px);
+}
+
 .head {
   display: flex;
   justify-content: space-between;

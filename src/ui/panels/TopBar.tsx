@@ -14,6 +14,8 @@ import { setUiMode, useUiMode, type UiMode } from '../app/uiMode';
 import { resetWindowLayout } from '../windows/windowLayout';
 import { debugEnabled } from '../debug/debugEnabled';
 import { openDebugPanel, useDebugPanelHere } from '../debug/useBacktickToggle';
+import { busyGuard } from '../app/busyMarker';
+import { CLEAR_BUSY } from '../app/crashWords';
 import {
   AUTO_PASS_SETTING,
   SHOW_PLACED_SETTING,
@@ -484,6 +486,10 @@ export function SettingsBody({
               Open the debug panel
             </button>
           )}
+          {/* The crash guard (68-hike-lag-and-crashes.md, section 5): the stored marker and this visit's. */}
+          <button type="button" className={styles.codeGo} onClick={() => busyGuard.clearAll()}>
+            {CLEAR_BUSY}
+          </button>
           {testing && (
             <label className={styles.switchRow}>
               <input

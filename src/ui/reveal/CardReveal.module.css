@@ -15,9 +15,15 @@
   pointer-events: none;
 }
 
-/* The "!" over the landing hiker: big, outlined dark, with a white rim. */
+/*
+ * The "!" over the landing hiker: big, outlined dark, with a white rim. It's moved by transform
+ * only (its place, shake and pop), never left/top, so the outlined glyph's filters are drawn
+ * once (68-hike-lag-and-crashes.md, section 5).
+ */
 .bang {
   position: absolute;
+  left: 0;
+  top: 0;
   transform-origin: 50% 100%;
   pointer-events: none;
   will-change: transform, opacity;
@@ -42,7 +48,11 @@
   filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.45));
 }
 
-/* A card: its back, or its face once flipped. */
+/*
+ * A card: its back, or its face once flipped. Its shadow and glow are box-shadows on the flipper
+ * with the card's corners (they flip with it), not drop-shadow filters redrawn as it moves
+ * (68-hike-lag-and-crashes.md, section 5).
+ */
 .card {
   position: absolute;
   width: 280px;
@@ -53,24 +63,49 @@
   cursor: pointer;
   transform-origin: 50% 50%;
   will-change: transform, left, top, opacity;
-  filter: drop-shadow(0 18px 26px rgba(0, 0, 0, 0.5));
-}
-
-.card[data-settled] {
-  filter: drop-shadow(0 18px 26px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 22px var(--glow));
 }
 
 /* A Split Path: the highlighted card stands up a little; the other dims. */
 .card[data-chosen] {
   scale: 1.05;
-  filter: drop-shadow(0 18px 26px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 30px var(--glow))
-    drop-shadow(0 0 3px #fbf4e2);
   transition: scale 0.15s ease-out;
 }
 
 .card[data-other] {
-  filter: drop-shadow(0 18px 26px rgba(0, 0, 0, 0.5)) brightness(0.72);
   transition: scale 0.15s ease-out;
+}
+
+/* The settled card's slow bob: `revealFrame`'s wave, as a CSS loop on transform. */
+.bob {
+  display: block;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+}
+
+.card[data-bob] .bob {
+  animation: revealBob calc(var(--bob-sec) / 2) cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
+  /* From the middle, heading down, as the wave starts. */
+  animation-delay: calc(var(--bob-sec) / -4);
+}
+
+/* Lighter effects (68, section 3): it holds still, in the middle. */
+:global(html[data-lighter]) .card[data-bob] .bob {
+  animation-play-state: paused;
+}
+
+@keyframes revealBob {
+  from {
+    transform: translateY(calc(var(--bob-px) * -1));
+  }
+  to {
+    transform: translateY(var(--bob-px));
+  }
+}
+
+/* The other card dims: a still filter on the box that bobs, so it's drawn once. */
+.card[data-other] .bob {
+  filter: brightness(0.72);
 }
 
 .flipper {
@@ -78,6 +113,21 @@
   display: block;
   width: 100%;
   height: 100%;
+  border-radius: 14px;
+  box-shadow: 0 18px 26px rgba(0, 0, 0, 0.5);
+}
+
+.card[data-settled] .flipper {
+  box-shadow:
+    0 18px 26px rgba(0, 0, 0, 0.5),
+    0 0 22px var(--glow);
+}
+
+.card[data-chosen] .flipper {
+  box-shadow:
+    0 0 3px #fbf4e2,
+    0 0 30px var(--glow),
+    0 18px 26px rgba(0, 0, 0, 0.5);
 }
 
 .back {
@@ -154,7 +204,10 @@
   font-size: 16px;
   letter-spacing: 0.06em;
   white-space: nowrap;
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+  /* Its own soft shadow too, where it stands above the card's (68, section 5). */
+  box-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.35),
+    0 6px 12px rgba(0, 0, 0, 0.35);
 }
 
 /* The name's ribbon, across the poster's foot, with notched ends. */
@@ -170,7 +223,20 @@
   padding: 0 26px;
   background: var(--tone);
   clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 50%, 100% 100%, 0 100%, 12px 50%);
-  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.3);
+}
+
+/*
+ * The ribbon's shadow: its shape again, 3 px lower and dark, under it. (A box-shadow on the
+ * ribbon is cut off by its notched ends; its ends stand past the card's own shadow.)
+ */
+.ribbonShadow {
+  position: absolute;
+  left: -10px;
+  right: -10px;
+  bottom: 27px;
+  height: 46px;
+  background: rgba(0, 0, 0, 0.3);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 50%, 100% 100%, 0 100%, 12px 50%);
 }
 
 .ribbonText {
@@ -232,6 +298,55 @@
   top: 760px;
   color: #e9b44c;
   font-size: 28px;
+}
+
+/* A reopened hike (68, section 5): CONTINUE: {name} under the card, and the crash line under it. */
+.resume {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 680px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.resume[data-split] {
+  top: 812px;
+}
+
+.continue {
+  min-width: 420px;
+  height: 76px;
+  padding: 0 36px;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  background: var(--gold);
+  color: var(--ink);
+  box-shadow: 5px 5px 0 var(--ink);
+  font-family: var(--font-pixel);
+  font-size: 30px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.continue:hover {
+  background: #f2c25e;
+}
+
+.continue:active {
+  transform: translate(3px, 3px);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.continue:focus-visible {
+  outline: 3px solid #f1eadb;
+  outline-offset: 4px;
 }
 
 /* The Woods Monster's card (53-dec-7, section 17): the back turning black, two eyes, the words. */

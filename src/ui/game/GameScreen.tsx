@@ -138,6 +138,14 @@ import { TrialDetails } from '../challenge/TrialWindow';
 import { showsResult, type ResultToShow } from '../challenge/showsResult';
 import { ChallengeWindow } from '../challenge/ChallengeWindow';
 import { CardReveal } from '../reveal/CardReveal';
+import {
+  busyGuard,
+  CHALLENGE_MOMENT,
+  demoAfterCrash,
+  recoveredIn,
+  twiceInARow,
+  useRecovered,
+} from '../app/busyMarker';
 import { OpportunityWindow } from '../opportunity/OpportunityWindow';
 import { passedAsOpened, revealCardsFor, type PassedOpening } from '../reveal/revealFor';
 import { LevelUpScreen } from '../levelUp/LevelUpScreen';
@@ -942,6 +950,20 @@ export function GameScreen({
     ? state.log.findLast((e) => e.kind === 'challengeOpened' && e.tileId === openChallenge.tileId)
     : undefined;
   const revealKey = openChallenge ? `${openChallenge.tileId}#${opening?.id ?? 'x'}` : null;
+  // A reopened hike (68-hike-lag-and-crashes.md, section 5): opened from the menu while
+  // waiting on a card (a new hike never starts with one), its reveal is resumed: the card
+  // face up at once with CONTINUE, and nothing heavy starts until that tap. Later openings
+  // play as usual. Not in the tutorial, whose lessons open on a card to click.
+  const [resumedKey] = useState(() => (!sandbox && state.challenge ? revealKey : null));
+  // The crash guard (section 5): this hike's challenge that closed the game last time plays
+  // in its lightest form until it resolves; twice in a row, without the demo, water or weather.
+  const recovered = useRecovered();
+  const [slotHere] = useState(() => gameStore.where());
+  const crashed = recoveredIn(recovered, CHALLENGE_MOMENT, slotHere);
+  const heavyOff = twiceInARow(crashed);
+  useEffect(() => {
+    if (crashed && !state.challenge) busyGuard.end();
+  }, [crashed, state.challenge]);
   const [revealOpened, setRevealOpened] = useState<string | null>(null);
   // A one-button opportunity or Hot Springs plays in its own window (47, section 7.1).
   const openOpp = openChallenge ? CARDS[openChallenge.cardId] : undefined;
@@ -1965,7 +1987,11 @@ export function GameScreen({
   // Ranger Station, a minigame or the infoboard; it keeps going under small windows.
   const weatherKind = dbg.grade?.weather ?? state.weather.today;
   const weatherOn =
-    !stationShown?.station && !infoboardOpen && !(state.challenge && minigame && !autoPass);
+    !stationShown?.station &&
+    !infoboardOpen &&
+    !(state.challenge && minigame && !autoPass) &&
+    // Two crashes in a row on this challenge: off until it's played (68, section 5).
+    !heavyOff;
 
   // A main window hides every other panel until it closes (39-phase-12c.md, #12).
   const mainWindow =
@@ -1988,6 +2014,9 @@ export function GameScreen({
     smogNoticeUp ||
     !!state.summitChoice;
   const injuryFlash = useInjuryFlashQueue(state, injuryHold);
+  // Something covers the map (a window, the reveal, a pop-up, a big screen, the loading
+  // screen): the water and weather canvases stop on their last frame (68, section 3).
+  const mapCovered = injuryHold;
   const partyPlate = (style: CSSProperties) => (
     <PartyInjuries
       state={state}
@@ -2072,6 +2101,7 @@ export function GameScreen({
                         palette: paletteFor(section.biome),
                         level: weatherEffects,
                         reduced: reduceMotion,
+                        paused: mapCovered,
                       },
                     }
                   : {})}
@@ -2094,10 +2124,11 @@ export function GameScreen({
                   ? {
                       water: {
                         model: water.model,
-                        level: weatherEffects,
+                        // Two crashes in a row on this challenge: off until it's played (68, section 5).
+                        level: heavyOff ? 'off' : weatherEffects,
                         reduced: reduceMotion,
                         wind: state.weather.today === 'wind',
-                        paused: windowOpen,
+                        paused: mapCovered,
                         reveal,
                       },
                       ...(water.rides.size ? { rideOf: (id: string) => water.rides.get(id) } : {}),
@@ -2639,6 +2670,8 @@ export function GameScreen({
                   hikers={minigame.hikers}
                   settings={minigame.challenge.settings ?? {}}
                   {...(minigameMods ? { mods: minigameMods } : {})}
+                  // After a crash its demo waits for PLAY; twice in a row, there's none (68, section 5).
+                  {...(crashed ? { lightDemo: demoAfterCrash(crashed) } : {})}
                   onFinish={(result, spent, skipped) =>
                     dispatch(finishAction(state, result, spent, skipped))
                   }
@@ -2682,6 +2715,8 @@ export function GameScreen({
                     ? { hikerId: openChallenge.leaderId ?? openChallenge.hikerIds[0] }
                     : {})}
                   landDelaySec={BALANCE.audio.walkSec}
+                  resumed={revealKey === resumedKey || !!crashed}
+                  pickedUp={!!crashed}
                   onPick={(cardId) => dispatch({ type: 'chooseChallenge', cardId })}
                   onOpen={() => setRevealOpened(revealKey)}
                   onDone={() => setRevealGone(revealKey)}

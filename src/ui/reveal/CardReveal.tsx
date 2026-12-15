@@ -28,8 +28,26 @@
  * a second or more before they show; if they still aren't in after [0.4 s],
  * the loading mark shows in the middle (63-phone-patch.md, section 8).
  * Nothing waits for them.
+ *
+ * Lighter (68-hike-lag-and-crashes.md, section 5):
+ * - **It draws frames only while something moves:** once the card is face up,
+ *   every cue played and the hint faded in, the loop rests until the click;
+ *   the card's bob is a CSS loop on `transform` (held still with Lighter
+ *   effects). The shadows are `box-shadow`s, and the "!" moves by `transform`,
+ *   so its outlined glyph is drawn once.
+ * - **Resumed** (a hike reopened on a challenge, or after a crash): the card
+ *   is face up where the reveal leaves it, at once and still, with no loop
+ *   and no sound, and a big CONTINUE: {name} under it opens it. A Split
+ *   Path's two cards are face up and still under PICK ONE, and a tap on one
+ *   picks and opens it. After a crash, the "picked up here" line shows under
+ *   the button (or under PICK ONE).
+ * - **The crash guard:** the busy marker is kept while it's up (a resumed
+ *   reveal from its tap on).
  */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useBusy } from '../app/busyMarker';
+import { continueLabel } from '../app/crashWords';
+import { PickedUpNote } from '../app/PickedUpNote';
 import { sfx } from '../../audio/engine';
 import type { MusicScene } from '../../audio/music';
 import { MUSIC_LAYER, useMusic } from '../../audio/useMusic';
@@ -61,6 +79,7 @@ import {
   revealKey,
   revealPress,
   ribbonTone,
+  stillAt,
   stingFor,
   tierOf,
   type Cue,
@@ -188,6 +207,7 @@ export function CardFace({ card }: { card: RevealCard }) {
       </div>
       <span className={styles.numeral}>{tierLabel(card.tier)}</span>
       {card.badge && <span className={styles.badge}>{card.badge}</span>}
+      <span className={styles.ribbonShadow} aria-hidden="true" />
       <span className={styles.ribbon}>
         <span className={styles.ribbonText} style={{ fontSize: ribbonFontPx(name) }}>
           {name}
@@ -205,6 +225,8 @@ export function CardReveal({
   onPick,
   onOpen,
   onDone,
+  resumed = false,
+  pickedUp = false,
 }: {
   /** One card, or a Split Path's two. */
   cards: readonly RevealCard[];
@@ -220,6 +242,13 @@ export function CardReveal({
   onOpen(): void;
   /** The lift is done: the reveal goes. */
   onDone(): void;
+  /**
+   * A reopened hike (68, section 5): face up and still at once, no sound, and
+   * CONTINUE: {name} (a Split Path: PICK ONE) opens it.
+   */
+  resumed?: boolean;
+  /** After a crash: the "picked up here" line under CONTINUE (or PICK ONE). */
+  pickedUp?: boolean;
 }) {
   // Fixed at mount: a Split Path's pick changes the open challenge under it.
   const [cards] = useState(() => given);
@@ -231,8 +260,15 @@ export function CardReveal({
   const monster = !split && !!first.monster;
   const opts = { faceUp: faceUp && !monster, reduced, monster };
   const rootRef = useRef<HTMLDivElement>(null);
-  const [frame, setFrame] = useState<RevealFrame>(() => revealFrame(-1, opts));
-  const [frame2, setFrame2] = useState<RevealFrame>(() => revealFrame(-1, opts));
+  // Resumed: where the reveal leaves it, from the first frame.
+  const [frame, setFrame] = useState<RevealFrame>(() =>
+    revealFrame(resumed ? stillAt(opts, split) : -1, opts),
+  );
+  const [frame2, setFrame2] = useState<RevealFrame>(() =>
+    revealFrame(resumed ? stillAt(opts, split) - R.splitGapSec : -1, opts),
+  );
+  // Frames are drawn only while something moves: until it's still, then from the click.
+  const [looping, setLooping] = useState(!resumed);
   const [bangAt, setBangAt] = useState<Point | null>(null);
   const [from, setFrom] = useState<Point | null>(null);
   const [music, setMusic] = useState<MusicScene | null>(null);
@@ -281,6 +317,7 @@ export function CardReveal({
   };
 
   useEffect(() => {
+    if (!looping) return;
     const fire = (cue: Cue) => {
       const { cards: cs, picked: p } = latest.current;
       const card = cs[p ?? 0]!;
@@ -294,6 +331,7 @@ export function CardReveal({
       }
     };
     const cues = revealCues(opts);
+    const still = stillAt(opts, latest.current.cards.length > 1);
     let raf = 0;
     const tick = () => {
       const now = performance.now();
@@ -330,14 +368,18 @@ export function CardReveal({
           latest.current.onDone();
           return;
         }
+      } else if (t >= still) {
+        // Face up, every cue played, the hint in: the loop rests until the click (the bob is CSS).
+        setLooping(false);
+        return;
       }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-    // The reveal runs once, from mount.
+    // The reveal runs from mount until it's still, then again from the click.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [looping]);
 
   const settled = frame.settled && (!split || frame2.settled);
 
@@ -360,6 +402,13 @@ export function CardReveal({
   /** The click that opens: the card lifts into its window. */
   const open = (index = 0) => {
     if (liftStart.current !== null) return;
+    if (resumed && start.current === null) {
+      // Its clock starts where the reveal leaves it; nothing it would have played plays now.
+      start.current = performance.now();
+      skipBy.current = stillAt(opts, split);
+      for (const c of revealCues(opts)) fired.current.add(c.cue);
+      if (!split && first.music) setMusic({ ...first.music, immediate: true });
+    }
     if (split) {
       const card = cards[index]!;
       setPicked(index);
@@ -368,6 +417,7 @@ export function CardReveal({
     }
     sfx('ui.click');
     liftStart.current = performance.now();
+    setLooping(true);
     emitTut('cardOpen');
     onOpen();
   };
@@ -400,6 +450,8 @@ export function CardReveal({
   const lifting = lift !== null;
   const dim = lifting ? frame.dim * (1 - lift.p) : frame.dim;
   const hint = lifting ? 0 : frame.hint;
+  // The crash guard (68, section 5): a resumed reveal is light until its tap.
+  useBusy('reveal', !resumed || lifting);
 
   /** Each card's place and look. */
   const cardStyle = (i: number, f: RevealFrame): CSSProperties => {
@@ -417,7 +469,7 @@ export function CardReveal({
     } else {
       y = cy + f.card.from * (-CARD_H / 2 - 40 - cy);
     }
-    y += f.bob;
+    // The settled card's bob is CSS (`.bob`), not a frame each.
     if (lift) {
       const mine = !split || picked === i;
       if (mine && lift.target && !reduced) {
@@ -454,7 +506,14 @@ export function CardReveal({
     <div
       ref={rootRef}
       className={`${styles.root} ${FADE_IN}`}
-      style={fadeStyle()}
+      style={
+        {
+          ...fadeStyle(),
+          // The settled card's bob, as `revealFrame`'s wave (68, section 5).
+          '--bob-px': `${R.bobPx}px`,
+          '--bob-sec': `${R.bobSec}s`,
+        } as CSSProperties
+      }
       role="dialog"
       aria-modal="true"
       aria-label={label}
@@ -479,13 +538,12 @@ export function CardReveal({
     >
       <div className={styles.dim} style={{ opacity: dim }} />
       {frame.bang && bangAt && (
+        // Moved by transform only, so the outlined glyph inside is drawn once (68, section 5).
         <div
           className={styles.bang}
           style={{
-            left: bangAt.x + frame.bang.shakeX,
-            top: bangAt.y - 6,
             opacity: frame.bang.opacity,
-            transform: `translate(-50%, -100%) scale(${frame.bang.scale})`,
+            transform: `translate(${bangAt.x + frame.bang.shakeX}px, ${bangAt.y - 6}px) translate(-50%, -100%) scale(${frame.bang.scale})`,
           }}
         >
           <Bang kind={first.kind} tier={dealTier(first)} />
@@ -504,6 +562,7 @@ export function CardReveal({
               data-tut="card-reveal"
               style={{ ...cardStyle(i, f), '--glow': glow } as CSSProperties}
               data-settled={(f.settled && !lifting) || undefined}
+              data-bob={(f.settled && !lifting && !resumed && !reduced) || undefined}
               data-chosen={(split && settled && chosen === i && !lifting) || undefined}
               data-other={(split && settled && chosen !== i && !lifting) || undefined}
               aria-label={card.name}
@@ -518,24 +577,26 @@ export function CardReveal({
                 act(revealPress(inputState(), i));
               }}
             >
-              <span
-                className={styles.flipper}
-                style={{
-                  transform: `translateX(${f.card.shakeX ?? 0}px) scaleX(${f.card.scaleX})`,
-                }}
-              >
-                {monster ? (
-                  <MonsterCard back={back} turn={f.card.turn ?? 0} />
-                ) : f.card.front ? (
-                  <CardFace card={card} />
-                ) : (
-                  <img className={styles.back} src={back} alt="" draggable={false} />
-                )}
-                {card.tag && (
-                  <span className={styles.tag} style={{ background: SPECIAL_LOOK.extreme.bg }}>
-                    {card.tag}
-                  </span>
-                )}
+              <span className={styles.bob}>
+                <span
+                  className={styles.flipper}
+                  style={{
+                    transform: `translateX(${f.card.shakeX ?? 0}px) scaleX(${f.card.scaleX})`,
+                  }}
+                >
+                  {monster ? (
+                    <MonsterCard back={back} turn={f.card.turn ?? 0} />
+                  ) : f.card.front ? (
+                    <CardFace card={card} />
+                  ) : (
+                    <img className={styles.back} src={back} alt="" draggable={false} />
+                  )}
+                  {card.tag && (
+                    <span className={styles.tag} style={{ background: SPECIAL_LOOK.extreme.bg }}>
+                      {card.tag}
+                    </span>
+                  )}
+                </span>
               </span>
             </button>
             {split && (
@@ -560,10 +621,33 @@ export function CardReveal({
         <p className={styles.hint} data-split="" style={{ opacity: settled && !lifting ? 1 : 0 }}>
           <span data-tut="card-reveal">PICK ONE</span>
         </p>
+      ) : resumed ? (
+        // A reopened hike: the pop-up waits behind this (68, section 5).
+        <div className={styles.resume} style={{ opacity: lifting ? 0 : 1 }}>
+          <button
+            type="button"
+            className={styles.continue}
+            data-tut="card-reveal"
+            disabled={lifting}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              act(revealPress(inputState(), 0));
+            }}
+          >
+            {continueLabel(first.name)}
+          </button>
+          {pickedUp && <PickedUpNote />}
+        </div>
       ) : (
         <p className={styles.hint} style={{ opacity: hint }}>
           <span data-tut="card-reveal">{touch ? 'TAP TO OPEN' : 'CLICK TO OPEN'}</span>
         </p>
+      )}
+      {split && resumed && pickedUp && !lifting && (
+        <div className={styles.resume} data-split="">
+          <PickedUpNote />
+        </div>
       )}
       {artLate && !lift && <LoadingMark />}
     </div>

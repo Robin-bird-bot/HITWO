@@ -710,3 +710,13 @@
     animation: none;
   }
 }
+
+/* The crash guard's note (68-hike-lag-and-crashes.md, section 5): bottom middle, a few seconds. */
+.pickedUp {
+  position: absolute;
+  left: 50%;
+  bottom: 40px;
+  z-index: var(--layer-toasts);
+  width: max-content;
+  transform: translateX(-50%);
+}

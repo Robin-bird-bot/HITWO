@@ -20,6 +20,8 @@ import { loop, sfx, type LoopHandle } from '../../audio/engine';
 import { BALANCE } from '../../config/balance';
 import { partyOf, treesOf, xpForLevel, type Action, type GameState } from '../../engine';
 import { useReducedMotion } from '../app/useReducedMotion';
+import { busyGuard, recoveredIn } from '../app/busyMarker';
+import { gameStore } from '../app/gameStore';
 import { Icon } from '../icons/Icon';
 import {
   barFills,
@@ -65,6 +67,11 @@ export function NightCamp({
   onAction(action: Action): void;
 }) {
   const reduced = useReducedMotion();
+  // The crash guard (68-hike-lag-and-crashes.md, section 5): the reel closed the game last
+  // time, so tonight's reel plays in its reduced-motion form, with the "picked up" note.
+  const [crashLight] = useState(
+    () => !!recoveredIn(busyGuard.recovered(), ['levelReel'], gameStore.where()),
+  );
   // What tonight shows is fixed when it opens.
   const [plan] = useState(() => recapPlan(state));
   const fills = useMemo(() => barFills(plan), [plan]);
@@ -404,7 +411,8 @@ export function NightCamp({
             key={rolling}
             state={state}
             level={rolling}
-            reduced={reduced}
+            reduced={reduced || crashLight}
+            pickedUp={crashLight}
             onRoll={() => onAction({ type: 'rollLevel' })}
             onGive={(hikerId) => onAction({ type: 'giveRollTrinket', hikerId })}
             onLanded={(e) => {

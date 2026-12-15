@@ -66,6 +66,7 @@ import { TurnSideways } from './ui/device/TurnSideways';
 import { useSidewaysPage } from './ui/device/sideways';
 import { usePhonePage } from './ui/device/usePhonePage';
 import { useLighterPage } from './ui/device/lighterPage';
+import { busyGuard, slotToReopen } from './ui/app/busyMarker';
 
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 const noSubscribe = () => () => undefined;
@@ -80,6 +81,9 @@ const go = (change: () => void) => {
 
 export function App() {
   usePhonePage();
+  // The crash guard (68-hike-lag-and-crashes.md, section 5): the busy marker left behind is
+  // read once, first thing, before any moment writes its own.
+  useState(() => busyGuard.recover());
   // How are you playing? (60-phone-controls.md, section 1): asked every launch,
   // unless the URL already says (`?device=phone`, for testing).
   const [picked, setPicked] = useState(() => deviceFromThisUrl() !== null);
@@ -197,6 +201,36 @@ function Screens({
     // While hiker select is up: the packing machine's sheets load (59, section 7).
     if (screen === 'select') preloadSheets();
   }, [screen]);
+  /**
+   * The crash guard (68-hike-lag-and-crashes.md, section 5; Wyatt, Dec 14): the page
+   * closed during a heavy moment in a hike, so after the device pick that hike opens by
+   * itself, as Continue opens it (its loading screen), skipping Who's Hiking and the menu.
+   * Once a visit; anything that doesn't check out starts as usual.
+   */
+  const reopenAfterCrash = (through: (change: () => void) => void) => {
+    const at = slotToReopen(busyGuard.takeReopen(), passStore.getSnapshot().list, (id, slot) =>
+      passStore.peekSlot(id, slot),
+    );
+    if (!at) return;
+    through(() => {
+      passStore.pick(at.passId);
+      gameStore.open(at.passId, at.slot);
+      setEntering(true);
+      setMenuStart(null);
+      setScreen('game');
+    });
+  };
+  /** How are you playing?'s pick: a hike the game closed on opens at once, on its loading screen. */
+  const pickedDevice = () => {
+    onDevicePicked();
+    reopenAfterCrash((change) => change());
+  };
+  // The device already picked at launch (`?device=` in the URL): through the spotlight.
+  useEffect(() => {
+    if (devicePicked) reopenAfterCrash(go);
+    // Once, at launch; after the pick, the pick's own press does it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (hash.startsWith('#debug-map')) return <DebugMap hash={hash} />;
   if (hash.startsWith('#debug-cards') && debugEnabled()) return <DebugCards />;
@@ -215,7 +249,7 @@ function Screens({
   if (hash.startsWith('#mockup-hiker-cards') && debugEnabled()) return <HikerCardsMockup />;
 
   // How are you playing? (60, section 1): first, every launch, before Who's Hiking and its deal.
-  if (!devicePicked) return <DevicePick onPicked={onDevicePicked} />;
+  if (!devicePicked) return <DevicePick onPicked={pickedDevice} />;
 
   /**
    * A new hike starts in its slot (section 3.2): the chosen one, else the open
