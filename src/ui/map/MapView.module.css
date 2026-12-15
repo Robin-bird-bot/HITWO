@@ -1438,6 +1438,34 @@
   box-shadow: inset 0 0 220px rgba(0, 0, 0, 0.35);
 }
 
+/*
+ * The table on the phone stage (70-phone-hike.md, section 11): its own layer, moved by
+ * transform, so a pan doesn't repaint the map's box. The shade over it is today's inset shadow.
+ */
+.table {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background-repeat: repeat;
+  transform-origin: 0 0;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.tableShade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.viewport[data-table-layer] {
+  box-shadow: none;
+}
+
+.viewport[data-style='illustrated'] > .tableShade {
+  box-shadow: inset 0 0 220px rgba(0, 0, 0, 0.35);
+}
+
 /* The illustrated map's hex (Phase 10.5): an SVG over the tile, its edge allowed past the box. */
 .glass {
   position: absolute;
