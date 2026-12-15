@@ -1008,6 +1008,8 @@ const wait = (ms: number) => new Promise((done) => window.setTimeout(done, ms));
  * Flipping pops it, and Rare and up burst confetti in the rarity's color; a
  * card a starred recipe needs gets its NEEDED ribbon (`card.wanted`). The
  * picked card lifts; when the window goes after a take, the rest fall away.
+ * On the phone sheet (70-phone-hike.md, section 9.1) the header is just above
+ * the row, so the picked card only straightens and keeps the card's own rise.
  */
 function DealtCard({
   index,
@@ -1033,6 +1035,7 @@ function DealtCard({
   children: ReactNode;
 }) {
   const D = BALANCE.ui.overhaul.deal;
+  const phoneStage = usePhoneStage();
   const ref = useRef<HTMLDivElement>(null);
   const [dealt, setDealt] = useState(reduced);
   const r = rngOf(seed + index * 7919);
@@ -1087,7 +1090,10 @@ function DealtCard({
     );
     return () => window.clearTimeout(t);
   }, [ribbon, reduced, D.ribbonMs]);
-  const placed = `translate(0, ${lift - (picked ? 18 : 0)}px) rotate(${picked ? 0 : tilt}deg) scale(${picked ? 1.05 : 1})`;
+  const placed =
+    picked && phoneStage
+      ? 'translate(0, 0) rotate(0deg) scale(1)'
+      : `translate(0, ${lift - (picked ? 18 : 0)}px) rotate(${picked ? 0 : tilt}deg) scale(${picked ? 1.05 : 1})`;
   return (
     <div
       ref={ref}
