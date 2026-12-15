@@ -1,0 +1,845 @@
+/**
+ * Throwaway mock-ups (Dec 14): the hike on the phone stage.
+ * #zz-phone?v=main|wheel|turn|frame|log|confirm|scav1|scav2&solo=1
+ */
+import type { CSSProperties, ReactNode } from 'react';
+import { ASSETS, asset } from './config/assets';
+import { hashParams } from './ui/app/useHash';
+import { Icon } from './ui/icons/Icon';
+import type { IconName } from './ui/icons/paths';
+import { ItemCard } from './ui/items/ItemCard';
+import { ScavCard } from './ui/scavenge/ScavCard';
+import type { ScavengeCard } from './engine';
+
+const W = 868;
+const H = 440;
+const K = 0.845;
+const SIDE = 59;
+
+const OR = '#E2683C';
+const BL = '#4A8FD4';
+const YE = '#EBC04A';
+const PU = '#A06CC9';
+
+const PARTY = [
+  { id: 'mitchell', name: 'MITCHELL', c: OR, e: 0.8, a: 0.6, m: 0.7, acted: false },
+  { id: 'leah', name: 'LEAH', c: BL, e: 1, a: 0.9, m: 0.8, acted: false },
+  { id: 'loki', name: 'LOKI', c: YE, e: 0.6, a: 0.5, m: 0.9, acted: true },
+  { id: 'catie', name: 'CATIE', c: PU, e: 0.9, a: 0.7, m: 0.6, acted: true },
+];
+
+const CSS = `
+.zb{position:fixed;inset:0;background:#0f1512;color:#f1eadb;font-family:var(--font-pixel);overflow:hidden}
+.zb-h{position:absolute;left:44px;top:24px}
+.zb-h b{display:block;font-weight:normal;font-size:40px;letter-spacing:.05em;line-height:1}
+.zb-h small{display:block;margin-top:8px;font-size:13px;letter-spacing:.18em;color:#9c9585}
+.zb-n{position:absolute;font-family:var(--font-body);font-size:15px;line-height:1.45;color:#e8e0cf}
+.zb-n h3{font-family:var(--font-pixel);font-weight:normal;font-size:13px;letter-spacing:.16em;color:#e9b44c;margin:0 0 6px}
+.zb-n ul{margin:0 0 12px;padding-left:18px}
+.zb-n li{margin:0 0 4px}
+.zb-n b{color:#fff}
+.zb-cap{position:absolute;font-size:12px;letter-spacing:.16em;color:#c9c2b2}
+.ph{position:absolute;width:852px;height:393px;border-radius:46px;overflow:hidden;background:#000;box-shadow:0 0 0 9px #1c1f1d,0 0 0 11px #3a3f3b,0 18px 50px rgba(0,0,0,.6)}
+.ph[data-solo]{border-radius:0;box-shadow:none;left:0;top:0}
+.ph-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ph-dim{position:absolute;inset:0;background:rgba(20,16,12,.38)}
+.ph-isl{position:absolute;left:11px;top:133px;width:37px;height:126px;border-radius:19px;background:#000;z-index:50}
+.ph-home{position:absolute;left:356px;bottom:7px;width:140px;height:5px;border-radius:3px;background:rgba(255,255,255,.85);z-index:50}
+.ph-safe{position:absolute;top:0;bottom:21px;width:${SIDE}px;background:repeating-linear-gradient(135deg,rgba(255,80,60,.0) 0 7px,rgba(255,80,60,.0) 7px 14px)}
+.st{position:absolute;left:${SIDE}px;top:0;width:${W}px;height:${H}px;transform:scale(${K});transform-origin:0 0;color:var(--ink)}
+.pp{position:absolute;box-sizing:border-box;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:5px;box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 4px rgba(43,37,32,.35),0 6px 14px rgba(40,25,10,.3)}
+.px{font-family:var(--font-pixel);letter-spacing:.06em}
+.bd{font-family:var(--font-body)}
+.zp-party{left:8px;top:8px;width:200px;height:48px;display:flex;align-items:center;gap:9px;padding:0 10px 0 5px}
+.zp-lv{width:38px;height:38px;border-radius:4px;background:var(--ink);color:#e9b44c;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.zp-lv small{font-size:11px;color:#f1eadb;letter-spacing:.1em}.zp-lv b{font-weight:normal;font-size:20px;margin-top:2px}
+.zp-col{display:flex;flex-direction:column;gap:5px;flex:1}
+.zp-xprow{display:flex;align-items:center;gap:7px;font-size:13px}
+.zp-xp{flex:1;height:9px;border:1.5px solid var(--ink);border-radius:5px;background:var(--paper-2);overflow:hidden}
+.zp-xp i{display:block;height:100%;background:#e9b44c}
+.zp-acted{font-size:14px}
+.zp-day{left:${(W - 244) / 2}px;top:8px;width:244px;height:48px;display:flex;align-items:center;gap:6px;padding:0 6px 0 12px}
+.zp-day b{font-weight:normal;font-size:17px;margin-right:4px;white-space:nowrap}
+.zp-ph{width:36px;height:36px;border-radius:5px;display:grid;place-items:center;color:var(--ink-3)}
+.zp-ph[data-on]{background:#e9b44c;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.zp-sep{width:2px;height:28px;background:rgba(43,37,32,.3);margin:0 2px}
+.zp-wx{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#f7dc8e;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.zp-caps{left:618px;top:8px;width:136px;height:48px;display:flex;align-items:center;gap:8px;padding:0 10px}
+.zp-ab{width:52px;height:10px;border:1.5px solid var(--ink);border-radius:5px;background:var(--paper-2);overflow:hidden}
+.zp-ab i{display:block;height:100%;width:80%;background:#4f9e6e}
+.zp-caps b{font-weight:normal;font-size:18px}
+.zp-sq{width:48px;height:48px;display:grid;place-items:center;padding:0}
+.zp-badge{position:absolute;right:-7px;top:-7px;min-width:22px;height:22px;border-radius:11px;background:#c4562e;color:#fff;font-size:13px;display:grid;place-items:center;border:2px solid var(--ink);box-sizing:border-box;padding:0 4px}
+.zp-tile{left:8px;width:106px;height:68px;padding:4px;display:flex;gap:6px;transition:none}
+.zp-tile[data-sel]{left:14px;box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 4px rgba(43,37,32,.35),0 0 0 3px var(--c),0 6px 14px rgba(40,25,10,.3)}
+.zp-pic{position:relative;width:56px;height:56px;border-radius:5px;overflow:hidden;background:var(--c);box-shadow:inset 0 0 0 3px var(--c);flex:none;margin-top:2px}
+.zp-pic > div,.zp-pic img{width:100%;height:100%}
+.zp-tile[data-acted] .zp-pic{filter:grayscale(.9) brightness(.9)}
+.zp-bars{display:flex;gap:4px;align-items:flex-end;height:56px;margin-top:2px}
+.zp-bar{width:8px;height:100%;border:1.5px solid var(--ink);border-radius:3px;background:var(--paper-2);position:relative;overflow:hidden;box-sizing:border-box}
+.zp-bar i{position:absolute;left:0;right:0;bottom:0;background:var(--col)}
+.zp-chk{position:absolute;left:4px;bottom:3px;width:22px;height:22px;border-radius:50%;background:var(--ink);color:#f1eadb;display:grid;place-items:center;border:2px solid var(--paper)}
+.zp-num{position:absolute;right:-8px;top:-8px;width:24px;height:24px;border-radius:50%;background:var(--ink);color:#e9b44c;font-size:14px;display:grid;place-items:center;border:2px solid var(--paper)}
+.zp-group{left:8px;top:362px;width:106px;height:52px;display:flex;align-items:center;justify-content:center;gap:7px;font-size:14px}
+.zp-turn{left:624px;top:64px;width:236px;height:76px;display:flex;align-items:center;gap:10px;padding:0 6px 0 8px}
+.zp-turn .zp-pic{width:54px;height:54px;border-radius:50%;box-shadow:0 0 0 3px var(--c);margin:0}
+.zp-turn b{display:block;font-weight:normal;font-size:16px;line-height:1.1}
+.zp-turn small{display:block;font-size:13px;color:var(--ink-2);margin-top:3px}
+.zp-mini{display:flex;gap:10px;margin-top:5px;font-size:14px;align-items:center}
+.zp-mini span{display:flex;gap:4px;align-items:center}
+.zp-pull{margin-left:auto;width:30px;height:60px;border-left:1.5px solid rgba(43,37,32,.3);display:grid;place-items:center}
+.zp-pull > span{display:grid;transform:rotate(90deg)}
+.zp-tool{top:380px;width:64px;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;padding:0}
+.zp-zoom{left:808px;width:52px;height:52px;display:grid;place-items:center;padding:0}
+.zp-next{left:340px;top:380px;width:298px;height:52px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:15px}
+.zp-end{position:absolute;left:648px;top:376px;width:212px;height:56px;box-sizing:border-box;border-radius:6px;background:#e9b44c;border:2px solid var(--ink);box-shadow:0 6px 14px rgba(40,25,10,.3);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--ink)}
+.zp-end b{font-weight:normal;font-size:17px}.zp-end small{font-family:var(--font-body);font-size:13px}
+.zw{position:absolute;width:0;height:0}
+.zw-ring{position:absolute;left:-122px;top:-122px;width:244px;height:244px;border-radius:50%;border:3px dashed rgba(43,37,32,.55)}
+.zw-b{position:absolute;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-30px)}
+.zw-b[data-small]{transform:translate(-50%,-26px)}
+.zw-b .zw-l{position:absolute}
+.zw-b[data-side='t'] .zw-l{bottom:calc(100% + 4px)}
+.zw-b[data-side='b'] .zw-l{top:calc(100% + 2px)}
+.zw-b[data-side='r'] .zw-l{left:calc(100% + 6px);top:14px}
+.zw-b[data-side='l'] .zw-l{right:calc(100% + 6px);top:14px}
+.zw-c{width:60px;height:60px;border-radius:50%;background:var(--paper);border:2.5px solid var(--ink);display:grid;place-items:center;box-shadow:0 5px 12px rgba(40,25,10,.35)}
+.zw-b[data-small] .zw-c{width:52px;height:52px}
+.zw-b[data-off] .zw-c{background:repeating-linear-gradient(135deg,#e6d7b6 0 6px,#ddcca7 6px 12px);color:var(--ink-3)}
+.zw-cost{white-space:nowrap;margin-top:-11px;background:var(--ink);color:#f1eadb;border-radius:10px;padding:2px 8px;font-family:var(--font-body);font-weight:700;font-size:13px;display:flex;gap:3px;align-items:center;z-index:1}
+.zw-l{background:var(--paper);border:1.5px solid rgba(43,37,32,.35);border-radius:4px;padding:2px 7px;font-size:13px;white-space:nowrap}
+.zw-title{position:absolute;transform:translate(-50%,0);white-space:nowrap;background:var(--ink);color:#f1eadb;padding:5px 12px;border-radius:5px;font-size:14px}
+.dr{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;background:var(--paper);border:2px solid var(--ink);box-shadow:0 10px 30px rgba(20,12,6,.45)}
+.dr-h{display:flex;align-items:center;gap:10px;height:60px;padding:0 8px 0 12px;border-bottom:2px solid rgba(43,37,32,.25);flex:none}
+.dr-h b{font-weight:normal;font-size:18px}.dr-h small{font-size:13px;color:var(--ink-2);margin-left:auto}
+.dr-x{width:48px;height:48px;border-radius:6px;border:2px solid var(--ink);display:grid;place-items:center;background:var(--paper-2);flex:none}
+.dr-b{flex:1;overflow:hidden;padding:12px 14px;display:flex;flex-direction:column;gap:12px;position:relative}
+.dr-lab{display:flex;justify-content:space-between;font-size:13px;color:var(--ink-2);letter-spacing:.1em}
+.dr-row{display:flex;gap:8px}
+.dr-empty{width:84px;height:118px;border-radius:7px;background:#d9c7a1;border:2px solid rgba(43,37,32,.25);display:grid;place-items:center;color:rgba(43,37,32,.35)}
+.dr-res{width:64px;height:64px;border-radius:8px;background:var(--paper-2);display:grid;place-items:center;position:relative}
+.dr-res img{width:54px;height:54px;object-fit:contain}
+.dr-res i{position:absolute;right:-5px;bottom:-5px;min-width:22px;height:22px;border-radius:5px;background:var(--paper);border:1.5px solid var(--ink);font-style:normal;font-size:13px;display:grid;place-items:center;font-family:var(--font-pixel)}
+.dr-slot{width:84px;height:84px;border:2px dashed rgba(43,37,32,.35);border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:12px;color:var(--ink-2)}
+.dr-tilecard{background:var(--paper-2);border-radius:8px;padding:10px 12px;display:flex;gap:10px;align-items:center}
+.dr-tilecard b{display:block;font-weight:normal;font-size:15px}
+.dr-tilecard span{font-family:var(--font-body);font-size:14px;color:var(--ink-2)}
+.btn{box-sizing:border-box;height:48px;border-radius:6px;border:2px solid var(--ink);background:var(--paper);display:flex;align-items:center;justify-content:center;gap:7px;font-size:14px;padding:0 14px;white-space:nowrap}
+.btn[data-gold]{background:#e9b44c}
+.dr-more{position:absolute;left:0;right:0;bottom:0;height:46px;background:linear-gradient(transparent,var(--paper) 70%);display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;font-size:13px;color:var(--ink-2)}
+.fr-rib{display:flex;align-items:center;gap:10px;height:60px;padding:0 8px 0 14px;background:var(--c);color:#fff;flex:none}
+.fr-rib b{font-weight:normal;font-size:20px;text-shadow:0 2px 0 rgba(0,0,0,.25)}
+.fr-dia{width:14px;height:14px;transform:rotate(45deg);border:2px solid #fff;margin:0 2px}
+.fr-stat{display:grid;grid-template-columns:22px 92px 1fr;align-items:center;gap:8px;font-size:15px}
+.fr-stat small{grid-column:3;font-family:var(--font-body);font-size:13px;color:var(--ink-2);margin-top:-4px}
+.fr-bar{height:14px;border:1.5px solid var(--ink);border-radius:7px;background:var(--paper-2);overflow:hidden}
+.fr-bar i{display:block;height:100%}
+.chip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:18px;background:#d8ecd8;border:1.5px solid #3e8e5e;font-family:var(--font-body);font-size:14px}
+.trait{display:flex;flex-direction:column;align-items:center;gap:4px;width:74px;font-size:12px;text-align:center}
+.trait span{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--ink);background:var(--paper-2)}
+.lg-d{font-size:13px;color:var(--ink-2);letter-spacing:.12em;border-bottom:1.5px solid rgba(43,37,32,.2);padding-bottom:4px}
+.lg-e{display:flex;gap:10px;font-family:var(--font-body);font-size:15px;line-height:1.35}
+.lg-e .zp-pic{width:30px;height:30px;border-radius:50%;margin:0}
+.toast{position:absolute;left:${W / 2}px;top:64px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:6px 6px 6px 16px;font-family:var(--font-body);font-size:15px;white-space:nowrap}
+.cf-back{position:absolute;inset:-10px -80px -40px -80px;background:rgba(18,14,10,.55)}
+.cf{left:${(W - 540) / 2}px;top:96px;width:540px;padding:22px 24px 20px;display:flex;flex-direction:column;gap:14px}
+.cf h2{margin:0;font-weight:normal;font-size:22px;font-family:var(--font-pixel)}
+.cf p{margin:0;font-family:var(--font-body);font-size:17px;line-height:1.4}
+.cf-row{display:flex;gap:12px;justify-content:flex-end;margin-top:6px}
+.cf .btn{height:56px;font-size:16px;padding:0 22px}
+.sc{position:absolute;left:0;top:0;width:${W}px;height:${H}px}
+.sc-bg{position:absolute;left:-80px;right:-80px;top:0;bottom:-30px;background:#f4ecd8}
+.sc-hbg{position:absolute;left:-80px;right:-80px;top:0;height:58px;background:linear-gradient(90deg,#2f4a36,#3f6146 60%,#4b6e4f);border-bottom:2px solid var(--ink)}
+.sc-h{position:absolute;left:0;right:0;top:0;height:58px;display:flex;align-items:center;gap:10px;padding:0 4px 0 6px;color:#f1eadb}
+.sc-h b{font-weight:normal;font-size:20px;letter-spacing:.08em}
+.sc-node{width:30px;height:30px;border-radius:50%;background:#f1eadb;color:#2f4a36;display:grid;place-items:center}
+.sc-chip{height:44px;border-radius:22px;background:rgba(241,234,219,.95);color:var(--ink);display:flex;align-items:center;gap:7px;padding:0 12px 0 5px;font-size:14px}
+.sc-chip .zp-pic{width:36px;height:36px;border-radius:50%;margin:0}
+.sc-cards{position:absolute;left:0;right:0;top:70px;display:flex;justify-content:center;gap:12px}
+.sc-picks{position:absolute;left:0;right:0;top:304px;display:flex;justify-content:center;align-items:center;gap:8px;font-family:var(--font-body);font-size:15px}
+.sc-pick{height:48px;border-radius:24px;border:2px solid rgba(43,37,32,.35);background:var(--paper);display:flex;align-items:center;gap:6px;padding:0 14px 0 6px;font-family:var(--font-pixel);font-size:14px}
+.sc-pick[data-on]{border-color:#e9b44c;box-shadow:0 0 0 3px #e9b44c}
+.sc-pick img{width:36px;height:36px;object-fit:contain}
+.sc-f{position:absolute;left:0;right:0;bottom:0;height:72px;display:flex;align-items:center;gap:10px;padding:0 4px 0 6px}
+.sc-fl{position:absolute;left:-80px;right:-80px;bottom:72px;height:2px;background:rgba(43,37,32,.2)}
+.sc-msg{font-family:var(--font-body);font-size:15px;color:var(--ink-2);margin-right:auto;display:flex;align-items:center;gap:6px}
+.sc-take{height:56px;padding:0 22px;font-size:16px}
+.call{position:absolute;background:#fffaf0;color:#2a1d16;border:2px solid #ff5a3c;border-radius:6px;padding:3px 7px;font:700 12px/1.25 'DM Sans',system-ui,sans-serif;box-shadow:0 2px 6px rgba(0,0,0,.35);z-index:60;white-space:nowrap}
+`;
+
+function Pic({ id, c, style }: { id: string; c: string; style?: CSSProperties }) {
+  return (
+    <div className="zp-pic" style={{ '--c': c, ...style } as CSSProperties}>
+      <img src={asset(`portraits/${id}.png`)} alt="" style={{ objectFit: 'cover' }} />
+    </div>
+  );
+}
+
+function TopRow() {
+  return (
+    <>
+      <div className="pp zp-party px">
+        <div className="zp-lv">
+          <small>LV</small>
+          <b>3</b>
+        </div>
+        <div className="zp-col">
+          <div className="zp-xprow">
+            PARTY
+            <span className="zp-xp">
+              <i style={{ width: '40%' }} />
+            </span>
+          </div>
+          <div className="zp-acted">2 OF 4 ACTED</div>
+        </div>
+      </div>
+      <div className="pp zp-day px">
+        <b>DAY 1</b>
+        <span className="zp-ph" data-on>
+          <Icon name="sunrise" size={22} />
+        </span>
+        <span className="zp-ph">
+          <Icon name="sun" size={22} />
+        </span>
+        <span className="zp-ph">
+          <Icon name="moon" size={22} />
+        </span>
+        <span className="zp-sep" />
+        <span className="zp-wx">
+          <Icon name="sun" size={22} />
+        </span>
+      </div>
+      <div className="pp zp-caps px">
+        <span className="zp-ab">
+          <i />
+        </span>
+        <Icon name="acorn" size={22} color="#B8863F" />
+        <b>12</b>
+      </div>
+      <div className="pp zp-sq" style={{ left: 760, top: 8 }}>
+        <Icon name="book" size={26} />
+        <span className="zp-badge px">6</span>
+      </div>
+      <div className="pp zp-sq" style={{ left: 812, top: 8 }}>
+        <Icon name="menu" size={26} />
+      </div>
+    </>
+  );
+}
+
+function Strip({ sel = 0, order }: { sel?: number; order?: number[] }) {
+  return (
+    <>
+      {PARTY.map((h, i) => (
+        <div
+          key={h.id}
+          className="pp zp-tile"
+          data-sel={i === sel || undefined}
+          data-acted={h.acted || undefined}
+          style={{ top: 64 + i * 74, '--c': h.c } as CSSProperties}
+        >
+          <Pic id={h.id} c={h.c} />
+          <div className="zp-bars">
+            {[
+              [h.e, 'var(--paper-energy)'],
+              [h.a, 'var(--paper-appetite)'],
+              [h.m, 'var(--paper-morale)'],
+            ].map(([v, col], k) => (
+              <span key={k} className="zp-bar" style={{ '--col': col } as CSSProperties}>
+                <i style={{ height: `${(v as number) * 100}%` }} />
+              </span>
+            ))}
+          </div>
+          {h.acted && (
+            <span className="zp-chk">
+              <Icon name="check" size={14} strokeWidth={3} />
+            </span>
+          )}
+          {order?.[i] ? <span className="zp-num px">{order[i]}</span> : null}
+        </div>
+      ))}
+      <div className="pp zp-group px">
+        <Icon name="users" size={20} /> GROUP
+      </div>
+    </>
+  );
+}
+
+function TurnCard() {
+  return (
+    <div className="pp zp-turn px" style={{ '--c': OR } as CSSProperties}>
+      <Pic id="mitchell" c={OR} />
+      <div>
+        <b>MITCHELL</b>
+        <small>MORNING TURN</small>
+        <div className="zp-mini">
+          <span>
+            <Icon name="backpack" size={17} /> 2/4
+          </span>
+          <span>
+            <Icon name="package" size={17} /> 7
+          </span>
+        </div>
+      </div>
+      <span className="zp-pull">
+        <span>
+          <Icon name="chevronDown" size={26} strokeWidth={2.6} />
+        </span>
+      </span>
+    </div>
+  );
+}
+
+function Tools({ next = true }: { next?: boolean }) {
+  const tools: [IconName, string][] = [
+    ['menu', 'LEGEND'],
+    ['road', 'ROUTES'],
+    ['crosshair', 'CENTRE'],
+  ];
+  return (
+    <>
+      {tools.map(([icon, word], i) => (
+        <div key={word} className="pp zp-tool px" style={{ left: 124 + i * 70 }}>
+          <Icon name={icon} size={20} strokeWidth={2.4} />
+          {word}
+        </div>
+      ))}
+      <div className="pp zp-zoom" style={{ top: 260 }}>
+        <Icon name="plus" size={26} strokeWidth={2.6} />
+      </div>
+      <div className="pp zp-zoom" style={{ top: 316 }}>
+        <Icon name="minus" size={26} strokeWidth={2.6} />
+      </div>
+      {next && (
+        <div className="pp zp-next px">
+          <Icon name="sign" size={22} /> READ THE INFOBOARD <span style={{ fontSize: 18 }}>→</span>
+        </div>
+      )}
+      <div className="zp-end px">
+        <b>END MORNING</b>
+        <small>2 hikers haven’t acted</small>
+      </div>
+    </>
+  );
+}
+
+const WHEEL: { icon: IconName; word: string; cost?: ReactNode; big?: boolean; off?: boolean }[] = [
+  { icon: 'footprints', word: 'MOVE', big: true, cost: <>−1 <Icon name="utensils" size={13} /></> },
+  { icon: 'search', word: 'SCAVENGE', cost: <>−1 <Icon name="zap" size={13} /></> },
+  { icon: 'hammer', word: 'CRAFT', cost: <>−1 <Icon name="zap" size={13} /></> },
+  { icon: 'sprout', word: 'TEND', off: true },
+  { icon: 'sparkles', word: 'ABILITIES', cost: <>1 ready</>, off: false },
+  { icon: 'flame', word: 'SIT BY THE FIRE', cost: <>Free</> },
+  { icon: 'users', word: 'MOVE ALL', cost: <>−1 each <Icon name="utensils" size={13} /></> },
+];
+
+const R = 122;
+
+function Wheel({ x, y }: { x: number; y: number }) {
+  return (
+    <div className="zw" style={{ left: x, top: y }}>
+      <div className="zw-ring" />
+      {WHEEL.map((b, i) => {
+        const a = (i / WHEEL.length) * Math.PI * 2;
+        return (
+          <div
+            key={b.word}
+            className="zw-b px"
+            data-small={!b.big || undefined}
+            data-off={b.off || undefined}
+            data-side={Math.abs(Math.sin(a)) > 0.5 ? (Math.sin(a) > 0 ? 'r' : 'l') : Math.cos(a) > 0 ? 't' : 'b'}
+            style={{ left: Math.sin(a) * R, top: -Math.cos(a) * R }}
+          >
+            <span className="zw-c">
+              <Icon name={b.icon} size={b.big ? 28 : 24} strokeWidth={2.2} />
+            </span>
+            {b.cost && <span className="zw-cost">{b.cost}</span>}
+            <span className="zw-l">{b.word}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function TurnDrawer() {
+  return (
+    <div className="dr px" style={{ left: W - 400, top: 0, width: 470, paddingRight: 70, height: 368, borderRadius: '0 0 0 8px', borderRight: 0, borderTop: 0 }}>
+      <div className="dr-h">
+        <Pic id="mitchell" c={OR} style={{ width: 42, height: 42, borderRadius: '50%', boxShadow: `0 0 0 3px ${OR}`, margin: 0 }} />
+        <b>MITCHELL’S TURN</b>
+        <small>Morning</small>
+        <span className="dr-x">
+          <Icon name="x" size={24} strokeWidth={2.6} />
+        </span>
+      </div>
+      <div className="dr-b">
+        <div className="dr-lab">
+          <span>BAG</span>
+          <span>2/4</span>
+        </div>
+        <div className="dr-row">
+          <ItemCard itemId="tent" width={84} compact />
+          <ItemCard itemId="coffee" width={84} compact />
+          <span className="dr-empty">
+            <Icon name="x" size={34} />
+          </span>
+          <span className="dr-empty">
+            <Icon name="x" size={34} />
+          </span>
+        </div>
+        <div className="dr-lab">
+          <span>RESOURCES</span>
+          <span>7/10</span>
+        </div>
+        <div className="dr-row">
+          {(
+            [
+              ['wood', 2],
+              ['mushroom', 1],
+              ['stone', 2],
+              ['fish', 1],
+              ['moss', 1],
+            ] as const
+          ).map(([r, n]) => (
+            <span key={r} className="dr-res">
+              <img src={ASSETS.resourceTrim(r)} alt="" />
+              <i>{n}</i>
+            </span>
+          ))}
+        </div>
+        <div className="dr-lab">
+          <span>EQUIPPED</span>
+          <span>0/3</span>
+        </div>
+        <div className="dr-row">
+          {(
+            [
+              ['shirt', 'BODY'],
+              ['boot', 'FEET'],
+              ['backpack', 'GEAR'],
+            ] as const
+          ).map(([i, w]) => (
+            <span key={w} className="dr-slot">
+              <Icon name={i} size={24} />
+              {w}
+            </span>
+          ))}
+        </div>
+        <div className="dr-more">MORE BELOW ↓</div>
+      </div>
+    </div>
+  );
+}
+
+function FrameDrawer() {
+  const stats: [IconName, string, string, number, string][] = [
+    ['zap', 'Energy', '10/10', 1, 'Fatigued at 3'],
+    ['utensils', 'Appetite', '9/10', 0.9, 'Hungry at 3'],
+    ['heart', 'Morale', '8/10', 0.8, 'Luck +1 from 7'],
+  ];
+  const cols = ['var(--paper-energy)', 'var(--paper-appetite)', 'var(--paper-morale)'];
+  return (
+    <div className="dr px" style={{ left: 130, top: 8, width: 404, height: 424, borderRadius: 8, '--c': BL } as CSSProperties}>
+      <div className="fr-rib">
+        <b>LEAH</b>
+        <span style={{ display: 'flex', marginLeft: 8 }}>
+          <i className="fr-dia" />
+          <i className="fr-dia" />
+          <i className="fr-dia" />
+        </span>
+        <span className="dr-x" style={{ marginLeft: 'auto', background: 'rgba(255,255,255,.15)', borderColor: '#fff', color: '#fff' }}>
+          <Icon name="x" size={24} strokeWidth={2.6} />
+        </span>
+      </div>
+      <div className="dr-b" style={{ gap: 10 }}>
+        <div style={{ display: 'flex', gap: 14 }}>
+          <Pic id="leah" c={BL} style={{ width: 92, height: 92 }} />
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {stats.map(([icon, word, num, v, note], k) => (
+              <div key={word} className="fr-stat">
+                <Icon name={icon} size={18} />
+                <span>{num}</span>
+                <span className="fr-bar">
+                  <i style={{ width: `${v * 100}%`, background: cols[k] }} />
+                </span>
+                <small>{note}</small>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div>
+          <span className="chip">
+            <Icon name="star" size={16} /> Inspired · 2 days · Morale gains +1
+          </span>
+        </div>
+        <div className="dr-lab">
+          <span>TRAITS</span>
+          <span>4 OF 6</span>
+        </div>
+        <div className="dr-row" style={{ gap: 4 }}>
+          {(
+            [
+              ['shield', 'STOIC'],
+              ['dice', 'GAMBLER'],
+              ['flag', 'LEADER'],
+              ['book', 'SCHOLAR'],
+              ['plus', 'EMPTY'],
+            ] as const
+          ).map(([i, w]) => (
+            <span key={w} className="trait">
+              <span style={w === 'EMPTY' ? { borderStyle: 'dashed', opacity: 0.5 } : {}}>
+                <Icon name={i} size={22} />
+              </span>
+              {w}
+            </span>
+          ))}
+        </div>
+        <div className="dr-lab">
+          <span>WEARING</span>
+          <span>LV 3 · 35/150 XP</span>
+        </div>
+        <div className="dr-more">MORE BELOW ↓</div>
+      </div>
+    </div>
+  );
+}
+
+function LogDrawer() {
+  const rows: [string, string, string][] = [
+    ['loki', YE, 'Loki scavenged 2 Wood and a Stone.'],
+    ['catie', PU, 'Catie moved to Glass Buttes. −1 Appetite.'],
+    ['catie', PU, 'Catie found a Coffee.'],
+  ];
+  return (
+    <div className="dr px" style={{ left: W - 400, top: 0, width: 470, paddingRight: 70, height: 368, borderRadius: '0 0 0 8px', borderRight: 0, borderTop: 0 }}>
+      <div className="dr-h">
+        <Icon name="book" size={24} />
+        <b>TRAIL LOG</b>
+        <small>6 NEW</small>
+        <span className="dr-x">
+          <Icon name="x" size={24} strokeWidth={2.6} />
+        </span>
+      </div>
+      <div className="dr-b">
+        <div className="lg-d">DAY 1 · MORNING</div>
+        {rows.map(([id, c, t], i) => (
+          <div key={i} className="lg-e">
+            <Pic id={id} c={c} />
+            <span>{t}</span>
+          </div>
+        ))}
+        <div className="lg-d">ARRIVED</div>
+        <div className="lg-e">
+          <Icon name="flag" size={24} />
+          <span>The party set off into the High Desert. Section 1 of 3.</span>
+        </div>
+        <div className="lg-e">
+          <Icon name="sun" size={24} />
+          <span>Clear skies today.</span>
+        </div>
+        <div className="dr-more">MORE BELOW ↓</div>
+      </div>
+    </div>
+  );
+}
+
+const scav = (c: Partial<ScavengeCard>): ScavengeCard =>
+  ({ type: 'resource', rarity: 'common', node: 'forest', flipped: true, ...c }) as ScavengeCard;
+
+function Scavenge({ open }: { open: boolean }) {
+  const cards: ScavengeCard[] = [
+    scav({ type: 'x2', rarity: 'uncommon', resources: ['wood', 'wood'] }),
+    scav({ type: 'choice', rarity: 'rare' }),
+    scav({ type: 'resource', node: 'river', resources: ['fish'] }),
+    scav({ type: 'resource', node: 'mountain', resources: ['stone'] }),
+  ];
+  return (
+    <div className="sc px">
+      <div className="sc-bg" />
+      <div className="sc-hbg" />
+      <div className="sc-fl" />
+      <div className="sc-h">
+        <b>SCAVENGE</b>
+        <span className="sc-node">
+          <Icon name="sprout" size={18} />
+        </span>
+        <span className="sc-node">
+          <Icon name="droplet" size={18} />
+        </span>
+        <span className="sc-chip" style={{ marginLeft: 'auto', paddingLeft: 12 }}>
+          <Icon name="sparkles" size={18} /> 2 BONUSES <Icon name="chevronDown" size={18} />
+        </span>
+        <span className="sc-chip">
+          <Pic id="mitchell" c={OR} />
+          MITCHELL <Icon name="zap" size={16} /> 8 → 7
+        </span>
+        <span className="dr-x" style={{ background: 'rgba(241,234,219,.95)', color: 'var(--ink)' }}>
+          <Icon name="book" size={22} />
+        </span>
+      </div>
+      <div className="sc-cards">
+        {cards.map((c, i) => (
+          <ScavCard
+            key={i}
+            card={c}
+            size={150}
+            faceUp={open || i === 1}
+            selected={open && i === 1}
+            {...(!open ? { backCaption: 'TAP TO FLIP' } : {})}
+          />
+        ))}
+      </div>
+      {open && (
+        <div className="sc-picks">
+          <span style={{ marginRight: 4 }}>Pick one:</span>
+          {(['wood', 'moss', 'mushroom', 'grass'] as const).map((r, i) => (
+            <span key={r} className="sc-pick" data-on={i === 1 || undefined}>
+              <img src={ASSETS.resourceTrim(r)} alt="" />
+              {r.toUpperCase()}
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="sc-f">
+        <span className="sc-msg">
+          {open ? (
+            <>
+              <Icon name="sprout" size={18} /> Forest Abundance 7 → 5
+            </>
+          ) : (
+            'Tap a card to flip it.'
+          )}
+        </span>
+        <span className="btn">
+          <Icon name="dice" size={18} /> REROLL · 1
+        </span>
+        {!open && <span className="btn">FLIP ALL</span>}
+        <span className="btn sc-take" data-gold style={open ? {} : { opacity: 0.45 }}>
+          {open ? 'TAKE MOSS + 2 BONUSES' : 'TAKE'}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function Confirm() {
+  return (
+    <>
+      <div className="cf-back" />
+      <div className="pp cf">
+        <h2>END THE MORNING?</h2>
+        <p>Mitchell and Leah haven’t acted yet. End the morning anyway?</p>
+        <div className="cf-row px">
+          <span className="btn">KEEP PLAYING</span>
+          <span className="btn" data-gold>
+            END MORNING
+          </span>
+        </div>
+      </div>
+    </>
+  );
+}
+
+export function PhoneShot({ v, solo }: { v: string; solo: boolean }) {
+  const sheet = v === 'scav1' || v === 'scav2';
+  return (
+    <div className="ph" data-solo={solo || undefined}>
+      <img
+        className="ph-bg"
+        src={`${import.meta.env.BASE_URL}zz/mapbg.png`}
+        alt=""
+        style={v === 'wheel' ? { transformOrigin: '397px 195px', transform: 'translate(52px,4px) scale(1.15)' } : {}}
+      />
+      {sheet && <div className="ph-dim" />}
+      <div className="st">
+        {!sheet && (
+          <>
+            <TopRow />
+            <Strip sel={v === 'frame' ? 1 : 0} />
+            {v !== 'turn' && v !== 'log' && <TurnCard />}
+            {v === 'wheel' ? (
+              <div className="zp-end px">
+                <b>END MORNING</b>
+                <small>2 hikers haven’t acted</small>
+              </div>
+            ) : (
+              <Tools next={v === 'main' || v === 'turn'} />
+            )}
+          </>
+        )}
+        {v === 'wheel' && (
+          <>
+            <Wheel x={461} y={236} />
+          </>
+        )}
+        {v === 'turn' && <TurnDrawer />}
+        {v === 'frame' && <FrameDrawer />}
+        {v === 'log' && <LogDrawer />}
+        {v === 'confirm' && <Confirm />}
+        {v === 'scav1' && <Scavenge open={false} />}
+        {v === 'scav2' && <Scavenge open />}
+      </div>
+      {!solo && (
+        <>
+          <span className="ph-isl" />
+          <span className="ph-home" />
+        </>
+      )}
+    </div>
+  );
+}
+
+const BOARDS: Record<string, { title: string; sub: string; phones: string[]; notes: ReactNode }> = {
+  main: {
+    title: 'THE HIKE ON A PHONE',
+    sub: 'SPEC 70 · SHOWN AT AN IPHONE 15’S REAL SIZE · OPEN phone-hike-solo.png ON YOUR PHONE, SIDEWAYS',
+    phones: ['main'],
+    notes: (
+      <>
+        <h3>THE PHONE STAGE</h3>
+        <ul>
+          <li>The hike is laid out for a phone: <b>440 tall</b>, as wide as the phone. Text is <b>13 to 20 px</b> there, about <b>2.2× today’s</b>.</li>
+          <li>The map fills the whole screen, under the notch too. Everything else stays inside the safe area.</li>
+        </ul>
+        <h3>AROUND THE EDGES</h3>
+        <ul>
+          <li><b>Top:</b> party level and who has acted, the day and weather, caps, the trail log, the menu.</li>
+          <li><b>Left:</b> the party as portraits with Energy, Appetite and Morale bars. Tap to pick a hiker; tap again for their details.</li>
+          <li><b>Top right:</b> whose turn it is, with the bag and resources. Tap it to open the bag.</li>
+          <li><b>Bottom:</b> Legend, Routes, Centre; zoom on the right; what to do next; END MORNING.</li>
+        </ul>
+      </>
+    ),
+  },
+  wheel: {
+    title: 'THE ACTION WHEEL',
+    sub: 'SPEC 70 · TAP A HIKER ON THE MAP OR IN THE STRIP',
+    phones: ['wheel'],
+    notes: (
+      <>
+        <h3>SAME WHEEL, PHONE SIZE</h3>
+        <ul>
+          <li>The wheel keeps its look. On the phone stage it’s <b>about twice today’s size</b>: buttons are 52 to 60 px, words 13 px.</li>
+          <li>When it opens, the map glides so the hiker is in the middle of the open space, and the whole ring fits.</li>
+          <li>Tap an action as today. Tap the map anywhere else to close it.</li>
+        </ul>
+        <h3>SMALL POP-UPS</h3>
+        <ul>
+          <li>Tile tips, the move pop-up, item previews, tooltips and toasts keep their size in stage pixels, so they come out about twice as big too.</li>
+        </ul>
+      </>
+    ),
+  },
+  drawers: {
+    title: 'THE BAG AND A HIKER’S DETAILS',
+    sub: 'SPEC 70 · DRAWERS THAT SLIDE OVER THE MAP',
+    phones: ['turn', 'frame'],
+    notes: null,
+  },
+  more: {
+    title: 'THE TRAIL LOG AND CONFIRMATIONS',
+    sub: 'SPEC 70',
+    phones: ['log', 'confirm'],
+    notes: null,
+  },
+  scav: {
+    title: 'SCAVENGING ON A PHONE',
+    sub: 'SPEC 70 · A FULL-SCREEN SHEET',
+    phones: ['scav1', 'scav2'],
+    notes: null,
+  },
+};
+
+const UNDER: Record<string, ReactNode> = {
+  turn: (
+    <>
+      <h3>THE BAG (TAP THE TURN CARD)</h3>
+      <ul>
+        <li>Slides in from the right, over the map but not the END button. Bag first, then resources, equipped, and the tile.</li>
+        <li>Drag from it to a portrait to give, eat or feed, as today. ✕, a swipe right, or a tap on the map closes it.</li>
+      </ul>
+    </>
+  ),
+  frame: (
+    <>
+      <h3>A HIKER’S DETAILS (TAP AGAIN, OR HOLD)</h3>
+      <ul>
+        <li>Everything the frame’s ▾ shows today: the numbers and where they turn, conditions, traits, level and what they wear.</li>
+        <li>Slides out next to the strip, so tapping another portrait switches to them.</li>
+      </ul>
+    </>
+  ),
+  log: (
+    <>
+      <h3>THE TRAIL LOG (THE BOOK AT THE TOP)</h3>
+      <ul>
+        <li>A drawer from the right, newest first, in 15 px text with each hiker’s face.</li>
+      </ul>
+    </>
+  ),
+  confirm: (
+    <>
+      <h3>CONFIRMATIONS</h3>
+      <ul>
+        <li>Every “are you sure?” is a card in the middle: 17 px text, 56 px buttons. Same words as today.</li>
+      </ul>
+    </>
+  ),
+  scav1: (
+    <>
+      <h3>DEALT</h3>
+      <ul>
+        <li>The whole screen: the cards are about <b>2× today’s size</b>. The book opens the recipe book over it.</li>
+      </ul>
+    </>
+  ),
+  scav2: (
+    <>
+      <h3>PICKED</h3>
+      <ul>
+        <li>Choice chips under the cards; Abundance, Reroll and TAKE along the bottom. 5 or 6 cards shrink to fit.</li>
+      </ul>
+    </>
+  ),
+};
+
+export function ZzPhone() {
+  const p = hashParams(window.location.hash);
+  const v = p.get('v') ?? 'main';
+  const solo = p.get('solo') === '1';
+  if (solo) {
+    return (
+      <div className="zb" style={{ background: '#000' }}>
+        <style>{CSS}</style>
+        <PhoneShot v={v} solo />
+      </div>
+    );
+  }
+  const b = BOARDS[v] ?? BOARDS.main!;
+  const two = b.phones.length === 2;
+  return (
+    <div className="zb">
+      <style>{CSS}</style>
+      <div className="zb-h">
+        <b>{b.title}</b>
+        <small>{b.sub}</small>
+      </div>
+      {b.phones.map((ph, i) => (
+        <div key={ph} style={{ position: 'absolute', left: two ? 50 + i * 912 : 50, top: 130 }}>
+          <PhoneShot v={ph} solo={false} />
+          {two && (
+            <div className="zb-n" style={{ left: 0, top: 420, width: 840 }}>
+              {UNDER[ph]}
+            </div>
+          )}
+        </div>
+      ))}
+      {!two && (
+        <div className="zb-n" style={{ left: 950, top: 120, width: 610 }}>
+          {b.notes}
+        </div>
+      )}
+    </div>
+  );
+}
