@@ -293,7 +293,7 @@ export function PhoneSheet({
                   />
                 </span>
                 <span className={styles.phoneChips}>
-                  {[...chips.slice(0, 2), 'BOT DEMO'].map((c, i) => (
+                  {[...chips.slice(0, 2), ...(demo ? ['BOT DEMO'] : [])].map((c, i) => (
                     <span key={`${c}${i}`}>{c}</span>
                   ))}
                 </span>
