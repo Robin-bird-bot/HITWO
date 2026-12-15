@@ -95,3 +95,90 @@
   color: #9c9585;
   cursor: pointer;
 }
+
+/*
+ * The phone stage (70-phone-hike.md, section 9.1): a paper card over a dim
+ * that covers the whole window (its box and the card's place come from the
+ * component). Words 22 / 17 / 15 px; buttons 56 tall at 16 px, cancel left
+ * and the confirm gold on the right; options as 56 px rows; Don't ask
+ * again's box 36 px. Keep 56 and 36 in step with BALANCE.phone.hike.confirm.
+ */
+.backdrop[data-phone] {
+  inset: auto;
+  display: block;
+  background: rgba(18, 14, 10, 0.55);
+}
+
+.dialog[data-phone] {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 22px 24px 20px;
+  overflow-y: auto;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow:
+    inset 0 0 0 3px var(--paper),
+    inset 0 0 0 4px rgba(43, 37, 32, 0.35),
+    0 10px 30px rgba(20, 12, 6, 0.45);
+}
+
+.dialog[data-phone] .title {
+  font-size: 22px;
+  color: var(--ink);
+}
+
+.dialog[data-phone] .message {
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.dialog[data-phone] .lines {
+  font-size: 15px;
+  color: #a8401f;
+}
+
+.dialog[data-phone] .buttons {
+  justify-content: flex-end;
+}
+
+.dialog[data-phone] .cancel,
+.dialog[data-phone] .confirm {
+  flex: none;
+  height: 56px;
+  min-height: 56px;
+  padding: 0 22px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 16px;
+}
+
+.dialog[data-phone] .cancel {
+  background: var(--paper);
+}
+
+.dialog[data-phone] .confirm {
+  background: var(--gold);
+}
+
+.dialog[data-phone] .options .confirm {
+  width: 100%;
+  height: 56px;
+}
+
+.dialog[data-phone] .quiet {
+  gap: 10px;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+
+.dialog[data-phone] .quiet input {
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  accent-color: var(--ink);
+}

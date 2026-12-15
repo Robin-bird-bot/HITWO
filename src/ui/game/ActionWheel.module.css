@@ -294,6 +294,79 @@
   color: var(--ink-2);
 }
 
+/*
+ * The phone stage (70-phone-hike.md, section 8): the cost chips and the labels
+ * at 13 px with no wrapping, and the labels outside the ring (`data-side`, from
+ * wheel.ts's phoneLabelSides): beside the side buttons, above the top one,
+ * below the bottom ones. Without `data-side` they're under their buttons, as
+ * today. Keep the gaps in step with wheel.ts's labelBox.
+ */
+/* Over the top row, the strip and the turn card (+4), so its bubble at the stage's top shows. */
+.wheel[data-phone] {
+  z-index: calc(var(--layer-map-ui) + 5);
+}
+
+.wheel[data-phone] .cost {
+  bottom: -10px;
+  padding: 0 7px;
+  border-radius: 9px;
+  font: 700 13px/18px var(--font-body);
+}
+
+.wheel[data-phone] .name {
+  top: calc(100% + 12px);
+  padding: 0 7px;
+  font: 400 13px/18px var(--font-pixel);
+}
+
+.wheel[data-phone] .button[data-side='top'] .name {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
+.wheel[data-phone] .button[data-side='right'] .name,
+.wheel[data-phone] .button[data-side='left'] .name {
+  top: 50%;
+  translate: 0 -50%;
+}
+
+.wheel[data-phone] .button[data-side='right'] .name {
+  left: calc(100% + 6px);
+}
+
+.wheel[data-phone] .button[data-side='left'] .name {
+  left: auto;
+  right: calc(100% + 6px);
+}
+
+.wheel[data-phone] .tag {
+  font: 400 13px/18px var(--font-pixel);
+}
+
+/* The top button's bonus tag goes over its label. */
+.wheel[data-phone] .button[data-side='top'] .tag {
+  bottom: calc(100% + 26px);
+}
+
+/* No title on the phone: the bubble (a hint, an extra action) hangs from the stage's top. */
+.wheel[data-phone] .bubble {
+  transform: translate(-50%, 0);
+  min-width: 220px;
+  max-width: 360px;
+}
+
+.wheel[data-phone] .bubble b {
+  font-size: 15px;
+}
+
+.wheel[data-phone] .bubble span {
+  font-size: 15px;
+}
+
+.wheel[data-phone] .bubble .tag {
+  margin: 0 auto 4px;
+}
+
 /* A paper card by the token: who comes along, Sleep's check, the abilities. */
 .card {
   --text: var(--ink);
@@ -349,6 +422,32 @@
   font-size: 15px;
   text-align: center;
   animation: cardIn 0.25s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+/*
+ * The phone layout (70-phone-hike.md, section 3): one row 52 tall, the note then ✕ CANCEL, so
+ * it covers as little of the map under the top row as it can. It wraps only in a narrow gap.
+ */
+.toast[data-phone] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  min-height: 52px;
+  padding: 2px 2px 2px 16px;
+  width: max-content;
+  text-align: left;
+  line-height: 1.25;
+}
+
+.toast[data-phone] > [data-cancel] {
+  flex: none;
+  margin-left: 0;
+}
+
+/* ✕ CANCEL alone (a map tool or a group with no note). */
+.toast[data-phone]:has(> [data-cancel]:only-child) {
+  padding: 2px;
 }
 
 .close {

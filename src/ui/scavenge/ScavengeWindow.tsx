@@ -10,6 +10,13 @@
  *
  * A Sack keeps more cards: after the first take the window comes back with
  * that card marked Taken, for another take or Done.
+ *
+ * On the phone stage (70-phone-hike.md, section 9.1) it's a full-screen
+ * sheet with the same state and rules: a header band (SCAVENGE, the node
+ * icons, the bonuses, the hiker and the recipe book's button), the cards in
+ * a row, the choice chips under them and a footer with the message, REROLL,
+ * FLIP ALL and TAKE. The recipe book opens over it as today's book, in a
+ * ComputerBox.
  */
 import {
   forwardRef,
@@ -69,6 +76,9 @@ import { fitCardRow } from '../layout/fitCardRow';
 import styles from './ScavengeWindow.module.css';
 import { HikerPortrait } from '../hikers/HikerPortrait';
 import { fromScreen, fromScreenBox } from '../app/fromScreen';
+import { usePhoneStage, useStageSize, useWindowBox } from '../stage/StageContext';
+import { ComputerBox } from '../stage/ComputerBox';
+import { phoneCardRow } from './phoneSheet';
 
 type TakeAction = Extract<Action, { type: 'scavengeTake' }>;
 
@@ -129,6 +139,10 @@ export function ScavengeWindow({
   const covers = useRef(new Map<number, CoverHandle>());
   // Looking for's recipe book, read only (35-ui-overhaul.md, section 5).
   const [bookOpen, setBookOpen] = useState(false);
+  // The phone stage's full-screen sheet (70-phone-hike.md, section 9.1).
+  const phoneStage = usePhoneStage();
+  const stage = useStageSize();
+  const win = useWindowBox();
 
   const card = open && selected !== null ? open.cards[selected] : undefined;
   const offers = open?.bonusOffers ?? [];
@@ -220,6 +234,304 @@ export function ScavengeWindow({
     onFlip(down);
   };
 
+  // What both looks share: the bonuses chip, the hiker chip and the cards on the table.
+  const bonusesChip = open && open.bonuses.length > 0 && (
+    <Bonuses bonuses={open.bonuses} open={bonusesOpen} onToggle={() => setBonusesOpen((o) => !o)} />
+  );
+  const hikerChip = hiker && open && (
+    <span className={styles.hiker}>
+      <HikerPortrait
+        hikerId={hiker.id}
+        className={styles.portrait}
+        style={{ boxShadow: `0 0 0 2px ${hikerColor(hiker)}` }}
+      />
+      <span className={styles.hikerName}>{hiker.name.toUpperCase()}</span>
+      {/* Work costs Energy (29-core-loop.md, section 1); Copier's bonus costs Appetite. */}
+      <Icon name="zap" size={14} />
+      <span className={styles.change}>
+        {hiker.stats.energy} →{' '}
+        <b>
+          {Math.max(
+            0,
+            hiker.stats.energy -
+              (open.took ? BALANCE.items.sackEnergy : scavengeCost(state, hiker)),
+          )}
+        </b>
+      </span>
+      {bonus.appetite > 0 && (
+        <>
+          <Icon name="utensils" size={14} />
+          <span className={styles.change}>
+            {hiker.stats.appetite} → <b>{Math.max(0, hiker.stats.appetite - bonus.appetite)}</b>
+          </span>
+        </>
+      )}
+    </span>
+  );
+  const dealtCards = (size: number) =>
+    open?.cards.map((c, i) => {
+      const ribbon =
+        c.flipped && hiker && !c.empty ? wantedRibbon(state, hiker, c.resources ?? []) : null;
+      return (
+        <DealtCard
+          key={i}
+          index={i}
+          seed={seed}
+          reduced={reduced}
+          leaving={leaving}
+          picked={selected === i}
+          ribbon={ribbon}
+          flipped={c.flipped}
+          rarity={c.rarity}
+          layer={groundRef}
+        >
+          {c.taken ? (
+            <div className={styles.taken} aria-label="Taken">
+              <ScavCard
+                card={c}
+                size={size}
+                faceUp
+                caption={simple ? 'simple' : 'full'}
+                selected={false}
+                onClick={() => undefined}
+              />
+              <span className={styles.takenLabel}>TAKEN</span>
+            </div>
+          ) : c.tired ? (
+            <div className={styles.tired} title="FATIGUED" aria-label="Fatigued">
+              <ScavCard
+                card={c}
+                size={size}
+                faceUp={false}
+                caption={simple ? 'simple' : 'full'}
+                backCaption="FATIGUED"
+                selected={false}
+                onClick={() => undefined}
+              />
+              <span className={styles.tiredMark} aria-hidden="true">
+                z
+              </span>
+            </div>
+          ) : brush && !c.flipped ? (
+            <Covered
+              ref={(h) => {
+                if (h) covers.current.set(i, h);
+                else covers.current.delete(i);
+              }}
+              card={c}
+              size={size}
+              layer={groundRef}
+              reduced={reduced}
+              onUncover={() => flip(i)}
+            />
+          ) : (
+            <TableCard
+              index={i}
+              card={c}
+              size={size}
+              faceUp={c.flipped}
+              caption={simple ? 'simple' : 'full'}
+              selected={selected === i}
+              dim={selected !== null && selected !== i}
+              onClick={() => (c.flipped ? choose(i) : flip(i))}
+            />
+          )}
+        </DealtCard>
+      );
+    });
+
+  const paidChip = (
+    <button
+      type="button"
+      className={styles.chip}
+      aria-pressed={paidBonus}
+      onClick={() => setPaidBonus((b) => !b)}
+    >
+      <Icon name="plus" size={16} />
+      {paidCount} BONUS
+      <span className={styles.chipCost}>
+        −
+        {offers.filter((o) => o.appetiteEach > 0).reduce((n, o) => n + o.count * o.appetiteEach, 0)}{' '}
+        Appetite
+      </span>
+    </button>
+  );
+  const openBook = () => {
+    sfx('book.page');
+    setBookOpen(true);
+  };
+  const footButtons = (
+    <FootButtons
+      reroll={reroll}
+      flipped={!!card?.flipped}
+      selected={selected}
+      stuck={stuck}
+      canFinish={canFinish}
+      anyDown={anyDown}
+      brush={brush}
+      take={take}
+      takeReason={takeReason}
+      takeText={
+        card
+          ? `${takeLabel(card, picks, item)}${bonus.count ? ` + ${bonus.count} BONUS` : ''}`
+          : 'PICK A CARD'
+      }
+      onReroll={onReroll}
+      onCancel={onCancel}
+      onFlipAll={() => void flipAll()}
+      onTake={onTake}
+    />
+  );
+
+  if (phoneStage) {
+    const S = BALANCE.phone.hike.scavenge;
+    const row = phoneCardRow(open?.cards.length ?? 0, stage.width);
+    // A scrolling row clips: it starts higher, with room in it for the NEEDED ribbon and a lifted card.
+    const rowTop = row.scroll ? S.cardsTop - PHONE_ROW_HEADROOM : S.cardsTop;
+    const across = { left: win.left, width: win.right - win.left };
+    const choiceItem = !!card && SCAVENGE_CARDS[card.type].choiceItem;
+    const chips =
+      !!card &&
+      !card.empty &&
+      (!!card.pick || (!!card.items && choiceItem) || (paidCount > 0 && hasResources));
+    return (
+      <div className={styles.overlay} data-phone="" data-leaving={leaving || undefined}>
+        {/* The sheet's paper and its header band bleed to the window's edges. */}
+        <div
+          className={styles.sheetPaper}
+          style={{ ...across, top: win.top, height: win.bottom - win.top }}
+          aria-hidden="true"
+        />
+        <div
+          className={styles.sheetBand}
+          style={{ ...across, top: win.top, height: S.headerHeight - win.top, background: ground }}
+          aria-hidden="true"
+        />
+        <div
+          className={styles.sheetRule}
+          style={{ ...across, top: stage.height - S.footerHeight }}
+          aria-hidden="true"
+        />
+        <div
+          ref={windowRef}
+          className={styles.sheet}
+          data-phone=""
+          data-edge-window="Scavenge"
+          data-tut="scavenge-window"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Scavenge"
+          tabIndex={-1}
+        >
+          <div ref={groundRef} className={styles.sheetTable}>
+            {open && (
+              <div
+                className={styles.cardRow}
+                data-scroll={row.scroll || undefined}
+                data-count={open.cards.length}
+                data-picking={selected !== null || undefined}
+                style={{
+                  top: rowTop,
+                  gap: S.gap,
+                  ...(row.scroll
+                    ? { paddingTop: PHONE_ROW_HEADROOM, height: S.chipsTop - rowTop }
+                    : {}),
+                }}
+              >
+                {dealtCards(row.size)}
+              </div>
+            )}
+            {chips && (
+              <div className={styles.pickRow} style={{ top: S.chipsTop, height: S.pickHeight }}>
+                {card.pick && (
+                  <PickChips card={card} picks={picks} simple={simple} onPicks={setPicks} phone />
+                )}
+                {card.items && choiceItem && (
+                  <ItemChips card={card} item={item} onItem={setItem} phone />
+                )}
+                {paidCount > 0 && hasResources && paidChip}
+              </div>
+            )}
+          </div>
+
+          <header className={styles.sheetHead} style={{ height: S.headerHeight }}>
+            <h2 className={styles.sheetTitle}>SCAVENGE</h2>
+            {nodes.map((n) => (
+              <span key={n} className={styles.nodeIcon}>
+                <img src={NODE_IMAGE[n]} alt={NODE_NAME[n]} />
+              </span>
+            ))}
+            <span className={styles.sheetWho}>
+              {bonusesChip}
+              {hikerChip}
+              {hiker && (
+                <button
+                  type="button"
+                  className={styles.bookTap}
+                  aria-label="Recipe book"
+                  onClick={openBook}
+                >
+                  <Icon name="book" size={22} />
+                </button>
+              )}
+            </span>
+          </header>
+
+          {open && (
+            <footer className={styles.sheetFoot} style={{ height: S.footerHeight }}>
+              <span className={styles.message} role="status">
+                {take && takeReason ? (
+                  takeReason
+                ) : canFinish ? (
+                  `Sack: keep ${keepMore} more card${keepMore === 1 ? '' : 's'}, or Done.`
+                ) : card ? (
+                  !simple && card.node ? (
+                    <Drain state={state} card={card} />
+                  ) : (
+                    message
+                  )
+                ) : (
+                  <>
+                    {message}
+                    {hiker && <LookingLine state={state} hiker={hiker} />}
+                  </>
+                )}
+              </span>
+              {footButtons}
+            </footer>
+          )}
+        </div>
+
+        {/* The recipe book over the sheet as today's (a ComputerBox); its ✕ on the phone stage. */}
+        {hiker && bookOpen && (
+          <>
+            <ComputerBox z="5">
+              <div className={styles.bookDim} />
+              <div className={styles.bookBox}>
+                <RecipeBook
+                  state={state}
+                  hiker={hiker}
+                  readOnly
+                  onDispatch={(a) => onDispatch?.(a)}
+                />
+              </div>
+            </ComputerBox>
+            <button
+              type="button"
+              className={styles.bookShut}
+              data-phone=""
+              aria-label="Close the recipe book"
+              data-sound="ui.cancel"
+              onClick={() => setBookOpen(false)}
+            >
+              <Icon name="x" size={22} />
+            </button>
+          </>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className={styles.overlay} data-leaving={leaving || undefined}>
       <div
@@ -247,44 +559,8 @@ export function ScavengeWindow({
             </h2>
           </div>
           <div className={styles.who}>
-            {open && open.bonuses.length > 0 && (
-              <Bonuses
-                bonuses={open.bonuses}
-                open={bonusesOpen}
-                onToggle={() => setBonusesOpen((o) => !o)}
-              />
-            )}
-            {hiker && open && (
-              <span className={styles.hiker}>
-                <HikerPortrait
-                  hikerId={hiker.id}
-                  className={styles.portrait}
-                  style={{ boxShadow: `0 0 0 2px ${hikerColor(hiker)}` }}
-                />
-                <span className={styles.hikerName}>{hiker.name.toUpperCase()}</span>
-                {/* Work costs Energy (29-core-loop.md, section 1); Copier's bonus costs Appetite. */}
-                <Icon name="zap" size={14} />
-                <span className={styles.change}>
-                  {hiker.stats.energy} →{' '}
-                  <b>
-                    {Math.max(
-                      0,
-                      hiker.stats.energy -
-                        (open.took ? BALANCE.items.sackEnergy : scavengeCost(state, hiker)),
-                    )}
-                  </b>
-                </span>
-                {bonus.appetite > 0 && (
-                  <>
-                    <Icon name="utensils" size={14} />
-                    <span className={styles.change}>
-                      {hiker.stats.appetite} →{' '}
-                      <b>{Math.max(0, hiker.stats.appetite - bonus.appetite)}</b>
-                    </span>
-                  </>
-                )}
-              </span>
-            )}
+            {bonusesChip}
+            {hikerChip}
           </div>
         </header>
 
@@ -296,79 +572,7 @@ export function ScavengeWindow({
                 data-count={open.cards.length}
                 data-picking={selected !== null || undefined}
               >
-                {open.cards.map((c, i) => {
-                  const size = cardSize(open.cards.length);
-                  const ribbon =
-                    c.flipped && hiker && !c.empty
-                      ? wantedRibbon(state, hiker, c.resources ?? [])
-                      : null;
-                  return (
-                    <DealtCard
-                      key={i}
-                      index={i}
-                      seed={seed}
-                      reduced={reduced}
-                      leaving={leaving}
-                      picked={selected === i}
-                      ribbon={ribbon}
-                      flipped={c.flipped}
-                      rarity={c.rarity}
-                      layer={groundRef}
-                    >
-                      {c.taken ? (
-                        <div className={styles.taken} aria-label="Taken">
-                          <ScavCard
-                            card={c}
-                            size={size}
-                            faceUp
-                            caption={simple ? 'simple' : 'full'}
-                            selected={false}
-                            onClick={() => undefined}
-                          />
-                          <span className={styles.takenLabel}>TAKEN</span>
-                        </div>
-                      ) : c.tired ? (
-                        <div className={styles.tired} title="FATIGUED" aria-label="Fatigued">
-                          <ScavCard
-                            card={c}
-                            size={size}
-                            faceUp={false}
-                            caption={simple ? 'simple' : 'full'}
-                            backCaption="FATIGUED"
-                            selected={false}
-                            onClick={() => undefined}
-                          />
-                          <span className={styles.tiredMark} aria-hidden="true">
-                            z
-                          </span>
-                        </div>
-                      ) : brush && !c.flipped ? (
-                        <Covered
-                          ref={(h) => {
-                            if (h) covers.current.set(i, h);
-                            else covers.current.delete(i);
-                          }}
-                          card={c}
-                          size={size}
-                          layer={groundRef}
-                          reduced={reduced}
-                          onUncover={() => flip(i)}
-                        />
-                      ) : (
-                        <TableCard
-                          index={i}
-                          card={c}
-                          size={size}
-                          faceUp={c.flipped}
-                          caption={simple ? 'simple' : 'full'}
-                          selected={selected === i}
-                          dim={selected !== null && selected !== i}
-                          onClick={() => (c.flipped ? choose(i) : flip(i))}
-                        />
-                      )}
-                    </DealtCard>
-                  );
-                })}
+                {dealtCards(cardSize(open.cards.length))}
               </div>
 
               {card?.pick && !card.empty && (
@@ -377,38 +581,10 @@ export function ScavengeWindow({
               {card?.items && !card.empty && SCAVENGE_CARDS[card.type].choiceItem && (
                 <ItemChips card={card} item={item} onItem={setItem} />
               )}
-              {paidCount > 0 && hasResources && (
-                <div className={styles.chooser}>
-                  <button
-                    type="button"
-                    className={styles.chip}
-                    aria-pressed={paidBonus}
-                    onClick={() => setPaidBonus((b) => !b)}
-                  >
-                    <Icon name="plus" size={16} />
-                    {paidCount} BONUS
-                    <span className={styles.chipCost}>
-                      −
-                      {offers
-                        .filter((o) => o.appetiteEach > 0)
-                        .reduce((n, o) => n + o.count * o.appetiteEach, 0)}{' '}
-                      Appetite
-                    </span>
-                  </button>
-                </div>
-              )}
+              {paidCount > 0 && hasResources && <div className={styles.chooser}>{paidChip}</div>}
             </div>
 
-            {hiker && (
-              <LookingFor
-                state={state}
-                hiker={hiker}
-                onBook={() => {
-                  sfx('book.page');
-                  setBookOpen(true);
-                }}
-              />
-            )}
+            {hiker && <LookingFor state={state} hiker={hiker} onBook={openBook} />}
             {hiker && bookOpen && (
               <div className={styles.bookOverlay}>
                 <RecipeBook
@@ -442,54 +618,96 @@ export function ScavengeWindow({
                   </>
                 )}
               </span>
-              {reroll && (
-                <button
-                  type="button"
-                  className={styles.secondary}
-                  disabled={!card?.flipped || reroll.left <= 0}
-                  onClick={() => selected !== null && onReroll(selected)}
-                  title={`${reroll.label}: reroll the picked card`}
-                >
-                  <Icon name="dice" size={16} /> Reroll · {reroll.left}
-                </button>
-              )}
-              {stuck && (
-                <button
-                  type="button"
-                  className={styles.secondary}
-                  onClick={onCancel}
-                  data-sound="ui.cancel"
-                  title="No card here can be taken."
-                >
-                  Close
-                </button>
-              )}
-              {canFinish && (
-                <button type="button" className={styles.secondary} onClick={onCancel}>
-                  Done
-                </button>
-              )}
-              {anyDown && (
-                <button type="button" className={styles.secondary} onClick={() => void flipAll()}>
-                  {brush ? 'Brush all' : 'Flip all'}
-                </button>
-              )}
-              <button
-                type="button"
-                className={styles.take}
-                disabled={!take || !!takeReason}
-                data-sound="card.take"
-                onClick={() => take && !takeReason && onTake(take)}
-              >
-                {card
-                  ? `${takeLabel(card, picks, item)}${bonus.count ? ` + ${bonus.count} BONUS` : ''}`
-                  : 'PICK A CARD'}
-              </button>
+              {footButtons}
             </footer>
           </div>
         ) : null}
       </div>
     </div>
+  );
+}
+
+/**
+ * The footer's buttons, on a computer and the phone alike: Reroll (the picked
+ * card, once it's face up), Close (only when no card can be taken), Done (a
+ * Sack's second take), Flip all or Brush all, and TAKE.
+ */
+export function FootButtons({
+  reroll,
+  flipped,
+  selected,
+  stuck,
+  canFinish,
+  anyDown,
+  brush,
+  take,
+  takeReason,
+  takeText,
+  onReroll,
+  onCancel,
+  onFlipAll,
+  onTake,
+}: {
+  reroll: ReturnType<typeof rerollsLeft>;
+  /** The picked card is face up. */
+  flipped: boolean;
+  selected: number | null;
+  stuck: boolean;
+  canFinish: boolean;
+  anyDown: boolean;
+  brush: boolean;
+  take: TakeAction | null;
+  takeReason: string | null;
+  takeText: string;
+  onReroll(card: number): void;
+  onCancel(): void;
+  onFlipAll(): void;
+  onTake(action: TakeAction): void;
+}) {
+  return (
+    <>
+      {reroll && (
+        <button
+          type="button"
+          className={styles.secondary}
+          disabled={!flipped || reroll.left <= 0}
+          onClick={() => selected !== null && onReroll(selected)}
+          title={`${reroll.label}: reroll the picked card`}
+        >
+          <Icon name="dice" size={16} /> Reroll · {reroll.left}
+        </button>
+      )}
+      {stuck && (
+        <button
+          type="button"
+          className={styles.secondary}
+          onClick={onCancel}
+          data-sound="ui.cancel"
+          title="No card here can be taken."
+        >
+          Close
+        </button>
+      )}
+      {canFinish && (
+        <button type="button" className={styles.secondary} onClick={onCancel}>
+          Done
+        </button>
+      )}
+      {anyDown && (
+        <button type="button" className={styles.secondary} onClick={onFlipAll}>
+          {brush ? 'Brush all' : 'Flip all'}
+        </button>
+      )}
+      <button
+        type="button"
+        className={styles.take}
+        disabled={!take || !!takeReason}
+        data-sound="card.take"
+        onClick={() => take && !takeReason && onTake(take)}
+      >
+        {takeText}
+      </button>
+    </>
   );
 }
 
@@ -534,6 +752,9 @@ function useScavengeSounds(open: GameState['scavenge']) {
     });
   }, [open]);
 }
+
+/** On the phone sheet, a scrolling card row's room above its cards: the NEEDED ribbon and a lifted card. */
+const PHONE_ROW_HEADROOM = 24;
 
 /** A scavenge card's normal size, the gap between cards, and the room for the row (the window's inside). */
 const CARD = 176;
@@ -603,16 +824,19 @@ function Drain({ state, card }: { state: GameState; card: ScavengeCard }) {
 }
 
 /** Choice and "of the Wild" cards: pick the exact resources. */
-function PickChips({
+export function PickChips({
   card,
   picks,
   simple,
   onPicks,
+  phone = false,
 }: {
   card: ScavengeCard;
   picks: ResourceId[];
   simple: boolean;
   onPicks(p: ResourceId[]): void;
+  /** The phone sheet's row (70-phone-hike.md, section 9.1): `Pick one:`, then the chips. */
+  phone?: boolean;
 }) {
   const pick = card.pick;
   if (!pick) return null;
@@ -632,44 +856,56 @@ function PickChips({
     const at = picks.lastIndexOf(r);
     if (at >= 0) onPicks([...picks.slice(0, at), ...picks.slice(at + 1)]);
   };
+  const chips = (
+    <>
+      {options.map((r) => {
+        const n = picks.filter((p) => p === r).length;
+        return (
+          <span key={r} className={styles.chipGroup}>
+            <button
+              type="button"
+              className={styles.chip}
+              aria-pressed={n > 0}
+              onClick={() => add(r)}
+            >
+              <img src={ASSETS.resources[r]} alt="" />
+              {resourceName(r)}
+              {n > 1 && <span className={styles.chipCount}>×{n}</span>}
+            </button>
+            {n > 0 && (
+              <button
+                type="button"
+                className={styles.minus}
+                aria-label={`Take back 1 ${resourceName(r)}`}
+                title="Take 1 back"
+                onClick={() => takeBack(r)}
+              >
+                −
+              </button>
+            )}
+          </span>
+        );
+      })}
+      {pick.count > 1 && picks.length > 0 && (
+        <button type="button" className={styles.clear} onClick={() => onPicks([])}>
+          CLEAR
+        </button>
+      )}
+    </>
+  );
+  if (phone) {
+    const lead = pick.count === 1 ? 'Pick one:' : simple ? null : prompt;
+    return (
+      <>
+        {lead && <span className={styles.lead}>{lead}</span>}
+        {chips}
+      </>
+    );
+  }
   return (
     <div className={styles.chooser} data-wide={options.length > 4}>
       {!simple && <span className={styles.prompt}>{prompt}</span>}
-      <div className={styles.chips}>
-        {options.map((r) => {
-          const n = picks.filter((p) => p === r).length;
-          return (
-            <span key={r} className={styles.chipGroup}>
-              <button
-                type="button"
-                className={styles.chip}
-                aria-pressed={n > 0}
-                onClick={() => add(r)}
-              >
-                <img src={ASSETS.resources[r]} alt="" />
-                {resourceName(r)}
-                {n > 1 && <span className={styles.chipCount}>×{n}</span>}
-              </button>
-              {n > 0 && (
-                <button
-                  type="button"
-                  className={styles.minus}
-                  aria-label={`Take back 1 ${resourceName(r)}`}
-                  title="Take 1 back"
-                  onClick={() => takeBack(r)}
-                >
-                  −
-                </button>
-              )}
-            </span>
-          );
-        })}
-        {pick.count > 1 && picks.length > 0 && (
-          <button type="button" className={styles.clear} onClick={() => onPicks([])}>
-            CLEAR
-          </button>
-        )}
-      </div>
+      <div className={styles.chips}>{chips}</div>
     </div>
   );
 }
@@ -715,23 +951,33 @@ function ItemChip({
 }
 
 /** Choice item cards: pick 1 of the items. */
-function ItemChips({
+export function ItemChips({
   card,
   item,
   onItem,
+  phone = false,
 }: {
   card: ScavengeCard;
   item: ItemId | null;
   onItem(id: ItemId): void;
+  /** The phone sheet's row (70-phone-hike.md, section 9.1): `Pick one:`, then the chips. */
+  phone?: boolean;
 }) {
   const type = cardItemType(card);
+  const chips = (card.items ?? []).map((id) => (
+    <ItemChip key={id} id={id} pressed={item === id} showFace={!!type} onItem={onItem} />
+  ));
+  if (phone) {
+    return (
+      <>
+        <span className={styles.lead}>Pick one:</span>
+        {chips}
+      </>
+    );
+  }
   return (
     <div className={styles.chooser}>
-      <div className={styles.chips}>
-        {(card.items ?? []).map((id) => (
-          <ItemChip key={id} id={id} pressed={item === id} showFace={!!type} onItem={onItem} />
-        ))}
-      </div>
+      <div className={styles.chips}>{chips}</div>
     </div>
   );
 }
@@ -1053,9 +1299,7 @@ const COVER_DUST: Record<NodeType | 'any', readonly string[]> & { any: readonly 
  */
 function LookingFor({ state, hiker, onBook }: { state: GameState; hiker: Hiker; onBook(): void }) {
   const recipes = starredRecipes(state, hiker);
-  const resources = (state.starred?.resources ?? []).filter((id): id is ResourceId =>
-    RESOURCES.some((r) => r.id === id),
-  );
+  const resources = starredResources(state);
   return (
     <aside className={styles.looking} aria-label="Looking for">
       <h3 className={styles.lookingTitle}>LOOKING FOR</h3>
@@ -1103,6 +1347,41 @@ function LookingFor({ state, hiker, onBook }: { state: GameState; hiker: Hiker; 
         <Icon name="book" size={16} /> RECIPE BOOK
       </button>
     </aside>
+  );
+}
+
+/** The starred resources (the recipe book's stars). */
+function starredResources(state: GameState): ResourceId[] {
+  return (state.starred?.resources ?? []).filter((id): id is ResourceId =>
+    RESOURCES.some((r) => r.id === id),
+  );
+}
+
+/**
+ * Looking for on the phone sheet (70-phone-hike.md, section 9.1): one line in
+ * the footer's message spot until a card is picked: each starred recipe with
+ * what it still needs, and the starred resources' pictures. Nothing when
+ * nothing's starred.
+ */
+function LookingLine({ state, hiker }: { state: GameState; hiker: Hiker }) {
+  const recipes = starredRecipes(state, hiker);
+  const resources = starredResources(state);
+  if (recipes.length === 0 && resources.length === 0) return null;
+  return (
+    <span className={styles.lookLine} aria-label="Looking for">
+      <b>LOOKING FOR</b>
+      {recipes.map((r) => (
+        <span key={r.key} className={styles.lookItem}>
+          {r.name}{' '}
+          <i data-ready={r.missing === 0 || undefined}>
+            {r.missing ? `needs ${r.missing}` : '✓ ready'}
+          </i>
+        </span>
+      ))}
+      {resources.map((id) => (
+        <img key={id} src={ASSETS.resources[id]} alt={resourceName(id)} title={resourceName(id)} />
+      ))}
+    </span>
   );
 }
 

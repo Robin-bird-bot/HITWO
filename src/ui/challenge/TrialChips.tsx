@@ -13,14 +13,17 @@ export function TrialChips({
   state,
   style,
   onOpen,
+  phone = false,
 }: {
   state: GameState;
   style: CSSProperties;
   onOpen(uid: string): void;
+  /** The hike's phone layout (70-phone-hike.md, section 3): with the extra chips, 13 px. */
+  phone?: boolean;
 }) {
   if (!state.trials?.length) return null;
   return (
-    <div className={styles.chips} style={style}>
+    <div className={styles.chips} style={style} data-phone={phone || undefined}>
       {state.trials.map((t) => {
         const name = CARDS[t.cardId]?.name ?? 'Trial';
         const time = timeLeft(state, t);

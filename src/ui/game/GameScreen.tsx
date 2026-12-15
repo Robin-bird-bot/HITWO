@@ -8,7 +8,7 @@
 import { ActionWheel, WheelCard } from './ActionWheel';
 import screen from './GameScreen.module.css';
 import wheelStyles from './ActionWheel.module.css';
-import { extraActionFrom, ringFit, wheelActionsFor } from './wheel';
+import { extraActionFrom, ringFit, wheelActionsFor, wheelGlideTarget } from './wheel';
 import { useActionsLook, useNightLight, useWeatherEffects } from '../app/lookSettings';
 import { lanternHolders } from '../map/nightPools';
 import { audio, sfx } from '../../audio/engine';
@@ -121,6 +121,7 @@ import {
 } from '../map/mapLayout';
 import { hikeBounds } from '../map/hikeBounds';
 import { createCameraStore } from '../map/cameraStore';
+import { glideCamera } from '../map/cameraGlide';
 import { FollowCamera } from '../map/FollowCamera';
 import { useStableCallback } from '../app/useStableCallback';
 import type { TileMark } from '../map/MapTile';
@@ -201,7 +202,7 @@ import { Stage } from '../stage/Stage';
 import { ComputerBox } from '../stage/ComputerBox';
 import { useLivePhoneWidth } from '../stage/liveStage';
 import { PhoneHike } from '../phoneHike/PhoneHike';
-import { extraChipsShow, toastTop } from '../phoneHike/layout';
+import { extraChipsShow, toastSpan, toastTop } from '../phoneHike/layout';
 import { ConfirmDialog, DontAskAgain } from './ConfirmDialog';
 import { checksQuiet, quietChecks, useTraitWarnings } from '../app/traitWarnings';
 import { forecastView, TraitViewContext, type TraitView } from '../traits/forecastView';
@@ -1962,11 +1963,48 @@ export function GameScreen({
   // When the wheel opens, the map scrolls so the whole ring fits in view
   // (42-phase-12e.md, section 9); panning after that is the player's.
   const [ringFitted, setRingFitted] = useState(false);
+  // On the phone layout it glides instead (70-phone-hike.md, section 8): the hiker to the
+  // free area's middle, through the live camera, and the screen hears of it as it lands.
+  const [wheelGlides, setWheelGlides] = useState(0);
+  const [wheelGliding, setWheelGliding] = useState(false);
   if (showWheel !== ringFitted) {
     setRingFitted(showWheel);
-    const fit = showWheel && wheelAt ? ringFit(wheelAt, viewOf(bounds)) : null;
-    if (fit && (fit.dx || fit.dy)) setCamera(panBy(camera, fit.dx, fit.dy, bounds));
+    if (phoneLayout) {
+      if (showWheel) setWheelGlides((n) => n + 1);
+    } else {
+      const fit = showWheel && wheelAt ? ringFit(wheelAt, viewOf(bounds)) : null;
+      if (fit && (fit.dx || fit.dy)) setCamera(panBy(camera, fit.dx, fit.dy, bounds));
+    }
   }
+  // Where the glide lands the hiker: the wheel's labels are placed for there while it glides.
+  const wheelLand =
+    phoneLayout && wheelGliding && wheelTile ? wheelGlideTarget(camera, wheelTile, bounds) : null;
+  const wheelSidesAt =
+    wheelLand && wheelTile ? worldToStage(wheelLand, wheelTile, bounds) : undefined;
+  const glideWheel = useStableCallback((): (() => void) => {
+    if (!wheelTile) return () => {};
+    const to = wheelGlideTarget(cameraStore.get(), wheelTile, bounds);
+    if (!to) return () => {};
+    setWheelGliding(true);
+    const stop = glideCamera(
+      cameraStore,
+      to,
+      reduceMotion ? 0 : BALANCE.phone.hike.wheel.glideMs,
+      () => {
+        setWheelGliding(false);
+        const cam = cameraStore.commit();
+        if (cam) setCamera(cam);
+      },
+    );
+    return () => {
+      stop();
+      setWheelGliding(false);
+    };
+  });
+  useEffect(() => {
+    if (!wheelGlides) return;
+    return glideWheel();
+  }, [wheelGlides, glideWheel]);
   const wheelCard = !selected ? null : slot ? (
     slot
   ) : abilitiesOpen ? (
@@ -2135,7 +2173,8 @@ export function GameScreen({
   // extra chips when they show (70, section 3).
   const toastAt = phoneLayout
     ? {
-        left: phoneStageWidth / 2,
+        left: toastSpan(phoneStageWidth).center,
+        maxWidth: toastSpan(phoneStageWidth).maxWidth,
         top: toastTop(extraChipsShow(state, tracker)),
         bottom: 'auto',
       }
@@ -2368,7 +2407,11 @@ export function GameScreen({
                   </div>
                 )}
                 {/* Going deeper (56, section 11.3): waits for the map to be seen. */}
-                <AreaBanner event={lastBanner(state)} hold={windowOpen || !bigOk} />
+                <AreaBanner
+                  event={lastBanner(state)}
+                  hold={windowOpen || !bigOk}
+                  {...(toastAt ? { top: toastAt.top } : {})}
+                />
 
                 {phoneLayout ? (
                   // The hike laid out for a phone (70-phone-hike.md): in place of the HUD below.
@@ -2422,6 +2465,8 @@ export function GameScreen({
                     onTracker={() => setPerfectOpen(true)}
                     mapTap={mapTaps}
                     away={mainWindow && !stash && !pendingTile}
+                    wheelOpen={wheelLook && !!selected && !!wheelTile && !!wheelAt && showWheel}
+                    onTrial={setTrialOpen}
                     centerOf={centerOf}
                     next={
                       view === 'map' && !camp
@@ -2637,6 +2682,7 @@ export function GameScreen({
                     title={`${selected.name.toUpperCase()}’S TURN`}
                     night={state.phase === 'night'}
                     extra={extraActionFrom(state, selected)}
+                    {...(wheelSidesAt ? { sidesAt: wheelSidesAt } : {})}
                     onClose={() => setWheelOpen(false)}
                     onPick={(a) => {
                       setWheelOpen(false);
@@ -2666,14 +2712,23 @@ export function GameScreen({
                 )}
               {/* With the wheel, notes ("Click a glowing tile…") are a toast at the bottom. */}
               {wheelLook && turnNote && !wheelCard && !windowOpen ? (
-                <p className={wheelStyles.toast} role="status" style={toastAt}>
+                <p
+                  className={wheelStyles.toast}
+                  role="status"
+                  style={toastAt}
+                  data-phone={phoneLayout || undefined}
+                >
                   {turnNote}
                   {onCancelMode && <CancelButton onCancel={onCancelMode} />}
                 </p>
               ) : (
                 onCancelMode &&
                 !windowOpen && (
-                  <div className={wheelStyles.toast} style={toastAt}>
+                  <div
+                    className={wheelStyles.toast}
+                    style={toastAt}
+                    data-phone={phoneLayout || undefined}
+                  >
                     <CancelButton onCancel={onCancelMode} />
                   </div>
                 )
@@ -2734,23 +2789,20 @@ export function GameScreen({
                   onDone={() => setFlies((all) => all.filter((x) => x.key !== f.key))}
                 />
               ))}
-              {/* In a ComputerBox for now (70-phone-hike.md, section 9.3), until it has a phone
-                  layout: easy to remove (unwrap it). */}
+              {/* On the phone layout it's a full-screen sheet of its own (70-phone-hike.md, section 9.1). */}
               {(state.scavenge || scavLeaving) && (
-                <ComputerBox z="var(--layer-windows)">
-                  <ScavengeWindow
-                    state={
-                      state.scavenge || !scavLeaving ? state : { ...state, scavenge: scavLeaving }
-                    }
-                    leaving={!state.scavenge}
-                    onDispatch={(a) => dispatch(a)}
-                    simple={simple}
-                    onFlip={(cards) => dispatch({ type: 'scavengeFlip', cards })}
-                    onCancel={() => dispatch({ type: 'scavengeCancel' })}
-                    onReroll={(card) => dispatch({ type: 'scavengeReroll', card })}
-                    onTake={takeCard}
-                  />
-                </ComputerBox>
+                <ScavengeWindow
+                  state={
+                    state.scavenge || !scavLeaving ? state : { ...state, scavenge: scavLeaving }
+                  }
+                  leaving={!state.scavenge}
+                  onDispatch={(a) => dispatch(a)}
+                  simple={simple}
+                  onFlip={(cards) => dispatch({ type: 'scavengeFlip', cards })}
+                  onCancel={() => dispatch({ type: 'scavengeCancel' })}
+                  onReroll={(card) => dispatch({ type: 'scavengeReroll', card })}
+                  onTake={takeCard}
+                />
               )}
 
               {/* At a station, its Workbench crafts instead. Gift Wrapper only wraps Presents. */}
@@ -2891,15 +2943,18 @@ export function GameScreen({
                   />
                 </ComputerBox>
               )}
-              <div className={screen.panels} data-hidden={mainWindow || undefined}>
-                <TrialChips
-                  state={state}
-                  style={
-                    simple ? { left: 768, top: 112, translate: '-50% 0' } : { left: 470, top: 84 }
-                  }
-                  onOpen={setTrialOpen}
-                />
-              </div>
+              {/* On the phone layout they're with the extra chips under the top row (70, section 3). */}
+              {!phoneLayout && (
+                <div className={screen.panels} data-hidden={mainWindow || undefined}>
+                  <TrialChips
+                    state={state}
+                    style={
+                      simple ? { left: 768, top: 112, translate: '-50% 0' } : { left: 470, top: 84 }
+                    }
+                    onOpen={setTrialOpen}
+                  />
+                </div>
+              )}
               {trialOpen && !state.challenge && (
                 <ComputerBox z="var(--layer-windows)">
                   <TrialDetails state={state} uid={trialOpen} onClose={() => setTrialOpen(null)} />

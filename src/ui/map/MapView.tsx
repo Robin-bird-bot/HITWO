@@ -604,6 +604,12 @@ export function MapView({
       }
       {...(itemDrag ? { ...mapDrop.props(), 'data-drop-exact': '' } : {})}
       onPointerDown={onPointerDown}
+      // A new touch clears the last pan's flag before a token (which keeps its press to itself,
+      // as a drag source) gets it: otherwise the first tap on a hiker after a pan did nothing.
+      // A mouse keeps today's path: its pan always ends in a click that clears the flag.
+      onPointerDownCapture={(e) => {
+        if (e.isPrimary && e.pointerType !== 'mouse') draggedRef.current = false;
+      }}
       onClickCapture={(e) => {
         // A drag shouldn't also count as a click on whatever it ended over.
         if (draggedRef.current) {

@@ -22,8 +22,10 @@ export function glideStep(from: Camera, to: Camera, t: number): Camera {
 
 /**
  * Glides the store's camera to `to` over `ms` (at once when `ms` is 0, or
- * under reduced motion), then calls `onLand`. Returns a stop: the camera
- * stays where it got to, and `onLand` isn't called.
+ * under reduced motion), then calls `onLand`. If something else moves the
+ * camera meanwhile (a pan or pinch, CENTRE), the glide gives way there and
+ * `onLand` is called at once. Returns a stop: the camera stays where it got
+ * to, and `onLand` isn't called.
  */
 export function glideCamera(
   store: CameraStore,
@@ -37,11 +39,19 @@ export function glideCamera(
     return () => {};
   }
   const from = store.get();
+  // The camera this glide last put in the store: any other means someone else moved it.
+  let mine = from;
   let start = -1;
   let frame = requestAnimationFrame(function step(now) {
+    if (store.get() !== mine) {
+      frame = 0;
+      onLand();
+      return;
+    }
     if (start < 0) start = now;
     const t = (now - start) / ms;
     store.set(glideStep(from, to, t));
+    mine = store.get();
     if (t >= 1) {
       frame = 0;
       onLand();

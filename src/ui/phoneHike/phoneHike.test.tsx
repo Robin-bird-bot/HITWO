@@ -7,6 +7,7 @@
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { BALANCE } from '../../config/balance';
 import { fixtureGame } from '../../engine/test/fixtures';
 import type { GameState } from '../../engine';
 import { MenuBody } from '../panels/TopBar';
@@ -14,6 +15,9 @@ import { Drawer } from './Drawer';
 import { BagHeader, DetailsHeader, LogBody, LogHeader, MenuHeader } from './DrawerBodies';
 import { PartyStrip } from './PartyStrip';
 import { LogButton, MenuSquare, PartyChip } from './TopRow';
+import { MapToolButtons } from './BottomRow';
+import { bottomRow } from './layout';
+import { createCameraStore } from '../map/cameraStore';
 import { TurnCard } from './TurnCard';
 
 // Device settings read through useSyncExternalStore: ahead of time, use the client's value.
@@ -236,5 +240,30 @@ describe('the top row (section 3)', () => {
     const out = html(<MenuSquare open={false} onOpen={noop} />);
     expect(out).toContain('aria-label="Menu"');
     expect(out).toContain('data-tut="menu-button"');
+  });
+});
+
+describe('the map tools (section 3)', () => {
+  it('the toolbar is the tools’ own box, so the tutorial’s map-tools highlight fits them', () => {
+    const lefts = bottomRow(868).tools;
+    const tools = {
+      store: createCameraStore({ x: 0, y: 0, zoom: 1 }),
+      bounds: { minX: 0, minY: 0, maxX: 1000, maxY: 1000 },
+      onCamera: noop,
+      onCenter: noop,
+      routes: false,
+      onRoutes: noop,
+    };
+    const B = BALANCE.phone.hike.bottom;
+    const out = html(<MapToolButtons {...tools} legend={() => null} lefts={lefts} />);
+    const first = lefts[0]!;
+    const width = lefts[2]! + B.toolWidth - first;
+    expect(out).toContain(
+      `data-tut="map-tools" role="toolbar" aria-label="Map tools" style="left:${first}px;top:${B.rowTop}px;width:${width}px"`,
+    );
+    // The tools sit in it from its left.
+    expect(out).toContain('style="left:0"');
+    expect(out).toContain(`style="left:${lefts[1]! - first}px"`);
+    expect(width).toBe(3 * B.toolWidth + 2 * (B.toolsStep - B.toolWidth));
   });
 });

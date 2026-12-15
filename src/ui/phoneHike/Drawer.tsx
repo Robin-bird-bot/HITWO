@@ -13,7 +13,14 @@
  *   body, but not starting on a card (those drag).
  * - Closed, it renders nothing.
  */
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { BALANCE } from '../../config/balance';
 import { fromScreen } from '../app/fromScreen';
 import { useReducedMotion } from '../app/useReducedMotion';
@@ -44,6 +51,7 @@ export function Drawer({
   header,
   ribbon,
   dark = false,
+  startAtEnd = false,
   onClose,
   children,
 }: {
@@ -65,6 +73,8 @@ export function Drawer({
    * settings, is drawn for a dark panel, so its words stay readable as they are.
    */
   dark?: boolean;
+  /** Opens scrolled to the bottom (the trail log: today's order, the newest last). */
+  startAtEnd?: boolean;
   onClose(): void;
   children: ReactNode;
 }) {
@@ -139,14 +149,18 @@ export function Drawer({
           <Icon name="x" size={24} strokeWidth={2.6} />
         </button>
       </header>
-      <DrawerBody>{children}</DrawerBody>
+      <DrawerBody startAtEnd={startAtEnd}>{children}</DrawerBody>
     </section>
   );
 }
 
 /** The body: it scrolls, and fades at the bottom with MORE BELOW ↓ while there's more. */
-function DrawerBody({ children }: { children: ReactNode }) {
+function DrawerBody({ children, startAtEnd }: { children: ReactNode; startAtEnd: boolean }) {
   const { ref, more, onScroll } = useMoreBelow<HTMLDivElement>();
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (startAtEnd && el) el.scrollTop = el.scrollHeight;
+  }, [ref, startAtEnd]);
   return (
     <div className={styles.bodyWrap}>
       <div ref={ref} className={styles.body} onScroll={onScroll}>

@@ -112,7 +112,7 @@ describe('the phone layout’s sizes (section 2)', () => {
     }
   });
 
-  it('the bottom row’s and drawers’ phone-only buttons in today’s stylesheets are 48 or more', () => {
+  it('the bottom row’s, drawers’, confirmations’ and scavenging’s phone-only buttons in today’s stylesheets are 48 or more', () => {
     const min = BALANCE.phone.layout.tapPx;
     const wanted = [
       '.menuItem[data-phone]',
@@ -120,12 +120,37 @@ describe('the phone layout’s sizes (section 2)', () => {
       '.row[data-phone] .button',
       '[data-phone-drawer] .feature',
       '[data-phone-end] .sleepAll',
+      // Confirmations (section 9.1): both buttons, and the options' rows.
+      '.dialog[data-phone] .cancel,\n.dialog[data-phone] .confirm',
+      '.dialog[data-phone] .options .confirm',
+      // Scavenging (section 9.1): TAKE, REROLL / FLIP ALL / DONE, the chips, −, CLEAR, the book and its ✕.
+      '.sheet[data-phone] .take',
+      '.sheet[data-phone] .secondary',
+      '.sheet[data-phone] .chip',
+      '.sheet[data-phone] .minus',
+      '.sheet[data-phone] .clear',
+      '.sheet[data-phone] .bookTap',
+      '.overlay[data-phone] .bookShut',
     ];
     for (const selector of wanted) {
       const rule = PHONE_RULES.find((r) => r.selector === selector);
       expect(rule, selector).toBeDefined();
       const h = px(rule?.body ?? '', 'height') ?? px(rule?.body ?? '', 'min-height');
       expect(h, selector).toBeGreaterThanOrEqual(min);
+      const w = px(rule?.body ?? '', 'width') ?? px(rule?.body ?? '', 'min-width');
+      if (w !== undefined) expect(w, `${selector}: width`).toBeGreaterThanOrEqual(min);
+    }
+  });
+
+  it('scans the wheel’s, confirmations’, scavenging’s and the Trial chips’ phone rules too', () => {
+    const files = new Set(PHONE_RULES.map((r) => r.file.split('/').pop()));
+    for (const f of [
+      'ActionWheel.module.css',
+      'ConfirmDialog.module.css',
+      'ScavengeWindow.module.css',
+      'TrialWindow.module.css',
+    ]) {
+      expect(files.has(f), f).toBe(true);
     }
   });
 });

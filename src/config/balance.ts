@@ -3864,6 +3864,71 @@ export const BALANCE = {
         detailsPortrait: 92,
         logFace: 30,
       },
+      /**
+       * The action wheel on the phone stage (§8): the ring's `radius`; the
+       * buttons big, normal and small (`sizes`); its labels' `labelPx` (the
+       * CSS's 13 px in ActionWheel.module.css: keep them in step). When it
+       * opens, the camera glides in `glideMs` so the hiker sits at the free
+       * area's middle across, `targetTop` px below its top.
+       */
+      wheel: {
+        // TODO(wyatt): radius [122], spec 70 §8.
+        radius: 122,
+        // TODO(wyatt): buttons [60] / [52] / [44] (big, normal, small), spec 70 §8.
+        sizes: { big: 60, normal: 52, small: 44 },
+        // TODO(wyatt): labels at [13] px, spec 70 §8.
+        labelPx: 13,
+        // TODO(wyatt): the glide [250] ms, spec 70 §8.
+        glideMs: 250,
+        // TODO(wyatt): the hiker [172] px below the free area's top, spec 70 §8.
+        targetTop: 172,
+      },
+      /**
+       * A confirmation on the phone stage (§9.1): a paper card `width` wide,
+       * centred across at `top`, its buttons `buttonHeight` tall, an option
+       * row `optionHeight`, Don't ask again's box `checkPx` (the CSS's 56 and
+       * 36 in ConfirmDialog.module.css: keep them in step).
+       */
+      confirm: {
+        // TODO(wyatt): [540] wide, spec 70 §9.1.
+        width: 540,
+        top: 96,
+        buttonHeight: 56,
+        optionHeight: 56,
+        checkPx: 36,
+      },
+      /**
+       * Scavenging on the phone stage (§9.1), a full-screen sheet: the header
+       * `headerHeight` tall (its bonuses chip `chipHeight`, its book button
+       * `bookPx`); the cards at size `card`, `gap` apart, from `cardsTop`,
+       * shrinking to fit the width down to `minCard` (past that the row
+       * scrolls sideways); the choice chips from `chipsTop`, `pickHeight`
+       * tall; the footer `footerHeight` tall with TAKE `takeHeight` tall
+       * (the CSS's sizes in ScavengeWindow.module.css: keep them in step).
+       */
+      scavenge: {
+        headerHeight: 58,
+        chipHeight: 44,
+        bookPx: 48,
+        // TODO(wyatt): the cards at [150], spec 70 §9.1.
+        card: 150,
+        // TODO(wyatt): 5 or 6 cards shrink down to [104], spec 70 §9.1.
+        minCard: 104,
+        // TODO(wyatt): [12] apart, spec 70 §9.1.
+        gap: 12,
+        cardsTop: 70,
+        // TODO(wyatt): the chips at top [304], spec 70 §9.1.
+        chipsTop: 304,
+        pickHeight: 48,
+        footerHeight: 72,
+        takeHeight: 56,
+      },
+      /**
+       * Pop-ups on the map (§3): a card preview taller than the stage less
+       * `previewRoom` is scaled down to fit; the area banner, if wider than
+       * the stage less `bannerRoom`, too. Spec 70 §3's numbers.
+       */
+      popups: { previewRoom: 16, bannerRoom: 32 },
     },
   },
   /**

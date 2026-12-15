@@ -107,4 +107,23 @@ describe('the extra chips and the toasts (section 3)', () => {
     expect(extraChipsShow(state, true)).toBe(true);
     expect(extraChipsShow({ ...state, endless: {} } as unknown as typeof state, false)).toBe(true);
   });
+
+  it('and for a Trial’s countdown, whose chips join them', () => {
+    const state = fixtureGame();
+    expect(extraChipsShow({ ...state, trials: [] }, false)).toBe(false);
+    expect(extraChipsShow({ ...state, trials: [{}] } as unknown as typeof state, false)).toBe(true);
+  });
+});
+
+describe('the turn note toast across (70-phone-hike.md, section 3)', () => {
+  it('sits in the gap between the strip and the turn card', async () => {
+    const { toastSpan } = await import('./layout');
+    for (const w of [760, 783, 868, 1000]) {
+      const { center, maxWidth } = toastSpan(w);
+      expect(center - maxWidth / 2).toBeCloseTo(122);
+      expect(center + maxWidth / 2).toBeCloseTo(w - 16 - 236);
+    }
+    // An iPhone 15's stage fits the note and ✕ CANCEL (about 470 wide) in one row.
+    expect(toastSpan(868).maxWidth).toBeGreaterThanOrEqual(470);
+  });
 });

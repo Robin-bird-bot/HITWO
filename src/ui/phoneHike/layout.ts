@@ -104,13 +104,27 @@ export function bottomRow(stageWidth: number): { tools: number[]; next: Slot; en
 
 /**
  * The extra chips under the top row show (section 3): Black Diamond's party
- * injuries, Endless rows, or the Perfection tracker. The toasts then sit
- * lower (top [104], not [64]).
+ * injuries, Endless rows, the Perfection tracker, or a Trial's countdown
+ * (today's chips near the day bar). The toasts then sit lower (top [104],
+ * not [64]).
  */
 export function extraChipsShow(state: GameState, tracker: boolean): boolean {
-  return tracker || !!state.endless || (partyInjuryRule(state)?.slots ?? 0) > 0;
+  return (
+    tracker || !!state.endless || (partyInjuryRule(state)?.slots ?? 0) > 0 || !!state.trials?.length
+  );
 }
 
 /** The toasts' top on the phone layout (section 3): under the top row, or under the extra chips. */
 export const toastTop = (extras: boolean): number =>
   extras ? H.top.toastUnderExtras : H.top.toastTop;
+
+/**
+ * The turn note's toast across (section 3): in the gap between the strip and the turn card,
+ * which share its top. Centred under the top row it would cover the turn card, since the
+ * note and ✕ CANCEL make a row about 470 wide; it wraps only when the gap is narrower.
+ */
+export function toastSpan(stageWidth: number): { center: number; maxWidth: number } {
+  const left = H.free.left;
+  const right = stageWidth - BALANCE.phone.layout.edgePx * 2 - H.turnCard.width;
+  return { center: (left + right) / 2, maxWidth: Math.max(0, right - left) };
+}

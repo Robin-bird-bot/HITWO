@@ -33,6 +33,15 @@
   display: none;
 }
 
+/*
+ * Under a window (36-phase-12b.md, section 1), as today's party frames: no
+ * taps, presses or hints reach the tiles.
+ */
+.strip[data-covered],
+.strip[data-covered] .tile {
+  pointer-events: none;
+}
+
 .tile {
   position: relative;
   flex: none;

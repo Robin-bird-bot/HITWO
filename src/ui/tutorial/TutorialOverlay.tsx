@@ -29,6 +29,7 @@ import { Icon } from '../icons/Icon';
 import { fitStage, STAGE_HEIGHT, STAGE_WIDTH, type StageFit } from '../stage/fitStage';
 import { useLivePhoneFit } from '../stage/liveStage';
 import { LESSON_ICONS, TUTORIAL_COLOR } from './look';
+import { setStepTargets } from './stepTargets';
 import { arrowSide, BOX, boxSpot, RAIL_W, type Rect, type StageSize } from './placement';
 import styles from './Tutorial.module.css';
 
@@ -179,6 +180,12 @@ export function TutorialOverlay(props: OverlayProps) {
   const box: TutBox | null = run.end || playing ? null : boxAt(lessons, run);
   const targets = playing ? [] : props.targets;
   const rects = useTargetRects(targets, fit);
+  // The screens hear of them too: the phone layout opens a drawer a target is in (70, section 12).
+  const targetKey = targets.join(' ');
+  useEffect(() => {
+    setStepTargets(targetKey ? targetKey.split(' ') : []);
+  }, [targetKey]);
+  useEffect(() => () => setStepTargets([]), []);
   const [leaving, setLeaving] = useState(false);
   const [shake, setShake] = useState(0);
 

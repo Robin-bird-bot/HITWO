@@ -719,3 +719,434 @@
   color: #f1eadb;
   text-shadow: 0 1px 0 #1d2220;
 }
+
+/*
+ * The phone stage's full-screen sheet (70-phone-hike.md, section 9.1; the
+ * mock-up's `phone-scavenge.png`). The paper, the header's band and the
+ * footer's line bleed to the window's edges (their boxes come from the
+ * component); everything else is in stage px on the stage. Sizes not set
+ * inline are spec 70's: the header 58 tall, the chips 48 tall at 14 px, the
+ * footer 72 tall with TAKE 56 tall (BALANCE.phone.hike.scavenge).
+ */
+.overlay[data-phone] {
+  display: block;
+  background: none;
+}
+
+.overlay[data-phone] .sheetPaper {
+  position: absolute;
+  background: var(--paper);
+}
+
+.overlay[data-phone] .sheetBand {
+  position: absolute;
+  border-bottom: 2px solid var(--ink);
+  overflow: hidden;
+}
+
+.overlay[data-phone] .sheetBand::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('/assets/textures/pixel-halftone.png') center / 300px;
+  mix-blend-mode: multiply;
+  opacity: 0.18;
+}
+
+.overlay[data-phone] .sheetRule {
+  position: absolute;
+  height: 2px;
+  background: rgba(43, 37, 32, 0.2);
+}
+
+.sheet[data-phone] {
+  --text: var(--ink);
+  --text-muted: var(--ink-2);
+  --text-faint: var(--ink-3);
+  position: absolute;
+  inset: 0;
+  color: var(--ink);
+  outline: none;
+  animation: sheetIn 0.25s ease-out;
+}
+
+@keyframes sheetIn {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The cards and the chips, on the stage; only they take taps. */
+.sheet[data-phone] .sheetTable {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.sheet[data-phone] .cardRow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  pointer-events: auto;
+}
+
+/* More cards than fit at the smallest size: the row scrolls sideways. */
+.sheet[data-phone] .cardRow[data-scroll] {
+  box-sizing: border-box;
+  justify-content: flex-start;
+  padding-left: 8px;
+  padding-right: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.sheet[data-phone] .cardRow[data-scroll]::-webkit-scrollbar {
+  display: none;
+}
+
+.sheet[data-phone] .cardRow > * {
+  flex: none;
+}
+
+.sheet[data-phone] .ribbon {
+  font-size: 13px;
+}
+
+.sheet[data-phone] .takenLabel {
+  font-size: 20px;
+}
+
+/* The choice or item chips under the cards, in one row (it scrolls if it has to). */
+.sheet[data-phone] .pickRow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  box-sizing: border-box;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  pointer-events: auto;
+}
+
+.sheet[data-phone] .pickRow::-webkit-scrollbar {
+  display: none;
+}
+
+/* Centred while it fits; from the left when it scrolls. */
+.sheet[data-phone] .pickRow > :first-child {
+  margin-left: auto;
+}
+
+.sheet[data-phone] .pickRow > :last-child {
+  margin-right: auto;
+}
+
+.sheet[data-phone] .pickRow > * {
+  flex: none;
+}
+
+.sheet[data-phone] .lead {
+  margin-right: 4px;
+  font-family: var(--font-body);
+  font-size: 15px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.sheet[data-phone] .chip {
+  box-sizing: border-box;
+  height: 48px;
+  min-height: 48px;
+  padding: 0 14px 0 6px;
+  border-radius: 24px;
+  border: 2px solid rgba(43, 37, 32, 0.35);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.sheet[data-phone] .chip img {
+  width: 36px;
+  height: 36px;
+}
+
+.sheet[data-phone] .chip[aria-pressed='true'] {
+  border: 2px solid var(--gold);
+  background: var(--paper);
+  box-shadow: 0 0 0 3px var(--gold);
+}
+
+.sheet[data-phone] .chipCount {
+  color: var(--ink);
+}
+
+.sheet[data-phone] .chipCost {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.sheet[data-phone] .minus {
+  width: 48px;
+  height: 48px;
+  border-color: var(--ink);
+  background: var(--gold);
+  color: var(--ink);
+}
+
+.sheet[data-phone] .clear {
+  height: 48px;
+  min-height: 48px;
+  border-color: var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 15px;
+}
+
+/* The header: SCAVENGE and the node icons; the bonuses, the hiker and the book on the right. */
+.sheet[data-phone] .sheetHead {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 3;
+  box-sizing: border-box;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #f1eadb;
+}
+
+.sheet[data-phone] .sheetTitle {
+  margin: 0 4px 0 0;
+  font-family: var(--font-pixel);
+  font-weight: normal;
+  font-size: 20px;
+  letter-spacing: 0.08em;
+  text-shadow: 2px 2px 0 var(--ink);
+}
+
+.sheet[data-phone] .nodeIcon {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #f1eadb;
+}
+
+.sheet[data-phone] .nodeIcon img {
+  width: 22px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.sheet[data-phone] .sheetWho {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sheet[data-phone] .pill {
+  height: 44px;
+  border: 0;
+  background: rgba(241, 234, 219, 0.95);
+  font-size: 14px;
+}
+
+.sheet[data-phone] .bonuses {
+  z-index: 4;
+}
+
+.sheet[data-phone] .hiker {
+  height: 44px;
+  padding: 0 12px 0 4px;
+  border: 0;
+  background: rgba(241, 234, 219, 0.95);
+  color: var(--ink);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.sheet[data-phone] .portrait {
+  width: 36px;
+  height: 36px;
+}
+
+.sheet[data-phone] .hikerName {
+  font-size: 14px;
+}
+
+.sheet[data-phone] .change b {
+  color: var(--ink);
+}
+
+.sheet[data-phone] .bookTap {
+  box-sizing: border-box;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: rgba(241, 234, 219, 0.95);
+  color: var(--ink);
+}
+
+/* The footer: the message on the left, then Reroll, Flip all and TAKE. */
+.sheet[data-phone] .sheetFoot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  box-sizing: border-box;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sheet[data-phone] .message {
+  min-width: 0;
+  max-height: 64px;
+  overflow: hidden;
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--ink-2);
+  text-shadow: none;
+}
+
+.sheet[data-phone] .drainRow {
+  font-size: 15px;
+  color: var(--ink-2);
+}
+
+.sheet[data-phone] .drainRow b {
+  color: var(--ink);
+}
+
+.sheet[data-phone] .lookLine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.sheet[data-phone] .lookLine b {
+  font-family: var(--font-pixel);
+  font-weight: normal;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: var(--ink-2);
+}
+
+.sheet[data-phone] .lookItem {
+  font-weight: 700;
+}
+
+.sheet[data-phone] .lookItem i {
+  font-style: normal;
+  font-weight: 500;
+  color: var(--rust);
+}
+
+.sheet[data-phone] .lookItem i[data-ready] {
+  color: var(--ok);
+}
+
+.sheet[data-phone] .lookLine img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.sheet[data-phone] .secondary {
+  flex: none;
+  box-sizing: border-box;
+  height: 48px;
+  min-height: 48px;
+  padding: 0 14px;
+  gap: 7px;
+  border-radius: 6px;
+  box-shadow: none;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.sheet[data-phone] .take {
+  flex: none;
+  box-sizing: border-box;
+  height: 56px;
+  min-height: 56px;
+  min-width: 0;
+  padding: 0 22px;
+  border-radius: 6px;
+  box-shadow: none;
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+/* The recipe book over the sheet: today's book on its 1600 × 1000 box (stage px of that box). */
+.bookDim {
+  position: absolute;
+  inset: 0;
+  background: rgba(18, 14, 10, 0.55);
+}
+
+.bookBox {
+  position: absolute;
+  left: 210px;
+  top: 120px;
+  width: 1180px;
+  height: 760px;
+  box-sizing: border-box;
+  padding: 20px 24px 24px;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5);
+}
+
+/* Its ✕, on the phone stage where the book button is. */
+.overlay[data-phone] .bookShut {
+  position: absolute;
+  right: 8px;
+  top: 5px;
+  z-index: 6;
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet[data-phone] {
+    animation: none;
+  }
+}

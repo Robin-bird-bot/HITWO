@@ -38,6 +38,10 @@ export interface PhoneHikeProps {
   mapTap: number;
   /** A window is open over the trail (not the small pack menus): an open drawer closes. */
   away: boolean;
+  /** The action wheel is open: the map tools, the next step and the encounter buttons hide (section 8). */
+  wheelOpen: boolean;
+  /** A Trial's countdown chip (with the extra chips): open its details. */
+  onTrial(uid: string): void;
   /** A tile's middle on the map, for the strip's glide. */
   centerOf(tileId: string): Point;
   /** The next step (READ THE INFOBOARD →…), when the game screen shows it. */

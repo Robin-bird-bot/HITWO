@@ -23,6 +23,17 @@ import { traitFreeMoves } from '../../engine/effects';
 import { freeMoveFor } from '../../engine/items/freeMoves';
 import { adjacentTileIds } from '../../engine/map';
 import type { IconName } from '../icons/paths';
+import {
+  clampCamera,
+  panBy,
+  viewCenter,
+  viewOf,
+  worldToStage,
+  type Bounds,
+  type Camera,
+  type Point,
+} from '../map/mapLayout';
+import { editUndoWidth } from '../reveal/ribbonFit';
 import { groupActionStates, type ActionId, type ActionState } from '../panels/hikerInfo';
 import { lastCall } from '../panels/actionLists';
 
@@ -230,8 +241,12 @@ export function actionForKey(actions: readonly WheelAction[], key: string): Whee
  * around a full circle, clockwise from the top. At night the first two
  * (Sleep, Keep Watch) sit side by side either side of the top.
  */
-export function ringPlace(i: number, n: number, night: boolean): { dx: number; dy: number } {
-  const { radius } = BALANCE.ui.overhaul.wheel;
+export function ringPlace(
+  i: number,
+  n: number,
+  night: boolean,
+  radius: number = BALANCE.ui.overhaul.wheel.radius,
+): { dx: number; dy: number } {
   const step = (2 * Math.PI) / Math.max(1, n);
   const angle = -Math.PI / 2 - (night ? step / 2 : 0) + i * step;
   const round = (v: number) => Math.round(v * 100) / 100;
@@ -254,7 +269,175 @@ export function ringFit(
     top: view.y + W.fit.top + out + W.bubbleRoom,
     bottom: view.y + view.h - W.fit.bottom - out - W.fit.label,
   };
+  return shiftInto(at, room);
+}
+
+/** How far to move a point so it's inside a box (to its middle where the box is too small). */
+function shiftInto(
+  at: { x: number; y: number },
+  room: { left: number; right: number; top: number; bottom: number },
+): { dx: number; dy: number } {
   const shift = (v: number, min: number, max: number) =>
     min > max ? (min + max) / 2 - v : v < min ? min - v : v > max ? max - v : 0;
   return { dx: shift(at.x, room.left, room.right), dy: shift(at.y, room.top, room.bottom) };
+}
+
+// ── The wheel on the phone stage (70-phone-hike.md, section 8) ─────────────
+
+const P = BALANCE.phone.hike.wheel;
+
+/** Where a label sits by its button on the phone stage: outside the ring. */
+export type LabelSide = 'top' | 'right' | 'bottom' | 'left';
+
+/**
+ * A button's label side from its place on the ring: beside it where the
+ * angle's sine is more than 0.5 either way, above the top one, below the
+ * bottom ones.
+ */
+export function labelSide(dx: number, dy: number): LabelSide {
+  const r = Math.hypot(dx, dy) || 1;
+  const sin = dx / r;
+  const cos = -dy / r;
+  if (Math.abs(sin) > 0.5) return sin > 0 ? 'right' : 'left';
+  return cos > 0 ? 'top' : 'bottom';
+}
+
+/**
+ * A label's box on the phone stage, as ActionWheel.module.css's phone rules
+ * place it: 13 px Edit Undo with 0.05 em letter spacing, 7 px padding each
+ * side and 18 px tall; `GAP_SIDE` px beside the button, `GAP_TOP` above it,
+ * or under its cost chip (`BELOW` past the button's bottom).
+ */
+const LABEL = { spacing: 0.05, pad: 7, height: 18 };
+const GAP_SIDE = 6;
+const GAP_TOP = 4;
+const BELOW = 12;
+
+export interface StageRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+export function labelBox(
+  side: LabelSide | 'under',
+  x: number,
+  y: number,
+  size: number,
+  text: string,
+): StageRect {
+  const w =
+    editUndoWidth(text.toUpperCase(), P.labelPx, LABEL.spacing) +
+    LABEL.spacing * P.labelPx +
+    LABEL.pad * 2;
+  const h = LABEL.height;
+  const half = size / 2;
+  switch (side) {
+    case 'right':
+      return {
+        left: x + half + GAP_SIDE,
+        right: x + half + GAP_SIDE + w,
+        top: y - h / 2,
+        bottom: y + h / 2,
+      };
+    case 'left':
+      return {
+        left: x - half - GAP_SIDE - w,
+        right: x - half - GAP_SIDE,
+        top: y - h / 2,
+        bottom: y + h / 2,
+      };
+    case 'top':
+      return {
+        left: x - w / 2,
+        right: x + w / 2,
+        top: y - half - GAP_TOP - h,
+        bottom: y - half - GAP_TOP,
+      };
+    default:
+      return {
+        left: x - w / 2,
+        right: x + w / 2,
+        top: y + half + BELOW,
+        bottom: y + half + BELOW + h,
+      };
+  }
+}
+
+/**
+ * Where the phone wheel's labels may go (stage px): the free area across
+ * (x from [122] to the stage's width less [68]); up and down, from the top
+ * row's foot to the stage's bottom edge, as the map tools and the next step
+ * hide while the wheel is open (the mock-up's top and bottom labels sit
+ * there, outside the free area's 64–376).
+ */
+export function labelRoom(stageWidth: number): StageRect {
+  const F = BALANCE.phone.hike.free;
+  const L = BALANCE.phone.layout;
+  return {
+    left: F.left,
+    right: stageWidth - F.rightGap,
+    top: L.edgePx + BALANCE.phone.hike.top.height,
+    bottom: L.stageHeight - L.edgePx,
+  };
+}
+
+/**
+ * Each label's side on the phone stage (section 8), for a wheel with its
+ * middle at `at`: outside the ring, or null when any of them would leave
+ * `room`, and then all of them go back under their buttons, as today.
+ */
+export function phoneLabelSides(
+  actions: readonly Pick<WheelAction, 'label' | 'size'>[],
+  night: boolean,
+  at: Point,
+  room: StageRect,
+): LabelSide[] | null {
+  const n = actions.length;
+  const sides = actions.map((_, i) => {
+    const { dx, dy } = ringPlace(i, n, night, P.radius);
+    return labelSide(dx, dy);
+  });
+  const fits = actions.every((a, i) => {
+    const { dx, dy } = ringPlace(i, n, night, P.radius);
+    const b = labelBox(sides[i]!, at.x + dx, at.y + dy, P.sizes[a.size], a.label);
+    return (
+      b.left >= room.left && b.right <= room.right && b.top >= room.top && b.bottom <= room.bottom
+    );
+  });
+  return fits ? sides : null;
+}
+
+/**
+ * Where the camera glides when the wheel opens on the phone stage (section
+ * 8), at the same zoom: the hiker (the world point `at`) at the free area's
+ * middle across and [172] px below its top (on the phone layout the camera's
+ * view is the free area, `viewOf(b)`). Where the map's edge stops it, the
+ * ring is kept inside the free area as far as the edge allows (today's fit).
+ * Null when the camera is there already.
+ */
+export function wheelGlideTarget(cam: Camera, at: Point, b: Bounds): Camera | null {
+  const view = viewOf(b);
+  const c = viewCenter(b);
+  const want = { x: view.x + view.w / 2, y: view.y + P.targetTop };
+  const raw = {
+    zoom: cam.zoom,
+    x: at.x - (want.x - c.x) / cam.zoom,
+    y: at.y - (want.y - c.y) / cam.zoom,
+  };
+  let next = clampCamera(raw, b);
+  if (next.x !== raw.x || next.y !== raw.y) {
+    const out = P.radius + P.sizes.big / 2;
+    const p = worldToStage(next, at, b);
+    const fit = shiftInto(p, {
+      left: view.x + out,
+      right: view.x + view.w - out,
+      top: view.y + out,
+      bottom: view.y + view.h - out,
+    });
+    if (fit.dx || fit.dy) next = panBy(next, fit.dx, fit.dy, b);
+  }
+  const same = Math.abs(next.x - cam.x) < 0.01 && Math.abs(next.y - cam.y) < 0.01;
+  return same ? null : next;
 }

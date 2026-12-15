@@ -20,11 +20,20 @@ import { BALANCE } from '../../config/balance';
 import { useIsPhone } from '../app/device';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { Icon } from '../icons/Icon';
-import { useStageSize } from '../stage/StageContext';
-import { actionForKey, ringPlace, type WheelAction } from './wheel';
+import { usePhoneStage, useStageSize } from '../stage/StageContext';
+import {
+  actionForKey,
+  labelRoom,
+  phoneLabelSides,
+  ringPlace,
+  type LabelSide,
+  type WheelAction,
+} from './wheel';
 import styles from './ActionWheel.module.css';
 
 const W = BALANCE.ui.overhaul.wheel;
+/** The phone stage's sizes (70-phone-hike.md, section 8). */
+const PW = BALANCE.phone.hike.wheel;
 
 interface ActionWheelProps {
   actions: readonly WheelAction[];
@@ -36,6 +45,11 @@ interface ActionWheelProps {
   night: boolean;
   /** An extra action this phase, and where it came from ("Tank Butt III"). */
   extra?: string;
+  /**
+   * On the phone stage: where the labels' sides are judged (where the camera's
+   * glide will land it), when that isn't `at`.
+   */
+  sidesAt?: { x: number; y: number };
   onPick(action: WheelAction): void;
   onClose(): void;
 }
@@ -46,11 +60,20 @@ export function ActionWheel({
   title,
   night,
   extra,
+  sidesAt,
   onPick,
   onClose,
 }: ActionWheelProps) {
   const reduced = useReducedMotion();
   const phone = useIsPhone();
+  // The phone stage (70-phone-hike.md, section 8): its sizes, labels outside the ring, no title.
+  const phoneStage = usePhoneStage();
+  const stage = useStageSize();
+  const radius = phoneStage ? PW.radius : W.radius;
+  const sizes = phoneStage ? PW.sizes : W.sizes;
+  const sides: readonly LabelSide[] | null = phoneStage
+    ? phoneLabelSides(actions, night, sidesAt ?? at, labelRoom(stage.width))
+    : null;
   const [out, setOut] = useState(reduced);
   const [hint, setHint] = useState<WheelAction | null>(null);
   const [shake, setShake] = useState<{ id: string; n: number } | null>(null);
@@ -117,10 +140,13 @@ export function ActionWheel({
   };
 
   const n = actions.length;
+  // On the phone stage the bubble has no title: it shows for a hint or an extra action only.
+  const bubble = !phoneStage || !!hint || !!extra;
   return (
     <div
       className={styles.wheel}
       data-tut="action-wheel"
+      data-phone={phoneStage || undefined}
       style={{ left: at.x, top: at.y } as CSSProperties}
     >
       <div
@@ -128,39 +154,42 @@ export function ActionWheel({
         data-out={out || undefined}
         data-night={night || undefined}
         data-extra={(extra && !hint) || undefined}
-        style={{ width: W.radius * 2, height: W.radius * 2 }}
+        style={{ width: radius * 2, height: radius * 2 }}
         aria-hidden
       />
-      <Bubble>
-        {hint ? (
-          <>
-            <b>
-              {hint.label.toUpperCase()}
-              {hint.bonus
-                ? ` · ${hint.bonus}`
-                : hint.ready && hint.cost
-                  ? ` · ${costWords(hint.cost)}`
-                  : ''}
-            </b>
-            <span>{hint.text}</span>
-          </>
-        ) : extra ? (
-          <>
-            <i className={styles.tag}>EXTRA ACTION</i>
-            <b>{title}</b>
-            <span>{extra}: an extra action. Ends at the end of the phase.</span>
-          </>
-        ) : (
-          <>
-            <b>{title}</b>
-            {/* Phone mode has no number keys (60, section 12). */}
-            <span>{phone ? 'Pick an action.' : `Pick an action, or press 1 to ${n}.`}</span>
-          </>
-        )}
-      </Bubble>
+      {bubble && (
+        <Bubble {...(phoneStage ? { phoneAt: at, stageWidth: stage.width } : {})}>
+          {hint ? (
+            <>
+              <b>
+                {hint.label.toUpperCase()}
+                {hint.bonus
+                  ? ` · ${hint.bonus}`
+                  : hint.ready && hint.cost
+                    ? ` · ${costWords(hint.cost)}`
+                    : ''}
+              </b>
+              <span>{hint.text}</span>
+            </>
+          ) : extra ? (
+            <>
+              <i className={styles.tag}>EXTRA ACTION</i>
+              {/* The phone's turn card says whose turn it is (70, section 8). */}
+              {!phoneStage && <b>{title}</b>}
+              <span>{extra}: an extra action. Ends at the end of the phase.</span>
+            </>
+          ) : (
+            <>
+              <b>{title}</b>
+              {/* Phone mode has no number keys (60, section 12). */}
+              <span>{phone ? 'Pick an action.' : `Pick an action, or press 1 to ${n}.`}</span>
+            </>
+          )}
+        </Bubble>
+      )}
       {actions.map((a, i) => {
-        const { dx, dy } = ringPlace(i, n, night);
-        const size = W.sizes[a.size];
+        const { dx, dy } = ringPlace(i, n, night, radius);
+        const size = sizes[a.size];
         return (
           <button
             key={a.id}
@@ -173,6 +202,7 @@ export function ActionWheel({
             data-night-energy={a.nightEnergy || undefined}
             data-bonus={a.bonus || undefined}
             data-shake={shake?.id === a.id ? shake.n % 2 : undefined}
+            data-side={sides?.[i]}
             data-sound="none"
             aria-label={`${i + 1}. ${a.label}: ${a.text}`}
             aria-disabled={!a.ready || undefined}
@@ -207,7 +237,9 @@ export function ActionWheel({
             {a.ready && a.cost && (
               <span className={styles.cost}>
                 {a.cost.text}
-                {a.cost.icon && <Icon name={a.cost.icon} size={10} strokeWidth={3} />}
+                {a.cost.icon && (
+                  <Icon name={a.cost.icon} size={phoneStage ? 12 : 10} strokeWidth={3} />
+                )}
               </span>
             )}
             <span className={styles.name}>{a.label}</span>
@@ -224,14 +256,36 @@ const ICON: Record<WheelAction['size'], number> = { big: 28, normal: 22, small: 
 const costWords = (c: NonNullable<WheelAction['cost']>) =>
   c.icon ? `${c.text} ${c.icon === 'zap' ? 'Energy' : 'Appetite'}` : c.text;
 
-/** The paper bubble above the ring. */
-function Bubble({ children }: { children: ReactNode }) {
+/** The phone bubble's half width at most (its max-width in ActionWheel.module.css), for keeping it on the stage. */
+const PHONE_BUBBLE_HALF = 180;
+
+/**
+ * The paper bubble above the ring. On the phone stage (`phoneAt`, the wheel's
+ * middle) there's no room above the ring, so it hangs from the stage's top
+ * edge, over the top row, kept on the stage across.
+ */
+function Bubble({
+  children,
+  phoneAt,
+  stageWidth = 0,
+}: {
+  children: ReactNode;
+  phoneAt?: { x: number; y: number };
+  stageWidth?: number;
+}) {
+  const edge = BALANCE.phone.layout.edgePx;
+  const style = phoneAt
+    ? {
+        top: edge - phoneAt.y,
+        left:
+          Math.max(
+            edge + PHONE_BUBBLE_HALF,
+            Math.min(stageWidth - edge - PHONE_BUBBLE_HALF, phoneAt.x),
+          ) - phoneAt.x,
+      }
+    : { top: -(W.radius + W.sizes.big / 2 + 28) };
   return (
-    <div
-      className={styles.bubble}
-      style={{ top: -(W.radius + W.sizes.big / 2 + 28) }}
-      role="status"
-    >
+    <div className={styles.bubble} style={style} role="status">
       {children}
     </div>
   );

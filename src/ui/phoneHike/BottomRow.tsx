@@ -80,12 +80,21 @@ export function MapToolButtons({
   const showLegend = legendOn && !!legend;
   // From the left in order; on the classic map (no legend) ROUTES and CENTRE move up.
   const first = legend ? 0 : 1;
-  const at = (i: number) => {
+  const left = (i: number) => {
     const k = i - first;
     return lefts[k] ?? B.toolsLeft + k * B.toolsStep;
   };
+  // The toolbar is the tools' own box (the tutorial's `map-tools` highlight); they sit in it.
+  const origin = left(first);
+  const at = (i: number) => left(i) - origin;
   return (
-    <div className={styles.tools} data-tut="map-tools" role="toolbar" aria-label="Map tools">
+    <div
+      className={styles.tools}
+      data-tut="map-tools"
+      role="toolbar"
+      aria-label="Map tools"
+      style={{ left: origin, top: B.rowTop, width: left(2) + B.toolWidth - origin }}
+    >
       {legend && (
         <button
           type="button"
