@@ -7,16 +7,17 @@
  * `document.elementFromPoint` gets them back on the window (`toScreen`).
  */
 import { sfx } from '../../audio/engine';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { isPhone } from '../app/device';
-import { fromScreen, fromScreenBox, toScreen } from '../app/fromScreen';
+import { boxOf, fromScreen, fromScreenBox, toScreen } from '../app/fromScreen';
 import { useStage } from '../stage/StageContext';
 import { nearestDrop, nearestIn, takesStack } from '../touch/touch';
 import {
+  DragApiContext,
   DragContext,
   PointerStore,
-  useDragPointer,
+  trackPointer,
   type DragApi,
   type DragPayload,
   type DragState,
@@ -27,6 +28,17 @@ import {
   withShift,
 } from './drag';
 import styles from './DragLayer.module.css';
+import { spotCache, type SpotCache, type SpotPage } from './spotCache';
+
+/** The page's drop spots, for a drag that reads their boxes once (`cacheSpots`). */
+const PAGE: SpotPage<HTMLElement> = {
+  spots: () => document.querySelectorAll<HTMLElement>('[data-drop-id]'),
+  box: boxOf,
+  top: (x, y) => {
+    const s = toScreen(x, y);
+    return document.elementFromPoint(s.x, s.y);
+  },
+};
 
 /**
  * The first spot under a point (the app's frame) that the target says would take it.
@@ -100,10 +112,20 @@ function spotNear(
 export function DragLayer({
   children,
   onDragChange,
+  cacheSpots = false,
+  plainGhost = false,
 }: {
   children: ReactNode;
   /** The drag starting, moving to another spot, or ending. */
   onDragChange?(state: DragState | null): void;
+  /**
+   * Read the drop spots' boxes once as a drag starts (and again after a
+   * scroll or a resize), not on every move: Hiker Select, whose spots hold
+   * still (69-hiker-select-tap-and-drag.md, section 3).
+   */
+  cacheSpots?: boolean;
+  /** Lighter effects: no drop-shadow filter on the ghost (it draws its own soft shadow). */
+  plainGhost?: boolean;
 }) {
   const [state, setState] = useState<DragState | null>(null);
   // The last drag's payload, kept after it ends (the frames' pack counts fade out with it).
@@ -114,10 +136,12 @@ export function DragLayer({
   const dropped = useRef(false);
   const stop = useRef<(() => void) | null>(null);
   const change = useRef(onDragChange);
+  const cached = useRef(cacheSpots);
   const fit = useStage();
   const fitRef = useRef(fit);
   useEffect(() => {
     change.current = onDragChange;
+    cached.current = cacheSpots;
     fitRef.current = fit;
   });
   useEffect(() => () => stop.current?.(), []);
@@ -153,11 +177,23 @@ export function DragLayer({
         const p0 = fromScreen(e.clientX, e.clientY);
         let active = false;
         let hover: DropSpot | null = null;
+        // The spots' boxes, read once for this drag (`cacheSpots`), and again after a scroll or resize.
+        let spots: SpotCache | null = null;
+        const stale = () => spots?.dirty();
+        const find = (x: number, y: number) =>
+          spots
+            ? spots.at(x, y, payload, targets.current, phone)
+            : spotAt(x, y, payload, targets.current, phone);
         const move = (ev: PointerEvent) => {
           const at = fromScreen(ev.clientX, ev.clientY);
           if (!active && !startsDrag(at.x - p0.x, at.y - p0.y, phone)) return;
           if (!active) {
             active = true;
+            if (cached.current) {
+              spots = spotCache(PAGE);
+              document.addEventListener('scroll', stale, { capture: true, passive: true });
+              window.addEventListener('resize', stale);
+            }
             sfx('ui.dragPick');
             setGhost(
               badge ? (
@@ -172,7 +208,7 @@ export function DragLayer({
             update({ payload, hover: null });
           }
           pointer.set(at);
-          const next = spotAt(at.x, at.y, payload, targets.current, phone);
+          const next = find(at.x, at.y);
           if (next?.id !== hover?.id || next?.arg !== hover?.arg) {
             hover = next;
             update({ payload, hover });
@@ -192,7 +228,7 @@ export function DragLayer({
             return;
           }
           const at = fromScreen(ev.clientX, ev.clientY);
-          const spot = spotAt(at.x, at.y, payload, targets.current, phone);
+          const spot = find(at.x, at.y);
           // Dropped somewhere it can't go: it slides back.
           sfx(spot ? 'ui.dragDrop' : 'ui.dragNo');
           if (spot) {
@@ -214,6 +250,8 @@ export function DragLayer({
           window.removeEventListener('pointerup', up);
           window.removeEventListener('pointercancel', cancel);
           window.removeEventListener('keydown', key, true);
+          document.removeEventListener('scroll', stale, { capture: true });
+          window.removeEventListener('resize', stale);
           stop.current = null;
         };
         stop.current?.();
@@ -238,25 +276,55 @@ export function DragLayer({
   );
 
   return (
-    <DragContext.Provider value={value}>
-      {children}
-      {state && <Ghost>{ghost}</Ghost>}
-    </DragContext.Provider>
+    <DragApiContext.Provider value={api}>
+      <DragContext.Provider value={value}>
+        {children}
+        {state && (
+          <Ghost pointer={pointer} plain={plainGhost}>
+            {ghost}
+          </Ghost>
+        )}
+      </DragContext.Provider>
+    </DragApiContext.Provider>
   );
 }
 
-/** The copy under the pointer, at the stage's scale. */
-function Ghost({ children }: { children: ReactNode }) {
+/**
+ * The copy under the pointer, at the stage's scale. It follows the pointer
+ * by `transform`, written from the pointer's store at most once a frame: it
+ * doesn't re-render as the pointer moves (69-hiker-select-tap-and-drag.md,
+ * section 3).
+ */
+function Ghost({
+  pointer,
+  plain,
+  children,
+}: {
+  pointer: PointerStore;
+  plain: boolean;
+  children: ReactNode;
+}) {
   const fit = useStage();
-  const at = useDragPointer();
-  if (!at) return null;
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    return trackPointer(
+      el,
+      pointer,
+      (cb) => window.requestAnimationFrame(cb),
+      (id) => window.cancelAnimationFrame(id),
+    );
+  }, [pointer]);
   return createPortal(
-    <div
-      className={styles.ghost}
-      style={{ left: at.x, top: at.y, scale: String(fit.scale) }}
-      aria-hidden="true"
-    >
-      {children}
+    <div ref={ref} className={styles.ghost} aria-hidden="true">
+      <div
+        className={styles.ghostBody}
+        style={{ scale: String(fit.scale) }}
+        data-plain={plain || undefined}
+      >
+        {children}
+      </div>
     </div>,
     document.body,
   );

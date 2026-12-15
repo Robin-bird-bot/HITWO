@@ -1,12 +1,27 @@
-/* The copy of a dragged thing under the pointer (screen pixels, scaled to the stage). */
+/*
+ * The copy of a dragged thing under the pointer (screen pixels, scaled to the stage). It moves by
+ * `transform` (69-hiker-select-tap-and-drag.md, section 3): no layout and no paint as it follows.
+ */
 .ghost {
   position: fixed;
+  left: 0;
+  top: 0;
   z-index: calc(var(--layer-toasts) + 10);
   pointer-events: none;
+  will-change: transform;
+}
+
+/* Centred on the pointer, at the stage's scale. */
+.ghostBody {
   translate: -50% -50%;
   transform-origin: center;
   opacity: 0.9;
   filter: drop-shadow(0 12px 18px rgba(8, 10, 9, 0.5));
+}
+
+/* Lighter effects: no filter; the thing dragged draws its own soft shadow. */
+.ghostBody[data-plain] {
+  filter: none;
 }
 
 /* A whole stack (Shift as the drag started): ×N on the ghost's corner (53-dec-7, section 4). */

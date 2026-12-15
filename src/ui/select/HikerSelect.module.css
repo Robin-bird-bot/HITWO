@@ -1143,18 +1143,23 @@
   transform: none;
 }
 
-/* ◂ TURN and TURN ▸ under the card. */
+/*
+ * One row under the card: ◂ TURN · ADD TO PARTY · TURN ▸, `--row` tall (69-hiker-select-tap-and-
+ * drag.md, section 2; Wyatt's pick).
+ */
 .turnButtons {
   position: absolute;
   z-index: 32;
   left: 50%;
+  height: var(--row);
   transform: translateX(-50%);
   display: flex;
+  align-items: stretch;
   gap: 20px;
 }
 
 .turn {
-  height: 50px;
+  height: 100%;
   padding: 0 24px;
   border: 0;
   border-radius: 12px;
@@ -1168,6 +1173,69 @@
 
 .turn:hover {
   filter: brightness(1.06);
+}
+
+/* ADD TO PARTY, TAKE OUT or PARTY’S FULL: the menu's button, a little shorter. */
+.partyButton {
+  composes: btn from '../menu/MenuScreen.module.css';
+}
+
+.partyIcon {
+  composes: ic from '../menu/MenuScreen.module.css';
+}
+
+.turnButtons .partyButton {
+  width: auto;
+  height: 100%;
+  padding: 0 22px 0 0;
+  box-sizing: border-box;
+}
+
+.turnButtons .partyIcon {
+  width: var(--row);
+}
+
+.turnButtons .partyButton b {
+  font-size: 26px;
+  white-space: nowrap;
+}
+
+/* PARTY’S FULL's small line, in DM Sans. */
+.turnButtons .partyButton small {
+  margin-top: 4px;
+  font: 500 13px/1.1 var(--font-body);
+  letter-spacing: 0;
+  color: #6b5b49;
+}
+
+/* Dimmed: it does nothing, so it doesn't light up either. */
+.turnButtons .partyButton:disabled {
+  opacity: 0.6;
+  cursor: default;
+  background: #f6eedb;
+}
+
+.turnButtons .partyButton:disabled b {
+  color: #2b2520;
+}
+
+.turnButtons .partyButton:disabled small {
+  color: #6b5b49;
+}
+
+.turnButtons .partyButton:disabled .partyIcon {
+  background: var(--c);
+  color: #f6eedb;
+}
+
+.turnButtons .partyButton:disabled:active {
+  translate: none;
+  box-shadow: 0 6px 0 #2b2520;
+}
+
+.turnButtons .partyButton:focus-visible {
+  outline: 3px solid #e9b44c;
+  outline-offset: 3px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1316,16 +1384,31 @@
   pointer-events: none;
 }
 
-/* The card under the pointer (43-phase-12f.md, section 2): lifted, leaning into the motion. */
+/*
+ * The card under the pointer (43-phase-12f.md, section 2): lifted, leaning into the motion. Its lean
+ * and its settle are one transform, written from the pointer (ghostWriter.ts; 69, section 3).
+ */
 .ghost {
   position: relative;
-  transform: perspective(900px) scale(var(--ts, 1)) rotateX(var(--rx, 0deg))
-    rotateY(var(--ry, 0deg));
+  transform: perspective(900px) scale(var(--ts, 1));
   transition: transform 0.06s linear;
 }
 
 .ghost[data-still] {
   transform: none;
+}
+
+/* Lighter effects: a plain lifted card with a soft shadow, and nothing that repaints as it moves. */
+.ghost[data-plain] {
+  box-shadow: 0 12px 26px rgba(8, 10, 9, 0.45);
+}
+
+/* The sparkles' layer (made in the DOM as it moves, not by React). */
+.sparks {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
 }
 
 /* The sparkle: a four-point star that grows, turns and fades. */

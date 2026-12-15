@@ -507,9 +507,13 @@ function stampVars(
   };
 }
 
-/** The holo shine: a soft gleam round the light, only while hovered or moved. */
+/**
+ * The holo shine: a soft gleam round the light, only while hovered or moved.
+ * The dragged ghost writes its shine's place and strength straight to it
+ * (`data-card-glint`; 69-hiker-select-tap-and-drag.md, section 3).
+ */
 function Glint() {
-  return <span className={styles.glint} aria-hidden="true" />;
+  return <span className={styles.glint} data-card-glint="" aria-hidden="true" />;
 }
 
 /** The morale type as a holographic pill with just its name; hover, focus or long-press for its rule. */

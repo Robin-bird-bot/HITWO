@@ -5,8 +5,14 @@
  * Every element waiting to fit is handled in one pass after React's commit,
  * with all the reads and writes grouped, so a screen of 40 cards lays out a
  * few times instead of hundreds. Again once the fonts finish loading.
+ *
+ * A job runs only when its text or its box's size changes (69-hiker-select-
+ * tap-and-drag.md, section 3): the text by its key, the size by one shared
+ * `ResizeObserver` (the parent's width in `width` mode, its own box in
+ * `height` mode). A re-render with the same text measures nothing, and a card
+ * moved or scaled by `transform` (the dragged ghost) never measures again.
  */
-import { useLayoutEffect, type RefObject } from 'react';
+import { useLayoutEffect, useRef, type RefObject } from 'react';
 
 export interface FitJob {
   el: HTMLElement;
@@ -18,6 +24,10 @@ export interface FitJob {
   min: number;
   /** Width mode: room kept free across the parent. */
   pad?: number;
+  /** The text it was last fitted for. */
+  key?: string;
+  /** The size of the box it fits (`w×h`), as last seen. */
+  size?: string;
 }
 
 const waiting = new Set<FitJob>();
@@ -79,22 +89,97 @@ function refitWhenFontsLoad() {
   });
 }
 
-/** Fits the element in `ref` whenever `key` (its text) changes. */
+/** The box a job fits: the parent's (width mode) or its own (height mode). */
+const boxOfJob = (job: FitJob): Element | null =>
+  job.mode === 'width' ? job.el.parentElement : job.el;
+
+/** Each watched box and the jobs that fit inside it. */
+const byBox = new Map<Element, Set<FitJob>>();
+let observer: ResizeObserver | null | undefined;
+function sizeObserver(): ResizeObserver | null {
+  if (observer === undefined) {
+    observer =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver((entries) => {
+            for (const e of entries) {
+              for (const job of byBox.get(e.target) ?? []) {
+                resized(job, e.contentRect);
+              }
+            }
+          });
+  }
+  return observer;
+}
+
+/**
+ * The job's box is this size now: it fits again only if the size changed.
+ * The first size seen is the one it was fitted at, when it mounted.
+ */
+export function resized(job: FitJob, box: { width: number; height: number }): void {
+  const size = `${Math.round(box.width)}×${Math.round(box.height)}`;
+  if (job.size === undefined) {
+    job.size = size;
+    return;
+  }
+  if (job.size === size) return;
+  job.size = size;
+  schedule(job);
+}
+
+/** The job's text is this now: it fits again only if the text changed. */
+export function retext(job: FitJob, key: string): void {
+  if (job.key === key) return;
+  job.key = key;
+  schedule(job);
+}
+
+/** Starts fitting a job: once now, then on a new text (`retext`) or size (`resized`). */
+export function watchFit(job: FitJob): () => void {
+  mounted.add(job);
+  schedule(job);
+  refitWhenFontsLoad();
+  const box = boxOfJob(job);
+  const ro = sizeObserver();
+  if (box && ro) {
+    const jobs = byBox.get(box) ?? new Set<FitJob>();
+    if (!jobs.size) ro.observe(box);
+    jobs.add(job);
+    byBox.set(box, jobs);
+  }
+  return () => {
+    mounted.delete(job);
+    waiting.delete(job);
+    const jobs = box ? byBox.get(box) : undefined;
+    if (!box || !jobs) return;
+    jobs.delete(job);
+    if (jobs.size) return;
+    byBox.delete(box);
+    ro?.unobserve(box);
+  };
+}
+
+/** Fits the element in `ref` when `key` (its text) or its box's size changes. */
 export function useFit(
   ref: RefObject<HTMLElement | null>,
   key: string,
-  { mode, base, min, pad }: Omit<FitJob, 'el'>,
+  { mode, base, min, pad }: Omit<FitJob, 'el' | 'key' | 'size'>,
 ) {
+  const live = useRef<FitJob | null>(null);
+  // One job per element and shape: it measures as it mounts.
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const job: FitJob = { el, mode, min, ...(base ? { base } : {}), ...(pad ? { pad } : {}) };
-    mounted.add(job);
-    schedule(job);
-    refitWhenFontsLoad();
+    live.current = job;
+    const stop = watchFit(job);
     return () => {
-      mounted.delete(job);
-      waiting.delete(job);
+      stop();
+      if (live.current === job) live.current = null;
     };
-  }, [ref, key, mode, base, min, pad]);
+  }, [ref, mode, base, min, pad]);
+  // A new text fits again; the same text doesn't.
+  useLayoutEffect(() => {
+    if (live.current) retext(live.current, key);
+  }, [key]);
 }
