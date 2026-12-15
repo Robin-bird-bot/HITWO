@@ -43,6 +43,7 @@ export function Drawer({
   label,
   header,
   ribbon,
+  dark = false,
   onClose,
   children,
 }: {
@@ -59,6 +60,11 @@ export function Drawer({
   header: ReactNode;
   /** A party color: the header is a ribbon in it, with white words (the details drawer). */
   ribbon?: string | undefined;
+  /**
+   * Today's dark panel instead of paper (the menu drawer): what it holds, the in-hike
+   * settings, is drawn for a dark panel, so its words stay readable as they are.
+   */
+  dark?: boolean;
   onClose(): void;
   children: ReactNode;
 }) {
@@ -101,6 +107,7 @@ export function Drawer({
       className={styles.drawer}
       data-side={side}
       data-bleed={bleed || undefined}
+      data-tone={dark ? 'dark' : undefined}
       data-state={closing ? 'closing' : 'open'}
       role="dialog"
       aria-label={label}

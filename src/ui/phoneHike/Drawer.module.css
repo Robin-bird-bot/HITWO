@@ -26,6 +26,39 @@
   animation: slideIn var(--slide) ease-out both;
 }
 
+/*
+ * The menu drawer: today's dark panel (the in-hike settings are drawn for it), so the
+ * page's own light words and tokens apply inside, as in today's ☰ pop-out.
+ */
+.drawer[data-tone='dark'] {
+  --text: #f1eadb;
+  --text-muted: #c9c2b2;
+  --text-faint: #9c9585;
+  --fill: rgba(255, 255, 255, 0.06);
+  --line: rgba(241, 234, 219, 0.25);
+  --warn-text: #e5624a;
+  --track: rgba(255, 255, 255, 0.08);
+  --track-border: 1.5px solid rgba(241, 234, 219, 0.35);
+  background: rgba(29, 34, 32, 0.97);
+  color: #f1eadb;
+  border-color: rgba(241, 234, 219, 0.35);
+}
+
+.drawer[data-tone='dark'] .close {
+  border-color: rgba(241, 234, 219, 0.55);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f1eadb;
+}
+
+.drawer[data-tone='dark'] .more {
+  background: linear-gradient(transparent, rgba(29, 34, 32, 0.97) 70%);
+  color: #c9c2b2;
+}
+
+.drawer[data-tone='dark'] .head {
+  border-bottom-color: rgba(241, 234, 219, 0.2);
+}
+
 /* From the screen's edge: no border or corner there. */
 .drawer[data-bleed][data-side='right'] {
   border-top: 0;

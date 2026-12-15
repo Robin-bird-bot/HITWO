@@ -281,6 +281,7 @@ export function PhoneHike(props: PhoneHikeProps) {
         box={fromRight}
         bleed
         label="Menu"
+        dark
         header={<MenuHeader />}
         onClose={close}
       >

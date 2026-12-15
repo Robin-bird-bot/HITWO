@@ -45,17 +45,21 @@ export function ComputerBox({ z, children }: { z: string; children: ReactNode })
   if (!placed) return <>{children}</>;
   const { fit, box, window: win } = placed;
   const transform = `translate(${box.left}px, ${box.top}px) scale(${box.scale})`;
+  // Today's dark bars, only round the box: inside it, what's behind (the map) shows through
+  // wherever the screen itself doesn't paint, as it does on the 1600 × 1000 stage.
+  const right = box.left + fit.width * box.scale;
+  const bottom = box.top + fit.height * box.scale;
+  const bars = [
+    { left: win.left, top: win.top, width: win.right - win.left, height: box.top - win.top },
+    { left: win.left, top: bottom, width: win.right - win.left, height: win.bottom - bottom },
+    { left: win.left, top: box.top, width: box.left - win.left, height: bottom - box.top },
+    { left: right, top: box.top, width: win.right - right, height: bottom - box.top },
+  ].filter((b) => b.width > 0.5 && b.height > 0.5);
   return (
     <div className={styles.wrap} style={{ zIndex: z }}>
-      <div
-        className={styles.letterbox}
-        style={{
-          left: win.left,
-          top: win.top,
-          width: win.right - win.left,
-          height: win.bottom - win.top,
-        }}
-      />
+      {bars.map((b, i) => (
+        <div key={i} className={styles.letterbox} style={b} />
+      ))}
       <div className={styles.content} style={{ width: fit.width, height: fit.height, transform }}>
         <StageContext.Provider value={fit}>
           <StageLayoutContext.Provider value="computer">
