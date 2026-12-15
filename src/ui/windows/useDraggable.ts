@@ -73,7 +73,7 @@ export function useDraggable<T extends HTMLElement>(
     const check = () => {
       // A window that was never moved sits where the layout put it.
       if (drag.current || (!saved.x && !saved.y)) return;
-      const fixed = placeWindow(baseBox(el, fit, saved), saved, false, keepOnStage);
+      const fixed = placeWindow(baseBox(el, fit, saved), saved, false, keepOnStage, fit);
       if (fixed.x !== saved.x || fixed.y !== saved.y) setSaved(fixed);
     };
     check();
@@ -106,7 +106,7 @@ export function useDraggable<T extends HTMLElement>(
     const at = fromScreen(e.clientX, e.clientY);
     const dx = (at.x - d.startX) / fit.scale;
     const dy = (at.y - d.startY) / fit.scale;
-    setLive(placeWindow(d.base, { x: d.from.x + dx, y: d.from.y + dy }, true, keepOnStage));
+    setLive(placeWindow(d.base, { x: d.from.x + dx, y: d.from.y + dy }, true, keepOnStage, fit));
   };
 
   const end = (e: ReactPointerEvent<T>) => {

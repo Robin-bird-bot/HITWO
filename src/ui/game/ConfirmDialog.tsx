@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useFocusOnOpen } from '../app/useFocusOnOpen';
 import { useDraggable } from '../windows/useDraggable';
+import { ComputerBox } from '../stage/ComputerBox';
 import styles from './ConfirmDialog.module.css';
 
 interface ConfirmDialogProps {
@@ -30,8 +31,20 @@ interface ConfirmDialogProps {
  * A small confirm box over the game, for anything that can't be undone. Esc
  * cancels; Enter presses whichever button has focus (confirm, unless
  * `focusCancel`).
+ *
+ * On the phone stage it's drawn in a ComputerBox for now (70-phone-hike.md,
+ * section 9.3); nothing changes anywhere else. Easy to remove: render
+ * `ConfirmBox` in place of the box.
  */
-export function ConfirmDialog({
+export function ConfirmDialog(props: ConfirmDialogProps) {
+  return (
+    <ComputerBox z="calc(var(--layer-windows) + 30)">
+      <ConfirmBox {...props} />
+    </ComputerBox>
+  );
+}
+
+function ConfirmBox({
   title,
   message,
   confirmLabel,

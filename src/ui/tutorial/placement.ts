@@ -7,8 +7,19 @@
  *   over the first target if it can help it. Over a big window it keeps off
  *   the bottom, where the buttons are. Nothing highlighted: bottom center.
  * - **The arrow** comes from the side of the target with the most room.
+ *
+ * `stage`: the stage's size, 1600 × 1000 or the phone stage's
+ * (70-phone-hike.md, section 12).
  */
 import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
+
+/** The stage's size in stage pixels. */
+export interface StageSize {
+  width: number;
+  height: number;
+}
+
+const FULL: StageSize = { width: STAGE_WIDTH, height: STAGE_HEIGHT };
 
 export interface Rect {
   x: number;
@@ -45,14 +56,18 @@ export function overlap(a: Rect, b: Rect): number {
   return w > 0 && h > 0 ? w * h : 0;
 }
 
-const clampX = (x: number) => Math.max(RAIL_W, Math.min(STAGE_WIDTH - BOX.w - EDGE, x));
-const clampY = (y: number) => Math.max(EDGE, Math.min(STAGE_HEIGHT - BOX.h - EDGE, y));
+const clampX = (x: number, stage: StageSize) =>
+  Math.max(RAIL_W, Math.min(stage.width - BOX.w - EDGE, x));
+const clampY = (y: number, stage: StageSize) =>
+  Math.max(EDGE, Math.min(stage.height - BOX.h - EDGE, y));
 
-/** Bottom center: where the box goes with nothing highlighted. */
-export const BOTTOM_CENTER = {
-  x: Math.round((STAGE_WIDTH - BOX.w) / 2),
-  y: STAGE_HEIGHT - BOX.h - 40,
-};
+/** Bottom center on a stage this size: where the box goes with nothing highlighted. */
+export function bottomCenter(stage: StageSize = FULL): { x: number; y: number } {
+  return { x: Math.round((stage.width - BOX.w) / 2), y: stage.height - BOX.h - 40 };
+}
+
+/** Bottom center on the 1600 × 1000 stage. */
+export const BOTTOM_CENTER = bottomCenter();
 
 /** A target's bottom part, where a window's buttons are. */
 function bottomOf(t: Rect): Rect {
@@ -61,9 +76,9 @@ function bottomOf(t: Rect): Rect {
 }
 
 /** The spots beside a target: below, above, right, left. */
-function around(target: Rect): { x: number; y: number }[] {
-  const cx = clampX(target.x + target.w / 2 - BOX.w / 2);
-  const cy = clampY(target.y + target.h / 2 - BOX.h / 2);
+function around(target: Rect, stage: StageSize): { x: number; y: number }[] {
+  const cx = clampX(target.x + target.w / 2 - BOX.w / 2, stage);
+  const cy = clampY(target.y + target.h / 2 - BOX.h / 2, stage);
   return [
     { x: cx, y: target.y + target.h + GAP },
     { x: cx, y: target.y - GAP - BOX.h },
@@ -77,25 +92,29 @@ function around(target: Rect): { x: number; y: number }[] {
  * one to act on (the arrow points at it), so covering it costs the most; the
  * others count by how much of them the box hides.
  */
-export function boxSpot(targets: readonly Rect[]): { x: number; y: number } {
+export function boxSpot(
+  targets: readonly Rect[],
+  stage: StageSize = FULL,
+): { x: number; y: number } {
+  const center = bottomCenter(stage);
   const first = targets[0];
-  if (!first) return BOTTOM_CENTER;
+  if (!first) return center;
   const all = unionOf(targets)!;
   const candidates = [
-    ...around(first),
-    ...(targets.length > 1 ? around(all) : []),
-    BOTTOM_CENTER,
-    { x: BOTTOM_CENTER.x, y: EDGE + 60 },
-    { x: RAIL_W, y: STAGE_HEIGHT - BOX.h - EDGE },
-    { x: STAGE_WIDTH - BOX.w - EDGE, y: STAGE_HEIGHT - BOX.h - EDGE },
+    ...around(first, stage),
+    ...(targets.length > 1 ? around(all, stage) : []),
+    center,
+    { x: center.x, y: EDGE + 60 },
+    { x: RAIL_W, y: stage.height - BOX.h - EDGE },
+    { x: stage.width - BOX.w - EDGE, y: stage.height - BOX.h - EDGE },
     { x: RAIL_W, y: EDGE },
-    { x: STAGE_WIDTH - BOX.w - EDGE, y: EDGE },
+    { x: stage.width - BOX.w - EDGE, y: EDGE },
   ];
   const fits = (p: { x: number; y: number }) =>
     p.x >= RAIL_W &&
     p.y >= EDGE &&
-    p.x + BOX.w <= STAGE_WIDTH - EDGE + 0.5 &&
-    p.y + BOX.h <= STAGE_HEIGHT - EDGE + 0.5;
+    p.x + BOX.w <= stage.width - EDGE + 0.5 &&
+    p.y + BOX.h <= stage.height - EDGE + 0.5;
   // Windows keep their buttons along the bottom, so hiding a target's bottom
   // part costs more than hiding its top.
   const hidden = (box: Rect, t: Rect) => overlap(box, t) + 2 * overlap(box, bottomOf(t));
@@ -106,7 +125,7 @@ export function boxSpot(targets: readonly Rect[]): { x: number; y: number } {
     return c;
   };
   // The first that covers nothing; else the one that covers least.
-  let best = BOTTOM_CENTER;
+  let best = center;
   let least = Infinity;
   for (const p of candidates.filter(fits)) {
     const c = cost(p);
@@ -122,12 +141,12 @@ export function boxSpot(targets: readonly Rect[]): { x: number; y: number } {
 export type Side = 'top' | 'bottom' | 'left' | 'right';
 
 /** The side of the target with the most room for the arrow (not where the box is). */
-export function arrowSide(target: Rect, box?: Rect): Side {
+export function arrowSide(target: Rect, box?: Rect, stage: StageSize = FULL): Side {
   const room: Record<Side, number> = {
     top: target.y,
-    bottom: STAGE_HEIGHT - (target.y + target.h),
+    bottom: stage.height - (target.y + target.h),
     left: target.x - RAIL_W,
-    right: STAGE_WIDTH - (target.x + target.w),
+    right: stage.width - (target.x + target.w),
   };
   // A side the box sits on loses its room.
   if (box) {

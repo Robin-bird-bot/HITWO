@@ -5,8 +5,7 @@
  * anywhere or Esc. Put it inside the Stage, around the game.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
-import { useStage } from '../stage/StageContext';
+import { useStage, useStageSize } from '../stage/StageContext';
 import { ItemCard } from '../items/ItemCard';
 import { ScavCard } from '../scavenge/ScavCard';
 import { BALANCE } from '../../config/balance';
@@ -49,6 +48,7 @@ interface Shown {
 
 export function PreviewLayer({ children }: { children: ReactNode }) {
   const fit = useStage();
+  const stage = useStageSize();
   const [shown, setShown] = useState<Shown | null>(null);
   // Its real size once it's drawn (Phase 10.6): placed from that, never cut off.
   const box = useRef<HTMLDivElement>(null);
@@ -120,12 +120,12 @@ export function PreviewLayer({ children }: { children: ReactNode }) {
     };
     // Beside it, on whichever side has room, level with its middle; then nudged
     // inside the game screen (Phase 10.6: never cut off).
-    const p = placePopup(a, size, { w: STAGE_WIDTH, h: STAGE_HEIGHT }, 'right', GAP);
+    const p = placePopup(a, size, { w: stage.width, h: stage.height }, 'right', GAP);
     place = { left: p.left, top: p.top };
     const c = shown.content;
     // A hiker card lifts to the middle of the screen instead.
     if (c.kind === 'hiker') {
-      place = { left: (STAGE_WIDTH - size.w) / 2, top: (STAGE_HEIGHT - size.h) / 2 };
+      place = { left: (stage.width - size.w) / 2, top: (stage.height - size.h) / 2 };
     }
     // Why its holder's numbers changed (59, section 16): "+1 from Meatball Soup".
     const why = c.kind === 'item' ? changedWhy(c.numbers) : [];

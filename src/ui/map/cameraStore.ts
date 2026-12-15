@@ -10,7 +10,7 @@
  * frame of a pan.
  */
 import { useLayoutEffect, useSyncExternalStore } from 'react';
-import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
+import { STAGE_BOX, type StageBox } from '../stage/fitStage';
 import { panBy, stageToWorld, zoomAt, type Bounds, type Camera, type Point } from './mapLayout';
 
 export interface CameraStore {
@@ -87,20 +87,36 @@ export function onCameraFrame(store: CameraStore, fn: (cam: Camera) => void): ()
 
 /**
  * Where a canvas the size of the stage goes in the world so it covers the
- * whole stage for this camera (the water, the weather, the night).
+ * whole stage for this camera (the water, the weather, the night). `box`:
+ * the part of the stage it covers, in stage px (the map's box: the whole
+ * window on the phone stage, 70-phone-hike.md, section 2).
  */
 export function stageCover(
   cam: Camera,
   b?: Bounds,
+  box: StageBox = STAGE_BOX,
 ): { left: number; top: number; width: number; height: number } {
-  const at = stageToWorld(cam, { x: 0, y: 0 }, b);
-  return { left: at.x, top: at.y, width: STAGE_WIDTH / cam.zoom, height: STAGE_HEIGHT / cam.zoom };
+  const at = stageToWorld(cam, { x: box.left, y: box.top }, b);
+  return {
+    left: at.x,
+    top: at.y,
+    width: (box.right - box.left) / cam.zoom,
+    height: (box.bottom - box.top) / cam.zoom,
+  };
+}
+
+/** The canvas's size in pixels for a cover of `box` (one pixel a stage pixel): 1600 × 1000 on the stage. */
+export function coverSize(box: StageBox = STAGE_BOX): { width: number; height: number } {
+  return {
+    width: Math.max(1, Math.round(box.right - box.left)),
+    height: Math.max(1, Math.round(box.bottom - box.top)),
+  };
 }
 
 /** Puts an element where `stageCover` says, straight on the page. */
-export function placeCover(el: HTMLElement | null, cam: Camera, b?: Bounds): void {
+export function placeCover(el: HTMLElement | null, cam: Camera, b?: Bounds, box?: StageBox): void {
   if (!el) return;
-  const c = stageCover(cam, b);
+  const c = stageCover(cam, b, box);
   el.style.left = `${c.left}px`;
   el.style.top = `${c.top}px`;
   el.style.width = `${c.width}px`;

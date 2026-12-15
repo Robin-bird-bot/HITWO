@@ -20,8 +20,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useIsPhone } from '../app/device';
-import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
-import { useStage, useTopLayer } from '../stage/StageContext';
+import { useStage, useStageSize, useTopLayer } from '../stage/StageContext';
 import { useLongPress, useTapAway, type LongPressHandlers } from '../touch/useLongPress';
 import { placePopup, type Side } from './placePopup';
 import { fromScreenBox } from '../app/fromScreen';
@@ -61,6 +60,7 @@ export function useTooltip(
   const layer = useTopLayer();
   const phone = useIsPhone();
   const fit = useStage();
+  const stage = useStageSize();
   const [el, setEl] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
   const tipRef = useRef<HTMLDivElement>(null);
@@ -79,9 +79,9 @@ export function useTooltip(
       bottom: (r.bottom - fit.top) / fit.scale,
     };
     const size = { w: tipRef.current.offsetWidth, h: tipRef.current.offsetHeight };
-    const p = placePopup(a, size, { w: STAGE_WIDTH, h: STAGE_HEIGHT }, prefer, 10);
+    const p = placePopup(a, size, { w: stage.width, h: stage.height }, prefer, 10);
     setPlace({ left: p.left, top: p.top });
-  }, [open, el, fit, prefer]);
+  }, [open, el, fit, stage, prefer]);
 
   const longPress = useLongPress(() => setOpen(true), { on: phone });
   useTapAway(

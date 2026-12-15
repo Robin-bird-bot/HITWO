@@ -3716,6 +3716,44 @@ export const BALANCE = {
         ringFadeCells: 2,
       },
     },
+    /**
+     * The phone stage (70-phone-hike.md, section 2): in Phone mode with the
+     * Phone layout setting on NEW, the hike is laid out on a stage this tall,
+     * as wide as the safe area allows, in place of the 1600 × 1000 stage.
+     * Stage px. The rules for the phone layout's own parts are here too.
+     */
+    layout: {
+      /** The phone stage's height. TODO(wyatt): [440], spec 70 §2. */
+      stageHeight: 440,
+      /** Its width follows the safe area's, kept between these. TODO(wyatt): [760] and [1000], spec 70 §2. */
+      minWidth: 760,
+      maxWidth: 1000,
+      /** Text at least this big; body text this big. TODO(wyatt): [13] and [15], spec 70 §2. */
+      textPx: 13,
+      bodyPx: 15,
+      /** Anything tapped is at least this big on its short side. TODO(wyatt): [48], spec 70 §2. */
+      tapPx: 48,
+      /** The gap between tapped neighbours. TODO(wyatt): [6], spec 70 §2. */
+      gapPx: 6,
+      /** The gap from the stage's edge. TODO(wyatt): [8], spec 70 §2. */
+      edgePx: 8,
+    },
+    /** The hike on the phone stage (70-phone-hike.md, sections 3–12). Stage px. */
+    hike: {
+      /**
+       * The free area (§8): the stage less the strip, the top row and the
+       * bottom row, x from `left` to the stage's width less `rightGap`, y from
+       * `top` to `bottom`. The camera frames it (§10) and the wheel opens in
+       * it. TODO(wyatt): 122, 68, 64 and 376, spec 70 §8.
+       */
+      free: { left: 122, rightGap: 68, top: 64, bottom: 376 },
+      /**
+       * The zoom on the phone layout (§10): the phone stage draws the map
+       * about 2.15× bigger than the old stage at the same zoom, so these are
+       * 0.65×, 1.4× and 3× today's phone. TODO(wyatt): [0.3], [0.64] and [1.4], spec 70 §10.
+       */
+      zoom: { min: 0.3, start: 0.64, max: 1.4 },
+    },
   },
   /**
    * Play Together, the multiplayer test (61-play-together-test.md). Nothing

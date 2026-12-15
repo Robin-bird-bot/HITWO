@@ -1,0 +1,29 @@
+/*
+ * The hike's phone layout (70-phone-hike.md, section 3), on the phone stage
+ * (its width × 440). The stub: the ☰ menu and END.
+ */
+.hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.hud > * {
+  pointer-events: auto;
+}
+
+/* END: right 8, top 376, 212 × 56; SLEEP ALL stacks above it at night. */
+.end {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 212px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.end > button:last-child {
+  flex: none;
+  height: 56px;
+}

@@ -673,6 +673,7 @@ export function MenuButton({
   list = 'hike',
   onEndHike,
   rules,
+  phone = false,
 }: {
   onTitle(): void;
   /**
@@ -690,11 +691,13 @@ export function MenuButton({
   note?: string;
   /** Endless (56, section 15.3): END THE HIKE, in place of a hiker's Abandon. */
   onEndHike?(): void;
+  /** On the hike's phone layout (70-phone-hike.md, section 3): right 8, top 8, 48 × 48. */
+  phone?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   return (
-    <div className={styles.menuWrap} data-tut="menu-button">
+    <div className={styles.menuWrap} data-tut="menu-button" data-phone={phone || undefined}>
       <button
         ref={buttonRef}
         type="button"

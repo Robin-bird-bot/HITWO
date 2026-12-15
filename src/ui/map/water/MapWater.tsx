@@ -15,16 +15,13 @@
  */
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useLighter } from '../../app/device';
-import { STAGE_HEIGHT, STAGE_WIDTH } from '../../stage/fitStage';
+import { useMapBox } from '../../stage/StageContext';
 import { canvasFps, frameCap } from '../canvasFrames';
-import { placeCover, stageCover, type CameraStore } from '../cameraStore';
+import { coverSize, placeCover, stageCover, type CameraStore } from '../cameraStore';
 import { stageToWorld, type Bounds, type Camera } from '../mapLayout';
 import type { WaterModel } from './model';
 import { CoastPainter, paintWater, type RevealSource } from './paint';
 import styles from '../MapView.module.css';
-
-const W = STAGE_WIDTH;
-const H = STAGE_HEIGHT;
 
 export interface MapWaterProps {
   model: WaterModel;
@@ -52,12 +49,15 @@ export function MapWater({
   bounds,
 }: MapWaterProps) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const latest = useRef({ model, level, wind, reveal, bounds });
+  // The whole window on the phone stage, the stage on a computer (70-phone-hike.md, section 2).
+  const box = useMapBox();
+  const size = coverSize(box);
+  const latest = useRef({ model, level, wind, reveal, bounds, box });
   // The camera the canvas was last drawn for: it stays placed for that one until the next frame.
   const drawn = useRef<Camera | null>(null);
   useLayoutEffect(() => {
-    latest.current = { model, level, wind, reveal, bounds };
-    placeCover(ref.current, drawn.current ?? store.get(), bounds);
+    latest.current = { model, level, wind, reveal, bounds, box };
+    placeCover(ref.current, drawn.current ?? store.get(), bounds, box);
   });
   const off = level === 'off' || reduced;
   const fps = canvasFps('water', useLighter());
@@ -74,9 +74,10 @@ export function MapWater({
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
       if (document.hidden || !cap.due(now)) return;
-      const { model: m, level: lv, wind: wd, reveal: rv, bounds: b } = latest.current;
+      const { model: m, level: lv, wind: wd, reveal: rv, bounds: b, box: x } = latest.current;
+      const { width: W, height: H } = coverSize(x);
       const cam = store.get();
-      const at = stageToWorld(cam, { x: 0, y: 0 }, b);
+      const at = stageToWorld(cam, { x: x.left, y: x.top }, b);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, W, H);
       ctx.setTransform(cam.zoom, 0, 0, cam.zoom, -at.x * cam.zoom, -at.y * cam.zoom);
@@ -92,7 +93,7 @@ export function MapWater({
         coast,
         rv,
       );
-      placeCover(canvas, cam, b);
+      placeCover(canvas, cam, b, x);
       drawn.current = cam;
     };
     frame = requestAnimationFrame(tick);
@@ -104,10 +105,10 @@ export function MapWater({
     <canvas
       ref={ref}
       className={styles.mapWater}
-      width={W}
-      height={H}
+      width={size.width}
+      height={size.height}
       aria-hidden="true"
-      style={stageCover(store.get(), bounds)}
+      style={stageCover(store.get(), bounds, box)}
     />
   );
 }

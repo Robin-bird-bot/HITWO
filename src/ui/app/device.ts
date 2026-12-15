@@ -206,6 +206,29 @@ export function useSimpleReels(): boolean {
 }
 
 /**
+ * Phone layout (70-phone-hike.md, section 13): Settings → Controls, shown
+ * only in Phone mode. NEW (the default) lays the hike out on the phone stage;
+ * OLD keeps today's 1600 × 1000 stage, to compare, and as a way back if
+ * something on the new layout blocks a hike. It belongs to this browser.
+ */
+export type PhoneLayout = 'new' | 'old';
+export const PHONE_LAYOUT_SETTING = deviceSetting<PhoneLayout>(
+  'hitwo.phoneLayout',
+  ['new', 'old'],
+  'new',
+);
+
+/** Is the phone layout on, for this setting on this device? Only in Phone mode, on NEW. */
+export const phoneLayoutOn = (setting: PhoneLayout, device: Device): boolean =>
+  device === 'phone' && setting === 'new';
+
+/** Is the phone layout on? Re-renders when the setting or the device changes. */
+export function usePhoneLayout(): boolean {
+  const setting = useDeviceSetting(PHONE_LAYOUT_SETTING);
+  return phoneLayoutOn(setting, useDevice());
+}
+
+/**
  * PLAY SIDEWAYS ANYWAY (63-phone-patch.md, section 16; `ui/device/sideways.ts`):
  * Settings → Controls' Play sideways when the screen won't turn, never used
  * yet (no row), ON or OFF.

@@ -20,6 +20,7 @@ import { BALANCE } from '../../config/balance';
 import { useIsPhone } from '../app/device';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { Icon } from '../icons/Icon';
+import { useStageSize } from '../stage/StageContext';
 import { actionForKey, ringPlace, type WheelAction } from './wheel';
 import styles from './ActionWheel.module.css';
 
@@ -236,6 +237,11 @@ function Bubble({ children }: { children: ReactNode }) {
   );
 }
 
+/** The card goes left of the token within this far of the stage's right edge. */
+const CARD_ROOM = 600;
+/** Its middle stays this far from the stage's top and bottom (about half its tallest). */
+const CARD_HALF = 230;
+
 /**
  * A paper card beside the token for what an action needs next (Sleep's
  * check, the abilities), so it sits where the player is looking.
@@ -249,13 +255,16 @@ export function WheelCard({
   children: ReactNode;
   label: string;
 }) {
-  // Beside the token, on whichever side has room.
-  const left = at.x > 1000;
+  // Beside the token, on whichever side has room; level with it, kept on the stage
+  // (1600 × 1000, or the phone stage: 70-phone-hike.md, section 9.2).
+  const stage = useStageSize();
+  const left = at.x > stage.width - CARD_ROOM;
+  const half = Math.min(CARD_HALF, stage.height / 2);
   return (
     <div
       className={styles.card}
       data-left={left || undefined}
-      style={{ left: at.x, top: Math.max(230, Math.min(at.y, 770)) }}
+      style={{ left: at.x, top: Math.max(half, Math.min(at.y, stage.height - half)) }}
       role="group"
       aria-label={label}
     >

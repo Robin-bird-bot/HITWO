@@ -1,0 +1,47 @@
+/*
+ * Today's look on the phone stage (70-phone-hike.md, section 9.3): a
+ * 1600 × 1000 box fitted to the whole window, with today's letterbox round
+ * it. The wrapper takes the screen's own z-index, so it keeps its place on
+ * the stacking scale, and lets taps through where there's nothing.
+ */
+.wrap {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Today's dark bars round the 1600 × 1000 box; they take taps, as the screen in it does. */
+.letterbox {
+  position: absolute;
+  background: var(--page);
+  pointer-events: auto;
+}
+
+/* The screen isn't showing anything: no bars either. */
+.wrap:has(> .content:empty) > .letterbox {
+  display: none;
+}
+
+/* Cut off at the box's edges, as the 1600 × 1000 stage cuts off what it holds. */
+.content,
+.tips {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+/* The screen itself takes taps as it always has (`:where`: its own rule wins). */
+:where(.content > *) {
+  pointer-events: auto;
+}
+
+/* Its tooltips and hover windows, above it (the Stage's top layer, inside the box). */
+.topLayer {
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-toasts);
+  pointer-events: none;
+}

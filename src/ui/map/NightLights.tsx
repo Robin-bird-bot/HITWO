@@ -14,17 +14,15 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { BALANCE } from '../../config/balance';
 import type { NightLight } from '../app/lookSettings';
 import { useReducedMotion } from '../app/useReducedMotion';
-import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
-import { useStage } from '../stage/StageContext';
-import { onCameraFrame, placeCover, stageCover, type CameraStore } from './cameraStore';
+import type { StageBox } from '../stage/fitStage';
+import { useMapBox, useStage } from '../stage/StageContext';
+import { coverSize, onCameraFrame, placeCover, stageCover, type CameraStore } from './cameraStore';
 import { worldToStage, type Bounds, type Camera } from './mapLayout';
 import { flicker, type LightPool } from './nightPools';
 import styles from './MapView.module.css';
 import { fromScreen } from '../app/fromScreen';
 
 const N = BALANCE.ui.overhaul.night;
-const W = STAGE_WIDTH;
-const H = STAGE_HEIGHT;
 
 type Point = { x: number; y: number };
 
@@ -45,12 +43,16 @@ function paint(
   still: boolean,
   aim: Point | null,
   look: NightLight,
+  box: StageBox,
 ): void {
   const t = performance.now() / 1000;
+  // The canvas covers the map's box: its top left is the box's (the stage's 0, 0 on a computer).
+  const { width: W, height: H } = coverSize(box);
+  ctx.setTransform(1, 0, 0, 1, -box.left, -box.top);
   ctx.globalCompositeOperation = 'source-over';
-  ctx.clearRect(0, 0, W, H);
+  ctx.clearRect(box.left, box.top, W, H);
   ctx.fillStyle = `rgba(7, 11, 28, ${N.darkness})`;
-  ctx.fillRect(0, 0, W, H);
+  ctx.fillRect(box.left, box.top, W, H);
   const pools = all.filter((p) => p.kind !== 'beam');
   const beams = all
     .filter((p) => p.kind === 'beam')
@@ -136,22 +138,25 @@ export function NightLights({
 }) {
   const reduced = useReducedMotion();
   const fit = useStage();
+  // The whole window on the phone stage, the stage on a computer (70-phone-hike.md, section 2).
+  const box = useMapBox();
+  const size = coverSize(box);
   const ref = useRef<HTMLCanvasElement>(null);
   /** Where the headlamps point, in stage pixels: the mouse, or the last tap. */
   const aim = useRef<Point | null>(null);
-  const live = useRef({ pools, store, bounds, reduced, look });
+  const live = useRef({ pools, store, bounds, reduced, look, box });
   // Placed over the view and drawn for the same camera, so the pools never lag behind the map.
   const draw = (still: boolean, at?: Camera) => {
     const canvas = ref.current;
     const ctx = canvas?.getContext('2d');
-    const { pools: p, store: s, bounds: b, look: l } = live.current;
+    const { pools: p, store: s, bounds: b, look: l, box: x } = live.current;
     const cam = at ?? s.get();
-    placeCover(canvas ?? null, cam, b);
-    if (ctx) paint(ctx, p, cam, b, still, aim.current, l);
+    placeCover(canvas ?? null, cam, b, x);
+    if (ctx) paint(ctx, p, cam, b, still, aim.current, l, x);
   };
   // Redrawn with the map, in the same frame.
   useLayoutEffect(() => {
-    live.current = { pools, store, bounds, reduced, look };
+    live.current = { pools, store, bounds, reduced, look, box };
     draw(reduced);
   });
   // A pan or pinch: redrawn on each frame the map moves, without a render.
@@ -195,10 +200,10 @@ export function NightLights({
     <canvas
       ref={ref}
       className={styles.nightLights}
-      width={W}
-      height={H}
+      width={size.width}
+      height={size.height}
       aria-hidden="true"
-      style={stageCover(store.get(), bounds)}
+      style={stageCover(store.get(), bounds, box)}
     />
   );
 }

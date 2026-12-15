@@ -71,6 +71,7 @@ import {
   statNote,
   type BarStat,
 } from './hikerInfo';
+import { useStageSize } from '../stage/StageContext';
 import styles from './PartyFrames.module.css';
 
 const UI = BALANCE.ui.overhaul;
@@ -109,6 +110,8 @@ export const PartyFrames = memo(function PartyFrames(props: PartyFramesProps) {
   const drops = useItemDrops();
   const portrait = useDrop('hiker', drops.portrait ?? NO_DROP);
   const column = useRef<HTMLElement>(null);
+  // Down to the stage's foot: 1000, or the phone stage's (70-phone-hike.md, section 9.2).
+  const stage = useStageSize();
   const active = state.hikers.filter((h) => h.status === 'active');
   const acted = active.filter((h) => h.acted).length;
 
@@ -139,7 +142,7 @@ export const PartyFrames = memo(function PartyFrames(props: PartyFramesProps) {
         ref={column}
         className={styles.column}
         data-tut="party-frames"
-        style={{ top, maxHeight: 1000 - top - 12 }}
+        style={{ top, maxHeight: stage.height - top - 12 }}
         data-covered={props.covered || undefined}
         data-lost={state.hikers.some((h) => lostShows(state, h)) || undefined}
         aria-label="Party"

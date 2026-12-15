@@ -78,8 +78,7 @@ import { useTapAway } from '../touch/useLongPress';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { placePopup } from '../layout/placePopup';
 import { useAwayPause } from './awayCards';
-import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
-import { useStage, useTopLayer } from '../stage/StageContext';
+import { useStage, useStageSize, useTopLayer } from '../stage/StageContext';
 import { traitIconUrl } from '../traits/traitIcons';
 import { Glyph } from '../trails/classGlyphs';
 import { CLASS_GLYPHS } from '../trails/glyphPaths';
@@ -1088,6 +1087,7 @@ function PathTip({
 }) {
   const layer = useTopLayer();
   const fit = useStage();
+  const stage = useStageSize();
   const phone = useIsPhone();
   const ref = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number; ax: number } | null>(null);
@@ -1102,9 +1102,9 @@ function PathTip({
       bottom: (r.bottom - fit.top) / fit.scale,
     };
     const size = { w: ref.current.offsetWidth, h: ref.current.offsetHeight };
-    const p = placePopup(a, size, { w: STAGE_WIDTH, h: STAGE_HEIGHT }, 'above', 10);
+    const p = placePopup(a, size, { w: stage.width, h: stage.height }, 'above', 10);
     setPlace({ left: p.left, top: p.top, ax: (a.left + a.right) / 2 - p.left });
-  }, [anchor, fit]);
+  }, [anchor, fit, stage]);
   if (!layer || !tip) return null;
   return createPortal(
     <div

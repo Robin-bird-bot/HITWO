@@ -243,6 +243,24 @@
   z-index: calc(var(--layer-map-ui) + 5);
 }
 
+/* On the hike's phone layout (70-phone-hike.md, section 3): right 8, top 8, 48 × 48, and its
+   list kept above the phone stage's foot (440 tall). */
+.menuWrap[data-phone] {
+  left: auto;
+  right: 8px;
+  top: 8px;
+}
+
+.menuWrap[data-phone] .menu {
+  width: 48px;
+  height: 48px;
+}
+
+.menuWrap[data-phone] .menuList {
+  top: 56px;
+  max-height: 368px;
+}
+
 .menuItem {
   min-height: 44px;
   padding: 0 14px;

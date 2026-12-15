@@ -29,7 +29,7 @@ import { useDeviceSetting } from '../app/deviceSetting';
 import { useIsPhone } from '../app/device';
 import { Icon } from '../icons/Icon';
 import { usePanelCollapsed } from '../panels/panelState';
-import { useStage } from '../stage/StageContext';
+import { usePhoneStage, useStage, useStageSize } from '../stage/StageContext';
 import { Glyph } from '../trails/classGlyphs';
 import { useStableCallback } from '../app/useStableCallback';
 import { useLiveZoom, zoomCamera, type CameraStore } from './cameraStore';
@@ -141,8 +141,15 @@ export function MapControls({
   const folded = foldedPref && shows('map');
   const showLegend = legendOn && !folded && !!legend && shows('legend');
 
-  // Where it is: placed for its measured size, kept on the stage.
+  // Where it is: placed for its measured size, kept on the stage (1600 × 1000, or the
+  // phone stage's whole width and height: 70-phone-hike.md, section 9.2).
   const fit = useStage();
+  const stage = useStageSize();
+  const phoneStage = usePhoneStage();
+  const area = useMemo(
+    () => (phoneStage ? { x: 0, y: 0, w: stage.width, h: stage.height } : undefined),
+    [phoneStage, stage],
+  );
   const rowRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ dx: number; dy: number; x: number; y: number } | null>(null);
   const [placed, setPlaced] = useState<{ left: number; top: number; w: number } | null>(null);
@@ -154,7 +161,7 @@ export function MapControls({
     if (!row) return;
     const size = { w: row.offsetWidth, h: row.offsetHeight };
     const next = {
-      ...(drag ? { left: drag.x, top: drag.y } : placeTools(layout.at, size)),
+      ...(drag ? { left: drag.x, top: drag.y } : placeTools(layout.at, size, area)),
       w: size.w,
     };
     setPlaced((p) =>
@@ -179,7 +186,7 @@ export function MapControls({
     const p = toStage(e);
     // Kept inside the stage while it's dragged, too.
     const size = { w: row.offsetWidth, h: row.offsetHeight };
-    const at = placeTools({ x: p.x - drag.dx, y: p.y - drag.dy, edge: null }, size);
+    const at = placeTools({ x: p.x - drag.dx, y: p.y - drag.dy, edge: null }, size, area);
     setDrag({ ...drag, x: at.left, y: at.top });
   };
   const drop = () => {
@@ -188,17 +195,17 @@ export function MapControls({
     setDrag(null);
     save({
       ...layout,
-      at: dropAt({ x: drag.x, y: drag.y, w: row.offsetWidth, h: row.offsetHeight }),
+      at: dropAt({ x: drag.x, y: drag.y, w: row.offsetWidth, h: row.offsetHeight }, area),
     });
   };
   // The legend, the route colors and the ⚙ card open above the strip, or below it near the top,
   // lined up with its end near a side of the stage.
-  const below = !!placed && placed.top < 500;
+  const below = !!placed && placed.top < stage.height / 2;
   const side = !placed
     ? undefined
     : placed.left + placed.w / 2 < POP_ROOM
       ? 'left'
-      : placed.left + placed.w / 2 > 1600 - POP_ROOM
+      : placed.left + placed.w / 2 > stage.width - POP_ROOM
         ? 'right'
         : undefined;
   // Hidden by its ×: nothing shows, grip included, until Settings brings it back.

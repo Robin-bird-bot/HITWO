@@ -5,7 +5,7 @@
  * without doing anything, and the thing stays in the pack.
  */
 import { useEffect, useRef } from 'react';
-import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
+import { useStageSize } from '../stage/StageContext';
 import styles from './DropAsk.module.css';
 
 export interface DropAskOption {
@@ -28,6 +28,8 @@ const WIDTH = 280;
 
 export function DropAsk({ at, title, text, options, onCancel }: DropAskProps) {
   const first = useRef<HTMLButtonElement>(null);
+  // The stage's size: 1600 × 1000, or the phone stage's (70-phone-hike.md, section 2).
+  const stage = useStageSize();
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     first.current?.focus();
@@ -47,8 +49,8 @@ export function DropAsk({ at, title, text, options, onCancel }: DropAskProps) {
   }, [onCancel]);
 
   // Just right of the drop point, kept on the stage.
-  const left = Math.min(STAGE_WIDTH - WIDTH - 16, Math.max(16, at.x + 16));
-  const top = Math.min(STAGE_HEIGHT - 200, Math.max(16, at.y - 40));
+  const left = Math.min(stage.width - WIDTH - 16, Math.max(16, at.x + 16));
+  const top = Math.min(stage.height - 200, Math.max(16, at.y - 40));
   return (
     <div
       ref={box}

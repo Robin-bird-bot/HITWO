@@ -17,16 +17,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { WeatherId } from '../../../engine';
 import { useLighter } from '../../app/device';
 import { debugEnabled } from '../../debug/debugEnabled';
-import { STAGE_HEIGHT, STAGE_WIDTH } from '../../stage/fitStage';
+import { useMapBox } from '../../stage/StageContext';
 import { canvasFps, frameCap, weatherRuns, weatherSteps } from '../canvasFrames';
-import { onCameraFrame, placeCover, stageCover, type CameraStore } from '../cameraStore';
+import { coverSize, onCameraFrame, placeCover, stageCover, type CameraStore } from '../cameraStore';
 import type { Bounds } from '../mapLayout';
 import { WeatherPainter } from './draw';
 import { WeatherSim, type WeatherLevel, type WeatherPalette } from './sim';
 import styles from '../MapView.module.css';
-
-const W = STAGE_WIDTH;
-const H = STAGE_HEIGHT;
 
 export interface MapWeatherProps {
   kind: WeatherId;
@@ -55,14 +52,20 @@ export function MapWeather({
   settled,
 }: MapWeatherProps) {
   const ref = useRef<HTMLCanvasElement>(null);
+  // The whole window on the phone stage, the stage on a computer (70-phone-hike.md, section 2).
+  const box = useMapBox();
+  const size = coverSize(box);
   // Covering the view: after every render, and on each frame the map moves.
-  const placed = useRef(bounds);
+  const placed = useRef({ bounds, box });
   useLayoutEffect(() => {
-    placed.current = bounds;
-    placeCover(ref.current, store.get(), bounds);
+    placed.current = { bounds, box };
+    placeCover(ref.current, store.get(), bounds, box);
   });
   useLayoutEffect(
-    () => onCameraFrame(store, (cam) => placeCover(ref.current, cam, placed.current)),
+    () =>
+      onCameraFrame(store, (cam) =>
+        placeCover(ref.current, cam, placed.current.bounds, placed.current.box),
+      ),
     [store],
   );
   const sim = useRef<WeatherSim | null>(null);
@@ -79,6 +82,7 @@ export function MapWeather({
 
   const draw = () => {
     const ctx = ref.current?.getContext('2d');
+    const { width: W, height: H } = coverSize(placed.current.box);
     if (ctx && sim.current && painter.current) painter.current.draw(ctx, sim.current, W, H);
   };
   const stop = () => {
@@ -104,8 +108,14 @@ export function MapWeather({
     frame.current = requestAnimationFrame(loop);
   };
 
+  // The box changed size (the phone turned): the weather fills the new one.
   useLayoutEffect(() => {
-    sim.current ??= new WeatherSim(W, H, Math.random);
+    sim.current?.resize(size.width, size.height);
+    if (sim.current && !frame.current) draw();
+  }, [size.width, size.height]);
+
+  useLayoutEffect(() => {
+    sim.current ??= new WeatherSim(size.width, size.height, Math.random);
     painter.current ??= new WeatherPainter(Math.random);
     const s = sim.current;
     s.set({ kind, level, palette, night, reduced });
@@ -156,11 +166,11 @@ export function MapWeather({
     <canvas
       ref={ref}
       className={styles.mapWeather}
-      width={W}
-      height={H}
+      width={size.width}
+      height={size.height}
       aria-hidden="true"
       data-night={night || undefined}
-      style={{ ...stageCover(store.get(), bounds), backdropFilter: tone(kind, level) }}
+      style={{ ...stageCover(store.get(), bounds, box), backdropFilter: tone(kind, level) }}
     />
   );
 }
