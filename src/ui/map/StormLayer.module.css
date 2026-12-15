@@ -22,14 +22,33 @@
   background: linear-gradient(rgba(24, 30, 38, 0), rgba(24, 30, 38, 0.28));
 }
 
+/*
+ * The cloud field: a clipping box, and inside it the tile on a box `--drift` wider (its right edge
+ * set inline), sliding by transform so nothing repaints (68-hike-lag-and-crashes.md, section 3).
+ */
 .field {
   position: absolute;
   left: 0;
   right: 0;
+  overflow: hidden;
+}
+.drift {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
   background-size: 512px 512px;
 }
-.field[data-drift] {
+.drift[data-drift] {
+  will-change: transform;
   animation: stormDrift linear infinite;
+}
+/*
+ * Lighter effects (68, section 3): the drift holds still. The Storm doesn't start it then; this
+ * holds it too. A crawl (`lighterDriftPxPerSec` above 0) keeps going.
+ */
+:global(html[data-lighter]) .drift[data-drift]:not([data-crawl]) {
+  animation-play-state: paused;
 }
 
 .front {
@@ -40,12 +59,13 @@
   background-repeat: repeat-x;
 }
 
+/* The picture moves right, as it did: one `--drift` along, then again from the start. */
 @keyframes stormDrift {
   from {
-    background-position: 0 0;
+    transform: translateX(calc(-1 * var(--drift, 512px)));
   }
   to {
-    background-position: 512px 0;
+    transform: translateX(0);
   }
 }
 
@@ -107,7 +127,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .field[data-drift],
+  .drift[data-drift],
   .flash {
     animation: none;
   }

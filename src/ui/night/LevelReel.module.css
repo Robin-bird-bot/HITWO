@@ -303,6 +303,10 @@
   letter-spacing: 0.14em;
   animation: pulse 1.6s ease-in-out infinite;
 }
+/* Lighter effects (68-hike-lag-and-crashes.md, section 3): each loop here holds its first frame. */
+:global(html[data-lighter]) .stop {
+  animation-play-state: paused;
+}
 
 .go {
   padding: 12px 40px;

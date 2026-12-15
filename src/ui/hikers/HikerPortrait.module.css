@@ -174,6 +174,10 @@
     0 0 / 125% 125%;
   animation: tintSlide var(--prism-tint, 4s) ease-in-out infinite alternate;
 }
+/* Lighter effects (68-hike-lag-and-crashes.md, section 3): each loop here holds its first frame. */
+:global(html[data-lighter]) .tint {
+  animation-play-state: paused;
+}
 
 @keyframes tintSlide {
   0% {
@@ -202,6 +206,9 @@
     )
     0 0 / 300% 100%;
   animation: gleam var(--prism-gleam, 3.6s) ease-in-out infinite;
+}
+:global(html[data-lighter]) .shine {
+  animation-play-state: paused;
 }
 
 @keyframes gleam {
@@ -235,6 +242,9 @@
     0 0 / 300% 100%;
   animation: gleam var(--gold-gleam, 3.2s) ease-in-out infinite;
 }
+:global(html[data-lighter]) .goldGleam {
+  animation-play-state: paused;
+}
 
 /* Prismatic's soft rainbow sheen over the frame. */
 .sheen {
@@ -250,6 +260,9 @@
     )
     0 0 / 250% 250%;
   animation: sheenDrift var(--prism-tint, 4s) ease-in-out infinite alternate;
+}
+:global(html[data-lighter]) .sheen {
+  animation-play-state: paused;
 }
 
 @keyframes sheenDrift {

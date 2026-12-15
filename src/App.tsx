@@ -65,6 +65,7 @@ import { homeTipDue } from './ui/device/homeTip';
 import { TurnSideways } from './ui/device/TurnSideways';
 import { useSidewaysPage } from './ui/device/sideways';
 import { usePhonePage } from './ui/device/usePhonePage';
+import { useLighterPage } from './ui/device/lighterPage';
 
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 const noSubscribe = () => () => undefined;
@@ -166,6 +167,9 @@ function Screens({
     () => tutorial?.get().setup.screen ?? null,
   );
   const shown = tutScreen ?? screen;
+  // Lighter effects hold the page's loops still (68-hike-lag-and-crashes.md, section 3), but not
+  // in the Trading Post, where players look at animated colors and covers before buying.
+  useLighterPage(shown === 'shop');
   // The menu sets its biome's ambience, and the game screen its own; Who's Hiking has none (46, section 7).
   useAmbience(shown === 'menu' || (shown === 'game' && game) ? null : { place: 'none' });
 

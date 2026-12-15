@@ -421,6 +421,10 @@
     0 0 / 300% 100%;
   animation: deviceGleam var(--gleam-s, 2.6s) ease-in-out infinite;
 }
+/* Lighter effects (68-hike-lag-and-crashes.md, section 3): each loop here holds its first frame. */
+:global(html[data-lighter]) .device[data-device='golden'] .body::before {
+  animation-play-state: paused;
+}
 
 @keyframes deviceGleam {
   0%,

@@ -136,6 +136,10 @@
 .reachLine {
   animation: march 1.2s linear infinite;
 }
+/* Lighter effects (68-hike-lag-and-crashes.md, section 3): each loop here holds its first frame. */
+:global(html[data-lighter]) .reachLine {
+  animation-play-state: paused;
+}
 
 @keyframes march {
   to {

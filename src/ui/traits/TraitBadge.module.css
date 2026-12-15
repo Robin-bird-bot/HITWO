@@ -193,6 +193,10 @@
 .shape[data-state='ready'] .face {
   animation: glow 2.4s ease-in-out infinite;
 }
+/* Lighter effects (68-hike-lag-and-crashes.md, section 3): each loop here holds its first frame. */
+:global(html[data-lighter]) .shape[data-state='ready'] .face {
+  animation-play-state: paused;
+}
 
 @keyframes glow {
   0%,

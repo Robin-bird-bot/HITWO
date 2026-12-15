@@ -9,10 +9,17 @@ import type { StorageLike } from '../../store/autosave';
 
 export interface DeviceSetting<T> {
   readonly key: string;
+  /** The value when nothing (or nothing it knows) is stored. */
+  readonly fallback: T;
   /** The stored value, or the fallback when it's missing, unknown or unreadable. */
   read(storage: StorageLike | undefined): T;
   write(storage: StorageLike | undefined, value: T): void;
   get(): T;
+  /**
+   * The player's own pick: what's stored, or what was set this visit when storage is off;
+   * undefined when there's none (a default that depends on something else can apply then).
+   */
+  stored(): T | undefined;
   set(value: T): void;
   subscribe(listener: () => void): () => void;
 }
@@ -31,16 +38,25 @@ function storedSetting<T>(
   parse: (stored: string | null | undefined) => T | undefined,
   fallback: T,
 ): DeviceSetting<T> {
-  let value: { current: T } | null = null;
+  /** The value in use, and whether it's the player's own pick rather than the fallback. */
+  let value: { current: T; picked: boolean } | null = null;
   const listeners = new Set<() => void>();
+  const parsed = (storage: StorageLike | undefined): T | undefined => {
+    try {
+      return parse(storage?.getItem(key));
+    } catch {
+      return undefined;
+    }
+  };
+  const load = () => {
+    const stored = parsed(browserStorage());
+    return { current: stored ?? fallback, picked: stored !== undefined };
+  };
   const setting: DeviceSetting<T> = {
     key,
+    fallback,
     read(storage) {
-      try {
-        return parse(storage?.getItem(key)) ?? fallback;
-      } catch {
-        return fallback;
-      }
+      return parsed(storage) ?? fallback;
     },
     write(storage, next) {
       try {
@@ -50,11 +66,15 @@ function storedSetting<T>(
       }
     },
     get() {
-      value ??= { current: setting.read(browserStorage()) };
+      value ??= load();
       return value.current;
     },
+    stored() {
+      value ??= load();
+      return value.picked ? value.current : undefined;
+    },
     set(next) {
-      value = { current: next };
+      value = { current: next, picked: true };
       setting.write(browserStorage(), next);
       for (const l of listeners) l();
     },
@@ -103,4 +123,9 @@ export function deviceNumber(
 /** The setting's value, re-rendering when it changes. */
 export function useDeviceSetting<T>(setting: DeviceSetting<T>): T {
   return useSyncExternalStore(setting.subscribe, setting.get, setting.get);
+}
+
+/** The player's own pick (undefined when there's none), re-rendering when it changes. */
+export function useStoredSetting<T>(setting: DeviceSetting<T>): T | undefined {
+  return useSyncExternalStore(setting.subscribe, setting.stored, setting.stored);
 }

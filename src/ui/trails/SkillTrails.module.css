@@ -249,6 +249,10 @@
   opacity: 0.9;
   animation: march 1.8s linear infinite;
 }
+/* Lighter effects (68-hike-lag-and-crashes.md, section 3): each loop here holds its first frame. */
+:global(html[data-lighter]) .trail[data-state='open'] {
+  animation-play-state: paused;
+}
 
 .trail[data-state='notYet'] {
   stroke: #3a4440;
@@ -493,6 +497,9 @@
 /* Can learn now: the badge pulses gently. */
 .step[data-state='open'] .icon {
   animation: pulse 2.2s ease-in-out infinite;
+}
+:global(html[data-lighter]) .step[data-state='open'] .icon {
+  animation-play-state: paused;
 }
 
 @keyframes pulse {

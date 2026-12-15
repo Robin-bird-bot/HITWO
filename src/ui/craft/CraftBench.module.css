@@ -248,6 +248,10 @@
 .go[data-ready] {
   animation: ready 1.2s ease-in-out infinite;
 }
+/* Lighter effects (68-hike-lag-and-crashes.md, section 3): each loop here holds its first frame. */
+:global(html[data-lighter]) .go[data-ready] {
+  animation-play-state: paused;
+}
 
 @keyframes ready {
   50% {

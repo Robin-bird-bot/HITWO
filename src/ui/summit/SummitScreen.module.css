@@ -205,6 +205,10 @@
     300% 100%;
   animation: holo 3s linear infinite;
 }
+/* Lighter effects (68-hike-lag-and-crashes.md, section 3): each loop here holds its first frame. */
+:global(html[data-lighter]) .grade[data-letter='Pp'] {
+  animation-play-state: paused;
+}
 
 .grade[data-letter='P'] {
   color: #2b2140;
@@ -514,6 +518,9 @@
 /* After it lands it glitches now and then: two slices jump sideways for a frame. */
 .screen[data-look='abandoned'] .title[data-glitch] {
   animation: glitch 2.6s steps(1) infinite;
+}
+:global(html[data-lighter]) .screen[data-look='abandoned'] .title[data-glitch] {
+  animation-play-state: paused;
 }
 
 @keyframes glitch {

@@ -83,6 +83,10 @@
   cursor: grab;
   touch-action: none;
 }
+/* Lighter effects (68-hike-lag-and-crashes.md, section 3): each loop here holds its first frame. */
+:global(html[data-lighter]) .ribbon {
+  animation-play-state: paused;
+}
 
 @keyframes shift {
   from {
@@ -646,6 +650,9 @@ button.reward:hover {
   animation: shift 9s ease-in-out infinite alternate;
   color: #fff6ec;
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+}
+:global(html[data-lighter]) .button[data-ready='true'] {
+  animation-play-state: paused;
 }
 
 .button[data-ready='true']:active {

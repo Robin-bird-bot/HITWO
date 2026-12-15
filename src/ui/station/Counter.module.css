@@ -304,6 +304,10 @@
   background-size: 260% 260%;
   animation: goldShift 7s ease-in-out infinite alternate;
 }
+/* Lighter effects (68-hike-lag-and-crashes.md, section 3): each loop here holds its first frame. */
+:global(html[data-lighter]) .goldShift {
+  animation-play-state: paused;
+}
 
 .specialFront {
   position: absolute;

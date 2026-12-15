@@ -87,6 +87,10 @@
   --bracket: hsl(var(--trim-hue) 75% 78%);
   animation: rainbow 8s linear infinite;
 }
+/* Lighter effects (68-hike-lag-and-crashes.md, section 3): each loop here holds its first frame. */
+:global(html[data-lighter]) [data-tier='4'] {
+  animation-play-state: paused;
+}
 
 @keyframes rainbow {
   to {

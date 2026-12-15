@@ -135,6 +135,10 @@
 .spot[data-glow] {
   animation: spotGlow 1.6s ease-in-out infinite;
 }
+/* Lighter effects (68-hike-lag-and-crashes.md, section 3): each loop here holds its first frame. */
+:global(html[data-lighter]) .spot[data-glow] {
+  animation-play-state: paused;
+}
 
 .spot[data-drop='no'] {
   opacity: 0.45;
@@ -1377,6 +1381,9 @@
   white-space: nowrap;
   animation: pickPulse 1.6s ease-in-out infinite;
 }
+:global(html[data-lighter]) .pickHint {
+  animation-play-state: paused;
+}
 
 @keyframes pickPulse {
   50% {
@@ -1580,6 +1587,9 @@
     0 0 0 3px #e9b44c,
     0 0 26px 6px rgba(233, 180, 76, 0.75);
   animation: keyGlow 1.4s ease-in-out infinite;
+}
+:global(html[data-lighter]) .cellCard[data-key-glow] {
+  animation-play-state: paused;
 }
 
 @keyframes keyGlow {

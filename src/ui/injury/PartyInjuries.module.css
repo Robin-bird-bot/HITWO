@@ -24,6 +24,12 @@
 .plate[data-full] {
   animation: pulse var(--pulse) ease-in-out infinite;
 }
+/* Lighter effects (68-hike-lag-and-crashes.md, section 3): each loop here holds its first frame. */
+:global(html[data-lighter]) .plate[data-full] {
+  animation-play-state: paused;
+  /* Held at its brightest, as with reduced motion: the full plate still shows. */
+  animation-delay: calc(var(--pulse) / -2);
+}
 @keyframes pulse {
   0%,
   100% {

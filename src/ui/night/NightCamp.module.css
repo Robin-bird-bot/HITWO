@@ -329,6 +329,10 @@
   background-size: 220% 100%;
   animation: sheen 1.8s linear infinite;
 }
+/* Lighter effects (68-hike-lag-and-crashes.md, section 3): each loop here holds its first frame. */
+:global(html[data-lighter]) .bar s {
+  animation-play-state: paused;
+}
 
 @keyframes sheen {
   from {
@@ -462,6 +466,9 @@
 .go {
   background: #e9b44c;
   animation: ready 1.2s ease-in-out infinite;
+}
+:global(html[data-lighter]) .go {
+  animation-play-state: paused;
 }
 
 @keyframes ready {

@@ -9,11 +9,18 @@
  * row and the next. A soft shadow falls on the land just ahead. The field
  * drifts, lightning flashes now and then, and at dawn the front slides up to
  * its new row. All of it is still with reduced motion.
+ *
+ * The drift moves a box, not its picture (68-hike-lag-and-crashes.md,
+ * section 3): the cloud tile sits on a box `driftWiderPx` wider than the
+ * field, which slides by `transform` inside the field's clipping box, so
+ * nothing repaints. With Lighter effects on it holds still
+ * (`lighterDriftPxPerSec` 0), unless that's set above 0.
  */
 import { useEffect, useState, type CSSProperties } from 'react';
 import { asset } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
 import type { Section, Tile } from '../../engine';
+import { useLighter } from '../app/device';
 import { HEX, type Bounds } from './mapLayout';
 import { usePlacer } from './illustrated/geometryContext';
 import styles from './StormLayer.module.css';
@@ -22,7 +29,6 @@ const L = BALANCE.storm.look;
 /** The front art (512 × 240): its cloud tops start about this far down. */
 const FRONT_TOPS = 60;
 const FRONT_H = 240;
-const FIELD_TILE = 512;
 /** The TOMORROW tag starts this far left of the leftmost tile's middle (the mock-up's place). */
 const TAG_IN = 20;
 /** How far past the map's edges the clouds reach, so no edge shows. */
@@ -74,9 +80,15 @@ export function StormLayer({ section, bounds, row, tomorrow, reduced }: Props) {
   const left = bounds.minX - MARGIN;
   const width = bounds.maxX - bounds.minX + MARGIN * 2;
   const fieldH = bounds.maxY - bounds.minY + MARGIN * 2;
-  const drift: CSSProperties = reduced
-    ? {}
-    : { animationDuration: `${FIELD_TILE / L.driftPxPerSec}s` };
+  // The drift: a slide of one `driftWiderPx` at its speed, then again. Lighter effects: its own speed (0: still).
+  const lighter = useLighter();
+  const speed = lighter ? L.lighterDriftPxPerSec : L.driftPxPerSec;
+  const drifting = !reduced && speed > 0;
+  const drift = {
+    right: -L.driftWiderPx,
+    '--drift': `${L.driftWiderPx}px`,
+    ...(drifting ? { animationDuration: `${L.driftWiderPx / speed}s` } : {}),
+  } as CSSProperties;
   const flash = useFlash(reduced);
   const nextEdge = tomorrow !== null && tomorrow > row ? edge(tomorrow) : null;
   return (
@@ -89,16 +101,14 @@ export function StormLayer({ section, bounds, row, tomorrow, reduced }: Props) {
         }}
       >
         <div className={styles.shadow} style={{ top: -L.shadowPx, height: L.shadowPx }} />
-        <div
-          className={styles.field}
-          data-drift={reduced ? undefined : ''}
-          style={{
-            top: 0,
-            height: fieldH,
-            backgroundImage: `url(${asset('map/storm/storm-field.png')})`,
-            ...drift,
-          }}
-        />
+        <div className={styles.field} style={{ top: 0, height: fieldH }}>
+          <div
+            className={styles.drift}
+            data-drift={drifting ? '' : undefined}
+            data-crawl={(drifting && lighter) || undefined}
+            style={{ backgroundImage: `url(${asset('map/storm/storm-field.png')})`, ...drift }}
+          />
+        </div>
         <div
           className={styles.front}
           style={{

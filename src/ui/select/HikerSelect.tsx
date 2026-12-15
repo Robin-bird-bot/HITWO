@@ -1763,6 +1763,8 @@ function LiftedCard({
         ref={boxRef}
         className={styles.liftBox}
         data-tut="lifted-card"
+        // Lighter effects hold loops still, but not the lifted card's (68, section 3).
+        data-keep-moving=""
         data-side={(!leaving && side) || undefined}
         style={
           {
@@ -2030,6 +2032,8 @@ function Spot({
     <div
       className={styles.spot}
       style={{ '--c': color } as CSSProperties}
+      // A chosen card and its color keep moving with Lighter effects on (68, section 3).
+      data-keep-moving=""
       data-glow={dragging || undefined}
       data-full={!!data || undefined}
       data-leaving={leaving || undefined}
