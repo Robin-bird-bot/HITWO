@@ -3,7 +3,7 @@ import { BALANCE } from '../../config/balance';
 import { hikerColor } from '../../content/characters';
 import type { Action, Hiker, HikerId } from '../../engine';
 import { Icon } from '../icons/Icon';
-import { MAP_VIEW, type Point } from '../map/mapLayout';
+import { MAP_VIEW, type Point, type View } from '../map/mapLayout';
 import { STAT_META } from '../panels/hikerInfo';
 import { shortWhy, type BringOption, type MovePreview } from './movePlan';
 import styles from './MovePopover.module.css';
@@ -23,6 +23,8 @@ interface MovePopoverProps {
   /** The tile's top and bottom centre, in stage pixels. */
   above: Point;
   below: Point;
+  /** The map's open area, which it stays inside (the camera's view; MAP_VIEW by default). */
+  view?: View;
   onGo(bring: HikerId[] | null): void;
   onCancel(): void;
   /** The move it would make now (or null), for the trait warnings' live forecast. */
@@ -43,6 +45,7 @@ export function MovePopover({
   previewFor,
   above,
   below,
+  view = MAP_VIEW,
   onGo,
   onCancel,
   onPreview,
@@ -79,10 +82,7 @@ export function MovePopover({
 
   // Above the tile if there's room, otherwise below; never off the map area.
   const flip = above.y < 340;
-  const left = Math.min(
-    Math.max(above.x - WIDTH / 2, MAP_VIEW.x + 8),
-    MAP_VIEW.x + MAP_VIEW.w - WIDTH - 8,
-  );
+  const left = Math.min(Math.max(above.x - WIDTH / 2, view.x + 8), view.x + view.w - WIDTH - 8);
   const position = flip ? { top: below.y + 14 } : { bottom: 1000 - above.y + 14 };
   const arrowLeft = Math.min(Math.max(above.x - left, 20), WIDTH - 20);
   const group = preview.rows.length > 1;

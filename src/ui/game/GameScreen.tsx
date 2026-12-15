@@ -8,7 +8,7 @@
 import { ActionWheel, WheelCard } from './ActionWheel';
 import screen from './GameScreen.module.css';
 import wheelStyles from './ActionWheel.module.css';
-import { extraActionFrom, ringFit, wheelActions } from './wheel';
+import { extraActionFrom, ringFit, wheelActionsFor } from './wheel';
 import { useActionsLook, useNightLight, useWeatherEffects } from '../app/lookSettings';
 import { lanternHolders } from '../map/nightPools';
 import { audio, sfx } from '../../audio/engine';
@@ -26,6 +26,7 @@ import {
   useState,
   useSyncExternalStore,
   type CSSProperties,
+  type ReactNode,
 } from 'react';
 import { BALANCE } from '../../config/balance';
 import { injuryLimit } from '../../config/difficulty';
@@ -111,15 +112,17 @@ import {
   CHECKPOINT_HEX,
   focusOn,
   HEX,
-  MAP_VIEW,
-  mapBounds,
   panBy,
-  sheetBounds,
   scrollAbove,
+  viewOf,
   worldToStage,
   ZOOM,
   type Camera,
 } from '../map/mapLayout';
+import { hikeBounds } from '../map/hikeBounds';
+import { createCameraStore } from '../map/cameraStore';
+import { FollowCamera } from '../map/FollowCamera';
+import { useStableCallback } from '../app/useStableCallback';
 import type { TileMark } from '../map/MapTile';
 import { MapView } from '../map/MapView';
 import { SideRail } from '../map/SideRail';
@@ -460,12 +463,11 @@ export function GameScreen({
       height: land.height + 2 * m,
     };
   }, [landReq]);
+  // The camera's bounds: the paper sheet or the tiles, and Phone mode's further zoom (68, section 4).
+  const phone = useIsPhone();
   const bounds = useMemo(
-    () =>
-      mapStyle === 'illustrated' && sheet
-        ? sheetBounds(sheet, MAP_STYLE.camera.fitMargin, MAP_STYLE.camera.edgeAt)
-        : mapBounds(section),
-    [mapStyle, sheet, section],
+    () => hikeBounds(section, mapStyle === 'illustrated' ? sheet : undefined, phone),
+    [mapStyle, sheet, section, phone],
   );
   const landReady = mapStyle === 'illustrated' && land.status === 'ready' ? land.result : undefined;
   // Water that moves (43-phase-12f.md, section 7): made once from the land's grid. A tile
@@ -733,6 +735,15 @@ export function GameScreen({
   }
   // Keep the camera inside the map even if the map changes under it.
   const camera = clampCamera(rawCamera, bounds);
+  // The live camera (68, section 2): a pan, pinch, wheel or zoom button moves it without
+  // rendering this screen; `camera` hears of it when the gesture ends. The map keeps it in
+  // step with `camera` (useSyncCamera), and what follows the map listens to it.
+  const [cameraStore] = useState(() => createCameraStore(camera));
+  /** A camera the screen picks (CENTRE, a rail jump, WHERE IS IT?): shown at once, and kept. */
+  const moveCamera = useStableCallback((cam: Camera) => {
+    cameraStore.set(cam);
+    setCamera(cam);
+  });
   // The route view (Phase 10.5): the Routes button toggles it; holding Tab shows it too.
   const [routesOn, setRoutesOn] = useState(false);
   const tabHeld = useTabHeld();
@@ -742,13 +753,14 @@ export function GameScreen({
   const [pannedFor, setPannedFor] = useState('');
   if (!state.challenge && !result && easierKey && easierKey !== pannedFor) {
     setPannedFor(easierKey);
+    const view = viewOf(bounds);
     const inView = (id: TileId) => {
-      const p = worldToStage(camera, centerOf(id));
+      const p = worldToStage(camera, centerOf(id), bounds);
       return (
-        p.x > MAP_VIEW.x + HEX.w / 2 &&
-        p.x < MAP_VIEW.x + MAP_VIEW.w - HEX.w / 2 &&
-        p.y > 120 &&
-        p.y < MAP_VIEW.h - 120
+        p.x > view.x + HEX.w / 2 &&
+        p.x < view.x + view.w - HEX.w / 2 &&
+        p.y > view.y + 120 &&
+        p.y < view.y + view.h - 120
       );
     };
     const first = easier[0];
@@ -768,7 +780,7 @@ export function GameScreen({
   /** WHERE IS IT? found a tile: close the board, pan the map there and drop a pin. */
   const showFound = (tileId: TileId) => {
     setInfoboardOpen(false);
-    setCamera(focusOn(centerOf(tileId), camera.zoom, bounds));
+    moveCamera(focusOn(centerOf(tileId), cameraStore.get().zoom, bounds));
     setFoundPin(tileId);
   };
 
@@ -1101,8 +1113,6 @@ export function GameScreen({
     return () => window.removeEventListener('keydown', onKey);
   }, [mode.kind]);
 
-  const moveMode: MoveMode =
-    mode.kind === 'moveAll' ? { kind: 'moveAll', bring: mode.bring } : { kind: 'move' };
   useEffect(() => {
     if (mode.kind !== 'tool') return;
     const onKey = (e: KeyboardEvent) => {
@@ -1146,32 +1156,51 @@ export function GameScreen({
   const tacticalId = state.tacticalPicks?.[0];
   const tactical = tacticalId ? hikers.find((h) => h.id === tacticalId) : undefined;
   // A usable trait's tiles (Rule Changer): its choices, all open.
-  const abilityTile =
-    selected && mode.kind === 'abilityTile'
-      ? abilitiesFor(state, selected).find((a) => a.ability.id === mode.abilityId)
-      : undefined;
+  const abilityTile = useMemo(
+    () =>
+      selected && mode.kind === 'abilityTile'
+        ? abilitiesFor(state, selected).find((a) => a.ability.id === mode.abilityId)
+        : undefined,
+    [state, selected, mode],
+  );
   // Rule Changer at its higher levels: what the picked tile's challenge can become.
   const pickOptions =
     abilityTile && abilityTileId && selected
       ? abilityOptions(state, selected, abilityTile.ability.id, abilityTileId)
       : [];
-  const targets = tactical
-    ? tilesAhead(state).map((tileId) => ({ tileId, reason: null }))
-    : abilityTile
-      ? (abilityTile.choices ?? []).map((c) => ({ tileId: c.id, reason: null }))
-      : selected && toolMap
-        ? mapTargets(state, selected, toolMap).map((tileId) => {
-            const a = toolAction(tileId);
-            return { tileId, reason: a ? validateAction(state, a) : 'Nothing to use.' };
-          })
-        : group.length > 1 && groupAsk?.kind === 'move'
-          ? groupMoveTargets(state, group)
-          : selected &&
-              selected.status === 'active' &&
-              mode.kind !== 'sleep' &&
-              mode.kind !== 'watch'
-            ? moveTargets(state, selected, moveMode)
-            : [];
+  // The tiles that glow: worked out once per game state and selection (68, section 2).
+  const groupMove = group.length > 1 && groupAsk?.kind === 'move';
+  const targets = useMemo((): { tileId: TileId; reason: string | null }[] => {
+    if (tactical) return tilesAhead(state).map((tileId) => ({ tileId, reason: null }));
+    if (abilityTile)
+      return (abilityTile.choices ?? []).map((c) => ({ tileId: c.id, reason: null }));
+    if (selected && toolMap) {
+      return mapTargets(state, selected, toolMap).map((tileId) => {
+        const a: Action | null = toolItem
+          ? {
+              type: 'useItem',
+              hikerId: selected.id,
+              itemUid: toolItem.uid,
+              targetId: selected.id,
+              choice: tileId,
+            }
+          : null;
+        return { tileId, reason: a ? validateAction(state, a) : 'Nothing to use.' };
+      });
+    }
+    if (groupMove) return groupMoveTargets(state, group);
+    if (
+      !selected ||
+      selected.status !== 'active' ||
+      mode.kind === 'sleep' ||
+      mode.kind === 'watch'
+    ) {
+      return [];
+    }
+    const moveMode: MoveMode =
+      mode.kind === 'moveAll' ? { kind: 'moveAll', bring: mode.bring } : { kind: 'move' };
+    return moveTargets(state, selected, moveMode);
+  }, [state, tactical, abilityTile, selected, toolMap, toolItem, groupMove, group, mode]);
   // Dragging a hiker: the tiles they can be dropped on.
   const draggedId = drag?.payload.kind === 'hiker' ? drag.payload.hikerId : null;
   // A grouped hiker carries the group: anywhere one of them can go.
@@ -1261,26 +1290,22 @@ export function GameScreen({
     }
     runClick(selected, pick, packClick(state, selected, pick.uid));
   };
-  const portraitTarget: DropTarget = {
-    accepts: (p, id) => !!id && !!portraitDrop(state, p, id),
-    onDrop: (p, id) => {
-      const d = id ? portraitDrop(state, p, id) : null;
-      if (!d || !id) return;
-      // No questions: given, eaten or opened at once; or the frame says why not.
-      if (d.kind === 'no') frameNote(id, d.why);
-      else if (dispatch(d.action) && d.kind !== 'give') {
-        const { name } = describe(p);
-        said(d.kind === 'eat' ? `Ate a bite of ${name}.` : `Opened the ${name}.`);
-      }
-    },
-  };
-  const slotTarget: DropTarget = {
-    accepts: (p, slot) => !!slot && !!slotDrop(state, p, slot as EquipSlot),
-    onDrop: (p, slot) => {
-      const a = slot ? slotDrop(state, p, slot as EquipSlot) : null;
-      if (a) dispatch(a);
-    },
-  };
+  // Dropped on a party portrait or a worn-clothes slot: steady handlers, so the panels
+  // reading them (memoised) don't re-render for a new closure (68, section 2).
+  const onPortraitDrop = useStableCallback<Parameters<DropTarget['onDrop']>, void>((p, id) => {
+    const d = id ? portraitDrop(state, p, id) : null;
+    if (!d || !id) return;
+    // No questions: given, eaten or opened at once; or the frame says why not.
+    if (d.kind === 'no') frameNote(id, d.why);
+    else if (dispatch(d.action) && d.kind !== 'give') {
+      const { name } = describe(p);
+      said(d.kind === 'eat' ? `Ate a bite of ${name}.` : `Opened the ${name}.`);
+    }
+  });
+  const onSlotDrop = useStableCallback<Parameters<DropTarget['onDrop']>, void>((p, slot) => {
+    const a = slot ? slotDrop(state, p, slot as EquipSlot) : null;
+    if (a) dispatch(a);
+  });
   const itemDrag = {
     // A map tool on its tile, or a shelter on its own tile: done at once.
     tile: {
@@ -1348,12 +1373,22 @@ export function GameScreen({
       },
     } satisfies DropTarget,
   };
-  const itemDrops: ItemDrops = {
-    packs: !state.challenge && !state.scavenge && !state.station && mode.kind !== 'tool',
-    slot: slotTarget,
-    portrait: portraitTarget,
-    notes: frameNotes,
-  };
+  const packsOn = !state.challenge && !state.scavenge && !state.station && mode.kind !== 'tool';
+  const itemDrops = useMemo<ItemDrops>(
+    () => ({
+      packs: packsOn,
+      slot: {
+        accepts: (p, slot) => !!slot && !!slotDrop(state, p, slot as EquipSlot),
+        onDrop: onSlotDrop,
+      },
+      portrait: {
+        accepts: (p, id) => !!id && !!portraitDrop(state, p, id),
+        onDrop: onPortraitDrop,
+      },
+      notes: frameNotes,
+    }),
+    [packsOn, state, frameNotes, onSlotDrop, onPortraitDrop],
+  );
 
   const hikerDrag = {
     canDrag: (h: Hiker) =>
@@ -1507,7 +1542,6 @@ export function GameScreen({
    * a mode waiting on the map (walking, a tool, Move All, a trait's tile), or
    * else a group being picked.
    */
-  const phone = useIsPhone();
   const cancelMode =
     mode.kind === 'walk' ||
     mode.kind === 'moveAll' ||
@@ -1542,7 +1576,9 @@ export function GameScreen({
     !!loadingBiome ||
     !!state.station ||
     busyBesidesAsk;
-  const wheelAt = selected ? worldToStage(camera, centerOf(selected.tileId)) : null;
+  // The wheel's spot: the selected hiker's tile, on the stage (FollowCamera keeps it there mid-pan).
+  const wheelTile = selected ? centerOf(selected.tileId) : null;
+  const wheelAt = wheelTile ? worldToStage(camera, wheelTile, bounds) : null;
   // A window opening over the map closes the wheel (36-phase-12b.md, section 1).
   const [coveredBefore, setCoveredBefore] = useState(windowOpen);
   if (windowOpen !== coveredBefore) {
@@ -1622,7 +1658,7 @@ export function GameScreen({
   useEffect(() => {
     partyPoint.current = () => {
       const tile = busiestTile(gameStore.getState()?.hikers ?? hikers);
-      return tile ? stageToClient(worldToStage(camera, centerOf(tile))) : null;
+      return tile ? stageToClient(worldToStage(cameraStore.get(), centerOf(tile), bounds)) : null;
     };
   });
   const changing = useRef(false);
@@ -1730,106 +1766,124 @@ export function GameScreen({
   }, [musicUnder]);
   useEffect(() => () => audio.duck('music', 'window', 1), []);
 
-  // The box under the action grid, when Move All or Sleep is in progress.
-  let slot = null;
-  const nameOfId = (id: HikerId) => hikers.find((h) => h.id === id)?.name ?? id;
-  if (tactical) {
-    slot = (
-      <TacticalPick
-        name={tactical.name}
-        onSkip={() => dispatch({ type: 'tactical', hikerId: tactical.id })}
-      />
-    );
-  } else if (groupAsk && group.length > 1) {
-    const tile = groupAsk.tileId ? section.tiles[groupAsk.tileId] : undefined;
-    slot = (
-      <GroupConfirm
-        kind={groupAsk.kind}
-        names={group.map(nameOfId)}
-        {...(tile ? { where: tileName(tile) } : {})}
-        onCancel={() => setGroupAsk(null)}
-        onGo={() => {
-          const started = startGroup(state, group, groupAsk.kind, groupAsk.tileId);
-          clearGroup();
-          setRun(started.run);
-          setNote(undefined);
-          setSkipNote(skipWords(started.skipped, nameOfId) || undefined);
-        }}
-      />
-    );
-  } else if (run?.own) {
-    const own = run.own;
-    slot = (
-      <GroupOwnTile
-        name={nameOfId(own)}
-        onSkip={() => {
-          setRun({ ...run, own: undefined });
-          setNote(undefined);
-        }}
-      />
-    );
-  }
-  if (slot) {
-    // The group's box takes the slot.
-  } else if (selected && mode.kind === 'sleep') {
-    const gain = sleepEnergyFor(state, selected);
-    const from = selected.stats.energy;
-    slot = (
-      <SleepConfirm
-        name={selected.name}
-        gain={gain}
-        from={from}
-        to={Math.min(statMax(state, selected, 'energy'), from + gain)}
-        onCancel={reset}
-        onConfirm={() => dispatch({ type: 'sleep', hikerId: selected.id })}
-      />
-    );
-  }
-
-  if (selected && mode.kind === 'watch') {
-    slot = (
-      <WatchConfirm
-        name={selected.name}
-        others={hikersOnTile(state, selected.tileId)
-          .filter((h) => h.id !== selected.id)
-          .map((h) => h.name)}
-        noSleep={BALANCE.night.noSleepEnergy}
-        onCancel={reset}
-        onConfirm={() => dispatch({ type: 'keepWatch', hikerId: selected.id })}
-      />
-    );
-  }
-
-  if (selected && mode.kind === 'fire') {
-    const sitting = sittersOn(state, selected.tileId).filter((h) => h.id !== selected.id);
-    const gains = sitting.length > 0 || hasFireCompany(state, selected);
-    slot = (
-      <FireConfirm
-        name={selected.name}
-        sitting={sitting.map((h) => h.name)}
-        morale={gains ? BALANCE.sitByFire.morale : 0}
-        onCancel={reset}
-        onConfirm={() => {
-          sfx('act.sitByFire');
-          dispatch({ type: 'sitByFire', hikerId: selected.id });
-        }}
-      />
-    );
-  }
-
-  if (selected && mode.kind === 'tend') {
-    const from = state.abundance;
-    slot = (
-      <TendConfirm
-        name={selected.name}
-        from={from}
-        to={Math.min(BALANCE.abundance.max, from + tendAmount(state, selected))}
-        energy={tendCost(state, selected)}
-        onCancel={reset}
-        onConfirm={() => dispatch({ type: 'tend', hikerId: selected.id })}
-      />
-    );
-  }
+  // The box under the action grid, when Move All or Sleep is in progress. Made once per
+  // game state and pick (68, section 2), with steady handlers, so the turn panels (memoised)
+  // don't re-render when nothing changed.
+  const dispatchNow = useStableCallback(dispatch);
+  const resetNow = useStableCallback(reset);
+  const clearGroupNow = useStableCallback(clearGroup);
+  const slot = useMemo((): ReactNode => {
+    const nameOfId = (id: HikerId) => hikers.find((h) => h.id === id)?.name ?? id;
+    // Keep Watch, Sit by the Fire and Tend take the box over anything else; Sleep doesn't.
+    if (selected && mode.kind === 'watch') {
+      return (
+        <WatchConfirm
+          name={selected.name}
+          others={hikersOnTile(state, selected.tileId)
+            .filter((h) => h.id !== selected.id)
+            .map((h) => h.name)}
+          noSleep={BALANCE.night.noSleepEnergy}
+          onCancel={resetNow}
+          onConfirm={() => dispatchNow({ type: 'keepWatch', hikerId: selected.id })}
+        />
+      );
+    }
+    if (selected && mode.kind === 'fire') {
+      const sitting = sittersOn(state, selected.tileId).filter((h) => h.id !== selected.id);
+      const gains = sitting.length > 0 || hasFireCompany(state, selected);
+      return (
+        <FireConfirm
+          name={selected.name}
+          sitting={sitting.map((h) => h.name)}
+          morale={gains ? BALANCE.sitByFire.morale : 0}
+          onCancel={resetNow}
+          onConfirm={() => {
+            sfx('act.sitByFire');
+            dispatchNow({ type: 'sitByFire', hikerId: selected.id });
+          }}
+        />
+      );
+    }
+    if (selected && mode.kind === 'tend') {
+      const from = state.abundance;
+      return (
+        <TendConfirm
+          name={selected.name}
+          from={from}
+          to={Math.min(BALANCE.abundance.max, from + tendAmount(state, selected))}
+          energy={tendCost(state, selected)}
+          onCancel={resetNow}
+          onConfirm={() => dispatchNow({ type: 'tend', hikerId: selected.id })}
+        />
+      );
+    }
+    if (tactical) {
+      return (
+        <TacticalPick
+          name={tactical.name}
+          onSkip={() => dispatchNow({ type: 'tactical', hikerId: tactical.id })}
+        />
+      );
+    }
+    if (groupAsk && group.length > 1) {
+      const tile = groupAsk.tileId ? section.tiles[groupAsk.tileId] : undefined;
+      return (
+        <GroupConfirm
+          kind={groupAsk.kind}
+          names={group.map(nameOfId)}
+          {...(tile ? { where: tileName(tile) } : {})}
+          onCancel={() => setGroupAsk(null)}
+          onGo={() => {
+            const started = startGroup(state, group, groupAsk.kind, groupAsk.tileId);
+            clearGroupNow();
+            setRun(started.run);
+            setNote(undefined);
+            setSkipNote(skipWords(started.skipped, nameOfId) || undefined);
+          }}
+        />
+      );
+    }
+    if (run?.own) {
+      const own = run.own;
+      return (
+        <GroupOwnTile
+          name={nameOfId(own)}
+          onSkip={() => {
+            setRun({ ...run, own: undefined });
+            setNote(undefined);
+          }}
+        />
+      );
+    }
+    if (selected && mode.kind === 'sleep') {
+      const gain = sleepEnergyFor(state, selected);
+      const from = selected.stats.energy;
+      return (
+        <SleepConfirm
+          name={selected.name}
+          gain={gain}
+          from={from}
+          to={Math.min(statMax(state, selected, 'energy'), from + gain)}
+          onCancel={resetNow}
+          onConfirm={() => dispatchNow({ type: 'sleep', hikerId: selected.id })}
+        />
+      );
+    }
+    return null;
+  }, [
+    state,
+    hikers,
+    section,
+    tactical,
+    groupAsk,
+    group,
+    run,
+    selected,
+    mode,
+    dispatchNow,
+    resetNow,
+    clearGroupNow,
+  ]);
 
   // The wheel (35-ui-overhaul.md, section 4): open over a hiker who can act, while nothing
   // else needs them; what an action needs next (a check, who comes along, the
@@ -1854,7 +1908,7 @@ export function GameScreen({
   const [ringFitted, setRingFitted] = useState(false);
   if (showWheel !== ringFitted) {
     setRingFitted(showWheel);
-    const fit = showWheel && wheelAt ? ringFit(wheelAt, MAP_VIEW) : null;
+    const fit = showWheel && wheelAt ? ringFit(wheelAt, viewOf(bounds)) : null;
     if (fit && (fit.dx || fit.dy)) setCamera(panBy(camera, fit.dx, fit.dy, bounds));
   }
   const wheelCard = !selected ? null : slot ? (
@@ -1943,6 +1997,39 @@ export function GameScreen({
       style={style}
     />
   );
+  // Steady props for the memoised panels (68, section 2): the same functions every render,
+  // each running the latest code, so a render that changes nothing for them skips them.
+  const pickHikerNow = useStableCallback(pickHiker);
+  const onPickingNow = useStableCallback((on: boolean) => {
+    setPicking(on);
+    if (!on && group.length < 2) clearGroup();
+  });
+  const focusTraitNow = useStableCallback(focusTrait);
+  const openTrailsNow = useStableCallback(openTrails);
+  const toggleTraitNow = useStableCallback(toggleTrait);
+  const onActionNow = useStableCallback(onAction);
+  const onAbilityNow = useStableCallback(onAbility);
+  const endPhaseNow = useStableCallback(endPhase);
+  const onPackPickNow = useStableCallback(onPackPick);
+  const openInfoboardNow = useStableCallback(openInfoboard);
+  const openShopHere = useStableCallback(() => {
+    if (selected) setShopTile(selected.tileId);
+  });
+  const traitHere = useStableCallback((abilityId: string) => {
+    if (selected) focusTrait(selected.id, abilityId);
+  });
+  const toggleTraitHere = useStableCallback((traitId: string) => {
+    if (selected) toggleTrait(selected.id, traitId);
+  });
+  const order = useMemo(() => orderNumbers(group), [group]);
+  const activeAction =
+    mode.kind === 'moveAll' ||
+    mode.kind === 'sleep' ||
+    mode.kind === 'watch' ||
+    mode.kind === 'tend'
+      ? mode.kind
+      : null;
+
   // Flags on beaten challenges (55, section 18.2): a new one drops once the windows are gone.
   const leaderColor = hikerColor(hikers[0]);
   // The leader's player color: an animated one moves on the Party Color flag (56, section 19.5).
@@ -1969,6 +2056,7 @@ export function GameScreen({
                 />
               )}
               <MapView
+                store={cameraStore}
                 section={section}
                 hikers={hikers}
                 targets={targets}
@@ -2122,7 +2210,7 @@ export function GameScreen({
                   setAbilitiesOpen(false);
                   if (group.length) clearGroup();
                 }}
-                order={orderNumbers(group)}
+                order={order}
                 fx={fx}
                 checkpointLabelOnHover={simple}
                 marks={marks}
@@ -2146,7 +2234,7 @@ export function GameScreen({
                     }
                   : {})}
                 selectedId={selected?.id ?? null}
-                onSelectHiker={pickHiker}
+                onSelectHiker={pickHikerNow}
                 camera={camera}
                 setCamera={setCamera}
                 bounds={bounds}
@@ -2157,9 +2245,9 @@ export function GameScreen({
                 <SideRail
                   section={section}
                   hikers={hikers}
-                  camera={camera}
+                  store={cameraStore}
                   bounds={bounds}
-                  onJump={setCamera}
+                  onJump={moveCamera}
                 />
                 {chosenStyle === 'illustrated' && land.status === 'drawing' && (
                   <div className={illustrated.drawing} role="status">
@@ -2212,18 +2300,15 @@ export function GameScreen({
                       top={66}
                       state={state}
                       selectedId={selected?.id ?? null}
-                      onSelect={pickHiker}
-                      order={orderNumbers(group)}
+                      onSelect={pickHikerNow}
+                      order={order}
                       picking={picking}
-                      onPicking={(on) => {
-                        setPicking(on);
-                        if (!on && group.length < 2) clearGroup();
-                      }}
+                      onPicking={onPickingNow}
                       onAbandon={abandonFor}
                       onInjure={setConfirmInjure}
-                      onUseTrait={focusTrait}
-                      onTrails={openTrails}
-                      onToggleTrait={toggleTrait}
+                      onUseTrait={focusTraitNow}
+                      onTrails={openTrailsNow}
+                      onToggleTrait={toggleTraitNow}
                     />
                     {selected && (
                       <SimpleTurn
@@ -2233,25 +2318,18 @@ export function GameScreen({
                         hiker={selected}
                         note={turnNote}
                         slot={slot}
-                        activeAction={
-                          mode.kind === 'moveAll' ||
-                          mode.kind === 'sleep' ||
-                          mode.kind === 'watch' ||
-                          mode.kind === 'tend'
-                            ? mode.kind
-                            : null
-                        }
-                        onAction={onAction}
-                        onAbility={onAbility}
-                        onEndPhase={endPhase}
-                        onPick={onPackPick}
-                        onFree={dispatch}
+                        activeAction={activeAction}
+                        onAction={onActionNow}
+                        onAbility={onAbilityNow}
+                        onEndPhase={endPhaseNow}
+                        onPick={onPackPickNow}
+                        onFree={dispatchNow}
                         onAbandon={abandonFor}
-                        onFeature={() => setShopTile(selected.tileId)}
-                        onInfoboard={openInfoboard}
+                        onFeature={openShopHere}
+                        onInfoboard={openInfoboardNow}
                         group={group}
-                        onUseTrait={(abilityId) => focusTrait(selected.id, abilityId)}
-                        onToggleTrait={(traitId) => toggleTrait(selected.id, traitId)}
+                        onUseTrait={traitHere}
+                        onToggleTrait={toggleTraitHere}
                       />
                     )}
                   </>
@@ -2293,18 +2371,15 @@ export function GameScreen({
                       top={156}
                       state={state}
                       selectedId={selected?.id ?? null}
-                      onSelect={pickHiker}
-                      order={orderNumbers(group)}
+                      onSelect={pickHikerNow}
+                      order={order}
                       picking={picking}
-                      onPicking={(on) => {
-                        setPicking(on);
-                        if (!on && group.length < 2) clearGroup();
-                      }}
+                      onPicking={onPickingNow}
                       onAbandon={abandonFor}
                       onInjure={setConfirmInjure}
-                      onUseTrait={focusTrait}
-                      onTrails={openTrails}
-                      onToggleTrait={toggleTrait}
+                      onUseTrait={focusTraitNow}
+                      onTrails={openTrailsNow}
+                      onToggleTrait={toggleTraitNow}
                     />
                     {selected && (
                       <TurnPanel
@@ -2314,17 +2389,17 @@ export function GameScreen({
                         hiker={selected}
                         note={turnNote}
                         slot={slot}
-                        onAction={onAction}
-                        onAbility={onAbility}
-                        onEndPhase={endPhase}
-                        onPick={onPackPick}
-                        onFree={dispatch}
+                        onAction={onActionNow}
+                        onAbility={onAbilityNow}
+                        onEndPhase={endPhaseNow}
+                        onPick={onPackPickNow}
+                        onFree={dispatchNow}
                         onAbandon={abandonFor}
-                        onFeature={() => setShopTile(selected.tileId)}
-                        onInfoboard={openInfoboard}
+                        onFeature={openShopHere}
+                        onInfoboard={openInfoboardNow}
                         group={group}
-                        onUseTrait={(abilityId) => focusTrait(selected.id, abilityId)}
-                        onToggleTrait={(traitId) => toggleTrait(selected.id, traitId)}
+                        onUseTrait={traitHere}
+                        onToggleTrait={toggleTraitHere}
                       />
                     )}
                   </>
@@ -2332,11 +2407,11 @@ export function GameScreen({
                 <TrailLog state={state} />
                 {/* After the party frames, so it's above them anywhere on the stage (53-dec-7, section 2). */}
                 <MapControls
-                  camera={camera}
+                  store={cameraStore}
                   bounds={bounds}
                   onCamera={setCamera}
                   onCenter={() =>
-                    setCamera(focusOn(centerOf(selected?.tileId), camera.zoom, bounds))
+                    moveCamera(focusOn(centerOf(selected?.tileId), cameraStore.get().zoom, bounds))
                   }
                   routes={routes}
                   onRoutes={() => setRoutesOn((on) => !on)}
@@ -2388,27 +2463,42 @@ export function GameScreen({
                 )}
               </div>
 
-              {wheelLook && selected && wheelAt && showWheel && (
-                <ActionWheel
-                  key={`${selected.id}-${state.phase}`}
-                  actions={wheelActions(state, selected, group)}
-                  at={wheelAt}
-                  title={`${selected.name.toUpperCase()}’S TURN`}
-                  night={state.phase === 'night'}
-                  extra={extraActionFrom(state, selected)}
-                  onClose={() => setWheelOpen(false)}
-                  onPick={(a) => {
-                    setWheelOpen(false);
-                    if (a.id === 'abilities') setAbilitiesOpen(true);
-                    else onAction(a.id);
-                  }}
-                />
+              {wheelLook && selected && wheelTile && wheelAt && showWheel && (
+                <FollowCamera store={cameraStore} committed={camera} bounds={bounds} at={wheelTile}>
+                  <ActionWheel
+                    key={`${selected.id}-${state.phase}`}
+                    actions={wheelActionsFor(state, selected, group)}
+                    at={wheelAt}
+                    title={`${selected.name.toUpperCase()}’S TURN`}
+                    night={state.phase === 'night'}
+                    extra={extraActionFrom(state, selected)}
+                    onClose={() => setWheelOpen(false)}
+                    onPick={(a) => {
+                      setWheelOpen(false);
+                      if (a.id === 'abilities') setAbilitiesOpen(true);
+                      else onAction(a.id);
+                    }}
+                  />
+                </FollowCamera>
               )}
-              {wheelLook && selected && wheelAt && !showWheel && !windowOpen && wheelCard && (
-                <WheelCard at={wheelAt} label={`${selected.name}’s turn`}>
-                  {wheelCard}
-                </WheelCard>
-              )}
+              {wheelLook &&
+                selected &&
+                wheelTile &&
+                wheelAt &&
+                !showWheel &&
+                !windowOpen &&
+                wheelCard && (
+                  <FollowCamera
+                    store={cameraStore}
+                    committed={camera}
+                    bounds={bounds}
+                    at={wheelTile}
+                  >
+                    <WheelCard at={wheelAt} label={`${selected.name}’s turn`}>
+                      {wheelCard}
+                    </WheelCard>
+                  </FollowCamera>
+                )}
               {/* With the wheel, notes ("Click a glowing tile…") are a toast at the bottom. */}
               {wheelLook && turnNote && !wheelCard && !windowOpen ? (
                 <p className={wheelStyles.toast} role="status">
@@ -2424,25 +2514,41 @@ export function GameScreen({
                 )
               )}
               {selected && pendingTile && pendingCenter && (
-                <MovePopover
-                  key={`${selected.id}-${pendingTile}-${mode.kind}`}
-                  hiker={selected}
-                  choices={bringChoices(state, selected, pendingTile)}
-                  startWithAll={mode.kind === 'moveAll'}
-                  previewFor={(bring) =>
-                    movePreview(
-                      state,
-                      selected,
-                      bring ? { kind: 'moveAll', bring } : { kind: 'move' },
-                      pendingTile,
-                    )
-                  }
-                  above={worldToStage(camera, { x: pendingCenter.x, y: pendingCenter.y - halfH })}
-                  below={worldToStage(camera, { x: pendingCenter.x, y: pendingCenter.y + halfH })}
-                  onCancel={() => setPendingTile(null)}
-                  onGo={(bring) => dispatch(popupAction(selected, pendingTile, bring))}
-                  onPreview={setPopoverAction}
-                />
+                <FollowCamera
+                  store={cameraStore}
+                  committed={camera}
+                  bounds={bounds}
+                  at={pendingCenter}
+                >
+                  <MovePopover
+                    key={`${selected.id}-${pendingTile}-${mode.kind}`}
+                    hiker={selected}
+                    choices={bringChoices(state, selected, pendingTile)}
+                    startWithAll={mode.kind === 'moveAll'}
+                    previewFor={(bring) =>
+                      movePreview(
+                        state,
+                        selected,
+                        bring ? { kind: 'moveAll', bring } : { kind: 'move' },
+                        pendingTile,
+                      )
+                    }
+                    above={worldToStage(
+                      camera,
+                      { x: pendingCenter.x, y: pendingCenter.y - halfH },
+                      bounds,
+                    )}
+                    below={worldToStage(
+                      camera,
+                      { x: pendingCenter.x, y: pendingCenter.y + halfH },
+                      bounds,
+                    )}
+                    view={viewOf(bounds)}
+                    onCancel={() => setPendingTile(null)}
+                    onGo={(bring) => dispatch(popupAction(selected, pendingTile, bring))}
+                    onPreview={setPopoverAction}
+                  />
+                </FollowCamera>
               )}
 
               {stash && selected && (

@@ -6,8 +6,9 @@
  * headlamp beam pointing at the mouse, or at the last tap on touch; Red
  * headlamps are the same in red.
  * One canvas the size of the view, placed in the world so it sits between
- * the tiles and the tokens; it redraws when the map moves, and [12] times a
- * second for the flicker. Reduced motion: no flicker.
+ * the tiles and the tokens; it redraws when the map moves (on each frame of a
+ * pan, from the live camera: 68, section 2), and [12] times a second for the
+ * flicker. Reduced motion: no flicker.
  */
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { BALANCE } from '../../config/balance';
@@ -15,7 +16,8 @@ import type { NightLight } from '../app/lookSettings';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
 import { useStage } from '../stage/StageContext';
-import { stageToWorld, worldToStage, type Camera } from './mapLayout';
+import { onCameraFrame, placeCover, stageCover, type CameraStore } from './cameraStore';
+import { worldToStage, type Bounds, type Camera } from './mapLayout';
 import { flicker, type LightPool } from './nightPools';
 import styles from './MapView.module.css';
 import { fromScreen } from '../app/fromScreen';
@@ -39,6 +41,7 @@ function paint(
   ctx: CanvasRenderingContext2D,
   all: readonly LightPool[],
   cam: Camera,
+  b: Bounds | undefined,
   still: boolean,
   aim: Point | null,
   look: NightLight,
@@ -52,13 +55,13 @@ function paint(
   const beams = all
     .filter((p) => p.kind === 'beam')
     .map((p) => {
-      const s = worldToStage(cam, p);
+      const s = worldToStage(cam, p, b);
       // Toward the pointer; up and to the right until there is one.
       const angle = aim ? Math.atan2(aim.y - s.y, aim.x - s.x) : -Math.PI / 4;
       return { x: s.x, y: s.y, r: p.r * cam.zoom, g: N.glowPx * cam.zoom, a: p.strength, angle };
     });
   const lit = pools.map((p, i) => {
-    const s = worldToStage(cam, p);
+    const s = worldToStage(cam, p, b);
     const r = Math.max(1, (p.r + (still ? 0 : flicker(t, i))) * cam.zoom);
     return { x: s.x, y: s.y, r, a: p.strength };
   });
@@ -121,11 +124,14 @@ function paint(
 
 export function NightLights({
   pools,
-  camera,
+  store,
+  bounds,
   look = 'lanterns',
 }: {
   pools: readonly LightPool[];
-  camera: Camera;
+  /** The live camera, and the map's bounds (their view). */
+  store: CameraStore;
+  bounds?: Bounds | undefined;
   look?: NightLight;
 }) {
   const reduced = useReducedMotion();
@@ -133,17 +139,23 @@ export function NightLights({
   const ref = useRef<HTMLCanvasElement>(null);
   /** Where the headlamps point, in stage pixels: the mouse, or the last tap. */
   const aim = useRef<Point | null>(null);
-  const live = useRef({ pools, camera, reduced, look });
-  const draw = (still: boolean) => {
-    const ctx = ref.current?.getContext('2d');
-    const { pools: p, camera: c, look: l } = live.current;
-    if (ctx) paint(ctx, p, c, still, aim.current, l);
+  const live = useRef({ pools, store, bounds, reduced, look });
+  // Placed over the view and drawn for the same camera, so the pools never lag behind the map.
+  const draw = (still: boolean, at?: Camera) => {
+    const canvas = ref.current;
+    const ctx = canvas?.getContext('2d');
+    const { pools: p, store: s, bounds: b, look: l } = live.current;
+    const cam = at ?? s.get();
+    placeCover(canvas ?? null, cam, b);
+    if (ctx) paint(ctx, p, cam, b, still, aim.current, l);
   };
-  // Redrawn with the map, in the same frame, so the pools never lag behind it.
+  // Redrawn with the map, in the same frame.
   useLayoutEffect(() => {
-    live.current = { pools, camera, reduced, look };
+    live.current = { pools, store, bounds, reduced, look };
     draw(reduced);
   });
+  // A pan or pinch: redrawn on each frame the map moves, without a render.
+  useLayoutEffect(() => onCameraFrame(store, (cam) => draw(live.current.reduced, cam)), [store]);
   // The flicker.
   useEffect(() => {
     if (reduced) return;
@@ -179,7 +191,6 @@ export function NightLights({
     };
   }, [headlamps, fit]);
   // The view's top left, in the world: the canvas covers the view at any zoom.
-  const at = stageToWorld(camera, { x: 0, y: 0 });
   return (
     <canvas
       ref={ref}
@@ -187,7 +198,7 @@ export function NightLights({
       width={W}
       height={H}
       aria-hidden="true"
-      style={{ left: at.x, top: at.y, width: W / camera.zoom, height: H / camera.zoom }}
+      style={stageCover(store.get(), bounds)}
     />
   );
 }

@@ -1,6 +1,8 @@
+import { memo, useLayoutEffect, useRef } from 'react';
 import { hikerColor } from '../../content/characters';
 import type { Hiker, Section } from '../../engine';
 import { Icon } from '../icons/Icon';
+import { onCameraFrame, type CameraStore } from './cameraStore';
 import {
   focusOn,
   heightRatio,
@@ -21,16 +23,44 @@ const TRACK = { top: 24, height: 548 };
 interface SideRailProps {
   section: Section;
   hikers: Hiker[];
-  camera: Camera;
+  /** The live camera (68, section 2): the band follows a pan without a render. */
+  store: CameraStore;
   bounds: Bounds;
   onJump(cam: Camera): void;
 }
 
+const toTrack = (ratio: number) => TRACK.top + ratio * TRACK.height;
+
+/** The band over the track: what the map shows now. */
+function bandOf(cam: Camera, bounds: Bounds): { top: number; height: number } {
+  const range = visibleRange(cam, bounds);
+  return { top: toTrack(range.top), height: (range.bottom - range.top) * TRACK.height };
+}
+
 /** A thin overview of the whole trail: where every hiker is, and what the map shows now. */
-export function SideRail({ section, hikers, camera, bounds, onJump }: SideRailProps) {
+export const SideRail = memo(function SideRail({
+  section,
+  hikers,
+  store,
+  bounds,
+  onJump,
+}: SideRailProps) {
   const lastRow = lastRowOf(section);
-  const range = visibleRange(camera, bounds);
-  const toTrack = (ratio: number) => TRACK.top + ratio * TRACK.height;
+  const band = useRef<HTMLDivElement>(null);
+  const placed = useRef(bounds);
+  const place = (cam: Camera, b: Bounds) => {
+    const el = band.current;
+    if (!el) return;
+    const { top, height } = bandOf(cam, b);
+    el.style.top = `${top}px`;
+    el.style.height = `${height}px`;
+  };
+  // After every render, and on each frame the map moves.
+  useLayoutEffect(() => {
+    placed.current = bounds;
+    place(store.get(), bounds);
+  });
+  useLayoutEffect(() => onCameraFrame(store, (cam) => place(cam, placed.current)), [store]);
 
   // Hikers on the same row sit side by side on the rail.
   const perRow = new Map<number, number>();
@@ -64,13 +94,11 @@ export function SideRail({ section, hikers, camera, bounds, onJump }: SideRailPr
           const box = fromScreenBox(e.currentTarget.getBoundingClientRect());
           const ratio = (fromScreen(e.clientX, e.clientY).y - box.top) / box.height;
           const y = bounds.minY + ratio * (bounds.maxY - bounds.minY);
+          const camera = store.get();
           onJump(focusOn({ x: camera.x, y }, camera.zoom, bounds));
         }}
       />
-      <div
-        className={styles.railView}
-        style={{ top: toTrack(range.top), height: (range.bottom - range.top) * TRACK.height }}
-      />
+      <div ref={band} className={styles.railView} style={bandOf(store.get(), bounds)} />
       {faces.map(({ h, center, top, left }) => (
         <button
           key={h.id}
@@ -83,7 +111,7 @@ export function SideRail({ section, hikers, camera, bounds, onJump }: SideRailPr
           }}
           aria-label={`Jump to ${h.name}`}
           title={`Jump to ${h.name}`}
-          onClick={() => onJump(focusOn(center, camera.zoom, bounds))}
+          onClick={() => onJump(focusOn(center, store.get().zoom, bounds))}
         >
           <HikerPortrait hikerId={h.id} className={styles.railFacePic} />
         </button>
@@ -91,4 +119,4 @@ export function SideRail({ section, hikers, camera, bounds, onJump }: SideRailPr
       <div className={styles.railStart}>START</div>
     </nav>
   );
-}
+});

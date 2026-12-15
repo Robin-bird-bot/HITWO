@@ -5,14 +5,16 @@
  * over the land and paths, under the tiles; at night over the darkness
  * (dimmed), under the tokens. It fades in and out as the weather changes.
  * The loop runs only while there is weather to draw; under reduced motion it
- * draws once, with nothing moving.
+ * draws once, with nothing moving. While the map pans, the canvas follows the
+ * live camera on each frame (68, section 2), without a render.
  */
 import { BALANCE } from '../../../config/balance';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { WeatherId } from '../../../engine';
 import { debugEnabled } from '../../debug/debugEnabled';
 import { STAGE_HEIGHT, STAGE_WIDTH } from '../../stage/fitStage';
-import { stageToWorld, type Camera } from '../mapLayout';
+import { onCameraFrame, placeCover, stageCover, type CameraStore } from '../cameraStore';
+import type { Bounds } from '../mapLayout';
 import { WeatherPainter } from './draw';
 import { WeatherSim, type WeatherLevel, type WeatherPalette } from './sim';
 import styles from '../MapView.module.css';
@@ -26,7 +28,9 @@ export interface MapWeatherProps {
   level: WeatherLevel;
   night: boolean;
   reduced: boolean;
-  camera: Camera;
+  /** The live camera, and the map's bounds (their view). */
+  store: CameraStore;
+  bounds?: Bounds | undefined;
   /** Testing and screenshots: start at full strength, with the dusting built up. */
   settled?: boolean;
 }
@@ -37,10 +41,21 @@ export function MapWeather({
   level,
   night,
   reduced,
-  camera,
+  store,
+  bounds,
   settled,
 }: MapWeatherProps) {
   const ref = useRef<HTMLCanvasElement>(null);
+  // Covering the view: after every render, and on each frame the map moves.
+  const placed = useRef(bounds);
+  useLayoutEffect(() => {
+    placed.current = bounds;
+    placeCover(ref.current, store.get(), bounds);
+  });
+  useLayoutEffect(
+    () => onCameraFrame(store, (cam) => placeCover(ref.current, cam, placed.current)),
+    [store],
+  );
   const sim = useRef<WeatherSim | null>(null);
   const painter = useRef<WeatherPainter | null>(null);
   const frame = useRef(0);
@@ -102,7 +117,6 @@ export function MapWeather({
   }, []);
 
   // The view's top left, in the world: the canvas covers the view at any zoom.
-  const at = stageToWorld(camera, { x: 0, y: 0 });
   return (
     <canvas
       ref={ref}
@@ -111,13 +125,7 @@ export function MapWeather({
       height={H}
       aria-hidden="true"
       data-night={night || undefined}
-      style={{
-        left: at.x,
-        top: at.y,
-        width: W / camera.zoom,
-        height: H / camera.zoom,
-        backdropFilter: tone(kind, level),
-      }}
+      style={{ ...stageCover(store.get(), bounds), backdropFilter: tone(kind, level) }}
     />
   );
 }

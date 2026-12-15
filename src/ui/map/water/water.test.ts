@@ -18,6 +18,7 @@ import { boardwalksIn, PALETTE_NAMES, PALETTES, paletteFor } from '../illustrate
 import { pathStrokes } from '../illustrated/pathLook';
 import { LEAVES } from '../weather/sim';
 import { MapWater } from './MapWater';
+import { createCameraStore } from '../cameraStore';
 import { buildWater, waterRide, type WaterGrid } from './model';
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -178,7 +179,13 @@ describe('water that moves (section 7)', () => {
     const camera = { x: 0, y: 0, zoom: 1 };
     const html = (level: 'full' | 'off', reduced: boolean) =>
       renderToStaticMarkup(
-        createElement(MapWater, { model: m, level, reduced, wind: false, camera }),
+        createElement(MapWater, {
+          model: m,
+          level,
+          reduced,
+          wind: false,
+          store: createCameraStore(camera),
+        }),
       );
     expect(html('full', false)).toContain('<canvas');
     expect(html('off', false)).toBe('');

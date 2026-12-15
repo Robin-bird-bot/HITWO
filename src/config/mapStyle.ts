@@ -263,11 +263,25 @@ export const MAP_STYLE = {
   table: { plank: 118, color: '#8A5B3B', vignette: 0.35 },
 
   /**
-   * The camera on the illustrated map (Phase 10.6). Zooming out stops once the
-   * whole sheet fits with this share of table around it; panning stops when
-   * the sheet's edge is this far across the view. TODO(wyatt): [8%], [40%].
+   * The camera on the illustrated map (Phase 10.6; 68-hike-lag-and-crashes.md,
+   * sections 2 and 4). Zooming out stops once the whole sheet fits with this
+   * share of table around it (TODO(wyatt): [8%]).
    */
-  camera: { fitMargin: 0.08, edgeAt: 0.4 },
+  camera: {
+    fitMargin: 0.08,
+    /**
+     * Panning stops when the sheet's edge is this many stage pixels inside the
+     * view's edge, on every side (the view: the map's open area).
+     */
+    edgePx: 80, // TODO(wyatt): [80], spec 68 §4
+    /** How far the zoom goes in Phone mode (a computer stops at ZOOM.max, 1.5). */
+    phoneMaxZoom: 3, // TODO(wyatt): [3], spec 68 §4
+    /**
+     * A pan or pinch moves the map at once; the game screen hears of it when the
+     * gesture ends, and of a wheel or the zoom buttons at most this often (ms).
+     */
+    commitMs: 150, // TODO(wyatt): [150], spec 68 §2
+  },
 
   /**
    * The map's corner pieces (map-corners update): the section box bottom

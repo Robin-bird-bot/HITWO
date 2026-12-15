@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { Section } from '../../engine';
 import { Icon } from '../icons/Icon';
 import type { Bounds } from './mapLayout';
@@ -10,20 +11,25 @@ import type { Bridge } from './illustrated/land/features';
 import { pathStrokes } from './illustrated/pathLook';
 import { boardwalksIn } from './illustrated/land/palette';
 
+const NO_TILES: string[] = [];
+const NO_COLORS: Readonly<Record<string, string>> = {};
+const NO_BRIDGES: readonly Bridge[] = [];
+
 /**
  * Dashed trail lines, styled by kind. Lines between two visited tiles turn
  * solid, in the party color of the first hiker who walked them (Phase 10.5).
- * The route view dims every line nobody has walked.
+ * The route view dims every line nobody has walked. Memoised (68, section 2):
+ * the map passes the same arrays until they change.
  */
-export function TrailLines({
+export const TrailLines = memo(function TrailLines({
   section,
   bounds,
   from,
-  reachable = [],
-  colors = {},
+  reachable = NO_TILES,
+  colors = NO_COLORS,
   routes = false,
   illustrated = false,
-  bridges = [],
+  bridges = NO_BRIDGES,
 }: {
   section: Section;
   bounds: Bounds;
@@ -159,7 +165,7 @@ export function TrailLines({
       {illustrated && bridges.map((b, i) => <BridgeMark key={i} bridge={b} />)}
     </svg>
   );
-}
+});
 
 /** A small plank bridge where a path crosses water, turned to the path (gen11.py → bridge_svg). */
 function BridgeMark({ bridge }: { bridge: Bridge }) {

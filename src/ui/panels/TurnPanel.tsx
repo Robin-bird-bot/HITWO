@@ -2,7 +2,7 @@
  * The right panel: the selected hiker's turn (docs/mockups/Main.dc.html).
  * Actions, abilities, the current tile, equipped items, bag and resources.
  */
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ITEMS } from '../../content';
 import { RESOURCES } from '../../content/resources';
 import { ASSETS } from '../../config/assets';
@@ -38,7 +38,8 @@ import { NO_DROP, useItemDrops } from '../drag/itemDrops';
 import { useStage } from '../stage/StageContext';
 import { FEATURE_LOOK, NODE_IMAGE, NODE_NAME, SPECIAL_LOOK } from '../map/looks';
 import { shopButtonTip } from '../trail/popupLook';
-import { groupActionStates, tileName, type ActionId, type ActionState } from './hikerInfo';
+import { tileName, type ActionId, type ActionState } from './hikerInfo';
+import { actionGridFor } from './actionLists';
 import { Panel } from './Panel';
 import panel from './Panel.module.css';
 import { BoostChips } from '../items/BoostChips';
@@ -89,7 +90,8 @@ interface TurnPanelProps {
   onToggleTrait?(traitId: string): void;
 }
 
-export function TurnPanel({
+/** Memoised (68, section 2): the game screen passes steady props, so a pan's end doesn't redo it. */
+export const TurnPanel = memo(function TurnPanel({
   state,
   hiker,
   onAction,
@@ -166,7 +168,7 @@ export function TurnPanel({
       <Footer state={state} onEndPhase={onEndPhase} {...(onFree ? { onDispatch: onFree } : {})} />
     </Panel>
   );
-}
+});
 
 function ActionGrid({
   state,
@@ -183,7 +185,7 @@ function ActionGrid({
   slot?: ReactNode;
   group?: readonly HikerId[];
 }) {
-  const actions = groupActionStates(state, hiker, group);
+  const actions = actionGridFor(state, hiker, group);
   const [explain, setExplain] = useState<ActionState | null>(null);
   const phone = useIsPhone();
   // Phone mode: nothing is pointed at, a greyed-out one says why when tapped (60, section 9).
