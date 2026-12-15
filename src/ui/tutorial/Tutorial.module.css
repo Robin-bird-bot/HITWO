@@ -403,6 +403,11 @@
   opacity: 1;
 }
 
+/* The phone layout: faded, it lets taps through to the party strip under it (70, section 12). */
+.rail[data-faded][data-phone] {
+  pointer-events: none;
+}
+
 .railLesson {
   display: flex;
   flex-direction: column;

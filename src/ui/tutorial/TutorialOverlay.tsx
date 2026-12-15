@@ -312,6 +312,7 @@ export function TutorialOverlay(props: OverlayProps) {
           stageWidth={size.width}
           onJump={props.onJump}
           faded={playing || rects.some((r) => r.x - PAD < RAIL_W)}
+          phone={!!phoneFit}
         />
 
         {box && sub && dots && (
@@ -475,6 +476,7 @@ function Rail({
   stageWidth,
   onJump,
   faded,
+  phone,
 }: {
   lessons: readonly TutLesson[];
   run: TutRun;
@@ -483,6 +485,11 @@ function Rail({
   onJump(lesson: number, sub: number): void;
   /** Something highlighted is under it (the party frames): it fades until hovered. */
   faded: boolean;
+  /**
+   * The phone layout (70-phone-hike.md, section 12): the rail covers half of each strip
+   * tile, so while it's faded a tap goes through it to the hiker under it.
+   */
+  phone: boolean;
 }) {
   const [tip, setTip] = useState<{ text: string; y: number } | null>(null);
   const show = (text: string) => (e: React.PointerEvent<HTMLElement>) => {
@@ -498,6 +505,7 @@ function Rail({
       data-tut-ui
       data-tut="tutorial-rail"
       data-faded={faded || undefined}
+      data-phone={phone || undefined}
       aria-label="Lessons"
     >
       {lessons.map((l, i) => {
