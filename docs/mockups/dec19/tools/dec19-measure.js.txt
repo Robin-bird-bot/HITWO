@@ -1,0 +1,96 @@
+// Measure a window of work at 4x CPU: rAF fps, worst gap, main/raster/paint/GC ms per second, heap.
+const fs = require('fs');
+async function measure(p, label, action, ms = 3000) {
+  const cdp = await p.target().createCDPSession();
+  await cdp.send('Performance.enable');
+  const heap = async () => { const m = await cdp.send('Performance.getMetrics'); return m.metrics.find((x) => x.name === 'JSHeapUsedSize').value / 1e6; };
+  const h0 = await heap();
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  await p.evaluate(() => { window.__fr = { n: 0, worst: 0, last: performance.now(), on: true }; const f = (t) => { const s = window.__fr; if (!s.on) return; s.n++; s.worst = Math.max(s.worst, t - s.last); s.last = t; requestAnimationFrame(f); }; requestAnimationFrame(f); });
+  const tp = `/tmp/trace-${label.replace(/\W+/g, '_')}.json`;
+  await p.tracing.start({ path: tp, categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'toplevel', 'v8', 'blink.user_timing'] });
+  const t0 = Date.now();
+  let peak = h0;
+  const iv = setInterval(async () => { try { peak = Math.max(peak, await heap()); } catch {} }, 400);
+  try { if (action) await action(); } catch (e) { console.log('ACTION ERR', e.message); }
+  const left = ms - (Date.now() - t0); if (left > 0) await new Promise((r) => setTimeout(r, left));
+  const secs = (Date.now() - t0) / 1000;
+  clearInterval(iv);
+  await p.tracing.stop();
+  const fr = await p.evaluate(() => { const s = window.__fr; s.on = false; return { n: s.n, worst: s.worst }; });
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  const h1 = await heap(); peak = Math.max(peak, h1);
+  // parse trace
+  const tr = JSON.parse(fs.readFileSync(tp, 'utf8'));
+  const ev = tr.traceEvents || tr;
+  const tname = {}; for (const e of ev) if (e.ph === 'M' && e.name === 'thread_name') tname[`${e.pid}:${e.tid}`] = e.args.name;
+  const sum = {}; const add = (k, v) => { sum[k] = (sum[k] || 0) + v; };
+  const ivs = [];
+  for (const e of ev) {
+    if (e.ph !== 'X' || !e.dur) continue;
+    const th = tname[`${e.pid}:${e.tid}`] || '';
+    const d = e.dur / 1000;
+    if (/RendererMain|InProcRendererThread/.test(th) && (e.name === 'ThreadControllerImpl::RunTask' || e.name === 'RunTask')) ivs.push([e.ts, e.ts + e.dur]);
+    if (/RendererMain|InProcRendererThread/.test(th)) { if (e.name === 'Paint') add('paint', d); if (e.name === 'Layout') add('layout', d); if (e.name === 'UpdateLayoutTree') add('style', d); if (/^(MinorGC|MajorGC|V8.GC_SCAVENGER|V8.GC_MARK_COMPACTOR)$/.test(e.name)) add('gc', d); if (e.name === 'FunctionCall' || e.name === 'EvaluateScript' || e.name === 'TimerFire' || e.name === 'FireAnimationFrame' || e.name === 'EventDispatch') add('js', d); }
+    if (/CompositorTileWorker|Raster/.test(th) && (e.name === 'RasterTask' || e.name === 'ImageDecodeTask')) add(e.name === 'RasterTask' ? 'raster' : 'decode', d);
+  }
+  ivs.sort((a, b) => a[0] - b[0]); let busy = 0, cs = -1, ce = -1;
+  for (const [a, b] of ivs) { if (a > ce) { if (ce > cs) busy += ce - cs; cs = a; ce = b; } else ce = Math.max(ce, b); }
+  if (ce > cs) busy += ce - cs; sum.main = busy / 1000;
+  fs.unlinkSync(tp);
+  const per = (k) => ((sum[k] || 0) / secs).toFixed(0);
+  const out = { label, secs: secs.toFixed(1), fps: (fr.n / secs).toFixed(1), worstMs: fr.worst.toFixed(0), mainMsPerS: per('main'), jsMsPerS: per('js'), styleMsPerS: per('style'), layoutMsPerS: per('layout'), paintMsPerS: per('paint'), rasterMsPerS: per('raster'), decodeMsPerS: per('decode'), gcMsPerS: per('gc'), heapMB: `${h0.toFixed(0)}→${h1.toFixed(0)} (peak ${peak.toFixed(0)})` };
+  console.log('WORK', JSON.stringify(out));
+  return out;
+}
+async function snapshot(p, label) {
+  const cdp = await p.target().createCDPSession();
+  await cdp.send('LayerTree.enable');
+  let layers = []; cdp.on('LayerTree.layerTreeDidChange', (e) => { if (e.layers) layers = e.layers; });
+  await new Promise((r) => setTimeout(r, 800));
+  const draws = layers.filter((l) => l.drawsContent);
+  const area = draws.reduce((a, l) => a + l.width * l.height, 0);
+  const info = await p.evaluate(() => {
+    const all = document.querySelectorAll('*');
+    const imgs = [...document.images].filter((i) => i.complete && i.naturalWidth);
+    const decodedMB = imgs.reduce((a, i) => a + i.naturalWidth * i.naturalHeight * 4, 0) / 1e6;
+    const bigImgs = imgs.filter((i) => i.naturalWidth * i.naturalHeight > 1.5e6).map((i) => `${i.currentSrc.split('/').slice(-2).join('/')}(${i.naturalWidth}x${i.naturalHeight})`);
+    const canv = [...document.querySelectorAll('canvas')].map((c) => `${c.width}x${c.height}`);
+    const canvasMB = +([...document.querySelectorAll('canvas')].reduce((a, c) => a + c.width * c.height * 4, 0) / 1e6).toFixed(1);
+    const running = document.getAnimations().filter((a) => a.playState === 'running');
+    const names = {}; for (const a of running) { const n = a.animationName || a.constructor.name; names[n] = (names[n] || 0) + 1; }
+    let filt = 0, back = 0; for (const e of all) { const cs = getComputedStyle(e); if (cs.filter !== 'none') filt++; if (cs.backdropFilter && cs.backdropFilter !== 'none') back++; }
+    return { elements: all.length, imgs: imgs.length, decodedMB: +decodedMB.toFixed(1), canvasMB, bigImgs: bigImgs.slice(0, 6), canv, running: running.length, topAnims: Object.entries(names).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => `${k}:${v}`).join(' '), filters: filt, backdrops: back };
+  });
+  const out = { label, ...info, layers: layers.length, drawing: draws.length, layerMPx: +(area / 1e6).toFixed(2) };
+  console.log('SNAP', JSON.stringify(out));
+  return out;
+}
+module.exports = { measure, snapshot };
+async function profile(p, label, action, ms = 3000, top = 22) {
+  const cdp = await p.target().createCDPSession();
+  await cdp.send('Profiler.enable');
+  await cdp.send('Profiler.setSamplingInterval', { interval: 300 });
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  await cdp.send('Profiler.start');
+  const t0 = Date.now();
+  try { if (action) await action(); } catch (e) { console.log('ACTION ERR', e.message); }
+  const left = ms - (Date.now() - t0); if (left > 0) await new Promise((r) => setTimeout(r, left));
+  const { profile: prof } = await cdp.send('Profiler.stop');
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  const byId = new Map(prof.nodes.map((n) => [n.id, n]));
+  const parent = new Map(); for (const n of prof.nodes) for (const ch of n.children || []) parent.set(ch, n.id);
+  const incl = new Map(); const self = new Map(); const dt = prof.timeDeltas; let total = 0, idle = 0;
+  for (let i = 0; i < prof.samples.length; i++) {
+    const d = (dt[i] || 0) / 1000; const n0 = byId.get(prof.samples[i]); total += d;
+    if (n0.callFrame.functionName === '(idle)') { idle += d; continue; }
+    const sk = `${n0.callFrame.functionName || '(anon)'} ${(n0.callFrame.url.split('/').pop() || '').split('?')[0]}:${n0.callFrame.lineNumber + 1}`; self.set(sk, (self.get(sk) || 0) + d);
+    const seen = new Set(); let id = prof.samples[i];
+    while (id) { const n = byId.get(id); const cf = n.callFrame; if (cf.url.includes('/src/')) { const k = `${cf.functionName || '(anon)'} ${cf.url.split('/src/')[1].split('?')[0]}:${cf.lineNumber + 1}`; if (!seen.has(k)) { seen.add(k); incl.set(k, (incl.get(k) || 0) + d); } } id = parent.get(id); }
+  }
+  const secs = (Date.now() - t0) / 1000;
+  console.log('PROF', label, 'secs', secs.toFixed(1), 'busy ms', (total - idle).toFixed(0));
+  for (const [k, v] of [...incl.entries()].sort((a, b) => b[1] - a[1]).slice(0, top)) console.log('  INCL', v.toFixed(0).padStart(6), k);
+  for (const [k, v] of [...self.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12)) console.log('  SELF', v.toFixed(0).padStart(6), k);
+}
+module.exports.profile = profile;
