@@ -21,6 +21,8 @@ import {
 } from './coopSetup';
 import {
   actedCount,
+  andList,
+  bringAsk,
   doneLabel,
   endTurnCheck,
   handoffTitle,
@@ -92,6 +94,54 @@ describe('the words on the trail (section 3.3)', () => {
 
   it('the handoff’s line', () => {
     expect(handoffTitle(coop('normal'), 1)).toBe('BO’S TURN');
+  });
+});
+
+describe('74 section 1.2: Move all’s question to the other player', () => {
+  it('two hikers', () => {
+    expect(
+      bringAsk({
+        player: 'Mom',
+        mover: 'Wyatt',
+        hikers: ['Gdog', 'Catie'],
+        tile: 'Opportunity',
+        phase: 'morning',
+      }),
+    ).toEqual({
+      title: 'Mom, can Gdog and Catie come?',
+      chip: 'MOM’S HIKERS',
+      message:
+        'Wyatt is moving the group to the Opportunity. They’d go too, and use their action this Morning.',
+      line: 'No: the group goes without them.',
+      no: 'No, they stay',
+      yes: 'Yes, bring them',
+      dontMove: 'Don’t move',
+    });
+  });
+
+  it('one hiker, and the Summit keeps its own “the”', () => {
+    expect(
+      bringAsk({
+        player: 'Mom',
+        mover: 'Wyatt',
+        hikers: ['Gdog'],
+        tile: 'the Summit',
+        phase: 'night',
+      }),
+    ).toEqual({
+      title: 'Mom, can Gdog come?',
+      chip: 'MOM’S HIKER',
+      message:
+        'Wyatt is moving the group to the Summit. Gdog would go too, and use their action this Night.',
+      line: 'No: the group goes without Gdog.',
+      no: 'No, Gdog stays',
+      yes: 'Yes, bring Gdog',
+      dontMove: 'Don’t move',
+    });
+  });
+
+  it('three names', () => {
+    expect(andList(['Gdog', 'Catie', 'Loki'])).toBe('Gdog, Catie and Loki');
   });
 });
 

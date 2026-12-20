@@ -136,3 +136,83 @@
   box-shadow: 0 3px 0 rgba(43, 37, 32, 0.28);
   pointer-events: none;
 }
+
+/*
+ * Move all's question (74, section 1.2; move-all-ask-pc.png and -phone.png):
+ * the chip in the other player's color, then their hikers' portraits, 64 px
+ * (52 on the phone stage) with a 3 px ring in that color and the name under.
+ */
+.askHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  margin: 4px 0 2px;
+}
+
+.askChip {
+  align-self: center;
+  margin-top: -18px;
+  padding: 7px 12px 6px;
+  font: 14px/1 var(--font-pixel);
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--c);
+  border: 2px solid #2b2520;
+}
+
+.askFace {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.askRing {
+  display: block;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--c);
+  background: var(--cream, #f1eadb);
+}
+
+.askName {
+  font: 13px/1 var(--font-pixel);
+  letter-spacing: 0.12em;
+}
+
+.askHead[data-phone] .askRing {
+  width: 52px;
+  height: 52px;
+}
+
+.askHead[data-phone] .askChip {
+  margin-top: -16px;
+  font-size: 13px;
+}
+
+.askQuiet {
+  align-self: center;
+  margin-top: 2px;
+  padding: 6px 10px;
+  font: 400 14px/1.2 var(--font-body);
+  color: #9c9585;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.askQuiet:hover,
+.askQuiet:focus-visible {
+  color: #f1eadb;
+  outline: none;
+}
+
+.askQuiet[data-phone] {
+  min-height: 44px;
+  font-size: 15px;
+  color: var(--ink-2, #5b4d3e);
+}

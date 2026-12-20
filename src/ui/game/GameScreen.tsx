@@ -216,6 +216,8 @@ import {
   moveTargets,
   nextReadyHiker,
   popupAction,
+  bringWithout,
+  theirBring,
   type MoveMode,
 } from './movePlan';
 import {
@@ -294,6 +296,7 @@ import {
 } from '../../engine/coop';
 import { TurnChip } from '../coop/TurnChip';
 import { HandoffScreen } from '../coop/HandoffScreen';
+import { BringAskDialog } from '../coop/BringAskHead';
 import { endTurnCheck, panelHeader } from '../coop/coopWords';
 import { partyProgress } from '../trails/partyProgress';
 
@@ -674,6 +677,14 @@ export function GameScreen({
   /** The move the open pop-up would make, for the live forecast. */
   const [popoverAction, setPopoverAction] = useState<Action | null>(null);
   /** An action that would cost someone Morale through a trait, waiting on a yes (Informative). */
+  // Move all with the other player's hikers waits for their yes (74, section 1.2).
+  const [askBring, setAskBring] = useState<{
+    moverId: HikerId;
+    tileId: TileId;
+    bring: HikerId[];
+    theirs: HikerId[];
+    where: string;
+  } | null>(null);
   const [traitCheck, setTraitCheck] = useState<{ action: Action; losses: MoraleLoss[] } | null>(
     null,
   );
@@ -2815,7 +2826,7 @@ export function GameScreen({
                   </div>
                 )
               )}
-              {selected && pendingTile && pendingCenter && (
+              {selected && pendingTile && pendingCenter && !askBring && (
                 <FollowCamera
                   store={cameraStore}
                   committed={camera}
@@ -2847,8 +2858,29 @@ export function GameScreen({
                     )}
                     view={viewOf(bounds)}
                     onCancel={() => setPendingTile(null)}
-                    onGo={(bring) => dispatch(popupAction(selected, pendingTile, bring))}
+                    onGo={(bring) => {
+                      const theirs = theirBring(state, selected, bring);
+                      if (bring && theirs.length) {
+                        const where =
+                          movePreview(state, selected, { kind: 'moveAll', bring }, pendingTile)
+                            ?.where ?? '';
+                        setAskBring({
+                          moverId: selected.id,
+                          tileId: pendingTile,
+                          bring,
+                          theirs,
+                          where,
+                        });
+                        return;
+                      }
+                      dispatch(popupAction(selected, pendingTile, bring));
+                    }}
                     onPreview={setPopoverAction}
+                    playerOf={(id) => {
+                      const c = state.coop;
+                      if (!c || ownerOf(state, id) === ownerOf(state, selected.id)) return null;
+                      return c.players[ownerOf(state, id)];
+                    }}
                   />
                 </FollowCamera>
               )}
@@ -3391,6 +3423,31 @@ export function GameScreen({
                     if (dontAsk) quietChecks(state.seed);
                     setConfirmEnd(false);
                     endThePhase();
+                  }}
+                />
+              )}
+              {askBring && (
+                <BringAskDialog
+                  state={state}
+                  moverId={askBring.moverId}
+                  theirs={askBring.theirs}
+                  where={askBring.where}
+                  onYes={() => {
+                    const mover = hikers.find((h) => h.id === askBring.moverId);
+                    setAskBring(null);
+                    if (mover) dispatch(popupAction(mover, askBring.tileId, askBring.bring));
+                  }}
+                  onNo={() => {
+                    const mover = hikers.find((h) => h.id === askBring.moverId);
+                    setAskBring(null);
+                    if (mover)
+                      dispatch(
+                        bringWithout(mover, askBring.tileId, askBring.bring, askBring.theirs),
+                      );
+                  }}
+                  onDontMove={() => {
+                    setAskBring(null);
+                    reset();
                   }}
                 />
               )}

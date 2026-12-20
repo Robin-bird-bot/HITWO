@@ -88,6 +88,62 @@ export function actedCount(state: GameState): { acted: number; of: number } {
   return { acted: mine.filter((h) => h.acted).length, of: mine.length };
 }
 
+/** `Gdog`, `Gdog and Catie`, `Gdog, Catie and Loki`. */
+export function andList(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/** Move all's question to the other player (74-game-text.md, "Move all"). */
+export interface BringAsk {
+  title: string;
+  /** `MOM’S HIKERS` (one: `MOM’S HIKER`). */
+  chip: string;
+  message: string;
+  /** Under the message: what No does. */
+  line: string;
+  /** The cancel button. */
+  no: string;
+  /** The confirm button. */
+  yes: string;
+  /** The small button that calls the move off. */
+  dontMove: string;
+}
+
+const PHASE_NAME = { morning: 'Morning', afternoon: 'Afternoon', night: 'Night' } as const;
+
+/**
+ * The words of Move all's question (74, section 1.2): `player` owns the
+ * hikers being brought, `mover` is the moving hiker's player, `tile` the
+ * tile's name as the map labels it (or `the Summit`).
+ */
+export function bringAsk({
+  player,
+  mover,
+  hikers,
+  tile,
+  phase,
+}: {
+  player: string;
+  mover: string;
+  hikers: readonly string[];
+  tile: string;
+  phase: GameState['phase'];
+}): BringAsk {
+  const one = hikers.length === 1 ? hikers[0]! : null;
+  const where = /^the /i.test(tile) ? tile : `the ${tile}`;
+  const when = `use their action this ${PHASE_NAME[phase]}.`;
+  return {
+    title: `${player}, can ${andList(hikers)} come?`,
+    chip: `${up(player)}’S ${one ? 'HIKER' : 'HIKERS'}`,
+    message: `${mover} is moving the group to ${where}. ${one ? `${one} would` : 'They’d'} go too, and ${when}`,
+    line: `No: the group goes without ${one ?? 'them'}.`,
+    no: one ? `No, ${one} stays` : 'No, they stay',
+    yes: one ? `Yes, bring ${one}` : 'Yes, bring them',
+    dontMove: 'Don’t move',
+  };
+}
+
 /** The handoff's big line: `MOM’S TURN`. */
 export const handoffTitle = (state: GameState, player: PlayerIndex): string =>
   `${up(state.coop?.players[player].name ?? '')}’S TURN`;

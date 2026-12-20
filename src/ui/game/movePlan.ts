@@ -2,7 +2,7 @@
  * Planning a move for the UI: which connected tiles the selected hiker can
  * go to, and a preview of what it costs each hiker. Pure, so it's tested.
  */
-import { isUp } from '../../engine/coop';
+import { isUp, ownerOf } from '../../engine/coop';
 import {
   adjacentTileIds,
   bringReach,
@@ -183,8 +183,7 @@ export function bringOptions(state: GameState, mover: Hiker): BringOption[] {
         (h) =>
           h.id !== mover.id &&
           h.status === 'active' &&
-          // Pass and play: only the hikers who are up (72, section 3.3).
-          isUp(state, h.id) &&
+          // Pass and play: the other player's hikers too, after their yes (74, section 1.2).
           tileDistance(state.section, h.tileId, mover.tileId) <= reach,
       )
       // The rules say who can come (a Tank Butt leader can bring hikers who've acted).
@@ -212,7 +211,8 @@ export function bringOptions(state: GameState, mover: Hiker): BringOption[] {
  */
 export function bringChoices(state: GameState, mover: Hiker, tileId: TileId): BringOption[] {
   return hikersOnTile(state, mover.tileId)
-    .filter((h) => h.id !== mover.id && isUp(state, h.id))
+    // Pass and play: the other player's hikers too, after their yes (74, section 1.2).
+    .filter((h) => h.id !== mover.id)
     .map((h) => ({
       hiker: h,
       reason: validateAction(state, {
@@ -233,6 +233,34 @@ export function popupAction(
   return bring === null
     ? { type: 'move', hikerId: mover.id, toTileId: tileId }
     : { type: 'moveAll', hikerId: mover.id, toTileId: tileId, bring: [...bring] };
+}
+
+/**
+ * Pass and play (74, section 1.2): the hikers in a Move all who are the other
+ * player's, so they're asked first. None outside pass and play.
+ */
+export function theirBring(
+  state: GameState,
+  mover: Hiker,
+  bring: readonly HikerId[] | null,
+): HikerId[] {
+  if (!state.coop || !bring) return [];
+  const me = ownerOf(state, mover.id);
+  return bring.filter((id) => ownerOf(state, id) !== me);
+}
+
+/**
+ * The other player said no: the move without their hikers, or a plain Move
+ * for the mover alone when nobody's left to bring.
+ */
+export function bringWithout(
+  mover: Hiker,
+  tileId: TileId,
+  bring: readonly HikerId[],
+  theirs: readonly HikerId[],
+): Action {
+  const left = bring.filter((id) => !theirs.includes(id));
+  return popupAction(mover, tileId, left.length ? left : null);
 }
 
 /** The next hiker who still has their action this phase, after the given one. */

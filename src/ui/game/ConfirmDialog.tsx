@@ -26,6 +26,8 @@ interface ConfirmDialogProps {
   onOption?(id: string): void;
   onConfirm(): void;
   onCancel(): void;
+  /** A click outside the box (the cancel by default). */
+  onBackdrop?(): void;
 }
 
 /**
@@ -83,6 +85,7 @@ function ConfirmBox({
   onOption,
   onConfirm,
   onCancel,
+  onBackdrop = onCancel,
   phone,
 }: ConfirmDialogProps & { phone: boolean }) {
   const place = usePhonePlace(phone);
@@ -105,7 +108,7 @@ function ConfirmBox({
       ref={backdrop}
       tabIndex={-1}
       className={styles.backdrop}
-      onClick={onCancel}
+      onClick={onBackdrop}
       {...(place ? { 'data-phone': '', style: place.dim } : {})}
     >
       <div
