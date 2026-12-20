@@ -82,6 +82,9 @@ import { frameSec, useCountingIn, useGameSpeedRef } from '../gameClock';
 import { useGameGestures, usePhoneInput } from '../phone';
 import { addDrag, dragInput, PHONE } from './phoneDodge';
 import { fromScreen } from '../../app/fromScreen';
+import { inPart, resumeRun } from '../../../minigames/coop';
+import { useCoopOwners, useCoopWait } from '../coopPlay';
+import { CoopTimerBar } from '../CoopTimerBar';
 
 /** The Floor pick, when it names a floor ('auto' leaves it to the animal). */
 const floorOf = (v: string) => (isDodgeFloor(v) ? { floor: v } : {});
@@ -125,6 +128,7 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
   const showHitboxes = pickOf(settings, 'hitboxes') === 'on';
   const overlapPick = pickOf(settings, 'overlaps');
   const overlaps = overlapPick === 'off' || overlapPick === 'on' ? overlapPick : 'auto';
+  const coopOwners = useCoopOwners();
   const [game, setGame] = useState(() =>
     newDodge(
       {
@@ -161,11 +165,15 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
         )
           ? (pickOf(settings, 'eagleVersion') as EagleVersion)
           : 'auto',
+        // Pass and play (72, section 7.3): the clock split between the players.
+        ...(coopOwners ? { coop: coopOwners } : {}),
       },
       hikers.map((h) => h.id),
       seed,
     ),
   );
+  // Pass and play: a new part stands still until the handoff's CONTINUE (and its 3-2-1).
+  useCoopWait(game.coop, () => setGame((g) => (g.coop ? { ...g, coop: resumeRun(g.coop) } : g)));
   // The portraits' motion (the float, the idle bob and the blink).
   const motion = pickOf(settings, 'motion') !== 'off';
   const keys = useRef(new Set<string>());
@@ -387,9 +395,14 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
         </div>
         <div className={`${ui.box} ${styles.survive}`}>
           <span>SURVIVE</span>
-          <span className={styles.bar}>
-            <span style={{ width: `${(left / game.lengthSec) * 100}%` }} />
-          </span>
+          {game.coop && game.coop.parts.length > 1 ? (
+            // Pass and play: cut into the players' parts, filling as it goes (72, section 7.3).
+            <CoopTimerBar run={game.coop} at={game.lengthSec - left} />
+          ) : (
+            <span className={styles.bar}>
+              <span style={{ width: `${(left / game.lengthSec) * 100}%` }} />
+            </span>
+          )}
         </div>
         <div className={`${ui.box} ${styles.tier}`}>TIER {TIER_LABELS[game.hudTier]}</div>
 
@@ -592,8 +605,15 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
           </span>
         )}
         <div className={`${ui.box} ${styles.line}`}>
-          {/* The hiker playing now leads (50, section 2). */}
-          {stripOrder(hikers, game.active).map((h) => {
+          {/* The hiker playing now leads (50, section 2); in pass and play the
+              other player's hikers wait after, dimmed (72, section 7.3). */}
+          {[
+            ...stripOrder(
+              hikers.filter((h) => inPart(game.coop, h.id)),
+              game.active,
+            ),
+            ...hikers.filter((h) => !inPart(game.coop, h.id)),
+          ].map((h) => {
             const lives = game.lives[h.id] ?? 0;
             return (
               <span
@@ -601,6 +621,7 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
                 className={styles.slot}
                 data-active={(h.id === game.active && !game.over) || undefined}
                 data-out={lives === 0 || undefined}
+                data-waiting={!inPart(game.coop, h.id) || undefined}
               >
                 <img
                   className={ui.sprite}

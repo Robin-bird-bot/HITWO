@@ -97,6 +97,11 @@
   border-radius: 2px;
 }
 
+/* Pass and play: the other player's hikers wait for their part (72, section 7.3). */
+.who[data-waiting] {
+  opacity: 0.4;
+}
+
 .whoWords {
   display: flex;
   flex-direction: column;

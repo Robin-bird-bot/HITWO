@@ -101,6 +101,12 @@
   font-size: 4.5px;
 }
 
+/* Pass and play: wide enough for the players' parts, still under the meter's middle (72, section 7.3). */
+.clock[data-coop] {
+  left: 124px;
+  width: 103px;
+}
+
 .hiker[data-safe] {
   animation: blink 0.2s steps(2) infinite;
 }
@@ -177,6 +183,12 @@
 
 .slot[data-out] {
   filter: grayscale(1) brightness(0.7);
+}
+
+/* Pass and play: the other player's hikers wait for their part (72, section 7.3). */
+.slot[data-waiting],
+.lives > [data-waiting] {
+  opacity: 0.4;
 }
 
 .slotName {

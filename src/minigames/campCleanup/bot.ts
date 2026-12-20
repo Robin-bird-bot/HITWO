@@ -9,7 +9,7 @@
  */
 import { nextFloat } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
-import { bagsOf, OPPOSITE, room, STEP, type CampCleanupState, type Dir } from './logic';
+import { hasEnough, OPPOSITE, room, STEP, type CampCleanupState, type Dir } from './logic';
 
 const DIRS: readonly Dir[] = ['up', 'right', 'down', 'left'];
 
@@ -41,7 +41,7 @@ export function campCleanupBot(
     const from = safe.length && nextFloat(rng) > 0.1 ? safe : ways;
     return from[Math.floor(nextFloat(rng) * from.length)] ?? null;
   }
-  const wanted = s.trash.filter((t) => bagsOf(s, t.owner) < s.quota);
+  const wanted = s.trash.filter((t) => !hasEnough(s, t.owner));
   const goals = new Set((wanted.length ? wanted : s.trash).map((t) => `${t.x},${t.y}`));
   // Breadth-first from each first step.
   const seen = new Set<string>([`${head.x},${head.y}`]);

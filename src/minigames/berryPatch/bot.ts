@@ -9,6 +9,7 @@
  */
 import { playing } from '../quick/turns';
 import { DIRS, distances, keyOf, step, type Maze } from './mazes';
+import { teamOf } from './spare';
 import {
   goal,
   hidden,
@@ -72,7 +73,7 @@ export function nearestToGoal(s: BerryPatchState): string | undefined {
   const left = leftOf(s);
   const short = (id: string) => goal(s, id) - pickedBy(s, id);
   return poolOf(s)
-    .filter((id) => (left[id] ?? 0) > 0)
+    .filter((id) => (left[teamOf(s, id)] ?? 0) > 0)
     .sort((a, b) => short(a) - short(b))[0];
 }
 
@@ -119,7 +120,9 @@ export function berryPatchBot(s: BerryPatchState): BerryMove | null {
     s.carrying < 0 && s.honey.has(k) && dist[k]! >= 0 && dist[k]! <= POT_NEAR;
   // The berries of the hiker closest to their goal first, then any.
   const target = nearestToGoal(s);
-  const wanted = (k: number) => potNear(k) || (s.berries.has(k) && s.owner.get(k) === target);
+  const wanted = (k: number) =>
+    potNear(k) ||
+    (s.berries.has(k) && target !== undefined && s.owner.get(k) === teamOf(s, target));
   const anyBerry = (k: number) => potNear(k) || s.berries.has(k);
   const safe = firstStep(m, from, wanted, avoid) ?? firstStep(m, from, anyBerry, avoid);
   if (safe !== null) return safe === 'here' ? null : safe;

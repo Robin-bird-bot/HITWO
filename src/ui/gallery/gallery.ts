@@ -28,6 +28,7 @@ import {
   type TileRecord,
 } from '../../minigames/galleryTiles';
 import { spotHiker } from '../../minigames/hikers';
+import { PASS_AND_PLAY } from '../../minigames/coopTest';
 import { POPUPS } from '../../minigames/popups';
 import type { Bar, BarKind } from '../../minigames/popups/types';
 import { posterFor, type PosterSize } from '../reveal/posterPath';
@@ -375,13 +376,18 @@ export function tileAtTier(
  * ideas, tuning helpers) and the settings that make a tile what it is (Dodge's
  * animal, Crossing's version, the Eagle's version: the tiles pick those), so
  * Woods Monster and Mixed Crossing stay a click away there. The tier is on
- * the page; the hikers are the picked ones.
+ * the page; the hikers are the picked ones. PASS AND PLAY is last on every
+ * game (72-pass-and-play.md, section 7.4).
  */
 export function moreSettings(tile: GalleryTile, dev: boolean): MinigameSetting[] {
   const own = new Set<string>([...Object.keys(tile.settings), ...VERSION_SETTINGS]);
-  return tile.info.settings.filter(
-    (s) => s.id !== 'tier' && s.kind !== 'hikers' && (dev || (!s.dev && !own.has(s.id))),
-  );
+  return [
+    ...tile.info.settings.filter(
+      (s) => s.id !== 'tier' && s.kind !== 'hikers' && (dev || (!s.dev && !own.has(s.id))),
+    ),
+    // Pass and play's switch (72, section 7.4).
+    PASS_AND_PLAY,
+  ];
 }
 
 // ── Who's Playing? ───────────────────────────────────────────────────────────

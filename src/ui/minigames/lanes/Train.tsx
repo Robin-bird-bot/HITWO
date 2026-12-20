@@ -9,7 +9,9 @@
  * show through, dimmed, and trains only appear as they come out of it. On a
  * phone (60-phone-controls.md, section 8): the RUN stick runs, and pushed up
  * or down it hops a track, once per push; a swipe up or down hops too
- * (phoneLanes.ts).
+ * (phoneLanes.ts). In pass and play (72-pass-and-play.md, section 7.3) the
+ * clock is cut into the players' parts, and the other player's hikers wait
+ * after the current player's, dimmed.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { asset } from '../../../config/assets';
@@ -49,6 +51,9 @@ import { usePhoneInput } from '../phone';
 import { usePhoneHintLine, usePlayerTouch } from '../phone/playTouch';
 import { stickHop, TRAIN_PHONE } from './phoneLanes';
 import { frameSec, useCountingIn, useGameSpeedRef } from '../gameClock';
+import { inPart, resumeRun } from '../../../minigames/coop';
+import { useCoopOwners, useCoopWait } from '../coopPlay';
+import { CoopTimerBar } from '../CoopTimerBar';
 
 const T = BALANCE.minigames.train;
 const FIXED = 1 / 120;
@@ -143,6 +148,7 @@ function GearSprite({ gear, top }: { gear: Gear; top: number }) {
 export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
   const fogPick = pickOf(settings, 'fog');
+  const coopOwners = useCoopOwners();
   const [game, setGame] = useState(() =>
     newTrain(
       {
@@ -154,6 +160,8 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
         extraLives: perHikerCounts(settings, 'prep.lives'),
         slower: slowerShare(prepNumber(settings, 'prep.slower')),
         brighter: prepNumber(settings, 'prep.brighter'),
+        // Pass and play (72, section 7.3): the clock split between the players.
+        ...(coopOwners ? { coop: coopOwners } : {}),
       },
       hikers.map((h) => h.id),
       seed,
@@ -264,6 +272,13 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
     if (on) held.current.push(dir);
     steer();
   };
+  // Pass and play: a new part stands still until the handoff's CONTINUE (and
+  // its 3-2-1). The next player starts with no run key held (the last
+  // player's let go went unheard while the device passed).
+  useCoopWait(game.coop, () => {
+    held.current = [];
+    setGame((g) => (g.coop ? { ...g, coop: resumeRun(g.coop), run: 0 } : g));
+  });
   useKeys(
     running,
     (k) => {
@@ -450,13 +465,27 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
           <Bar value={got / game.goal} />
         </div>
         <div className={`${ui.box} ${hud.tier}`}>TIER {TIER_LABELS[tier]}</div>
-        <div className={`${ui.box} ${styles.clock}`}>{clock(left)}</div>
+        {game.coop && game.coop.parts.length > 1 ? (
+          // Pass and play: the clock cut into the players' parts, filling as it goes (72, section 7.3).
+          <div className={`${ui.box} ${styles.clock}`} data-coop="">
+            <CoopTimerBar run={game.coop} at={game.lengthSec - left} />
+          </div>
+        ) : (
+          <div className={`${ui.box} ${styles.clock}`}>{clock(left)}</div>
+        )}
 
         {/* Each hiker with their hearts; the active one outlined. */}
         <div className={`${ui.box} ${hud.panel}`}>
           <span className={styles.slots}>
-            {/* The hiker playing now leads (50, section 2). */}
-            {stripIds(game.order, who).map((id) => {
+            {/* The hiker playing now leads (50, section 2); in pass and play the
+                other player's hikers wait after, dimmed (72, section 7.3). */}
+            {[
+              ...stripIds(
+                game.order.filter((id) => inPart(game.coop, id)),
+                who,
+              ),
+              ...game.order.filter((id) => !inPart(game.coop, id)),
+            ].map((id) => {
               const lives = game.lives[id] ?? 0;
               return (
                 <span
@@ -464,6 +493,7 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
                   className={styles.slot}
                   data-active={(id === who && running) || undefined}
                   data-out={lives === 0 || undefined}
+                  data-waiting={!inPart(game.coop, id) || undefined}
                 >
                   <img
                     className={ui.sprite}

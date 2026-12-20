@@ -7,15 +7,24 @@
  *
  * Turning: the arrow keys or WASD, a swipe, or a tap on a side of the head.
  * On a phone (60-phone-controls.md, section 8): a swipe on the game.
+ *
+ * Pass and play (72-pass-and-play.md, sections 7.3 and 7.4): the time bar is
+ * cut into the players' parts; the part's hikers lead the bottom bar and the
+ * other player's wait after them, dimmed. A player's hikers count
+ * together: the words show the player's bags of their quota, and the squares
+ * fill in line order.
  */
 import { useRef, useState } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import {
-  bagsOf,
+  hasEnough,
   newCampCleanup,
+  quotaOf,
   result,
   STEP,
+  teamBags,
+  teamOf,
   tick,
   turn,
   type CampCleanupOptions,
@@ -43,6 +52,9 @@ import { slowerShare } from '../../../minigames/popups/common';
 import { prepNumber } from '../../../minigames/prepare';
 import { campCleanupBot } from '../../../minigames/campCleanup/bot';
 import { useDemoBot, useDemoMode } from '../demo';
+import { inPart, partFirst, resumeRun } from '../../../minigames/coop';
+import { useCoopOwners, useCoopWait } from '../coopPlay';
+import { CoopTimerBar } from '../CoopTimerBar';
 
 const C = BALANCE.minigames.campCleanup;
 const file = (f: string) => `minigames/camp-cleanup/${f}`;
@@ -90,13 +102,17 @@ const ARROW: Readonly<Record<Dir, string>> = {
 };
 
 export function CampCleanup({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
+  const coopOwners = useCoopOwners();
   const [game, setGame] = useState<CampCleanupState>(() =>
     newCampCleanup(
-      campOptions(settings),
+      // Pass and play (72, section 7.3): the time split between the players.
+      { ...campOptions(settings), ...(coopOwners ? { coop: coopOwners } : {}) },
       hikers.map((h) => h.id),
       seed,
     ),
   );
+  // Pass and play: a new part stands still until the handoff's CONTINUE (and its 3-2-1).
+  useCoopWait(game.coop, () => setGame((g) => (g.coop ? { ...g, coop: resumeRun(g.coop) } : g)));
   // Where a cell's top-left is in scene units.
   const at = gridAt(game);
   const cellX = (x: number) => at.x + x * C.cell;
@@ -140,7 +156,17 @@ export function CampCleanup({ settings, hikers, seed, onDone, still = false }: P
 
   const litArt = (f: string, color: string) => lit[litKey(file(f), color)] ?? asset(file(f));
   const colorOf = (id: string) => byId(id)?.color ?? '#d3dfaf';
-  const done = (id: string) => bagsOf(game, id) >= game.quota;
+  const done = (id: string) => hasEnough(game, id);
+  // Pass and play: the other player's hikers wait, dimmed, after the part's (72, section 7.3).
+  const run = game.coop;
+  const waiting = (id: string) => !inPart(run, id);
+  // A hiker's own squares: a player's hikers fill theirs in line order (the last one takes any extra).
+  const ownBags = (id: string) => {
+    const team = teamOf(game, id);
+    const k = team.indexOf(id);
+    const n = teamBags(game, id) - k * game.quota;
+    return Math.max(0, k < team.length - 1 ? Math.min(game.quota, n) : n);
+  };
 
   // The crash: the line blinks, the bags that fell tumble and fade.
   const sinceCrash = game.lastCrash ? game.time - game.lastCrash.at : Infinity;
@@ -351,21 +377,29 @@ export function CampCleanup({ settings, hikers, seed, onDone, still = false }: P
 
         {/* The top HUD: the time left. */}
         <div className={`${ui.box} ${hud.name}`}>CAMP CLEANUP</div>
-        <div className={`${ui.box} ${hud.meter}`}>
-          <span>{game.over ? 'DONE' : `TIME ${Math.ceil(game.timeLeft)}S`}</span>
-          <Bar value={game.timeLeft / game.timeSec} live />
-        </div>
+        {run && run.parts.length > 1 ? (
+          // Pass and play: cut into the players' parts, filling as it goes, no seconds (72, section 7.3).
+          <div className={`${ui.box} ${hud.meter}`}>
+            <span>{game.over ? 'DONE' : 'TIME'}</span>
+            <CoopTimerBar run={run} at={game.timeSec - game.timeLeft} />
+          </div>
+        ) : (
+          <div className={`${ui.box} ${hud.meter}`}>
+            <span>{game.over ? 'DONE' : `TIME ${Math.ceil(game.timeLeft)}S`}</span>
+            <Bar value={game.timeLeft / game.timeSec} live />
+          </div>
+        )}
         <div className={`${ui.box} ${hud.tier}`}>TIER {TIER_LABELS[game.tier]}</div>
 
         <TurnBar
-          hikers={hikers}
+          hikers={partFirst(run, game.order).map(byId)}
+          waiting={waiting}
           word={(id) => {
-            const n = bagsOf(game, id);
-            if (game.over) return n >= game.quota ? 'PASSED' : 'FAILED';
-            return n >= game.quota ? 'DONE' : `${n} OF ${game.quota}`;
+            if (game.over) return done(id) ? 'PASSED' : 'FAILED';
+            return done(id) ? 'DONE' : `${teamBags(game, id)} OF ${quotaOf(game, id)}`;
           }}
           extra={(id) => {
-            const n = bagsOf(game, id);
+            const n = ownBags(id);
             return (
               <span className={styles.bags} aria-label={`${n} of ${game.quota} bags`}>
                 {Array.from(

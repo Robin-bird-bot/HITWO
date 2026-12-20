@@ -34,6 +34,8 @@ export interface ShellProps {
   word(id: string): string;
   active?: string;
   extra?(id: string): ReactNode;
+  /** Pass and play (72, section 7.3): the other player's hikers, dimmed until their part. */
+  waiting?(id: string): boolean;
   onPointerDown?(e: ReactPointerEvent): void;
   onPointerMove?(e: ReactPointerEvent): void;
   onPointerUp?(e: ReactPointerEvent): void;
@@ -56,6 +58,7 @@ export const GameShell = forwardRef<HTMLDivElement, ShellProps>(function GameShe
     word,
     active,
     extra,
+    waiting,
     onPointerDown,
     onPointerMove,
     onPointerUp,
@@ -87,7 +90,13 @@ export const GameShell = forwardRef<HTMLDivElement, ShellProps>(function GameShe
           </div>
         )}
         <div className={`${ui.box} ${hud.tier}`}>TIER {TIER_LABELS[tier]}</div>
-        <TurnBar hikers={hikers} word={word} active={active} extra={extra} />
+        <TurnBar
+          hikers={hikers}
+          word={word}
+          active={active}
+          extra={extra}
+          {...(waiting ? { waiting } : {})}
+        />
         {overlay}
       </div>
     </PixelScreen>

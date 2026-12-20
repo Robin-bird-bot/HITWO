@@ -24,10 +24,17 @@
  * hiker's chunk is empty they're out (and lose real energy) and the next
  * hiker takes over; the work done stays. **The work** clears the way for the
  * whole party; if every chunk runs out first, nobody gets past.
+ *
+ * **Pass and play** (72-pass-and-play.md, section 7.3): the game is measured
+ * in chunks, so a player's part is their hikers' chunks (each player's
+ * together, in line order). When the last of a player's chunks runs out, the
+ * swing plays out, then the game stands still until the handoff's CONTINUE
+ * and the next player's first hiker swings on.
  */
 import { BALANCE } from '../../config/balance';
 import { nextFloat, seedRng } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
+import { coopOrder, newRun, sideNow, sideOf, type CoopRun, type Side } from '../coop';
 import { passingResult } from '../passing';
 import type { MinigameResult, Tier } from '../types';
 
@@ -73,6 +80,14 @@ export interface TrailBlocksState {
   /** The last swing: its work and quality, when, and (Animals) where the ring was. */
   lastSwing?: { work: number; quality: Quality; at: number; ring?: { x: number; y: number } };
   swings: number;
+  /**
+   * Pass and play (72-pass-and-play.md, section 7.3): the players' parts, in
+   * chunks (one a hiker). A new part stands still until the handoff's
+   * CONTINUE.
+   */
+  coop?: CoopRun;
+  /** Pass and play: a new part's handoff waits for the last swing to play out. */
+  passing?: true;
   rng: RngState;
 }
 
@@ -130,13 +145,19 @@ export function newTrailBlocks(
     lessWork?: number;
     /** Prepare SNACK: each makes every hiker's energy chunk bigger. */
     snacks?: number;
+    /** Pass and play (72, section 7.3): each hiker's player; the chunks are split between them. */
+    coop?: Readonly<Record<string, Side>>;
   },
-  order: readonly string[],
+  order0: readonly string[],
   seed: number,
 ): TrailBlocksState {
   const rng = seedRng(seed);
   const w = B.work[options.tier];
   const chunkSize = B.chunk * (1 + Math.max(0, options.snacks ?? 0) * B.snack);
+  // Pass and play: each player's chunks together (as the play stage lines them up).
+  const order = options.coop
+    ? coopOrder(order0, options.coop, sideOf(options.coop, order0[0] ?? ''))
+    : order0;
   return {
     version: options.version,
     tier: options.tier,
@@ -160,9 +181,17 @@ export function newTrailBlocks(
     circle: 0,
     ring: newRing(rng, options.tier),
     swings: 0,
+    ...(options.coop ? { coop: newRun(options.coop, order.length, order, {}) } : {}),
     rng,
   };
 }
+
+/**
+ * Pass and play: how many chunks have been spent (the parts' measure), part
+ * way through the one being spent.
+ */
+export const chunksSpent = (s: TrailBlocksState): number =>
+  s.chunks.reduce((n, c) => n + (1 - c / s.chunkSize), 0);
 
 // ── The controls ───────────────────────────────────────────────────────────
 
@@ -370,6 +399,14 @@ function land(
   }
   if (done >= s.total) return { ...s, phase: 'cleared' };
   if (active >= s.order.length) return { ...s, phase: 'out' };
+  // Pass and play: the next hiker is the other player's, so their part starts
+  // (the handoff once this swing has played out).
+  const run = s.coop;
+  if (run && sideOf(run.owners, s.order[active]!) !== sideNow(run)) {
+    const side = sideOf(run.owners, s.order[active]!);
+    const at = run.parts.findIndex((p, k) => k > run.at && p.side === side);
+    if (at > run.at) s = { ...s, coop: { ...run, at }, passing: true };
+  }
   return { ...s, phase: 'swing', swingLeft: Math.max(B.swingSec, B.freezeSec) };
 }
 
@@ -404,14 +441,14 @@ function sweep(s: TrailBlocksState, dt: number): TrailBlocksState {
 
 /** A press: Chop, River and Animals swing now (the Rockslide swings on release). */
 export function press(s: TrailBlocksState): TrailBlocksState {
-  if (s.phase !== 'play' || s.version === 'rockslide') return s;
+  if (s.phase !== 'play' || s.version === 'rockslide' || s.coop?.wait) return s;
   const j = judge(s);
   return land(s, j.quality, j.accuracy, j.spot);
 }
 
 /** Letting go of the Rockslide's power bar: the swing. */
 export function release(s: TrailBlocksState): TrailBlocksState {
-  if (s.phase !== 'play' || s.version !== 'rockslide' || s.held <= 0) return s;
+  if (s.phase !== 'play' || s.version !== 'rockslide' || s.held <= 0 || s.coop?.wait) return s;
   const j = judge(s);
   return land(s, j.quality, j.accuracy);
 }
@@ -422,11 +459,19 @@ export function release(s: TrailBlocksState): TrailBlocksState {
  * circle shrinks (one that passes the ring is a miss).
  */
 export function tick(s0: TrailBlocksState, dt: number, holding: boolean): TrailBlocksState {
-  if (s0.phase === 'cleared' || s0.phase === 'out') return s0;
+  // Pass and play: still while the device passes.
+  if (s0.phase === 'cleared' || s0.phase === 'out' || s0.coop?.wait) return s0;
   let s: TrailBlocksState = { ...s0, time: s0.time + dt };
   if (s.phase === 'swing') {
     const swingLeft = s.swingLeft - dt;
-    return swingLeft <= 0 ? moveOn({ ...s, phase: 'play', swingLeft: 0 }) : { ...s, swingLeft };
+    if (swingLeft > 0) return { ...s, swingLeft };
+    s = moveOn({ ...s, phase: 'play', swingLeft: 0 });
+    // Pass and play: the last player's swing has played out; the device passes.
+    if (s.passing && s.coop) {
+      s = { ...s, coop: { ...s.coop, wait: true } };
+      delete s.passing;
+    }
+    return s;
   }
   if (s.version === 'chop' || s.version === 'river') s = sweep(s, dt);
   if (s.version === 'rockslide' && holding) s = { ...s, held: s.held + dt };

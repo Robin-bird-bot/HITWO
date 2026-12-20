@@ -13,9 +13,10 @@
  * Settings are remembered on this device. Nothing touches the saved hike,
  * XP, stats or anything else in a run.
  */
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { MINIGAMES, MINIGAMES_BY_CATEGORY } from '../../minigames/catalog';
 import { spotHiker, type TestPacks } from '../../minigames/hikers';
+import { PASS_AND_PLAY, pretendHikers, pretendTeams } from '../../minigames/coopTest';
 import type {
   MinigameInfo,
   MinigameSetting,
@@ -65,7 +66,15 @@ export function MinigameTesting({ onBack }: { onBack(): void }) {
     setPacks(next);
     writePacks(next);
   };
-  const hikers = testHikers(hikerIds, packs);
+  // One list while the picks and packs stay (the game's pass and play teams follow it).
+  const hikerKey = hikerIds.join(',');
+  const hikers = useMemo(
+    () => testHikers(hikerKey ? hikerKey.split(',') : [], packs),
+    [hikerKey, packs],
+  );
+  // PASS AND PLAY (72, section 7.4): two pretend players, two hikers each.
+  const coop = useMemo(() => pretendTeams(hikers, settings), [hikers, settings]);
+  const coopHikers = useMemo(() => pretendHikers(hikers, coop), [hikers, coop]);
 
   return (
     <div className={styles.backdrop}>
@@ -128,7 +137,7 @@ export function MinigameTesting({ onBack }: { onBack(): void }) {
                 ))}
 
               <div className={styles.settings}>
-                {active.settings
+                {[...active.settings, PASS_AND_PLAY]
                   .filter(
                     (s) =>
                       s.kind === 'range' ||
@@ -200,8 +209,9 @@ export function MinigameTesting({ onBack }: { onBack(): void }) {
       {testing && challenge && (
         <MinigameFlow
           challenge={challenge}
-          hikers={hikers}
+          hikers={coopHikers}
           settings={settings}
+          {...(coop ? { coop } : {})}
           testMode
           onBack={() => setTesting(false)}
         />

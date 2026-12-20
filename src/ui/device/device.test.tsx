@@ -150,7 +150,7 @@ describe('held upright (section 3)', () => {
   it('pauses a running minigame (game speed 0) and resumes it when the phone turns back', () => {
     expect(playStage).toMatch(/const upright = useHeldUpright\(\);/);
     expect(playStage).toMatch(
-      /<GameSpeed\.Provider value=\{counting \|\| upright \? 0 : speedOf\(settings\)\}>/,
+      /<GameSpeed\.Provider value=\{counting \|\| upright \|\| still \? 0 : speedOf\(settings\)\}>/,
     );
     // At speed 0 no game time passes; turned back, it runs at its own speed again.
     expect(frameSec(1000, 0)).toBe(0);

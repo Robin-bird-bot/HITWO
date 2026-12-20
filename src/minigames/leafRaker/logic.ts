@@ -23,6 +23,16 @@
  * - **By tier:** from Tier III gusts blow loose leaves a short way (not the
  *   ones against the rake, nor those on the tarp); from Tier IV the ones
  *   near the tarp's edge can blow off too.
+ * - **Pass and play** (72-pass-and-play.md, sections 7.3 and 7.4): the clock
+ *   is cut into the players' parts (`coop`). A player's hikers share one
+ *   color, so their leaves count together against the sum of their goals
+ *   (`teams`), and they pass or fail together. In a part the player's first
+ *   hiker rakes and only their leaves are on the lawn (with the plain ones).
+ *   At a part's end (or once that player has enough, skipping the rest of
+ *   it) their count is kept (`banked`), their leaves go, the next player's
+ *   come out where they were scattered, and the game stands still until the
+ *   handoff's CONTINUE. The hiker, the rake and the plain leaves stay where
+ *   they are.
  *
  * Pure and seeded. Scene units (320 × 240); a leaf's (x, y) is its middle,
  * the hiker's is their middle at hand height.
@@ -31,6 +41,7 @@ import { BALANCE } from '../../config/balance';
 import { int, nextFloat, pick, seedRng, shuffle } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { LEAF_KINDS, type LeafKind } from '../leafSearch/shapes';
+import { cutPart, inPart, newRun, partIndexAt, teamsOf, type CoopRun, type Side } from '../coop';
 import { passFailResult } from '../lineup';
 import type { MinigameResult, Tier } from '../types';
 
@@ -111,6 +122,16 @@ export interface LeafRakerState {
   final: Readonly<Record<string, number>> | null;
   time: number;
   over: boolean;
+  /**
+   * Pass and play (72, section 7.3): the players' parts of the clock (in
+   * seconds gone, `sec - timeLeft`). A new part stands still until the
+   * handoff's CONTINUE.
+   */
+  coop?: CoopRun;
+  /** Pass and play (72, section 7.4): each hiker's team, keyed by their player's first hiker. */
+  teams?: Readonly<Record<string, string>>;
+  /** Pass and play: the leaves on the tarp of the hikers whose part is over, as it ended. */
+  banked?: Readonly<Record<string, number>>;
   rng: RngState;
 }
 
@@ -123,6 +144,8 @@ export interface LeafRakerOptions {
   gusts?: 'auto' | 'on' | 'off';
   /** The tarp's edge: Auto follows the tier (from IV). */
   edge?: 'auto' | 'on' | 'off';
+  /** Pass and play (72, section 7.3): each hiker's player; the clock is split between them. */
+  coop?: Readonly<Record<string, Side>>;
 }
 
 /** Seconds between gusts: the tier's (from III), or the override's (0: none). */
@@ -162,18 +185,39 @@ export const tarpDepth = (x: number, y: number): number =>
 export const onTarpCount = (s: Pick<LeafRakerState, 'leaves'>, owner: string | null): number =>
   s.leaves.filter((l) => l.owner === owner && onTarp(l.x, l.y)).length;
 
+type Counting = Pick<LeafRakerState, 'leaves' | 'order' | 'goal' | 'teams' | 'banked'>;
+
+/** A hiker's leaves on the tarp now (in pass and play, as their part ended once it has). */
+const ownCount = (s: Pick<LeafRakerState, 'leaves' | 'banked'>, id: string): number =>
+  s.banked?.[id] ?? onTarpCount(s, id);
+
 /** Each hiker's leaves on the tarp now, in line order. */
-export function counts(s: Pick<LeafRakerState, 'leaves' | 'order'>): Record<string, number> {
-  return Object.fromEntries(s.order.map((id) => [id, onTarpCount(s, id)]));
+export function counts(
+  s: Pick<LeafRakerState, 'leaves' | 'order' | 'banked'>,
+): Record<string, number> {
+  return Object.fromEntries(s.order.map((id) => [id, ownCount(s, id)]));
 }
 
-/** The party's leaves that count on the tarp: each hiker's, up to their goal. */
-export const partyCount = (s: Pick<LeafRakerState, 'leaves' | 'order' | 'goal'>): number =>
-  s.order.reduce((n, id) => n + Math.min(s.goal, onTarpCount(s, id)), 0);
+/** A hiker's team: their player's hikers in pass and play (72, section 7.4), else just them. */
+export const teamOf = (s: Pick<LeafRakerState, 'order' | 'teams'>, id: string): string[] =>
+  s.teams ? s.order.filter((h) => s.teams![h] === s.teams![id]) : [id];
 
-/** Whether a hiker still needs leaves on the tarp. */
-export const needs = (s: Pick<LeafRakerState, 'leaves' | 'goal'>, id: string): boolean =>
-  onTarpCount(s, id) < s.goal;
+/** A hiker's team's leaves on the tarp, all together. */
+export const teamCount = (s: Counting, id: string): number =>
+  teamOf(s, id).reduce((n, h) => n + ownCount(s, h), 0);
+
+/** A hiker's goal: their team's, the sum of each hiker's (72, section 7.4). */
+export const goalOf = (s: Pick<LeafRakerState, 'order' | 'teams' | 'goal'>, id: string): number =>
+  s.goal * teamOf(s, id).length;
+
+/** The party's leaves that count on the tarp: each hiker's (each team's), up to their goal. */
+export const partyCount = (s: Counting): number =>
+  s.order
+    .filter((id) => !s.teams || s.teams[id] === id)
+    .reduce((n, id) => n + Math.min(goalOf(s, id), teamCount(s, id)), 0);
+
+/** Whether a hiker (with their team, in pass and play) still needs leaves on the tarp. */
+export const needs = (s: Counting, id: string): boolean => teamCount(s, id) < goalOf(s, id);
 
 /** The tarp's middle. */
 export const TARP_MIDDLE = { x: T.x + T.w / 2, y: T.y + T.h / 2 } as const;
@@ -310,6 +354,9 @@ export function newLeafRaker(
   const goal = Math.max(1, Math.round(opts.goal ?? LR.tiers[tier].goal));
   const sec = Math.max(1, opts.sec ?? secFor(order.length));
   const lawn = newLawn(rng, order, goal, LR.tiers[tier].plain, sec, gustEveryFor(tier, opts.gusts));
+  // Pass and play: only the first part's player's leaves (and the plain ones) are out.
+  const run = opts.coop ? newRun(opts.coop, sec, order) : undefined;
+  const out = (l: Leaf) => l.owner === null || inPart(run, l.owner);
   return {
     tier,
     order,
@@ -317,7 +364,7 @@ export function newLeafRaker(
     sec,
     timeLeft: sec,
     lawn,
-    leaves: lawn.leaves.map((l) => ({ ...l })),
+    leaves: lawn.leaves.filter(out).map((l) => ({ ...l })),
     x: LR.start.x,
     y: LR.start.y,
     angle: START_ANGLE,
@@ -336,12 +383,14 @@ export function newLeafRaker(
     final: null,
     time: 0,
     over: false,
+    ...(run && opts.coop ? { coop: run, teams: teamsOf(order, opts.coop), banked: {} } : {}),
     rng,
   };
 }
 
-/** The raker: the first hiker in line. */
-export const raker = (s: Pick<LeafRakerState, 'order'>): string | undefined => s.order[0];
+/** The raker: the first hiker in line (in pass and play, the part's player's first). */
+export const raker = (s: Pick<LeafRakerState, 'order' | 'coop'>): string | undefined =>
+  s.order.find((id) => inPart(s.coop, id));
 
 // ── Input ─────────────────────────────────────────────────────────────────
 
@@ -524,6 +573,49 @@ function finish(s: LeafRakerState, outcome: Outcome): LeafRakerState {
   };
 }
 
+/** How far into the clock it is (the parts' measure). */
+const gone = (s: Pick<LeafRakerState, 'sec' | 'timeLeft'>) => s.sec - s.timeLeft;
+
+/**
+ * Pass and play: part `at` starts. The last part's hikers keep their count,
+ * their leaves go and the new player's come out where they were scattered;
+ * the new player's first hiker takes the rake where it is, and the game
+ * stands still for the handoff.
+ */
+function startPart(s: LeafRakerState, at: number): LeafRakerState {
+  if (!s.coop) return s;
+  const was = s.coop;
+  const coop: CoopRun = { ...was, at, wait: true };
+  const banked = { ...s.banked };
+  for (const id of s.order) if (inPart(was, id)) banked[id] = onTarpCount(s, id);
+  const theirs = (l: Leaf) => l.owner !== null && inPart(coop, l.owner);
+  return {
+    ...s,
+    coop,
+    banked,
+    leaves: [
+      ...s.leaves.filter((l) => l.owner === null),
+      ...s.lawn.leaves.filter(theirs).map((l) => ({ ...l })),
+    ],
+    walkX: 0,
+    walkY: 0,
+    drag: null,
+    touching: 0,
+  };
+}
+
+/**
+ * The part's player has enough: in pass and play the rest of their part is
+ * skipped (the clock is that much shorter) and the next part starts; after
+ * the last part (or without pass and play), the game ends.
+ */
+function enough(s: LeafRakerState): LeafRakerState {
+  const run = s.coop;
+  if (!run || run.at >= run.parts.length - 1) return finish(s, 'made');
+  const { run: cut, by } = cutPart(run, gone(s));
+  return startPart({ ...s, coop: cut, sec: s.sec - by, timeLeft: s.timeLeft - by }, run.at + 1);
+}
+
 function rake(s0: LeafRakerState, dt: number): LeafRakerState {
   const leaves = [...s0.leaves];
   const n = Math.max(1, Math.ceil(dt / LR.maxStep - 1e-9));
@@ -541,25 +633,38 @@ function rake(s0: LeafRakerState, dt: number): LeafRakerState {
   const caught =
     before === 0 && s.touching > 0 && (s.catchAt === null || s.time - s.catchAt >= LR.catchGapSec);
   s = { ...s, leaves, ...(caught ? { catchAt: s.time } : {}) };
-  if (s.order.every((id) => !needs(s, id))) return finish(s, 'made');
+  // (In pass and play, the part's player's hikers.)
+  if (s.order.every((id) => !inPart(s.coop, id) || !needs(s, id))) return enough(s);
   const timeLeft = Math.max(0, s.timeLeft - dt);
   if (timeLeft <= 0) return finish({ ...s, timeLeft }, 'short');
+  // Pass and play: a new part starts (and stands still for the handoff).
+  if (s.coop) {
+    const at = partIndexAt(s.coop.parts, s.sec - timeLeft);
+    if (at > s.coop.at) return startPart({ ...s, timeLeft }, at);
+  }
   return { ...s, timeLeft };
 }
 
 export function tick(s: LeafRakerState, dt: number): LeafRakerState {
-  if (s.over) return s;
+  // Pass and play: still while the device passes.
+  if (s.over || s.coop?.wait) return s;
   const time = s.time + dt;
   if (s.stage === 'play') return rake({ ...s, time }, dt);
   const t = s.stageTime + dt;
   return { ...s, time, stageTime: t, ...(t >= LR.doneSec ? { over: true } : {}) };
 }
 
-/** Whether a hiker made it: enough of their leaves on the tarp at the end (or now). */
+/**
+ * Whether a hiker made it: enough of their leaves on the tarp at the end (or
+ * now). In pass and play, their team's leaves against their team's goal.
+ */
 export const made = (s: LeafRakerState, id: string): boolean =>
-  (s.final?.[id] ?? onTarpCount(s, id)) >= s.goal;
+  teamOf(s, id).reduce((n, h) => n + (s.final?.[h] ?? ownCount(s, h)), 0) >= goalOf(s, id);
 
-/** Each hiker on their own count: enough of their leaves on the tarp passes, fewer fails. */
+/**
+ * Each hiker on their own count: enough of their leaves on the tarp passes,
+ * fewer fails (in pass and play, a player's hikers together).
+ */
 export function result(s: LeafRakerState): MinigameResult {
   return passFailResult(s.order, (id) => made(s, id));
 }

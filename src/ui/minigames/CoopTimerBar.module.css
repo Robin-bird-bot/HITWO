@@ -1,0 +1,47 @@
+/* A `time` game's bar cut into the players' parts (72 section 7.3), in scene units. */
+
+.bar {
+  position: relative;
+  display: flex;
+  gap: 1px;
+  width: 94px;
+  height: 7px;
+}
+
+/* A player's part: their color fills it as the game goes. */
+.part {
+  position: relative;
+  height: 100%;
+  border: 0.5px solid var(--c);
+  border-radius: 1px;
+  background: #111a10;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: var(--c);
+}
+
+/* The player's name inside it. */
+.who {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-size: 3.5px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  color: #f1eadb;
+  text-shadow:
+    0 0.5px 0 #111a10,
+    0.5px 0 0 #111a10,
+    -0.5px 0 0 #111a10,
+    0 -0.5px 0 #111a10;
+}

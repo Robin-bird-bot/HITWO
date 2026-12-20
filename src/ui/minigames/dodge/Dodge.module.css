@@ -250,6 +250,11 @@
   filter: grayscale(1) brightness(0.7);
 }
 
+/* Pass and play: the other player's hikers wait for their part (72, section 7.3). */
+.slot[data-waiting] {
+  opacity: 0.4;
+}
+
 .slotName {
   font-size: 4px;
 }

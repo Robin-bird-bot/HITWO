@@ -259,7 +259,13 @@ import { SkillTrails } from '../trails/SkillTrails';
 import { PartyLevel } from '../trails/PartyLevel';
 import { useSkillTrails } from '../trails/useSkillTrails';
 import { MinigameFlow } from '../minigames/MinigameFlow';
-import { changesOf, finishAction, minigameHikersFor, popupFor } from '../challenge/minigameOnTile';
+import {
+  changesOf,
+  coopTeamsFor,
+  finishAction,
+  minigameHikersFor,
+  popupFor,
+} from '../challenge/minigameOnTile';
 import { atTrailhead } from '../../engine/challenges/infoboard';
 import { gogglesOn } from '../../engine/items/phoneApps';
 import { signsShowing } from '../../engine/challenges/trailSign';
@@ -765,7 +771,10 @@ export function GameScreen({
   const minigame = useMemo(() => {
     if (!openChallenge || openChallenge.alternative) return undefined;
     const challenge = popupFor(state, openChallenge);
-    return challenge && { challenge, hikers: minigameHikersFor(state, openChallenge) };
+    if (!challenge) return undefined;
+    const hikers = minigameHikersFor(state, openChallenge);
+    // Pass and play (72, section 7): who plays which hiker, the player up first.
+    return { challenge, hikers, coop: coopTeamsFor(state, hikers) };
     // Only a new challenge changes the pop-up: the game runs inside it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openChallenge]);
@@ -2950,6 +2959,12 @@ export function GameScreen({
                   hikers={minigame.hikers}
                   settings={minigame.challenge.settings ?? {}}
                   {...(minigameMods ? { mods: minigameMods } : {})}
+                  {...(minigame.coop
+                    ? {
+                        coop: minigame.coop,
+                        onPass: (player: 0 | 1) => dispatch({ type: 'passDevice', player }),
+                      }
+                    : {})}
                   // After a crash its demo waits for PLAY; twice in a row, there's none (68, section 5).
                   {...(crashed ? { lightDemo: demoAfterCrash(crashed) } : {})}
                   onFinish={(result, spent, skipped) =>

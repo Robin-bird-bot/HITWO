@@ -37,6 +37,14 @@
  *
  * Wall positions: x across, h up from the start.
  *
+ * - **Pass and play** (72-pass-and-play.md, sections 7.2 and 7.4): a
+ *   player's hikers share one color, so each hold is in a player's color
+ *   (`team`, keyed by their first hiker) and remembers whose move it is
+ *   (`by`: the hiker a fall costs). Each sequence plays one player's moves,
+ *   then the other's, the player who plays first first, so the device passes
+ *   between them. A hiker out of tries hands their moves to a teammate still
+ *   in; the player's last one out, and their color goes as a hiker's does.
+ *
  * TODO(wyatt): 5 or 6 hikers can't share 8 or 9 turns evenly. Wyatt doesn't
  * expect parties that big, so for now the extra turns go to some hikers.
  */
@@ -44,6 +52,7 @@ import { BALANCE } from '../../config/balance';
 import { nextFloat, seedRng, shuffle } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { passingResult } from '../passing';
+import { coopOrder, sideOf, teamsOf, type Side } from '../coop';
 import type { MinigameResult, Pay, Tier } from '../types';
 
 const R = BALANCE.minigames.rockClimb;
@@ -56,6 +65,8 @@ export interface Hold {
   color: string | null;
   /** Its place on the planned path (null: a decoy). */
   path: number | null;
+  /** Pass and play: the hiker whose move it is (the color is their player's). */
+  by?: string;
 }
 
 export interface RockClimbOptions {
@@ -74,6 +85,8 @@ export interface RockClimbOptions {
   extraTries?: Readonly<Record<string, number>>;
   /** Prepare FOOD: each makes the arrow swing a share slower (24-challenges-reset.md, section 5). */
   slower?: number;
+  /** Pass and play (72, section 7): each hiker's player. */
+  coop?: Readonly<Record<string, Side>>;
 }
 
 /** `fall`: dropping off the screen, then the box, then the camera back to the last hold. */
@@ -95,6 +108,9 @@ export interface RockClimbState {
   /** The top line (its height), and the last move's color: the jump over it. */
   topH: number;
   topColor: string | null;
+  /** Pass and play: each hiker's player (their first hiker's id, the color), and whose the top's move is. */
+  team?: Readonly<Record<string, string>>;
+  topBy?: string;
   reach: number;
   oneTry: boolean;
   swingSec: number;
@@ -160,10 +176,23 @@ export function makeSequence(rng: RngState, order: readonly string[]): string[] 
   return shuffle(rng, items);
 }
 
-/** The color for each move along the path: sequences one after another. */
-export function colorsFor(rng: RngState, order: readonly string[], n: number): string[] {
+/**
+ * The color for each move along the path: sequences one after another. In
+ * pass and play (`owners`), each sequence plays one player's moves, then the
+ * other's (the first hiker's player first).
+ */
+export function colorsFor(
+  rng: RngState,
+  order: readonly string[],
+  n: number,
+  owners?: Readonly<Record<string, Side>>,
+): string[] {
   const out: string[] = [];
-  while (out.length < n) out.push(...makeSequence(rng, order));
+  const first = owners && order[0] !== undefined ? sideOf(owners, order[0]) : 0;
+  while (out.length < n) {
+    const seq = makeSequence(rng, order);
+    out.push(...(owners ? coopOrder(seq, owners, first) : seq));
+  }
   return out.slice(0, n);
 }
 
@@ -178,10 +207,15 @@ export function planWall(
   tier: Tier,
   order: readonly string[],
   count: number,
-): { holds: Hold[]; path: number[]; topH: number; topColor: string | null } {
+  owners?: Readonly<Record<string, Side>>,
+): { holds: Hold[]; path: number[]; topH: number; topColor: string | null; topBy?: string } {
   const t = R.tiers[tier];
   // One more color than holds: the last move is the jump over the top.
-  const colors = colorsFor(rng, order, count + 1);
+  const movers = colorsFor(rng, order, count + 1, owners);
+  // Pass and play: each move in its hiker's player's color.
+  const team = owners ? teamsOf(order, owners) : undefined;
+  const colors = team ? movers.map((id) => team[id] ?? id) : movers;
+  const palette = team ? [...new Set(order.map((id) => team[id] ?? id))] : order;
   const holds: Hold[] = [];
   const path: number[] = [];
   let p = { x: 160, h: 0 };
@@ -197,7 +231,14 @@ export function planWall(
       break;
     }
     if (next === p) next = { x: p.x < 160 ? p.x + 30 : p.x - 30, h: p.h + 60 };
-    holds.push({ id: holds.length, x: next.x, h: next.h, color: colors[k]!, path: k });
+    holds.push({
+      id: holds.length,
+      x: next.x,
+      h: next.h,
+      color: colors[k]!,
+      path: k,
+      ...(team ? { by: movers[k]! } : {}),
+    });
     path.push(holds.length - 1);
     p = next;
   }
@@ -214,7 +255,7 @@ export function planWall(
           id: holds.length,
           x,
           h,
-          color: decoyColor(rng, order, holds, path, t.reach, x, h),
+          color: decoyColor(rng, palette, holds, path, t.reach, x, h),
           path: null,
         });
         break;
@@ -227,6 +268,7 @@ export function planWall(
     path,
     topH: top + lo + nextFloat(rng) * (hi - lo),
     topColor: colors[count] ?? null,
+    ...(team && movers[count] ? { topBy: movers[count] } : {}),
   };
 }
 
@@ -278,7 +320,13 @@ export function newRockClimb(
   // No timer unless the testing tab sets one.
   const timeSec = typeof options.timeSec === 'number' ? options.timeSec : 0;
   const each = typeof options.triesEach === 'number' ? options.triesEach : R.tries;
-  const { holds, path, topH, topColor } = planWall(rng, options.tier, order, count);
+  const { holds, path, topH, topColor, topBy } = planWall(
+    rng,
+    options.tier,
+    order,
+    count,
+    options.coop,
+  );
   return {
     tier: options.tier,
     order,
@@ -286,6 +334,8 @@ export function newRockClimb(
     path,
     topH,
     topColor,
+    ...(options.coop ? { team: teamsOf(order, options.coop) } : {}),
+    ...(topBy ? { topBy } : {}),
     reach: t.reach + (options.extraReach ?? 0),
     harness: options.harness ?? false,
     oneTry: options.tries === 'one' ? true : options.tries === 'any' ? false : t.oneTry,
@@ -319,6 +369,9 @@ export const onLastMove = (s: RockClimbState): boolean => s.pathAt >= s.path.len
 /** Whose color the active hand has (the next path hold's, or the top's), and which hand it is. */
 export const activeColor = (s: RockClimbState): string | null =>
   onLastMove(s) ? s.topColor : (nextHold(s)?.color ?? null);
+/** Whose move it is: the hand's hiker (in pass and play the color is their player's). */
+export const activeHiker = (s: RockClimbState): string | null =>
+  onLastMove(s) ? (s.topBy ?? s.topColor) : (nextHold(s)?.by ?? nextHold(s)?.color ?? null);
 export const activeHand = (s: RockClimbState): 'left' | 'right' =>
   s.moves % 2 === 0 ? 'left' : 'right';
 
@@ -445,8 +498,60 @@ export const fallSec = fallDropSec + R.fall.boxSec + R.fall.backSec;
  */
 export function goOut(s: RockClimbState, id: string, rng: RngState): RockClimbState {
   const out = [...s.out, id];
-  const left = s.order.filter((h) => !out.includes(h));
-  if (!left.length) return { ...s, out };
+  if (s.team) return goOutTeam(s, id, out, rng);
+  return recolorOut(
+    { ...s, out },
+    id,
+    s.order.filter((h) => !out.includes(h)),
+    rng,
+  );
+}
+
+/**
+ * Pass and play: a hiker out of tries hands their moves to their player's
+ * hikers still in, in turn. The player's last one out: their color goes to
+ * the other player, as one hiker's does, and those moves to that player's
+ * hikers still in.
+ */
+function goOutTeam(
+  s: RockClimbState,
+  id: string,
+  out: readonly string[],
+  rng: RngState,
+): RockClimbState {
+  const team = s.team!;
+  const key = team[id] ?? id;
+  const inNow = s.order.filter((h) => !out.includes(h));
+  const turn: Record<string, number> = {};
+  const hikerOf = (color: string | null): string | undefined => {
+    const list = inNow.filter((h) => team[h] === color);
+    if (!color || !list.length) return undefined;
+    const n = turn[color] ?? 0;
+    turn[color] = n + 1;
+    return list[n % list.length];
+  };
+  const keys = [...new Set(inNow.map((h) => team[h] ?? h))];
+  const next = keys.includes(key)
+    ? { ...s, out: [...out] }
+    : recolorOut({ ...s, out: [...out] }, key, keys, rng);
+  const holds = next.holds.map((h) =>
+    h.by !== undefined && out.includes(h.by) ? { ...h, by: hikerOf(h.color) ?? h.by } : h,
+  );
+  const topBy =
+    next.topBy !== undefined && out.includes(next.topBy)
+      ? (hikerOf(next.topColor) ?? next.topBy)
+      : next.topBy;
+  return { ...next, holds, ...(topBy !== undefined ? { topBy } : {}) };
+}
+
+/** A color goes (its hiker, or in pass and play its player, is out): its holds change to `left`'s. */
+function recolorOut(
+  s: RockClimbState,
+  id: string,
+  left: readonly string[],
+  rng: RngState,
+): RockClimbState {
+  if (!left.length) return s;
   const holds = s.holds.map((h) => ({ ...h }));
   const ids: number[] = [];
   const pickOf = (list: readonly string[]) => list[Math.floor(nextFloat(rng) * list.length)]!;
@@ -482,7 +587,6 @@ export function goOut(s: RockClimbState, id: string, rng: RngState): RockClimbSt
   }
   return {
     ...s,
-    out,
     holds,
     topColor,
     recolor: { at: s.time + fallDropSec + R.fall.boxSec, from: id, ids },
@@ -491,7 +595,7 @@ export function goOut(s: RockClimbState, id: string, rng: RngState): RockClimbSt
 
 /** No grab: a fall (section 2.1). It costs the hand's hiker a try and [1] energy, unless the Harness takes it. */
 function fall(s: RockClimbState): RockClimbState {
-  const by = activeColor(s);
+  const by = activeHiker(s);
   const base = { ...s, phase: 'fall' as const, phaseAt: s.time };
   const hand = handAt(s);
   const record = (free: boolean, isOut: boolean) =>

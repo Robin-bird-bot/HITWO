@@ -11,11 +11,14 @@
  * stills of the pop-up and of PLAY (63-phone-patch.md, sections 6 and 8).
  * Abandoned Ranger Station's `&lit=1`: the lights on and every bear shown
  * (64-touch-reworks.md, sections 1–2), e.g.
- * `#debug-minigame?game=creepyStation&tier=2&seed=4&lit=1`.
+ * `#debug-minigame?game=creepyStation&tier=2&seed=4&lit=1`. `&coop=1`: pass
+ * and play (72-pass-and-play.md, section 7.4), through its pop-up like
+ * `&popup=1`, with two pretend players (the first two hikers are player 1's).
  */
 import { useState } from 'react';
 import { defaultSettings, MINIGAME_BY_ID } from '../../minigames/catalog';
 import { spotHiker, testPack } from '../../minigames/hikers';
+import { PASS_AND_PLAY, pretendHikers, pretendTeams } from '../../minigames/coopTest';
 import type { MinigameResult } from '../../minigames/types';
 import { hashParams } from '../app/useHash';
 import { CountIn } from '../minigames/CountIn';
@@ -52,7 +55,7 @@ export function DebugMinigame({ hash }: { hash: string }) {
   // Anything else in the hash is a setting: &skin=rattlesnake, &floor=hot, &animal=bear.
   const extra = Object.fromEntries(
     [...p.entries()].filter(
-      ([k]) => !['game', 'tier', 'hikers', 'seed', 'demo', 'countin', 'popup'].includes(k),
+      ([k]) => !['game', 'tier', 'hikers', 'seed', 'demo', 'countin', 'popup', 'coop'].includes(k),
     ),
   );
   const settings = {
@@ -61,21 +64,28 @@ export function DebugMinigame({ hash }: { hash: string }) {
     tier: Number(p.get('tier') ?? 1),
     hikers: ids,
   };
-  if (p.get('popup') === '1') {
+  const coopOn = p.get('coop') === '1';
+  if (p.get('popup') === '1' || coopOn) {
     const challenge = challengeFor(info, settings);
     if (!challenge) return <p style={{ color: '#fff' }}>No pop-up for “{id}”.</p>;
+    const made = testHikers(ids, 'madeUp');
+    const coop = coopOn ? pretendTeams(made, { [PASS_AND_PLAY.id]: 'on' }) : undefined;
     return (
       <Stage>
-        <MinigameFlow
-          key={hash}
-          challenge={challenge}
-          hikers={testHikers(ids, 'madeUp')}
-          settings={settings}
-          testMode
-          onBack={() => {
-            window.location.hash = '';
-          }}
-        />
+        {/* &demo=1: the game's bot plays the real game too (for stills of the handoffs). */}
+        <DemoContext.Provider value={p.get('demo') === '1'}>
+          <MinigameFlow
+            key={hash}
+            challenge={challenge}
+            hikers={pretendHikers(made, coop)}
+            {...(coop ? { coop } : {})}
+            settings={settings}
+            testMode
+            onBack={() => {
+              window.location.hash = '';
+            }}
+          />
+        </DemoContext.Provider>
       </Stage>
     );
   }

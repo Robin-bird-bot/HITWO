@@ -36,6 +36,13 @@
  *   hiker in the pool starts at the start with the bears back in the den.
  *   Time's up: everyone still in the pool fails.
  *
+ * - **Pass and play** (72-pass-and-play.md, section 7.4): a player's hikers
+ *   share one color, so the berries are dealt to the players (`team`, keyed
+ *   by each player's first hiker) and count together: the player's goal is
+ *   the sum of their hikers', and reaching it passes all of them. A catch
+ *   still fails only the hiker caught; their player's berries change color
+ *   only when none of that player's hikers is left in the pool.
+ *
  * Pure and seeded.
  */
 import { BALANCE } from '../../config/balance';
@@ -52,7 +59,8 @@ import {
 } from '../quick/turns';
 import { isTier, type MinigameResult, type MinigameSettings, type Tier } from '../types';
 import { bearStep, hikerTile, isHidden } from './bears';
-import { finished, goal, isSpare, pickedBy, spareOwners } from './spare';
+import { finished, goal, isSpare, pickedBy, spareOwners, teamOf } from './spare';
+import { teamsOf, type Side } from '../coop';
 import {
   DIRS,
   distances,
@@ -129,6 +137,8 @@ export interface BerryPatchOptions {
   /** A maze by id (`MAZES`); one by seed when missing. */
   maze?: string;
   setup?: Setup;
+  /** Pass and play (72, section 7.4): each hiker's player; a player's hikers count together. */
+  coop?: Readonly<Record<string, Side>>;
 }
 
 export interface BerryPatchState {
@@ -153,6 +163,8 @@ export interface BerryPatchState {
   owner: Map<number, string>;
   /** Each hiker's goal: the tier's share of their berries, fixed at the start. */
   need: Readonly<Record<string, number>>;
+  /** Pass and play: each hiker's player's first hiker, whose the berries are (`teamOf`). */
+  team?: Readonly<Record<string, string>>;
   honey: Set<number>;
   lures: Lure[];
   total: number;
@@ -245,6 +257,11 @@ function deal(rng: RngState, berries: readonly number[], order: readonly string[
   return owner;
 }
 
+/** Pass and play: the berries dealt to each hiker become their player's (the first hiker's key). */
+function toTeams(owner: Map<number, string>, team: Readonly<Record<string, string>>) {
+  return new Map([...owner].map(([k, id]) => [k, team[id] ?? id] as const));
+}
+
 export function newBerryPatch(
   options: BerryPatchOptions,
   order: readonly string[],
@@ -255,12 +272,15 @@ export function newBerryPatch(
   const kinds = bearsIn(options);
   const berries = new Set(maze.berries);
   const guard = int(rng, 0, 3);
-  const owner = deal(rng, maze.berries, order);
+  const dealt = deal(rng, maze.berries, order);
   const own: Record<string, number> = {};
-  for (const id of owner.values()) own[id] = (own[id] ?? 0) + 1;
-  const need = Object.fromEntries(
-    order.map((id) => [id, Math.ceil(BP.tiers[options.tier].need * (own[id] ?? 0) - 1e-9)]),
-  );
+  for (const id of dealt.values()) own[id] = (own[id] ?? 0) + 1;
+  const goalOf = (id: string) => Math.ceil(BP.tiers[options.tier].need * (own[id] ?? 0) - 1e-9);
+  // Pass and play: the players' berries, and each player's goal the sum of their hikers'.
+  const team = options.coop ? teamsOf(order, options.coop) : undefined;
+  const owner = team ? toTeams(dealt, team) : dealt;
+  const need: Record<string, number> = {};
+  for (const id of order) need[team?.[id] ?? id] = (need[team?.[id] ?? id] ?? 0) + goalOf(id);
   const s: BerryPatchState = {
     tier: options.tier,
     maze,
@@ -276,10 +296,11 @@ export function newBerryPatch(
     berries,
     owner,
     need,
+    ...(team ? { team } : {}),
     honey: new Set(maze.honey),
     lures: [],
     total: berries.size,
-    picked: Object.fromEntries(order.map((id) => [id, 0])),
+    picked: Object.fromEntries(Object.keys(need).map((id) => [id, 0])),
     bearAte: 0,
     noms: 0,
     play: 0,
@@ -397,11 +418,14 @@ function walk(s: BerryPatchState, dt: number): BerryPatchState {
  */
 function handOver(s: BerryPatchState, from: string): BerryPatchState {
   const pool = poolOf(s);
-  const tiles = [...s.berries].filter((k) => s.owner.get(k) === from).sort((a, b) => a - b);
+  const key = teamOf(s, from);
+  // Pass and play: a player's berries stay theirs while one of their hikers is in the pool.
+  if (pool.some((id) => teamOf(s, id) === key)) return s;
+  const tiles = [...s.berries].filter((k) => s.owner.get(k) === key).sort((a, b) => a - b);
   if (pool.length === 0 || tiles.length === 0) return s;
   const rng: RngState = [...s.rng];
   const owner = new Map(s.owner);
-  for (const k of tiles) owner.set(k, pool[int(rng, 0, pool.length - 1)]!);
+  for (const k of tiles) owner.set(k, teamOf(s, pool[int(rng, 0, pool.length - 1)]!));
   const recolors = [
     ...s.recolors.filter((r) => s.time - r.at < BP.recolor.blinkSec),
     { at: s.time, from, tiles },

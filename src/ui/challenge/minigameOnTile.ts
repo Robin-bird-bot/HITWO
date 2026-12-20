@@ -39,6 +39,9 @@ import { MINIGAME_BY_ID } from '../../minigames/catalog';
 import type { Spent } from '../../minigames/prepare';
 import type { MinigameHiker, MinigameResult, Tier } from '../../minigames/types';
 import { minigameHiker } from '../../minigames/hikers';
+import type { CoopTeams } from '../../minigames/coop';
+import { ownerOf, playerUp } from '../../engine/coop';
+import { playerColor } from '../../content/playerColors';
 import { cardText } from './cardText';
 import { extremeTag } from './extremeTag';
 import { BALANCE } from '../../config/balance';
@@ -209,6 +212,27 @@ export function minigameHikersFor(state: GameState, open: OpenChallenge): Miniga
       ...(h.family === 'plush' ? { plush: true as const } : {}),
     };
   });
+}
+
+/**
+ * Pass and play (72-pass-and-play.md, section 7): who plays which hiker in
+ * the game, and the player whose turn it is plays first. Single player: none.
+ */
+export function coopTeamsFor(
+  state: GameState,
+  hikers: readonly MinigameHiker[],
+): CoopTeams | undefined {
+  const coop = state.coop;
+  if (!coop) return undefined;
+  const player = (i: 0 | 1) => ({
+    name: coop.players[i].name,
+    color: playerColor(coop.players[i].colorId).shade,
+  });
+  return {
+    owners: Object.fromEntries(hikers.map((h) => [h.id, ownerOf(state, h.id)])),
+    first: playerUp(state),
+    players: [player(0), player(1)],
+  };
 }
 
 /** What Prepare spent, as the engine takes it. */

@@ -33,6 +33,7 @@ import { perHikerCounts, prepNumber } from '../../../minigames/prepare';
 import { rockClimbBot, type ClimbAction } from '../../../minigames/rockClimb/bot';
 import {
   activeColor,
+  activeHiker,
   activeHand,
   aimNow,
   fallDropSec,
@@ -51,6 +52,7 @@ import {
 } from '../../../minigames/rockClimb/logic';
 import { TIER_LABELS } from '../../../minigames/types';
 import { useDemoBot, useDemoMode } from '../demo';
+import { useCoopTeamOwners } from '../coopPlay';
 import { Bar } from '../Bar';
 import { PixelScreen } from '../PixelScreen';
 import { pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
@@ -142,6 +144,7 @@ function Arm({
 export function RockClimb({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
   const grabTries = pickOf(settings, 'tries');
+  const coopOwners = useCoopTeamOwners();
   const [game, setGame] = useState(() =>
     newRockClimb(
       {
@@ -156,6 +159,8 @@ export function RockClimb({ settings, hikers, seed, onDone, still = false }: Puz
         harness: prepNumber(settings, 'prep.harness') > 0,
         extraTries: perHikerCounts(settings, 'prep.tries'),
         slower: prepNumber(settings, 'prep.slower'),
+        // Pass and play (72, section 7): holds in the players' colors, each player's moves together.
+        ...(coopOwners ? { coop: coopOwners } : {}),
       },
       hikers.map((h) => h.id),
       seed,
@@ -257,6 +262,8 @@ export function RockClimb({ settings, hikers, seed, onDone, still = false }: Puz
 
   const active = activeColor(game);
   const activeC = colorOf(active);
+  // Whose move it is (in pass and play the color is their player's).
+  const mover = activeHiker(game);
   const leaping = game.phase === 'jump';
   const falling = game.phase === 'fall';
   const aiming = game.phase === 'aim' || game.phase === 'power';
@@ -395,13 +402,13 @@ export function RockClimb({ settings, hikers, seed, onDone, still = false }: Puz
     onLastMove(game) && game.phase !== 'top' && aiming
       ? 'LAST JUMP: FLY UP PAST THE TOP LINE'
       : leaping && !onLastMove(game)
-        ? `GRAB A HOLD IN ${active ? nameOf(active) : ''}’S COLOR`
+        ? `GRAB A HOLD IN ${mover ? nameOf(mover) : ''}’S COLOR`
         : 'HOLD TO STOP THE ARROW, LET GO AT THE RIGHT POWER';
   const hint = usePhoneHintLine(phone, hintText, hintText);
 
   const topY = screenY(game.topH);
   const lastMove = onLastMove(game) && game.phase !== 'top';
-  const handOwner = falling && fall ? fall.by : active;
+  const handOwner = falling && fall ? fall.by : mover;
   const baseTries = typeof settings.triesEach === 'number' ? settings.triesEach : R.tries;
   const extraTries = perHikerCounts(settings, 'prep.tries');
   const turnWord = (id: string) =>

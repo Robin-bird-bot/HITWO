@@ -40,11 +40,18 @@
  *   snow, and snow on ice doesn't.
  * - **Hits** are checked part by part: most cost 1 heart, a snipe 2, and a
  *   trap snaps shut as it hits.
+ * - **Pass and play** (72-pass-and-play.md, section 7.3): the clock is cut
+ *   into the players' parts (`coop`). In a part only that player's hikers
+ *   switch; at its end (or when they're all out) the next player's first
+ *   hiker still in takes over and the game stands still until the handoff's
+ *   CONTINUE. A player with nobody left skips the rest of their part (the
+ *   clock is that much shorter); nobody left in the parts to come: it ends.
  *
  * Positions are in scene units (320 × 240).
  */
 import { BALANCE } from '../../config/balance';
 import { int, nextFloat, seedRng } from '../../engine/rng';
+import { cutPart, inPart, newRun, partIndexAt, sideOf, type Side } from '../coop';
 import type { RngState } from '../../engine/types';
 import { passFailResult } from '../lineup';
 import { isTier, type MinigameResult } from '../types';
@@ -166,6 +173,8 @@ export interface DodgeOptions {
    * in the Nightmare Lands, or MORE SETTINGS' Walls. A touch burns a heart.
    */
   walls?: DodgeWalls;
+  /** Pass and play (72, section 7.3): each hiker's player; the clock is split between them. */
+  coop?: Readonly<Record<string, Side>>;
 }
 
 /** Dodge's walls. */
@@ -315,6 +324,9 @@ export function newDodge(
   // seeded randomness, never where the sprite starts (the box's middle).
   // None on ice (ice wins), nor in snow (its patches replace the sand).
   const sand = ground.sand ? placeSand(rng, hudTier) : undefined;
+  const lengthSec =
+    orAuto(options.lengthSec, autoLength(animal, hudTier)) *
+    (1 - Math.max(0, Math.min(0.9, options.shorter ?? 0)));
   return {
     animal,
     level: Math.max(1, rank) as Level,
@@ -354,9 +366,7 @@ export function newDodge(
     switchSec,
     switchIn: switchSec,
     safeFor: 0,
-    lengthSec:
-      orAuto(options.lengthSec, autoLength(animal, hudTier)) *
-      (1 - Math.max(0, Math.min(0.9, options.shorter ?? 0))),
+    lengthSec,
     time: 0,
     box,
     boxMove: { from: box, to: box, at: 0, sec: 0 },
@@ -374,6 +384,7 @@ export function newDodge(
     shrunkFor: 0,
     slowUntil: 0,
     over: order.length === 0,
+    ...(options.coop ? { coop: newRun(options.coop, lengthSec, order) } : {}),
     rng,
   };
 }
@@ -381,14 +392,46 @@ export function newDodge(
 /** Hikers still in, in line order. */
 export const stillIn = (s: DodgeState): string[] => s.order.filter((id) => (s.lives[id] ?? 0) > 0);
 
-/** The next hiker in line after `from` who is still in (wrapping around), or none. */
+/**
+ * The next hiker in line after `from` who is still in (wrapping around), or
+ * none. In pass and play, only the part's player's hikers.
+ */
 export function nextInLine(s: DodgeState, from: string): string | undefined {
   const i = s.order.indexOf(from);
   for (let k = 1; k <= s.order.length; k++) {
     const id = s.order[(i + k) % s.order.length]!;
-    if (id !== from && (s.lives[id] ?? 0) > 0) return id;
+    if (id !== from && (s.lives[id] ?? 0) > 0 && inPart(s.coop, id)) return id;
   }
   return undefined;
+}
+
+/** Pass and play: the part now ends here, and the clock loses the rest of it. */
+function skipRest(s: DodgeState): DodgeState {
+  if (!s.coop) return s;
+  const { run, by } = cutPart(s.coop, s.time);
+  return { ...s, coop: run, lengthSec: s.lengthSec - by };
+}
+
+/**
+ * Pass and play: part `from` (or the first after it with someone still in)
+ * starts, its player's first hiker still in takes over, and a new part stands
+ * still for the handoff. Nobody left in the parts to come: the game ends.
+ */
+export function startPart(s: DodgeState, from: number): DodgeState {
+  const run = s.coop;
+  if (!run) return { ...s, over: true };
+  for (let at = from; at < run.parts.length; at++) {
+    const side = run.parts[at]!.side;
+    const up = s.order.find((id) => sideOf(run.owners, id) === side && (s.lives[id] ?? 0) > 0);
+    if (up)
+      return {
+        ...s,
+        coop: { ...run, at, wait: at > run.at || run.wait },
+        active: up,
+        switchIn: s.switchSec,
+      };
+  }
+  return { ...s, over: true };
 }
 
 /** Whether a switch is coming (someone else is still in). */
@@ -690,7 +733,11 @@ function hit(s: DodgeState, damage = 1): DodgeState {
   };
   if (lives[who] === 0) {
     const nextUp = nextInLine(next, who);
-    next = nextUp ? { ...next, active: nextUp, switchIn: next.switchSec } : { ...next, over: true };
+    next = nextUp
+      ? { ...next, active: nextUp, switchIn: next.switchSec }
+      : // Pass and play: the part's player has nobody left, so the rest of
+        // their part is skipped and the next part starts now.
+        startPart(skipRest(next), (next.coop?.at ?? 0) + 1);
   }
   return next;
 }
@@ -795,8 +842,17 @@ function steerHot(s: DodgeState, dir: Point, len: number): DodgeState {
  * and hits.
  */
 export function step(s0: DodgeState, dt: number, input: Point): DodgeState {
-  if (s0.over) return s0;
+  // Pass and play: still while the device passes.
+  if (s0.over || s0.coop?.wait) return s0;
   let s: DodgeState = { ...s0, time: s0.time + dt };
+  // Pass and play: a new part starts (and stands still for the handoff).
+  if (s.coop) {
+    const at = partIndexAt(s.coop.parts, s.time);
+    if (at > s.coop.at) {
+      s = startPart(s, at);
+      if (s.over || s.coop?.wait) return s;
+    }
+  }
   const rng = [...s.rng] as RngState;
   s.rng = rng;
 

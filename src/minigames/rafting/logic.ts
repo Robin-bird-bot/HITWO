@@ -25,10 +25,17 @@
  *   the sturdier raft first), then [1] s of safety.
  * - **The dock:** reaching it with any life left, everyone passes; with
  *   none left, everyone fails (the everyone-fails rule).
+ * - **Pass and play** (72-pass-and-play.md, section 7.3): the river is cut
+ *   into the players' parts by distance (`coop`). In a part a hit costs only
+ *   that player's hikers' lives; at its end the game stands still until the
+ *   handoff's CONTINUE. The dock stays the party's: a player with nobody
+ *   left hands the raft to the other player (if they have a life left) from
+ *   there to the dock.
  */
 import { BALANCE } from '../../config/balance';
 import { int, nextFloat, seedRng, weightedPick } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
+import { inPart, newRun, partIndexAt, sideNow, sideOf, type CoopRun, type Side } from '../coop';
 import { passingResult } from '../passing';
 import type { MinigameResult, Tier } from '../types';
 
@@ -112,6 +119,12 @@ export interface RaftingState {
   inRapids: boolean;
   time: number;
   over: boolean;
+  /**
+   * Pass and play (72-pass-and-play.md, section 7.3): the players' parts of
+   * the distance. In a part a hit costs only that player's hikers; a new part
+   * stands still until the handoff's CONTINUE.
+   */
+  coop?: CoopRun;
   rng: RngState;
 }
 
@@ -128,6 +141,8 @@ export interface RaftingOptions {
   extraLives?: Readonly<Record<string, number>>;
   slower?: number;
   sturdy?: boolean;
+  /** Pass and play (72, section 7.3): each hiker's player; the distance is split between them. */
+  coop?: Readonly<Record<string, Side>>;
 }
 
 /** The kinds of row a tier has, each with how often it comes (or just one, from the testing tab). */
@@ -480,6 +495,7 @@ export function newRafting(
     inRapids: false,
     time: 0,
     over: order.length === 0,
+    ...(options.coop ? { coop: newRun(options.coop, distance, order, {}) } : {}),
     rng,
   };
 }
@@ -490,7 +506,7 @@ export function newRafting(
  * rapids. It keeps that speed after (`tick` fades it slowly).
  */
 export function stroke(s: RaftingState, dir: -1 | 1): RaftingState {
-  if (s.over) return s;
+  if (s.over || s.coop?.wait) return s;
   const S = R.stroke;
   const push = S.push * (s.inRapids ? 1 - S.rapids : 1);
   return {
@@ -504,6 +520,42 @@ export function stroke(s: RaftingState, dir: -1 | 1): RaftingState {
 /** Hikers who still have their life. */
 export const livesLeft = (s: RaftingState): string[] =>
   s.order.filter((id) => !s.lost.includes(id));
+
+/**
+ * Pass and play: part `from` (or the first after it whose player has a life
+ * left) starts and stands still for the handoff. Nobody left: the game ends.
+ */
+function startPart(s: RaftingState, from: number): RaftingState {
+  const run = s.coop;
+  if (!run) return { ...s, over: true };
+  const left = livesLeft(s);
+  for (let at = from; at < run.parts.length; at++) {
+    const side = run.parts[at]!.side;
+    if (left.some((id) => sideOf(run.owners, id) === side))
+      return { ...s, coop: { ...run, at, wait: at > run.at || run.wait } };
+  }
+  return { ...s, over: true };
+}
+
+/**
+ * Pass and play: the part's player has nobody left, so their part ends here
+ * and the other player (with a life left) takes the raft on to the dock.
+ */
+function handOver(s: RaftingState): RaftingState {
+  const run = s.coop;
+  if (!run) return s;
+  const now = sideNow(run);
+  const next = livesLeft(s)
+    .map((id) => sideOf(run.owners, id))
+    .find((side) => side !== now);
+  if (next === undefined) return { ...s, over: true };
+  const parts = [
+    ...run.parts.slice(0, run.at),
+    { ...run.parts[run.at]!, to: s.traveled },
+    { side: next, from: s.traveled, to: s.distance },
+  ];
+  return { ...s, coop: { ...run, parts, at: run.at + 1, wait: true } };
+}
 
 /** The pace compared with the start ("SPEED ×1.12"). */
 export const speedUp = (s: RaftingState): number => s.pace / s.startPace;
@@ -559,10 +611,13 @@ export function touching(s: RaftingState, th: RaftThing, x = s.x): boolean {
   }
 }
 
-/** A hit: the sturdier raft takes it, then a spare life, then the next hiker's own; then safety. */
+/**
+ * A hit: the sturdier raft takes it, then a spare life, then the next hiker's
+ * own (in pass and play, the part's player's); then safety.
+ */
 function hit(s: RaftingState, kind: ThingKind): RaftingState {
   const bump = { kind, at: s.time };
-  const who = livesLeft(s)[0];
+  const who = livesLeft(s).find((id) => inPart(s.coop, id));
   if (s.sturdy) return { ...s, sturdy: false, safeFor: R.safeSec, bump };
   if (who && (s.spare[who] ?? 0) > 0)
     return {
@@ -601,13 +656,22 @@ function driftStep(s: RaftingState, dt: number): number {
 
 /** Time passes: the raft drifts and goes on; things hit, rapids speed it up; the dock wins. */
 export function tick(s0: RaftingState, dt: number): RaftingState {
-  if (s0.over) return s0;
+  // Pass and play: still while the device passes.
+  if (s0.over || s0.coop?.wait) return s0;
   let s: RaftingState = {
     ...s0,
     time: s0.time + dt,
     traveled: s0.traveled + s0.pace * dt,
     safeFor: Math.max(0, s0.safeFor - dt),
   };
+  // Pass and play: a new part starts (and stands still for the handoff).
+  if (s.coop) {
+    const at = partIndexAt(s.coop.parts, s.traveled);
+    if (at > s.coop.at) {
+      s = startPart(s, at);
+      if (s.over || s.coop?.wait) return s;
+    }
+  }
   // The drift, then the banks: reaching one stops the raft (a bump, no harm).
   const inRapids = s.things.some((th) => th.kind === 'rapids' && touching(s, th));
   let vx = driftStep(s, dt);
@@ -659,7 +723,9 @@ export function tick(s0: RaftingState, dt: number): RaftingState {
     mark(k, { done: true });
   }
   s = { ...s, things, inRapids };
-  if (!livesLeft(s).length || s.traveled >= s.distance) s = { ...s, over: true };
+  if (!livesLeft(s).length || s.traveled >= s.distance) return { ...s, over: true };
+  // Pass and play: the part's player has nobody left; the other player takes the raft on.
+  if (s.coop && !livesLeft(s).some((id) => inPart(s.coop, id))) s = handOver(s);
   return s;
 }
 

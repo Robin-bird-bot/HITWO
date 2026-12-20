@@ -11,12 +11,27 @@
  * - Skunks are decoys: a whacked skunk sprays a fog over the cans and takes
  *   time off the clock.
  * - On a phone (60-phone-controls.md, section 8), a tap whacks.
+ * - Pass and play (72-pass-and-play.md, sections 7.3 and 7.4): the clock bar
+ *   is cut into the players' parts; the part's hikers lead the bar and the
+ *   other player's wait after them, dimmed. A player's hikers count
+ *   together: their squares fill in line order.
  */
 import { TIER_LABELS } from '../../../minigames/types';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
-import { isDone, newWhackoon, result, tick, whack } from '../../../minigames/whackoon/logic';
+import {
+  isDone,
+  newWhackoon,
+  result,
+  teamOf,
+  teamWhacks,
+  tick,
+  whack,
+} from '../../../minigames/whackoon/logic';
+import { inPart, partFirst, resumeRun } from '../../../minigames/coop';
+import { useCoopOwners, useCoopWait } from '../coopPlay';
+import { CoopTimerBar } from '../CoopTimerBar';
 import { HikerToken } from '../HikerToken';
 import { Bar } from '../Bar';
 import { usePhoneInput } from '../phone';
@@ -51,6 +66,7 @@ const COLS: Readonly<Record<number, readonly number[]>> = {
 export function Whackoon({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
   const skunks = pickOf(settings, 'skunks');
+  const coopOwners = useCoopOwners();
   const [game, setGame] = useState(() =>
     newWhackoon(
       {
@@ -59,11 +75,15 @@ export function Whackoon({ settings, hikers, seed, onDone, still = false }: Puzz
         slower: slowerShare(prepNumber(settings, 'prep.slower')),
         noSkunks: prepNumber(settings, 'prep.noSkunks') > 0,
         fewerWhacks: prepNumber(settings, 'prep.bait'),
+        // Pass and play (72, section 7.3): the clock split between the players.
+        ...(coopOwners ? { coop: coopOwners } : {}),
       },
       hikers.map((h) => h.id),
       seed,
     ),
   );
+  // Pass and play: a new part stands still until the handoff's CONTINUE (and its 3-2-1).
+  useCoopWait(game.coop, () => setGame((g) => (g.coop ? { ...g, coop: resumeRun(g.coop) } : g)));
   const sceneRef = useRef<HTMLDivElement>(null);
   const [mallet, setMallet] = useState<{ x: number; y: number; at: number } | null>(null);
   const reported = useRef(false);
@@ -149,10 +169,12 @@ export function Whackoon({ settings, hikers, seed, onDone, still = false }: Puzz
 
   usePhoneInput(WHACKOON_PHONE);
 
+  const allDone = game.order.every((id) => isDone(game, id));
   const fogged = game.time < game.fogUntil;
   const swinging = mallet && game.time - mallet.at < W.mallet.swingSec;
   const resting = game.time < game.malletUntil;
-  const done = game.order.filter((id) => isDone(game, id));
+  // (In pass and play only the part's hikers' raccoons pop up.)
+  const done = game.order.filter((id) => isDone(game, id) && inPart(game.coop, id));
   const names = done.map((id) => byId(id).name.toUpperCase());
   const hint =
     game.over || !done.length
@@ -283,9 +305,10 @@ export function Whackoon({ settings, hikers, seed, onDone, still = false }: Puzz
           />
         )}
 
-        {game.over && (
+        {/* (Pass and play: the last player done early, with the first one short, says neither.) */}
+        {game.over && (allDone || game.timeLeft <= 0) && (
           <span className={`${hud.pop} ${styles.big}`} style={{ left: 160, top: 100 }}>
-            {game.order.every((id) => isDone(game, id)) ? 'EVERYONE DONE!' : 'TIME’S UP'}
+            {allDone ? 'EVERYONE DONE!' : 'TIME’S UP'}
           </span>
         )}
 
@@ -293,18 +316,30 @@ export function Whackoon({ settings, hikers, seed, onDone, still = false }: Puzz
         <div className={`${ui.box} ${hud.name}`}>WHACKOON</div>
         <div className={`${ui.box} ${hud.meter}`}>
           <span>TIME</span>
-          <Bar value={game.timeLeft / game.clockSec} live />
+          {game.coop && game.coop.parts.length > 1 ? (
+            // Pass and play: cut into the players' parts, filling as it goes (72, section 7.3).
+            <CoopTimerBar run={game.coop} at={game.clockSec - game.timeLeft} />
+          ) : (
+            <Bar value={game.timeLeft / game.clockSec} live />
+          )}
         </div>
         <div className={`${ui.box} ${hud.tier}`}>TIER {TIER_LABELS[tier]}</div>
 
-        {/* Each hiker's squares, filled by whacks on their color. */}
+        {/* Each hiker's squares, filled by whacks on their color. In pass and play
+            the part's hikers lead, the other player's wait after them, dimmed, and a
+            player's hikers fill their squares together, in line order (72, sections 7.3, 7.4). */}
         <div className={`${ui.box} ${hud.panel}`}>
           <span className={styles.hikers}>
-            {game.order.map((id) => {
+            {partFirst(game.coop, game.order).map((id) => {
               const h = byId(id);
-              const got = Math.min(game.target, game.whacks[id] ?? 0);
+              const before = teamOf(game, id).indexOf(id) * game.target;
+              const got = Math.max(0, Math.min(game.target, teamWhacks(game, id) - before));
               return (
-                <span key={id} className={styles.who}>
+                <span
+                  key={id}
+                  className={styles.who}
+                  data-waiting={!inPart(game.coop, id) || undefined}
+                >
                   <HikerToken hiker={h} size={10} state={isDone(game, id) ? 'safe' : undefined} />
                   <span className={styles.whoWords}>
                     <span>

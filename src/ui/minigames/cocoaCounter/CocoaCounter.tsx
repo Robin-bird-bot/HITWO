@@ -15,6 +15,12 @@
  * (60-phone-controls.md, section 8): the WALK stick walks and MUG is E, lit
  * when it would do something. When the shift ends, everyone's results stay
  * up: {NAME} SERVED {n}, with the prize steps they reached.
+ *
+ * Pass and play (72-pass-and-play.md, sections 7.3 and 7.4): the shift's bar
+ * is cut into the players' parts (no seconds); the part's hikers lead the
+ * bottom bar and the other player's wait after them, dimmed; the misses
+ * panel counts the part's. A player's hikers count together: each shows the
+ * player's patrons served and the steps they reached.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { cocoaCounterBot, type CocoaAction } from '../../../minigames/cocoaCounter/bot';
@@ -32,9 +38,11 @@ import {
   press,
   release,
   result,
+  missesNow,
   servedAll,
-  stepFor,
+  stepOf,
   stillWants,
+  teamServed,
   tick,
   upTop,
   eDoes,
@@ -57,6 +65,9 @@ import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { Squares } from '../quick/TurnBar';
 import { GameShell, Scene } from '../shell/GameShell';
+import { inPart, partFirst, resumeRun } from '../../../minigames/coop';
+import { useCoopOwners, useCoopWait } from '../coopPlay';
+import { CoopTimerBar } from '../CoopTimerBar';
 import { PixelHiker, PixelSprite } from '../shell/PixelSprite';
 import {
   ANY_ROWS,
@@ -442,8 +453,9 @@ function Results({ game, hikers }: { game: CocoaCounterState; hikers: readonly M
     <g>
       <PixelSprite art={rrectRows(BOARD.w, h, 3)} colors={PANEL} x={x} y={y} />
       {hikers.map((hk, k) => {
-        const n = game.served[hk.id] ?? 0;
-        const steps = stepFor(n, game.tier);
+        // (In pass and play, the player's: their hikers count together.)
+        const n = teamServed(game, hk.id);
+        const steps = stepOf(game, hk.id);
         const ry = y + BOARD.pad + k * BOARD.row;
         return (
           <g key={hk.id}>
@@ -478,6 +490,7 @@ function Results({ game, hikers }: { game: CocoaCounterState; hikers: readonly M
 
 export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
+  const coopOwners = useCoopOwners();
   const [game, setGame] = useState(() => {
     const options = {
       tier,
@@ -488,8 +501,17 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
       extraLives: extraLivesOf(settings),
     };
     const order = hikers.map((h) => h.id);
-    return still ? stillGame(options, order, seed) : newCocoaCounter(options, order, seed);
+    return still
+      ? stillGame(options, order, seed)
+      : // Pass and play (72, section 7.3): the shift split between the players.
+        newCocoaCounter({ ...options, ...(coopOwners ? { coop: coopOwners } : {}) }, order, seed);
   });
+  // Pass and play: a new part stands still until the handoff's CONTINUE (and its 3-2-1).
+  useCoopWait(game.coop, () => setGame((g) => (g.coop ? { ...g, coop: resumeRun(g.coop) } : g)));
+  // Pass and play: the other player's hikers wait, dimmed, after the part's (72, section 7.3).
+  const run = game.coop;
+  const waiting = (id: string) => !inPart(run, id);
+  const byId = (id: string) => hikers.find((h) => h.id === id)!;
   const sceneRef = useRef<HTMLDivElement>(null);
   const running = !still && !game.over;
   const demo = useDemoMode();
@@ -663,7 +685,7 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
   useEffect(() => {
     if (total > 0) mgSfx('item.drink', { volume: 0.7 });
   }, [total]);
-  const steps = game.order.map((id) => stepFor(game.served[id] ?? 0, tier)).join('');
+  const steps = game.order.map((id) => stepOf(game, id)).join('');
   const lastSteps = useRef(steps);
   useEffect(() => {
     if (!still && [...steps].some((c, k) => c > (lastSteps.current[k] ?? '0')))
@@ -738,25 +760,30 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
       still={still}
       name="COCOA COUNTER"
       tier={tier}
-      meter={{
-        label: `SERVED ${total} · ${clock(game.clock)}`,
-        value: game.shiftSec > 0 ? Math.max(0, game.clock) / game.shiftSec : 0,
-        live: running && !game.shiftOver,
-      }}
+      meter={
+        run && run.parts.length > 1
+          ? {
+              // Pass and play: cut into the players' parts, filling as it goes, no seconds (72, section 7.3).
+              label: `SERVED ${total}`,
+              value: 0,
+              body: <CoopTimerBar run={run} at={game.shiftSec - game.clock} />,
+            }
+          : {
+              label: `SERVED ${total} · ${clock(game.clock)}`,
+              value: game.shiftSec > 0 ? Math.max(0, game.clock) / game.shiftSec : 0,
+              live: running && !game.shiftOver,
+            }
+      }
       hint={
         phone.on
           ? hintFor(PHONE, phone.choice)
           : 'WASD MOVES · E: TAKE A MUG, HOLD TO BREW, SLIDE A MUG'
       }
-      hikers={hikers}
-      word={(id) => `SERVED ${game.served[id] ?? 0}`}
+      hikers={partFirst(run, game.order).map(byId)}
+      word={(id) => `SERVED ${teamServed(game, id)}`}
+      waiting={waiting}
       extra={(id) => (
-        <Squares
-          total={STEPS}
-          lit={stepFor(game.served[id] ?? 0, tier)}
-          label="Prizes"
-          color={colorOf(id)}
-        />
+        <Squares total={STEPS} lit={stepOf(game, id)} label="Prizes" color={colorOf(id)} />
       )}
       active={game.over ? undefined : game.server}
       {...(tapPick ? touch : { onPointerDown, onPointerMove, onPointerUp })}
@@ -833,7 +860,7 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
           );
         })}
         {/* The panel hangs on the wall: the hiker, the chef, the tray and the E key go in front. */}
-        <MissesPanel misses={game.misses.length} most={game.missesMax} />
+        <MissesPanel misses={missesNow(game)} most={game.missesMax} />
         {standing.map((x) => x.node)}
         {game.brewers.map((b) => (
           <BrewRing key={b.kind} b={b} boosted={b.kind === boosted} />

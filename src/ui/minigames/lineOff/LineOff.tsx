@@ -7,6 +7,11 @@
  * steers toward where you tapped. On a phone (60-phone-controls.md, section
  * 8) a swipe steers. The meter weighs the two lines; the
  * clock is in it. The sprites are placeholders (tools/art/lineoff_placeholders.py).
+ *
+ * Pass and play (72-pass-and-play.md, section 7.3): the meter's bar is the
+ * clock cut into the players' parts (the lengths stay in its words), the
+ * current player's hikers lead the line, and the other player's wait after
+ * them in the bottom bar.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
@@ -31,6 +36,9 @@ import { GameShell, Scene } from '../shell/GameShell';
 import { usePhoneInput } from '../phone';
 import { usePlayerTouch, way4 } from '../phone/playTouch';
 import { LINE_OFF_PHONE } from './phoneLineOff';
+import { inPart, partFirst, resumeRun } from '../../../minigames/coop';
+import { useCoopOwners, useCoopWait } from '../coopPlay';
+import { CoopTimerBar } from '../CoopTimerBar';
 
 const LO = BALANCE.minigames.lineOff;
 const KEYS: Readonly<Record<string, Dir>> = {
@@ -70,13 +78,21 @@ const crumbOf = (c: Cell) => 1 + ((c[0] * 7 + c[1] * 13) % 5);
 
 export function LineOff({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
+  const coopOwners = useCoopOwners();
   const [game, setGame] = useState(() =>
     newLineOff(
-      { tier, ...(typeof settings.clock === 'number' ? { clockSec: settings.clock } : {}) },
+      {
+        tier,
+        ...(typeof settings.clock === 'number' ? { clockSec: settings.clock } : {}),
+        // Pass and play (72, section 7.3): the clock split between the players.
+        ...(coopOwners ? { coop: coopOwners } : {}),
+      },
       hikers.map((h) => h.id),
       seed,
     ),
   );
+  // Pass and play: a new part stands still until the handoff's CONTINUE (and its 3-2-1).
+  useCoopWait(game.coop, () => setGame((g) => (g.coop ? { ...g, coop: resumeRun(g.coop) } : g)));
   const sceneRef = useRef<HTMLDivElement>(null);
   const running = !still && !game.over;
   const demo = useDemoMode();
@@ -121,7 +137,10 @@ export function LineOff({ settings, hikers, seed, onDone, still = false }: Puzzl
 
   const p = game.party.cells.length;
   const a = game.ants.cells.length;
-  const hikerAt = (k: number) => hikers[k];
+  // Pass and play: the current player's hikers lead the line and the bottom bar (72, section 7.3).
+  const lineup = partFirst(game.coop, game.order).map((id) => hikers.find((h) => h.id === id)!);
+  const hikerAt = (k: number) => lineup[k];
+  const split = game.coop && game.coop.parts.length > 1 ? game.coop : null;
 
   return (
     <GameShell
@@ -129,15 +148,27 @@ export function LineOff({ settings, hikers, seed, onDone, still = false }: Puzzl
       still={still}
       name="LINE-OFF"
       tier={tier}
-      meter={{
-        label: `YOU ${p} · ANTS ${a} · ${clock(game.left)}`,
-        value: p / (p + a),
-        live: true,
-      }}
+      meter={
+        split
+          ? {
+              // Pass and play: the bar is the clock, cut into the players' parts.
+              label: `YOU ${p} · ANTS ${a}`,
+              value: 0,
+              body: <CoopTimerBar run={split} at={game.time} />,
+            }
+          : {
+              label: `YOU ${p} · ANTS ${a} · ${clock(game.left)}`,
+              value: p / (p + a),
+              live: true,
+            }
+      }
       hint="EAT TO GROW. CRASHING COSTS LENGTH. BE LONGER THAN THE ANTS WHEN TIME RUNS OUT."
       banner={game.over ? (game.won ? 'LONGER THAN THE ANTS!' : 'THE ANTS WIN') : null}
-      hikers={hikers}
-      word={() => (game.over ? (game.won ? 'PASSED' : 'FAILED') : 'IN LINE')}
+      hikers={lineup}
+      word={(id) =>
+        game.over ? (game.won ? 'PASSED' : 'FAILED') : inPart(game.coop, id) ? 'IN LINE' : 'WAITING'
+      }
+      waiting={(id) => !game.over && !inPart(game.coop, id)}
       {...(phone.on ? touch : { onPointerDown: onDown })}
     >
       <Scene>

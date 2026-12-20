@@ -66,6 +66,7 @@ import { useIsPhone } from '../app/device';
 import { useBusy } from '../app/busyMarker';
 import styles from './MinigameFlow.module.css';
 import { withCustomMods, type MinigameMods } from '../../minigames/customMods';
+import type { CoopTeams, Side } from '../../minigames/coop';
 
 const G = BALANCE.minigames.gps;
 
@@ -99,6 +100,8 @@ export function MinigameFlow({
   changesFor,
   mods,
   lightDemo,
+  coop,
+  onPass,
 }: {
   challenge: MinigameChallenge;
   hikers: readonly MinigameHiker[];
@@ -121,6 +124,10 @@ export function MinigameFlow({
   mods?: MinigameMods;
   /** After a crash (68, section 5): the demo a still frame until PLAY, or none. */
   lightDemo?: 'still' | 'off';
+  /** Pass and play (72, section 7): who plays which hiker, and who's first. */
+  coop?: CoopTeams;
+  /** Pass and play: the device passed to this player in the game. */
+  onPass?(side: Side): void;
 }) {
   const fit = useStage();
   const phone = useIsPhone();
@@ -245,6 +252,8 @@ export function MinigameFlow({
         settings={prepared}
         hikers={hikers}
         seed={seed}
+        {...(coop ? { coop } : {})}
+        {...(onPass ? { onPass } : {})}
         {...(changesFor
           ? { changesFor: (r: MinigameResult) => changesFor(r, spentRef.current, skip) }
           : {})}

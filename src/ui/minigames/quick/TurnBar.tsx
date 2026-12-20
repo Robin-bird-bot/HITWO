@@ -10,6 +10,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import type { MinigameHiker } from '../../../minigames/types';
+import { useCoopActive } from '../coopPlay';
 import { HikerToken } from '../HikerToken';
 import { useHikerResults, useTurnSound } from '../sound';
 import ui from '../gpsUi.module.css';
@@ -25,6 +26,7 @@ export function TurnBar({
   extra,
   max,
   outcome,
+  waiting,
 }: {
   /** In line order. */
   hikers: readonly MinigameHiker[];
@@ -43,6 +45,8 @@ export function TurnBar({
    * (Fallen Branch's CUT and NOT CUT): its sound, and a fail's look.
    */
   outcome?(id: string): 'passed' | 'failed' | null;
+  /** Pass and play (72, section 7.3): the other player's hikers, dimmed until their part. */
+  waiting?(id: string): boolean;
 }) {
   const ended = (id: string) => {
     if (outcome) return outcome(id);
@@ -51,6 +55,8 @@ export function TurnBar({
   };
   // The next hiker's turn, and each hiker's part passing or failing.
   useTurnSound(active);
+  // Pass and play (72, section 7.2): the device passes before the other player's first hiker.
+  useCoopActive(active);
   useHikerResults(
     Object.fromEntries(hikers.map((h) => [h.id, ended(h.id)])),
     Object.fromEntries(hikers.map((h) => [h.id, h.voice])),
@@ -72,6 +78,7 @@ export function TurnBar({
               className={styles.slot}
               data-active={h.id === active || undefined}
               data-failed={failed || undefined}
+              data-waiting={waiting?.(h.id) || undefined}
             >
               {lead ? (
                 lead(h.id)
