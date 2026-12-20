@@ -19,14 +19,27 @@ const SOURCES = Object.fromEntries(
 );
 const TREE_FILES = Object.keys(SOURCES);
 
+/** The effects files' source: what each step does (73-wise-and-the-night-reel.md, section 2). */
+const EFFECT_SOURCES = Object.fromEntries(
+  Object.entries(
+    import.meta.glob(['./effects*.ts', '!./*.test.ts'], {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    }) as Record<string, string>,
+  ).map(([path, text]) => [path.replace('./', ''), text]),
+);
+
 /**
  * Trees still written from a top level. Empty: the Dec 9 tree changes
  * (58, sections 6 to 9) rewrote the last of them.
  */
 const NOT_YET: Readonly<Record<string, readonly string[]>> = {};
 
-/** A top-level constant's name: `THERAPY_TOP` or `prepperTop`. */
-const TOP_NAME = /\b(?:[A-Z][A-Z0-9_]*_TOP|[a-z][A-Za-z0-9]*Top)\b/g;
+/** A top-level constant's name: `THERAPY_TOP`, `GD_FULL` or `prepperTop`. */
+const TOP_NAME = /\b(?:[A-Z][A-Z0-9_]*_(?:TOP|FULL)|[a-z][A-Za-z0-9]*Top)\b/g;
+/** A BALANCE array read at its end, as a step's last level (`shield[shield.length - 1]`). */
+const LAST_OF = /\[[A-Za-z0-9_.]+\.length - 1\]/g;
 
 /** Every step at its last level. */
 const TOP: LevelOf = (id) => {
@@ -57,6 +70,15 @@ describe('upgrade words follow what the hiker has learned (58, section 11)', () 
     }
     // The scan sees them: each name still allowed is still there (drop it from NOT_YET when it goes).
     for (const name of allowed) expect(seen.has(name), name).toBe(true);
+  });
+
+  // 73, section 2: Guard Dog II, Pillow II and Artist II read the step below at its top level.
+  it('no effects file reads a step at its last level (a top-level name or an array’s end)', () => {
+    expect(Object.keys(EFFECT_SOURCES)).toEqual(expect.arrayContaining(['effects.ts']));
+    for (const [file, source] of Object.entries(EFFECT_SOURCES)) {
+      const hits = [...source.matchAll(TOP_NAME), ...source.matchAll(LAST_OF)].map((m) => m[0]);
+      expect(hits, file).toEqual([]);
+    }
   });
 
   it('every step’s words read whatever levels the hiker has: no gaps, each highlight once', () => {

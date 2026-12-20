@@ -69,7 +69,8 @@ const restlessAt = (l: number) =>
   l <= 1 ? 'full' : `at ${at(MU.restless.atLeast, l - 1)} or more`;
 const restless = (l: number) =>
   `Night events can’t happen to Muffin while his Energy is ${restlessAt(l)}.`;
-const TURN_FULL = 'When a phase starts with Muffin’s Energy full, he gets another turn that phase.';
+const FULL_ENERGY_TURN =
+  'When a phase starts with Muffin’s Energy full, he gets another turn that phase.';
 
 export const TREES_DEC6: readonly HikerTrees[] = [
   {
@@ -138,8 +139,8 @@ export const TREES_DEC6: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'muffin-hardy-t3',
-          text: (lvOf) => `${restless(lvOf(RESTLESS))} ${TURN_FULL}`,
-          changed: [TURN_FULL],
+          text: (lvOf) => `${restless(lvOf(RESTLESS))} ${FULL_ENERGY_TURN}`,
+          changed: [FULL_ENERGY_TURN],
         }),
       ]),
     ],

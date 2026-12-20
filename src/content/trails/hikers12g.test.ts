@@ -147,7 +147,10 @@ describe('Hershal', () => {
     });
   });
 
-  it('Guard Dog II: 2, then 1 Appetite, then always on for nothing', () => {
+  /** Guard Dog's shield at a level, as nightShield gives it. */
+  const shieldAt = (level: number) => Math.round(B.guardDog.shield[level - 1]! * 100);
+
+  it('Guard Dog II: 2, then 1 Appetite, then always on for nothing, at Guard Dog’s shield', () => {
     for (const [level, cost] of [
       [1, 2],
       [2, 1],
@@ -158,23 +161,35 @@ describe('Hershal', () => {
       const appetite = hiker(s, 'hershal').stats.appetite;
       s = run(s, use('hershal', 'guardDog'));
       expect(hiker(s, 'hershal').stats.appetite).toBe(appetite - cost);
-      expect(nightShield(s, hiker(s, 'gdog'))).toBe(75);
+      expect(nightShield(s, hiker(s, 'gdog'))).toBe(shieldAt(1));
     }
     const s = night();
     learn(s, 'hershal', 'hershal-watcher-t2');
     toLevel(s, 'hershal', 'hershal-watcher-t2', 3);
-    expect(nightShield(s, hiker(s, 'gdog'))).toBe(75);
+    expect(nightShield(s, hiker(s, 'gdog'))).toBe(shieldAt(1));
     expect(validateAction(s, use('hershal', 'guardDog'))).toMatch(/always on/);
+  });
+
+  // 73-wise-and-the-night-reel.md, section 2: the shield Guard Dog has, not its last level's.
+  it('Guard Dog II and III shield at the level Guard Dog was learned at, and raising it raises theirs', () => {
+    B.guardDog.shield.forEach((_, i) => {
+      const s = night(i + 1);
+      learn(s, 'hershal', 'hershal-watcher-t2');
+      toLevel(s, 'hershal', 'hershal-watcher-t2', 3);
+      expect(nightShield(s, hiker(s, 'gdog'))).toBe(shieldAt(i + 1));
+      learn(s, 'hershal', 'hershal-watcher-t3');
+      expect(nightShield(s, hiker(s, 'mom'))).toBe(shieldAt(i + 1));
+    });
   });
 
   it('Guard Dog III: the busiest tile next to him, then two, then the whole party', () => {
     const s = night();
     learn(s, 'hershal', 'hershal-watcher-t2', 'hershal-watcher-t3');
     // M (Mom) is next to L; R (Wink) isn't.
-    expect(nightShield(s, hiker(s, 'mom'))).toBe(75);
+    expect(nightShield(s, hiker(s, 'mom'))).toBe(shieldAt(1));
     expect(nightShield(s, hiker(s, 'grandpaWink'))).toBe(0);
     toLevel(s, 'hershal', 'hershal-watcher-t3', 3);
-    expect(nightShield(s, hiker(s, 'grandpaWink'))).toBe(75);
+    expect(nightShield(s, hiker(s, 'grandpaWink'))).toBe(shieldAt(1));
   });
 
   // Chatter went on Dec 9 (58, section 9): a Disco Harness is the second shield now.
@@ -206,18 +221,72 @@ describe('Hershal', () => {
     expect(xpFrom(s, 'gdog', 2)).toBe(2);
   });
 
-  it('Wise II: every hiker on his tile, then every hiker', () => {
-    const s = learn(trailGame([['hershal', 'hershal-support'], 'gdog', 'mom']), 'hershal');
+  /** Hershal with Wise II (and Wise at a level), Gdog on his tile, Mom next door. */
+  function wiseII(wise: number, level = 1): GameState {
+    const s = trailGame([['hershal', 'hershal-support'], 'gdog', 'mom']);
+    toLevel(s, 'hershal', 'hershal-support-t1', wise);
     learn(s, 'hershal', 'hershal-support-t2');
+    toLevel(s, 'hershal', 'hershal-support-t2', level);
     place(s, 'hershal', 'L');
     place(s, 'gdog', 'L');
     place(s, 'mom', 'M');
-    expect(xpFrom(s, 'hershal', 2)).toBe(10);
-    expect(xpFrom(s, 'gdog', 2)).toBe(10);
-    expect(xpFrom(s, 'mom', 2)).toBe(2);
-    toLevel(s, 'hershal', 'hershal-support-t2', 2);
-    expect(xpFrom(s, 'mom', 2)).toBe(10);
-    expect(xpFrom(s, 'hershal', 2)).toBe(10);
+    return s;
+  }
+
+  // 73-wise-and-the-night-reel.md, section 1: 2 XP gives 3, 4, 5, then 10.
+  it('Wise II: what Wise gives at the level Hershal has it, doubled only from Wise Level 4', () => {
+    for (const [wise, xp] of [
+      [1, 3],
+      [2, 4],
+      [3, 5],
+      [4, 10],
+    ] as const) {
+      const s = wiseII(wise);
+      expect(xpFrom(s, 'hershal', 2), `Wise ${wise}`).toBe(xp);
+      expect(xpFrom(s, 'gdog', 2), `Wise ${wise}`).toBe(xp);
+      expect(xpFrom(s, 'mom', 2), `Wise ${wise}`).toBe(2);
+    }
+  });
+
+  it('Wise II: Hershal and his tile at Level 1, then every hiker, Hershal once', () => {
+    for (const [wise, xp] of [
+      [1, 3],
+      [4, 10],
+    ] as const) {
+      const s = wiseII(wise, 2);
+      expect(xpFrom(s, 'mom', 2)).toBe(xp);
+      expect(xpFrom(s, 'gdog', 2)).toBe(xp);
+      expect(xpFrom(s, 'hershal', 2)).toBe(xp);
+    }
+  });
+
+  it('Wise II: raising Wise after Wise II raises what it gives', () => {
+    const s = toNight(wiseII(1));
+    s.party = { xp: 0, level: 3, points: 10 };
+    const raise: Action = { type: 'learnStep', hikerId: 'hershal', stepId: 'hershal-support-t1' };
+    expect(validateAction(s, raise)).toBeNull();
+    const raised = run(s, raise);
+    expect(stepLevelOf(hiker(raised, 'hershal'), 'hershal-support-t1')).toBe(2);
+    expect(xpFrom(raised, 'gdog', 2)).toBe(4);
+  });
+
+  it('Wise II’s words read Wise’s level, and say raising Wise raises it until its last level', () => {
+    const step = HIKER_TREES.find((h) => h.hikerId === 'hershal')!
+      .trees.flatMap((t) => t.steps)
+      .find((x) => x.id === 'hershal-support-t2')!;
+    const words = (wise: number, level: number) =>
+      atLevel(step, level, (id) => (id === 'hershal-support-t1' ? wise : 1)).text;
+    expect(words(1, 1)).toBe(
+      'Each time Hershal or a hiker on his tile earns XP, they earn 1 more. Raising Wise raises this too.',
+    );
+    expect(words(3, 2)).toBe(
+      'Each time any hiker earns XP, they earn 3 more. Raising Wise raises this too.',
+    );
+    expect(words(4, 1)).toBe(
+      'Each time Hershal or a hiker on his tile earns XP, they earn 3 more, and then it’s doubled.',
+    );
+    expect(atLevel(step, 1).changed).toEqual(['Hershal or a hiker on his tile']);
+    expect(atLevel(step, 2).changed).toEqual(['any hiker']);
   });
 
   it('Wise III: each level-up roll gets 1, then 2 more points', () => {
@@ -254,21 +323,36 @@ describe('Hershal', () => {
     });
   });
 
-  it('Peacekeeper II: from 8 Morale, then 5, then always, then for every hiker', () => {
-    const at = (level: number, morale: number) =>
-      toLevel(
-        learn(peace(morale), 'hershal', 'hershal-entertainer-t2'),
+  const peaceII = (level: number, morale: number, peacekeeper = 1) =>
+    toLevel(
+      learn(
+        toLevel(peace(morale), 'hershal', 'hershal-entertainer-t1', peacekeeper),
         'hershal',
         'hershal-entertainer-t2',
-        level,
-      );
-    expect(loses(at(1, 8), 'duke')).toBe(0);
-    expect(loses(at(1, 7), 'duke')).toBe(2);
-    expect(loses(at(2, 5), 'duke')).toBe(0);
-    expect(loses(at(2, 4), 'duke')).toBe(2);
-    expect(loses(at(3, 1), 'duke')).toBe(0);
-    expect(loses(at(3, 10), 'mom')).toBe(2);
-    expect(loses(at(4, 1), 'mom')).toBe(0);
+      ),
+      'hershal',
+      'hershal-entertainer-t2',
+      level,
+    );
+
+  it('Peacekeeper II: from 8 Morale, then 5, then always, then for every hiker', () => {
+    withNumbers(B.peacekeeper.chance, [1, 1, 1], () => {
+      expect(loses(peaceII(1, 8), 'duke')).toBe(0);
+      expect(loses(peaceII(1, 7), 'duke')).toBe(2);
+      expect(loses(peaceII(2, 5), 'duke')).toBe(0);
+      expect(loses(peaceII(2, 4), 'duke')).toBe(2);
+      expect(loses(peaceII(3, 1), 'duke')).toBe(0);
+      expect(loses(peaceII(3, 10), 'mom')).toBe(2);
+      expect(loses(peaceII(4, 1), 'mom')).toBe(0);
+    });
+  });
+
+  // 73, section 2: Peacekeeper's chance at the level Hershal has it, not its last (a sure block).
+  it('Peacekeeper II blocks with Peacekeeper’s chance at its learned level', () => {
+    withNumbers(B.peacekeeper.chance, [0, 1, 1], () => {
+      expect(loses(peaceII(3, 1, 1), 'duke')).toBe(2);
+      expect(loses(peaceII(3, 1, 2), 'duke')).toBe(0);
+    });
   });
 
   it('Uplifting: at 10 Morale, each hiker on his tile may gain 1 Morale as a phase starts', () => {
@@ -395,10 +479,25 @@ describe('Sinjon', () => {
 
   it('Doghouse II: his tile, then any tile with a shelter', () => {
     const s = learn(sheltered(true), 'sinjon', 'sinjon-naturalist-t2');
-    expect(byShelter(s, 'gdog')).toBe(B.doghouseII.luck);
+    expect(byShelter(s, 'gdog')).toBe(B.doghouse.luck[0]);
     expect(byShelter(s, 'mom')).toBe(0);
     toLevel(s, 'sinjon', 'sinjon-naturalist-t2', 2);
-    expect(byShelter(s, 'mom')).toBe(B.doghouseII.luck);
+    expect(byShelter(s, 'mom')).toBe(B.doghouse.luck[0]);
+  });
+
+  // 73, section 2: Doghouse's Luck, and Doghouse II's reach, at the levels Sinjon has them.
+  it('Doghouse II and III give Doghouse’s Luck at its learned level, and III keeps II’s reach', () => {
+    const s = learn(sheltered(true), 'sinjon', 'sinjon-naturalist-t2');
+    toLevel(s, 'sinjon', 'sinjon-naturalist-t1', 2);
+    expect([byShelter(s, 'sinjon'), byShelter(s, 'gdog')]).toEqual([
+      B.doghouse.luck[1],
+      B.doghouse.luck[1],
+    ]);
+    const three = learn(sheltered(true), 'sinjon', 'sinjon-naturalist-t2', 'sinjon-naturalist-t3');
+    expect(byShelter(three, 'gdog')).toBe(B.doghouse.luck[0]);
+    expect(byShelter(three, 'mom')).toBe(0);
+    toLevel(three, 'sinjon', 'sinjon-naturalist-t2', 2);
+    expect(byShelter(three, 'mom')).toBe(B.doghouse.luck[0]);
   });
 
   it('Doghouse III: Motivated the first time a shelter goes up on his tile in a phase', () => {
@@ -429,6 +528,17 @@ describe('Sinjon', () => {
     });
     withNumbers(B.pillow.chance, [0, 0, 0, 0], () => {
       expect(gain - slept(bedtime(), 'gdog')).toBe(1);
+    });
+  });
+
+  // 73, section 2: Pillow II rolls at Pillow's chance at its learned level, not its last.
+  it('Pillow II rolls at the chance Pillow has at its learned level', () => {
+    withNumbers(B.pillow.chance, [0, 1, 1, 1], () => {
+      const two = bedtime(['sinjon-support-t2']);
+      const base = slept(bedtime(), 'gdog');
+      expect(slept(two, 'gdog')).toBe(base);
+      toLevel(two, 'sinjon', 'sinjon-support-t1', 2);
+      expect(slept(two, 'gdog') - base).toBe(B.pillowII.energy[0]);
     });
   });
 
@@ -471,6 +581,27 @@ describe('Erin (and Catie’s Artist)', () => {
       expect([setup().quality, setup().higher]).toEqual([2, 0.2]);
       toLevel(s, who, `${who}-crafter-t3`, 2);
       expect(setup().higher).toBe(0.3);
+    }
+  });
+
+  // 73, section 2: II and III read Artist's flips and Artist II's Quality at their learned levels.
+  it('Artist II and III keep Artist’s flips and Artist II’s Quality at the levels she has them', () => {
+    for (const who of ['erin', 'catie'] as const) {
+      const s = learn(trailGame([[who, `${who}-crafter`]]), who, `${who}-crafter-t2`);
+      const setup = () => craftSetup(s, hiker(s, who), 'tool');
+      const flips = BALANCE.items.craft.deal.flips;
+      expect([setup().flips, setup().quality]).toEqual([flips + B.artist.flips[0]!, 1]);
+      learn(s, who, `${who}-crafter-t3`);
+      expect([setup().flips, setup().quality]).toEqual([
+        flips + B.artist.flips[0]!,
+        B.artistII.quality[0],
+      ]);
+      toLevel(s, who, `${who}-crafter-t1`, 2);
+      toLevel(s, who, `${who}-crafter-t2`, 2);
+      expect([setup().flips, setup().quality]).toEqual([
+        flips + B.artist.flips[1]!,
+        B.artistII.quality[1],
+      ]);
     }
   });
 

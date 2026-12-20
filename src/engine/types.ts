@@ -2113,11 +2113,12 @@ export type GameEventBody =
       kind: 'levelRoll';
       level: number;
       outcome: LevelRollKind;
-      /** Points: the roll's (raised to the level's least), and Wise III's on top. */
+      /** Points: the roll's (never below the level's least), and Wise III's on top. */
       points?: number;
       /**
-       * The number the reel landed on, when it was below the level's least and
-       * `points` was raised to it (58-hikers-unlocks-and-crafters.md, section 12.1).
+       * Old saves only: the number the reel landed on when it was below the
+       * level's least (58, section 12.1). Rolls no longer set it: the reel's
+       * tiles show what they give (73-wise-and-the-night-reel.md, section 3).
        */
       landed?: number;
       wise?: number;

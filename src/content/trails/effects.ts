@@ -1287,21 +1287,25 @@ const guardI: Hooks = {
       ? pctOf(atLv(ctx, GUARD, B.guardDog.shield))
       : 0,
 };
-const GUARD_TOP = B.guardDog.shield[B.guardDog.shield.length - 1] ?? 0.75;
+/**
+ * Guard Dog II and III shield at Guard Dog's learned level, not its last
+ * (73-wise-and-the-night-reel.md, section 2; spec 58, section 11).
+ */
+const guardShield = (ctx: QueryContext) => pctOf(atLv(ctx, GUARD, B.guardDog.shield));
 const guardII: Hooks = {
   nightShieldFor: (target, ctx) =>
     (stepLevelOf(ctx.self, GUARD_II) >= 3 || guardedTonight(ctx)) &&
     target.tileId === ctx.self.tileId
-      ? pctOf(GUARD_TOP)
+      ? guardShield(ctx)
       : 0,
 };
 const guardIII: Hooks = {
   nightShieldFor: (target, ctx) => {
     const level = stepLevelOf(ctx.self, GUARD_III);
-    if (level >= 3) return pctOf(GUARD_TOP);
-    if (target.tileId === ctx.self.tileId) return pctOf(GUARD_TOP);
+    if (level >= 3) return guardShield(ctx);
+    if (target.tileId === ctx.self.tileId) return guardShield(ctx);
     return nextTiles(ctx, atLv(ctx, GUARD_III, B.guardDogIII.tiles)).has(target.tileId)
-      ? pctOf(GUARD_TOP)
+      ? guardShield(ctx)
       : 0;
   },
 };
@@ -1323,14 +1327,23 @@ const wiseI: Hooks = {
     };
   },
 };
-const WISE_BOOST = { source: 'Wise II', flat: B.wiseII.xp, percent: 100 };
+/**
+ * Wise II gives Wise's own XP at Wise's learned level, doubled only from Wise
+ * Level 4 (73-wise-and-the-night-reel.md, section 1). `ctx.self` is Hershal in
+ * all three hooks.
+ */
+const wiseBoost = (ctx: QueryContext) => ({
+  source: 'Wise II',
+  flat: atLv(ctx, WISE, B.wise.xp),
+  ...(stepLevelOf(ctx.self, WISE) >= 4 ? { percent: 100 } : {}),
+});
 const wiseII: Hooks = {
-  // Level 1: everyone on Hershal's tile, him too; level 2: every hiker.
-  modifyXp: (_q, ctx) => (stepLevelOf(ctx.self, WISE_II) >= 2 ? undefined : WISE_BOOST),
+  // Level 1: everyone on Hershal's tile, him too; level 2: every hiker (him once).
+  modifyXp: (_q, ctx) => (stepLevelOf(ctx.self, WISE_II) >= 2 ? undefined : wiseBoost(ctx)),
   modifyTileXp: (_q, _target, ctx) =>
-    stepLevelOf(ctx.self, WISE_II) >= 2 ? undefined : WISE_BOOST,
+    stepLevelOf(ctx.self, WISE_II) >= 2 ? undefined : wiseBoost(ctx),
   modifyPartyXp: (_q, _target, ctx) =>
-    stepLevelOf(ctx.self, WISE_II) >= 2 ? WISE_BOOST : undefined,
+    stepLevelOf(ctx.self, WISE_II) >= 2 ? wiseBoost(ctx) : undefined,
 };
 const wiseIII: Hooks = {
   levelRollBonus: (ctx) => atLv(ctx, WISE_III, B.wiseIII.points),
@@ -1351,14 +1364,17 @@ const peaceI: Hooks = {
   modifyStatChange: (q, ctx) => peaceFor(ctx.self, q, ctx),
   modifyTileStatChange: (q, ctx) => peaceFor(q.target, q, ctx),
 };
-/** Peacekeeper II: no Morale lost at all, from 8 Morale, then 5, then always; at level 4 any hiker's. */
+/**
+ * Peacekeeper II: Peacekeeper's chance (at its learned level) from 8 Morale,
+ * then 5, then always; at level 4 any hiker's (44, section 13: "It works
+ * while…"; 73, section 2: not Peacekeeper's last level).
+ */
 const peaceIIFor = (target: Hiker, q: { stat: string; delta: number }, ctx: QueryContext) => {
   if (q.stat !== 'morale' || q.delta >= 0) return undefined;
   const level = stepLevelOf(ctx.self, PEACE_II_ID);
   if (level < 4 && target.family !== 'dog') return undefined;
-  return ctx.self.stats.morale >= atLv(ctx, PEACE_II_ID, B.peacekeeperII.atLeast)
-    ? { blockLoss: true as const }
-    : undefined;
+  if (ctx.self.stats.morale < atLv(ctx, PEACE_II_ID, B.peacekeeperII.atLeast)) return undefined;
+  return { blockChance: atLv(ctx, PEACE, B.peacekeeper.chance) };
 };
 const peaceII: Hooks = {
   modifyStatChange: (q, ctx) => peaceIIFor(ctx.self, q, ctx),
@@ -1445,22 +1461,24 @@ const doghouseI: Hooks = {
   modifyScavenge: (_q, ctx) => doghouseLuck(ctx),
   modifyCraft: (_q, ctx) => doghouseLuck(ctx),
 };
-/** Doghouse II: everyone on his tile by a shelter; at level 2 (and III), anyone by any shelter. */
-const doghouseFor = (target: Hiker, ctx: QueryContext, everywhere: boolean) => {
+/**
+ * Doghouse II: Doghouse's Luck (at its learned level) for everyone on his tile
+ * by a shelter; at level 2, anyone by any shelter. Doghouse III keeps Doghouse
+ * II's level (73, section 2: never the step below's last level).
+ */
+const doghouseFor = (target: Hiker, ctx: QueryContext) => {
   if (!shelterOnTile(ctx, target.tileId)) return undefined;
+  const everywhere = stepLevelOf(ctx.self, DOGHOUSE_II) >= 2;
   if (!everywhere && target.tileId !== ctx.self.tileId) return undefined;
-  const n = B.doghouseII.luck;
+  const n = atLv(ctx, DOGHOUSE, B.doghouse.luck);
   return luckFrom('Doghouse II', `Doghouse II: +${n} Luck by a shelter`, n);
 };
 const doghouseII: Hooks = {
-  modifyPartyScavenge: (_q, target, ctx) =>
-    doghouseFor(target, ctx, stepLevelOf(ctx.self, DOGHOUSE_II) >= 2),
-  modifyPartyCraft: (_q, target, ctx) =>
-    doghouseFor(target, ctx, stepLevelOf(ctx.self, DOGHOUSE_II) >= 2),
+  modifyPartyScavenge: (_q, target, ctx) => doghouseFor(target, ctx),
+  modifyPartyCraft: (_q, target, ctx) => doghouseFor(target, ctx),
 };
 const doghouseIII: Hooks = {
-  modifyPartyScavenge: (_q, target, ctx) => doghouseFor(target, ctx, true),
-  modifyPartyCraft: (_q, target, ctx) => doghouseFor(target, ctx, true),
+  ...doghouseII,
   onTileShelter: (_e, ctx) => {
     if (ctx.used(ctx.self, 'doghouse', 'phase') > 0) return;
     ctx.tally(ctx.self, 'doghouse', 1, 'phase');
@@ -1471,12 +1489,11 @@ const doghouseIII: Hooks = {
 const PILLOW = 'sinjon-support-t1';
 const PILLOW_II_ID = 'sinjon-support-t2';
 const PILLOW_III_ID = 'sinjon-support-t3';
-/** Pillow II rolls at Pillow's top chance. */
-const pillowTop = () => B.pillow.chance[B.pillow.chance.length - 1] ?? 0.5;
 /** A sleeper on Sinjon's tile (him too) may gain Energy, and with III a condition or two. */
 function pillowFor(ctx: EffectContext, sleeper: Hiker): void {
   const second = stepLevelOf(ctx.self, PILLOW_II_ID);
-  const chance = second ? pillowTop() : atLv(ctx, PILLOW, B.pillow.chance);
+  // Pillow II rolls at Pillow's learned level (73, section 2).
+  const chance = atLv(ctx, PILLOW, B.pillow.chance);
   const energy = second ? atLv(ctx, PILLOW_II_ID, B.pillowII.energy) : 1;
   if (!ctx.roll(chance)) return;
   ctx.changeStat(sleeper, 'energy', energy, second ? 'Pillow II' : 'Pillow');
@@ -1499,8 +1516,8 @@ const ERIN_ARCHITECT = ['erin-architect-t1', 'erin-architect-t2', 'erin-architec
 const architect = craftPath('shelter', ERIN_ARCHITECT);
 /** The Artist Path's three steps for one hiker: flips, then Quality, then a tier higher more often. */
 function artist(ids: readonly [string, string, string]): [Hooks, Hooks, Hooks] {
-  const flipsTop = B.artist.flips[B.artist.flips.length - 1] ?? 2;
-  const qualityTop = B.artistII.quality[B.artistII.quality.length - 1] ?? 2;
+  // II and III read Artist's flips and Artist II's Quality at their learned levels (73, section 2).
+  const artistFlips = (ctx: QueryContext) => atLv(ctx, ids[0], B.artist.flips);
   const flips = (n: number, source: string) => ({
     source,
     label: `${source}: +${n} flip${n === 1 ? '' : 's'}`,
@@ -1517,14 +1534,14 @@ function artist(ids: readonly [string, string, string]): [Hooks, Hooks, Hooks] {
     { modifyCraft: (_q, ctx) => flips(atLv(ctx, ids[0], B.artist.flips), 'Artist') },
     {
       modifyCraft: (_q, ctx) => [
-        flips(flipsTop, 'Artist II'),
+        flips(artistFlips(ctx), 'Artist II'),
         quality(atLv(ctx, ids[1], B.artistII.quality), 'Artist II'),
       ],
     },
     {
       modifyCraft: (_q, ctx) => [
-        flips(flipsTop, 'Artist III'),
-        quality(qualityTop, 'Artist III'),
+        flips(artistFlips(ctx), 'Artist III'),
+        quality(atLv(ctx, ids[1], B.artistII.quality), 'Artist III'),
         {
           source: 'Artist III',
           label: `Artist III: a tier higher ${pct(atLv(ctx, ids[2], B.artistIII.higher))} of the time`,
@@ -1815,7 +1832,11 @@ export const STEP_EFFECTS: Readonly<Record<string, StepEffect>> = {
   [AGILITY]: {
     ability: agilityClass('Agility Class', (ctx) => atLv(ctx, AGILITY, B.agilityClass.energy)),
   },
-  [AGILITY_II]: { ability: agilityClass('Agility Class II', () => 0), hooks: agilityLuck },
+  // Agility Class II costs what Agility Class does at its learned level (73, section 2).
+  [AGILITY_II]: {
+    ability: agilityClass('Agility Class II', (ctx) => atLv(ctx, AGILITY, B.agilityClass.energy)),
+    hooks: agilityLuck,
+  },
   [MBA_I]: { hooks: mba('MBA', 1) },
   [MBA_II]: { hooks: mba('MBA II', 2) },
   [MBA_III]: { hooks: mba('MBA III', 3) },

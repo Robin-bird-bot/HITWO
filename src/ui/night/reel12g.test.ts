@@ -41,24 +41,23 @@ describe('the reel’s words and colors', () => {
     expect(bandWords(9)).toBe('LEVEL 9 · 5 POINTS');
   });
 
+  // 73-wise-and-the-night-reel.md, section 3: each chip says what it gives, never below the least.
   it('a chip for each outcome, with its chance', () => {
-    expect(oddsChips(3).map((c) => `${c.label} ${c.chance}`)).toEqual([
-      '+1 POINT 32%',
-      '+2 POINTS 42%',
-      '+3 POINTS 16%',
-      '+4 POINTS 2.8%',
-      'BONUS XP + ROLL AGAIN 6%',
-      'FREE TRINKET + ROLL AGAIN 1.5%',
-    ]);
+    const chips = (level: number) => oddsChips(level).map((c) => `${c.label} ${c.chance}`);
+    const specials = ['BONUS XP + ROLL AGAIN 6%', 'FREE TRINKET + ROLL AGAIN 1.5%'];
+    expect(chips(2)).toEqual(['+2 POINTS 85%', '+3 POINTS 7.4%', ...specials]);
+    expect(chips(3)).toEqual(['+3 POINTS 90%', '+4 POINTS 2.8%', ...specials]);
+    expect(chips(4)).toEqual(['+4 POINTS 93%', ...specials]);
+    expect(chips(5)).toEqual(['+5 POINTS 93%', ...specials]);
   });
 
   it('rarity colors by chance; Bonus XP is Epic, the trinket Mythic', () => {
-    const color = (points: number) =>
-      outcomeColor(rollOutcomes(3).find((o) => o.points === points)!);
-    expect(color(1)).toBe(RARITY.common);
-    expect(color(2)).toBe(RARITY.common);
-    expect(color(3)).toBe(RARITY.uncommon);
-    expect(color(4)).toBe(RARITY.legendary);
+    const color = (level: number, points: number) =>
+      outcomeColor(rollOutcomes(level).find((o) => o.points === points)!);
+    expect(color(3, 3)).toBe(RARITY.common);
+    expect(color(3, 4)).toBe(RARITY.legendary);
+    expect(color(2, 2)).toBe(RARITY.common);
+    expect(color(2, 3)).toBe(RARITY.rare);
     expect(outcomeColor({ kind: 'xp', chance: 0.06 })).toBe(RARITY.epic);
     expect(outcomeColor({ kind: 'trinket', chance: 0.015 })).toBe(RARITY.mythic);
   });
@@ -89,26 +88,23 @@ describe('the reel’s words and colors', () => {
     );
   });
 
-  it('a roll below the level’s least: 2 → 4, and the rule under it (58, section 12.1)', () => {
-    const raised = ev({ level: 4, points: 4, landed: 2 });
-    expect(resultWords(raised)).toMatchObject({
+  // 73, section 3: no crossed-out stamp and no "at least" line; the stamp is the tile's number.
+  it('the stamp is always the points the tile gives, even from an old save’s raised roll', () => {
+    const old = ev({ level: 4, points: 4, landed: 2 });
+    expect(resultWords(old)).toEqual({
       stamp: '+4 SKILL POINTS!',
-      raised: { from: 2, to: 4 },
-      least: 'Level 4 gives at least 4 points.',
       line: '4 points to spend in the Skill Trails',
+      tone: 'points',
     });
-    // The reel lands on the tile it rolled (2), and sounds like it.
-    expect(landedOutcome(raised)).toMatchObject({ kind: 'points', points: 2 });
-    expect(landingSound(raised)).toBe(landingSound(ev({ level: 4, points: 2 })));
-    // A roll as it landed has neither.
-    expect(resultWords(ev({ points: 3 }))).not.toHaveProperty('raised');
-    expect(resultWords(ev({ points: 3 }))).not.toHaveProperty('least');
+    // The reel lands on the tile that gives the points.
+    expect(landedOutcome(old)).toMatchObject({ kind: 'points', points: 4 });
+    expect(landedOutcome(ev({ level: 3, points: 3 }))).toMatchObject({ points: 3 });
   });
 
   it('landing sounds: card.rare, then the reveals for rarer points and the specials', () => {
-    expect(landingSound(ev({ points: 2 }))).toBe('card.rare');
-    expect(landingSound(ev({ points: 3 }))).toBe('card.reveal.rare');
-    expect(landingSound(ev({ points: 4 }))).toBe('card.reveal.veryRare');
+    expect(landingSound(ev({ level: 3, points: 3 }))).toBe('card.rare');
+    expect(landingSound(ev({ level: 2, points: 3 }))).toBe('card.reveal.rare');
+    expect(landingSound(ev({ level: 3, points: 4 }))).toBe('card.reveal.veryRare');
     expect(landingSound(ev({ outcome: 'xp', xp: 10 }))).toBe('card.reveal.rare');
     expect(landingSound(ev({ outcome: 'trinket' }))).toBe('card.reveal.veryRare');
   });
@@ -121,7 +117,9 @@ describe('the strip', () => {
     const tiles = reelStrip(3, 4000, random, ['luckyClover']);
     const share = (pred: (t: (typeof tiles)[number]) => boolean) =>
       tiles.filter(pred).length / tiles.length;
-    expect(share((t) => t.kind === 'points' && t.points === 2)).toBeCloseTo(0.42, 1);
+    expect(share((t) => t.kind === 'points' && t.points === 3)).toBeCloseTo(0.9, 1);
+    // No tile below the level's least (73, section 3).
+    expect(tiles.some((t) => t.kind === 'points' && (t.points ?? 0) < 3)).toBe(false);
     expect(share((t) => t.kind === 'trinket')).toBeLessThan(0.04);
     expect(tiles.find((t) => t.kind === 'xp')?.xp).toBe(10);
     expect(tiles.find((t) => t.kind === 'trinket')?.itemId).toBe('luckyClover');

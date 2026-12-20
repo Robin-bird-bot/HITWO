@@ -5,7 +5,6 @@
 import { BALANCE } from '../../config/balance';
 import {
   bonusXpFor,
-  leastPoints,
   partyOf,
   peekLevelRoll,
   rollOutcomes,
@@ -46,14 +45,11 @@ const pointWord = (n: number) => (n === 1 ? 'POINT' : 'POINTS');
 
 /**
  * The heading's right side: what the level's points roll gives, "LEVEL 3 · 3 TO 4
- * POINTS" (a roll below the least gives the least: 58, section 12.1), or "LEVEL 8 ·
- * 5 POINTS" when every roll gives the same.
+ * POINTS", or "LEVEL 8 · 5 POINTS" when every roll gives the same. The outcomes
+ * already give at least the level's least (73, section 3).
  */
 export function bandWords(level: number): string {
-  const least = leastPoints(level);
-  const points = rollOutcomes(level).flatMap((o) =>
-    o.kind === 'points' ? [Math.max(o.points ?? 0, least)] : [],
-  );
+  const points = rollOutcomes(level).flatMap((o) => (o.kind === 'points' ? [o.points ?? 0] : []));
   const low = Math.min(...points);
   const high = Math.max(...points);
   return low === high
@@ -124,10 +120,10 @@ export function reelStrip(
   });
 }
 
-/** The outcome a roll landed on, in the list's terms (the number on the reel, before any raise). */
+/** The outcome a roll landed on, in the list's terms: the tile that gives its points. */
 export function landedOutcome(e: LevelRollEvent): RollOutcome {
   const list = rollOutcomes(e.level);
-  const shown = e.landed ?? e.points;
+  const shown = e.points;
   return (
     list.find((o) =>
       e.outcome === 'points' ? o.kind === 'points' && o.points === shown : o.kind === e.outcome,
@@ -154,28 +150,14 @@ export function resultWords(
   line: string;
   tone: 'points' | 'xp' | 'trinket';
   wise?: string;
-  /** A roll below the level's least: the landed number crossed out, then the new one (`2 → 4`). */
-  raised?: { from: number; to: number };
-  /** Under it: "Level 3 gives at least 3 points." (58-game-text.md, Skill points). */
-  least?: string;
 } {
   if (e.outcome === 'points') {
     const n = (e.points ?? 0) + (e.wise ?? 0);
-    const raised =
-      e.landed !== undefined && e.landed < (e.points ?? 0)
-        ? { from: e.landed, to: e.points ?? 0 }
-        : undefined;
     return {
       stamp: `+${e.points} SKILL ${pointWord(e.points ?? 0)}!`,
       line: `${n} ${n === 1 ? 'point' : 'points'} to spend in the Skill Trails`,
       tone: 'points',
       ...(e.wise ? { wise: `+${e.wise} WISE` } : {}),
-      ...(raised
-        ? {
-            raised,
-            least: `Level ${e.level} gives at least ${raised.to} ${raised.to === 1 ? 'point' : 'points'}.`,
-          }
-        : {}),
     };
   }
   if (e.outcome === 'xp') {

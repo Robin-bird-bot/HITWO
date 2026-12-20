@@ -9,6 +9,7 @@ import { gainXp } from './xp';
 import { bagSlots } from './inventory';
 import { makeItem } from './items/make';
 import { bonusXpFor, leastPoints, peekLevelRoll, rollOutcomes } from './levelRoll';
+import { nextFloat } from './rng';
 import { deserialize, serialize } from './save';
 import { fixtureGame, hiker, run, trailGame } from './test/fixtures';
 import { learnStep } from './trails';
@@ -45,14 +46,52 @@ describe('44 test 15: a level gives a roll', () => {
       expect(list.find((o) => o.kind === 'xp')?.chance).toBe(R.bonusXp);
       expect(list.find((o) => o.kind === 'trinket')?.chance).toBe(R.trinket);
     }
+    // 73-wise-and-the-night-reel.md, section 3: what each outcome gives, never below the least.
     const points = (level: number) =>
       rollOutcomes(level).flatMap((o) => (o.kind === 'points' ? [o.points] : []));
     expect(points(1)).toEqual([1, 2, 3]);
-    expect(points(4)).toEqual([1, 2, 3, 4]);
-    expect(points(5)).toEqual([2, 3, 4, 5]);
-    expect(points(7)).toEqual([3, 4, 5]);
-    // Level 3: +2 is 45 of 100 points weights, of the 92.5%.
-    expect(rollOutcomes(3).find((o) => o.points === 2)?.chance).toBeCloseTo(0.45 * 0.925, 9);
+    expect(points(2)).toEqual([2, 3]);
+    expect(points(3)).toEqual([3, 4]);
+    expect(points(4)).toEqual([4]);
+    expect(points(5)).toEqual([5]);
+    expect(points(7)).toEqual([5]);
+    // Level 3: +1, +2 and +3 join as +3 (97 of 100 weights), +4 keeps its 3, of the 92.5%.
+    expect(rollOutcomes(3).find((o) => o.points === 3)?.chance).toBeCloseTo(0.97 * 0.925, 9);
+    expect(rollOutcomes(3).find((o) => o.points === 4)?.chance).toBeCloseTo(0.03 * 0.925, 9);
+    // Level 2: +2 at 85%, +3 at 7.4%.
+    expect(rollOutcomes(2).find((o) => o.points === 2)?.chance).toBeCloseTo(0.92 * 0.925, 9);
+    expect(rollOutcomes(2).find((o) => o.points === 3)?.chance).toBeCloseTo(0.08 * 0.925, 9);
+  });
+
+  it('the same seed lands on the same points as before the outcomes were joined', () => {
+    for (const level of [2, 3, 4, 5, 8]) {
+      const band = R.bands.find((b) => level <= b.upTo)!;
+      const weights = Object.entries(band.points)
+        .map(([n, w]) => ({ n: Number(n), w }))
+        .sort((a, b) => a.n - b.n);
+      const total = weights.reduce((a, e) => a + e.w, 0);
+      const rest = 1 - R.bonusXp - R.trinket;
+      for (let seed = 1; seed <= 40; seed++) {
+        const s = leveled(level, seed);
+        s.party!.rolls = [level];
+        // Before the join: land on a band value, then raise it to the least.
+        let r = nextFloat(structuredClone(s.rng));
+        let was: number | 'xp' | 'trinket' = 'trinket';
+        for (const e of weights) {
+          const chance = (e.w / total) * rest;
+          if (r < chance) {
+            was = Math.max(e.n, leastPoints(level));
+            break;
+          }
+          r -= chance;
+        }
+        if (was === 'trinket' && r < R.bonusXp) was = 'xp';
+        const e = lastRoll(run(s, ROLL));
+        expect(e?.kind === 'levelRoll' && (e.outcome === 'points' ? e.points : e.outcome)).toBe(
+          was,
+        );
+      }
+    }
   });
 
   it('rollLevel gives points in the level’s range, with a fixed seed', () => {
@@ -80,10 +119,11 @@ describe('44 test 15: a level gives a roll', () => {
     const s = run(leveled(2), force(3), ROLL);
     expect(s.party).toMatchObject({ points: 3, rolls: [2] });
     expect(lastRoll(s)).toMatchObject({ level: 1, outcome: 'points', points: 3 });
-    // Level 2's roll of 1 gives Level 2's least, 2 (58, section 12.1).
+    // A forced 1 at Level 2 lands on Level 2's least, 2 (73, section 3: no tile shows less).
     const both = run(s, force(1), ROLL);
     expect(both.party?.points).toBe(5);
-    expect(lastRoll(both)).toMatchObject({ level: 2, points: 2, landed: 1 });
+    expect(lastRoll(both)).toMatchObject({ level: 2, points: 2 });
+    expect(lastRoll(both)).not.toHaveProperty('landed');
     expect(both.party?.rolls).toBeUndefined();
     expect(validateAction(both, ROLL)).toMatch(/No level/);
   });
@@ -206,13 +246,15 @@ describe('more skill points: a level-up gives at least the level reached, up to 
   it('reaching Level 3, a roll of 1 gives 3', () => {
     const s = run(at(3), force(1), ROLL);
     expect(s.party?.points).toBe(3);
-    expect(lastRoll(s)).toMatchObject({ level: 3, outcome: 'points', points: 3, landed: 1 });
+    expect(lastRoll(s)).toMatchObject({ level: 3, outcome: 'points', points: 3 });
+    expect(lastRoll(s)).not.toHaveProperty('landed');
   });
 
   it('Level 8: a roll of 3 gives 5, and a roll of 5 stays 5', () => {
     const three = run(at(8), force(3), ROLL);
     expect(three.party?.points).toBe(5);
-    expect(lastRoll(three)).toMatchObject({ level: 8, points: 5, landed: 3 });
+    expect(lastRoll(three)).toMatchObject({ level: 8, points: 5 });
+    expect(lastRoll(three)).not.toHaveProperty('landed');
     const five = run(at(8), force(5), ROLL);
     expect(five.party?.points).toBe(5);
     expect(lastRoll(five)).toMatchObject({ level: 8, points: 5 });
@@ -231,7 +273,8 @@ describe('more skill points: a level-up gives at least the level reached, up to 
     const wise = BALANCE.trails.wiseIII.points[0]!;
     const after = run(s, force(1), ROLL);
     expect(after.party?.points).toBe(4 + wise);
-    expect(lastRoll(after)).toMatchObject({ points: 4, landed: 1, wise });
+    expect(lastRoll(after)).toMatchObject({ points: 4, wise });
+    expect(lastRoll(after)).not.toHaveProperty('landed');
   });
 
   it('Bonus XP and the free trinket still roll again', () => {
