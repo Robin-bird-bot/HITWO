@@ -4109,6 +4109,20 @@ export const BALANCE = {
   },
 
   /**
+   * Pass and play (72-pass-and-play.md). TODO(wyatt): every number here is
+   * a first guess. The handoff: Enter or Space continue after
+   * `handoffKeyDelaySec` ([0.5] s, so a key held from the last turn doesn't
+   * skip it); on the phone stage its window is `phoneScale` of the computer's
+   * (about [0.6]). A `time` minigame's parts (section 7.3): each rounded to
+   * `partRoundSec` ([0.5] s) and at least `minPartSec` ([5] s).
+   */
+  coop: {
+    handoffKeyDelaySec: 0.5,
+    phoneScale: 0.6,
+    partRoundSec: 0.5,
+    minPartSec: 5,
+  },
+  /**
    * Endless (56-custom-black-diamond-and-shop.md, section 15): past Black
    * Diamond's summit, loops of The Blaze. Each loop has `loopRows` middle rows
    * and an end tile (so it adds `loopRows + 1` to the rows climbed), every

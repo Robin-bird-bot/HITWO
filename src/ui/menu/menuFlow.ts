@@ -32,6 +32,8 @@ export type MenuWindow =
   | 'gallery'
   | 'pastHikes'
   | 'tutorials'
+  | 'multi'
+  | 'coopTurns'
   | null;
 export type MenuEvent =
   | 'continue'
@@ -46,6 +48,9 @@ export type MenuEvent =
   | 'gallery'
   | 'galleryTab'
   | 'pastHikes'
+  | 'multiplayer'
+  | 'coopTurns'
+  | 'coopSlots'
   | 'back'
   | 'close';
 
@@ -67,6 +72,14 @@ export type MenuEvent =
  */
 export function menuStep(win: MenuWindow, event: MenuEvent): MenuWindow {
   switch (event) {
+    // Pass and play (72, section 1): Multiplayer's chooser; player 2's pass (its own
+    // screen) opens How do you take turns?, whose NEXT opens player 1's slots.
+    case 'multiplayer':
+      return 'multi';
+    case 'coopTurns':
+      return 'coopTurns';
+    case 'coopSlots':
+      return win === 'coopTurns' ? 'slotsNew' : win;
     case 'continue':
       return 'slotsContinue';
     case 'singleplayer':
@@ -112,13 +125,8 @@ export const MENU_BUTTONS = [
     color: '#2E7D6B',
     line: 'STANDARD · ENDLESS · TUTORIAL · CUSTOM · CHALLENGES',
   },
-  {
-    id: 'multi',
-    label: 'Multiplayer',
-    color: '#7A5AA6',
-    line: 'CO-OP AND VERSUS ON ONE SCREEN · COMING LATER',
-    soon: true,
-  },
+  // Pass and play (72-pass-and-play.md, section 1).
+  { id: 'multi', label: 'Multiplayer', color: '#7A5AA6', line: 'PASS AND PLAY ON ONE DEVICE' },
   // The Trading Post (55-medium-fixes-caps-and-the-shop.md, section 10.1): its own mode.
   { id: 'shop', label: 'Shop', color: '#D99A2B', line: 'PACKS, KEYS AND LOOKS' },
   {
@@ -154,7 +162,7 @@ export function menuPress(id: MenuButtonId): MenuPress {
     case 'shop':
       return { leave: 'shop' };
     case 'multi':
-      return { soon: true };
+      return { step: 'multiplayer' };
   }
 }
 

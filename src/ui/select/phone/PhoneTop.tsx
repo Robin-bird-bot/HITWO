@@ -8,7 +8,7 @@
  *
  * Both only draw: Hiker Select keeps the state and gives the handlers.
  */
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { Icon } from '../../icons/Icon';
 import { Key } from '../../parchment/Key';
@@ -147,9 +147,12 @@ export function ListBar({
   count,
   sort,
   onSort,
+  children,
 }: {
   /** The bar's width (the list's). */
   width: number;
+  /** Pass and play (72, section 2): the players' chips, in place of the count. */
+  children?: ReactNode;
   count: string;
   /** `SORT · CLASS`, or `SORT · UNLOCK ORDER`. */
   sort: string;
@@ -158,7 +161,7 @@ export function ListBar({
   return (
     <div className={styles.bar} style={{ width }}>
       <h2 className={styles.barTitle}>HIKERS</h2>
-      <span className={styles.count}>{count}</span>
+      {children ?? <span className={styles.count}>{count}</span>}
       <button
         type="button"
         className={styles.sort}

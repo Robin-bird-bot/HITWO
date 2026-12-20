@@ -12,6 +12,7 @@ import { changeStat } from '../stats';
 import type { Action, GameState, Hiker } from '../types';
 import { sleepEnergyFor } from '../items/shelters';
 import { findHiker, mustFindHiker, phaseActionReason, spendAction } from './common';
+import { isUp } from '../coop';
 
 type SleepAction = Extract<Action, { type: 'sleep' }>;
 
@@ -30,13 +31,17 @@ export function validateSleep(state: GameState, action: SleepAction): string | u
 
 /**
  * Sleep All (42-phase-12e.md, section 6): the hikers who haven't acted and
- * can sleep, in party order. Hikers who can't are skipped.
+ * can sleep, in party order. Hikers who can't are skipped. In pass and play,
+ * only the hikers who are up (72, section 3.3).
  */
 export function sleepAllHikers(state: GameState): Hiker[] {
   if (state.phase !== 'night') return [];
   return state.hikers.filter(
     (h) =>
-      h.status === 'active' && !h.acted && !validateSleep(state, { type: 'sleep', hikerId: h.id }),
+      h.status === 'active' &&
+      !h.acted &&
+      isUp(state, h.id) &&
+      !validateSleep(state, { type: 'sleep', hikerId: h.id }),
   );
 }
 

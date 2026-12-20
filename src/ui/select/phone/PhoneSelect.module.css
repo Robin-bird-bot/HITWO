@@ -157,6 +157,11 @@
   top: 0;
 }
 
+/* An open pick sits over the tiles below it, and their tags. */
+.tagBox:has([role='listbox']) {
+  z-index: 40;
+}
+
 /* The tag's color picker: under the tag, over the list. */
 .tagBox [role='listbox'] {
   top: 24px;

@@ -49,7 +49,7 @@ import {
 } from '../config/difficulty';
 import { readCustomRules } from './custom';
 
-export const SAVE_VERSION = 67;
+export const SAVE_VERSION = 68;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -364,6 +364,9 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // is new and optional: an older card's change reads as a challenge's (a
   // loss) or Meatball Soup's (a gain).
   66: (save) => readCustomSave(save),
+  // Dec 19 (72-pass-and-play.md, section 3.4): pass and play's `coop` is new
+  // and optional. An older save has none, so it loads as single player.
+  67: (save) => save,
 };
 
 /** Hikers who already left, on a hike with areas: the area reached now (59, section 21). */
@@ -1459,6 +1462,19 @@ function looksLikeHiker(v: unknown): boolean {
   );
 }
 
+/** Pass and play's state: two players, owners and a turn. */
+function looksLikeCoop(v: unknown): boolean {
+  return (
+    isRecord(v) &&
+    Array.isArray(v.players) &&
+    v.players.length === 2 &&
+    v.players.every((p) => isRecord(p) && isString(p.name)) &&
+    isRecord(v.owner) &&
+    isRecord(v.turn) &&
+    isNumber(v.turn.player)
+  );
+}
+
 /** A light shape check: enough to refuse a broken save instead of crashing later. */
 function looksLikeGameState(v: SaveData): v is SaveData & GameState {
   const section = v.section;
@@ -1484,6 +1500,7 @@ function looksLikeGameState(v: SaveData): v is SaveData & GameState {
     isString(v.weather.today) &&
     Array.isArray(v.weather.ahead) &&
     (v.scavenge === undefined || isRecord(v.scavenge)) &&
+    (v.coop === undefined || looksLikeCoop(v.coop)) &&
     isNumber(v.nextEventId) &&
     Array.isArray(v.log)
   );

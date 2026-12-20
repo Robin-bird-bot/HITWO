@@ -77,6 +77,8 @@ import {
 interface MapViewProps {
   section: Section;
   hikers: Hiker[];
+  /** Pass and play (72, section 3.3): hikers who aren't up, their tokens dimmed. */
+  notUp?: ReadonlySet<string>;
   /** Connected tiles for the selected hiker: reason null = can move there. */
   targets: { tileId: string; reason: string | null }[];
   /** What clicking a target does, for screen readers: "Move here" unless a tool is picking. */
@@ -295,6 +297,7 @@ type MapBox = { left: number; top: number; right: number; bottom: number };
 export function MapView({
   section,
   hikers,
+  notUp,
   targets,
   reachLabel,
   checkpoint,
@@ -804,6 +807,7 @@ export function MapView({
             {...(rideOf ? { rideOf } : {})}
             {...(stormy ? { stormy } : {})}
             {...(hearts.size ? { hearts } : {})}
+            {...(notUp?.size ? { notUp } : {})}
           />
           {signs.map((s) => (
             <SignBanner

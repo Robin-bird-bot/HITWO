@@ -1507,6 +1507,12 @@ export type Action =
   /** Leave the ranger station: the free night, then the next biome's Trailhead. */
   | { type: 'restAndGo' }
   | { type: 'endPhase' }
+  /** Pass and play (72, section 3.4): this player's (or Chosen's hiker's) turn ends. */
+  | { type: 'endTurn' }
+  /** Pass and play, Chosen (72, section 5): the day's order of hikers, before the morning's first act. */
+  | { type: 'setDayOrder'; order: HikerId[] }
+  /** Pass and play (72, section 4): the device is handed to this player. Only a look. */
+  | { type: 'passDevice'; player: 0 | 1 }
   /** Finishes the open challenge: every section's pay-or-penalty, and what was handed in. */
   | { type: 'resolveChallenge'; sections: ChallengeSection[] }
   /** Finishes a minigame challenge (25-challenges-on-the-map.md, section 3): how it went, and what Prepare spent. */
@@ -2437,6 +2443,11 @@ export interface EndlessState {
 export interface GameState {
   saveVersion: number;
   seed: number;
+  /**
+   * Pass and play (72-pass-and-play.md): the two players, who plays which
+   * hiker and whose turn it is. Single player has none.
+   */
+  coop?: import('./coop').CoopState;
   /**
    * The run's biome for each section, picked when the hike starts
    * (43-phase-12f.md, section 4). Shown nowhere until its section starts.

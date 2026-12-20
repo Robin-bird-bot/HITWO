@@ -7,6 +7,7 @@
  * functions over a `StorageLike`, like `autosave.ts`: every storage call is
  * in try/catch, so a private window or full storage never crashes the game.
  */
+import type { CoopOrder } from '../engine/coop';
 import { BALANCE } from '../config/balance';
 import {
   DIFFICULTY,
@@ -110,6 +111,8 @@ export interface SlotInfo {
   over: boolean;
   /** Its end is already in the pass's record. */
   recorded: boolean;
+  /** Pass and play (72, section 1.5): player 2's pass, shown `CO-OP WITH {name}`. */
+  coop?: { passId: string; name: string };
 }
 
 /** A best score: the overall's average and its letter. */
@@ -144,6 +147,8 @@ export interface PassRecord {
   /** The level and length last picked on How Hard? (54, section 5.2): it opens on them. */
   lastDifficulty: DifficultyId | null;
   lastLength: HikeLength | null;
+  /** Pass and play's last order (72, section 1.3): How do you take turns? opens on it. */
+  lastCoopOrder?: CoopOrder;
   /**
    * Black Diamond (54, section 7.4): the best try (more rows climbed, then
    * more challenges beaten, then more items crafted), how many tries ended,
@@ -481,6 +486,9 @@ function slotInfoFrom(v: unknown): SlotInfo | null {
     seed: num(v.seed),
     over: v.over === true,
     recorded: v.recorded === true,
+    ...(isRecord(v.coop) && typeof v.coop.passId === 'string' && typeof v.coop.name === 'string'
+      ? { coop: { passId: v.coop.passId, name: v.coop.name } }
+      : {}),
   };
 }
 
@@ -939,6 +947,11 @@ function readPass(v: unknown, from: number): TrailPass | null {
       // Passes from before How Hard? open on Medium.
       lastDifficulty: r.lastDifficulty == null ? null : readDifficulty(r.lastDifficulty),
       lastLength: r.lastLength === 'normal' || r.lastLength === 'full' ? r.lastLength : null,
+      ...(r.lastCoopOrder === 'normal' ||
+      r.lastCoopOrder === 'serpentine' ||
+      r.lastCoopOrder === 'chosen'
+        ? { lastCoopOrder: r.lastCoopOrder }
+        : {}),
       // Passes from before Black Diamond's record, or its new trail: their Past Hikes say.
       ...(typeof r.blackDiamondTries === 'number' && from >= 3
         ? {
@@ -1267,6 +1280,9 @@ export const slotInfoFor = (state: GameState, started: string): SlotInfo => ({
   seed: state.seed,
   over: isHikeOver(state),
   recorded: false,
+  ...(state.coop
+    ? { coop: { passId: state.coop.players[1].passId, name: state.coop.players[1].name } }
+    : {}),
 });
 
 const withSlot = (pass: TrailPass, slot: SlotIndex, info: SlotInfo | null): Slots => {
@@ -1509,6 +1525,13 @@ export function setLastLevel(
   const lastLength = DIFFICULTY[difficulty].lengths.includes('normal') ? length : r.lastLength;
   if (r.lastDifficulty === difficulty && r.lastLength === lastLength) return pass;
   return { ...pass, record: { ...r, lastDifficulty: difficulty, lastLength } };
+}
+
+/** How do you take turns?'s NEXT: the order it opens on next time (72, section 1.3). */
+export function setLastCoopOrder(pass: TrailPass, order: CoopOrder): TrailPass {
+  return pass.record.lastCoopOrder === order
+    ? pass
+    : { ...pass, record: { ...pass.record, lastCoopOrder: order } };
 }
 
 // ------------------------------------------------------------ Custom's presets

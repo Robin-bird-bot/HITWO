@@ -7,6 +7,7 @@
  * conditions tick. Clothing durability and passed-out countdowns join in
  * Phases 7 and 9.
  */
+import { isUp } from './coop';
 import { popupMorning, popupUnderStorm } from './station/popup';
 import { smogNoteReveals, smogNow, smogPhaseStart, smogWatch } from './smog';
 import { stormCatch, stormMorning } from './storm';
@@ -40,9 +41,12 @@ import { loopMorning, startLoop } from './endless';
 import { rollDailyTraits } from './traits/daily';
 import { checkMoraleTypes } from './morale';
 
-/** Active hikers who still have their action this phase. The UI warns before ending the phase. */
+/**
+ * Active hikers who still have their action this phase. The UI warns before
+ * ending the phase. In pass and play, only this turn's (72, section 3.1).
+ */
 export function hikersWhoHaventActed(state: GameState): Hiker[] {
-  return state.hikers.filter((h) => h.status === 'active' && !h.acted);
+  return state.hikers.filter((h) => h.status === 'active' && !h.acted && isUp(state, h.id));
 }
 
 export function endPhase(state: GameState): void {

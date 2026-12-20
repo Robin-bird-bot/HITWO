@@ -45,6 +45,10 @@ import {
 } from './menuFlow';
 import type { MapMeta } from './menuPlan';
 import styles from './menuWindows.module.css';
+import { usePasses } from '../app/gameStore';
+
+/** Pass and play's kicker (the menu's Multiplayer purple). */
+const COOP_PURPLE = '#7A5AA6';
 
 const WIN = { left: 120, top: 70, width: 1360, height: 860 };
 /** A slot's box (stage px): the window's inside, in three with the gaps. */
@@ -79,7 +83,7 @@ export function SlotsWindow({
   views: readonly SlotView[];
   mode: SlotMode;
   /** A new hike's mode, for the kicker: Standard, or Custom (56, section 1). */
-  newMode?: 'standard' | 'custom';
+  newMode?: 'standard' | 'custom' | 'coop';
   /** The map stills' tile centers, to place each slot's art. */
   metas: ReadonlyMap<string, MapMeta>;
   now: Date;
@@ -112,10 +116,16 @@ export function SlotsWindow({
         kicker={
           mode === 'continue'
             ? `CONTINUE · ${name} HIKES`
-            : `NEW HIKE · ${newMode === 'custom' ? 'CUSTOM' : 'STANDARD'} · ${name} SLOTS`
+            : `NEW HIKE · ${newMode === 'custom' ? 'CUSTOM' : newMode === 'coop' ? 'PASS AND PLAY' : 'STANDARD'} · ${name} SLOTS`
         }
         kickerColor={
-          mode === 'continue' ? '#C1502E' : newMode === 'custom' ? CUSTOM_GREY : STANDARD
+          mode === 'continue'
+            ? '#C1502E'
+            : newMode === 'custom'
+              ? CUSTOM_GREY
+              : newMode === 'coop'
+                ? COOP_PURPLE
+                : STANDARD
         }
         title="Pick a Trail Slot"
         box={WIN}
@@ -241,6 +251,10 @@ function SlotTile({
   const s = view.state;
   const level = readDifficulty(view.info?.difficulty ?? s?.difficulty);
   const hardness = slotHardness(view);
+  // Pass and play (72, section 1.5): player 2's pass, and whether it's still on this device.
+  const { list } = usePasses();
+  const partner = view.info?.coop ?? (s?.coop ? s.coop.players[1] : undefined);
+  const partnerGone = !!partner && !list.passes.some((p) => p.id === partner.passId);
   // The map, once decoded; one that comes later fades in (63, section 8).
   const [artIn, setArtIn] = useState(() => pictureReady(art));
   const [late] = useState(() => !pictureReady(art));
@@ -313,7 +327,17 @@ function SlotTile({
               </span>
             )}
             <b>{view.kind === 'broken' ? 'Can’t Be Read' : card.title}</b>
+            {partner && (
+              <span className={`${styles.pix} ${styles.meta}`} data-coop-with="">
+                CO-OP WITH {partner.name.toUpperCase()}
+              </span>
+            )}
             <span className={`${styles.pix} ${styles.meta}`}>{card.line}</span>
+            {partnerGone && mode === 'continue' && view.kind === 'hike' && (
+              <span className={styles.broken} data-partner-gone="">
+                {partner.name}’s pass isn’t on this device, so only your pass gets this hike.
+              </span>
+            )}
             {view.kind === 'broken' ? (
               <span className={styles.broken}>
                 {view.problem ? LOAD_NOTICES[view.problem] : ''}

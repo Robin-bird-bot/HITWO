@@ -27,6 +27,13 @@
   font: 400 54px/1 var(--font-slab);
 }
 
+.banner .p2line {
+  position: relative;
+  margin: 8px 0 0;
+  font: 400 19px/1.3 var(--font-body);
+  color: #5b4d3e;
+}
+
 .banner .k {
   position: relative;
   font-size: 13px;

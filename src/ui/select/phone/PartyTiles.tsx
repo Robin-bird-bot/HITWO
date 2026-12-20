@@ -12,7 +12,7 @@
  *
  * The drag ghost on the phone layout is a tile's look (`TileGhost`, 10.3).
  */
-import { useRef, type CSSProperties } from 'react';
+import { useRef, type CSSProperties, type ReactNode } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { playerColor, type PlayerColorId } from '../../../content/playerColors';
 import { PlayerEdge } from '../../cosmetics/playerColorLook';
@@ -96,7 +96,10 @@ export function PartyTiles({
   up,
   swept,
   onTap,
+  tag,
 }: {
+  /** Pass and play (72, section 2): a spot's player tag, in place of its color tag. */
+  tag?: (spot: number) => ReactNode;
   party: readonly (string | null)[];
   starts: Readonly<Record<string, string>>;
   /** Each spot's player color. */
@@ -141,6 +144,7 @@ export function PartyTiles({
           up={up === `spot-${i}`}
           sweep={!!id && swept === id}
           onTap={() => onTap(i)}
+          tag={tag?.(i)}
         />
       ))}
     </div>
@@ -162,7 +166,9 @@ function PartyTile({
   up,
   sweep,
   onTap,
+  tag,
 }: {
+  tag?: ReactNode;
   index: number;
   hikerId: string | null;
   start: string | undefined;
@@ -222,13 +228,15 @@ function PartyTile({
         </div>
       )}
       <div className={styles.tagBox}>
-        <SpotColorTag
-          index={index}
-          colorId={colorId}
-          owned={owned}
-          onPick={onPickColor}
-          onShop={onColorShop}
-        />
+        {tag ?? (
+          <SpotColorTag
+            index={index}
+            colorId={colorId}
+            owned={owned}
+            onPick={onPickColor}
+            onShop={onColorShop}
+          />
+        )}
       </div>
       {hovered && <div className={styles.drop}>{hikerId ? 'DROP TO SWAP' : 'DROP TO ADD'}</div>}
     </div>

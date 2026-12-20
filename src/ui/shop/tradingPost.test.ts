@@ -54,9 +54,9 @@ describe('55 §10.1: the menu’s Shop', () => {
     expect(shop.line).toBe('PACKS, KEYS AND LOOKS');
     expect('soon' in shop).toBe(false);
     expect(menuPress('shop')).toEqual({ leave: 'shop' });
-    // The rest still open their windows, and Multiplayer is still coming.
+    // The rest open their windows; Multiplayer opens pass and play's chooser (72, section 1).
     expect(menuPress('gallery')).toEqual({ step: 'gallery' });
-    expect(menuPress('multi')).toEqual({ soon: true });
+    expect(menuPress('multi')).toEqual({ step: 'multiplayer' });
     const html = renderToStaticMarkup(
       createElement(MenuScreen, {
         pass: newPass(),

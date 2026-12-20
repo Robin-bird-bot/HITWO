@@ -3,6 +3,7 @@
  * 54-game-text.md, "How Hard?"). Built from the level's settings in
  * difficulty.ts, so the pane changes when they do.
  */
+import type { CoopPick } from '../coop/coopSetup';
 import type { CustomRules } from '../../engine/custom';
 import { BALANCE } from '../../config/balance';
 import {
@@ -25,6 +26,8 @@ export interface LevelPick {
    * and the preset's name when one was loaded. Its level is Medium, the base.
    */
   custom?: { rules: CustomRules; preset: string | null };
+  /** Pass and play (72, section 1): player 2's pass and how the players take turns. */
+  coop?: CoopPick;
 }
 
 /** Each level's line under its name. */

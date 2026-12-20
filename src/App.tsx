@@ -23,6 +23,8 @@ import type { MenuWindow } from './ui/menu/menuFlow';
 import { TutorialApp } from './ui/tutorial/TutorialApp';
 import { startTutorial, type Tutorial } from './ui/tutorial/controller';
 import { WhosHiking } from './ui/who/WhosHiking';
+import { coopStart, firstColors, unlockedOnEither } from './ui/coop/coopSetup';
+import { switchAt } from './ui/who/whoTimeline';
 import { useHash } from './ui/app/useHash';
 import { DebugItems } from './ui/debug/DebugItems';
 import { GreenSheet } from './ui/debug/GreenSheet';
@@ -120,14 +122,17 @@ function Screens({
 }) {
   const hash = useHash();
   const game = useGame();
-  const { active } = usePasses();
+  const { active, list: passList } = usePasses();
   const reduced = useReducedMotion();
   // Who's Hiking is the first screen, every launch (46-menu-and-trail-passes.md, section 2.1).
   // The Minigame Gallery is a screen of its own (50-gallery-mode-fixes-and-new-looks.md, section 1.1).
   // The Trading Post too (55-medium-fixes-caps-and-the-shop.md, section 10.1).
   const [screen, setScreen] = useState<
-    'who' | 'menu' | 'select' | 'pack' | 'game' | 'minigames' | 'shop'
+    'who' | 'who2' | 'menu' | 'select' | 'pack' | 'game' | 'minigames' | 'shop'
   >('who');
+  /** Pass and play (72, section 1.2): player 2's pass, once picked. */
+  const [coopP2, setCoopP2] = useState<string | null>(null);
+  const partner = coopP2 ? (passList.passes.find((p) => p.id === coopP2) ?? null) : null;
   /** Who's Hiking fades up from black at launch, not when coming back to it. */
   const [whoFadeIn, setWhoFadeIn] = useState(true);
   /** The slot a new hike goes in (section 3.2): its old save goes only when the new hike starts. */
@@ -271,6 +276,10 @@ function Screens({
         hikers,
         ...(packed ? { packed } : {}),
         ...(picked ? { difficulty: picked.difficulty, length: picked.length } : {}),
+        // Pass and play (72): the two players, each in the color their hikers wear.
+        ...(picked?.coop && active
+          ? { coop: coopStart(active, picked.coop, hikers, partner) }
+          : {}),
         // A Custom hike (56, section 9.1): its rules, and the preset's name when one was loaded.
         ...(picked?.custom
           ? {
@@ -459,6 +468,40 @@ function Screens({
     );
   }
 
+  // Pass and play's player 2 (72-pass-and-play.md, section 1.2): Who's Hiking? without
+  // player 1's pass; the stamp, then How do you take turns? over the menu.
+  if (screen === 'who2') {
+    return (
+      <Stage backdrop={<SelectBackground preset="who" />}>
+        <WhosHiking
+          key="player2"
+          fadeIn={false}
+          player2={{
+            p1: active,
+            onBack: () =>
+              go(() => {
+                setMenuIntro(false);
+                setMenuStart('multi');
+                setScreen('menu');
+              }),
+          }}
+          onPicked={(id) => {
+            setCoopP2(id);
+            window.setTimeout(
+              () =>
+                go(() => {
+                  setMenuIntro(false);
+                  setMenuStart('coopTurns');
+                  setScreen('menu');
+                }),
+              Math.max(0, switchAt(reduced) - 0.5) * 1000,
+            );
+          }}
+        />
+      </Stage>
+    );
+  }
+
   if (screen === 'select') {
     return (
       <>
@@ -468,7 +511,8 @@ function Screens({
             keys={{
               // Character Keys (49, section 3; 55, section 12): this pass's unlocks and keys;
               // dev mode opens every Locked hiker.
-              unlocked: active?.record.unlocked ?? [],
+              // Pass and play (72, section 2): a hiker unlocked on either pass.
+              unlocked: unlockedOnEither(active, level?.coop ? partner : null),
               dev: debugEnabled(),
               wallet: active?.keys ?? null,
               onUnlock: (id, key) => {
@@ -495,6 +539,24 @@ function Screens({
                   setScreen('shop');
                 }),
             }}
+            {...(level?.coop && partner && active
+              ? {
+                  coop: {
+                    players: [
+                      {
+                        name: active.name,
+                        colorId: firstColors(active, partner)[0],
+                        owned: ownedColors(active).map((c) => c.id),
+                      },
+                      {
+                        name: partner.name,
+                        colorId: firstColors(active, partner)[1],
+                        owned: ownedColors(partner).map((c) => c.id),
+                      },
+                    ],
+                  },
+                }
+              : {})}
             team={{
               // The Team Builder's CUSTOM lineups (49, section 4.2).
               builds: active?.record.teamBuilds ?? EMPTY_BUILDS,
@@ -581,6 +643,20 @@ function Screens({
           toSelect(slot);
         }}
         onSwitchPass={switchPass}
+        // Pass and play (72, section 1).
+        onPassAndPlay={() =>
+          go(() => {
+            setMenuIntro(false);
+            setScreen('who2');
+          })
+        }
+        partner={partner}
+        onCoopBack={() =>
+          go(() => {
+            setMenuIntro(false);
+            setScreen('who2');
+          })
+        }
         startWindow={menuStart}
         startSlot={menuSlot}
         onTutorial={openTutorial}

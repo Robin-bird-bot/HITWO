@@ -4,6 +4,7 @@
  * and the same Equipped, Bag and Resources slot grids as Informative mode,
  * with short labels and counts. Fewer words, not fewer visuals.
  */
+import { panelHeader } from '../coop/coopWords';
 import { memo, useState, type CSSProperties, type ReactNode } from 'react';
 import { BALANCE } from '../../config/balance';
 import { abilitiesFor, type Action, type GameState, type Hiker, type HikerId } from '../../engine';
@@ -151,7 +152,7 @@ export const SimpleTurn = memo(function SimpleTurn({
         paper
         label="selected hiker's turn"
         style={{ left: 1240, top: 72, width: 344, maxHeight: 832 }}
-        title={<span className={styles.heading}>{hiker.name.toUpperCase()}’S TURN</span>}
+        title={<span className={styles.heading}>{panelHeader(state, hiker.name)}</span>}
         aside={<span>{PHASE_NAME[state.phase]}</span>}
       >
         <div className={styles.scroll}>

@@ -37,6 +37,12 @@ interface WhosHikingProps {
   fadeIn: boolean;
   /** A pass is picked: the App starts the white flash from this moment. */
   onPicked(passId: string, t0: number): void;
+  /**
+   * Pass and play's player 2 (72-pass-and-play.md, section 1.2): player 1's
+   * pass is left out, a new pass isn't picked for the device, and BACK
+   * returns to the menu.
+   */
+  player2?: { p1: TrailPass; onBack(): void };
 }
 
 type Item = { kind: 'pass'; pass: TrailPass } | { kind: 'new' };
@@ -45,12 +51,12 @@ const keyOf = (it: Item) => (it.kind === 'pass' ? it.pass.id : 'new');
 const transformOf = (m: Move) =>
   `translate(${m.x.toFixed(1)}px, ${m.y.toFixed(1)}px) rotate(${m.r.toFixed(2)}deg) scale(${m.s.toFixed(4)})`;
 
-export function WhosHiking({ fadeIn, onPicked }: WhosHikingProps) {
+export function WhosHiking({ fadeIn, onPicked, player2 }: WhosHikingProps) {
   const reduced = useReducedMotion();
   // Phone mode: the passes are on this phone (60, section 12).
   const phone = useIsPhone();
   const { list, broken, waiting } = usePasses();
-  const passes = list.passes;
+  const passes = player2 ? list.passes.filter((p) => p.id !== player2.p1.id) : list.passes;
   const [now] = useState(() => new Date());
   const [form, setForm] = useState(passes.length === 0);
   const [win, setWin] = useState<'code' | 'manage' | null>(null);
@@ -61,7 +67,7 @@ export function WhosHiking({ fadeIn, onPicked }: WhosHikingProps) {
 
   const items: Item[] = [
     ...passes.map((pass) => ({ kind: 'pass' as const, pass })),
-    ...(passes.length < W.maxPasses ? [{ kind: 'new' as const }] : []),
+    ...(list.passes.length < W.maxPasses ? [{ kind: 'new' as const }] : []),
   ];
   const small = passes.length > W.fullRow;
   const shown = small ? W.smallShown : items.length;
@@ -147,7 +153,7 @@ export function WhosHiking({ fadeIn, onPicked }: WhosHikingProps) {
   };
 
   const make = (input: PassInput) => {
-    const made = passStore.make(input);
+    const made = passStore.make(input, { activate: !player2 });
     if (!made.ok) return;
     setForm(false);
     // Its card takes the New Pass card's place, and goes straight into the stamp.
@@ -181,9 +187,10 @@ export function WhosHiking({ fadeIn, onPicked }: WhosHikingProps) {
     <main className={styles.screen} aria-label="Who’s Hiking?">
       <div ref={bannerRef} className={`${parch.parch} ${styles.banner}`}>
         <div className={`${parch.pix} ${styles.k}`}>
-          {deviceLine('ON THIS COMPUTER', phone, 'ON THIS PHONE')}
+          {player2 ? 'PASS AND PLAY' : deviceLine('ON THIS COMPUTER', phone, 'ON THIS PHONE')}
         </div>
-        <h1>Who’s Hiking?</h1>
+        <h1>{player2 ? 'Player 2, Who’s Hiking?' : 'Who’s Hiking?'}</h1>
+        {player2 && <p className={styles.p2line}>{player2.p1.name} is player 1.</p>}
       </div>
       {broken && (
         <p className={styles.broken} role="status">
@@ -221,7 +228,11 @@ export function WhosHiking({ fadeIn, onPicked }: WhosHikingProps) {
                   <PassForm
                     start={formStart}
                     no={nextNo(list)}
-                    note={waiting ? 'Your hike in progress will go in this pass’s Slot 1.' : null}
+                    note={
+                      waiting && !player2
+                        ? 'Your hike in progress will go in this pass’s Slot 1.'
+                        : null
+                    }
                     goLabel="Make my pass"
                     onGo={make}
                     onCancel={() => {
@@ -304,10 +315,15 @@ export function WhosHiking({ fadeIn, onPicked }: WhosHikingProps) {
       )}
 
       <div ref={bottomRef} className={styles.bottom}>
+        {player2 && (
+          <button type="button" className={parch.btn} onClick={player2.onBack}>
+            <Tri dir="left" /> Back
+          </button>
+        )}
         <button type="button" className={parch.btn} onClick={() => setWin('code')}>
           Enter a save code
         </button>
-        {passes.length > 0 && (
+        {passes.length > 0 && !player2 && (
           <button type="button" className={parch.btn} onClick={() => setWin('manage')}>
             Manage passes
           </button>

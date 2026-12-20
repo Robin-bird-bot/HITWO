@@ -2,6 +2,15 @@
  * The one way the game changes (CLAUDE.md rule 1): applyAction(state, action)
  * returns a new state and never touches the one passed in.
  */
+import {
+  applyEndTurn,
+  applyPassDevice,
+  applySetDayOrder,
+  coopAfter,
+  turnReason,
+  validateEndTurn,
+  validateSetDayOrder,
+} from './coop';
 import { applyEndHike, applyKeepGoing, validateEndHike, validateKeepGoing } from './endless';
 import { smogAfterAction } from './smog';
 import { scoreCaps } from './score';
@@ -171,6 +180,8 @@ export function validateAction(state: GameState, action: Action): string | null 
   if (action.type === 'foundPlace') return validateFound(state, action) ?? null;
   // Stars are favorites, any time: they change no rules.
   if (action.type === 'star') return null;
+  // Handing the device over is only a look (72, section 4).
+  if (action.type === 'passDevice') return state.coop ? null : 'Only in pass and play.';
   // The camp recap only marks what the party bar showed.
   if (action.type === 'campRecap') return null;
   // The storm's notice only marks that it was shown.
@@ -237,6 +248,9 @@ export function validateAction(state: GameState, action: Action): string | null 
   if (state.presentPick && action.type !== 'presentTake' && action.type !== 'debug') {
     return 'Pick an item from the Present first.';
   }
+  // Pass and play (72, section 3.4): only the hikers who are up act.
+  const turn = turnReason(state, action);
+  if (turn) return turn;
   switch (action.type) {
     case 'learnStep':
       return validateLearn(state, action) ?? null;
@@ -355,6 +369,10 @@ export function validateAction(state: GameState, action: Action): string | null 
       return validateKeepGoing(state) ?? null;
     case 'endHike':
       return validateEndHike(state) ?? null;
+    case 'endTurn':
+      return validateEndTurn(state) ?? null;
+    case 'setDayOrder':
+      return validateSetDayOrder(state, action.order) ?? null;
     case 'endPhase':
     case 'debug':
       return null;
@@ -574,6 +592,15 @@ export function applyAction(state: GameState, action: Action): GameState {
     case 'endPhase':
       endPhase(draft);
       break;
+    case 'endTurn':
+      if (applyEndTurn(draft)) endPhase(draft);
+      break;
+    case 'setDayOrder':
+      applySetDayOrder(draft, action.order);
+      break;
+    case 'passDevice':
+      applyPassDevice(draft, action.player);
+      break;
     case 'debug':
       applyDebug(draft, action.op);
       break;
@@ -605,5 +632,7 @@ export function applyAction(state: GameState, action: Action): GameState {
     // The hike graph's last row (54, section 9.1). Ending a phase just took its own.
     if (action.type !== 'endPhase') snapPhase(draft);
   }
+  // Pass and play (72, section 3.1): a new phase's turns, or a finished turn passing on.
+  coopAfter(draft);
   return draft;
 }
