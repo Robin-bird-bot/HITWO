@@ -96,7 +96,7 @@ export function Packs({
             <span className={look.strap} style={{ left: 110 }} aria-hidden="true" />
             <span className={look.body} aria-hidden="true" />
             <div className={look.flap}>
-              <HikerPortrait hikerId={h.id} className={look.badge} />
+              <HikerPortrait art="list" hikerId={h.id} className={look.badge} />
               <span className={look.name}>{h.name.toUpperCase()}</span>
               <span className={look.bagCount}>
                 BAG {h.inventory.bag.length}/{slots}

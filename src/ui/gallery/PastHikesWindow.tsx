@@ -143,6 +143,7 @@ export function PastHikesWindow({
               {h.party.map((p) => (
                 <HikerPortrait
                   key={p.id}
+                  art="list"
                   hikerId={p.id}
                   className={styles.face}
                   style={{ '--c': p.color } as CSSProperties}

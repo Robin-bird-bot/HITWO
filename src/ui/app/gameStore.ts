@@ -4,10 +4,11 @@
  * trail passes that hold the slots (46-menu-and-trail-passes.md, section 3).
  */
 import { useSyncExternalStore } from 'react';
-import type { GameState } from '../../engine';
+import type { Action, GameState } from '../../engine';
 import { browserStorage } from '../../store/autosave';
 import { createGameStore } from '../../store/gameStore';
 import { createPassStore, type PassSnapshot } from '../../store/passStore';
+import { debugEnabled } from '../debug/debugEnabled';
 
 const storage = browserStorage();
 
@@ -30,4 +31,17 @@ export function useGame(): GameState | null {
  */
 export function usePasses(): PassSnapshot {
   return useSyncExternalStore(passStore.subscribe, passStore.getSnapshot, passStore.getSnapshot);
+}
+
+/**
+ * With the debug tools on, the store on `window.__hitw` for measuring scripts:
+ * the audit reaches the hike's windows by the debug ops (71-phone-select-and-
+ * audit.md, section 7). Nothing reads it in the game.
+ */
+if (typeof window !== 'undefined' && debugEnabled()) {
+  (window as unknown as { __hitw?: unknown }).__hitw = {
+    dispatch: (action: Action) => gameStore.dispatch(action),
+    state: () => gameStore.getState(),
+    passes: () => passStore.getSnapshot(),
+  };
 }

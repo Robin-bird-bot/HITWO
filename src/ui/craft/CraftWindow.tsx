@@ -242,6 +242,7 @@ export function CraftWindow(props: CraftWindowProps) {
 export function Face({ id, size }: { id: string; size: number }) {
   return (
     <HikerPortrait
+      art="list"
       hikerId={id}
       className={styles.face}
       style={{ width: size, height: size, boxShadow: `0 0 0 2px ${colorOfHiker(id)}` }}

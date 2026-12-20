@@ -55,6 +55,7 @@ import { burnedHere } from './abundanceLook';
 import { runBiomes } from '../../engine/run';
 import { PlantFlagsSetting } from '../cosmetics/PlantFlagsSetting';
 import { dayWords } from '../perfection/dayWords';
+import { MemoryLine } from '../debug/memoryStats';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 
@@ -480,6 +481,8 @@ export function SettingsBody({
       {debugEnabled() && (
         <div className={styles.setting}>
           <span className={panel.label}>TESTING</span>
+          {/* The page's memory, as the audit measures it (71-phone-select-and-audit.md, section 7). */}
+          <MemoryLine className={styles.small} />
           {/* No backtick on a phone (60-phone-controls.md, section 10). */}
           {phone && debugHere && (
             <button type="button" className={styles.codeGo} onClick={openDebugPanel}>

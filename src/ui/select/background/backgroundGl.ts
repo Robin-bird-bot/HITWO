@@ -167,8 +167,14 @@ export function frameDue(now: number, last: number | null, fps: number | null): 
 export interface Background {
   /** The pointer, 0 to 1 with y up; null when it's away (the bend drifts). */
   point(at: { x: number; y: number } | null): void;
-  /** The tab's visibility or the size changed: resume, pause or redraw. */
+  /** The tab's visibility or the cover changed: resume, pause or redraw. */
   refresh(): void;
+  /**
+   * The canvas's CSS size changed (its ResizeObserver's numbers): kept, so a
+   * frame reads no layout (71-phone-select-and-audit.md, section 4), then
+   * as `refresh`.
+   */
+  resize(width: number, height: number): void;
   stop(): void;
   /** Frames drawn so far. */
   frames(): number;
@@ -284,8 +290,9 @@ export function startShader(
   let target: { x: number; y: number } | null = null;
   const mouse = { x: 0.5, y: 0.5 };
 
-  const size = () =>
-    chunkCanvasSize(canvas.clientWidth, canvas.clientHeight, env.pixelRatio(), spec.rows);
+  // Its CSS size, read once here and then kept from `resize`: no frame reads the layout (71, section 4).
+  const box = { w: canvas.clientWidth, h: canvas.clientHeight };
+  const size = () => chunkCanvasSize(box.w, box.h, env.pixelRatio(), spec.rows);
   const draw = () => {
     if (!gfx) return;
     const { w, h } = size();
@@ -377,6 +384,11 @@ export function startShader(
       target = at;
     },
     refresh,
+    resize(width, height) {
+      box.w = width;
+      box.h = height;
+      refresh();
+    },
     stop() {
       stopped = true;
       pause();

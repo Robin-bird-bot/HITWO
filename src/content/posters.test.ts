@@ -20,6 +20,13 @@ describe('49 section 8.1: the posters', () => {
     expect([...POSTER_KEYS].sort()).toEqual(onDisk);
   });
 
+  it('has a 400 × 600 thumb for every poster, and nothing else in thumb/ (71, section 2)', () => {
+    const thumbs = Object.keys(import.meta.glob('../../public/assets/posters/thumb/*.webp'))
+      .map((p) => p.replace(/^.*\/thumb\//, '').replace(/\.webp$/, ''))
+      .sort();
+    expect(thumbs).toEqual([...POSTER_KEYS].sort());
+  });
+
   it('names every file by a card id, or a card id and one of its versions', () => {
     for (const key of POSTER_KEYS) {
       const [id, version] = key.split('--');

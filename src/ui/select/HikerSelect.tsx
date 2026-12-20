@@ -80,7 +80,6 @@ import { ColorSwatch, PlayerEdge } from '../cosmetics/playerColorLook';
 import { keyCost, lockOf, type HikerLock } from '../../content/hikerLocks';
 import type { KeyKind } from '../../content/packs';
 import { ROSTER, ROSTER_BY_ID } from '../../content/roster';
-import { useDeviceSetting } from '../app/deviceSetting';
 import { deviceLine, useIsPhone, useLighter } from '../app/device';
 import { liftWaitMs, nextTap, type Tap } from '../touch/touch';
 import { useReducedMotion } from '../app/useReducedMotion';
@@ -88,7 +87,8 @@ import { useShowDifficulty } from '../debug/debugFlags';
 import type { HikerSetup } from '../../engine/newGame';
 import { useDrag, useDragState, useDrop, type DragState } from '../drag/drag';
 import { DragLayer } from '../drag/DragLayer';
-import { cardFor } from '../hikers/cardData';
+import { cardFor, sizedArt } from '../hikers/cardData';
+import { decodeFirst, useDecoded } from '../app/decodeFirst';
 import { CARD_H, CARD_W, HikerCard } from '../hikers/HikerCard';
 import { FamilyMark } from '../hikers/HikerPortrait';
 import { PathsContext } from '../hikers/pathsContext';
@@ -148,22 +148,17 @@ import {
   cardCount,
   GROUPS,
   groupWord,
-  HIDDEN_GROUPS,
   hiddenFor,
-  HIKER_GROUP,
-  HIKER_ORDER,
   listHikers,
-  ONE_CARD_PER_PATH,
   ORDERS,
   pickCount,
-  rowInView,
-  SHOW_LOCKED,
   toggleHidden,
   type Category,
   type CategoryGlyph,
   type HikerGroup,
   type ListEntry,
 } from './sorting';
+import { useSelectPrefs } from './selectPrefs';
 import { boxOf, fromScreen, fromScreenBox } from '../app/fromScreen';
 
 /** A list card: 240 × 336, 5 to a row (41-phase-12d.md, section 1). */
@@ -404,11 +399,9 @@ function SelectScreen({
   const withStart = useCallback((hikerId: string, start?: string) => {
     if (start) setStarts((s) => ({ ...s, [hikerId]: start }));
   }, []);
-  const order = useDeviceSetting(HIKER_ORDER);
-  const grouping = useDeviceSetting(HIKER_GROUP);
-  const perPath = useDeviceSetting(ONE_CARD_PER_PATH) === 'on';
-  const showLocked = useDeviceSetting(SHOW_LOCKED) === 'on';
-  const hiddenJson = useDeviceSetting(HIDDEN_GROUPS);
+  // On the trail pass (71-phone-select-and-audit.md, section 8).
+  const sorting = useSelectPrefs();
+  const { order, group: grouping, perPath, showLocked, hiddenJson } = sorting.choices;
   const hidden = useMemo(() => hiddenFor(hiddenJson, grouping), [hiddenJson, grouping]);
   const { groups, categories } = useMemo(
     () => listHikers(ROSTER, { order, group: grouping, perPath, hidden, showLocked, lock }),
@@ -529,7 +522,7 @@ function SelectScreen({
     });
   }, [flash, reduced, R.topPx]);
   const findGroup = (key: string) => {
-    if (hidden.has(key)) HIDDEN_GROUPS.set(toggleHidden(hiddenJson, grouping, key, false));
+    if (hidden.has(key)) sorting.setHidden(toggleHidden(hiddenJson, grouping, key, false));
     setFlash((f) => ({ key, n: (f?.n ?? 0) + 1 }));
   };
   /** The sidebar: shown once the strip has scrolled out of view, with the row in view ringed. */
@@ -538,25 +531,64 @@ function SelectScreen({
     on: false,
     here: undefined,
   });
-  const followScroll = useCallback(() => {
+  // Followed by IntersectionObservers, at most once a frame, reading no
+  // layout (71-phone-select-and-audit.md, section 4.2): the sidebar shows
+  // once the strip has left the list's view; the row in view is the last one
+  // that's crossed the line at `inViewShare` of the list's height.
+  useEffect(() => {
     const list = listRef.current;
     const strip = stripRef.current;
-    if (!list || !strip) {
+    if (!list || !strip || typeof IntersectionObserver === 'undefined') {
       setRail((r) => (r.on ? { on: false, here: undefined } : r));
       return;
     }
-    const top = fromScreenBox(list.getBoundingClientRect()).top;
-    const on = fromScreenBox(strip.getBoundingClientRect()).bottom < top;
     const rows = [...list.querySelectorAll<HTMLElement>('[data-group]')];
-    const line = top + fromScreenBox(list.getBoundingClientRect()).height * R.inViewShare;
-    const at = rowInView(
-      rows.map((r) => fromScreenBox(r.getBoundingClientRect()).top),
-      line,
+    const order = rows.map((r) => r.dataset.group ?? '');
+    const crossed = new Map<string, boolean>();
+    let on = false;
+    let here = order[0];
+    let frame = 0;
+    const publish = () => {
+      frame = 0;
+      let at: string | undefined;
+      for (const k of order) if (crossed.get(k)) at = k;
+      if (at !== undefined) here = at;
+      setRail((r) => (r.on === on && r.here === here ? r : { on, here }));
+    };
+    const soon = () => {
+      if (!frame) frame = requestAnimationFrame(publish);
+    };
+    const stripSeen = new IntersectionObserver(
+      (entries) => {
+        const e = entries[entries.length - 1];
+        if (!e) return;
+        on = !e.isIntersecting && e.boundingClientRect.bottom <= (e.rootBounds?.top ?? 0) + 1;
+        soon();
+      },
+      { root: list },
     );
-    const here = rows[at]?.dataset.group;
-    setRail((r) => (r.on === on && r.here === here ? r : { on, here }));
-  }, [R.inViewShare]);
-  useLayoutEffect(followScroll, [followScroll, groups]);
+    const rowsSeen = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          const key = (e.target as HTMLElement).dataset.group ?? '';
+          // Above the line (or across it): crossed. Below it: not yet.
+          crossed.set(
+            key,
+            e.isIntersecting || e.boundingClientRect.bottom <= (e.rootBounds?.top ?? 0),
+          );
+        }
+        soon();
+      },
+      { root: list, rootMargin: `0px 0px -${Math.round((1 - R.inViewShare) * 100)}% 0px` },
+    );
+    stripSeen.observe(strip);
+    for (const r of rows) rowsSeen.observe(r);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      stripSeen.disconnect();
+      rowsSeen.disconnect();
+    };
+  }, [R.inViewShare, groups, grouped]);
   /** The card lifted to the middle (42-phase-12e.md, section 19). */
   const [lifted, setLifted] = useState<Lifted | null>(null);
   const screenRef = useRef<HTMLDivElement>(null);
@@ -844,7 +876,7 @@ function SelectScreen({
               value={order}
               options={ORDERS}
               onPick={(id) => {
-                HIKER_ORDER.set(id);
+                sorting.set({ order: id });
                 toTop();
               }}
             />
@@ -853,7 +885,7 @@ function SelectScreen({
               value={grouping}
               options={GROUPS}
               onPick={(id) => {
-                HIKER_GROUP.set(id);
+                sorting.set({ group: id });
                 toTop();
               }}
             />
@@ -863,7 +895,7 @@ function SelectScreen({
               aria-checked={perPath}
               className={styles.check}
               data-sound="select.sort"
-              onClick={() => ONE_CARD_PER_PATH.set(perPath ? 'off' : 'on')}
+              onClick={() => sorting.set({ perPath: !perPath })}
             >
               <i aria-hidden="true" />
               ONE CARD PER PATH
@@ -874,7 +906,7 @@ function SelectScreen({
               aria-checked={showLocked}
               className={styles.check}
               data-sound="select.sort"
-              onClick={() => SHOW_LOCKED.set(showLocked ? 'off' : 'on')}
+              onClick={() => sorting.set({ showLocked: !showLocked })}
             >
               <i aria-hidden="true" />
               SHOW LOCKED
@@ -884,10 +916,11 @@ function SelectScreen({
           <div
             ref={listRef}
             className={styles.list}
+            // The near watcher's screen: the list that scrolls (71, section 4.3).
+            data-near-root=""
             data-tut="hiker-list"
             data-removing={removing || undefined}
             data-grouped={grouped || undefined}
-            onScroll={followScroll}
           >
             {grouped && (
               <div ref={stripRef} className={styles.strip} data-tut="category-strip">
@@ -896,7 +929,7 @@ function SelectScreen({
                     key={c.key}
                     category={c}
                     hidden={hidden.has(c.key)}
-                    onToggle={() => HIDDEN_GROUPS.set(toggleHidden(hiddenJson, grouping, c.key))}
+                    onToggle={() => sorting.setHidden(toggleHidden(hiddenJson, grouping, c.key))}
                     onGo={() => findGroup(c.key)}
                   />
                 ))}
@@ -1192,6 +1225,16 @@ function Row({
     const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
     setCan((c) => (c.left === left && c.right === right ? c : { left, right }));
   }, []);
+  // A sideways scroll looks once a frame, after the frame's cards are built (71, section 4).
+  const frame = useRef(0);
+  const soon = useCallback(() => {
+    if (frame.current) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0;
+      update();
+    });
+  }, [update]);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
   // When it opens, when its cards change and when the window does: not on every render (69, section 3).
   useLayoutEffect(update, [update, count]);
   useEffect(() => {
@@ -1212,7 +1255,7 @@ function Row({
       data-left={can.left || undefined}
       data-right={can.right || undefined}
     >
-      <div ref={ref} className={styles.row} onScroll={update} aria-label={label}>
+      <div ref={ref} className={styles.row} data-near-row="" onScroll={soon} aria-label={label}>
         {children}
       </div>
       <button
@@ -1741,16 +1784,31 @@ function LiftedCard({
   const [side, setSide] = useState<TurnSide | null>(null);
   const w = (1000 * L.height * CARD_W) / CARD_H;
   const middle: Rect = { x: (1600 - w) / 2, y: (1000 - 1000 * L.height) / 2 - 10, w };
+  // Its big art is decoded before it rises; until then it shows the list's
+  // copies (71-phone-select-and-audit.md, section 2).
+  const bigArt = sizedArt(cardFor(lifted.hikerId), 'lift')?.cardArt.src;
+  const artReady = useDecoded(bigArt);
+  // Put back before it rose (a quick second tap): it doesn't rise after.
+  const goneBack = useRef(false);
 
   useLayoutEffect(() => {
-    boxRef.current?.animate(
-      [{ transform: transformOf(lifted.from) }, { transform: transformOf(middle) }],
-      {
-        duration: reduced ? 0 : L.liftMs,
-        easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
-        fill: 'forwards',
-      },
-    );
+    let live = true;
+    const rise = () => {
+      if (!live || goneBack.current) return;
+      boxRef.current?.animate(
+        [{ transform: transformOf(lifted.from) }, { transform: transformOf(middle) }],
+        {
+          duration: reduced ? 0 : L.liftMs,
+          easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+          fill: 'forwards',
+        },
+      );
+    };
+    if (reduced || !bigArt) rise();
+    else void decodeFirst(bigArt).then(rise);
+    return () => {
+      live = false;
+    };
     // Only when it's lifted.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1776,6 +1834,7 @@ function LiftedCard({
   /** Back down: to `land` (a new spot, or the list card after TAKE OUT), else its own place. */
   const putBack = (land?: Rect | null) => {
     if (leaving) return;
+    goneBack.current = true;
     setLeaving(true);
     setSide(null);
     setTurn(0);
@@ -1864,6 +1923,7 @@ function LiftedCard({
       >
         <HikerCard
           hikerId={lifted.hikerId}
+          art={artReady ? 'lift' : 'list'}
           start={lifted.start}
           outline={lifted.outline}
           turn={turn}

@@ -224,7 +224,7 @@ function MiniFrame({ hikerId, colorId }: { hikerId: string; colorId: PlayerColor
         {name.toUpperCase()}
       </span>
       <span className={styles.frameBody}>
-        <HikerPortrait hikerId={hikerId} className={styles.frameFace} />
+        <HikerPortrait art="list" hikerId={hikerId} className={styles.frameFace} />
         <span className={styles.bars} aria-hidden="true">
           <i style={{ width: '80%' }} />
           <i style={{ width: '55%' }} />

@@ -435,7 +435,7 @@ export function PackRip({
         >
           {light && <PackLight />}
           <div className={styles.half} style={{ clipPath: zigzag(false, TEAR * 100) }}>
-            <PackFront pack={pack} height={PACK.h} />
+            <PackFront pack={pack} height={PACK.h} size="full" />
           </div>
           <div
             ref={lid}
@@ -443,7 +443,7 @@ export function PackRip({
             data-lid=""
             style={{ clipPath: zigzag(true, TEAR * 100) }}
           >
-            <PackFront pack={pack} height={PACK.h} />
+            <PackFront pack={pack} height={PACK.h} size="full" />
           </div>
         </div>
         <div

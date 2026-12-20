@@ -38,8 +38,10 @@ export function useShaderCanvas(
     canvas.dataset.state = !bg ? 'fallback' : reducedMotion ? 'still' : 'running';
     if (!bg) return;
 
+    // Its box on the screen, measured on the first move after a resize, not on every move (71, section 4).
+    let kept: ReturnType<typeof fromScreenBox> | null = null;
     const onMove = (e: PointerEvent) => {
-      const r = fromScreenBox(canvas.getBoundingClientRect());
+      const r = (kept ??= fromScreenBox(canvas.getBoundingClientRect()));
       if (!r.width || !r.height) return;
       const p = fromScreen(e.clientX, e.clientY);
       bg.point({ x: (p.x - r.left) / r.width, y: 1 - (p.y - r.top) / r.height });
@@ -56,14 +58,24 @@ export function useShaderCanvas(
     root.addEventListener('pointerleave', onAway);
     document.addEventListener('visibilitychange', bg.refresh);
     const offCover = onBackgroundCover(bg.refresh);
-    const resize = new ResizeObserver(() => bg.refresh());
+    const resize = new ResizeObserver((entries) => {
+      const e = entries[entries.length - 1];
+      kept = null;
+      if (e) bg.resize(e.contentRect.width, e.contentRect.height);
+      else bg.refresh();
+    });
     resize.observe(canvas);
+    const moved = () => {
+      kept = null;
+    };
+    window.addEventListener('resize', moved);
     return () => {
       offCover();
       bg.stop();
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('blur', onAway);
+      window.removeEventListener('resize', moved);
       root.removeEventListener('pointerleave', onAway);
       document.removeEventListener('visibilitychange', bg.refresh);
       resize.disconnect();

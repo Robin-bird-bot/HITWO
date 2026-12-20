@@ -13,10 +13,16 @@
  * (`StageBleed`), and each scene sits through `mapView`, its hikers on it.
  * It fades in as it opens, with the loading mark if its first still isn't
  * there yet (section 8).
+ *
+ * Lighter (71-phone-select-and-audit.md, section 6.3): its tokens are found
+ * once per scene, not every frame; it draws at [30] frames a second under
+ * Lighter; and it stops while a screen covers the menu (`paused`).
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { PARTY_COLORS } from '../../content/partyColors';
 import { asset } from '../../config/assets';
+import { BALANCE } from '../../config/balance';
+import { lighter } from '../app/device';
 import { FadeIn } from '../loading/FadeIn';
 import { useWindowBox } from '../stage/StageContext';
 import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
@@ -55,6 +61,8 @@ interface MenuMapProps {
   reduced: boolean;
   /** The biome tag's scene changed (at each fade's midpoint). */
   onTag(tag: MapTag): void;
+  /** A screen covers the menu (Settings, the Gallery): it stops, and picks up where it was. */
+  paused?: boolean;
 }
 
 /** How many scenes' hikers are dealt ahead (the menu loops, so plenty). */
@@ -62,7 +70,14 @@ const DEALT = 120;
 /** Frames longer than this (a hidden tab) count as this long. */
 const MAX_STEP = 0.1;
 
-export function MenuMap({ pool, favorite, colors = PARTY_COLORS, reduced, onTag }: MenuMapProps) {
+export function MenuMap({
+  pool,
+  favorite,
+  colors = PARTY_COLORS,
+  reduced,
+  onTag,
+  paused = false,
+}: MenuMapProps) {
   const [metas, setMetas] = useState<MapMeta[] | null>(null);
   // The first still decoded (the map is ready to show: section 8's mark until then).
   const [firstIn, setFirstIn] = useState(() => !!MENU_STILLS[0] && pictureReady(MENU_STILLS[0]));
@@ -102,9 +117,9 @@ export function MenuMap({ pool, favorite, colors = PARTY_COLORS, reduced, onTag 
   const [shown, setShown] = useState<number[]>([0]);
   const layerRefs = useRef(new Map<number, HTMLDivElement>());
 
-  const live = useRef({ onTag, dealt });
+  const live = useRef({ onTag, dealt, paused });
   useEffect(() => {
-    live.current = { onTag, dealt };
+    live.current = { onTag, dealt, paused };
   });
 
   useEffect(() => {
@@ -122,15 +137,43 @@ export function MenuMap({ pool, favorite, colors = PARTY_COLORS, reduced, onTag 
       return h;
     };
     let frame = 0;
+    let nap = 0;
     let last: number | null = null;
+    let drawn = -Infinity;
     let v = 0;
     let tagK = -1;
     // Nothing yet, so the first frame loads the first still and the next one.
     let showing = '';
+    // Each layer's hiker tokens, found once (71, section 6.3); looked for again while there are none.
+    const tokens = new WeakMap<HTMLElement, HTMLElement[]>();
+    const tokensIn = (el: HTMLElement): HTMLElement[] => {
+      let t = tokens.get(el);
+      if (!t || t.length === 0) {
+        t = [...el.querySelectorAll<HTMLElement>('[data-tok]')];
+        tokens.set(el, t);
+      }
+      return t;
+    };
     const tick = () => {
+      frame = 0;
+      // Covered: no frames at all; a look every [0.5] s, then it picks up where it was.
+      if (live.current.paused) {
+        last = null;
+        nap = window.setTimeout(() => {
+          nap = 0;
+          frame = requestAnimationFrame(tick);
+        }, BALANCE.ui.phoneMemory.menuMapNapMs);
+        return;
+      }
       const ms = clock();
       v += last === null ? 0 : Math.min(MAX_STEP, Math.max(0, (ms - last) / 1000));
       last = ms;
+      // Lighter: the clock runs every frame, the map is drawn [30] times a second.
+      if (lighter() && ms - drawn < 1000 / BALANCE.ui.phoneMemory.menuMapFps - 4) {
+        frame = requestAnimationFrame(tick);
+        return;
+      }
+      drawn = ms;
       const at = sceneAt(v, durs, { reduced });
       const want = at.fade > 0 ? [at.k, at.k + 1] : [at.k];
       const key = want.join(',');
@@ -162,8 +205,7 @@ export function MenuMap({ pool, favorite, colors = PARTY_COLORS, reduced, onTag 
         const y = camY(scene, u);
         if (still)
           still.style.transform = `translate(${scene.tx.toFixed(1)}px, ${y.toFixed(1)}px) scale(${scene.s.toFixed(5)})`;
-        const toks = el.querySelectorAll<HTMLElement>('[data-tok]');
-        toks.forEach((tok, j) => {
+        tokensIn(el).forEach((tok, j) => {
           const p = hikerAt(scene, hops(k), j, Math.max(0, u));
           tok.style.transform = `translate(${(p.x - 33).toFixed(1)}px, ${(p.y - 33 - p.lift).toFixed(1)}px)`;
           const [fx, fy] = faceScale(p.squash);
@@ -177,7 +219,10 @@ export function MenuMap({ pool, favorite, colors = PARTY_COLORS, reduced, onTag 
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(nap);
+    };
   }, [scenes, reduced, seed]);
 
   // The map's box: the stage, or the window's width on a wide one.

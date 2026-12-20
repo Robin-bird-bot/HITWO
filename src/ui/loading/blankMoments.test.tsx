@@ -206,6 +206,7 @@ describe('4 and 5. art that fades in when it arrives', () => {
       }),
     );
     expect(html).toContain(ART_FADE);
-    expect(artTab).toMatch(/ref=\{imgFadeRef\}\s*className=\{ART_FADE\}\s*src=\{p\.file\}/);
+    // The tile draws the 400 × 600 thumb (71-phone-select-and-audit.md, section 2).
+    expect(artTab).toMatch(/ref=\{imgFadeRef\}\s*className=\{ART_FADE\}\s*src=\{p\.thumb\}/);
   });
 });

@@ -41,6 +41,7 @@ import {
 } from '../../minigames/galleryTiles';
 import { TIERS, TIER_LABELS, type MinigameHiker, type Tier } from '../../minigames/types';
 import { isPhone } from '../app/device';
+import { useNearIn } from '../app/useNearIn';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { DemoRunner } from '../minigames/DemoRunner';
 import { PREVIEWS } from '../minigames/runners';
@@ -238,20 +239,9 @@ function Tile({
 }) {
   const { tile, unlocked } = grid;
   const ref = useRef<HTMLButtonElement>(null);
-  // Drawn when it scrolls into view (and kept after).
-  const [seen, setSeen] = useState(() => typeof IntersectionObserver === 'undefined');
-  useEffect(() => {
-    const el = ref.current;
-    if (seen || !el) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) setSeen(true);
-      },
-      { root: root.current, rootMargin: '120px 0px' },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [seen, root]);
+  // Drawn while it's near the view, and dropped again further away
+  // (71-phone-select-and-audit.md, section 3).
+  const seen = useNearIn(ref, root);
   const settings = useMemo(
     () => tileSettings(face, tier, defaultSettings(face.info)),
     [face, tier],
@@ -286,7 +276,7 @@ function Tile({
         {unlocked && seen && face.cardId && (
           <span className={styles.tilePoster}>
             <Poster
-              src={tilePoster(face, tier)}
+              src={tilePoster(face, tier, 'thumb')}
               id={face.cardId}
               name={face.name}
               kind={face.kind === 'opportunity' ? 'opportunity' : 'challenge'}

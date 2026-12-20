@@ -127,7 +127,7 @@ export function HatsCategory() {
                   data-sound={can ? undefined : 'none'}
                   onClick={() => can && setPick(id)}
                 >
-                  <HikerPortrait hikerId={id} className={styles.stripPortrait} />
+                  <HikerPortrait art="list" hikerId={id} className={styles.stripPortrait} />
                 </button>
               </li>
             );

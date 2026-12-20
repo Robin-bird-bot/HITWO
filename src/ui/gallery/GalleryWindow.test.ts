@@ -262,7 +262,8 @@ describe('the grid', () => {
     const opp = GALLERY_TILES.filter((g) => g.category === 'opportunity');
     expect(count(html, 'data-locked="true"')).toBe(opp.length - 1);
     expect(html).toContain('aria-label="Snake Slots"');
-    expect(html).toContain('/posters/snake-slots.webp');
+    // The tiles draw the thumbs (71-phone-select-and-audit.md, section 2).
+    expect(html).toContain('/posters/thumb/snake-slots.webp');
     expect(count(html, '>???<')).toBe(opp.length - 1);
     expect(html).not.toContain('DEV MODE');
   });
@@ -275,10 +276,10 @@ describe('the grid', () => {
     expect(html).not.toContain('aria-label="Toupee Eagle Attack!"');
     expect(html).not.toContain('data-section="DODGE"');
     // Its poster is the last creature picked, else the first one met (Bee Attack! in dev mode).
-    expect(html).toContain('/posters/eagle-attack--toupee-eagle.webp');
-    expect(grid(pass(), true, 'move')).toContain('/posters/bee-attack.webp');
+    expect(html).toContain('/posters/thumb/eagle-attack--toupee-eagle.webp');
+    expect(grid(pass(), true, 'move')).toContain('/posters/thumb/bee-attack.webp');
     expect(grid(pass(['snowgirl-attack']), false, 'move', 'snowgirl')).toContain(
-      '/posters/snowgirl-attack.webp',
+      '/posters/thumb/snowgirl-attack.webp',
     );
   });
 

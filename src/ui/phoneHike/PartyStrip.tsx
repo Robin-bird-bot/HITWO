@@ -177,7 +177,7 @@ function Tile({
         {...drop}
       >
         <span className={styles.pic}>
-          <HikerPortrait hikerId={h.id} className={styles.face} hats />
+          <HikerPortrait art="list" hikerId={h.id} className={styles.face} hats />
           {h.injuries > 0 && (
             <InjuryDiamonds
               className={styles.injuries}

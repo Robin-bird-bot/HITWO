@@ -13,6 +13,11 @@
  *
  * Sizes are stage pixels: a pack's height (its width follows the pouch's
  * 560 × 900).
+ *
+ * The machine's shelves and every small pack draw the half-size files in
+ * `shop/packs/half/`; the pack being opened draws the full ones, since the
+ * opening scales it up (71-phone-select-and-audit.md, section 2). Each art
+ * is masked by the mask of its own size.
  */
 import { useState, type CSSProperties } from 'react';
 import { asset } from '../../../config/assets';
@@ -23,10 +28,21 @@ import styles from './PackArt.module.css';
 
 const POUCH = 560 / 900;
 const BOX = 1280 / 1152;
-const packFile = (name: string) => asset(`shop/packs/${name}.png`);
+/** Which files a pack draws: `half` (560 × 900) or `full` (1120 × 1800). */
+export type PackSize = 'half' | 'full';
+const packFile = (name: string, size: PackSize = 'full') =>
+  asset(size === 'half' ? `shop/packs/half/${name}.png` : `shop/packs/${name}.png`);
 
-/** One pack, `height` tall. */
-export function PackFront({ pack, height }: { pack: PackId; height: number }) {
+/** One pack, `height` tall; `full` only for the pack being opened. */
+export function PackFront({
+  pack,
+  height,
+  size: art = 'half',
+}: {
+  pack: PackId;
+  height: number;
+  size?: PackSize;
+}) {
   const def = PACKS[pack];
   const [failed, setFailed] = useState(false);
   const size = { width: Math.round(height * POUCH), height } as CSSProperties;
@@ -35,13 +51,18 @@ export function PackFront({ pack, height }: { pack: PackId; height: number }) {
     <span className={styles.pack} style={size} data-pack-art={pack}>
       <img
         className={styles.art}
-        src={packFile(`art/${def.art}`)}
+        src={packFile(`art/${def.art}`, art)}
         alt=""
         draggable={false}
         onError={() => setFailed(true)}
-        style={{ maskImage: `url(${packFile('pack-mask')})` } as CSSProperties}
+        style={{ maskImage: `url(${packFile('pack-mask', art)})` } as CSSProperties}
       />
-      <img className={styles.overlay} src={packFile('pack-overlay')} alt="" draggable={false} />
+      <img
+        className={styles.overlay}
+        src={packFile('pack-overlay', art)}
+        alt=""
+        draggable={false}
+      />
     </span>
   );
 }
@@ -90,7 +111,7 @@ export function BoosterBoxArt({ width }: { width: number }) {
   return (
     <img
       className={styles.box}
-      src={packFile('art/booster-box')}
+      src={packFile('art/booster-box', 'half')}
       alt=""
       draggable={false}
       width={width}

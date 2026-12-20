@@ -9,7 +9,15 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
 import { BIOME_IDS, BIOMES } from '../../content/biomes';
 import { emptyPassList, makePass, type TrailPass } from '../../store/passes';
-import { biomeHexes, footerWords, inkDate, passNumber, sealColor, whenWords } from './passWords';
+import {
+  biomeHexes,
+  footerWords,
+  inkDate,
+  passNumber,
+  portraitSrc,
+  sealColor,
+  whenWords,
+} from './passWords';
 import { NewPassCard, TrailPassCard } from './TrailPassCard';
 import {
   adjustFilter,
@@ -185,5 +193,11 @@ describe('46 test 20 (Who’s Hiking): reduced motion', () => {
     expect(flashDoneAt(true) - fadeStart).toBeCloseTo(0.6);
     // No eyes adjusting.
     for (const t of [0.5, 0.8, 1.0]) expect(whiteAt(t, { reduced: true }).adjust).toBeNull();
+  });
+});
+
+describe("the passes' portraits (71 §2)", () => {
+  it('draw the 400 px copy, not the full PNG', () => {
+    expect(portraitSrc('wyatt')).toMatch(/\/assets\/portraits\/list\/wyatt\.webp$/);
   });
 });

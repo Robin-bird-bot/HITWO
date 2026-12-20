@@ -1,0 +1,438 @@
+/**
+ * Throwaway mock-ups (Dec 19): Hiker Select on the phone stage, its sort
+ * drawer and lifted card, and the held-card preview on the left.
+ * #zz-sel?v=list|sort|lift|preview&solo=1
+ */
+import type { CSSProperties, ReactNode } from 'react';
+import { asset } from './config/assets';
+import { hashParams } from './ui/app/useHash';
+import { Icon } from './ui/icons/Icon';
+import { HikerCard } from './ui/hikers/HikerCard';
+import { ItemCard } from './ui/items/ItemCard';
+import { SelectBackground } from './ui/select/background/SelectBackground';
+import { Glyph } from './ui/trails/classGlyphs';
+import { CLASS_GLYPHS } from './ui/trails/glyphPaths';
+import type { ClassId } from './engine/types';
+
+const W = 868;
+const H = 440;
+const K = 0.845;
+const SIDE = 59;
+const P = ['#E2683C', '#4A8FD4', '#EBC04A', '#A06CC9'];
+
+const CSS = `
+.zb{position:fixed;inset:0;background:#0f1512;color:#f1eadb;font-family:var(--font-pixel);overflow:hidden}
+.zb-h{position:absolute;left:44px;top:24px}
+.zb-h b{display:block;font-weight:normal;font-size:40px;letter-spacing:.05em;line-height:1}
+.zb-h small{display:block;margin-top:8px;font-size:13px;letter-spacing:.18em;color:#9c9585}
+.zb-n{position:absolute;font-family:var(--font-body);font-size:15px;line-height:1.45;color:#e8e0cf}
+.zb-n h3{font-family:var(--font-pixel);font-weight:normal;font-size:13px;letter-spacing:.16em;color:#e9b44c;margin:0 0 6px}
+.zb-n ul{margin:0 0 12px;padding-left:18px}
+.zb-n li{margin:0 0 4px}
+.zb-n b{color:#fff}
+.ph{position:absolute;width:852px;height:393px;border-radius:46px;overflow:hidden;background:#0d1a14;box-shadow:0 0 0 9px #1c1f1d,0 0 0 11px #3a3f3b,0 18px 50px rgba(0,0,0,.6)}
+.ph[data-solo]{border-radius:0;box-shadow:none;left:0;top:0}
+.ph-bg{position:absolute;inset:0}
+.ph-bg canvas{width:100%!important;height:100%!important}
+.ph-isl{position:absolute;left:11px;top:133px;width:37px;height:126px;border-radius:19px;background:#000;z-index:50}
+.ph-home{position:absolute;left:356px;bottom:7px;width:140px;height:5px;border-radius:3px;background:rgba(255,255,255,.85);z-index:50}
+.st{position:absolute;left:${SIDE}px;top:0;width:${W}px;height:${H}px;transform:scale(${K});transform-origin:0 0;color:#f1eadb}
+.btn{position:absolute;box-sizing:border-box;height:48px;border-radius:6px;border:2px solid rgba(241,234,219,.55);background:rgba(20,28,24,.82);color:#f1eadb;display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;letter-spacing:.06em;padding:0 14px;white-space:nowrap}
+.btn[data-gold]{background:#e9b44c;color:#2b2520;border-color:#2b2520}
+.btn[data-dim]{opacity:.5}
+.ttl{position:absolute;left:116px;top:8px;height:48px;display:flex;align-items:center;font-size:17px;letter-spacing:.08em}
+.px{font-family:var(--font-pixel)}
+.tile{position:absolute;left:8px;width:108px;height:86px;box-sizing:border-box;border-radius:8px;border:3px solid var(--c);background:rgba(16,22,19,.78);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:21px;gap:2px}
+.tile .tag{position:absolute;left:-3px;top:-3px;height:20px;padding:0 7px;border-radius:6px 0 6px 0;background:var(--c);color:#fff;font-size:12px;display:flex;align-items:center;gap:3px;letter-spacing:.06em}
+.tile .pic{position:relative;width:42px;height:42px;border-radius:6px;overflow:hidden;background:var(--c)}
+.tile .pic img{width:100%;height:100%;object-fit:cover}
+.tile .gl{position:absolute;right:16px;top:38px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;border:2px solid #f1eadb}
+.tile .nm{font-size:13px;letter-spacing:.04em}
+.tile[data-empty]{border-style:solid;justify-content:center;gap:6px;padding-top:14px}
+.tile[data-empty]::after{content:'';position:absolute;inset:5px;border:2px dashed color-mix(in srgb,var(--c) 70%,transparent);border-radius:4px}
+.tile .plus{width:26px;height:26px;border-radius:50%;border:2px solid var(--c);color:var(--c);display:grid;place-items:center}
+.tile .tap{font-size:12px;color:#c9c2b2;text-align:center;line-height:1.15}
+.lbar{position:absolute;left:124px;top:64px;width:${W - 132}px;height:44px;display:flex;align-items:center;gap:10px}
+.lbar b{font-weight:normal;font-size:16px;letter-spacing:.1em}
+.lbar span{font-family:var(--font-body);font-size:14px;color:#c9c2b2}
+.lbar .btn{position:static;margin-left:auto;height:44px;background:rgba(233,180,76,.16);border-color:#e9b44c;color:#f6d88e}
+.list{position:absolute;left:124px;top:114px;width:${W - 132}px;height:${H - 114 + 30}px;overflow:hidden}
+.grid{display:grid;grid-template-columns:repeat(4,156px);column-gap:12px;row-gap:14px;justify-content:center;padding-top:2px}
+.cardw{position:relative;width:156px;height:218px}
+.cardw > div{transform-origin:0 0}
+.chosen{position:absolute;left:-4px;top:-4px;right:-4px;bottom:-4px;border:3px solid var(--c);border-radius:10px;pointer-events:none}
+.chosen span{position:absolute;left:-3px;top:-3px;background:var(--c);color:#fff;font-size:12px;padding:2px 7px;border-radius:6px 0 6px 0;letter-spacing:.06em}
+.dim{position:absolute;inset:-40px -90px;background:rgba(10,14,12,.72)}
+.dr{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;background:var(--paper);color:var(--ink);border:2px solid var(--ink);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.dr-h{display:flex;align-items:center;gap:10px;height:60px;padding:0 8px 0 16px;border-bottom:2px solid rgba(43,37,32,.25);flex:none}
+.dr-h b{font-weight:normal;font-size:18px;letter-spacing:.06em}
+.dr-x{width:48px;height:48px;border-radius:6px;border:2px solid var(--ink);display:grid;place-items:center;background:var(--paper-2);margin-left:auto;flex:none}
+.dr-b{flex:1;overflow:hidden;padding:12px 16px;display:flex;flex-direction:column;gap:10px}
+.lab{font-size:13px;color:var(--ink-2);letter-spacing:.12em}
+.pills{display:grid;gap:8px}
+.pill{height:48px;border-radius:6px;border:2px solid rgba(43,37,32,.3);display:flex;align-items:center;justify-content:center;font-size:14px;letter-spacing:.06em;background:var(--paper)}
+.pill[data-on]{border-color:var(--ink);background:#e9b44c}
+.tog{height:52px;display:flex;align-items:center;gap:12px;font-size:14px;letter-spacing:.06em;border-top:1.5px solid rgba(43,37,32,.15)}
+.box{width:30px;height:30px;border:2px solid var(--ink);border-radius:5px;display:grid;place-items:center;background:var(--paper-2)}
+.note{font-family:var(--font-body);font-size:14px;color:var(--ink-2);line-height:1.35}
+.lp{position:absolute;box-sizing:border-box;left:330px;top:10px;width:${W - 338}px;height:420px;border-radius:8px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);padding:12px 14px 12px 18px;display:flex;flex-direction:column;gap:8px}
+.lp-n{display:flex;align-items:center;gap:10px}
+.lp-n b{font-family:'Alfa Slab One',var(--font-pixel);font-weight:normal;font-size:28px;letter-spacing:.02em}
+.lp-q{font-family:'Bitter',Georgia,serif;font-style:italic;font-size:17px;color:var(--ink-2);margin-top:-4px}
+.path{height:58px;border-radius:7px;border:2px solid rgba(43,37,32,.25);display:flex;align-items:center;gap:12px;padding:0 6px 0 10px;background:var(--paper)}
+.path[data-on]{border-color:var(--pc);box-shadow:0 0 0 2px var(--pc);background:color-mix(in srgb,var(--pc) 12%,var(--paper))}
+.path .dia{width:30px;height:30px;transform:rotate(45deg);border-radius:4px;background:var(--pc);display:grid;place-items:center;flex:none;margin:0 4px}
+.path .dia > *{transform:rotate(-45deg)}
+.path small{display:block;font-size:12px;letter-spacing:.12em;color:var(--ink-2)}
+.path span{display:block;font-family:'Bitter',Georgia,serif;font-size:18px;font-weight:600}
+.path .i{margin-left:auto;width:44px;height:44px;border-radius:50%;border:2px solid rgba(43,37,32,.35);display:grid;place-items:center;font-family:'Bitter',Georgia,serif;font-weight:700;font-size:18px}
+.path .ck{width:26px;height:26px;border-radius:50%;background:var(--pc);color:#fff;display:grid;place-items:center}
+.lp-row{display:flex;gap:10px;align-items:center}
+.chip{height:38px;padding:0 16px;border-radius:19px;border:2px solid var(--ink);display:flex;align-items:center;font-size:14px;letter-spacing:.12em;background:linear-gradient(90deg,#fbe58f,#bfe8d4,#c9d8ff)}
+.lp .btn{position:static;border-color:var(--ink);background:var(--paper-2);color:var(--ink)}
+.lp .btn[data-gold]{background:#3f8f6a;color:#fff;font-size:17px;height:58px;flex:1}
+.hint{position:absolute;font-family:var(--font-body);font-size:13px;color:#e8e0cf}
+.pv-dim{position:absolute;inset:0;background:rgba(16,12,8,.55)}
+.pv{position:absolute;display:flex;flex-direction:column;align-items:center;gap:6px}
+.pv .tip{font-family:var(--font-body);font-size:12px;color:#f1eadb;opacity:.85}
+.ring{position:absolute;border:3px solid #e9b44c;border-radius:10px;box-shadow:0 0 0 3px rgba(233,180,76,.35)}
+.thumb{position:absolute;width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 40% 35%,rgba(255,226,196,.85),rgba(222,170,140,.75));box-shadow:0 2px 8px rgba(0,0,0,.4)}
+`;
+
+const tag = (n: number) => `HIKER ${n}`;
+
+function Party({ chosen }: { chosen: (string | null)[] }) {
+  return (
+    <>
+      {chosen.map((id, i) => {
+        const c = P[i]!;
+        const st = { top: 64 + i * 92, '--c': c } as CSSProperties;
+        if (!id)
+          return (
+            <div key={i} className="tile" data-empty style={st}>
+              <span className="tag">{tag(i + 1)} ▾</span>
+              <span className="plus">
+                <Icon name="plus" size={16} strokeWidth={3} />
+              </span>
+              <span className="tap">TAP A HIKER</span>
+            </div>
+          );
+        return (
+          <div key={i} className="tile" style={st}>
+            <span className="tag">{tag(i + 1)} ▾</span>
+            <span className="pic">
+              <img src={asset(`portraits/list/${id}.webp`)} alt="" />
+            </span>
+            <span className="gl" style={{ background: i === 0 ? '#6c63b5' : '#d23f3f' }}>
+              <Glyph path={CLASS_GLYPHS[(i === 0 ? 'controller' : 'leader') as ClassId]} size={14} color="#fff" strokeWidth={2.4} />
+            </span>
+            <span className="nm">{id === 'mom' ? 'MOM' : 'FINN'}</span>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+function TopRow() {
+  return (
+    <>
+      <span className="btn" style={{ left: 8, top: 8, width: 96 }}>
+        ‹ BACK
+      </span>
+      <span className="ttl">CHOOSE YOUR HIKERS</span>
+      <span className="btn" style={{ left: W - 8 - 518, top: 8, width: 104 }}>
+        <Icon name="dice" size={18} /> RANDOM
+      </span>
+      <span className="btn" style={{ left: W - 8 - 408, top: 8, width: 150 }}>
+        TEAM BUILDER
+      </span>
+      <span className="btn" style={{ left: W - 8 - 252, top: 8, width: 96, borderColor: '#e9b44c', color: '#f6d88e' }}>
+        <Icon name="lock" size={18} /> ∞
+      </span>
+      <span className="btn" data-gold style={{ left: W - 8 - 150, top: 8, width: 150 }}>
+        START HIKE ›
+      </span>
+    </>
+  );
+}
+
+const LIST = ['wyatt', 'mom', 'ellie', 'finn', 'gdog', 'grandpaWink', 'cody', 'grandpaSherman'];
+
+function List() {
+  return (
+    <>
+      <div className="lbar">
+        <b>HIKERS</b>
+        <span>37 to pick from, 7 locked</span>
+        <span className="btn px">
+          <Icon name="swap" size={18} /> SORT · UNLOCK ORDER
+        </span>
+      </div>
+      <div className="list">
+        <div className="grid">
+          {LIST.map((id) => {
+            const pick = id === 'mom' ? 0 : id === 'finn' ? 1 : -1;
+            return (
+              <div key={id} className="cardw">
+                <HikerCard hikerId={id} scale={0.52} side="front" />
+                {pick >= 0 && (
+                  <span className="chosen" style={{ '--c': P[pick] } as CSSProperties}>
+                    <span>{tag(pick + 1)}</span>
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </>
+  );
+}
+
+function SortDrawer() {
+  const pills = (items: string[], on: string, cols: number) => (
+    <div className="pills" style={{ gridTemplateColumns: `repeat(${cols},1fr)` }}>
+      {items.map((t) => (
+        <span key={t} className="pill" data-on={t === on || undefined}>
+          {t}
+        </span>
+      ))}
+    </div>
+  );
+  return (
+    <>
+      <div className="dim" style={{ background: 'rgba(10,14,12,.45)' }} />
+      <div className="dr px" style={{ left: W - 420, top: 0, width: 420 + 70, paddingRight: 70, height: H + 30, borderRight: 0, borderTop: 0, borderRadius: '0 0 0 8px' }}>
+        <div className="dr-h">
+          <Icon name="swap" size={22} />
+          <b>SORT</b>
+          <span className="dr-x">
+            <Icon name="x" size={24} strokeWidth={2.6} />
+          </span>
+        </div>
+        <div className="dr-b">
+          <span className="lab">ORDER</span>
+          {pills(['UNLOCK ORDER', 'A TO Z', 'DIFFICULTY', 'SPECIES'], 'UNLOCK ORDER', 2)}
+          <span className="lab" style={{ marginTop: 4 }}>
+            GROUP BY
+          </span>
+          {pills(['NONE', 'CLASS', 'MORALE TYPE', 'SPECIES', 'DIFFICULTY', 'FAMILY'], 'NONE', 3)}
+          <span className="tog">
+            <span className="box" />
+            ONE CARD PER PATH
+          </span>
+          <span className="tog" style={{ borderBottom: '1.5px solid rgba(43,37,32,.15)' }}>
+            <span className="box">
+              <Icon name="check" size={18} strokeWidth={3} />
+            </span>
+            SHOW LOCKED
+          </span>
+          <span className="note">Grouped, the rows are listed here: tap one to go to it, or hide it.</span>
+        </div>
+      </div>
+    </>
+  );
+}
+
+const PATHS: { cls: ClassId; color: string; name: string }[] = [
+  { cls: 'leader', color: '#D23F3F', name: 'Lead the Way' },
+  { cls: 'smith', color: '#A86A33', name: 'Artisan Smith' },
+  { cls: 'architect', color: '#6F7F35', name: 'Artisan Architect' },
+];
+
+function Lifted() {
+  return (
+    <>
+      <div className="dim" />
+      <div style={{ position: 'absolute', left: 12, top: 10 }}>
+        <HikerCard hikerId="grandpaWink" scale={1} side="front" />
+      </div>
+      <span className="hint" style={{ left: 16, top: 432, width: 300, textAlign: 'center', fontSize: 13, color: '#c9c2b2' }} />
+      <div className="lp">
+        <div className="lp-n">
+          <b>GRANDPA WINK</b>
+          <span className="dr-x" style={{ marginLeft: 'auto' }}>
+            <Icon name="x" size={24} strokeWidth={2.6} />
+          </span>
+        </div>
+        <span className="lp-q">“Always Prepared”</span>
+        <span className="lab px">PICK A PATH</span>
+        {PATHS.map((p, i) => (
+          <span key={p.cls} className="path" data-on={i === 0 || undefined} style={{ '--pc': p.color } as CSSProperties}>
+            <span className="dia">
+              <Glyph path={CLASS_GLYPHS[p.cls]} size={17} color="#fff" strokeWidth={2.6} />
+            </span>
+            <span>
+              <small className="px">{p.cls.toUpperCase()}</small>
+              <span>{p.name}</span>
+            </span>
+            {i === 0 ? (
+              <span className="ck" style={{ marginLeft: 'auto' }}>
+                <Icon name="check" size={16} strokeWidth={3} />
+              </span>
+            ) : null}
+            <span className="i" style={i === 0 ? { marginLeft: 6 } : {}}>
+              i
+            </span>
+          </span>
+        ))}
+        <div className="lp-row px" style={{ marginTop: 2 }}>
+          <span className="chip">AMBIVERT</span>
+          <span className="btn" style={{ marginLeft: 'auto', height: 44 }}>
+            <Icon name="road" size={18} /> PATHS
+          </span>
+        </div>
+        <div className="lp-row px" style={{ marginTop: 'auto' }}>
+          <span className="btn" style={{ height: 58, width: 104 }}>
+            ◂ TURN
+          </span>
+          <span className="btn" data-gold>
+            <Icon name="plus" size={20} strokeWidth={3} /> ADD TO PARTY
+          </span>
+          <span className="btn" style={{ height: 58, width: 104 }}>
+            TURN ▸
+          </span>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Preview() {
+  // Screen px (not the stage): the real phone layout's bag drawer behind, the card on the left half.
+  return (
+    <>
+      <img src={`${import.meta.env.BASE_URL}zz/bag.png`} alt="" style={{ position: 'absolute', inset: 0, width: 852, height: 393 }} />
+      <div className="pv-dim" />
+      <span className="ring" style={{ left: 509, top: 148, width: 78, height: 108 }} />
+      <span className="thumb" style={{ left: 548, top: 206 }} />
+      <div className="pv" style={{ left: 66, top: 10, width: 300 }}>
+        <ItemCard itemId="dogFood" width={228} />
+        <span className="tip">Tap anywhere to close</span>
+      </div>
+    </>
+  );
+}
+
+function PhoneShot({ v, solo }: { v: string; solo: boolean }) {
+  return (
+    <div className="ph" data-solo={solo || undefined}>
+      {v === 'preview' ? (
+        <Preview />
+      ) : (
+        <>
+          <div className="ph-bg">
+            <SelectBackground />
+          </div>
+          <div className="st">
+            <TopRow />
+            <Party chosen={['mom', 'finn', null, null]} />
+            <List />
+            {v === 'sort' && <SortDrawer />}
+            {v === 'lift' && <Lifted />}
+          </div>
+        </>
+      )}
+      {!solo && v !== 'preview' && <span className="ph-isl" />}
+      {!solo && <span className="ph-home" />}
+    </div>
+  );
+}
+
+const NOTES: Record<string, { title: string; sub: string; notes: ReactNode }> = {
+  list: {
+    title: 'HIKER SELECT ON A PHONE',
+    sub: 'SPEC 71 · AN IPHONE 15 AT ITS REAL SIZE · OPEN select-solo-list.png ON YOUR PHONE',
+    notes: (
+      <>
+        <h3>THE LAYOUT</h3>
+        <ul>
+          <li><b>Top:</b> BACK, the title, RANDOM, TEAM BUILDER, KEYS, START HIKE.</li>
+          <li><b>Left:</b> the party, like the hike’s strip. An empty spot says TAP A HIKER and takes a drop.</li>
+          <li><b>The list:</b> cards in rows of four, about <b>1.4× today’s</b> size on the phone. A picked card wears its spot’s color.</li>
+          <li><b>SORT</b> opens a drawer with ORDER, GROUP BY and the two checkboxes. A new trail pass starts at NONE.</li>
+        </ul>
+        <h3>GROUPED</h3>
+        <ul>
+          <li>Each group is a ribbon and a row that scrolls sideways, as today.</li>
+        </ul>
+      </>
+    ),
+  },
+  sort: {
+    title: 'SORTING THE LIST',
+    sub: 'SPEC 71 · THE SORT DRAWER',
+    notes: (
+      <>
+        <h3>THE DRAWER</h3>
+        <ul>
+          <li>ORDER and GROUP BY as big buttons, the two checkboxes as 52 px rows.</li>
+          <li>Grouped, it also lists the rows: tap one to jump to it, or hide it (the category strip’s job today).</li>
+          <li>Each trail pass keeps its own choices. A new pass starts at <b>NONE</b>.</li>
+        </ul>
+      </>
+    ),
+  },
+  lift: {
+    title: 'A LIFTED CARD ON A PHONE',
+    sub: 'SPEC 71 · TAP A CARD',
+    notes: (
+      <>
+        <h3>LEFT: THE CARD</h3>
+        <ul>
+          <li>The card as tall as the screen, on the left so a right thumb doesn’t cover it. Tap its sides to turn it, as today.</li>
+        </ul>
+        <h3>RIGHT: THE SAME THINGS, READABLE</h3>
+        <ul>
+          <li>The name, the quote, and the three paths as rows: tap one to pick it, ⓘ to read it.</li>
+          <li>The morale type, PATHS (its window, as today), and ◂ TURN, ADD TO PARTY, TURN ▸ along the bottom.</li>
+          <li>The card’s art is a 1600 px copy, decoded before it lifts (today’s 3200 px scene held the lift for 0.9 s at a slow phone’s speed).</li>
+        </ul>
+      </>
+    ),
+  },
+  preview: {
+    title: 'HOLDING A CARD ON A PHONE',
+    sub: 'SPEC 71 · THE PREVIEW ON THE LEFT, AS TALL AS THE SCREEN',
+    notes: (
+      <>
+        <h3>EVERY HELD CARD</h3>
+        <ul>
+          <li>Items, scavenge cards and traits: the preview fills the left half’s height, about <b>1.2×</b> today’s on the hike (spec 70 already doubled it there) and <b>2.3×</b> on screens still on the old layout, like packing and the Ranger Station.</li>
+          <li>The rest of the screen dims; the held card gets a gold ring.</li>
+          <li>Settings → Controls → <b>Preview side: LEFT / RIGHT</b> flips it for lefties.</li>
+        </ul>
+      </>
+    ),
+  },
+};
+
+export function ZzSelectPhone() {
+  const p = hashParams(window.location.hash);
+  const v = p.get('v') ?? 'list';
+  const solo = p.get('solo') === '1';
+  if (solo)
+    return (
+      <div className="zb" style={{ background: '#000' }}>
+        <style>{CSS}</style>
+        <PhoneShot v={v} solo />
+      </div>
+    );
+  const n = NOTES[v] ?? NOTES.list!;
+  return (
+    <div className="zb">
+      <style>{CSS}</style>
+      <div className="zb-h">
+        <b>{n.title}</b>
+        <small>{n.sub}</small>
+      </div>
+      <div style={{ position: 'absolute', left: 50, top: 130 }}>
+        <PhoneShot v={v} solo={false} />
+      </div>
+      <div className="zb-n" style={{ left: 950, top: 120, width: 610 }}>
+        {n.notes}
+      </div>
+    </div>
+  );
+}

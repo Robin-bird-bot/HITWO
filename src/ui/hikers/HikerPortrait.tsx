@@ -44,6 +44,7 @@ import {
   familyIconSrc,
   portraitArt,
   WINDOW_ASPECT,
+  type ArtSize,
   type FamilyIcon,
 } from './portraitArt';
 
@@ -78,6 +79,7 @@ export function HikerPortrait({
   hats,
   small,
   foil,
+  art: size,
 }: {
   /** A hiker in the run, or a roster id on the selection screen. */
   hikerId: string;
@@ -92,6 +94,12 @@ export function HikerPortrait({
   small?: boolean | undefined;
   /** Golden, Prismatic or Nightmare; left out: the card the pass shows; null: plain. */
   foil?: Foil | null | undefined;
+  /**
+   * Which file: `list`, the 400 px copy, for portraits drawn small (the party
+   * strip, tokens, chips: 71-phone-select-and-audit.md, section 7); left
+   * out, `list` for a small view and the full PNG otherwise.
+   */
+  art?: ArtSize | undefined;
 }) {
   const looks = useHikerLooks();
   const shown = foil === undefined ? (looks?.card(hikerId)?.foil ?? null) : foil;
@@ -103,7 +111,7 @@ export function HikerPortrait({
         style: { ...FOIL_VARS, ...style },
       }
     : { style };
-  const art = portraitArt(hikerId);
+  const art = portraitArt(hikerId, size ?? (tiny ? 'list' : 'full'));
   const cls = className ? `${styles.box} ${className}` : styles.box;
   const worn =
     art.kind === 'portrait' && hats && canWearHats(hikerId)

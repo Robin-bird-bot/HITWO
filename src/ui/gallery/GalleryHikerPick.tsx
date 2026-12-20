@@ -39,7 +39,8 @@ const ERROR_VOLUME = 0.5;
 
 /** A round face: the portrait on cream, cropped at its `faceY`; else the family icon. */
 function Face({ hikerId, worn }: { hikerId: string; worn: HatsWorn | null }) {
-  const art = portraitArt(hikerId);
+  // Drawn small: the 400 px copy (71-phone-select-and-audit.md, section 7).
+  const art = portraitArt(hikerId, 'list');
   if (art.kind === 'image') {
     return <img className={styles.fill} src={art.src} alt="" draggable={false} />;
   }

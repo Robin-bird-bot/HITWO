@@ -123,8 +123,8 @@ describe('reduced motion', () => {
     const gl = fakeGl();
     const env = fakeEnv({ reducedMotion: true });
     const { bg, canvas } = start(gl, env);
-    canvas.clientWidth = 1200;
-    bg?.refresh();
+    // Its new size comes from its ResizeObserver, not read on a frame (71, section 4.1).
+    bg?.resize(1200, canvas.clientHeight);
     expect(gl.draws).toBe(2);
     // 150 rows tall, and twice as wide: the box is 1200 × 600.
     expect([canvas.width, canvas.height]).toEqual([300, 150]);
@@ -343,8 +343,7 @@ describe('63 §2: covered, it holds one still frame', () => {
     env.run(10_000);
     expect(gl.draws).toBe(draws);
     // The window turned under it: the still frame again, at the new size.
-    canvas.clientWidth = 1200;
-    bg?.refresh();
+    bg?.resize(1200, canvas.clientHeight);
     expect(gl.draws).toBe(draws + 1);
     expect(env.queued()).toBe(0);
     bg?.refresh();
@@ -402,5 +401,21 @@ describe('63 §2: covered, it holds one still frame', () => {
     expect(gl.draws).toBe(draws + 1);
     off();
     bg?.stop();
+  });
+});
+
+describe('71 §4.1: the size reads no layout on a frame', () => {
+  it('a frame uses the size it was given, not the canvas’s layout', () => {
+    const gl = fakeGl();
+    const env = fakeEnv({ reducedMotion: true });
+    const { bg, canvas } = start(gl, env);
+    const was = [canvas.width, canvas.height];
+    // The layout changes, but nobody said so: the next frame keeps the kept size.
+    canvas.clientWidth = 1200;
+    bg?.refresh();
+    expect([canvas.width, canvas.height]).toEqual(was);
+    // The observer says so: the frame is drawn at the new size.
+    bg?.resize(1200, canvas.clientHeight);
+    expect([canvas.width, canvas.height]).toEqual([300, 150]);
   });
 });

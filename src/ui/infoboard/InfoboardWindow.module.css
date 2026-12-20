@@ -1077,3 +1077,19 @@
     animation: none;
   }
 }
+
+/* A held poster in Phone mode (71-phone-select-and-audit.md, sections 5 and 9): CSS px. */
+.phonePoster {
+  display: block;
+  border-radius: 4px;
+  object-fit: cover;
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.55);
+}
+
+.phoneTip {
+  position: static;
+  width: auto;
+  max-width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+}

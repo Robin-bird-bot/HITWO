@@ -241,6 +241,7 @@ export function ScavengeWindow({
   const hikerChip = hiker && open && (
     <span className={styles.hiker}>
       <HikerPortrait
+        art="list"
         hikerId={hiker.id}
         className={styles.portrait}
         style={{ boxShadow: `0 0 0 2px ${hikerColor(hiker)}` }}

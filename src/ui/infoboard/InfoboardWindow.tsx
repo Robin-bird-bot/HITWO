@@ -19,6 +19,8 @@ import { CARDS } from '../../content/challenges';
 import { useOpenSound } from '../../audio/uiSounds';
 import { sfx } from '../../audio/engine';
 import { useIsPhone } from '../app/device';
+import { boxOf, type Box } from '../app/fromScreen';
+import { PhonePosterRead } from './PhonePosterRead';
 import {
   useEffect,
   useRef,
@@ -255,6 +257,13 @@ export function InfoboardWindow({ state, dispatch, onClose, onShow }: Props) {
   };
 
   const tipPoster = tip ? posters.find((p) => p.id === tip) : undefined;
+  // The held pin's box, for its ring on a phone (read once, as it opens).
+  const [held, setHeld] = useState<{ id: string; box: Box | null } | null>(null);
+  const openTip = (id: string, el: Element) => {
+    setTip(id);
+    if (phone) setHeld({ id, box: boxOf(el) });
+  };
+  const heldBox = (id: string): Box | null => (held?.id === id ? held.box : null);
   const tipSpot = tipPoster ? spots[posters.indexOf(tipPoster)] : undefined;
   const foundTile = reveal ? board.found[reveal.at] : undefined;
   const biome = BIOMES[state.section.biome].caps;
@@ -316,9 +325,10 @@ export function InfoboardWindow({ state, dispatch, onClose, onShow }: Props) {
                 data-down={!up || undefined}
                 data-found={(up && p.left === 0) || undefined}
                 data-pop={(up && popped.includes(p.id)) || undefined}
+                data-poster={p.id}
                 data-nope={nope === p.id || undefined}
                 aria-label={up ? `${p.name}, ${p.kind.toLowerCase()}` : 'A poster, face down'}
-                onMouseEnter={() => up && setTip(p.id)}
+                onMouseEnter={(e) => up && openTip(p.id, e.currentTarget)}
                 onMouseLeave={() => setTip((t) => (t === p.id ? null : t))}
                 onFocus={() => up && setTip(p.id)}
                 onBlur={() => setTip((t) => (t === p.id ? null : t))}
@@ -326,15 +336,15 @@ export function InfoboardWindow({ state, dispatch, onClose, onShow }: Props) {
                 onClick={(e) => {
                   e.stopPropagation();
                   if (picking) pick(p);
-                  else if (up) setTip(p.id);
+                  else if (up) openTip(p.id, e.currentTarget);
                 }}
               >
                 <span className={styles.pin} data-color={PIN_COLORS[i % PIN_COLORS.length]} />
                 <div className={styles.inner}>
                   <div className={styles.face}>
                     <div className={styles.art}>
-                      {p.art ? (
-                        <img src={p.art} alt="" draggable={false} />
+                      {p.thumb ? (
+                        <img src={p.thumb} alt="" draggable={false} />
                       ) : (
                         <div className={styles.noArt} />
                       )}
@@ -442,7 +452,17 @@ export function InfoboardWindow({ state, dispatch, onClose, onShow }: Props) {
       )}
       {flight && <img ref={acornRef} className={styles.acorn} src={CAP_ICON} alt="" />}
 
-      {tipPoster && tipSpot && !picking && (
+      {/* In Phone mode, a held poster opens full size, its words beside it (71, sections 5 and 9). */}
+      {tipPoster && tipSpot && !picking && phone && (
+        <PhonePosterRead
+          full={tipPoster.art}
+          thumb={tipPoster.thumb}
+          name={tipPoster.name}
+          held={heldBox(tipPoster.id)}
+          words={<TipWords poster={tipPoster} />}
+        />
+      )}
+      {tipPoster && tipSpot && !picking && !phone && (
         <div
           className={styles.tip}
           style={{
@@ -453,29 +473,7 @@ export function InfoboardWindow({ state, dispatch, onClose, onShow }: Props) {
             top: Math.min(CORK.y + tipSpot.y, 1000 - 220),
           }}
         >
-          <div className={styles.tipName}>
-            {tipPoster.name.toUpperCase()} · {tipPoster.tier}
-          </div>
-          {tipPoster.description && <div className={styles.tipText}>{tipPoster.description}</div>}
-          <div className={styles.tipMore}>
-            {tipPoster.game ? (
-              <>
-                MINIGAME: <b>{tipPoster.game.toUpperCase()}</b>
-                {tipPoster.takes && (
-                  <>
-                    <br />
-                    PREPARE: <b>{tipPoster.takes.toUpperCase()}</b>
-                  </>
-                )}
-              </>
-            ) : (
-              <>
-                COST CARD
-                <br />
-                PAYS WITH: <b>{tipPoster.takes.toUpperCase()}</b>
-              </>
-            )}
-          </div>
+          <TipWords poster={tipPoster} />
         </div>
       )}
 
@@ -909,9 +907,9 @@ function FoundCard({
                     ?
                   </text>
                 )}
-                {here && poster?.art && (
+                {here && poster?.thumb && (
                   <image
-                    href={poster.art}
+                    href={poster.thumb}
                     x={t.x - r * 0.75}
                     y={t.y - r * 0.5}
                     width={r * 1.5}
@@ -960,5 +958,36 @@ function FoundCard({
         </button>
       </div>
     </div>
+  );
+}
+
+/** A poster's words: its name and tier, what it says, and its minigame or what it takes. */
+function TipWords({ poster }: { poster: Poster }) {
+  return (
+    <>
+      <div className={styles.tipName}>
+        {poster.name.toUpperCase()} · {poster.tier}
+      </div>
+      {poster.description && <div className={styles.tipText}>{poster.description}</div>}
+      <div className={styles.tipMore}>
+        {poster.game ? (
+          <>
+            MINIGAME: <b>{poster.game.toUpperCase()}</b>
+            {poster.takes && (
+              <>
+                <br />
+                PREPARE: <b>{poster.takes.toUpperCase()}</b>
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            COST CARD
+            <br />
+            PAYS WITH: <b>{poster.takes.toUpperCase()}</b>
+          </>
+        )}
+      </div>
+    </>
   );
 }

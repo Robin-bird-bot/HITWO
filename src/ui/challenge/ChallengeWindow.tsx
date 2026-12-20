@@ -1116,6 +1116,7 @@ export function Face({ hikerId, size }: { hikerId: HikerId; size: number }) {
   const color = colorOfHiker(hikerId);
   return (
     <HikerPortrait
+      art="list"
       hikerId={hikerId}
       className={styles.face}
       style={{ width: size, height: size, boxShadow: `0 0 0 2px ${color}` }}

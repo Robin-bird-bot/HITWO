@@ -158,7 +158,7 @@ export function OpportunityWindow({
                     data-sound="none"
                     onClick={() => b.action && press(b.action, b.hiker.id)}
                   >
-                    <HikerPortrait hikerId={b.hiker.id} className={styles.token} />
+                    <HikerPortrait art="list" hikerId={b.hiker.id} className={styles.token} />
                     <span className={styles.who}>
                       <span className={parch.pix}>{b.hiker.name}</span>
                       <b>{b.label}</b>

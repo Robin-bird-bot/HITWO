@@ -177,6 +177,7 @@ export function HikerTokens({
         >
           <HikerPortrait
             hikerId={h.id}
+            art="list"
             className={styles.tokenFace}
             style={passedOut ? { transform: 'rotate(80deg)' } : undefined}
             small={size < BALANCE.cardArt.portrait.minPx}
@@ -348,6 +349,7 @@ function TokenGhost({ hiker }: { hiker: Hiker }) {
   return (
     <HikerPortrait
       hikerId={hiker.id}
+      art="list"
       className={styles.tokenGhost}
       style={{ boxShadow: `0 0 0 3px ${hikerColor(hiker)}` }}
       hats

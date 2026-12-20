@@ -96,6 +96,14 @@ interface MenuScreenProps {
   onShop?(): void;
 }
 
+/** The menu's windows that cover its map: it stops under them. */
+const MAP_COVERED: ReadonlySet<MenuWindow | null> = new Set<MenuWindow | null>([
+  'settings',
+  'galleryPick',
+  'gallery',
+  'pastHikes',
+]);
+
 export function MenuScreen({
   pass,
   intro,
@@ -294,6 +302,8 @@ export function MenuScreen({
           colors={shades}
           reduced={reduced}
           onTag={setTag}
+          // It stops under a screen that covers the menu (71-phone-select-and-audit.md, section 6.3).
+          paused={MAP_COVERED.has(win)}
         />
         <div
           ref={shadeRef}

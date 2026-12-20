@@ -259,7 +259,7 @@ function Frame({
           </span>
         )}
         <span className={styles.portrait}>
-          <HikerPortrait hikerId={h.id} className={styles.face} hats />
+          <HikerPortrait art="list" hikerId={h.id} className={styles.face} hats />
           <span className={styles.stamp} aria-hidden="true">
             ACTED
           </span>

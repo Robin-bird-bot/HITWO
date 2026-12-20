@@ -11,19 +11,43 @@ import { posterKeyOf } from '../../content/posters';
 import { versionOf } from '../../engine/challenges/minigame';
 import type { ChallengeDef } from '../../engine/challenges/types';
 
+/**
+ * Which file a poster is drawn from (71-phone-select-and-audit.md, section
+ * 2): `'thumb'`, the 400 × 600 copy, for posters drawn small (the
+ * Infoboard's pins, the galleries' tiles); `'full'`, the 1200 × 1800
+ * original, for a poster being read (the reveal, the pop-ups, the
+ * Binoculars, the big views).
+ */
+export type PosterSize = 'thumb' | 'full';
+
+/** The posters that have a thumb on disk (public/assets/posters/thumb/), read when the game is built. */
+const THUMBS = new Set(
+  Object.keys(import.meta.glob('/public/assets/posters/thumb/*.webp')).map((path) =>
+    path.slice(path.lastIndexOf('/') + 1, -'.webp'.length),
+  ),
+);
+
+/** A poster's file at this size; a missing thumb falls back to the full file. */
+function posterAt(name: string, size: PosterSize): string {
+  return size === 'thumb' && THUMBS.has(name)
+    ? asset(`posters/thumb/${name}.webp`)
+    : asset(`posters/${name}.webp`);
+}
+
 /** The card's own poster path, which may not exist yet. */
-export const ownPoster = (id: string): string => asset(`posters/${id}.webp`);
+export const ownPoster = (id: string, size: PosterSize = 'full'): string => posterAt(id, size);
 
 /** A poster file by its key (`crossing--road`, `honey-beekout`). */
-export const posterFile = (key: string): string => asset(`posters/${key}.webp`);
+export const posterFile = (key: string, size: PosterSize = 'full'): string => posterAt(key, size);
 
 /** The card's real poster on a tile (its version's, else its own), if it has one. */
 export function realPoster(
   card: { readonly id: string; readonly minigame?: ChallengeDef['minigame'] },
   version?: number,
+  size: PosterSize = 'full',
 ): string | undefined {
   const key = posterKeyOf(card, version);
-  return key ? posterFile(key) : undefined;
+  return key ? posterFile(key, size) : undefined;
 }
 
 /**
@@ -39,18 +63,19 @@ export function cardPicture(
     readonly minigame?: ChallengeDef['minigame'];
   },
   version?: number,
+  size: PosterSize = 'full',
 ): string | undefined {
-  return realPoster(card, version) ?? (card.art ? cardArt(card) : undefined);
+  return realPoster(card, version, size) ?? (card.art ? cardArt(card) : undefined);
 }
 
-export function posterFor(card: ChallengeDef, version?: number): string {
-  const real = realPoster(card, version);
+export function posterFor(card: ChallengeDef, version?: number, size: PosterSize = 'full'): string {
+  const real = realPoster(card, version, size);
   if (real) return real;
   if (card.art) {
     const own = versionOf(card, version)?.artFile;
     return cardArt({ ...card, ...(own ? { artFile: own } : {}) });
   }
-  return ownPoster(card.id);
+  return ownPoster(card.id, size);
 }
 
 /** A seeded number in [0, 1) from a string and an index (the placeholder's topo lines). */

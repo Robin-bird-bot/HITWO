@@ -1,9 +1,11 @@
 /**
  * Hiker Select builds only the list cards near the screen (66-hiker-select-
- * light.md, sections 3 and 8). The watcher goes by the cards' places, not an
- * IntersectionObserver (each row clips its cards at its own edges, so an
- * observer can't see a card one screen along a row): these tests stand in a
- * window and the cards' boxes.
+ * light.md, sections 3 and 8). With IntersectionObservers (71-phone-select-
+ * and-audit.md, section 4.3) it watches at two levels: each row against the
+ * list, and each card against its own row (a row clips its cards at its own
+ * edges, so the list can't see a card one screen along it). Without them it
+ * goes by the cards' places. Most of these tests stand in a window and the
+ * cards' boxes; the last ones stand in observers.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -260,5 +262,130 @@ describe('Hiker Select draws empty places for the far cards', () => {
     expect(farCards).toBeGreaterThan(0);
     const html = screen([id, null, null, null]);
     expect(html.match(/data-empty="true"/g) ?? []).toHaveLength(opening.length - farCards);
+  });
+});
+
+// ── The observers (71, section 4.3) ─────────────────────────────────────────
+
+/** Stand-in observers: each remembers its root, margin and targets; the test says what they see. */
+function fakeObservers() {
+  const all: FakeObserver[] = [];
+  class FakeObserver {
+    targets = new Set<Element>();
+    readonly heard: (entries: IntersectionObserverEntry[]) => void;
+    readonly opts: IntersectionObserverInit;
+    constructor(
+      heard: (entries: IntersectionObserverEntry[]) => void,
+      opts: IntersectionObserverInit,
+    ) {
+      this.heard = heard;
+      this.opts = opts;
+      all.push(this);
+    }
+    observe(el: Element) {
+      this.targets.add(el);
+    }
+    unobserve(el: Element) {
+      this.targets.delete(el);
+    }
+    disconnect() {
+      this.targets.clear();
+    }
+  }
+  vi.stubGlobal('IntersectionObserver', FakeObserver);
+  /** The observers rooted at `root`, `near` (one screen) or `keep` (two). */
+  const of = (root: Element | null, which: 'near' | 'keep') =>
+    all.filter(
+      (o) =>
+        (o.opts.root ?? null) === root &&
+        o.opts.rootMargin ===
+          `${Math.round((which === 'near' ? L.nearScreens : L.keepScreens) * 100)}%`,
+    );
+  /** `root`'s `which` observer says `el` is (or isn't) within its margin. */
+  const see = (root: Element | null, which: 'near' | 'keep', el: Element, on: boolean) => {
+    const obs = of(root, which).filter((o) => o.targets.has(el));
+    expect(obs, `${which} observer watching`).toHaveLength(1);
+    obs[0]!.heard([{ target: el, isIntersecting: on } as IntersectionObserverEntry]);
+  };
+  return { all, of, see };
+}
+
+/** A stand-in element: `closest` finds the attributes given up its parents. */
+function fakeEl(attrs: Record<string, string> = {}, parent: Element | null = null): Element {
+  const el = {
+    parentElement: parent,
+    getAttribute: (k: string) => attrs[k] ?? null,
+    closest(sel: string): Element | null {
+      const key = sel.slice(1, -1);
+      return key in attrs ? (el as unknown as Element) : (parent?.closest(sel) ?? null);
+    },
+  };
+  return el as unknown as Element;
+}
+
+describe('71 section 4.3: two levels of observers', () => {
+  afterEach(() => {
+    resetNearCards();
+    vi.unstubAllGlobals();
+  });
+
+  it('a card in a row is near only when its row is near the list and it is near its row', () => {
+    fakeWindow();
+    const io = fakeObservers();
+    const list = fakeEl({ 'data-near-root': '' });
+    const row = fakeEl({ 'data-near-row': '' }, list);
+    const card = fakeEl({}, row);
+    const calls: boolean[] = [];
+    const w = watchNear(card, false, (b) => calls.push(b));
+    // The row is watched against the list (not the window), the card against its row.
+    expect(io.of(list, 'near')[0]!.targets.has(row)).toBe(true);
+    expect(io.of(row, 'near')[0]!.targets.has(card)).toBe(true);
+    expect(io.of(null, 'near')).toHaveLength(0);
+    // Its row comes near; the card is still two screens along it: not built.
+    io.see(list, 'near', row, true);
+    io.see(list, 'keep', row, true);
+    expect(calls).toEqual([]);
+    // It scrolls along its row: built.
+    io.see(row, 'near', card, true);
+    expect(calls).toEqual([true]);
+    expect(w.built).toBe(true);
+    // Between one and two screens away: kept.
+    io.see(list, 'near', row, false);
+    expect(calls).toEqual([true]);
+    // The row goes two screens away: let go.
+    io.see(list, 'keep', row, false);
+    expect(calls).toEqual([true, false]);
+  });
+
+  it('a card in no row is watched against the list alone, and nothing changes while held', () => {
+    fakeWindow();
+    const io = fakeObservers();
+    const list = fakeEl({ 'data-near-root': '' });
+    const card = fakeEl({}, list);
+    const calls: boolean[] = [];
+    watchNear(card, false, (b) => calls.push(b));
+    holdNearCards(true);
+    io.see(list, 'near', card, true);
+    expect(calls).toEqual([]);
+    holdNearCards(false);
+    checkNearCards();
+    expect(calls).toEqual([true]);
+  });
+
+  it('the last card in a row lets its row’s observers go', () => {
+    fakeWindow();
+    const io = fakeObservers();
+    const list = fakeEl({ 'data-near-root': '' });
+    const row = fakeEl({ 'data-near-row': '' }, list);
+    const a = watchNear(fakeEl({}, row), false, () => {});
+    const b = watchNear(fakeEl({}, row), false, () => {});
+    const rowNear = io.of(row, 'near')[0]!;
+    expect(rowNear.targets.size).toBe(2);
+    unwatchNear(a);
+    expect(rowNear.targets.size).toBe(1);
+    expect(io.of(list, 'near')[0]!.targets.has(row)).toBe(true);
+    unwatchNear(b);
+    expect(rowNear.targets.size).toBe(0);
+    expect(io.of(list, 'near')[0]!.targets.has(row)).toBe(false);
   });
 });

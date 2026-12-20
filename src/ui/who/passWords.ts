@@ -74,9 +74,13 @@ export const passHex = (pass: Pick<TrailPass, 'color'>): string => passColorHex(
 export const sealColor = (pass: Pick<TrailPass, 'color'>): string =>
   pass.color === 'red' || pass.color === 'orange' ? '#2E7D6B' : '#C1502E';
 
-/** A hiker's portrait file, for the passes and the menu's tokens. */
+/**
+ * A hiker's portrait file, for the passes and the menu's tokens: the 400 px
+ * copy, since none is drawn over 150 stage px (71-phone-select-and-audit.md,
+ * section 2).
+ */
 export function portraitSrc(hikerId: string): string {
-  const art = portraitArt(hikerId);
+  const art = portraitArt(hikerId, 'list');
   return art.kind === 'portrait' || art.kind === 'image' ? art.src : ASSETS.portraits.placeholder;
 }
 

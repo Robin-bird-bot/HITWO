@@ -12,6 +12,7 @@ import {
   JOYSTICKS_SETTING,
   LIGHTER_SETTING,
   PHONE_LAYOUT_SETTING,
+  PREVIEW_SIDE_SETTING,
   SIDEWAYS_SETTING,
   SIDEWAYS_TURN_SETTING,
   STICK_SIZE_SETTING,
@@ -66,6 +67,7 @@ export function ControlsSettings() {
   const stickSize = useStickSize();
   const lighter = useDeviceSetting(LIGHTER_SETTING);
   const phoneLayout = useDeviceSetting(PHONE_LAYOUT_SETTING);
+  const previewSide = useDeviceSetting(PREVIEW_SIDE_SETTING);
   const sideways = useDeviceSetting(SIDEWAYS_SETTING);
   const sidewaysTurn = useDeviceSetting(SIDEWAYS_TURN_SETTING);
   const motion = useMotion();
@@ -93,6 +95,19 @@ export function ControlsSettings() {
           ]}
           line="The hike laid out for a phone. OLD shows the computer layout, smaller."
           onPick={(id) => PHONE_LAYOUT_SETTING.set(id)}
+        />
+      )}
+      {/* Preview side (71-phone-select-and-audit.md, section 9): Phone mode only. */}
+      {device === 'phone' && (
+        <Row
+          name="PREVIEW SIDE"
+          value={previewSide}
+          choices={[
+            { id: 'left', label: 'LEFT' },
+            { id: 'right', label: 'RIGHT' },
+          ]}
+          line="Where a held card shows on a phone."
+          onPick={(id) => PREVIEW_SIDE_SETTING.set(id)}
         />
       )}
       <Row

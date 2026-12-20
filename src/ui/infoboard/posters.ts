@@ -33,7 +33,10 @@ export interface Poster {
   kind: 'MINIGAME' | 'COST CARD';
   /** "TIER II", or "TIER I–II" when its tiles differ. */
   tier: string;
+  /** The full poster, for reading it. */
   art?: string;
+  /** What a pin draws: the 400 × 600 thumb (71-phone-select-and-audit.md, section 2), else `art`. */
+  thumb?: string;
   /** The tooltip: its description (a minigame's game while it's a placeholder; none for a cost card). */
   description: string;
   /** Minigame: the game's name. */
@@ -82,6 +85,7 @@ export function posterOf(state: GameState, cardId: string): Poster | undefined {
   const tier = `TIER ${ROMAN[lo - 1]}${hi > lo ? `–${ROMAN[hi - 1]}` : ''}`;
   // A real poster always wins over old art (49, section 8.1).
   const art = realPoster(card) ?? (card.art ? cardArt(card) : undefined);
+  const thumb = realPoster(card, undefined, 'thumb') ?? art;
   const game = card.minigame ? MINIGAME_BY_ID.get(card.minigame.game) : undefined;
   const pays = card.minigame ? '' : cardText(card, card.costText, { at: lo });
   // While the description is a placeholder: a minigame says what its game is;
@@ -93,6 +97,7 @@ export function posterOf(state: GameState, cardId: string): Poster | undefined {
     kind: card.minigame ? 'MINIGAME' : 'COST CARD',
     tier,
     ...(art ? { art } : {}),
+    ...(thumb ? { thumb } : {}),
     description,
     ...(card.minigame ? { game: game?.name ?? card.name } : {}),
     takes: card.minigame ? prepareWords(card, lo) : pays,

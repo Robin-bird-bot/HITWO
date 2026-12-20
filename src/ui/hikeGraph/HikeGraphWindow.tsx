@@ -499,6 +499,7 @@ export function HikeGraphWindow({
             onClick={() => toggleHiker(h.id)}
           >
             <HikerPortrait
+              art="list"
               hikerId={h.id}
               className={styles.face}
               style={{ '--c': h.color } as CSSProperties}

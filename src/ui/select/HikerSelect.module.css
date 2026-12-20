@@ -1274,6 +1274,16 @@
   height: 336px;
 }
 
+/*
+ * Lighter (71-phone-select-and-audit.md, section 4.5): a cell off the screen skips its style,
+ * layout and paint. Only under Lighter, where list cards hold still with no shadows: its paint
+ * containment would clip a computer's hover lift and drop-shadow.
+ */
+:global(html[data-lighter]) .cell {
+  content-visibility: auto;
+  contain-intrinsic-size: 240px 336px;
+}
+
 .cellCard[data-dim] {
   opacity: 0.35;
 }
