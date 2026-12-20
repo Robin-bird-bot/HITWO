@@ -26,13 +26,28 @@ export interface CameraStore {
   commit(): Camera | null;
   /** React state's camera after a render: the store takes it, unless it's a commit coming back. */
   sync(cam: Camera): void;
+  /**
+   * A gesture (a pan, a pinch, the wheel, a fling) starts or ends moving the
+   * camera (74-stamps-daily-and-pass-and-play.md, section 5.2).
+   */
+  gesture(on: boolean): void;
+  /** Is a gesture moving the camera, or did one end less than `ms` before `now`? */
+  moving(now: number, ms: number): boolean;
+  /** Hears each time a gesture starts or ends. */
+  onGesture(listener: (on: boolean) => void): () => void;
 }
 
 export const sameCamera = (a: Camera, b: Camera): boolean =>
   a.x === b.x && a.y === b.y && a.zoom === b.zoom;
 
-export function createCameraStore(initial: Camera): CameraStore {
+export function createCameraStore(
+  initial: Camera,
+  clock: () => number = () => performance.now(),
+): CameraStore {
   let cam = initial;
+  let gestureOn = false;
+  let gestureEnd = -Infinity;
+  const gestureListeners = new Set<(on: boolean) => void>();
   // The camera React state has, as far as the store knows, and a commit on its way back.
   let base = initial;
   let pending: Camera | null = null;
@@ -61,6 +76,17 @@ export function createCameraStore(initial: Camera): CameraStore {
       if (echo) return;
       base = next;
       set(next);
+    },
+    gesture(on) {
+      if (on === gestureOn) return;
+      gestureOn = on;
+      if (!on) gestureEnd = clock();
+      for (const l of [...gestureListeners]) l(on);
+    },
+    moving: (now, ms) => gestureOn || now - gestureEnd < ms,
+    onGesture(listener) {
+      gestureListeners.add(listener);
+      return () => gestureListeners.delete(listener);
     },
   };
 }

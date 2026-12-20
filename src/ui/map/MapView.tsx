@@ -51,17 +51,20 @@ import { StormLayer, StormReach, type StormView } from './StormLayer';
 import { AreaLines, SmogLayer, type AreaMark } from './NightmareLayers';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { useStableCallback } from '../app/useStableCallback';
+import { crumbs } from '../app/crumbs';
 import { SignBanner, SignLines, type SignInUse } from './TrailSignLayer';
 import type { MapGeometry } from './illustrated/geometry';
 import type { Bridge } from './illustrated/land/features';
 import { revealedTiles } from './illustrated/land/mask';
 import { tableImage } from './illustrated/sheet';
-import { tableLayer, writeTableLayer, type TableLayer } from './tableLayer';
+import { placeTable } from './tableLayer';
+import { flingCamera, flingVelocity, recentSamples, type FlingSample } from './fling';
 import { MapGeometryContext, placer, type Placer } from './illustrated/geometryContext';
 import { shopIcons } from '../trail/popupLook';
 import { BeatenFlags } from '../cosmetics/BeatenFlags';
 import type { Cloth } from '../cosmetics/flagLook';
 import { fromScreen, fromScreenDelta } from '../app/fromScreen';
+import { BALANCE } from '../../config/balance';
 import { MAP_STYLE } from '../../config/mapStyle';
 import {
   createCameraStore,
@@ -250,21 +253,19 @@ function tableStyle(camera: Camera, b: Bounds, shift?: StagePoint): CSSPropertie
   return { backgroundImage: `url(${tableImage()})`, ...tableAt(camera, b, shift) };
 }
 
-/** The phone stage's table layer as React draws it (the frames after write it straight). */
-function tableLayerStyle(l: TableLayer): CSSProperties {
-  return {
-    backgroundImage: `url(${tableImage()})`,
-    backgroundSize: `${l.tileWidth}px ${l.tileHeight}px`,
-    width: l.width,
-    height: l.height,
-    transform: `translate(${l.x}px, ${l.y}px)`,
-  };
-}
-
-/** The table on the phone stage: its own layer, moved by transform (`tableLayer.ts`). */
-function phoneTable(cam: Camera, b: Bounds, shift: StagePoint, box: MapBox): TableLayer {
+/**
+ * The table on the phone stage: its own layer, moved by transform (`tableLayer.ts`). React draws
+ * only its picture; its size, place and pattern are written here, before every paint.
+ */
+function placePhoneTable(
+  el: HTMLElement,
+  cam: Camera,
+  b: Bounds,
+  shift: StagePoint,
+  box: MapBox,
+): void {
   const origin = worldToStage(cam, { x: 0, y: 0 }, b);
-  return tableLayer({ x: origin.x - shift.x, y: origin.y - shift.y }, cam.zoom, {
+  placeTable(el, { x: origin.x - shift.x, y: origin.y - shift.y }, cam.zoom, {
     width: box.right - box.left,
     height: box.bottom - box.top,
   });
@@ -282,7 +283,7 @@ function showCamera(
   box?: MapBox,
 ): void {
   if (world) world.style.transform = worldTransform(cam, b);
-  if (tableEl && box) writeTableLayer(tableEl, phoneTable(cam, b, shift ?? NO_SHIFT, box));
+  if (tableEl && box) placePhoneTable(tableEl, cam, b, shift ?? NO_SHIFT, box);
   else if (viewport && table) Object.assign(viewport.style, tableAt(cam, b, shift));
 }
 
@@ -382,6 +383,8 @@ export function MapView({
   // The fingers (or the mouse) on the map now, by pointer: two pinch it.
   const fingers = useRef(new Map<number, Pt>());
   const stopFingers = useRef<((commit?: boolean) => void) | null>(null);
+  // A quick touch pan coasting on after the finger lifts (74, section 5.2).
+  const stopFling = useRef<(() => void) | null>(null);
   // A click on the map folds the Trail Signs' banners; hovering a sign brings its banner back.
   const [signFold, setSignFold] = useState(0);
   const [signHover, setSignHover] = useState<string | null>(null);
@@ -428,10 +431,53 @@ export function MapView({
   useEffect(
     () => () => {
       stopFingers.current?.(false);
+      stopFling.current?.();
       window.clearTimeout(wheelQuiet.current);
     },
     [],
   );
+  // Crash breadcrumbs (74, section 5.3): the hike's map tells them its zoom, camera and pan.
+  useEffect(() => {
+    if (!sharedStore) return;
+    crumbs.camera(() => {
+      const c = sharedStore.get();
+      return { zoom: c.zoom, x: c.x, y: c.y, panning: sharedStore.moving(performance.now(), 0) };
+    });
+    // A pan starting is written at once, so a crash in its first second says so.
+    const stop = sharedStore.onGesture((on) => {
+      if (on) crumbs.note();
+    });
+    return () => {
+      stop();
+      crumbs.camera(null);
+    };
+  }, [sharedStore]);
+  // The gesture's over (its fling too): the store hears, then the screen takes the camera.
+  const endGesture = useStableCallback(() => {
+    store.gesture(false);
+    commit();
+  });
+  // The world is its own layer only while a gesture moves it, and [500] ms after
+  // (74-stamps-daily-and-pass-and-play.md, section 5.2).
+  useEffect(() => {
+    let off = 0;
+    const world = () => worldRef.current;
+    const stop = store.onGesture((on) => {
+      window.clearTimeout(off);
+      if (on) {
+        const w = world();
+        if (w) w.style.willChange = 'transform';
+      } else
+        off = window.setTimeout(() => {
+          const w = world();
+          if (w) w.style.willChange = '';
+        }, BALANCE.phone.hike.gestureEndMs);
+    });
+    return () => {
+      stop();
+      window.clearTimeout(off);
+    };
+  }, [store]);
 
   // Wheel scrolls (Shift + wheel sideways); ctrl + wheel (and trackpad pinch) zooms around the pointer.
   // Attached natively (not passive) so preventDefault stops the browser from zooming
@@ -453,12 +499,13 @@ export function MapView({
         const { x: dx, y: dy } = fromScreenDelta(pan.dx, pan.dy);
         panCamera(store, dx / f.scale, dy / f.scale, b);
       }
+      store.gesture(true);
       window.clearTimeout(wheelQuiet.current);
-      wheelQuiet.current = window.setTimeout(commit, MAP_STYLE.camera.commitMs);
+      wheelQuiet.current = window.setTimeout(endGesture, MAP_STYLE.camera.commitMs);
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, [store, commit]);
+  }, [store, endGesture]);
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
@@ -467,20 +514,28 @@ export function MapView({
     // The first finger (or the mouse) starts afresh, whatever a lost pointerup left behind.
     if (e.isPrimary || !on.size) {
       stopFingers.current?.(false);
+      // A fling still coasting stops where it is.
+      stopFling.current?.();
+      stopFling.current = null;
       // That, the wheel or a zoom button still settling: the screen takes the live camera now,
       // so whatever this press opens (the wheel, a pop-up) is placed from where the map is.
       window.clearTimeout(wheelQuiet.current);
+      store.gesture(false);
       commit();
       on.clear();
       draggedRef.current = false;
     }
     on.set(e.pointerId, fromScreen(e.clientX, e.clientY));
-    // A second finger: a pinch is never a tap on what's under it.
+    // A second finger: a pinch is never a tap on what's under it, and never flings.
     if (on.size > 1) {
       draggedRef.current = true;
       return;
     }
     const start = fromScreen(e.clientX, e.clientY);
+    // Only a touch pan with one finger coasts (a mouse drag stops where it's let go).
+    const touch = e.pointerType === 'touch';
+    let pinched = false;
+    let samples: FlingSample[] = [];
     // Moves only the live camera: the screen hears of it when the last finger lifts.
     const move = (ev: PointerEvent) => {
       const last = on.get(ev.pointerId);
@@ -489,6 +544,8 @@ export function MapView({
       const { fit: f, bounds: b } = live.current;
       const [one, two] = [...on.entries()];
       if (one && two) {
+        pinched = true;
+        store.gesture(true);
         // Two fingers: zoom by how far apart they are, around their middle, and pan with it.
         const before = [one[1], two[1]] as const;
         on.set(ev.pointerId, now);
@@ -505,19 +562,33 @@ export function MapView({
       const dist = Math.hypot(now.x - start.x, now.y - start.y);
       if (!draggedRef.current && dist < DRAG_THRESHOLD) return;
       draggedRef.current = true;
+      store.gesture(true);
       on.set(ev.pointerId, now);
       panCamera(store, (now.x - last.x) / f.scale, (now.y - last.y) / f.scale, b);
+      if (touch)
+        samples = [...recentSamples(samples, performance.now()), { t: performance.now(), ...now }];
     };
     const up = (ev: PointerEvent) => {
       on.delete(ev.pointerId);
-      if (!on.size) stop();
+      if (!on.size) stop(true, ev.type === 'pointerup');
     };
-    const stop = (andCommit = true) => {
+    const stop = (andCommit = true, lifted = false) => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
       stopFingers.current = null;
-      if (andCommit) commit();
+      if (!andCommit) return;
+      // A quick one-finger touch pan coasts on; the screen hears of the camera when it stops.
+      const v = touch && lifted && !pinched ? flingVelocity(samples, performance.now()) : null;
+      if (v) {
+        const { fit: f, bounds: b } = live.current;
+        stopFling.current = flingCamera(store, v, f.scale, b, () => {
+          stopFling.current = null;
+          endGesture();
+        });
+        return;
+      }
+      endGesture();
     };
     stopFingers.current = stop;
     window.addEventListener('pointermove', move);
@@ -634,7 +705,7 @@ export function MapView({
             <div
               ref={tableRef}
               className={styles.table}
-              style={tableLayerStyle(phoneTable(camera, bounds, shift, box))}
+              style={{ backgroundImage: `url(${tableImage()})` }}
               aria-hidden
             />
             <div className={styles.tableShade} aria-hidden />

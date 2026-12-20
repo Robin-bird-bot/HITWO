@@ -70,8 +70,12 @@ describe('1. the station’s pictures load ahead', () => {
   }).station!;
 
   it('the room: the forest, the fireplace, the mantel and the special’s card', () => {
-    const room = stationRoomArt();
-    for (const l of FOREST) expect(room).toContain(l.src);
+    // The computer's four layers, or the phone's (and Lighter's) one band (74, section 5.1).
+    const room = stationRoomArt(false);
+    for (const src of FOREST.layers) expect(room).toContain(src);
+    expect(room).not.toContain(FOREST.phoneBand);
+    expect(stationRoomArt(true)).toContain(FOREST.phoneBand);
+    expect(stationRoomArt(true).some((s) => FOREST.layers.includes(s))).toBe(false);
     expect(room).toContain(ASSETS.itemCards.front);
     expect(room).toContain(ASSETS.resources.fish);
     expect(room.some((s) => s.includes('fireplace-stones'))).toBe(true);
@@ -101,7 +105,8 @@ describe('1. the station’s pictures load ahead', () => {
   });
 
   it('one still loading when the wipe opens fades in', () => {
-    expect(stationRoom.match(/ref=\{imgFadeRef\}/g)?.length).toBe(5);
+    // The forest's band and its layers, the stones, the mantel, the ranger, the arm.
+    expect(stationRoom.match(/ref=\{imgFadeRef\}/g)?.length).toBe(6);
     expect(counter.match(/ref=\{imgFadeRef\}/g)?.length).toBe(3);
     // The shelf's own transition keeps the fade.
     expect(shelfCss).toMatch(/opacity var\(--fade-sec, 0\.2s\) ease-out;/);

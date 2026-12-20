@@ -3757,6 +3757,32 @@ export const BALANCE = {
        */
       zoom: { min: 0.3, start: 0.64, max: 1.4 },
       /**
+       * While a gesture moves the map (74-stamps-daily-and-pass-and-play.md,
+       * section 5.2): the world gets `will-change` on the first move and
+       * loses it `gestureEndMs` after the gesture (or its fling) ends, on
+       * every device; on the phone stage the water skips its frames and
+       * starts again `waterResumeMs` after. TODO(wyatt): [500] and [300],
+       * spec 74 §5.2.
+       */
+      gestureEndMs: 500,
+      waterResumeMs: 300,
+      /**
+       * A quick one-finger touch pan coasts after the finger lifts (Wyatt,
+       * Dec 20; spec 74 §5.2): its speed is read from the moves in the last
+       * `sampleMs` (a lift slower than `minPxPerSec` doesn't coast), capped
+       * at `maxPxPerSec` stage px a second, halving every `halfLifeMs`, and it
+       * stops under `stopPxPerSec` or at the sheet's edge. A mouse drag
+       * doesn't coast. TODO(wyatt): [3000] is spec 74's; [100], [200], [150]
+       * and [20] are Claude's.
+       */
+      fling: {
+        maxPxPerSec: 3000,
+        sampleMs: 100,
+        minPxPerSec: 200,
+        halfLifeMs: 150,
+        stopPxPerSec: 20,
+      },
+      /**
        * The top row (§3): the party chip at left 8, the day pill centred, the
        * caps chip with its right edge `capsRightGap` from the stage's right,
        * the trail log's book `logRightGap` from it, ☰ at right 8; all `height`
@@ -10855,6 +10881,12 @@ export const BALANCE = {
       noteSec: 6, // TODO(wyatt): Claude's guess, [6 s] ("a few seconds"), spec 68 §5
     },
     /**
+     * Crash breadcrumbs (74-stamps-daily-and-pass-and-play.md, section 5.3):
+     * where the game was is written this often (s) while a hike or the
+     * station is open, and on every screen change. TODO(wyatt): [1], spec 74 §5.3.
+     */
+    crumbs: { everySec: 1 },
+    /**
      * A recipe slot that takes several resources shows each in turn, this
      * long apiece, with a quick fade (39-phase-12c.md, #13; Claude's idea).
      * TODO(wyatt): [1.5 s].
@@ -11329,6 +11361,14 @@ export const BALANCE = {
       worstFrameMs: 500,
       /** The Memory line refreshes this often (ms) while it's showing. */
       memoryLineMs: 2000,
+      /**
+       * On the phone stage, nothing with `will-change` or an endless
+       * animation may be a layer bigger than this many screens of device
+       * pixels (74-stamps-daily-and-pass-and-play.md, section 5.4;
+       * docs/mockups/dec20/tools/dec20-layerish.js.txt measures it).
+       * TODO(wyatt): [2], spec 74 §5.4.
+       */
+      layerMaxScreens: 2,
     },
     /**
      * The trading card's hover (41-phase-12d.md, section 1): it tilts toward

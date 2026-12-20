@@ -70,6 +70,7 @@ import { useSidewaysPage } from './ui/device/sideways';
 import { usePhonePage } from './ui/device/usePhonePage';
 import { useLighterPage } from './ui/device/lighterPage';
 import { busyGuard, slotToReopen } from './ui/app/busyMarker';
+import { crumbs } from './ui/app/crumbs';
 
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 const noSubscribe = () => () => undefined;
@@ -87,6 +88,8 @@ export function App() {
   // The crash guard (68-hike-lag-and-crashes.md, section 5): the busy marker left behind is
   // read once, first thing, before any moment writes its own.
   useState(() => busyGuard.recover());
+  // Crash breadcrumbs (74, section 5.3): where the last session was, if it ended suddenly.
+  useState(() => crumbs.recover());
   // How are you playing? (60-phone-controls.md, section 1): asked every launch,
   // unless the URL already says (`?device=phone`, for testing).
   const [picked, setPicked] = useState(() => deviceFromThisUrl() !== null);
@@ -130,6 +133,10 @@ function Screens({
   const [screen, setScreen] = useState<
     'who' | 'who2' | 'menu' | 'select' | 'pack' | 'game' | 'minigames' | 'shop'
   >('who');
+  // The breadcrumbs follow the screen; in a hike, the game screen says trail or station.
+  useEffect(() => {
+    if (screen !== 'game') crumbs.screen(screen);
+  }, [screen]);
   /** Pass and play (72, section 1.2): player 2's pass, once picked. */
   const [coopP2, setCoopP2] = useState<string | null>(null);
   const partner = coopP2 ? (passList.passes.find((p) => p.id === coopP2) ?? null) : null;

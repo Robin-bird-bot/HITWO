@@ -62,6 +62,7 @@ import { TrailsTools } from './DebugTrails';
 import styles from './DebugPanel.module.css';
 import { useBacktickToggle } from './useBacktickToggle';
 import { MemoryLine } from './memoryStats';
+import { SuddenEnding } from './SuddenEnding';
 
 const PHASE_NAMES = { morning: 'Morning', afternoon: 'Afternoon', night: 'Night' } as const;
 
@@ -1512,6 +1513,11 @@ function SummitDebug() {
         >
           FORCE SAFE BOARD
         </button>
+      </div>
+      <h3 className={styles.heading}>Sudden ending</h3>
+      {/* Crash breadcrumbs (74-stamps-daily-and-pass-and-play.md, section 5.3). */}
+      <div className={styles.row}>
+        <SuddenEnding lineClass={styles.note} buttonClass={styles.button} />
       </div>
       <h3 className={styles.heading}>Last crash</h3>
       {crash ? (

@@ -7,7 +7,9 @@
  *
  * The forest drifts slowly left (Nov 14 update), far layers slower than near
  * ones. Each layer repeats as the image and its mirror, which always meet
- * without a seam. It holds still under reduced motion.
+ * without a seam. It holds still under reduced motion. In the phone layout
+ * or under Lighter it's one baked band drifting at the middle layers' speed
+ * (74-stamps-daily-and-pass-and-play.md, section 5.1).
  *
  * Its pictures load ahead (stationArt.ts); one still not in when the room
  * shows fades in rather than popping (63-phone-patch.md, section 8).
@@ -18,41 +20,66 @@ import type { StationTheme } from '../../engine';
 import { ART_FADE, imgFadeRef } from '../loading/fade';
 import stones from './fireplace-stones.svg';
 import { keeperBox } from './rangerLayout';
-import { FOREST, MANTEL } from './stationArt';
+import { useLighter, usePhoneLayout } from '../app/device';
+import { FOREST, forestBandOn, MANTEL } from './stationArt';
 import styles from './StationScreen.module.css';
 
 /** How long each layer takes to loop, back to front. */
 const { farSeconds, nearSeconds } = BALANCE.ui.stationDrift;
-const LOOP_SECONDS = FOREST.map(
-  (_, i) => farSeconds + ((nearSeconds - farSeconds) * i) / Math.max(1, FOREST.length - 1),
+const LOOP_SECONDS = FOREST.layers.map(
+  (_, i) => farSeconds + ((nearSeconds - farSeconds) * i) / Math.max(1, FOREST.layers.length - 1),
 );
+/** The baked band loops at the middle layers' speed. */
+export const BAND_SECONDS = (farSeconds + nearSeconds) / 2;
 
 export function StationRoom({ theme, checkpoint }: { theme: StationTheme; checkpoint: number }) {
   const long = theme.name.length > 26;
+  const band = forestBandOn(usePhoneLayout(), useLighter());
   return (
     <>
       <div className={styles.window} aria-hidden="true">
         <div className={styles.forest}>
-          {FOREST.map((l, i) => (
+          {band ? (
+            // One opaque layer: the band (the image and its mirror), twice.
             <div
-              key={l.src}
               className={styles.drift}
-              style={{ animationDuration: `${LOOP_SECONDS[i]}s` }}
+              data-band=""
+              style={{ animationDuration: `${BAND_SECONDS}s` }}
             >
-              {[0, 1, 2, 3].map((k) => (
+              {[0, 1].map((k) => (
                 <img
                   key={k}
                   ref={imgFadeRef}
                   className={ART_FADE}
-                  src={l.src}
+                  src={FOREST.phoneBand}
                   alt=""
                   draggable={false}
-                  data-mirror={k % 2 === 1 || undefined}
-                  style={{ filter: l.filter, left: k * 1600 }}
+                  style={{ left: k * 3200 }}
                 />
               ))}
             </div>
-          ))}
+          ) : (
+            FOREST.layers.map((src, i) => (
+              <div
+                key={src}
+                className={styles.drift}
+                style={{ animationDuration: `${LOOP_SECONDS[i]}s` }}
+              >
+                {[0, 1, 2, 3].map((k) => (
+                  <img
+                    key={k}
+                    ref={imgFadeRef}
+                    className={ART_FADE}
+                    src={src}
+                    alt=""
+                    draggable={false}
+                    data-mirror={k % 2 === 1 || undefined}
+                    style={{ left: k * 1600 }}
+                  />
+                ))}
+              </div>
+            ))
+          )}
         </div>
         <div className={styles.glass} />
         <div className={styles.beamTop} />
