@@ -1,7 +1,8 @@
 /**
  * How do you take turns? (72-pass-and-play.md, section 1.3; mock-up
- * docs/mockups/dec19b/coop-turns.png): NORMAL, SERPENTINE and CHOSEN, each
- * with its line and a small picture of the order. It opens on the last pick
+ * docs/mockups/dec19b/coop-turns.png; Chosen gone in 74, section 1.1, mock-up
+ * docs/mockups/dec20/turns-no-chosen.png): NORMAL and SERPENTINE, each with
+ * its line and a small picture of the order. It opens on the last pick
  * (NORMAL the first time).
  */
 import { useState, type CSSProperties } from 'react';
@@ -13,7 +14,7 @@ import parch from '../parchment/parchment.module.css';
 import { Tri } from '../icons/Tri';
 import styles from './CoopTurnsWindow.module.css';
 
-const ORDERS: readonly CoopOrder[] = ['normal', 'serpentine', 'chosen'];
+const ORDERS: readonly CoopOrder[] = ['normal', 'serpentine'];
 const PHASES = ['MORNING', 'AFTERNOON', 'NIGHT', 'MORNING'] as const;
 
 export interface TurnsPlayer {
@@ -86,28 +87,16 @@ export function CoopTurnsWindow({
           >
             <b className={styles.name}>{id.toUpperCase()}</b>
             <span className={styles.what}>{orderLine(id, p1.name, p2.name)}</span>
-            {id === 'chosen' ? (
-              <span className={styles.list}>
-                {([0, 1, 1, 0] as PlayerIndex[]).map((p, i) => (
-                  <span key={i} className={styles.row}>
-                    <span className={styles.no}>{i + 1}</span>
-                    {chip(p)}
-                    <span className={styles.who}>{players[p].name.toUpperCase()}</span>
-                  </span>
-                ))}
-              </span>
-            ) : (
-              <span className={styles.list}>
-                {orderPicture(id).map((first, i) => (
-                  <span key={i} className={styles.row}>
-                    <span className={styles.phase}>{PHASES[i]}</span>
-                    {chip(first, 'a')}
-                    <span className={styles.arrow}>→</span>
-                    {chip((1 - first) as PlayerIndex, 'b')}
-                  </span>
-                ))}
-              </span>
-            )}
+            <span className={styles.list}>
+              {orderPicture(id).map((first, i) => (
+                <span key={i} className={styles.row}>
+                  <span className={styles.phase}>{PHASES[i]}</span>
+                  {chip(first, 'a')}
+                  <span className={styles.arrow}>→</span>
+                  {chip((1 - first) as PlayerIndex, 'b')}
+                </span>
+              ))}
+            </span>
           </button>
         ))}
       </div>

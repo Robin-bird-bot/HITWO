@@ -947,11 +947,12 @@ function readPass(v: unknown, from: number): TrailPass | null {
       // Passes from before How Hard? open on Medium.
       lastDifficulty: r.lastDifficulty == null ? null : readDifficulty(r.lastDifficulty),
       lastLength: r.lastLength === 'normal' || r.lastLength === 'full' ? r.lastLength : null,
-      ...(r.lastCoopOrder === 'normal' ||
-      r.lastCoopOrder === 'serpentine' ||
-      r.lastCoopOrder === 'chosen'
+      // Chosen is gone (74, section 1.1): a pass that last picked it opens on Normal.
+      ...(r.lastCoopOrder === 'normal' || r.lastCoopOrder === 'serpentine'
         ? { lastCoopOrder: r.lastCoopOrder }
-        : {}),
+        : r.lastCoopOrder === 'chosen'
+          ? { lastCoopOrder: 'normal' as const }
+          : {}),
       // Passes from before Black Diamond's record, or its new trail: their Past Hikes say.
       ...(typeof r.blackDiamondTries === 'number' && from >= 3
         ? {

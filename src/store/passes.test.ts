@@ -356,6 +356,19 @@ describe('46 test 7: a broken passes list', () => {
     expect(read.broken).toBe(false);
     expect(read.list.passes[0]).toMatchObject({ name: 'Wyatt', patches: [], record: { hikes: 0 } });
   });
+
+  it('74 section 1.1: a pass that last picked Chosen opens How Do You Take Turns? on Normal', () => {
+    const { list } = made(emptyPassList(), 'Wyatt');
+    const raw = JSON.parse(JSON.stringify(list)) as {
+      passes: { record: Record<string, unknown> }[];
+    };
+    raw.passes[0]!.record.lastCoopOrder = 'chosen';
+    const read = readPasses(memoryStorage({ [PASSES_KEY]: JSON.stringify(raw) }), NOW);
+    expect(read.list.passes[0]!.record.lastCoopOrder).toBe('normal');
+    raw.passes[0]!.record.lastCoopOrder = 'serpentine';
+    const kept = readPasses(memoryStorage({ [PASSES_KEY]: JSON.stringify(raw) }), NOW);
+    expect(kept.list.passes[0]!.record.lastCoopOrder).toBe('serpentine');
+  });
 });
 
 describe('46 section 3.4: HIKERS n / N', () => {

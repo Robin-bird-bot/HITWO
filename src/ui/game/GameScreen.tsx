@@ -286,8 +286,6 @@ import { LevelRow, PerfectionTrackerWindow } from '../perfection/PerfectionTrack
 import { trackerOn } from '../../engine/perfection';
 import { boxOf } from '../app/fromScreen';
 import {
-  awaitingOrder,
-  hikerUp,
   isLastTurn,
   isUp,
   ownerOf,
@@ -296,7 +294,6 @@ import {
 } from '../../engine/coop';
 import { TurnChip } from '../coop/TurnChip';
 import { HandoffScreen } from '../coop/HandoffScreen';
-import { OrderScreen } from '../coop/OrderScreen';
 import { endTurnCheck, panelHeader } from '../coop/coopWords';
 import { partyProgress } from '../trails/partyProgress';
 
@@ -600,7 +597,7 @@ export function GameScreen({
     [state],
   );
   const turnKey = state.coop
-    ? `${state.coop.turn.at}:${state.coop.turn.player}:${state.coop.place ?? ''}`
+    ? `${state.coop.turn.at}:${state.coop.turn.player}`
     : '';
   const [turnSeen, setTurnSeen] = useState(turnKey);
   if (turnKey !== turnSeen) {
@@ -901,8 +898,7 @@ export function GameScreen({
 
   const pickHiker = (id: HikerId, add = false) => {
     setSkipNote(undefined);
-    // Pass and play (72, section 3.3): the other player's hiker (or, in Chosen, any but
-    // the one who's up) can't be picked.
+    // Pass and play (72, section 3.3): the other player's hiker can't be picked.
     const theirs = hikers.find((h) => h.id === id);
     if (state.coop && theirs?.status === 'active' && !isUp(state, id)) {
       setNote(turnReason(state, { type: 'sitByFire', hikerId: id }));
@@ -1733,19 +1729,12 @@ export function GameScreen({
     (state.coop && trailsHikerId && partyProgress(state).points > 0 ? trailsHikerId : undefined);
   const wantHolder = state.coop ? (perHikerId ? ownerOf(state, perHikerId) : playerUp(state)) : 0;
   const coopQuiet = !!state.coop && !isHikeOver(state) && bigOk && !nightShown && !weatherShown;
-  const orderUp = coopQuiet && awaitingOrder(state) && !camp && !state.station && !perHikerId;
   const handoffTo =
     coopQuiet &&
-    !orderUp &&
     wantHolder !== state.coop?.holder &&
     (perHikerId ? true : !camp && !state.station && !state.challenge && !state.scavenge)
       ? wantHolder
       : null;
-  const upNow = hikerUp(state);
-  const handoffHiker =
-    state.coop?.order === 'chosen' && !perHikerId && upNow
-      ? { id: upNow.id, name: upNow.name }
-      : undefined;
   // The storm's notice waits like the weather does, and for the weather to be read.
   const stormNoticeUp =
     !!state.storm &&
@@ -3197,20 +3186,11 @@ export function GameScreen({
                   />
                 </ComputerBox>
               )}
-              {/* Pass and play (72, sections 4 and 5): Chosen's order, then the handoff. */}
-              {orderUp && (
-                <OrderScreen
-                  key={`order-${state.day}`}
-                  state={state}
-                  phone={phoneLayout}
-                  onStart={(order) => dispatch({ type: 'setDayOrder', order })}
-                />
-              )}
+              {/* Pass and play (72, section 4): the handoff. */}
               {handoffTo !== null && state.coop && (
                 <HandoffScreen
                   name={state.coop.players[handoffTo].name}
                   colorId={state.coop.players[handoffTo].colorId}
-                  hiker={handoffHiker}
                   phone={phoneLayout}
                   onContinue={() => dispatch({ type: 'passDevice', player: handoffTo })}
                 />

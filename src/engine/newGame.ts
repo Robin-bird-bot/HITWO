@@ -314,7 +314,7 @@ export function createGame({
   scoutAround(state);
   // Day 1 on the trailhead's row is their first: action XP counts there today.
   noteXpRows(state);
-  // Pass and play: the first morning's turns (Chosen waits for the day's order).
+  // Pass and play: the first morning's turns.
   coopAfter(state);
   return state;
 }

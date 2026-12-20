@@ -5,11 +5,9 @@
 import {
   applyEndTurn,
   applyPassDevice,
-  applySetDayOrder,
   coopAfter,
   turnReason,
   validateEndTurn,
-  validateSetDayOrder,
 } from './coop';
 import { applyEndHike, applyKeepGoing, validateEndHike, validateKeepGoing } from './endless';
 import { smogAfterAction } from './smog';
@@ -371,8 +369,6 @@ export function validateAction(state: GameState, action: Action): string | null 
       return validateEndHike(state) ?? null;
     case 'endTurn':
       return validateEndTurn(state) ?? null;
-    case 'setDayOrder':
-      return validateSetDayOrder(state, action.order) ?? null;
     case 'endPhase':
     case 'debug':
       return null;
@@ -594,9 +590,6 @@ export function applyAction(state: GameState, action: Action): GameState {
       break;
     case 'endTurn':
       if (applyEndTurn(draft)) endPhase(draft);
-      break;
-    case 'setDayOrder':
-      applySetDayOrder(draft, action.order);
       break;
     case 'passDevice':
       applyPassDevice(draft, action.player);

@@ -1526,10 +1526,8 @@ export type Action =
   /** Leave the ranger station: the free night, then the next biome's Trailhead. */
   | { type: 'restAndGo' }
   | { type: 'endPhase' }
-  /** Pass and play (72, section 3.4): this player's (or Chosen's hiker's) turn ends. */
+  /** Pass and play (72, section 3.4): this player's turn ends. */
   | { type: 'endTurn' }
-  /** Pass and play, Chosen (72, section 5): the day's order of hikers, before the morning's first act. */
-  | { type: 'setDayOrder'; order: HikerId[] }
   /** Pass and play (72, section 4): the device is handed to this player. Only a look. */
   | { type: 'passDevice'; player: 0 | 1 }
   /** Finishes the open challenge: every section's pay-or-penalty, and what was handed in. */

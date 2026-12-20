@@ -4,7 +4,7 @@
  * setting can do it by itself. Pure, so it can be tested.
  */
 import { hikersWhoHaventActed, isHikeOver, type GameState } from '../../engine';
-import { awaitingOrder, isLastTurn } from '../../engine/coop';
+import { isLastTurn } from '../../engine/coop';
 import { deviceSetting, useDeviceSetting } from '../app/deviceSetting';
 import type { IconName } from '../icons/paths';
 
@@ -18,8 +18,8 @@ export interface NextStep {
 export function nextStep(state: GameState): NextStep | null {
   if (isHikeOver(state) || state.station) return null;
   if (!state.hikers.some((h) => h.status === 'active')) return null;
-  // Pass and play: only once the last turn is done (and Chosen's order is set).
-  if (state.coop && (awaitingOrder(state) || !isLastTurn(state))) return null;
+  // Pass and play: only once the last turn is done.
+  if (state.coop && !isLastTurn(state)) return null;
   if (hikersWhoHaventActed(state).length) return null;
   if (state.phase === 'morning') return { label: 'ON TO THE AFTERNOON', icon: 'sun' };
   if (state.phase === 'afternoon') return { label: 'MAKE CAMP FOR THE NIGHT', icon: 'moon' };
