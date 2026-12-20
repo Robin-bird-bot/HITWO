@@ -49,10 +49,11 @@
  *   out of misses skips the rest of the part. A player's hikers share one
  *   color, so they count together (`teams`): the prize steps are the sum of
  *   their hikers' (each step × their hikers), and each of them wins the
- *   step they reach. At a part's end the cold patrons walk out (no misses),
- *   the mugs on the counters go, and the game stands still until the
- *   handoff's CONTINUE; the kitchen (the tray, the brewers, the chef) goes on
- *   as it was.
+ *   step they reach. At a part's end the patrons go (cold ones are no
+ *   misses; the served were already counted) and so do the mugs on the
+ *   counters, so only the next player's colors are in the café; the game
+ *   stands still until the handoff's CONTINUE; the kitchen (the tray, the
+ *   brewers, the chef) goes on as it was.
  *
  * Pure and seeded.
  */
@@ -559,9 +560,11 @@ export function newCocoaCounter(
 
 /**
  * Pass and play: part `at` starts. Its player's first hiker works the shift,
- * the café and its misses are as for a party of their hikers, the cold
- * patrons walk out (no misses), the mugs on the counters go, and the game
- * stands still for the handoff. The kitchen goes on as it was.
+ * the café and its misses are as for a party of their hikers, the last
+ * part's patrons go (walking, sipping or leaving: only this player's colors
+ * may be in, and they leave slowly) with no misses, the mugs on the counters
+ * go, and the game stands still for the handoff. The kitchen goes on as it
+ * was.
  */
 function startPart(s: CocoaCounterState, at: number): CocoaCounterState {
   if (!s.coop) return s;
@@ -575,7 +578,7 @@ function startPart(s: CocoaCounterState, at: number): CocoaCounterState {
     atOnce: atOnceFor(crew.length),
     missesMax: missesFor(crew.length) + extra,
     partMisses: { from: s.misses.length, extra },
-    patrons: s.patrons.map((p) => (p.state === 'walk' ? { ...p, state: 'leave', t: 0 } : p)),
+    patrons: [],
     mugs: [],
     deck: [],
     dir: { x: 0, y: 0 },
