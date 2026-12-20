@@ -1,0 +1,17 @@
+// Elements likely to get their own compositing layer, sized two ways: as drawn (Chrome) and
+// at their own unscaled size (what WebKit may allocate under a scaled stage).
+module.exports = (p) => p.evaluate(() => {
+  const dpr = devicePixelRatio; const out = []; let drawn = 0, own = 0;
+  for (const e of document.querySelectorAll('body *')) {
+    const cs = getComputedStyle(e);
+    const anim = e.getAnimations().some((a) => a.playState === 'running' && (a.effect?.getKeyframes?.() || []).some((k) => 'transform' in k || 'opacity' in k || 'translate' in k || 'filter' in k));
+    const why = [cs.willChange !== 'auto' && 'will-change', cs.filter !== 'none' && 'filter', cs.backdropFilter && cs.backdropFilter !== 'none' && 'backdrop', anim && 'anim', /3d|matrix3d/.test(cs.transform) && '3d'].filter(Boolean);
+    if (!why.length) continue;
+    const r = e.getBoundingClientRect();
+    const a = (r.width * r.height * dpr * dpr) / 1e6, b = (e.offsetWidth * e.offsetHeight * dpr * dpr) / 1e6;
+    drawn += a; own += b;
+    out.push({ a: +a.toFixed(1), b: +b.toFixed(1), why: why.join('+'), tag: e.tagName + '.' + String(e.className).slice(0, 26) });
+  }
+  out.sort((x, y) => y.b - x.b);
+  return { count: out.length, drawnMB: +(drawn * 4).toFixed(0), ownMB: +(own * 4).toFixed(0), top: out.slice(0, 6).map((o) => `${o.a}/${o.b}MPx ${o.why} ${o.tag}`) };
+});

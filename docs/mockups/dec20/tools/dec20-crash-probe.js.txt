@@ -1,0 +1,49 @@
+const { measure, snapshot } = require('./work.js');
+const { swipes, store, btns } = require('./audit1.js');
+const layerish = require('./layerish.js');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Samples decoded images, canvases and elements every 400 ms while `action` runs; prints the peak.
+async function peakDuring(p, label, action, ms) {
+  let peak = { img: 0, canv: 0, el: 0, bigCanv: '' }; let on = true;
+  const sample = async () => { while (on) { try { const s = await p.evaluate(() => { const imgs = [...document.images].filter((i) => i.complete && i.naturalWidth); const cs = [...document.querySelectorAll('canvas')]; return { img: imgs.reduce((a, i) => a + i.naturalWidth * i.naturalHeight * 4, 0) / 1e6, canv: cs.reduce((a, c) => a + c.width * c.height * 4, 0) / 1e6, el: document.querySelectorAll('*').length, n: cs.length, big: cs.map((c) => c.width * c.height).sort((a, b) => b - a).slice(0, 3).map((x) => (x / 1e6).toFixed(1) + 'MPx').join(' ') }; }); if (s.img + s.canv > peak.img + peak.canv) peak = { img: +s.img.toFixed(0), canv: +s.canv.toFixed(0), el: s.el, n: s.n, bigCanv: s.big }; } catch {} await sleep(400); } };
+  const smp = sample();
+  const t0 = Date.now();
+  await action();
+  const left = ms - (Date.now() - t0); if (left > 0) await sleep(left);
+  on = false; await smp;
+  console.log('PEAK', label, JSON.stringify(peak));
+  return peak;
+}
+module.exports = async (p) => {
+  await sleep(+(process.env.LOAD || 14000));
+  await store(p, `gameStore.dispatch({ type: 'debug', op: { kind: 'setChallenges', on: false } }); return 'ok';`);
+  await snapshot(p, 'Trail at start');
+  console.log('LAYERS start', JSON.stringify(await layerish(p)));
+  const cdp = await p.target().createCDPSession();
+  if (process.env.SCROLL) {
+    // Fast scroll up: quick flicks dragging the map down, little rest.
+    const flick = async (n) => { const pt = (X, Y) => [{ x: X, y: Y, id: 7, radiusX: 6, radiusY: 6 }]; for (let k = 0; k < n; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(420, 80) }); for (let j = 1; j <= 6; j++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(420, 80 + j * 45) }); await sleep(8); } await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(60); } };
+    await peakDuring(p, 'fast scroll up x20', () => flick(20), 6000);
+    await snapshot(p, 'After scroll up');
+    console.log('LAYERS after scroll', JSON.stringify(await layerish(p)));
+    await p.screenshot({ path: '/tmp/comp/crash-scroll.png' });
+    await peakDuring(p, 'more x30', () => flick(30), 8000);
+    await snapshot(p, 'After more');
+    await p.screenshot({ path: '/tmp/comp/crash-scroll2.png' });
+    await measure(p, 'fast scroll measured', () => flick(15), 5000);
+    const { profile } = require('./work.js');
+    // Back down, then profile a fast flick up again.
+    await (async () => { const pt = (X, Y) => [{ x: X, y: Y, id: 7, radiusX: 6, radiusY: 6 }]; for (let k = 0; k < 40; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(420, 330) }); for (let j = 1; j <= 6; j++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(420, 330 - j * 45) }); await sleep(8); } await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(60); } })();
+    await sleep(1500);
+    await p.screenshot({ path: '/tmp/comp/crash-down.png' });
+    await profile(p, 'flick up profile', () => flick(15), 5000, 24);
+  }
+  if (process.env.STATION) {
+    for (const theme of (process.env.STATION || 'finn').split(',')) {
+      await peakDuring(p, 'open station ' + theme, async () => { console.log(await store(p, `gameStore.dispatch({ type: 'debug', op: { kind: 'openStation', themeId: arg } }); return 'opened';`, theme)); }, 7000);
+      await snapshot(p, 'Station ' + theme);
+      await p.screenshot({ path: `/tmp/comp/crash-station-${theme}.png` });
+      console.log('BTNS', JSON.stringify((await btns(p)).slice(0, 20)));
+    }
+  }
+};

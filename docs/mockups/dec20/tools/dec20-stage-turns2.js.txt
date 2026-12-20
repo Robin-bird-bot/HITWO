@@ -1,0 +1,15 @@
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+module.exports = async (p, out) => {
+  for (let k = 0; k < 8; k++) { if (await p.evaluate(() => /How Do You Take Turns/i.test(document.body.innerText))) break; await sleep(1500); }
+  await sleep(1500);
+  console.log('TURNS', await p.evaluate(() => {
+    const head = (t) => [...document.querySelectorAll('*')].find((e) => e.children.length === 0 && e.textContent.trim() === t);
+    const c = head('CHOSEN'), n = head('NORMAL');
+    let a = c; while (a && !a.contains(n)) a = a.parentElement;
+    const card = [...a.children].find((ch) => ch.contains(c));
+    card.remove();
+    return 'removed, left ' + a.children.length + ' ' + getComputedStyle(a).display;
+  }));
+  await sleep(800);
+  await p.screenshot({ path: out + '-turns.png' });
+};

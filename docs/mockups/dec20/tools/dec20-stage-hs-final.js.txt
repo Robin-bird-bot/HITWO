@@ -1,0 +1,40 @@
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+module.exports = async (p, out) => {
+  for (let k = 0; k < 14; k++) { if (await p.evaluate(() => !!document.querySelector('[class*=_cellCard]'))) break; await sleep(3000); }
+  await sleep(3000);
+  await p.evaluate(async () => {
+    const pc = await import('/HITWO/src/content/playerColors.ts');
+    const ro = await import('/HITWO/src/content/roster.ts');
+    const O = pc.playerColor('orange').shade, B = pc.playerColor('blue').shade, INK = 'rgb(43, 37, 32)';
+    // Made up for the mock-up: humans on both passes, dogs on Wyatt's only, the rest on Mom's only.
+    const who = (id) => { const f = ro.ROSTER.find((x) => x.id === id)?.family; return f === 'human' ? 'WM' : f === 'dog' ? 'W' : 'M'; };
+    for (const cell of document.querySelectorAll('[class*=_cellCard]')) {
+      const id = (cell.getAttribute('data-lift-key') || '').split('/').pop();
+      const w = who(id);
+      cell.style.position = 'relative';
+      const box = document.createElement('div');
+      box.style.cssText = 'position:absolute;right:-8px;top:-10px;z-index:3;display:flex;gap:3px;pointer-events:none;';
+      const chip = (c, t) => `<span style="display:grid;place-items:center;min-width:52px;height:24px;padding:0 7px;border-radius:12px;background:${c};color:#fff;border:2px solid ${INK};box-shadow:0 2px 0 rgba(0,0,0,.35);font:11px EditUndo, monospace;letter-spacing:.12em">${t}</span>`;
+      box.innerHTML = (w.includes('W') ? chip(O, 'WYATT') : '') + (w.includes('M') ? chip(B, 'MOM') : '');
+      cell.appendChild(box);
+    }
+  });
+  await p.evaluate(() => [...document.querySelectorAll('button')].find((b) => /^NONE/.test(b.textContent.trim()))?.click());
+  await sleep(1000);
+  const r = await p.evaluate(() => {
+    const lis = [...document.querySelectorAll('li[role=option]')];
+    if (!lis.length) return 'no menu';
+    const none = lis.find((l) => /^NONE/.test(l.textContent.trim())); const fam = lis.find((l) => /^FAMILY/.test(l.textContent.trim()));
+    const pl = fam.cloneNode(true);
+    // Move the check mark from NONE to the new PLAYER row.
+    const markHtml = none.innerHTML.replace(/NONE/, 'PLAYER');
+    pl.innerHTML = markHtml; pl.className = none.className; none.innerHTML = none.innerHTML.replace(/<[^>]*✓[^<]*<\/[^>]+>|✓/, ''); none.className = fam.className;
+    fam.parentElement.appendChild(pl);
+    const btn = [...document.querySelectorAll('button')].find((b) => /^NONE/.test(b.textContent.trim()));
+    if (btn) { const w = document.createTreeWalker(btn, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) if (n.textContent.includes('NONE')) n.textContent = n.textContent.replace('NONE', 'PLAYER'); }
+    return 'ok ' + lis.length;
+  });
+  console.log('MENU', r);
+  await sleep(600);
+  await p.screenshot({ path: out + '-hsfinal.png' });
+};

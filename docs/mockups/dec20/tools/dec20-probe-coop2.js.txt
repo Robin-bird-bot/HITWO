@@ -1,0 +1,30 @@
+// A real pass and play hike (spec 72 engine): Wyatt plays Mitchell and Leah, Mom plays Gdog and Catie.
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+module.exports = async (p, out) => {
+  await sleep(+(process.env.LOAD || 12000));
+  for (let k = 0; k < 8; k++) {
+    try {
+      const r = await p.evaluate(async (seed) => {
+        const st = await import('/HITWO/src/ui/app/gameStore.ts');
+        const eng = await import('/HITWO/src/engine/index.ts');
+        const ro = await import('/HITWO/src/content/roster.ts');
+        const pc = await import('/HITWO/src/content/playerColors.ts');
+        const party = [['mitchell', 'orange', 0], ['leah', 'orange', 0], ['gdog', 'blue', 1], ['catie', 'blue', 1]];
+        const hikers = party.map(([id, c, pl]) => ({ ...ro.ROSTER.find((h) => h.id === id), color: pc.playerColor(c).shade, colorId: c, player: pl }));
+        const s = eng.createGame({ seed, hikers, difficulty: 'medium', coop: { players: [{ passId: 'a', name: 'Wyatt', colorId: 'orange' }, { passId: 'b', name: 'Mom', colorId: 'blue' }], order: 'normal' } });
+        st.gameStore.play(s);
+        return s.hikers.map((h) => h.name + ':' + h.tileId).join(' ');
+      }, +(process.env.SEED || 7));
+      console.log('party', r); break;
+    } catch (e) { console.log('retry', e.message.slice(0, 80)); await sleep(3000); }
+  }
+  await sleep(+(process.env.SETTLE || 7000));
+  // Close anything over the trail (the handoff, a tip).
+  for (let k = 0; k < 3; k++) {
+    await p.evaluate(() => [...document.querySelectorAll('button')].find((b) => /^(CONTINUE|GOT IT|OK)/i.test(b.textContent.trim()))?.click());
+    await sleep(1500);
+  }
+  await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /READ THE INFOBOARD/i.test(x.textContent)); if (b) b.style.visibility = 'hidden'; });
+  await sleep(1000);
+  await p.screenshot({ path: out + '-coop.png' });
+};
