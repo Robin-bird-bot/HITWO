@@ -399,7 +399,9 @@ function chosenToNormal(save: SaveData): SaveData {
   const upId = waiting ? undefined : order[isNumber(coop.place) ? coop.place : 0];
   const up = hikers.find((h) => h.id === upId && h.status === 'active');
   const player: 0 | 1 = up ? ownerOf(up.id) : 0;
-  const { dayOrder: _dayOrder, orderDay: _orderDay, place: _place, ...kept } = coop;
+  const kept = Object.fromEntries(
+    Object.entries(coop).filter(([k]) => k !== 'dayOrder' && k !== 'orderDay' && k !== 'place'),
+  );
   const turn = isRecord(coop.turn) ? coop.turn : {};
   return {
     ...save,
