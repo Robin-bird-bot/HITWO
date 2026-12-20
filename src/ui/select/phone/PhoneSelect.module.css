@@ -1,0 +1,916 @@
+/*
+ * Hiker Select on the phone stage (71-phone-select-and-audit.md, section 10;
+ * mock-ups docs/mockups/dec19/select-*.png). Phone-stage px: the stage is W
+ * wide and 440 tall.
+ */
+
+/* ── The top row (10.1) ── */
+
+.top {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 8px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+}
+
+.button {
+  flex: none;
+  box-sizing: border-box;
+  height: 48px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 2px solid rgba(241, 234, 219, 0.55);
+  border-radius: 8px;
+  background: rgba(29, 34, 32, 0.9);
+  color: #f1eadb;
+  font-family: var(--font-pixel);
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.button:focus-visible {
+  outline: 3px solid #e9b44c;
+  outline-offset: 2px;
+}
+
+/* KEYS: a gold rim; pressed (key mode), gold. */
+.keys {
+  border-color: #e9b44c;
+}
+
+.keys[aria-pressed='true'] {
+  background: #e9b44c;
+  color: #1d2220;
+}
+
+.keyCounts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.keyCounts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.infinity {
+  width: 24px;
+  height: 12px;
+}
+
+/* START HIKE: gold, dimmed until a hiker is picked. */
+.start {
+  border-color: #e9b44c;
+  background: #e9b44c;
+  color: #1d2220;
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  margin: 0 0 0 10px;
+  overflow: hidden;
+  font-family: var(--font-pixel);
+  font-weight: normal;
+  font-size: 17px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  color: #f1eadb;
+}
+
+/* Without the title, the right-hand buttons still sit at the right. */
+.spacer {
+  flex: 1;
+}
+
+/* ── The party tiles (10.2) ── */
+
+.tiles {
+  position: absolute;
+  left: 8px;
+  top: 64px;
+  width: 108px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.tile {
+  position: relative;
+  box-sizing: border-box;
+  width: 108px;
+  height: 86px;
+  border: 3px solid var(--c);
+  border-radius: 10px;
+  background: rgba(29, 34, 32, 0.9);
+  /* A hiker in it can be dragged any way: the tiles don't scroll. */
+  touch-action: none;
+}
+
+.tile[data-glow] {
+  box-shadow: 0 0 0 3px rgba(233, 180, 76, 0.35);
+}
+
+.tile[data-hovered] {
+  box-shadow: 0 0 0 3px #e9b44c;
+}
+
+.tile[data-leaving] .face {
+  opacity: 0.35;
+}
+
+/* The spot's tag, flush in the top-left corner (`HIKER n ▾`, 12 px). */
+.tile [data-spot-color] {
+  height: 20px;
+  border-radius: 8px 0 7px 0;
+  padding: 0 6px 0 8px;
+  font-size: 12px;
+}
+
+.tagBox {
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  z-index: 3;
+}
+
+.tagBox > * {
+  position: relative;
+  left: 0;
+  top: 0;
+}
+
+/* The tag's color picker: under the tag, over the list. */
+.tagBox [role='listbox'] {
+  top: 24px;
+}
+
+.tileBody {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 4px 3px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.tileBody[data-up] .face {
+  visibility: hidden;
+}
+
+.tileBody:focus-visible {
+  outline: 3px solid #e9b44c;
+  outline-offset: 2px;
+}
+
+.tileBody[data-sweep] {
+  animation: tileIn 0.5s ease-out;
+}
+
+@keyframes tileIn {
+  from {
+    transform: scale(0.9);
+    opacity: 0.4;
+  }
+}
+
+/* A hiker: the portrait with their path's class badge, then the name. */
+.face {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.portrait {
+  position: relative;
+  width: var(--pp);
+  height: var(--pp);
+}
+
+.pic {
+  display: block;
+  width: var(--pp);
+  height: var(--pp);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--c);
+}
+
+.badge {
+  position: absolute;
+  right: -16px;
+  bottom: -6px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--bc);
+  box-shadow: 0 0 0 2px #f1eadb;
+  color: #ffffff;
+  font-family: var(--font-pixel);
+  font-size: 14px;
+}
+
+/* No path picked yet: a gold "!" asks for one. */
+.badge[data-ask] {
+  background: #e9b44c;
+  color: #1d2220;
+}
+
+.name {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  line-height: 14px;
+  white-space: nowrap;
+  color: #f1eadb;
+}
+
+/* An empty spot: a dashed inner line, a + in a circle and TAP A HIKER. */
+.empty {
+  position: absolute;
+  inset: 5px;
+  top: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 2px dashed var(--c);
+  border-radius: 6px;
+  color: #f1eadb;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-align: center;
+}
+
+.plus {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--c);
+  border-radius: 50%;
+  color: var(--c);
+}
+
+.drop {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: rgba(233, 180, 76, 0.88);
+  color: #1d2220;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* The drag ghost: a tile's look, the portrait and name (10.3). */
+.ghost {
+  position: relative;
+  box-sizing: border-box;
+  width: 108px;
+  height: 86px;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 4px 6px;
+  border: 3px solid #e9b44c;
+  border-radius: 10px;
+  background: rgba(29, 34, 32, 0.95);
+  box-shadow: 0 10px 18px rgba(8, 10, 9, 0.5);
+}
+
+/* ── The list bar (10.1) ── */
+
+.bar {
+  position: absolute;
+  left: 124px;
+  top: 64px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.barTitle {
+  margin: 0;
+  font-family: var(--font-pixel);
+  font-weight: normal;
+  font-size: 16px;
+  letter-spacing: 0.1em;
+  color: #f1eadb;
+}
+
+.count {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-body);
+  font-size: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #c9c2b2;
+}
+
+.sort {
+  flex: none;
+  box-sizing: border-box;
+  height: 44px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 2px solid #e9b44c;
+  border-radius: 8px;
+  background: rgba(29, 34, 32, 0.82);
+  color: #e9b44c;
+  font-family: var(--font-pixel);
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sort:focus-visible {
+  outline: 3px solid #e9b44c;
+  outline-offset: 2px;
+}
+
+/* ── The SORT drawer (10.5) ── */
+
+.sortHead {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+}
+
+.section {
+  margin: 4px 0 -2px;
+  font-family: var(--font-pixel);
+  font-weight: normal;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  color: var(--ink-2);
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(var(--across), 1fr);
+  gap: 8px;
+}
+
+.choice {
+  height: 48px;
+  padding: 0 6px;
+  border: 2px solid rgba(43, 37, 32, 0.28);
+  border-radius: 6px;
+  background: var(--paper-2);
+  color: var(--ink);
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.choice[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: #e9b44c;
+}
+
+.check {
+  height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1.5px solid rgba(43, 37, 32, 0.2);
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-pixel);
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  text-align: left;
+  cursor: pointer;
+}
+
+.box {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--paper);
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1.5px solid rgba(43, 37, 32, 0.2);
+}
+
+.row[data-hidden] .rowGo {
+  opacity: 0.45;
+}
+
+.rowGo {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-pixel);
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rowGo small {
+  font-family: var(--font-body);
+  font-size: 13px;
+  letter-spacing: 0;
+  color: var(--ink-2);
+}
+
+.dot {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--cc);
+}
+
+.hide {
+  flex: none;
+  width: 76px;
+  height: 44px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--paper-2);
+  color: var(--ink);
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+/* ── The lifted card's panel (10.4) ── */
+
+.panel {
+  position: absolute;
+  z-index: 32;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px 10px 16px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 14px 30px rgba(8, 10, 9, 0.5);
+  animation: panelIn 0.3s ease-out both;
+}
+
+@keyframes panelIn {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+.panelHead {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.panelName {
+  flex: 1;
+  min-width: 0;
+  margin: 4px 0 0;
+  overflow: hidden;
+  font-family: var(--font-slab);
+  font-weight: normal;
+  font-size: 28px;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.close {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper-2);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.quote {
+  flex: none;
+  margin: -14px 0 0;
+  font-family: var(--font-stamp);
+  font-style: italic;
+  font-size: 17px;
+  color: var(--ink-2);
+}
+
+/* The paths and their words: they scroll if a long one is read. */
+.middle {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.middle::-webkit-scrollbar {
+  display: none;
+}
+
+.pick {
+  flex: none;
+  margin: 0;
+  font-family: var(--font-pixel);
+  font-weight: normal;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  color: var(--ink-2);
+}
+
+.path {
+  flex: none;
+  box-sizing: border-box;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 6px;
+  border: 2px solid rgba(43, 37, 32, 0.2);
+  border-radius: 8px;
+  background: var(--paper);
+}
+
+.path[data-on] {
+  border: 3px solid var(--pc);
+  background: color-mix(in srgb, var(--pc) 16%, var(--paper));
+}
+
+.pathPick {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 0 0 10px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pathPick:disabled {
+  cursor: default;
+}
+
+.diamond {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  rotate: 45deg;
+  border-radius: 3px;
+  background: var(--pc);
+}
+
+.diamond > * {
+  rotate: -45deg;
+}
+
+.pathWords {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pathWords em {
+  font-family: var(--font-pixel);
+  font-style: normal;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: var(--ink-2);
+}
+
+.pathWords b {
+  overflow: hidden;
+  font-family: var(--font-stamp);
+  font-weight: 600;
+  font-size: 18px;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tick {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--pc);
+  color: #ffffff;
+}
+
+.info {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 2px solid rgba(43, 37, 32, 0.4);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-stamp);
+  font-weight: 700;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.info[aria-expanded='true'] {
+  border-color: var(--ink);
+  background: var(--paper-2);
+}
+
+/* A path's Tier I step, read under its row (the press-and-hold's words). */
+.read {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: -2px 0 4px;
+  padding: 8px 12px;
+  border-left: 4px solid var(--pc);
+  border-radius: 0 6px 6px 0;
+  background: var(--paper-2);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.read em {
+  font-family: var(--font-pixel);
+  font-style: normal;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--ink-2);
+}
+
+.read b {
+  font-family: var(--font-pixel);
+  font-weight: normal;
+  font-size: 15px;
+  letter-spacing: 0.04em;
+}
+
+.read p {
+  margin: 0;
+}
+
+.read > span:last-child {
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--ink-2);
+}
+
+/* The morale type's pill, at the panel's size (it's drawn for a card). */
+.morale {
+  zoom: 1.7;
+}
+
+.chips {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.paths {
+  height: 48px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper-2);
+  color: var(--ink);
+  font-family: var(--font-pixel);
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+/* ◂ TURN · ADD TO PARTY · TURN ▸, all 58 tall; ADD TO PARTY the widest. */
+.bottom {
+  flex: none;
+  height: 58px;
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.turn {
+  flex: none;
+  width: 96px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper-2);
+  color: var(--ink);
+  font-family: var(--font-pixel);
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.bottom > [data-party-button] {
+  flex: 1;
+  width: auto;
+  min-width: 0 !important;
+  height: 100%;
+  padding: 0 14px 0 0;
+  box-sizing: border-box;
+  box-shadow: 0 4px 0 #2b2520;
+}
+
+.bottom > [data-party-button='add'] {
+  background: #2e7d6b;
+  color: #ffffff;
+}
+
+.bottom > [data-party-button='out'] {
+  background: #b5533c;
+  color: #ffffff;
+}
+
+.bottom > [data-party-button] > span:first-child {
+  width: 44px;
+  border-right: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.bottom > [data-party-button] b {
+  font-family: var(--font-pixel);
+  font-weight: normal;
+  font-size: 18px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.bottom > [data-party-button] small {
+  margin-top: 2px;
+  font: 500 13px/1.1 var(--font-body);
+  letter-spacing: 0;
+}
+
+.bottom > [data-party-button]:disabled {
+  opacity: 0.6;
+  background: var(--paper-2);
+  color: var(--ink);
+}
+
+/* Locked: today's unlock ask in place of ADD TO PARTY; WIP: its line. */
+.ask {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.askLine {
+  margin: 0;
+  font-family: var(--font-pixel);
+  font-size: 15px;
+  letter-spacing: 0.04em;
+}
+
+.askLine small {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  letter-spacing: 0;
+  color: #a8401f;
+}
+
+.askButtons {
+  height: 58px;
+  display: flex;
+  gap: 10px;
+}
+
+.askButton {
+  flex: 1;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--c);
+  color: #ffffff;
+  font-family: var(--font-pixel);
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  box-shadow: 0 4px 0 #2b2520;
+  cursor: pointer;
+}
+
+.wip {
+  flex: none;
+  min-height: 58px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border: 2px dashed rgba(43, 37, 32, 0.45);
+  border-radius: 8px;
+  font-family: var(--font-body);
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .tileBody[data-sweep] {
+    animation: none;
+  }
+}

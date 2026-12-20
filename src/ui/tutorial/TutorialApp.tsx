@@ -24,7 +24,7 @@ import { useLoadingShown } from '../loading/loadingShown';
 import type { MenuWindow } from '../menu/menuFlow';
 import { MenuScreen } from '../menu/MenuScreen';
 import { PackingBackdrop, PackingScreen } from '../packing/PackingScreen';
-import { SelectBackground } from '../select/background/SelectBackground';
+import { SelectStage } from '../select/SelectStage';
 import { HikerSelect } from '../select/HikerSelect';
 import { EMPTY_BUILDS, type TeamBuilds } from '../select/teamBuilder';
 import { Stage } from '../stage/Stage';
@@ -90,7 +90,7 @@ export function TutorialApp({
       break;
     case 'select':
       screen = (
-        <Stage backdrop={<SelectBackground />}>
+        <SelectStage>
           <HikerSelect
             key={key}
             remembered={null}
@@ -105,7 +105,7 @@ export function TutorialApp({
             onStart={noop}
             onBack={noop}
           />
-        </Stage>
+        </SelectStage>
       );
       break;
     case 'pack':

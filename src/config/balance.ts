@@ -3948,6 +3948,33 @@ export const BALANCE = {
       hintPx: 12,
       notesBesideMinPx: 96,
     },
+    /**
+     * Hiker Select on the phone stage (71-phone-select-and-audit.md, section
+     * 10), in phone-stage px:
+     *
+     * - The title shows from a stage `titleFromWidth` wide; the top row's
+     *   buttons are `buttonGap` apart, the party tiles `tileGap`.
+     * - A tile's portrait is `portraitPx` round.
+     * - List cards at `cardScale` (156 × 218), `colGap` across and `rowGap`
+     *   down, at least `minColumns` across.
+     * - A lifted card dims the screen to `liftDim`.
+     * - The SORT drawer is `sortWidth` wide (it slides in the hike drawers'
+     *   `drawer.slideMs`, [200] ms too).
+     *
+     * TODO(wyatt): all the spec’s [brackets].
+     */
+    select: {
+      titleFromWidth: 820,
+      buttonGap: 6,
+      tileGap: 6,
+      portraitPx: 42,
+      cardScale: 0.52,
+      colGap: 12,
+      rowGap: 14,
+      minColumns: 3,
+      liftDim: 0.72,
+      sortWidth: 420,
+    },
   },
   /**
    * Play Together, the multiplayer test (61-play-together-test.md). Nothing

@@ -57,7 +57,6 @@
  */
 import { sfx } from '../../audio/engine';
 import {
-  createContext,
   memo,
   useCallback,
   useContext,
@@ -68,15 +67,13 @@ import {
   useState,
   type CSSProperties,
   type FocusEvent,
-  type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent,
   type ReactNode,
 } from 'react';
 import { BALANCE } from '../../config/balance';
 import { DEFAULT_PLAYER_COLORS, playerColor, type PlayerColorId } from '../../content/playerColors';
 import { swapColor } from '../../store/playerColors';
-import { colorBar } from '../cosmetics/playerColorBar';
-import { ColorSwatch, PlayerEdge } from '../cosmetics/playerColorLook';
+import { PlayerEdge } from '../cosmetics/playerColorLook';
 import { keyCost, lockOf, type HikerLock } from '../../content/hikerLocks';
 import type { KeyKind } from '../../content/packs';
 import { ROSTER, ROSTER_BY_ID } from '../../content/roster';
@@ -90,11 +87,9 @@ import { DragLayer } from '../drag/DragLayer';
 import { cardFor, sizedArt } from '../hikers/cardData';
 import { decodeFirst, useDecoded } from '../app/decodeFirst';
 import { CARD_H, CARD_W, HikerCard } from '../hikers/HikerCard';
-import { FamilyMark } from '../hikers/HikerPortrait';
 import { PathsContext } from '../hikers/pathsContext';
 import { Icon } from '../icons/Icon';
 import { Glyph } from '../trails/classGlyphs';
-import { CLASS_GLYPHS, MORALE_GLYPHS } from '../trails/glyphPaths';
 import { Key } from '../parchment/Key';
 import { ParchConfirm } from '../parchment/ParchWindow';
 import { PreviewLayer } from '../preview/PreviewLayer';
@@ -154,12 +149,20 @@ import {
   pickCount,
   toggleHidden,
   type Category,
-  type CategoryGlyph,
   type HikerGroup,
   type ListEntry,
 } from './sorting';
 import { useSelectPrefs } from './selectPrefs';
 import { boxOf, fromScreen, fromScreenBox } from '../app/fromScreen';
+import { CategoryIcon, ColorTag, KeyIcon, SpotColorTag } from './parts';
+import { SpotColorsContext } from './spotColorsContext';
+import { ComputerBox } from '../stage/ComputerBox';
+import { usePhoneStage, useStage, useStageSize } from '../stage/StageContext';
+import { LIFT, listWidth, phoneCard, phoneColumns, sortWords, tileTap } from './phone/layout';
+import { LiftPanel, type UnlockAskRow } from './phone/LiftPanel';
+import { PartyTiles, TileGhost } from './phone/PartyTiles';
+import { ListBar, PhoneTop } from './phone/PhoneTop';
+import { SortDrawer } from './phone/SortDrawer';
 
 /** A list card: 240 × 336, 5 to a row (41-phase-12d.md, section 1). */
 const LIST_SCALE = 240 / 300;
@@ -217,9 +220,6 @@ export interface SpotColors {
   onShop?(selection: Selection): void;
 }
 
-/** The spots' colors, for the list's IN PARTY tags. */
-const SpotColorsContext = createContext<readonly PlayerColorId[]>(DEFAULT_PLAYER_COLORS);
-
 export function HikerSelect({
   remembered,
   keys = NO_KEYS,
@@ -259,16 +259,6 @@ export function HikerSelect({
 
 /** The near-card watcher waits while a card is dragged, then checks once (69, section 3). */
 const holdDuringDrag = (drag: DragState | null) => holdNearCards(!!drag);
-
-/** The key's glyph, for KEYS and key mode. */
-function KeyIcon({ size = 16 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="7" cy="12" r="4.5" fill="none" stroke="currentColor" strokeWidth="2.5" />
-      <path d="M11 12h11M18 12v4M21 12v3" stroke="currentColor" strokeWidth="2.5" fill="none" />
-    </svg>
-  );
-}
 
 /**
  * Unlocking a Locked hiker (55, section 12): "Unlock {name} for {n} golden
@@ -372,6 +362,12 @@ function SelectScreen({
 }) {
   const { unlocked, dev, wallet, onUnlock, onShop } = keys;
   const phone = useIsPhone();
+  // The phone stage (71-phone-select-and-audit.md, section 10): the same screen, state and
+  // rules, on its own layout.
+  const phoneLayout = usePhoneStage();
+  const stage = useStageSize();
+  const fit = useStage();
+  const [sortOpen, setSortOpen] = useState(false);
   const lock = useCallback((id: string) => lockOf(id, unlocked, dev), [unlocked, dev]);
   const isOpen = useCallback((id: string) => lock(id) === 'open', [lock]);
   // A remembered party (TRY AGAIN) keeps only hikers this pass can pick.
@@ -593,14 +589,17 @@ function SelectScreen({
   const [lifted, setLifted] = useState<Lifted | null>(null);
   const screenRef = useRef<HTMLDivElement>(null);
   /** Where an element sits on the stage (the stage is scaled to fit the window). */
-  const stageRect = useCallback((el: Element | null | undefined): Rect | null => {
-    const root = screenRef.current;
-    const box = boxOf(root);
-    const r = boxOf(el);
-    if (!box || !r) return null;
-    const k = box.width / 1600 || 1;
-    return { x: (r.left - box.left) / k, y: (r.top - box.top) / k, w: r.width / k };
-  }, []);
+  const stageRect = useCallback(
+    (el: Element | null | undefined): Rect | null => {
+      const root = screenRef.current;
+      const box = boxOf(root);
+      const r = boxOf(el);
+      if (!box || !r) return null;
+      const k = box.width / fit.width || 1;
+      return { x: (r.left - box.left) / k, y: (r.top - box.top) / k, w: r.width / k };
+    },
+    [fit.width],
+  );
   /** Where a card sits on the stage, by its lift key. */
   const rectOf = useCallback(
     (key: string): Rect | null =>
@@ -729,12 +728,89 @@ function SelectScreen({
   /** The place left empty for the lifted card: where it came from, or where it's landing. */
   const upKey = lifted ? (lifted.to ?? lifted.key) : undefined;
 
+  const fillEmpty = () => {
+    const next = fillRandom(party, Math.random, isOpen);
+    setParty(next);
+    setStarts((s) => randomStarts(next, s, Math.random));
+  };
+  const openTeam = () => {
+    setTeamOpen(true);
+    emitTut('teamOpen');
+  };
+  const startTitle = members(party).some((id) => needsStart(id, starts))
+    ? 'Pick a starting trait for each hiker first.'
+    : undefined;
+  const startHike = () => onStart(startingParty(party, starts, spotColors), { party, starts });
+  /**
+   * A Locked hiker lifted on the phone (10.4): today's unlock ask, in the
+   * panel's bottom row. Each answer puts the card back first.
+   */
+  const askRow = (id: string, close: () => void): UnlockAskRow => {
+    const name = nameOf(id);
+    const w = dev ? null : wallet;
+    const unlockWith = (key: KeyKind | null) => () => {
+      close();
+      unlockNow(id, key);
+    };
+    if (!w) {
+      return {
+        title: unlockFree(name),
+        confirm: { label: UNLOCK, color: '#2E7D6B', onClick: unlockWith(null) },
+      };
+    }
+    const n = keyCost(id);
+    const short = Math.max(0, n - w.gold);
+    return {
+      title: unlockFor(name, n),
+      line: short > 0 ? needKeys(short) : undefined,
+      confirm:
+        short > 0
+          ? {
+              label: GO_TO_SHOP,
+              color: '#B8860B',
+              onClick: () => {
+                close();
+                onShop?.({ party, starts });
+              },
+            }
+          : { label: UNLOCK, color: '#2E7D6B', onClick: unlockWith('gold') },
+      more: w.prism > 0 ? { label: USE_PRISM_KEY, onClick: unlockWith('prism') } : undefined,
+    };
+  };
+  const groupList = groups.map((group, index) => (
+    <Group
+      key={group.key}
+      index={index}
+      phoneStage={phoneLayout}
+      lite={lite}
+      group={group}
+      row={grouped}
+      party={party}
+      starts={starts}
+      swept={swept?.to === 'list' ? swept.id : null}
+      dragged={picking?.spot === null && picking.copy === group.key ? picking : null}
+      up={upKey}
+      flash={flash?.key === group.key ? flash.n : undefined}
+      showDifficulty={showDifficulty}
+      lock={lock}
+      keyMode={keyMode}
+      unlocking={unlocking}
+      wipNote={wipNote}
+      onLocked={pressLocked}
+      onAdd={addHiker}
+      onLift={lift}
+      onPickStart={pickStart}
+    />
+  ));
+  const card = phoneCard();
+
   return (
     <PathsContext.Provider value={opener}>
       <SpotColorsContext.Provider value={spotColors}>
         <div
           ref={screenRef}
           className={styles.screen}
+          data-layout={phoneLayout ? 'phone' : undefined}
           data-key-mode={keyMode || undefined}
           {...away.props()}
           onClick={(e) => {
@@ -744,239 +820,307 @@ function SelectScreen({
               setKeyMode(false);
           }}
         >
-          <header className={styles.top}>
-            <h1 className={styles.heading}>CHOOSE YOUR HIKERS</h1>
-            <p className={styles.help}>
-              {phone
-                ? 'Drag a card into a spot. Press and hold a trait to read it, tap it to pick it. Tap anywhere else on a card to lift it up. Start with 1 to 4 hikers.'
-                : 'Drag a card into a spot. Hover a trait to read it, click it to pick it. Click anywhere else on a card to lift it up. Start with 1 to 4 hikers.'}
-            </p>
-          </header>
-          <div className={styles.actions}>
-            <button type="button" className={styles.back} onClick={onBack}>
-              BACK
-            </button>
-            <button
-              type="button"
-              className={styles.random}
-              data-tut="random-button"
-              disabled={!party.includes(null)}
-              onClick={() => {
-                const next = fillRandom(party, Math.random, isOpen);
-                setParty(next);
-                setStarts((s) => randomStarts(next, s, Math.random));
-              }}
-            >
-              RANDOM
-            </button>
+          {phoneLayout ? (
             <>
-              <button
-                type="button"
-                className={styles.random}
-                data-team-builder
-                data-tut="team-button"
-                onClick={() => {
-                  setTeamOpen(true);
-                  emitTut('teamOpen');
+              <PhoneTop
+                width={stage.width}
+                onBack={onBack}
+                random={{ disabled: !party.includes(null), onClick: fillEmpty }}
+                onTeam={openTeam}
+                keys={{
+                  on: keyMode,
+                  label: keysLabel(dev ? null : wallet),
+                  wallet: dev || !wallet ? null : wallet,
+                  onClick: () => setKeyMode((k) => !k),
                 }}
-              >
-                TEAM BUILDER
-              </button>
-              <button
-                type="button"
-                className={styles.keys}
-                aria-pressed={keyMode}
-                aria-label={keysLabel(dev ? null : wallet)}
-                data-keys
-                data-tut="keys-button"
-                onClick={() => setKeyMode((k) => !k)}
-              >
-                <KeyIcon />
-                KEYS
-                {dev || !wallet ? (
-                  /* ∞: Edit Undo has no ∞, so it's drawn. */
-                  <svg className={styles.infinity} viewBox="0 0 26 12" aria-hidden="true">
-                    <path
-                      d="M7 2.2a3.8 3.8 0 1 0 0 7.6c3.2 0 8.8-7.6 12-7.6a3.8 3.8 0 1 1 0 7.6c-3.2 0-8.8-7.6-12-7.6z"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.4"
-                    />
-                  </svg>
-                ) : (
-                  <span className={styles.keyCounts} aria-hidden="true">
-                    <span data-key-count="gold">
-                      <Key kind="gold" size={22} />
-                      {wallet.gold}
-                    </span>
-                    <span data-key-count="prism">
-                      <Key kind="prism" size={22} />
-                      {wallet.prism}
-                    </span>
-                  </span>
-                )}
-              </button>
-            </>
-            <button
-              type="button"
-              className={styles.start}
-              disabled={!canStart(party, starts)}
-              data-sound="select.go"
-              title={
-                members(party).some((id) => needsStart(id, starts))
-                  ? 'Pick a starting trait for each hiker first.'
-                  : undefined
-              }
-              onClick={() => onStart(startingParty(party, starts, spotColors), { party, starts })}
-            >
-              {startLabel(party)}
-            </button>
-          </div>
-
-          <div className={styles.spots} data-tut="party-spots">
-            {party.map((id, i) => (
-              <Spot
-                key={i}
-                index={i}
-                colorId={spotColors[i] ?? DEFAULT_PLAYER_COLORS[i] ?? 'orange'}
-                ownedColors={ownedColors}
-                onPickColor={(c) => pickColor(i, c)}
-                {...(colorShop ? { onColorShop: () => colorShop({ party, starts }) } : {})}
-                hikerId={id}
-                dragging={!!picking}
-                leaving={!!id && picking?.hikerId === id && picking.spot !== null}
-                hovered={drag?.hover?.id === 'spot' && drag.hover.arg === String(i)}
-                dropProps={spots.props(String(i))}
-                onRemove={() => {
-                  sfx('select.remove');
-                  setParty((q) => remove(q, i));
+                start={{
+                  disabled: !canStart(party, starts),
+                  title: startTitle,
+                  onClick: startHike,
                 }}
-                start={id ? starts[id] : undefined}
-                sweep={!!id && swept?.to === 'spot' && swept.id === id}
-                onPickStart={(tree) => id && pickStart(id, tree)}
-                up={upKey === `spot-${i}`}
-                onLift={() =>
-                  id &&
-                  lift({
-                    key: `spot-${i}`,
-                    hikerId: id,
-                    ...(starts[id] ? { outline: starts[id] } : {}),
-                  })
-                }
               />
-            ))}
-          </div>
-
-          <div className={styles.listBar} data-tut="list-bar" data-grouped={grouped || undefined}>
-            <h2 className={styles.listTitle}>
-              HIKERS <small>· {pickCount(ROSTER, showLocked, lock)}</small>
-            </h2>
-            <Dropdown
-              word="ORDER"
-              value={order}
-              options={ORDERS}
-              onPick={(id) => {
-                sorting.set({ order: id });
-                toTop();
-              }}
-            />
-            <Dropdown
-              word="GROUP BY"
-              value={grouping}
-              options={GROUPS}
-              onPick={(id) => {
-                sorting.set({ group: id });
-                toTop();
-              }}
-            />
-            <button
-              type="button"
-              role="checkbox"
-              aria-checked={perPath}
-              className={styles.check}
-              data-sound="select.sort"
-              onClick={() => sorting.set({ perPath: !perPath })}
-            >
-              <i aria-hidden="true" />
-              ONE CARD PER PATH
-            </button>
-            <button
-              type="button"
-              role="checkbox"
-              aria-checked={showLocked}
-              className={styles.check}
-              data-sound="select.sort"
-              onClick={() => sorting.set({ showLocked: !showLocked })}
-            >
-              <i aria-hidden="true" />
-              SHOW LOCKED
-            </button>
-          </div>
-
-          <div
-            ref={listRef}
-            className={styles.list}
-            // The near watcher's screen: the list that scrolls (71, section 4.3).
-            data-near-root=""
-            data-tut="hiker-list"
-            data-removing={removing || undefined}
-            data-grouped={grouped || undefined}
-          >
-            {grouped && (
-              <div ref={stripRef} className={styles.strip} data-tut="category-strip">
-                {categories.map((c) => (
-                  <CategoryChip
-                    key={c.key}
-                    category={c}
-                    hidden={hidden.has(c.key)}
-                    onToggle={() => sorting.setHidden(toggleHidden(hiddenJson, grouping, c.key))}
-                    onGo={() => findGroup(c.key)}
-                  />
-                ))}
-                <p className={styles.stripNote}>
-                  {deviceLine(
-                    'Click a category to go to its row. Press × to hide a row, + to bring it back.',
-                    phone,
-                  )}
-                </p>
-              </div>
-            )}
-            {groups.map((group, index) => (
-              <Group
-                key={group.key}
-                index={index}
-                lite={lite}
-                group={group}
-                row={grouped}
+              <PartyTiles
                 party={party}
                 starts={starts}
-                swept={swept?.to === 'list' ? swept.id : null}
-                dragged={picking?.spot === null && picking.copy === group.key ? picking : null}
+                colors={spotColors}
+                owned={ownedColors}
+                onPickColor={pickColor}
+                onColorShop={colorShop ? () => colorShop({ party, starts }) : undefined}
+                dragging={!!picking}
+                leaving={picking && picking.spot !== null ? picking.hikerId : null}
+                hovered={drag?.hover?.id === 'spot' ? Number(drag.hover.arg) : null}
+                dropProps={(i) => spots.props(String(i))}
                 up={upKey}
-                flash={flash?.key === group.key ? flash.n : undefined}
-                showDifficulty={showDifficulty}
-                lock={lock}
-                keyMode={keyMode}
-                unlocking={unlocking}
-                wipNote={wipNote}
-                onLocked={pressLocked}
-                onAdd={addHiker}
-                onLift={lift}
-                onPickStart={pickStart}
+                swept={swept?.to === 'spot' ? swept.id : null}
+                onTap={(i) => {
+                  const tap = tileTap(party, i);
+                  if (!tap) return;
+                  const start = starts[tap.hikerId];
+                  lift({ ...tap, ...(start ? { outline: start } : {}) });
+                }}
               />
-            ))}
-          </div>
-          {grouped && (
-            <Sidebar
-              word={groupWord(grouping)}
-              rows={groups.flatMap((g) => (g.category ? [g.category] : []))}
-              on={rail.on}
-              here={rail.here}
-              onGo={findGroup}
-              onTop={() =>
-                listRef.current?.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' })
-              }
-            />
+              <ListBar
+                width={listWidth(stage.width)}
+                count={pickCount(ROSTER, showLocked, lock)}
+                sort={sortWords(grouping, order)}
+                onSort={() => setSortOpen(true)}
+              />
+              <div
+                ref={listRef}
+                className={styles.list}
+                data-layout="phone"
+                // The near watcher's screen: the phone's own list (71, sections 4.3 and 10.3).
+                data-near-root=""
+                data-tut="hiker-list"
+                data-removing={removing || undefined}
+                data-grouped={grouped || undefined}
+                style={
+                  {
+                    width: listWidth(stage.width),
+                    '--cols': phoneColumns(stage.width),
+                    '--cw': `${card.width}px`,
+                    '--ch': `${card.height}px`,
+                    '--cg': `${BALANCE.phone.select.colGap}px`,
+                    '--rg': `${BALANCE.phone.select.rowGap}px`,
+                  } as CSSProperties
+                }
+              >
+                {groupList}
+              </div>
+              <SortDrawer
+                open={sortOpen}
+                width={stage.width}
+                height={stage.height}
+                order={order}
+                group={grouping}
+                perPath={perPath}
+                showLocked={showLocked}
+                categories={categories}
+                hidden={hidden}
+                onOrder={(id) => {
+                  sorting.set({ order: id });
+                  toTop();
+                }}
+                onGroup={(id) => {
+                  sorting.set({ group: id });
+                  toTop();
+                }}
+                onPerPath={() => sorting.set({ perPath: !perPath })}
+                onShowLocked={() => sorting.set({ showLocked: !showLocked })}
+                onToggleRow={(key) => sorting.setHidden(toggleHidden(hiddenJson, grouping, key))}
+                onGoRow={findGroup}
+                onClose={() => setSortOpen(false)}
+              />
+            </>
+          ) : (
+            <>
+              <header className={styles.top}>
+                <h1 className={styles.heading}>CHOOSE YOUR HIKERS</h1>
+                <p className={styles.help}>
+                  {phone
+                    ? 'Drag a card into a spot. Press and hold a trait to read it, tap it to pick it. Tap anywhere else on a card to lift it up. Start with 1 to 4 hikers.'
+                    : 'Drag a card into a spot. Hover a trait to read it, click it to pick it. Click anywhere else on a card to lift it up. Start with 1 to 4 hikers.'}
+                </p>
+              </header>
+              <div className={styles.actions}>
+                <button type="button" className={styles.back} onClick={onBack}>
+                  BACK
+                </button>
+                <button
+                  type="button"
+                  className={styles.random}
+                  data-tut="random-button"
+                  disabled={!party.includes(null)}
+                  onClick={fillEmpty}
+                >
+                  RANDOM
+                </button>
+                <>
+                  <button
+                    type="button"
+                    className={styles.random}
+                    data-team-builder
+                    data-tut="team-button"
+                    onClick={openTeam}
+                  >
+                    TEAM BUILDER
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.keys}
+                    aria-pressed={keyMode}
+                    aria-label={keysLabel(dev ? null : wallet)}
+                    data-keys
+                    data-tut="keys-button"
+                    onClick={() => setKeyMode((k) => !k)}
+                  >
+                    <KeyIcon />
+                    KEYS
+                    {dev || !wallet ? (
+                      /* ∞: Edit Undo has no ∞, so it's drawn. */
+                      <svg className={styles.infinity} viewBox="0 0 26 12" aria-hidden="true">
+                        <path
+                          d="M7 2.2a3.8 3.8 0 1 0 0 7.6c3.2 0 8.8-7.6 12-7.6a3.8 3.8 0 1 1 0 7.6c-3.2 0-8.8-7.6-12-7.6z"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.4"
+                        />
+                      </svg>
+                    ) : (
+                      <span className={styles.keyCounts} aria-hidden="true">
+                        <span data-key-count="gold">
+                          <Key kind="gold" size={22} />
+                          {wallet.gold}
+                        </span>
+                        <span data-key-count="prism">
+                          <Key kind="prism" size={22} />
+                          {wallet.prism}
+                        </span>
+                      </span>
+                    )}
+                  </button>
+                </>
+                <button
+                  type="button"
+                  className={styles.start}
+                  disabled={!canStart(party, starts)}
+                  data-sound="select.go"
+                  title={startTitle}
+                  onClick={startHike}
+                >
+                  {startLabel(party)}
+                </button>
+              </div>
+
+              <div className={styles.spots} data-tut="party-spots">
+                {party.map((id, i) => (
+                  <Spot
+                    key={i}
+                    index={i}
+                    colorId={spotColors[i] ?? DEFAULT_PLAYER_COLORS[i] ?? 'orange'}
+                    ownedColors={ownedColors}
+                    onPickColor={(c) => pickColor(i, c)}
+                    {...(colorShop ? { onColorShop: () => colorShop({ party, starts }) } : {})}
+                    hikerId={id}
+                    dragging={!!picking}
+                    leaving={!!id && picking?.hikerId === id && picking.spot !== null}
+                    hovered={drag?.hover?.id === 'spot' && drag.hover.arg === String(i)}
+                    dropProps={spots.props(String(i))}
+                    onRemove={() => {
+                      sfx('select.remove');
+                      setParty((q) => remove(q, i));
+                    }}
+                    start={id ? starts[id] : undefined}
+                    sweep={!!id && swept?.to === 'spot' && swept.id === id}
+                    onPickStart={(tree) => id && pickStart(id, tree)}
+                    up={upKey === `spot-${i}`}
+                    onLift={() =>
+                      id &&
+                      lift({
+                        key: `spot-${i}`,
+                        hikerId: id,
+                        ...(starts[id] ? { outline: starts[id] } : {}),
+                      })
+                    }
+                  />
+                ))}
+              </div>
+
+              <div
+                className={styles.listBar}
+                data-tut="list-bar"
+                data-grouped={grouped || undefined}
+              >
+                <h2 className={styles.listTitle}>
+                  HIKERS <small>· {pickCount(ROSTER, showLocked, lock)}</small>
+                </h2>
+                <Dropdown
+                  word="ORDER"
+                  value={order}
+                  options={ORDERS}
+                  onPick={(id) => {
+                    sorting.set({ order: id });
+                    toTop();
+                  }}
+                />
+                <Dropdown
+                  word="GROUP BY"
+                  value={grouping}
+                  options={GROUPS}
+                  onPick={(id) => {
+                    sorting.set({ group: id });
+                    toTop();
+                  }}
+                />
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={perPath}
+                  className={styles.check}
+                  data-sound="select.sort"
+                  onClick={() => sorting.set({ perPath: !perPath })}
+                >
+                  <i aria-hidden="true" />
+                  ONE CARD PER PATH
+                </button>
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={showLocked}
+                  className={styles.check}
+                  data-sound="select.sort"
+                  onClick={() => sorting.set({ showLocked: !showLocked })}
+                >
+                  <i aria-hidden="true" />
+                  SHOW LOCKED
+                </button>
+              </div>
+
+              <div
+                ref={listRef}
+                className={styles.list}
+                // The near watcher's screen: the list that scrolls (71, section 4.3).
+                data-near-root=""
+                data-tut="hiker-list"
+                data-removing={removing || undefined}
+                data-grouped={grouped || undefined}
+              >
+                {grouped && (
+                  <div ref={stripRef} className={styles.strip} data-tut="category-strip">
+                    {categories.map((c) => (
+                      <CategoryChip
+                        key={c.key}
+                        category={c}
+                        hidden={hidden.has(c.key)}
+                        onToggle={() =>
+                          sorting.setHidden(toggleHidden(hiddenJson, grouping, c.key))
+                        }
+                        onGo={() => findGroup(c.key)}
+                      />
+                    ))}
+                    <p className={styles.stripNote}>
+                      {deviceLine(
+                        'Click a category to go to its row. Press × to hide a row, + to bring it back.',
+                        phone,
+                      )}
+                    </p>
+                  </div>
+                )}
+                {groupList}
+              </div>
+              {grouped && (
+                <Sidebar
+                  word={groupWord(grouping)}
+                  rows={groups.flatMap((g) => (g.category ? [g.category] : []))}
+                  on={rail.on}
+                  here={rail.here}
+                  onGo={findGroup}
+                  onTop={() =>
+                    listRef.current?.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' })
+                  }
+                />
+              )}
+            </>
           )}
           {removing && <div className={styles.removeHint}>DROP TO REMOVE</div>}
           {keyMode && (
@@ -998,12 +1142,15 @@ function SelectScreen({
             </div>
           )}
           {teamOpen && (
-            <TeamBuilderWindow
-              builds={team.builds}
-              onSaveBuilds={team.onSave}
-              onPick={pickMyTeam}
-              onClose={() => setTeamOpen(false)}
-            />
+            // Bigger than the phone stage: today's look in a 1600 × 1000 box (10.6).
+            <ComputerBox z="var(--layer-windows)">
+              <TeamBuilderWindow
+                builds={team.builds}
+                onSaveBuilds={team.onSave}
+                onPick={pickMyTeam}
+                onClose={() => setTeamOpen(false)}
+              />
+            </ComputerBox>
           )}
           {asking && (
             <UnlockAsk
@@ -1026,6 +1173,34 @@ function SelectScreen({
               onAdd={addLifted}
               onTakeOut={takeOutLifted}
               backTo={() => rectOf(lifted.to ?? lifted.key)}
+              silhouette={lock(lifted.hikerId) !== 'open'}
+              phonePanel={
+                phoneLayout
+                  ? (ctl) => {
+                      const l = lock(lifted.hikerId);
+                      const data = cardFor(lifted.hikerId);
+                      return (
+                        <LiftPanel
+                          width={stage.width}
+                          hikerId={lifted.hikerId}
+                          picked={starts[lifted.hikerId]}
+                          canPick={l === 'open' && !!data?.trees}
+                          onPick={(tree) => pickStart(lifted.hikerId, tree)}
+                          button={liftButton}
+                          onAdd={ctl.add}
+                          onTakeOut={ctl.takeOut}
+                          onTurn={ctl.turn}
+                          onPaths={
+                            l === 'open' && data?.trees ? () => opener.open(lifted.hikerId) : null
+                          }
+                          onClose={ctl.close}
+                          ask={l === 'locked' ? askRow(lifted.hikerId, ctl.close) : null}
+                          wip={l === 'wip' ? WIP_TIP : null}
+                        />
+                      );
+                    }
+                  : undefined
+              }
               onDone={() => {
                 // Landed in its new spot: the shine sweeps across it, as after a drop.
                 const id = landing.current;
@@ -1036,52 +1211,20 @@ function SelectScreen({
             />
           )}
           {paths && (
-            <PathsWindow
-              hikerId={paths}
-              order={pathOrder.includes(paths) ? pathOrder : [paths, ...pathOrder]}
-              onShow={setPaths}
-              onClose={() => setPaths(null)}
-            />
+            <ComputerBox z="var(--layer-windows)">
+              <PathsWindow
+                hikerId={paths}
+                order={pathOrder.includes(paths) ? pathOrder : [paths, ...pathOrder]}
+                onShow={setPaths}
+                onClose={() => setPaths(null)}
+              />
+            </ComputerBox>
           )}
         </div>
       </SpotColorsContext.Provider>
     </PathsContext.Provider>
   );
 }
-
-/** A category's glyph: its class, morale type, species mark, difficulty bars or a house. */
-function CategoryIcon({ glyph, size }: { glyph: CategoryGlyph; size: number }) {
-  const path = (() => {
-    switch (glyph.kind) {
-      case 'class':
-        return CLASS_GLYPHS[glyph.cls];
-      case 'morale':
-        return MORALE_GLYPHS[glyph.id];
-      case 'bars':
-        return BARS[glyph.n - 1] ?? BARS[0] ?? '';
-      case 'house':
-        return HOUSE;
-      case 'unknown':
-        return UNKNOWN;
-      case 'family':
-        return undefined;
-    }
-  })();
-  if (glyph.kind === 'family') {
-    return <FamilyMark icon={glyph.family} className={styles.catMark} />;
-  }
-  return <Glyph path={path ?? ''} size={size} color="#ffffff" strokeWidth={2.2} />;
-}
-
-/** Difficulty's bars (1 to 4), a house for Family, and a mark for "Not set yet" (the prototype's). */
-const BARS = [
-  'M6 18h3v-3H6z',
-  'M6 18h3v-3H6zM11 18h3v-6h-3z',
-  'M6 18h3v-3H6zM11 18h3v-6h-3zM16 18h3v-9h-3z',
-  'M4 18h3v-3H4zM9 18h3v-6H9zM14 18h3v-9h-3zM19 18h2V6h-2z',
-];
-const HOUSE = 'M4 11l8-7 8 7M6 9v11h12V9M10 20v-5h4v5';
-const UNKNOWN = 'M12 8v5M12 16h.01';
 
 /**
  * A chip in the strip (44-phase-12g.md, section 4.2): a circle in the
@@ -1360,6 +1503,7 @@ function Dropdown<T extends string>({
  */
 const Group = memo(function Group({
   index,
+  phoneStage,
   lite,
   group,
   row,
@@ -1381,6 +1525,8 @@ const Group = memo(function Group({
 }: {
   /** The group's place in the list: the first groups' first cards are built at once (66, section 3). */
   index: number;
+  /** On the phone stage (71, section 10.3): smaller cards, in as many columns as fit. */
+  phoneStage: boolean;
   /** Lighter effects: the list cards hold still and go flat (66, section 5). */
   lite: boolean;
   group: HikerGroup;
@@ -1413,6 +1559,7 @@ const Group = memo(function Group({
       <ListCard
         key={entry.key}
         eager={eagerCard(index, at)}
+        phoneStage={phoneStage}
         lite={lite}
         entry={entry}
         liftKey={key}
@@ -1441,6 +1588,7 @@ const Group = memo(function Group({
   return (
     <section
       className={styles.group}
+      data-phone={phoneStage || undefined}
       data-group={group.key}
       id={`group-${group.key}`}
       aria-label={c?.name ?? 'Hikers'}
@@ -1471,6 +1619,7 @@ const Group = memo(function Group({
 /** A card in the list; it draws again only when its own props change (69, section 3). */
 const ListCard = memo(function ListCard({
   eager,
+  phoneStage,
   lite,
   entry,
   liftKey,
@@ -1492,6 +1641,8 @@ const ListCard = memo(function ListCard({
 }: {
   /** Built at once, before the watcher answers (66, section 3). */
   eager: boolean;
+  /** On the phone stage (71, section 10.3): smaller, dragged as a tile, and a Locked card lifts. */
+  phoneStage: boolean;
   /** Lighter effects: it holds still and goes flat (66, section 5). */
   lite: boolean;
   entry: ListEntry;
@@ -1562,7 +1713,11 @@ const ListCard = memo(function ListCard({
   };
   const drag = useDrag(
     locked ? null : { kind: 'pick', hikerId, spot: null, copy, ...(start ? { start } : {}) },
-    locked ? null : <SelectGhost hikerId={hikerId} start={start} />,
+    locked ? null : phoneStage ? (
+      <TileGhost hikerId={hikerId} start={start} />
+    ) : (
+      <SelectGhost hikerId={hikerId} start={start} />
+    ),
   );
   const spot = spotOf(party, hikerId);
   const spotColors = useContext(SpotColorsContext);
@@ -1615,9 +1770,11 @@ const ListCard = memo(function ListCard({
         >
           <HikerCard
             hikerId={hikerId}
-            scale={LIST_SCALE}
+            scale={phoneStage ? BALANCE.phone.select.cardScale : LIST_SCALE}
             silhouette={!unlocking?.card}
-            onPress={() => onLocked(hikerId, l)}
+            // On the phone a Locked or WIP card lifts, with the ask or the line in its panel
+            // (71, section 10.4); in key mode it asks at once, as today.
+            onPress={() => (phoneStage && !keyMode ? lift() : onLocked(hikerId, l))}
             art="list"
             lite={lite}
           />
@@ -1639,11 +1796,22 @@ const ListCard = memo(function ListCard({
     );
   }
   const startTree = start ? cardFor(hikerId)?.paths.find((p) => p.id === start) : undefined;
+  // The phone's chosen look (71, section 10.3): the spot's tag and outline, not dimmed.
+  const picked = phoneStage && spot >= 0 && !otherStart;
   return (
-    <div ref={nearRef} className={styles.cell} {...place} {...focus}>
+    <div
+      ref={nearRef}
+      className={styles.cell}
+      {...place}
+      {...focus}
+      data-picked={picked || undefined}
+      style={
+        picked ? ({ '--pc': playerColor(spotColors[spot]).shade } as CSSProperties) : undefined
+      }
+    >
       <div
         className={styles.cellCard}
-        data-dim={spot >= 0 || !!inWay || keyMode || undefined}
+        data-dim={(phoneStage ? otherStart : spot >= 0) || !!inWay || keyMode || undefined}
         data-lifted={dragged || undefined}
         data-sweep={sweep || undefined}
         data-lift-key={liftKey}
@@ -1653,7 +1821,7 @@ const ListCard = memo(function ListCard({
           hikerId={hikerId}
           start={start}
           outline={entry.outline}
-          scale={LIST_SCALE}
+          scale={phoneStage ? BALANCE.phone.select.cardScale : LIST_SCALE}
           tips
           pick={{ start: starts[hikerId], onPick: (tree) => onPickStart(hikerId, tree) }}
           onEnter={addNow}
@@ -1668,11 +1836,17 @@ const ListCard = memo(function ListCard({
           {startTree.name.replace(/ (Path|Trail|Loop)$/, '').toUpperCase()} START
         </span>
       )}
-      {spot >= 0 && !otherStart && (
-        <ColorTag className={styles.tag} colorId={spotColors[spot]}>
-          IN PARTY
-        </ColorTag>
-      )}
+      {spot >= 0 &&
+        !otherStart &&
+        (phoneStage ? (
+          <ColorTag className={styles.pickedTag} colorId={spotColors[spot]}>
+            HIKER {spot + 1}
+          </ColorTag>
+        ) : (
+          <ColorTag className={styles.tag} colorId={spotColors[spot]}>
+            IN PARTY
+          </ColorTag>
+        ))}
       {inWay && <span className={styles.tag}>{inWayWords(nameOf(inWay))}</span>}
       {dragged && <span className={styles.outline} />}
       {corner}
@@ -1734,6 +1908,21 @@ interface Lifted {
   to?: string;
 }
 
+/** What the phone's lifted panel can do to the card (71, section 10.4). */
+interface LiftControls {
+  turn(d: -1 | 1): void;
+  /** ✕: back to its place. */
+  close(): void;
+  /** ADD TO PARTY and TAKE OUT: the change, then back down where it lands. */
+  add(): void;
+  takeOut(): void;
+}
+
+/** The phone's panel, drawn with the card's controls. */
+function PanelSlot({ render, ctl }: { render(ctl: LiftControls): ReactNode; ctl: LiftControls }) {
+  return <>{render(ctl)}</>;
+}
+
 const transformOf = (r: Rect) => `translate(${r.x}px, ${r.y}px) scale(${r.w / CARD_W})`;
 
 /**
@@ -1760,6 +1949,8 @@ function LiftedCard({
   onTakeOut,
   backTo,
   onDone,
+  silhouette = false,
+  phonePanel,
 }: {
   lifted: Lifted;
   /** The tabs pick the hiker's start, as they do in the list. */
@@ -1772,6 +1963,14 @@ function LiftedCard({
   /** Where its place is now (the list may have scrolled). */
   backTo(): Rect | null;
   onDone(): void;
+  /** A Locked or WIP hiker, lifted on the phone (71, section 10.4): their silhouette. */
+  silhouette?: boolean;
+  /**
+   * The phone layout (71, section 10.4): the card goes to the left at full
+   * size, over a darker dim, and this panel goes beside it in place of the
+   * row under it. It's given the card's turn, close and button.
+   */
+  phonePanel?: ((ctl: LiftControls) => ReactNode) | undefined;
 }) {
   const L = BALANCE.ui.cardLift;
   const reduced = useReducedMotion();
@@ -1783,7 +1982,9 @@ function LiftedCard({
   useCoverBackground(!leaving);
   const [side, setSide] = useState<TurnSide | null>(null);
   const w = (1000 * L.height * CARD_W) / CARD_H;
-  const middle: Rect = { x: (1600 - w) / 2, y: (1000 - 1000 * L.height) / 2 - 10, w };
+  const middle: Rect = phonePanel
+    ? { x: LIFT.cardLeft, y: LIFT.top, w: CARD_W }
+    : { x: (1600 - w) / 2, y: (1000 - 1000 * L.height) / 2 - 10, w };
   // Its big art is decoded before it rises; until then it shows the list's
   // copies (71-phone-select-and-audit.md, section 2).
   const bigArt = sizedArt(cardFor(lifted.hikerId), 'lift')?.cardArt.src;
@@ -1897,13 +2098,23 @@ function LiftedCard({
   const arrow = { '--arrow': `${L.side.arrowPx}px`, '--fade': `${L.side.fadeSec}s` };
   return (
     <>
-      <div className={styles.veil} data-leaving={leaving || undefined} onClick={() => putBack()} />
-      <p className={styles.liftHint} data-leaving={leaving || undefined}>
-        {deviceLine(
-          'Click the card’s left or right side to turn it over · click outside it to put it back',
-          phone,
-        )}
-      </p>
+      <div
+        className={styles.veil}
+        data-leaving={leaving || undefined}
+        data-phone={phonePanel ? '' : undefined}
+        style={
+          phonePanel ? ({ '--dim': BALANCE.phone.select.liftDim } as CSSProperties) : undefined
+        }
+        onClick={() => putBack()}
+      />
+      {!phonePanel && (
+        <p className={styles.liftHint} data-leaving={leaving || undefined}>
+          {deviceLine(
+            'Click the card’s left or right side to turn it over · click outside it to put it back',
+            phone,
+          )}
+        </p>
+      )}
       <div
         ref={boxRef}
         className={styles.liftBox}
@@ -1926,6 +2137,7 @@ function LiftedCard({
           art={artReady ? 'lift' : 'list'}
           start={lifted.start}
           outline={lifted.outline}
+          silhouette={silhouette}
           turn={turn}
           pick={pick}
           onPress={press}
@@ -1944,7 +2156,18 @@ function LiftedCard({
           <Glyph path={TURN_RIGHT} size={22} color="#2b2520" strokeWidth={2.6} />
         </span>
       </div>
-      {!leaving && (
+      {!leaving && phonePanel && (
+        <PanelSlot
+          render={phonePanel}
+          ctl={{
+            turn: turnBy,
+            close: () => putBack(),
+            add: () => putBack(onAdd()),
+            takeOut: () => putBack(onTakeOut()),
+          }}
+        />
+      )}
+      {!leaving && !phonePanel && (
         <div
           ref={rowRef}
           className={styles.turnButtons}
@@ -1990,164 +2213,6 @@ function TurnButton({ onClick, children }: { onClick(): void; children: ReactNod
     </button>
   );
 }
-
-/** A tag in a player color: the moving fill, gleam and ink of an animated one (19.5). */
-function ColorTag({
-  colorId,
-  className,
-  children,
-}: {
-  colorId: PlayerColorId | undefined;
-  className: string | undefined;
-  children: ReactNode;
-}) {
-  const c = playerColor(colorId);
-  const bar = colorBar(c.id);
-  return (
-    <span
-      {...bar}
-      className={`${className ?? ''} ${bar.className}`}
-      style={{ ...bar.style, ...(c.look ? {} : { background: c.shade }) }}
-    >
-      {children}
-    </span>
-  );
-}
-
-/**
- * A spot's color tag and its picker (19.3): `HIKER {n} ▾`; a click (or
- * Enter) opens the owned colors under it, then `MORE IN THE SHOP ▸`. Arrows
- * move, Enter picks, Esc (or a click outside) closes.
- */
-function SpotColorTag({
-  index,
-  colorId,
-  owned,
-  onPick,
-  onShop,
-}: {
-  index: number;
-  colorId: PlayerColorId;
-  owned: readonly PlayerColorId[];
-  onPick(id: PlayerColorId): void;
-  onShop?: (() => void) | undefined;
-}) {
-  const [open, setOpen] = useState(false);
-  const boxRef = useRef<HTMLDivElement>(null);
-  const tabRef = useRef<HTMLButtonElement>(null);
-  const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const count = owned.length + (onShop ? 1 : 0);
-  const focusAt = (i: number) => optionRefs.current[((i % count) + count) % count]?.focus();
-  // Opening puts the focus on the spot's own color.
-  useEffect(() => {
-    if (!open) return;
-    const at = Math.max(0, owned.indexOf(colorId));
-    optionRefs.current[at]?.focus();
-    // A click anywhere else closes it.
-    const away = (e: PointerEvent) => {
-      if (!boxRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', away, true);
-    return () => document.removeEventListener('pointerdown', away, true);
-    // Only when it opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-  const close = () => {
-    setOpen(false);
-    tabRef.current?.focus();
-  };
-  const onKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    const at = optionRefs.current.findIndex((b) => b === document.activeElement);
-    const step = { ArrowRight: 1, ArrowDown: PICKER_COLS, ArrowLeft: -1, ArrowUp: -PICKER_COLS }[
-      e.key
-    ];
-    if (step !== undefined) {
-      e.preventDefault();
-      focusAt((at < 0 ? 0 : at) + step);
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      close();
-    }
-  };
-  const bar = colorBar(colorId);
-  const c = playerColor(colorId);
-  return (
-    <div
-      ref={boxRef}
-      className={styles.spotTabBox}
-      onPointerDown={(e) => e.stopPropagation()}
-      onKeyDown={open ? onKey : undefined}
-    >
-      <button
-        ref={tabRef}
-        type="button"
-        {...bar}
-        className={`${styles.spotTab} ${bar.className}`}
-        style={{ ...bar.style, ...(c.look ? {} : { background: c.shade }) }}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label={`Hiker ${index + 1}'s color: ${c.name}`}
-        data-spot-color={index + 1}
-        onClick={() => setOpen((o) => !o)}
-      >
-        HIKER {index + 1}
-        <span className={styles.spotTabArrow} aria-hidden="true">
-          ▾
-        </span>
-      </button>
-      {open && (
-        <div
-          className={styles.colorPicker}
-          role="listbox"
-          aria-label={`Hiker ${index + 1}'s color`}
-          data-color-picker={index + 1}
-        >
-          {owned.map((id, i) => (
-            <button
-              key={id}
-              ref={(b) => {
-                optionRefs.current[i] = b;
-              }}
-              type="button"
-              role="option"
-              aria-selected={id === colorId}
-              aria-label={playerColor(id).name}
-              title={playerColor(id).name}
-              className={styles.colorOption}
-              data-current={id === colorId || undefined}
-              data-color-option={id}
-              onClick={() => {
-                onPick(id);
-                close();
-              }}
-            >
-              <ColorSwatch colorId={id} size={30} />
-            </button>
-          ))}
-          {onShop && (
-            <button
-              ref={(b) => {
-                optionRefs.current[owned.length] = b;
-              }}
-              type="button"
-              className={styles.colorShop}
-              data-color-shop=""
-              onClick={onShop}
-            >
-              {MORE_IN_THE_SHOP}
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** The picker's swatches a row (Up and Down move a row). */
-const PICKER_COLS = 5;
-/** The picker's link to the shop (56-game-text.md, "Player colors"). */
-const MORE_IN_THE_SHOP = 'MORE IN THE SHOP ▸';
 
 function Spot({
   index,
