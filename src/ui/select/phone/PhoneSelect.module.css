@@ -132,6 +132,47 @@
   box-shadow: 0 0 0 3px #e9b44c;
 }
 
+/* Pass and play (74, section 1.3): the tile whose player doesn't have the hiker shakes. */
+.tile[data-refuse='a'] {
+  animation: tileShakeA 0.4s;
+}
+
+.tile[data-refuse='b'] {
+  animation: tileShakeB 0.4s;
+}
+
+@keyframes tileShakeA {
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+
+@keyframes tileShakeB {
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile[data-refuse] {
+    animation: none;
+  }
+}
+
+.tile[data-drop='no'] {
+  opacity: 0.45;
+}
+
 .tile[data-leaving] .face {
   opacity: 0.35;
 }

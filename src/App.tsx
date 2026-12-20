@@ -23,7 +23,7 @@ import type { MenuWindow } from './ui/menu/menuFlow';
 import { TutorialApp } from './ui/tutorial/TutorialApp';
 import { startTutorial, type Tutorial } from './ui/tutorial/controller';
 import { WhosHiking } from './ui/who/WhosHiking';
-import { coopStart, firstColors, unlockedOnEither } from './ui/coop/coopSetup';
+import { coopStart, coopUnlocks, firstColors } from './ui/coop/coopSetup';
 import { switchAt } from './ui/who/whoTimeline';
 import { useHash } from './ui/app/useHash';
 import { DebugItems } from './ui/debug/DebugItems';
@@ -518,8 +518,8 @@ function Screens({
             keys={{
               // Character Keys (49, section 3; 55, section 12): this pass's unlocks and keys;
               // dev mode opens every Locked hiker.
-              // Pass and play (72, section 2): a hiker unlocked on either pass.
-              unlocked: unlockedOnEither(active, level?.coop ? partner : null),
+              // Pass and play (74, section 1.3): a card is open when either pass has it.
+              unlocked: coopUnlocks(active, level?.coop ? partner : null).either,
               dev: debugEnabled(),
               wallet: active?.keys ?? null,
               onUnlock: (id, key) => {
@@ -554,11 +554,13 @@ function Screens({
                         name: active.name,
                         colorId: firstColors(active, partner)[0],
                         owned: ownedColors(active).map((c) => c.id),
+                        unlocked: active.record.unlocked,
                       },
                       {
                         name: partner.name,
                         colorId: firstColors(active, partner)[1],
                         owned: ownedColors(partner).map((c) => c.id),
+                        unlocked: partner.record.unlocked,
                       },
                     ],
                   },

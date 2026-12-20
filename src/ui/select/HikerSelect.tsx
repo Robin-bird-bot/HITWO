@@ -82,7 +82,7 @@ import { liftWaitMs, nextTap, type Tap } from '../touch/touch';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { useShowDifficulty } from '../debug/debugFlags';
 import type { HikerSetup } from '../../engine/newGame';
-import { useDrag, useDragState, useDrop, type DragState } from '../drag/drag';
+import { useDrag, useDragState, useDrop, type DragState, type DropProps } from '../drag/drag';
 import { DragLayer } from '../drag/DragLayer';
 import { cardFor, sizedArt } from '../hikers/cardData';
 import { decodeFirst, useDecoded } from '../app/decodeFirst';
@@ -136,6 +136,7 @@ import {
   startingParty,
   startLabel,
   toggleStart,
+  type Fits,
   type Party,
   type Starts,
 } from './selection';
@@ -158,7 +159,17 @@ import { CategoryIcon, ColorTag, KeyIcon, SpotColorTag } from './parts';
 import { SpotColorsContext, SpotLabelsContext } from './spotColorsContext';
 import { OwnerTag, PlayersBar, type SelectPlayer } from '../coop/PlayersBar';
 import coopStyles from '../coop/coop.module.css';
-import { eachHasHiker, spotColorsOf, START_OWNERS, withPlayers } from '../coop/coopSetup';
+import {
+  eachHasHiker,
+  handOver,
+  notUnlockedWords,
+  refusalOf,
+  spotColorsOf,
+  spotFitsOf,
+  START_OWNERS,
+  withPlayers,
+  type HasHiker,
+} from '../coop/coopSetup';
 import type { PlayerIndex } from '../../engine/coop';
 import { ComputerBox } from '../stage/ComputerBox';
 import { usePhoneStage, useStage, useStageSize } from '../stage/StageContext';
@@ -391,17 +402,31 @@ function SelectScreen({
   const [sortOpen, setSortOpen] = useState(false);
   const lock = useCallback((id: string) => lockOf(id, unlocked, dev), [unlocked, dev]);
   const isOpen = useCallback((id: string) => lock(id) === 'open', [lock]);
-  // A remembered party (TRY AGAIN) keeps only hikers this pass can pick.
-  const [party, setParty] = useState<Party>(
-    () => remembered?.party.map((id) => (id && isOpen(id) ? id : null)) ?? EMPTY_PARTY,
-  );
-  const [starts, setStarts] = useState<Starts>(remembered?.starts ?? {});
-  // The spots' player colors (19.3): the pass's, or the defaults swapped here (the tutorial).
-  const [ownColors, setOwnColors] = useState<readonly PlayerColorId[]>(DEFAULT_PLAYER_COLORS);
   // Pass and play (72, section 2): each spot's player, and each player's one color.
   const [owners, setOwners] = useState<PlayerIndex[]>(() => [
     ...(remembered?.owners ?? START_OWNERS),
   ]);
+  // Pass and play (74, section 1.3): each player has their own pass's hikers (and the
+  // starters), and a hiker goes only in a spot whose player has them.
+  const has = useCallback<HasHiker>(
+    (p, id) => !coop || lockOf(id, coop.players[p].unlocked ?? [], dev) === 'open',
+    [coop, dev],
+  );
+  const fits = useMemo<Fits | undefined>(
+    () => (coop ? spotFitsOf(owners, has) : undefined),
+    [coop, owners, has],
+  );
+  // A remembered party (TRY AGAIN) keeps only hikers this pass (in pass and play, the
+  // spot's player) can pick.
+  const [party, setParty] = useState<Party>(
+    () =>
+      remembered?.party.map((id, i) =>
+        id && isOpen(id) && (!fits || fits(id, i)) ? id : null,
+      ) ?? EMPTY_PARTY,
+  );
+  const [starts, setStarts] = useState<Starts>(remembered?.starts ?? {});
+  // The spots' player colors (19.3): the pass's, or the defaults swapped here (the tutorial).
+  const [ownColors, setOwnColors] = useState<readonly PlayerColorId[]>(DEFAULT_PLAYER_COLORS);
   const [coopColors, setCoopColors] = useState<[PlayerColorId, PlayerColorId]>(
     () =>
       remembered?.coopColors ?? [
@@ -474,7 +499,7 @@ function SelectScreen({
   /** PICK MY TEAM: the new team replaces the party, each on their spot's class path. */
   const pickMyTeam = (lineup: Lineup) => {
     setTeamOpen(false);
-    const pick = pickTeam(lineup, isOpen, Math.random);
+    const pick = pickTeam(lineup, isOpen, Math.random, fits);
     setParty(pick.party);
     setStarts(pick.starts);
     emitTut('pickTeam');
@@ -691,16 +716,51 @@ function SelectScreen({
     const t = window.setTimeout(() => setSwept(null), BALANCE.ui.trailPost.sweepSec * 1000);
     return () => window.clearTimeout(t);
   }, [swept]);
+  /**
+   * Pass and play (74, section 1.3): a spot whose player doesn't have the
+   * hiker takes the drop only to refuse it, with a shake and a toast, so a
+   * hiker from another spot stays put instead of leaving the party.
+   */
+  const refusal = (id: string, spot: number) =>
+    coop ? refusalOf(party, owners, id, spot, has) : null;
+  const [refused, setRefused] = useState<{ spot: number; n: number } | null>(null);
+  useEffect(() => {
+    if (!refused) return;
+    const t = window.setTimeout(() => setRefused(null), 450);
+    return () => window.clearTimeout(t);
+  }, [refused]);
+  const notUnlocked = (hikerId: string, player: PlayerIndex) =>
+    setTeamNote((t) => ({
+      lines: [notUnlockedWords(nameOf(hikerId), coop?.players[player].name ?? '')],
+      n: (t?.n ?? 0) + 1,
+    }));
   const spots = useDrop('spot', {
-    accepts: (p, arg) => p.kind === 'pick' && canPlace(party, p.hikerId, Number(arg), isOpen),
+    accepts: (p, arg) =>
+      p.kind === 'pick' &&
+      (canPlace(party, p.hikerId, Number(arg), isOpen, fits) ||
+        (!!refusal(p.hikerId, Number(arg)) && canPlace(party, p.hikerId, Number(arg), isOpen))),
     onDrop: (p, arg) => {
       if (p.kind !== 'pick') return;
+      const why = refusal(p.hikerId, Number(arg));
+      if (why) {
+        sfx('ui.error');
+        setRefused((r) => ({ spot: Number(arg), n: (r?.n ?? 0) + 1 }));
+        notUnlocked(why.hiker, why.player);
+        return;
+      }
       if (p.spot === null) sfx('select.add');
-      setParty((q) => place(q, p.hikerId, Number(arg), isOpen));
+      setParty((q) => place(q, p.hikerId, Number(arg), isOpen, fits));
       withStart(p.hikerId, p.start);
       setSwept({ id: p.hikerId, to: 'spot' });
     },
   });
+  /** A spot's drop marks: a spot that would refuse the card dims, and one that just did shakes. */
+  const spotProps = (i: number): DropProps & { 'data-refuse'?: 'a' | 'b' } => {
+    const props: DropProps & { 'data-refuse'?: 'a' | 'b' } = { ...spots.props(String(i)) };
+    if (picking && props['data-drop'] && refusal(picking.hikerId, i)) props['data-drop'] = 'no';
+    if (refused?.spot === i) props['data-refuse'] = refused.n % 2 ? 'a' : 'b';
+    return props;
+  };
   // Out of a spot and dropped anywhere else: out of the party.
   const away = useDrop('away', {
     accepts: (p) => p.kind === 'pick' && p.spot !== null,
@@ -720,11 +780,11 @@ function SelectScreen({
   const addHiker = useCallback(
     (id: string, start?: string) => {
       sfx('select.add');
-      setParty((q) => add(q, id, isOpen));
+      setParty((q) => add(q, id, isOpen, fits));
       withStart(id, start);
       setSwept({ id, to: 'spot' });
     },
-    [isOpen, withStart],
+    [isOpen, fits, withStart],
   );
   /**
    * The lifted card's button (69, section 2): ADD TO PARTY puts the hiker in
@@ -733,11 +793,18 @@ function SelectScreen({
    * Each gives where the card lands (null: its own place).
    */
   const liftButton: LiftButton = lifted
-    ? liftButtonFor(party, lifted.hikerId, lock(lifted.hikerId), isOpen)
+    ? liftButtonFor(
+        party,
+        lifted.hikerId,
+        lock(lifted.hikerId),
+        isOpen,
+        fits,
+        coop?.players.find((_, p) => has(p as PlayerIndex, lifted.hikerId))?.name,
+      )
     : null;
   const addLifted = (): Rect | null => {
     if (!lifted || liftButton?.kind !== 'add') return null;
-    const next = addFromLift(party, starts, lifted.hikerId, lifted.start, perPath, isOpen);
+    const next = addFromLift(party, starts, lifted.hikerId, lifted.start, perPath, isOpen, fits);
     if (next.spot === null) return null;
     sfx('select.add');
     setParty(next.party);
@@ -771,7 +838,7 @@ function SelectScreen({
   const upKey = lifted ? (lifted.to ?? lifted.key) : undefined;
 
   const fillEmpty = () => {
-    const next = fillRandom(party, Math.random, isOpen);
+    const next = fillRandom(party, Math.random, isOpen, fits);
     setParty(next);
     setStarts((s) => randomStarts(next, s, Math.random));
   };
@@ -805,7 +872,15 @@ function SelectScreen({
         hikerName={party[i] ? nameOf(party[i]) : null}
         owner={owners[i] ?? 0}
         players={coopPlayers}
-        onOwner={(p) => setOwners((o) => o.map((x, j) => (j === i ? p : x)))}
+        onOwner={(p) => {
+          // A player who doesn't have the spot's hiker: they come out (74, section 1.3).
+          const next = handOver(party, owners, i, p, has);
+          setOwners(next.owners);
+          if (next.out) {
+            setParty(next.party);
+            notUnlocked(next.out, p);
+          }
+        }}
         {...(className ? { className } : {})}
       />
     ) : undefined;
@@ -926,7 +1001,7 @@ function SelectScreen({
                   dragging={!!picking}
                   leaving={picking && picking.spot !== null ? picking.hikerId : null}
                   hovered={drag?.hover?.id === 'spot' ? Number(drag.hover.arg) : null}
-                  dropProps={(i) => spots.props(String(i))}
+                  dropProps={spotProps}
                   up={upKey}
                   swept={swept?.to === 'spot' ? swept.id : null}
                   {...(coopPlayers
@@ -1089,7 +1164,7 @@ function SelectScreen({
                       dragging={!!picking}
                       leaving={!!id && picking?.hikerId === id && picking.spot !== null}
                       hovered={drag?.hover?.id === 'spot' && drag.hover.arg === String(i)}
-                      dropProps={spots.props(String(i))}
+                      dropProps={spotProps(i)}
                       onRemove={() => {
                         sfx('select.remove');
                         setParty((q) => remove(q, i));

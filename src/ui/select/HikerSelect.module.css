@@ -145,6 +145,25 @@
   animation: none;
 }
 
+/*
+ * Pass and play (74, section 1.3): a spot whose player doesn't have the hiker
+ * shakes when it's dropped on (`a`/`b` alternate so it shakes every time).
+ * The mark goes after 0.45 s, before the next drag's glow.
+ */
+.spot[data-refuse='a'] {
+  animation: lockShakeA 0.4s;
+}
+
+.spot[data-refuse='b'] {
+  animation: lockShakeB 0.4s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spot[data-refuse] {
+    animation: none;
+  }
+}
+
 @keyframes spotGlow {
   0%,
   100% {

@@ -15,6 +15,9 @@
  * - Character Keys (49-tutorial-gallery-and-rewards.md, section 3): placing
  *   and RANDOM take the pass's `isOpen`, so only open hikers go in. Without
  *   it, every hiker who isn't WIP can.
+ * - Pass and play (74-stamps-daily-and-pass-and-play.md, section 1.3): a
+ *   hiker goes in a spot only if that spot's player has them (`fits`). A swap
+ *   needs both hikers to fit their new spots.
  */
 import { DEFAULT_PLAYER_COLORS, playerColor, type PlayerColorId } from '../../content/playerColors';
 import { blockedBy, isPlayable, ROSTER, ROSTER_BY_ID } from '../../content/roster';
@@ -25,6 +28,12 @@ export const SPOTS = 4;
 
 /** Can the pass pick this hiker? (hikerLocks.ts: open from the start, unlocked, or dev mode.) */
 export type IsOpen = (id: string) => boolean;
+
+/** Whether this hiker can sit in this spot (pass and play: the spot's player has them). */
+export type Fits = (id: string, spot: number) => boolean;
+
+/** Outside pass and play, any spot. */
+export const anySpot: Fits = () => true;
 
 /** Each spot's roster id, or null when it's empty. */
 export type Party = readonly (string | null)[];
@@ -93,11 +102,17 @@ export function canPlace(
   id: string,
   spot: number,
   isOpen: IsOpen = isPlayable,
+  fits: Fits = anySpot,
 ): boolean {
   if (spot < 0 || spot >= SPOTS || !ROSTER_BY_ID.has(id) || !isPlayable(id)) return false;
   if (!isOpen(id) && spotOf(party, id) < 0) return false;
+  if (!fits(id, spot)) return false;
   const from = spotOf(party, id);
-  if (from >= 0) return true; // moving within the party never adds anyone
+  if (from >= 0) {
+    // Moving within the party never adds anyone; whoever it swaps with has to fit too.
+    const other = party[spot];
+    return !other || fits(other, from);
+  }
   return !blocker(party, id, [spot]);
 }
 
@@ -106,8 +121,14 @@ export function canPlace(
  * - from another spot, the two swap;
  * - from the list, it takes the spot, and whoever was there goes back.
  */
-export function place(party: Party, id: string, spot: number, isOpen?: IsOpen): Party {
-  if (!canPlace(party, id, spot, isOpen)) return party;
+export function place(
+  party: Party,
+  id: string,
+  spot: number,
+  isOpen?: IsOpen,
+  fits?: Fits,
+): Party {
+  if (!canPlace(party, id, spot, isOpen, fits)) return party;
   const next = [...party];
   const from = spotOf(party, id);
   if (from >= 0) {
@@ -119,11 +140,16 @@ export function place(party: Party, id: string, spot: number, isOpen?: IsOpen): 
   return next;
 }
 
-/** Into the first empty spot (Enter or a double-click on a card). */
-export function add(party: Party, id: string, isOpen?: IsOpen): Party {
+/** The first empty spot this hiker fits, or -1. */
+export function firstSpotFor(party: Party, id: string, fits: Fits = anySpot): number {
+  return party.findIndex((x, spot) => x === null && fits(id, spot));
+}
+
+/** Into the first empty spot they fit (Enter or a double-click on a card). */
+export function add(party: Party, id: string, isOpen?: IsOpen, fits?: Fits): Party {
   if (spotOf(party, id) >= 0) return party;
-  const spot = party.indexOf(null);
-  return spot < 0 ? party : place(party, id, spot, isOpen);
+  const spot = firstSpotFor(party, id, fits);
+  return spot < 0 ? party : place(party, id, spot, isOpen, fits);
 }
 
 /** The × on a spot, or a hiker dragged out of the spots. */
@@ -139,14 +165,25 @@ export function remove(party: Party, spot: number): Party {
  * already picked. `rand` gives 0 to 1 (the browser's random: it's the
  * screen, not the run).
  */
-export function fillRandom(party: Party, rand: () => number, isOpen: IsOpen = isPlayable): Party {
+export function fillRandom(
+  party: Party,
+  rand: () => number,
+  isOpen: IsOpen = isPlayable,
+  fits: Fits = anySpot,
+): Party {
   const next = [...party];
   for (let spot = 0; spot < SPOTS; spot++) {
     if (next[spot]) continue;
     const open = ROSTER.filter(
-      (h) => !h.wip && isOpen(h.id) && !next.includes(h.id) && !blocker(next, h.id),
+      (h) =>
+        !h.wip &&
+        isOpen(h.id) &&
+        fits(h.id, spot) &&
+        !next.includes(h.id) &&
+        !blocker(next, h.id),
     ).map((h) => h.id);
-    if (!open.length) break;
+    // Pass and play: a spot of a player with nobody left can stay empty while the rest fill.
+    if (!open.length) continue;
     next[spot] = open[Math.floor(rand() * open.length)] ?? open[0] ?? null;
   }
   return next;

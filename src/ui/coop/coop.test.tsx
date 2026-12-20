@@ -15,9 +15,14 @@ import {
   eachHasHiker,
   firstColors,
   START_OWNERS,
+  coopUnlocks,
+  handOver,
+  notUnlockedWords,
+  refusalOf,
+  spotFitsOf,
   takenBy,
-  unlockedOnEither,
   withPlayers,
+  type HasHiker,
 } from './coopSetup';
 import {
   actedCount,
@@ -175,13 +180,40 @@ describe('Hiker Select (section 2)', () => {
     expect(takenBy(['orange', 'blue'], 0, 'orange')).toBe(false);
   });
 
-  it('a hiker unlocked on either pass counts', () => {
+  it('74 section 1.3: a card is open on either pass; each spot is its player’s own', () => {
     const p = (unlocked: string[]) => ({ record: { unlocked } });
-    expect(unlockedOnEither(p(['pepper']), p(['goldie', 'pepper'])).sort()).toEqual([
-      'goldie',
-      'pepper',
-    ]);
-    expect(unlockedOnEither(p(['pepper']), null)).toEqual(['pepper']);
+    const u = coopUnlocks(p(['pepper']), p(['goldie', 'pepper']));
+    expect([...u.either].sort()).toEqual(['goldie', 'pepper']);
+    expect(u.each).toEqual([['pepper'], ['goldie', 'pepper']]);
+    expect(coopUnlocks(p(['pepper']), null)).toEqual({ either: ['pepper'], each: [['pepper'], []] });
+  });
+
+  // Wyatt (player 1) has Pepper; Mom (player 2) has Goldie; both have the starters.
+  const HAS: HasHiker = (player, id) =>
+    ['mitchell', 'leah', 'gdog', 'catie'].includes(id) ||
+    (player === 0 ? id === 'pepper' : id === 'goldie');
+  const OWNERS = [0, 0, 1, 1] as const;
+
+  it('a spot refuses a hiker its player lacks, and a swap checks both hikers', () => {
+    const fits = spotFitsOf(OWNERS, HAS);
+    expect([0, 1, 2, 3].map((spot) => fits('pepper', spot))).toEqual([true, true, false, false]);
+    expect([0, 1, 2, 3].map((spot) => fits('gdog', spot))).toEqual([true, true, true, true]);
+    const party = ['pepper', null, 'goldie', null];
+    expect(refusalOf(party, OWNERS, 'pepper', 3, HAS)).toEqual({ hiker: 'pepper', player: 1 });
+    expect(refusalOf(party, OWNERS, 'pepper', 1, HAS)).toBeNull();
+    // Gdog from spot 4 onto Pepper's spot would send Pepper to Mom's spot.
+    expect(refusalOf(['pepper', null, null, 'gdog'], OWNERS, 'gdog', 0, HAS)).toEqual({
+      hiker: 'pepper',
+      player: 1,
+    });
+    expect(notUnlockedWords('Pepper', 'Mom')).toBe('Pepper isn’t unlocked on Mom’s pass.');
+  });
+
+  it('handing a spot over empties it when the new player doesn’t have its hiker', () => {
+    const out = handOver(['pepper', 'gdog', null, null], OWNERS, 0, 1, HAS);
+    expect(out).toEqual({ party: [null, 'gdog', null, null], owners: [1, 0, 1, 1], out: 'pepper' });
+    const kept = handOver(['pepper', 'gdog', null, null], OWNERS, 1, 1, HAS);
+    expect(kept).toEqual({ party: ['pepper', 'gdog', null, null], owners: [0, 1, 1, 1], out: null });
   });
 
   it('each hiker plays for their spot’s player, and the players wear their hikers’ color', () => {
