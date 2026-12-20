@@ -36,6 +36,7 @@ import { StationExtrasMockup } from './ui/mockup/StationExtrasMockup';
 import { HikerCardsMockup } from './ui/mockup/HikerCardsMockup';
 import { GalleryMode } from './ui/gallery/GalleryMode';
 import { HikerSelect, type Selection } from './ui/select/HikerSelect';
+import { SelectStage } from './ui/select/SelectStage';
 import { EMPTY_BUILDS } from './ui/select/teamBuilder';
 import { selectionOf } from './ui/select/selection';
 import { PackingBackdrop, PackingScreen } from './ui/packing/PackingScreen';
@@ -461,7 +462,7 @@ function Screens({
   if (screen === 'select') {
     return (
       <>
-        <Stage backdrop={<SelectBackground />}>
+        <SelectStage>
           <HikerSelect
             remembered={selection}
             keys={{
@@ -505,7 +506,7 @@ function Screens({
             }}
             onBack={toMenu}
           />
-        </Stage>
+        </SelectStage>
         {debugEnabled() && <SelectDebugPanel />}
       </>
     );

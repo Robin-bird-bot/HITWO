@@ -516,7 +516,7 @@ function Glint() {
 }
 
 /** The morale type as a holographic pill with just its name; hover, focus or long-press for its rule. */
-function MoralePill({
+export function MoralePill({
   morale,
   small = false,
 }: {
@@ -1122,12 +1122,32 @@ function PathTip({
         } as CSSProperties
       }
     >
+      <PathTipText tip={tip} phone={phone} />
+    </div>,
+    layer,
+  );
+}
+
+/**
+ * A path's Tier I step, as its tab's tooltip reads it: the path, step and
+ * kind, the step's name, its words and how to pick it. Hiker Select's phone
+ * panel shows it under a path's row too (71-phone-select-and-audit.md,
+ * section 10.4).
+ */
+export function PathTipText({
+  tip,
+  phone,
+}: {
+  tip: NonNullable<ReturnType<typeof pathTipFor>>;
+  phone: boolean;
+}) {
+  return (
+    <>
       <em>{tip.caps}</em>
       <b>{tip.name}</b>
       <LevelWords words={tip.words} />
       <span className={styles.pathTipHow}>{deviceLine(tip.how, phone)}</span>
-    </div>,
-    layer,
+    </>
   );
 }
 

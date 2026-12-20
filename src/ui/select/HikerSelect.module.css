@@ -1825,3 +1825,133 @@
   align-items: center;
   gap: 3px;
 }
+
+/*
+ * ── The phone layout (71-phone-select-and-audit.md, section 10) ──
+ * The pieces in phone/ draw themselves (phone/PhoneSelect.module.css); the list's cards, rows and
+ * the screen's notes are these, in phone-stage px.
+ */
+/* The SORT drawer's paper bleeds past the stage to the screen's edge (70, section 5). */
+.screen[data-layout='phone'] {
+  overflow: visible;
+}
+
+.list[data-layout='phone'] {
+  left: 124px;
+  right: auto;
+  top: 114px;
+  padding: 2px 0 24px;
+  gap: 10px;
+  scrollbar-width: none;
+}
+
+.list[data-layout='phone']::-webkit-scrollbar {
+  display: none;
+}
+
+.group[data-phone] {
+  gap: 6px;
+}
+
+.group[data-phone] .ribbon {
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  padding-left: 26px;
+  gap: 12px;
+  font-size: 15px;
+}
+
+.group[data-phone] .ribbonCount {
+  font-size: 13px;
+}
+
+.group[data-phone] .rowWrap {
+  width: 100%;
+}
+
+.group[data-phone] .row {
+  gap: var(--cg);
+  padding: 6px 4px 10px;
+}
+
+.group[data-phone] .grid {
+  width: 100%;
+  grid-template-columns: repeat(var(--cols), var(--cw));
+  column-gap: var(--cg);
+  row-gap: var(--rg);
+  padding-top: 6px;
+}
+
+.group[data-phone] .cell {
+  width: var(--cw);
+  height: var(--ch);
+}
+
+:global(html[data-lighter]) .group[data-phone] .cell {
+  contain-intrinsic-size: var(--cw) var(--ch);
+}
+
+.group[data-phone] .tag {
+  top: 84px;
+}
+
+.group[data-phone] .startTag {
+  top: 26px;
+}
+
+/*
+ * A picked card: the spot's outline and tag in its color, not dimmed. Inside the cell's box:
+ * under Lighter its content-visibility clips what's outside.
+ */
+.cell[data-picked]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 3px solid var(--pc);
+  border-radius: 8px;
+  pointer-events: none;
+}
+
+.pickedTag {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  top: 0;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 8px 0 7px 0;
+  display: flex;
+  align-items: center;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+/* The lifted card: a darker dim, no blur. */
+.veil[data-phone] {
+  background: rgba(8, 12, 10, var(--dim));
+  backdrop-filter: none;
+}
+
+/* The screen's notes sit low on the phone stage, over the list. */
+.screen[data-layout='phone'] .keyBanner,
+.screen[data-layout='phone'] .joined,
+.screen[data-layout='phone'] .teamNote,
+.screen[data-layout='phone'] .removeHint {
+  top: auto;
+  bottom: 14px;
+  left: calc(124px + (100% - 132px) / 2);
+}
+
+.screen[data-layout='phone'] .removeHint {
+  z-index: 8;
+}
+
+.screen[data-layout='phone'][data-key-mode] [data-tut='party-spots'] {
+  opacity: 0.4;
+}
