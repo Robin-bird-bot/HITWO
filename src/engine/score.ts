@@ -15,7 +15,7 @@
 import { BALANCE } from '../config/balance';
 import { difficultyOf } from '../config/difficulty';
 import { lastSectionIndex, runBiomes } from './run';
-import type { GameState, HikerId, ScoreTally } from './types';
+import type { GameState, HikerId, HikerScore, ScoreTally } from './types';
 
 const S = BALANCE.score;
 
@@ -89,6 +89,25 @@ export const freshScore = (): ScoreTally => ({
 
 const tallyOf = (state: GameState): ScoreTally => (state.score ??= freshScore());
 
+/** A hiker's own counts start at 0. */
+export const freshHikerScore = (): HikerScore => ({
+  attempts: 0,
+  passes: 0,
+  capsGained: 0,
+  crafted: 0,
+  injuries: 0,
+});
+
+/**
+ * A hiker's own counts in pass and play (72-pass-and-play.md, section 8), or
+ * null in single player (nothing is kept, so its saves don't change).
+ */
+function hikerTally(state: GameState, hikerId: HikerId | undefined): HikerScore | null {
+  if (!state.coop || !hikerId) return null;
+  const by = (tallyOf(state).byHiker ??= {});
+  return (by[hikerId] ??= freshHikerScore());
+}
+
 /**
  * A hiker's try at the open challenge. The challenge itself counts as faced
  * once, however many hikers try it or how often. A pass counts for the
@@ -101,6 +120,12 @@ export function scoreTry(state: GameState, passed: boolean, hikerId?: HikerId): 
   if (passed && hikerId) t.passedBy[hikerId] = (t.passedBy[hikerId] ?? 0) + 1;
   // Each hiker's tries, for the Perfection Tracker's strip (56, section 2.7).
   if (hikerId) t.triedBy = { ...t.triedBy, [hikerId]: (t.triedBy?.[hikerId] ?? 0) + 1 };
+  // Pass and play: the try is the hiker's player's, retries included (72, section 7.4).
+  const mine = hikerTally(state, hikerId);
+  if (mine) {
+    mine.attempts += 1;
+    if (passed) mine.passes += 1;
+  }
   const open = state.challenge;
   const key = open
     ? `${state.sectionIndex}:${open.tileId}`
@@ -121,15 +146,40 @@ export function scoreCrafted(state: GameState, hikerId?: HikerId): void {
   const t = tallyOf(state);
   t.crafted += 1;
   if (hikerId) t.craftedBy[hikerId] = (t.craftedBy[hikerId] ?? 0) + 1;
+  const mine = hikerTally(state, hikerId);
+  if (mine) mine.crafted += 1;
 }
 
-export function scoreInjury(state: GameState): void {
+/** An injury, to this hiker when known (pass and play counts it for their player). */
+export function scoreInjury(state: GameState, hikerId?: HikerId): void {
   tallyOf(state).injuries += 1;
+  const mine = hikerTally(state, hikerId);
+  if (mine) mine.injuries += 1;
 }
 
-/** Caps the party gained in one action (the purse's rise): spending never lowers it. */
-export function scoreCaps(state: GameState, gained: number): void {
-  if (gained > 0) tallyOf(state).capsGained += gained;
+/**
+ * Caps the party gained in one action (the purse's rise): spending never
+ * lowers it. In pass and play, `by` says whose they were (72, section 8):
+ * each hiker gets theirs, at most the rise, and the rest is shared.
+ */
+export function scoreCaps(
+  state: GameState,
+  gained: number,
+  by: Readonly<Record<HikerId, number>> = {},
+): void {
+  if (gained <= 0) return;
+  const t = tallyOf(state);
+  t.capsGained += gained;
+  if (!state.coop) return;
+  let left = gained;
+  for (const [id, n] of Object.entries(by)) {
+    const take = Math.min(left, Math.max(0, n));
+    const mine = hikerTally(state, id);
+    if (!mine || take <= 0) continue;
+    mine.capsGained += take;
+    left -= take;
+  }
+  if (left > 0) t.sharedCaps = (t.sharedCaps ?? 0) + left;
 }
 
 function letterFor(pts: number): Letter {

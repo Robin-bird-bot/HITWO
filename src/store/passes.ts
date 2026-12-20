@@ -1344,6 +1344,48 @@ export function recordEnd(
 ): TrailPass {
   const info = pass.slots[slot];
   if (!info || info.recorded || !isHikeOver(state)) return pass;
+  const recorded = hikeRecorded(pass, state, now);
+  return earnPatches(
+    earnUnlocks({
+      ...recorded,
+      slots: withSlot(pass, slot, { ...info, over: true, recorded: true }),
+    }),
+  );
+}
+
+/**
+ * Pass and play (72-pass-and-play.md, section 8): player 2's pass gets what
+ * a pass gets at a hike's end, as player 1's does through its slot: the
+ * hike's caps, its unlocks by this pass's own rules, the record, and a Past
+ * Hike marked `CO-OP WITH {player 1}`. Player 2 has no slot for it, so it
+ * counts as one of their hikes here. Once only: a co-op hike already in its
+ * Past Hikes isn't counted again. Any other pass is returned as it is.
+ */
+export function recordCoopEnd(pass: TrailPass, state: GameState, now: string): TrailPass {
+  const coop = state.coop;
+  if (!coop || !isHikeOver(state) || coop.players[1].passId !== pass.id) return pass;
+  if (pass.record.pastHikes.some((h) => h.seed === state.seed && h.coopWith !== undefined)) {
+    return pass;
+  }
+  const recorded = hikeRecorded(pass, state, now);
+  // It was played today: the pass's footer says so (LAST HIKED · its biome).
+  return earnPatches(
+    earnUnlocks({
+      ...recorded,
+      lastPlayed: now,
+      record: { ...recorded.record, hikes: recorded.record.hikes + 1 },
+    }),
+  );
+}
+
+/** Pass and play (72, section 8): the other player's name, kept with this pass's Past Hike. */
+const coopMark = (passId: string, state: GameState): { coopWith?: string } => {
+  const other = state.coop?.players.find((p) => p.passId !== passId);
+  return other ? { coopWith: other.name } : {};
+};
+
+/** A hike's end on a pass, before its slot and unlocks: its caps, record and Past Hike. */
+function hikeRecorded(pass: TrailPass, state: GameState, now: string): TrailPass {
   const level = state.difficulty ?? 'medium';
   const r = pass.record;
   // Black Diamond keeps its own record and leaves the letter bests alone (54, section 7.4).
@@ -1383,15 +1425,14 @@ export function recordEnd(
       : pass.record.summitsBy;
   const biomes = [...pass.record.biomes];
   for (const b of biomesReached(state)) if (!biomes.includes(b)) biomes.push(b);
-  const hike = pastHikeOf(state, now, r.bestBlackDiamond);
+  const hike = { ...pastHikeOf(state, now, r.bestBlackDiamond), ...coopMark(pass.id, state) };
   const earned = capsEarned(earnInputOf(state, hike));
   const paid = earnCaps(pass, earned, 'hike');
   // Tier V wins (58, section 17): never from a Custom hike.
   const tierVWins = r.tierVWins + (custom ? 0 : (state.counters.tierVWins ?? 0));
-  // Its unlocks (58, section 13), then its patches.
-  const recorded = earnUnlocks({
+  // Its unlocks (58, section 13), then its patches, come after.
+  return {
     ...paid,
-    slots: withSlot(pass, slot, { ...info, over: true, recorded: true }),
     record: {
       ...pass.record,
       finished: pass.record.finished + 1,
@@ -1406,8 +1447,7 @@ export function recordEnd(
       tierVWins,
       ...blackDiamond,
     },
-  });
-  return earnPatches(recorded);
+  };
 }
 
 /**
@@ -1426,7 +1466,10 @@ export function backfillPastHikes(storage: StorageLike | undefined, list: PassLi
       const read = readSlot(storage, pass.id, slot);
       if (!read.ok || !isHikeOver(read.state) || read.state.seed !== info.seed) continue;
       const ended = pass.lastSlot === slot && pass.lastPlayed ? pass.lastPlayed : info.started;
-      hikes = addPastHike(hikes, pastHikeOf(read.state, ended));
+      hikes = addPastHike(hikes, {
+        ...pastHikeOf(read.state, ended),
+        ...coopMark(pass.id, read.state),
+      });
     }
     // Newest first, whatever order the slots were in.
     if (hikes === pass.record.pastHikes) return pass;

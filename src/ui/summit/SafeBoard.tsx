@@ -20,7 +20,10 @@ import {
   gradeKey,
   type BlackDiamondView,
 } from './summitParty';
+import type { CoopColumn } from '../../engine/coopScore';
+import { BOARD_NOTE } from '../coop/coopWords';
 import { CapsStrip, type CapsOnBoard } from './CapsEarned';
+import { CoopCells, CoopHead } from './CoopBoard';
 import { placeUnder } from './capsFlight';
 import styles from './SummitScreen.module.css';
 
@@ -42,6 +45,7 @@ export function SafeBoard({
   graph,
   party = [],
   caps,
+  coop,
 }: {
   /** Null only if even the score failed: the title, the note and the buttons. */
   card: ScoreCard | null;
@@ -63,6 +67,8 @@ export function SafeBoard({
   party?: readonly PastHiker[] | undefined;
   /** The golden and prismatic caps the hike paid (55, section 9.2): the strip, still. */
   caps?: CapsOnBoard | undefined;
+  /** Pass and play (72, section 8): each player's column. */
+  coop?: readonly CoopColumn[] | undefined;
 }) {
   useMusic(abandoned ? { place: 'over' } : { place: 'summit' });
   const [graphOpen, setGraphOpen] = useState(false);
@@ -97,7 +103,8 @@ export function SafeBoard({
       <p className={styles.note}>{SAFE_NOTE}</p>
       {bd && <SafeBlackDiamond bd={bd} abandoned={abandoned} boardRef={boardRef} />}
       {card && !bd && (
-        <div ref={boardRef} className={styles.board}>
+        <div ref={boardRef} className={styles.board} data-coop={coop ? '' : undefined}>
+          {coop && <CoopHead cols={coop} />}
           {card.rows.map((row) => (
             <div key={row.id} className={styles.row} data-row={row.id}>
               <div className={styles.name}>{row.name.toUpperCase()}</div>
@@ -113,6 +120,7 @@ export function SafeBoard({
               >
                 {row.letter ?? ''}
               </div>
+              {coop && <CoopCells cols={coop} row={row.id} />}
             </div>
           ))}
           {card.bonus ? (
@@ -136,6 +144,7 @@ export function SafeBoard({
             </div>
           </div>
           {partial && <p className={styles.partial}>Counted from when scoring arrived</p>}
+          {coop && <p className={styles.coopNote}>{BOARD_NOTE}</p>}
         </div>
       )}
       {caps && <CapsStrip earned={caps.earned} stripRef={stripRef} still />}

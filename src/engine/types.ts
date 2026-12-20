@@ -1082,8 +1082,27 @@ export interface ScoreTally {
   triedBy?: Record<HikerId, number>;
   /** The next event id to count into `by` (events before it are counted). */
   counted: number;
+  /**
+   * Pass and play (72-pass-and-play.md, section 8): each hiker's own counts,
+   * so each player's column adds up their hikers. Single player has none.
+   */
+  byHiker?: Record<HikerId, HikerScore>;
+  /** Pass and play: caps no hiker earned (a night event, a Wonder, the station). */
+  sharedCaps?: number;
   /** Counted only from when scoring arrived (an older save). */
   partial?: true;
+}
+
+/**
+ * A hiker's own score counts in pass and play (72-pass-and-play.md, section
+ * 8). Over every hiker, with the shared caps, they add up to the party's.
+ */
+export interface HikerScore {
+  attempts: number;
+  passes: number;
+  capsGained: number;
+  crafted: number;
+  injuries: number;
 }
 
 /**

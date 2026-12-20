@@ -24,13 +24,16 @@ export function placeUnder(
   board: HTMLElement,
   strip: HTMLElement,
   buttons?: HTMLElement | null,
+  width?: number,
 ): void {
   const want = board.offsetTop + board.offsetHeight + UNDER;
   const room = buttons ? buttons.offsetTop - ABOVE - strip.offsetHeight : Infinity;
   const lift = Math.max(0, want - room);
   if (lift > 0) board.style.top = `${board.offsetTop - lift}px`;
-  strip.style.left = `${board.offsetLeft}px`;
-  strip.style.width = `${board.offsetWidth}px`;
+  // At most `width` wide, against the board's right edge (pass and play's wider board).
+  const w = Math.min(width ?? board.offsetWidth, board.offsetWidth);
+  strip.style.left = `${board.offsetLeft + board.offsetWidth - w}px`;
+  strip.style.width = `${w}px`;
   strip.style.top = `${want - lift}px`;
 }
 

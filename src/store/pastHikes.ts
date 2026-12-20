@@ -23,6 +23,7 @@ import { hikerColor } from '../content/characters';
 import { isPlayerColorId, type PlayerColorId } from '../content/playerColors';
 import { areaFromRows } from '../content/unlocks';
 import { summitReached, type BiomeId, type GameState, type Hiker } from '../engine';
+import { coopColumns, type CoopColumn } from '../engine/coopScore';
 import { customHardness, shownHardness } from '../engine/custom';
 import { runBiomes } from '../engine/run';
 import {
@@ -163,6 +164,13 @@ export interface PastHike {
    * have none, and don't count for it.
    */
   minigameFails?: number;
+  /**
+   * Pass and play (72-pass-and-play.md, section 8): the other player's name
+   * (`CO-OP WITH {name}` under the hike) and each player's column on the
+   * board. Single-player hikes have neither.
+   */
+  coopWith?: string;
+  coop?: CoopColumn[];
 }
 
 /** A Custom hike's mark in Past Hikes. */
@@ -248,6 +256,7 @@ export function pastHikeOf(
         ...(state.customPreset ? { preset: state.customPreset } : {}),
       }
     : null;
+  const columns = coopColumns(state);
   return {
     seed: state.seed,
     ended,
@@ -285,6 +294,8 @@ export function pastHikeOf(
     ...(state.counters.minigameFails !== undefined
       ? { minigameFails: state.counters.minigameFails }
       : {}),
+    // Pass and play: each player's column (the pass that records it adds `coopWith`).
+    ...(columns ? { coop: columns } : {}),
   };
 }
 
@@ -471,6 +482,36 @@ function hikeFrom(v: unknown): PastHike | null {
     ...(typeof v.minigameFails === 'number' && Number.isFinite(v.minigameFails)
       ? { minigameFails: Math.max(0, Math.round(v.minigameFails)) }
       : {}),
+    ...coopFrom(v),
+  };
+}
+
+/** A kept pass and play mark and its columns, read leniently: none unless both columns read. */
+function coopFrom(v: Record<string, unknown>): Pick<PastHike, 'coopWith' | 'coop'> {
+  const coopWith = str(v.coopWith).trim().slice(0, COOP_NAME_MAX);
+  const cols = Array.isArray(v.coop) ? v.coop.map(columnFrom) : [];
+  const coop = cols.length === 2 && cols.every((c) => !!c) ? (cols as CoopColumn[]) : null;
+  return { ...(coopWith ? { coopWith } : {}), ...(coop ? { coop } : {}) };
+}
+
+/** A name kept with a co-op hike is at most this long (a pass's name is shorter). */
+const COOP_NAME_MAX = 40;
+
+function columnFrom(v: unknown, i: number): CoopColumn | null {
+  if (!isRecord(v) || typeof v.name !== 'string' || !isPlayerColorId(v.colorId)) return null;
+  const whole = (x: unknown) => Math.max(0, Math.round(num(x)));
+  return {
+    player: i === 0 ? 0 : 1,
+    name: v.name.slice(0, COOP_NAME_MAX),
+    colorId: v.colorId,
+    hikers: whole(v.hikers),
+    passes: whole(v.passes),
+    attempts: whole(v.attempts),
+    caps: whole(v.caps),
+    shared: whole(v.shared),
+    crafted: whole(v.crafted),
+    injuries: whole(v.injuries),
+    abandoned: whole(v.abandoned),
   };
 }
 

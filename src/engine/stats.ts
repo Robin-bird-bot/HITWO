@@ -176,7 +176,7 @@ export function addInjury(
   if (hiker.status === 'abandoned' || hiker.injuries >= injuryLimit(state)) return;
   // Something blocks it (a Star; the Hardhat), unless the hiker chose it.
   if (!chosen && blocksInjury(state, hiker, cause)) return;
-  scoreInjury(state);
+  scoreInjury(state, hiker.id);
   // Black Diamond (59, section 3): an empty party slot takes it instead, and
   // the hiker's injuries don't change. Their low stats still come up.
   if (fillPartySlot(state, hiker, cause, source)) {

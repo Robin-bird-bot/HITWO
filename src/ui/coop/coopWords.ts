@@ -4,6 +4,8 @@
  * Edit Undo text around them does.
  */
 import { hikerUp, nextTurn, playerUp, type CoopOrder, type PlayerIndex } from '../../engine/coop';
+import type { CoopColumn } from '../../engine/coopScore';
+import type { RowId } from '../../engine/score';
 import type { GameState, Hiker, HikerId } from '../../engine/types';
 
 const up = (s: string) => s.toUpperCase();
@@ -99,3 +101,42 @@ export function actedCount(state: GameState): { acted: number; of: number } {
 /** The handoff's big line: `MOM’S TURN`. */
 export const handoffTitle = (state: GameState, player: PlayerIndex): string =>
   `${up(state.coop?.players[player].name ?? '')}’S TURN`;
+
+// ----------------------------------------------------------------- The score
+
+/** The team's column head on the board (72-game-text.md, "The score"). */
+export const PARTY_HEAD = 'THE PARTY';
+
+/** A player's column head: `WYATT · 3 HIKERS` (`HIKER` for one). */
+export const columnHead = (c: Pick<CoopColumn, 'name' | 'hikers'>): string =>
+  `${up(c.name)} · ${c.hikers} ${c.hikers === 1 ? 'HIKER' : 'HIKERS'}`;
+
+/** Under the board (DM Sans). */
+export const BOARD_NOTE = 'Each player’s column counts their own hikers.';
+
+/** A Past Hike played with someone, under its name. */
+export const coopWithLine = (name: string): string => `CO-OP WITH ${up(name)}`;
+
+/**
+ * A player's cell in a board row: its number (the pixel font) and a small
+ * line after it (DM Sans). Party level and Days are the team's.
+ */
+export function coopCell(c: CoopColumn, row: RowId): { main: string; small?: string } {
+  switch (row) {
+    case 'challenges':
+      return { main: String(c.passes), small: `/${c.attempts}` };
+    case 'caps':
+      return c.shared > 0
+        ? { main: String(c.caps), small: `+${c.shared} shared` }
+        : { main: String(c.caps) };
+    case 'crafted':
+      return { main: String(c.crafted) };
+    case 'level':
+    case 'days':
+      return { main: 'team' };
+    case 'injuries':
+      return { main: String(c.injuries), small: c.hikers === 1 ? 'of 1' : `of ${c.hikers} hikers` };
+    case 'abandoned':
+      return { main: String(c.abandoned) };
+  }
+}

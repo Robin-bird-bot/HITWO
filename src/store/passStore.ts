@@ -55,6 +55,7 @@ import {
   putPass,
   readPasses,
   readSlotText,
+  recordCoopEnd,
   recordEnd,
   recordStart,
   SLOT_INDEXES,
@@ -258,10 +259,32 @@ export function createPassStore({
   /** Records a slot's end (if it ended), keeping what the pass had before it paid. */
   const recordAndPay = (p: TrailPass, slot: SlotIndex, state: GameState): TrailPass => {
     const ended = recordEnd(p, slot, state, now());
+    keepPaid(p, ended, state);
+    // Pass and play: player 2's pass gets the hike once player 1's has it.
+    if (ended !== p && state.coop) partnerDue = state;
+    return ended;
+  };
+  const keepPaid = (p: TrailPass, ended: TrailPass, state: GameState) => {
     if (ended.caps.gold !== p.caps.gold || ended.caps.prism !== p.caps.prism) {
       paid.set(paidKey(p.id, state.seed), p.caps);
     }
-    return ended;
+  };
+  /** A pass and play hike player 1's pass just recorded, for player 2's (72, section 8). */
+  let partnerDue: GameState | null = null;
+  /**
+   * Player 2's pass gets the hike too, after player 1's: nothing when it
+   * isn't on this device (72, section 1.5).
+   */
+  const recordPartner = () => {
+    const state = partnerDue;
+    partnerDue = null;
+    const partner = state?.coop?.players[1];
+    if (!state || !partner) return;
+    update(partner.passId, (p) => {
+      const ended = recordCoopEnd(p, state, now());
+      keepPaid(p, ended, state);
+      return ended;
+    });
   };
 
   return {
@@ -462,6 +485,7 @@ export function createPassStore({
           const touched = touchSlot(p, slot, state, now());
           return state ? recordAndPay(touched, slot, state) : touched;
         });
+        recordPartner();
       },
       started({ passId, slot }, state) {
         seen.set(seenKey({ passId, slot }), openSeen(state));
@@ -487,6 +511,7 @@ export function createPassStore({
             ? p
             : { ...p, record: { ...p.record, lastBiome: state.section.biome } };
         });
+        recordPartner();
       },
     },
   };
