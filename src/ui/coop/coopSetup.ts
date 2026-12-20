@@ -1,13 +1,14 @@
 /**
  * Setting up a pass and play hike (72-pass-and-play.md, sections 1 and 2):
- * the players' first colors, the spots' owners, START HIKE's rule and the
- * run's hikers with their players. Pure.
+ * the players' first colors, the spots' owners, each pass's hikers (74,
+ * section 1.3), START HIKE's rule and the run's hikers with their players. Pure.
  */
 import type { PlayerColorId } from '../../content/playerColors';
 import type { CoopOrder, CoopPlayer, PlayerIndex } from '../../engine/coop';
 import type { HikerSetup } from '../../engine/newGame';
 import type { TrailPass } from '../../store/passes';
 import { passColors } from '../../store/playerColors';
+import { remove, spotOf, type Fits, type Party } from '../select/selection';
 
 /** The setup carried from the menu to the hike: player 2's pass and the order. */
 export interface CoopPick {
@@ -32,13 +33,73 @@ export function firstColors(
   return [a, own[0] === a ? b : (own[0] ?? b)];
 }
 
-/** Hiker Select's unlocked hikers: unlocked on either pass (section 2). */
-export function unlockedOnEither(
-  p1: { record: { unlocked: readonly string[] } } | null | undefined,
-  p2: { record: { unlocked: readonly string[] } } | null | undefined,
-): string[] {
-  return [...new Set([...(p1?.record.unlocked ?? []), ...(p2?.record.unlocked ?? [])])];
+type Unlocks = { record: { unlocked: readonly string[] } } | null | undefined;
+
+/**
+ * Hiker Select's unlocks (74, section 1.3): `either`, a card not greyed out
+ * (unlocked on either pass), and `each`, every pass's own for its spots.
+ */
+export function coopUnlocks(
+  p1: Unlocks,
+  p2: Unlocks,
+): { either: string[]; each: [readonly string[], readonly string[]] } {
+  const a = p1?.record.unlocked ?? [];
+  const b = p2?.record.unlocked ?? [];
+  return { either: [...new Set([...a, ...b])], each: [a, b] };
 }
+
+/** Whether a player has this hiker (their pass's unlocks, the starters, dev mode). */
+export type HasHiker = (player: PlayerIndex, id: string) => boolean;
+
+/** A hiker fits a spot when the spot's player has them (74, section 1.3). */
+export const spotFitsOf =
+  (owners: readonly PlayerIndex[], has: HasHiker): Fits =>
+  (id, spot) =>
+    has(owners[spot] ?? 0, id);
+
+/**
+ * A spot handed to `player` with its tag: the spot's hiker comes out when
+ * that player doesn't have them (`out`, for the toast).
+ */
+export function handOver(
+  party: Party,
+  owners: readonly PlayerIndex[],
+  spot: number,
+  player: PlayerIndex,
+  has: HasHiker,
+): { party: Party; owners: PlayerIndex[]; out: string | null } {
+  const next = owners.map((o, i) => (i === spot ? player : o));
+  const id = party[spot];
+  return id && !has(player, id)
+    ? { party: remove(party, spot), owners: next, out: id }
+    : { party, owners: next, out: null };
+}
+
+/**
+ * A drop on a spot refused (74, section 1.3): the hiker who can't go where
+ * they'd land, and the player who doesn't have them, or null when it fits.
+ * A swap checks the hiker it sends back to the other spot too.
+ */
+export function refusalOf(
+  party: Party,
+  owners: readonly PlayerIndex[],
+  id: string,
+  spot: number,
+  has: HasHiker,
+): { hiker: string; player: PlayerIndex } | null {
+  const player = owners[spot] ?? 0;
+  if (!has(player, id)) return { hiker: id, player };
+  const from = spotOf(party, id);
+  const other = party[spot];
+  if (from >= 0 && other && !has(owners[from] ?? 0, other)) {
+    return { hiker: other, player: owners[from] ?? 0 };
+  }
+  return null;
+}
+
+/** The toast when a hiker can't go in a spot, or comes out of one (74-game-text.md). */
+export const notUnlockedWords = (hiker: string, player: string): string =>
+  `${hiker} isn’t unlocked on ${player}’s pass.`;
 
 /** START HIKE needs a hiker for each player (section 2). */
 export function eachHasHiker(

@@ -13,6 +13,7 @@ import {
   ADD_TO_PARTY,
   inWayWords,
   PARTY_FULL,
+  spotsFullWords,
   TAKE_OUT,
   TAKE_SOMEONE_OUT,
   type LiftButton,
@@ -34,6 +35,14 @@ function lookOf(button: NonNullable<LiftButton>): {
     case 'full':
       return {
         label: PARTY_FULL,
+        line: TAKE_SOMEONE_OUT,
+        icon: 'users',
+        color: '#53636F',
+        dim: true,
+      };
+    case 'spotsFull':
+      return {
+        label: spotsFullWords(button.player),
         line: TAKE_SOMEONE_OUT,
         icon: 'users',
         color: '#53636F',

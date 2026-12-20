@@ -137,6 +137,8 @@
 }
 
 .dialog[data-phone] .lines {
+  /* The card's gap is room enough above the buttons (they have their own 6 px). */
+  margin-bottom: 0;
   font-size: 15px;
   color: #a8401f;
 }
@@ -147,7 +149,9 @@
 
 .dialog[data-phone] .cancel,
 .dialog[data-phone] .confirm {
-  flex: none;
+  /* Their size, but narrower (the words wrap) rather than out of the card. */
+  flex: 0 1 auto;
+  min-width: 0;
   height: 56px;
   min-height: 56px;
   padding: 0 22px;

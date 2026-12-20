@@ -1,13 +1,12 @@
 /**
  * Pass and play's words, setup and trail screens (72-pass-and-play.md,
  * sections 2–5 and 9): the chip, END and its check, the labels and counts,
- * START HIKE's rule, the colors, the unlocks, the order screen's moves, and
- * the handoff, chip and order screen as rendered.
+ * START HIKE's rule, the colors, the unlocks, and the handoff, chip and turns
+ * window as rendered (Chosen gone: 74, section 1.1).
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { validateAction } from '../../engine/applyAction';
 import type { CoopOrder, PlayerIndex } from '../../engine/coop';
 import { fixtureGame, fixtureHiker, run } from '../../engine/test/fixtures';
 import type { GameState } from '../../engine/types';
@@ -16,12 +15,19 @@ import {
   eachHasHiker,
   firstColors,
   START_OWNERS,
+  coopUnlocks,
+  handOver,
+  notUnlockedWords,
+  refusalOf,
+  spotFitsOf,
   takenBy,
-  unlockedOnEither,
   withPlayers,
+  type HasHiker,
 } from './coopSetup';
 import {
   actedCount,
+  andList,
+  bringAsk,
   doneLabel,
   endTurnCheck,
   handoffTitle,
@@ -30,9 +36,8 @@ import {
   turnChip,
 } from './coopWords';
 import { HandoffScreen } from './HandoffScreen';
-import { OrderScreen } from './OrderScreen';
-import { moveIn, startOrder } from './orderMoves';
 import { TurnChip } from './TurnChip';
+import { CoopTurnsWindow } from '../menu/CoopTurnsWindow';
 
 /** ash, birch, cedar (Ana's) and dot (Bo's) by default. */
 const coop = (order: CoopOrder, owners: PlayerIndex[] = [0, 0, 0, 1]): GameState =>
@@ -41,13 +46,9 @@ const sit = (hikerId: string) => ({ type: 'sitByFire', hikerId }) as const;
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
 
 describe('the words on the trail (section 3.3)', () => {
-  it('the chip names the player, or in Chosen the hiker who’s up', () => {
+  it('the chip names the player whose turn it is', () => {
     expect(turnChip(coop('normal'))).toBe('ANA’S TURN');
-    const chosen = run(coop('chosen'), {
-      type: 'setDayOrder',
-      order: ['dot', 'ash', 'birch', 'cedar'],
-    });
-    expect(turnChip(chosen)).toBe('DOT’S TURN');
+    expect(turnChip(run(coop('serpentine'), { type: 'endTurn' }))).toBe('BO’S TURN');
     expect(turnChip(fixtureGame())).toBe('');
   });
 
@@ -56,11 +57,6 @@ describe('the words on the trail (section 3.3)', () => {
     expect(doneLabel(s)).toBe('DONE · BO’S TURN');
     const last = run(s, { type: 'endTurn' });
     expect(doneLabel(last)).toBeUndefined();
-    const chosen = run(coop('chosen'), {
-      type: 'setDayOrder',
-      order: ['ash', 'dot', 'birch', 'cedar'],
-    });
-    expect(doneLabel(chosen)).toBe('DONE · DOT’S TURN');
     expect(doneLabel(fixtureGame())).toBeUndefined();
   });
 
@@ -83,11 +79,10 @@ describe('the words on the trail (section 3.3)', () => {
     expect(theirHikerLabel(fixtureGame(), { id: 'dot' })).toBe('');
   });
 
-  it('only Chosen and single player say {HIKER}’S TURN in the panel', () => {
+  it('only single player says {HIKER}’S TURN in the panel', () => {
     expect(panelHeader(fixtureGame(), 'Mitchell')).toBe('MITCHELL’S TURN');
     expect(panelHeader(coop('normal'), 'Mitchell')).toBe('MITCHELL');
     expect(panelHeader(coop('serpentine'), 'Mitchell')).toBe('MITCHELL');
-    expect(panelHeader(coop('chosen'), 'Mitchell')).toBe('MITCHELL’S TURN');
   });
 
   it('the acted count is the current player’s hikers', () => {
@@ -104,6 +99,54 @@ describe('the words on the trail (section 3.3)', () => {
 
   it('the handoff’s line', () => {
     expect(handoffTitle(coop('normal'), 1)).toBe('BO’S TURN');
+  });
+});
+
+describe('74 section 1.2: Move all’s question to the other player', () => {
+  it('two hikers', () => {
+    expect(
+      bringAsk({
+        player: 'Mom',
+        mover: 'Wyatt',
+        hikers: ['Gdog', 'Catie'],
+        tile: 'Opportunity',
+        phase: 'morning',
+      }),
+    ).toEqual({
+      title: 'Mom, can Gdog and Catie come?',
+      chip: 'MOM’S HIKERS',
+      message:
+        'Wyatt is moving the group to the Opportunity. They’d go too, and use their action this Morning.',
+      line: 'No: the group goes without them.',
+      no: 'No, they stay',
+      yes: 'Yes, bring them',
+      dontMove: 'Don’t move',
+    });
+  });
+
+  it('one hiker, and the Summit keeps its own “the”', () => {
+    expect(
+      bringAsk({
+        player: 'Mom',
+        mover: 'Wyatt',
+        hikers: ['Gdog'],
+        tile: 'the Summit',
+        phase: 'night',
+      }),
+    ).toEqual({
+      title: 'Mom, can Gdog come?',
+      chip: 'MOM’S HIKER',
+      message:
+        'Wyatt is moving the group to the Summit. Gdog would go too, and use their action this Night.',
+      line: 'No: the group goes without Gdog.',
+      no: 'No, Gdog stays',
+      yes: 'Yes, bring Gdog',
+      dontMove: 'Don’t move',
+    });
+  });
+
+  it('three names', () => {
+    expect(andList(['Gdog', 'Catie', 'Loki'])).toBe('Gdog, Catie and Loki');
   });
 });
 
@@ -137,13 +180,47 @@ describe('Hiker Select (section 2)', () => {
     expect(takenBy(['orange', 'blue'], 0, 'orange')).toBe(false);
   });
 
-  it('a hiker unlocked on either pass counts', () => {
+  it('74 section 1.3: a card is open on either pass; each spot is its player’s own', () => {
     const p = (unlocked: string[]) => ({ record: { unlocked } });
-    expect(unlockedOnEither(p(['pepper']), p(['goldie', 'pepper'])).sort()).toEqual([
-      'goldie',
-      'pepper',
-    ]);
-    expect(unlockedOnEither(p(['pepper']), null)).toEqual(['pepper']);
+    const u = coopUnlocks(p(['pepper']), p(['goldie', 'pepper']));
+    expect([...u.either].sort()).toEqual(['goldie', 'pepper']);
+    expect(u.each).toEqual([['pepper'], ['goldie', 'pepper']]);
+    expect(coopUnlocks(p(['pepper']), null)).toEqual({
+      either: ['pepper'],
+      each: [['pepper'], []],
+    });
+  });
+
+  // Wyatt (player 1) has Pepper; Mom (player 2) has Goldie; both have the starters.
+  const HAS: HasHiker = (player, id) =>
+    ['mitchell', 'leah', 'gdog', 'catie'].includes(id) ||
+    (player === 0 ? id === 'pepper' : id === 'goldie');
+  const OWNERS = [0, 0, 1, 1] as const;
+
+  it('a spot refuses a hiker its player lacks, and a swap checks both hikers', () => {
+    const fits = spotFitsOf(OWNERS, HAS);
+    expect([0, 1, 2, 3].map((spot) => fits('pepper', spot))).toEqual([true, true, false, false]);
+    expect([0, 1, 2, 3].map((spot) => fits('gdog', spot))).toEqual([true, true, true, true]);
+    const party = ['pepper', null, 'goldie', null];
+    expect(refusalOf(party, OWNERS, 'pepper', 3, HAS)).toEqual({ hiker: 'pepper', player: 1 });
+    expect(refusalOf(party, OWNERS, 'pepper', 1, HAS)).toBeNull();
+    // Gdog from spot 4 onto Pepper's spot would send Pepper to Mom's spot.
+    expect(refusalOf(['pepper', null, null, 'gdog'], OWNERS, 'gdog', 0, HAS)).toEqual({
+      hiker: 'pepper',
+      player: 1,
+    });
+    expect(notUnlockedWords('Pepper', 'Mom')).toBe('Pepper isn’t unlocked on Mom’s pass.');
+  });
+
+  it('handing a spot over empties it when the new player doesn’t have its hiker', () => {
+    const out = handOver(['pepper', 'gdog', null, null], OWNERS, 0, 1, HAS);
+    expect(out).toEqual({ party: [null, 'gdog', null, null], owners: [1, 0, 1, 1], out: 'pepper' });
+    const kept = handOver(['pepper', 'gdog', null, null], OWNERS, 1, 1, HAS);
+    expect(kept).toEqual({
+      party: ['pepper', 'gdog', null, null],
+      owners: [0, 1, 1, 1],
+      out: null,
+    });
   });
 
   it('each hiker plays for their spot’s player, and the players wear their hikers’ color', () => {
@@ -171,31 +248,8 @@ describe('Hiker Select (section 2)', () => {
   });
 });
 
-describe('Chosen’s order screen (section 5)', () => {
-  it('starts from yesterday’s order, without the hikers who are out', () => {
-    let s = run(coop('chosen'), { type: 'setDayOrder', order: ['dot', 'cedar', 'ash', 'birch'] });
-    expect(startOrder(s)).toEqual(['dot', 'cedar', 'ash', 'birch']);
-    s = structuredClone(s);
-    s.hikers.find((h) => h.id === 'cedar')!.status = 'passedOut';
-    expect(startOrder(s)).toEqual(['dot', 'ash', 'birch']);
-  });
-
-  it('◂ and ▸ move a hiker one place; the ends stay', () => {
-    const o = ['a', 'b', 'c', 'd'];
-    expect(moveIn(o, 'c', -1)).toEqual(['a', 'c', 'b', 'd']);
-    expect(moveIn(o, 'c', 1)).toEqual(['a', 'b', 'd', 'c']);
-    expect(moveIn(o, 'a', -1)).toEqual(o);
-    expect(moveIn(o, 'd', 1)).toEqual(o);
-  });
-
-  it('START DAY’s order is one the engine takes', () => {
-    const s = coop('chosen');
-    expect(validateAction(s, { type: 'setDayOrder', order: startOrder(s) })).toBeNull();
-  });
-});
-
 describe('the trail’s screens, rendered (sections 3–5)', () => {
-  it('the handoff: whose turn, CONTINUE, and nothing else in Normal', () => {
+  it('the handoff: whose turn, CONTINUE, and nothing else', () => {
     const out = html(
       createElement(HandoffScreen, { name: 'Mom', colorId: 'blue', onContinue: () => undefined }),
     );
@@ -205,33 +259,30 @@ describe('the trail’s screens, rendered (sections 3–5)', () => {
     expect(out).not.toContain('data-handoff-hiker');
   });
 
-  it('the handoff in Chosen shows the hiker who’s up', () => {
-    const out = html(
-      createElement(HandoffScreen, {
-        name: 'Mom',
-        colorId: 'blue',
-        hiker: { id: 'catie', name: 'Catie' },
-        onContinue: () => undefined,
-      }),
-    );
-    expect(out).toContain('MOM’S TURN');
-    expect(out).toContain('data-handoff-hiker="catie"');
-    expect(out).toContain('CATIE');
-  });
-
   it('the turn chip, and none in single player', () => {
     expect(html(createElement(TurnChip, { state: coop('normal') }))).toContain('ANA’S TURN');
     expect(html(createElement(TurnChip, { state: fixtureGame() }))).toBe('');
   });
 
-  it('the order screen: a card per hiker in order, and START DAY', () => {
-    const s = coop('chosen', [0, 1, 0, 1]);
-    const out = html(createElement(OrderScreen, { state: s, onStart: () => undefined }));
-    expect(out).toContain('DAY 1 · WHO GOES WHEN?');
-    expect(out).toContain('The order holds all day: morning, afternoon and night.');
-    expect([...out.matchAll(/data-order-card="([a-z]+)"/g)].map((m) => m[1])).toEqual(
-      startOrder(s),
+  it('74 section 1.1: How Do You Take Turns? has exactly two cards, NORMAL and SERPENTINE', () => {
+    const out = html(
+      createElement(CoopTurnsWindow, {
+        players: [
+          { name: 'Wyatt', colorId: 'orange' },
+          { name: 'Mom', colorId: 'blue' },
+        ],
+        start: 'normal',
+        onNext: () => undefined,
+        onBack: () => undefined,
+        onClose: () => undefined,
+      }),
     );
-    expect(out).toContain('START DAY');
+    expect([...out.matchAll(/data-order="([a-z]+)"/g)].map((m) => m[1])).toEqual([
+      'normal',
+      'serpentine',
+    ]);
+    expect(out).not.toContain('CHOSEN');
+    expect(out).toContain('Wyatt plays first, then Mom. The same every phase.');
+    expect(out).toContain('Whoever went second goes first next phase.');
   });
 });

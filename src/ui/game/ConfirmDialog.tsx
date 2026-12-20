@@ -19,6 +19,11 @@ interface ConfirmDialogProps {
   /** Something under the buttons (a "Don't ask again" box). */
   extra?: ReactNode;
   /**
+   * On the phone stage, `extra` goes in the buttons' row, at its left, where
+   * the card has room (pass and play's Don't move: 74, section 1.2).
+   */
+  extraInRow?: boolean;
+  /**
    * Pick one: a button each in place of the confirm button; picking one is
    * the yes (Rule Changer's 1 of 2 or 4).
    */
@@ -26,6 +31,8 @@ interface ConfirmDialogProps {
   onOption?(id: string): void;
   onConfirm(): void;
   onCancel(): void;
+  /** A click outside the box (the cancel by default). */
+  onBackdrop?(): void;
 }
 
 /**
@@ -79,10 +86,12 @@ function ConfirmBox({
   head,
   lines,
   extra,
+  extraInRow = false,
   options,
   onOption,
   onConfirm,
   onCancel,
+  onBackdrop = onCancel,
   phone,
 }: ConfirmDialogProps & { phone: boolean }) {
   const place = usePhonePlace(phone);
@@ -105,7 +114,7 @@ function ConfirmBox({
       ref={backdrop}
       tabIndex={-1}
       className={styles.backdrop}
-      onClick={onCancel}
+      onClick={onBackdrop}
       {...(place ? { 'data-phone': '', style: place.dim } : {})}
     >
       <div
@@ -150,6 +159,7 @@ function ConfirmBox({
           </div>
         )}
         <div className={styles.buttons}>
+          {phone && extraInRow && extra}
           <button
             ref={cancelRef}
             type="button"
@@ -171,7 +181,7 @@ function ConfirmBox({
             </button>
           )}
         </div>
-        {extra}
+        {!(phone && extraInRow) && extra}
       </div>
     </div>
   );

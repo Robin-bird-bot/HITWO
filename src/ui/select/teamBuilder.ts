@@ -17,9 +17,11 @@ import { blockedBy, ROSTER } from '../../content/roster';
 import { TREES_BY_HIKER } from '../../content/trails/trees';
 import type { ClassId } from '../../engine/types';
 import {
+  anySpot,
   EMPTY_PARTY,
   randomStarts,
   SPOTS,
+  type Fits,
   type IsOpen,
   type Party,
   type Starts,
@@ -181,7 +183,13 @@ function shuffled<T>(list: readonly T[], rand: () => number): T[] {
  * PICK MY TEAM: the party for this lineup, replacing the one in the spots.
  * `rand` gives 0 to 1 (the browser's random: it's the screen, not the run).
  */
-export function pickTeam(lineup: Lineup, isOpen: IsOpen, rand: () => number): TeamPick {
+export function pickTeam(
+  lineup: Lineup,
+  isOpen: IsOpen,
+  rand: () => number,
+  /** Pass and play (74, section 1.3): each spot from its player's hikers. */
+  spotFits: Fits = anySpot,
+): TeamPick {
   const open = shuffled(
     ROSTER.filter((h) => !h.wip && isOpen(h.id)).map((h) => h.id),
     rand,
@@ -190,7 +198,9 @@ export function pickTeam(lineup: Lineup, isOpen: IsOpen, rand: () => number): Te
   // The class spots first, as a matching: try each candidate in a random
   // order, keeping the assignment that fills the most.
   const classSpots = lineup.flatMap((cls, spot) => (cls ? [{ spot, cls }] : []));
-  const candidates = classSpots.map(({ cls }) => open.filter((id) => fits(id, cls)));
+  const candidates = classSpots.map(({ spot, cls }) =>
+    open.filter((id) => fits(id, cls) && spotFits(id, spot)),
+  );
   const reachable = candidates.filter((c) => c.length > 0).length;
   let best: (string | null)[] = classSpots.map(() => null);
   let bestCount = 0;
@@ -234,7 +244,7 @@ export function pickTeam(lineup: Lineup, isOpen: IsOpen, rand: () => number): Te
   lineup.forEach((cls, spot) => {
     if (cls || spot >= SPOTS) return;
     const taken = blanks.filter((id): id is string => !!id);
-    const id = open.find((h) => !taken.includes(h) && !blockedBy(taken, h));
+    const id = open.find((h) => !taken.includes(h) && !blockedBy(taken, h) && spotFits(h, spot));
     if (id) blanks[spot] = id;
   });
   const anyStarts = randomStarts(

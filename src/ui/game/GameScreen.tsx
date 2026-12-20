@@ -216,6 +216,8 @@ import {
   moveTargets,
   nextReadyHiker,
   popupAction,
+  bringWithout,
+  theirBring,
   type MoveMode,
 } from './movePlan';
 import {
@@ -285,18 +287,10 @@ import { rulesLines } from '../custom/customWindow';
 import { LevelRow, PerfectionTrackerWindow } from '../perfection/PerfectionTracker';
 import { trackerOn } from '../../engine/perfection';
 import { boxOf } from '../app/fromScreen';
-import {
-  awaitingOrder,
-  hikerUp,
-  isLastTurn,
-  isUp,
-  ownerOf,
-  playerUp,
-  turnReason,
-} from '../../engine/coop';
+import { isLastTurn, isUp, ownerOf, playerUp, turnReason } from '../../engine/coop';
 import { TurnChip } from '../coop/TurnChip';
 import { HandoffScreen } from '../coop/HandoffScreen';
-import { OrderScreen } from '../coop/OrderScreen';
+import { BringAskDialog } from '../coop/BringAskHead';
 import { endTurnCheck, panelHeader } from '../coop/coopWords';
 import { partyProgress } from '../trails/partyProgress';
 
@@ -599,9 +593,7 @@ export function GameScreen({
       ),
     [state],
   );
-  const turnKey = state.coop
-    ? `${state.coop.turn.at}:${state.coop.turn.player}:${state.coop.place ?? ''}`
-    : '';
+  const turnKey = state.coop ? `${state.coop.turn.at}:${state.coop.turn.player}` : '';
   const [turnSeen, setTurnSeen] = useState(turnKey);
   if (turnKey !== turnSeen) {
     setTurnSeen(turnKey);
@@ -677,6 +669,14 @@ export function GameScreen({
   /** The move the open pop-up would make, for the live forecast. */
   const [popoverAction, setPopoverAction] = useState<Action | null>(null);
   /** An action that would cost someone Morale through a trait, waiting on a yes (Informative). */
+  // Move all with the other player's hikers waits for their yes (74, section 1.2).
+  const [askBring, setAskBring] = useState<{
+    moverId: HikerId;
+    tileId: TileId;
+    bring: HikerId[];
+    theirs: HikerId[];
+    where: string;
+  } | null>(null);
   const [traitCheck, setTraitCheck] = useState<{ action: Action; losses: MoraleLoss[] } | null>(
     null,
   );
@@ -901,8 +901,7 @@ export function GameScreen({
 
   const pickHiker = (id: HikerId, add = false) => {
     setSkipNote(undefined);
-    // Pass and play (72, section 3.3): the other player's hiker (or, in Chosen, any but
-    // the one who's up) can't be picked.
+    // Pass and play (72, section 3.3): the other player's hiker can't be picked.
     const theirs = hikers.find((h) => h.id === id);
     if (state.coop && theirs?.status === 'active' && !isUp(state, id)) {
       setNote(turnReason(state, { type: 'sitByFire', hikerId: id }));
@@ -1733,19 +1732,12 @@ export function GameScreen({
     (state.coop && trailsHikerId && partyProgress(state).points > 0 ? trailsHikerId : undefined);
   const wantHolder = state.coop ? (perHikerId ? ownerOf(state, perHikerId) : playerUp(state)) : 0;
   const coopQuiet = !!state.coop && !isHikeOver(state) && bigOk && !nightShown && !weatherShown;
-  const orderUp = coopQuiet && awaitingOrder(state) && !camp && !state.station && !perHikerId;
   const handoffTo =
     coopQuiet &&
-    !orderUp &&
     wantHolder !== state.coop?.holder &&
     (perHikerId ? true : !camp && !state.station && !state.challenge && !state.scavenge)
       ? wantHolder
       : null;
-  const upNow = hikerUp(state);
-  const handoffHiker =
-    state.coop?.order === 'chosen' && !perHikerId && upNow
-      ? { id: upNow.id, name: upNow.name }
-      : undefined;
   // The storm's notice waits like the weather does, and for the weather to be read.
   const stormNoticeUp =
     !!state.storm &&
@@ -2826,7 +2818,7 @@ export function GameScreen({
                   </div>
                 )
               )}
-              {selected && pendingTile && pendingCenter && (
+              {selected && pendingTile && pendingCenter && !askBring && (
                 <FollowCamera
                   store={cameraStore}
                   committed={camera}
@@ -2858,8 +2850,29 @@ export function GameScreen({
                     )}
                     view={viewOf(bounds)}
                     onCancel={() => setPendingTile(null)}
-                    onGo={(bring) => dispatch(popupAction(selected, pendingTile, bring))}
+                    onGo={(bring) => {
+                      const theirs = theirBring(state, selected, bring);
+                      if (bring && theirs.length) {
+                        const where =
+                          movePreview(state, selected, { kind: 'moveAll', bring }, pendingTile)
+                            ?.where ?? '';
+                        setAskBring({
+                          moverId: selected.id,
+                          tileId: pendingTile,
+                          bring,
+                          theirs,
+                          where,
+                        });
+                        return;
+                      }
+                      dispatch(popupAction(selected, pendingTile, bring));
+                    }}
                     onPreview={setPopoverAction}
+                    playerOf={(id) => {
+                      const c = state.coop;
+                      if (!c || ownerOf(state, id) === ownerOf(state, selected.id)) return null;
+                      return c.players[ownerOf(state, id)];
+                    }}
                   />
                 </FollowCamera>
               )}
@@ -3197,20 +3210,11 @@ export function GameScreen({
                   />
                 </ComputerBox>
               )}
-              {/* Pass and play (72, sections 4 and 5): Chosen's order, then the handoff. */}
-              {orderUp && (
-                <OrderScreen
-                  key={`order-${state.day}`}
-                  state={state}
-                  phone={phoneLayout}
-                  onStart={(order) => dispatch({ type: 'setDayOrder', order })}
-                />
-              )}
+              {/* Pass and play (72, section 4): the handoff. */}
               {handoffTo !== null && state.coop && (
                 <HandoffScreen
                   name={state.coop.players[handoffTo].name}
                   colorId={state.coop.players[handoffTo].colorId}
-                  hiker={handoffHiker}
                   phone={phoneLayout}
                   onContinue={() => dispatch({ type: 'passDevice', player: handoffTo })}
                 />
@@ -3411,6 +3415,31 @@ export function GameScreen({
                     if (dontAsk) quietChecks(state.seed);
                     setConfirmEnd(false);
                     endThePhase();
+                  }}
+                />
+              )}
+              {askBring && (
+                <BringAskDialog
+                  state={state}
+                  moverId={askBring.moverId}
+                  theirs={askBring.theirs}
+                  where={askBring.where}
+                  onYes={() => {
+                    const mover = hikers.find((h) => h.id === askBring.moverId);
+                    setAskBring(null);
+                    if (mover) dispatch(popupAction(mover, askBring.tileId, askBring.bring));
+                  }}
+                  onNo={() => {
+                    const mover = hikers.find((h) => h.id === askBring.moverId);
+                    setAskBring(null);
+                    if (mover)
+                      dispatch(
+                        bringWithout(mover, askBring.tileId, askBring.bring, askBring.theirs),
+                      );
+                  }}
+                  onDontMove={() => {
+                    setAskBring(null);
+                    reset();
                   }}
                 />
               )}

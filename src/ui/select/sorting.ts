@@ -55,8 +55,18 @@ export const GROUPS = [
   ['species', 'SPECIES'],
   ['difficulty', 'DIFFICULTY'],
   ['family', 'FAMILY'],
+  // Pass and play only (74, section 1.3): who has each hiker. Elsewhere it reads as NONE.
+  ['player', 'PLAYER'],
 ] as const;
 export type GroupId = (typeof GROUPS)[number][0];
+
+/** GROUP BY's choices here: PLAYER only in pass and play. */
+export const groupsFor = (coop: boolean): readonly (typeof GROUPS)[number][] =>
+  coop ? GROUPS : GROUPS.filter(([id]) => id !== 'player');
+
+/** A saved GROUP BY as it reads here: PLAYER outside pass and play is NONE. */
+export const groupHere = (group: GroupId, coop: boolean): GroupId =>
+  group === 'player' && !coop ? 'none' : group;
 
 /** ORDER, GROUP BY and the checkbox, remembered on this device. */
 export const HIKER_ORDER = deviceSetting<OrderId>(
@@ -119,6 +129,8 @@ export type CategoryGlyph =
   | { kind: 'family'; family: Family }
   | { kind: 'bars'; n: number }
   | { kind: 'house' }
+  /** Pass and play's PLAYER rows: the player's color, or both split. */
+  | { kind: 'players'; colors: readonly string[] }
   | { kind: 'unknown' };
 
 export interface Category {
@@ -131,7 +143,20 @@ export interface Category {
   locked: number;
   /** How many cards its row has (one per path with ONE CARD PER PATH). */
   cards: number;
+  /** GROUP BY PLAYER's BOTH: the two players' colors, painted split. */
+  split?: readonly [string, string];
 }
+
+/**
+ * What a category's circle or ribbon is painted with: its color, or BOTH's
+ * two colors split (a hard cut on circles, a blend along a ribbon).
+ */
+export const paintOf = (c: Pick<Category, 'color' | 'split'>, ribbon = false): string =>
+  c.split
+    ? ribbon
+      ? `linear-gradient(90deg, ${c.split[0]}, ${c.split[1]})`
+      : `linear-gradient(135deg, ${c.split[0]} 50%, ${c.split[1]} 50%)`
+    : c.color;
 
 /** A card in the list. */
 export interface ListEntry {
@@ -164,6 +189,15 @@ export interface ListOptions {
    * it, only WIP hikers are locked.
    */
   lock?: LockFn;
+  /** Pass and play (74, section 1.3): the two players, for GROUP BY PLAYER. */
+  players?: readonly [GroupPlayer, GroupPlayer];
+}
+
+/** A player for GROUP BY PLAYER: their name, color and whether their pass has a hiker. */
+export interface GroupPlayer {
+  name: string;
+  color: string;
+  has(id: string): boolean;
 }
 
 /** A hiker's lock on the pass playing. */
@@ -236,11 +270,12 @@ interface Draft {
   has(h: RosterHiker): boolean;
   /** A class group: the paths of this class. */
   cls?: ClassId;
+  split?: readonly [string, string];
 }
 
 const DIFFICULTY_NAMES = ['Easy', 'Medium', 'Hard', 'Expert'];
 
-function drafts(group: GroupId): Draft[] {
+function drafts(group: GroupId, players?: readonly [GroupPlayer, GroupPlayer]): Draft[] {
   switch (group) {
     case 'class':
       return CLASS_IDS.map((cls) => ({
@@ -285,6 +320,43 @@ function drafts(group: GroupId): Draft[] {
         glyph: { kind: 'house' },
         has: (h) => h.households.includes(house.id),
       }));
+    case 'player': {
+      // Outside pass and play there's nobody to group by: NONE.
+      if (!players) return [];
+      const [a, b] = players;
+      return [
+        {
+          key: 'both',
+          name: 'Both',
+          color: a.color,
+          glyph: { kind: 'players', colors: [a.color, b.color] },
+          split: [a.color, b.color],
+          has: (h) => a.has(h.id) && b.has(h.id),
+        },
+        {
+          key: 'p1',
+          name: `${a.name} only`,
+          color: a.color,
+          glyph: { kind: 'players', colors: [a.color] },
+          has: (h) => a.has(h.id) && !b.has(h.id),
+        },
+        {
+          key: 'p2',
+          name: `${b.name} only`,
+          color: b.color,
+          glyph: { kind: 'players', colors: [b.color] },
+          has: (h) => !a.has(h.id) && b.has(h.id),
+        },
+        // Only with SHOW LOCKED on: nobody here is open.
+        {
+          key: 'neither',
+          name: 'Neither',
+          color: NOT_SET.color,
+          glyph: { kind: 'unknown' },
+          has: (h) => !a.has(h.id) && !b.has(h.id),
+        },
+      ];
+    }
     case 'none':
       return [];
   }
@@ -303,11 +375,19 @@ function cardsOf(h: RosterHiker, perPath: boolean, open: boolean, cls?: ClassId)
 /** The list's groups (none hidden) and the strip's categories, in order. Empty groups are left out. */
 export function listHikers(
   everyone: readonly RosterHiker[],
-  { order, group, perPath, hidden = new Set(), showLocked = true, lock = WIP_ONLY }: ListOptions,
+  {
+    order,
+    group,
+    perPath,
+    hidden = new Set(),
+    showLocked = true,
+    lock = WIP_ONLY,
+    players,
+  }: ListOptions,
 ): { groups: HikerGroup[]; categories: Category[] } {
   const isOpen = (h: RosterHiker) => lock(h.id) === 'open';
   const list = showLocked ? everyone : everyone.filter(isOpen);
-  const all = drafts(group);
+  const all = drafts(group, players);
   if (!all.length) {
     return {
       groups: [
@@ -335,6 +415,7 @@ export function listHikers(
       hikers: members.filter(isOpen).length,
       locked: members.filter((h) => !isOpen(h)).length,
       cards: cards.length,
+      ...(d.split ? { split: d.split } : {}),
     };
     categories.push(category);
     if (hidden.has(d.key)) continue;

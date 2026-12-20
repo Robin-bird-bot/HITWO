@@ -1,7 +1,7 @@
 /**
  * The turn chip (72-pass-and-play.md, section 3.3; mock-up
  * docs/mockups/dec19b/coop-pc-trail.png): under the day pill, whose turn it
- * is in their color. Chosen names the hiker who's up.
+ * is in their color.
  */
 import type { CSSProperties } from 'react';
 import { playerColor } from '../../content/playerColors';

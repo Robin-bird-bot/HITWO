@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { addCondition } from '../../engine/conditions';
 import { fixtureGame, fixtureHiker, hiker, place, toNight } from '../../engine/test/fixtures';
-import { bringOptions, movePreview, moveTargets, nextReadyHiker, shortWhy } from './movePlan';
+import {
+  bringChoices,
+  bringOptions,
+  bringWithout,
+  movePreview,
+  moveTargets,
+  nextReadyHiker,
+  shortWhy,
+  theirBring,
+} from './movePlan';
 
 describe('move targets', () => {
   it('lists every connected tile with whether the hiker can go there', () => {
@@ -157,5 +166,49 @@ describe('Plush and Tank Butt in the move pop-up', () => {
     expect(bringOptions(s, hiker(s, 'birch'))[0]?.reason).toBe(
       'Birch has already acted this morning.',
     );
+  });
+});
+
+describe('74 section 1.2: Move all with the other player’s hikers', () => {
+  // ash, birch: Ana's; cedar, dot: Bo's.
+  const coop = () => fixtureGame({ coop: { order: 'normal', owners: [0, 0, 1, 1] } });
+
+  it('the list offers every hiker on the tile, either player’s, all able to come', () => {
+    const s = coop();
+    const choices = bringChoices(s, hiker(s, 'ash'), 'L');
+    expect(choices.map((c) => [c.hiker.id, c.reason])).toEqual([
+      ['birch', null],
+      ['cedar', null],
+      ['dot', null],
+    ]);
+    expect(bringOptions(s, hiker(s, 'ash')).map((o) => o.hiker.id)).toEqual([
+      'birch',
+      'cedar',
+      'dot',
+    ]);
+  });
+
+  it('their hikers are the ones asked about; none outside pass and play', () => {
+    const s = coop();
+    expect(theirBring(s, hiker(s, 'ash'), ['birch', 'cedar', 'dot'])).toEqual(['cedar', 'dot']);
+    expect(theirBring(s, hiker(s, 'ash'), ['birch'])).toEqual([]);
+    expect(theirBring(s, hiker(s, 'ash'), null)).toEqual([]);
+    const solo = fixtureGame();
+    expect(theirBring(solo, hiker(solo, 'ash'), ['cedar'])).toEqual([]);
+  });
+
+  it('No: the move goes without them, or as a plain Move when nobody’s left', () => {
+    const s = coop();
+    expect(bringWithout(hiker(s, 'ash'), 'L', ['birch', 'cedar'], ['cedar'])).toEqual({
+      type: 'moveAll',
+      hikerId: 'ash',
+      toTileId: 'L',
+      bring: ['birch'],
+    });
+    expect(bringWithout(hiker(s, 'ash'), 'L', ['cedar', 'dot'], ['cedar', 'dot'])).toEqual({
+      type: 'move',
+      hikerId: 'ash',
+      toTileId: 'L',
+    });
   });
 });

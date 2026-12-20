@@ -3,14 +3,12 @@
  * without a page. `{player}` and `{hiker}` names show in capitals where the
  * Edit Undo text around them does.
  */
-import { hikerUp, nextTurn, playerUp, type CoopOrder, type PlayerIndex } from '../../engine/coop';
+import { nextTurn, playerUp, type CoopOrder, type PlayerIndex } from '../../engine/coop';
 import type { CoopColumn } from '../../engine/coopScore';
 import type { RowId } from '../../engine/score';
-import type { GameState, Hiker, HikerId } from '../../engine/types';
+import type { GameState, Hiker } from '../../engine/types';
 
 const up = (s: string) => s.toUpperCase();
-const hikerName = (state: GameState, id: HikerId | undefined) =>
-  state.hikers.find((h) => h.id === id)?.name ?? '';
 
 /** The menu's Multiplayer line (was `CO-OP AND VERSUS ON ONE SCREEN · COMING LATER`). */
 export const MULTI_LINE = 'PASS AND PLAY ON ONE DEVICE';
@@ -22,8 +20,6 @@ export function orderLine(order: CoopOrder, p1: string, p2: string): string {
       return `${p1} plays first, then ${p2}. The same every phase.`;
     case 'serpentine':
       return 'Whoever went second goes first next phase.';
-    case 'chosen':
-      return 'Each morning, put the hikers in order. It holds for the whole day.';
   }
 }
 
@@ -32,27 +28,22 @@ export function orderPicture(order: 'normal' | 'serpentine'): PlayerIndex[] {
   return order === 'normal' ? [0, 0, 0, 0] : [0, 1, 0, 1];
 }
 
-/** The turn chip: `WYATT’S TURN`, or Chosen's `CATIE’S TURN`. */
+/** The turn chip: `WYATT’S TURN`. */
 export function turnChip(state: GameState): string {
   const c = state.coop;
   if (!c) return '';
-  if (c.order === 'chosen') {
-    const h = hikerUp(state);
-    if (h) return `${up(h.name)}’S TURN`;
-  }
   return `${up(c.players[playerUp(state)].name)}’S TURN`;
 }
 
 /**
- * The END button's label: `DONE · MOM’S TURN` (Chosen: the next hiker's),
- * or undefined on the last turn, where it ends the phase as today.
+ * The END button's label: `DONE · MOM’S TURN`, or undefined on the last
+ * turn, where it ends the phase as today.
  */
 export function doneLabel(state: GameState): string | undefined {
   const c = state.coop;
   const next = nextTurn(state);
   if (!c || !next) return undefined;
-  const who = next.hikerId ? hikerName(state, next.hikerId) : c.players[next.player].name;
-  return `DONE · ${up(who)}’S TURN`;
+  return `DONE · ${up(c.players[next.player].name)}’S TURN`;
 }
 
 /** The END check's words when a turn ends with hikers who haven't acted. */
@@ -82,20 +73,75 @@ export function theirHikerLabel(state: GameState, hiker: Pick<Hiker, 'id'>): str
 }
 
 /**
- * The hiker panel's header and the map's action tip: Chosen keeps
- * `{HIKER}’S TURN`; Normal and Serpentine name the picked hiker alone.
+ * The hiker panel's header and the map's action tip: single player keeps
+ * `{HIKER}’S TURN`; pass and play names the picked hiker alone.
  */
 export function panelHeader(state: GameState, name: string): string {
-  return !state.coop || state.coop.order === 'chosen' ? `${up(name)}’S TURN` : up(name);
+  return state.coop ? up(name) : `${up(name)}’S TURN`;
 }
 
-/** The acted count: the current player's hikers (Chosen and single player: the party's). */
+/** The acted count: the current player's hikers (single player: the party's). */
 export function actedCount(state: GameState): { acted: number; of: number } {
   const c = state.coop;
   const able = state.hikers.filter((h) => h.status === 'active');
-  const mine =
-    c && c.order !== 'chosen' ? able.filter((h) => (c.owner[h.id] ?? 0) === c.turn.player) : able;
+  const mine = c ? able.filter((h) => (c.owner[h.id] ?? 0) === c.turn.player) : able;
   return { acted: mine.filter((h) => h.acted).length, of: mine.length };
+}
+
+/** `Gdog`, `Gdog and Catie`, `Gdog, Catie and Loki`. */
+export function andList(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/** Move all's question to the other player (74-game-text.md, "Move all"). */
+export interface BringAsk {
+  title: string;
+  /** `MOM’S HIKERS` (one: `MOM’S HIKER`). */
+  chip: string;
+  message: string;
+  /** Under the message: what No does. */
+  line: string;
+  /** The cancel button. */
+  no: string;
+  /** The confirm button. */
+  yes: string;
+  /** The small button that calls the move off. */
+  dontMove: string;
+}
+
+const PHASE_NAME = { morning: 'Morning', afternoon: 'Afternoon', night: 'Night' } as const;
+
+/**
+ * The words of Move all's question (74, section 1.2): `player` owns the
+ * hikers being brought, `mover` is the moving hiker's player, `tile` the
+ * tile's name as the map labels it (or `the Summit`).
+ */
+export function bringAsk({
+  player,
+  mover,
+  hikers,
+  tile,
+  phase,
+}: {
+  player: string;
+  mover: string;
+  hikers: readonly string[];
+  tile: string;
+  phase: GameState['phase'];
+}): BringAsk {
+  const one = hikers.length === 1 ? hikers[0]! : null;
+  const where = /^the /i.test(tile) ? tile : `the ${tile}`;
+  const when = `use their action this ${PHASE_NAME[phase]}.`;
+  return {
+    title: `${player}, can ${andList(hikers)} come?`,
+    chip: `${up(player)}’S ${one ? 'HIKER' : 'HIKERS'}`,
+    message: `${mover} is moving the group to ${where}. ${one ? `${one} would` : 'They’d'} go too, and ${when}`,
+    line: `No: the group goes without ${one ?? 'them'}.`,
+    no: one ? `No, ${one} stays` : 'No, they stay',
+    yes: one ? `Yes, bring ${one}` : 'Yes, bring them',
+    dontMove: 'Don’t move',
+  };
 }
 
 /** The handoff's big line: `MOM’S TURN`. */

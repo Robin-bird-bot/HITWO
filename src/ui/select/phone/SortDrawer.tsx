@@ -18,7 +18,15 @@ import type { CSSProperties } from 'react';
 import { Drawer } from '../../phoneHike/Drawer';
 import { Icon } from '../../icons/Icon';
 import { CategoryIcon } from '../parts';
-import { cardCount, GROUPS, ORDERS, type Category, type GroupId, type OrderId } from '../sorting';
+import {
+  cardCount,
+  GROUPS,
+  ORDERS,
+  paintOf,
+  type Category,
+  type GroupId,
+  type OrderId,
+} from '../sorting';
 import { sortBox } from './layout';
 import { SortGlyph } from './PhoneTop';
 import { GROUP_BY, HIDE, ORDER, ROWS, SHOW, SORT } from './words';
@@ -28,6 +36,8 @@ import styles from './PhoneSelect.module.css';
 export interface SortProps {
   order: OrderId;
   group: GroupId;
+  /** GROUP BY's choices (PLAYER only in pass and play: 74, section 1.3). */
+  groups?: readonly (typeof GROUPS)[number][];
   perPath: boolean;
   showLocked: boolean;
   /** Grouped: the rows, hidden ones too. */
@@ -80,6 +90,7 @@ export function SortDrawer({
 export function SortBody({
   order,
   group,
+  groups,
   perPath,
   showLocked,
   categories,
@@ -111,7 +122,7 @@ export function SortBody({
       </div>
       <h3 className={styles.section}>{GROUP_BY}</h3>
       <div className={styles.choices} style={{ '--across': 3 } as CSSProperties} role="group">
-        {GROUPS.map(([id, word]) => (
+        {(groups ?? GROUPS).map(([id, word]) => (
           <button
             key={id}
             type="button"
@@ -143,7 +154,7 @@ export function SortBody({
                   className={styles.row}
                   data-row={c.key}
                   data-hidden={off || undefined}
-                  style={{ '--cc': c.color } as CSSProperties}
+                  style={{ '--cc': c.color, '--cp': paintOf(c) } as CSSProperties}
                 >
                   <button type="button" className={styles.rowGo} onClick={() => onGoRow(c.key)}>
                     <span className={styles.dot}>

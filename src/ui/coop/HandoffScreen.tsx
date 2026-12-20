@@ -3,13 +3,12 @@
  * docs/mockups/dec19b/coop-pc-handoff.png and coop-handoff.png): it covers
  * the screen, dims and blurs it, and nothing under it reacts. PASS THE
  * DEVICE on a band in the player's color, `{PLAYER}’S TURN` big, and
- * CONTINUE. Chosen adds the hiker who's up. Enter or Space continue too,
- * after [0.5] s.
+ * CONTINUE, and nothing else (74, section 1.1). Enter or Space continue
+ * too, after [0.5] s.
  */
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { BALANCE } from '../../config/balance';
 import { playerColor, type PlayerColorId } from '../../content/playerColors';
-import { HikerPortrait } from '../hikers/HikerPortrait';
 import { sfx } from '../../audio/engine';
 import styles from './coopTrail.module.css';
 
@@ -18,15 +17,12 @@ const C = BALANCE.coop;
 export function HandoffScreen({
   name,
   colorId,
-  hiker,
   phone = false,
   onContinue,
 }: {
   /** The player taking the device. */
   name: string;
   colorId: PlayerColorId;
-  /** Chosen: the hiker who's up. */
-  hiker?: { id: string; name: string } | undefined;
   phone?: boolean;
   onContinue(): void;
 }) {
@@ -76,17 +72,7 @@ export function HandoffScreen({
       >
         <div className={styles.band}>PASS THE DEVICE</div>
         <div className={styles.handoffBody}>
-          <div className={styles.whose} data-chosen={hiker ? '' : undefined}>
-            {name.toUpperCase()}’S TURN
-          </div>
-          {hiker && (
-            <div className={styles.face} data-handoff-hiker={hiker.id}>
-              <span className={styles.faceBox}>
-                <HikerPortrait hikerId={hiker.id} art="list" hats />
-              </span>
-              <span className={styles.faceName}>{hiker.name.toUpperCase()}</span>
-            </div>
-          )}
+          <div className={styles.whose}>{name.toUpperCase()}’S TURN</div>
           <button
             type="button"
             className={styles.continue}

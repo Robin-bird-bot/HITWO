@@ -18,7 +18,9 @@
 
 .cards {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  /* Two cards at the width three had, side by side in the middle (74, section 1.1). */
+  grid-template-columns: repeat(2, calc((100% - 56px) / 3));
+  justify-content: center;
   gap: 28px;
   margin-top: 28px;
 }
@@ -87,16 +89,6 @@
 .phase {
   width: 118px;
   text-align: left;
-}
-
-.no {
-  width: 28px;
-  color: #b8862a;
-  font-size: 16px;
-}
-
-.who {
-  color: #2b2520;
 }
 
 .arrow {

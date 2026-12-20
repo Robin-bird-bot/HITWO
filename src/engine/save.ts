@@ -49,7 +49,7 @@ import {
 } from '../config/difficulty';
 import { readCustomRules } from './custom';
 
-export const SAVE_VERSION = 68;
+export const SAVE_VERSION = 69;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -367,7 +367,51 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // Dec 19 (72-pass-and-play.md, section 3.4): pass and play's `coop` is new
   // and optional. An older save has none, so it loads as single player.
   67: (save) => save,
+  // Dec 20 (74-stamps-daily-and-pass-and-play.md, section 1.1): the Chosen
+  // order is gone. A Chosen hike loads as Normal, on the turn of the player
+  // whose hiker was up.
+  68: (save) => chosenToNormal(save),
 };
+
+/**
+ * A Chosen hike as Normal (74, section 1.1). The turn goes to the owner of
+ * the hiker who was up (player 1 when the morning still waited for its order,
+ * or nobody was up), and that player counts as going first this phase, so the
+ * other player's hikers who haven't acted still get their turn. From the next
+ * phase on it's plain Normal. The day's order and the place in it go.
+ */
+function chosenToNormal(save: SaveData): SaveData {
+  const coop = save.coop;
+  if (!isRecord(coop) || coop.order !== 'chosen') return save;
+  const hikers = Array.isArray(save.hikers) ? save.hikers.filter(isRecord) : [];
+  const owner = isRecord(coop.owner) ? coop.owner : {};
+  const ownerOf = (id: unknown): 0 | 1 => (typeof id === 'string' && owner[id] === 1 ? 1 : 0);
+  const ids = hikers.map((h) => h.id).filter((id): id is string => typeof id === 'string');
+  const set = (Array.isArray(coop.dayOrder) ? coop.dayOrder : []).filter(
+    (id): id is string => typeof id === 'string' && ids.includes(id),
+  );
+  const rest = [
+    ...ids.filter((id) => ownerOf(id) === 0),
+    ...ids.filter((id) => ownerOf(id) === 1),
+  ].filter((id) => !set.includes(id));
+  const order = [...set, ...rest];
+  const waiting = save.phase === 'morning' && coop.orderDay !== save.day;
+  const upId = waiting ? undefined : order[isNumber(coop.place) ? coop.place : 0];
+  const up = hikers.find((h) => h.id === upId && h.status === 'active');
+  const player: 0 | 1 = up ? ownerOf(up.id) : 0;
+  const kept = Object.fromEntries(
+    Object.entries(coop).filter(([k]) => k !== 'dayOrder' && k !== 'orderDay' && k !== 'place'),
+  );
+  const turn = isRecord(coop.turn) ? coop.turn : {};
+  return {
+    ...save,
+    coop: {
+      ...kept,
+      order: 'normal',
+      turn: { at: typeof turn.at === 'string' ? turn.at : '', player, first: player },
+    },
+  };
+}
 
 /** Hikers who already left, on a hike with areas: the area reached now (59, section 21). */
 function leftAtStageFromHere(save: SaveData): SaveData {

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { BALANCE } from '../../config/balance';
 import { hikerColor } from '../../content/characters';
+import { playerColor, type PlayerColorId } from '../../content/playerColors';
 import type { Action, Hiker, HikerId } from '../../engine';
 import { Icon } from '../icons/Icon';
 import { MAP_VIEW, type Point, type View } from '../map/mapLayout';
@@ -30,6 +31,11 @@ interface MovePopoverProps {
   onCancel(): void;
   /** The move it would make now (or null), for the trait warnings' live forecast. */
   onPreview?(action: Action | null): void;
+  /**
+   * Pass and play (74, section 1.2): the other player, for their hikers in the
+   * Move all list (a chip with their name); null for the mover's player's own.
+   */
+  playerOf?(id: HikerId): { name: string; colorId: PlayerColorId } | null;
 }
 
 /**
@@ -50,6 +56,7 @@ export function MovePopover({
   onGo,
   onCancel,
   onPreview,
+  playerOf,
 }: MovePopoverProps) {
   // The stage: 1600 × 1000, or the phone stage (70-phone-hike.md, section 9.2).
   const stage = useStageSize();
@@ -143,6 +150,7 @@ export function MovePopover({
                   style={{ boxShadow: `0 0 0 2px ${hikerColor(h)}` }}
                 />
                 <span className={styles.checkName}>{h.name}</span>
+                <PlayerChip player={playerOf?.(h.id) ?? null} />
                 {reason !== null && <span className={styles.checkWhy}>{shortWhy(reason)}</span>}
               </label>
             </li>
@@ -266,4 +274,19 @@ export function MovePopover({
 function whyNobody(choices: BringOption[]): string {
   const reasons = [...new Set(choices.map((c) => c.reason))];
   return reasons.length === 1 && reasons[0] ? reasons[0] : 'nobody here can come along right now.';
+}
+
+/** The other player's name on their hiker's row, in their color (74-game-text.md: `MOM`). */
+function PlayerChip({ player }: { player: { name: string; colorId: PlayerColorId } | null }) {
+  if (!player) return null;
+  const color = playerColor(player.colorId);
+  return (
+    <span
+      className={styles.checkPlayer}
+      data-player-chip=""
+      style={{ '--c': color.shade, '--ink': color.light ? '#2b2520' : '#ffffff' } as CSSProperties}
+    >
+      {player.name.toUpperCase()}
+    </span>
+  );
 }

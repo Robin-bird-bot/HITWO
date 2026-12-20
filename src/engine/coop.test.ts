@@ -1,21 +1,12 @@
 /**
- * Pass and play's turns (72-pass-and-play.md, sections 3 and 9): who acts in
- * each phase in each order, the turn checks, endTurn, the turn passing by
- * itself, and saves.
+ * Pass and play's turns (72-pass-and-play.md, sections 3 and 9; Chosen gone
+ * and Move all across players in 74, sections 1.1 and 1.2): who acts in each
+ * phase in each order, the turn checks, endTurn, the turn passing by itself,
+ * and saves.
  */
 import { describe, expect, it } from 'vitest';
 import { applyAction, validateAction } from './applyAction';
-import {
-  actorsOf,
-  awaitingOrder,
-  defaultOrder,
-  hikerUp,
-  isLastTurn,
-  playerUp,
-  upHikers,
-  type CoopOrder,
-  type PlayerIndex,
-} from './coop';
+import { actorsOf, isLastTurn, playerUp, upHikers, type CoopOrder, type PlayerIndex } from './coop';
 import { deserialize, SAVE_VERSION, serialize } from './save';
 import { fixtureGame, hiker, place, run } from './test/fixtures';
 import type { Action, GameState } from './types';
@@ -43,7 +34,7 @@ function playPhase(s: GameState): { s: GameState; turns: string[][] } {
   return { s: run(s, END), turns };
 }
 
-describe('72 section 3.2: the three orders', () => {
+describe('72 section 3.2: the two orders', () => {
   it('Normal: player 1 then player 2, every phase, two days, 3 + 1 and 2 + 2', () => {
     for (const owners of [
       [0, 0, 0, 1],
@@ -70,36 +61,6 @@ describe('72 section 3.2: the three orders', () => {
     }
     // Morning 1→2, Afternoon 2→1, Night 1→2, next Morning 2→1…
     expect(firsts).toEqual([0, 1, 0, 1, 0, 1]);
-  });
-
-  it('Chosen: the morning waits for the order, then hikers act one at a time in it, all day', () => {
-    let s = coop('chosen', [0, 0, 1, 1]);
-    expect(awaitingOrder(s)).toBe(true);
-    expect(validateAction(s, sit('ash'))).toBe('Put the hikers in order first.');
-    expect(defaultOrder(s)).toEqual(['ash', 'birch', 'cedar', 'dot']);
-    s = run(s, { type: 'setDayOrder', order: ['cedar', 'ash', 'dot', 'birch'] });
-    for (let phase = 0; phase < 3; phase++) {
-      const r = playPhase(s);
-      expect(r.turns).toEqual([['cedar'], ['ash'], ['dot'], ['birch']]);
-      s = r.s;
-    }
-    // A new day: the order is asked again.
-    expect(s.day).toBe(2);
-    expect(awaitingOrder(s)).toBe(true);
-  });
-
-  it('Chosen skips a hiker who can’t act', () => {
-    let s = coop('chosen', [0, 0, 1, 1]);
-    hiker(s, 'ash').status = 'passedOut';
-    s = run(s, { type: 'setDayOrder', order: ['cedar', 'birch', 'dot'] });
-    expect(playPhase(s).turns).toEqual([['cedar'], ['birch'], ['dot']]);
-    // A hiker left off the order still gets a turn at its end.
-    const t = coop('chosen', [0, 0, 1, 1]);
-    hiker(t, 'ash').status = 'checkedIn';
-    hiker(t, 'ash').status = 'active';
-    expect(validateAction(t, { type: 'setDayOrder', order: ['cedar', 'birch', 'dot'] })).toBe(
-      'Put every hiker in the order.',
-    );
   });
 
   it('a player with no hiker who can act has no turn', () => {
@@ -136,27 +97,37 @@ describe('72 section 3.4: validateAction', () => {
     );
   });
 
-  it('Move All brings only the hikers who are up', () => {
-    const s = coop('normal', [0, 0, 1, 1]);
+  it('74 section 1.2: Move all can bring the other player’s hikers; they use their action', () => {
+    let s = coop('normal', [0, 0, 1, 1]);
     const all: Action = {
       type: 'moveAll',
       hikerId: 'ash',
       toTileId: 'L',
       bring: ['birch', 'cedar'],
     };
-    expect(validateAction(s, all)).toBe('That’s Bo’s hiker.');
-    expect(validateAction(s, { ...all, bring: ['birch'] })).toBeNull();
+    // Only the mover is checked against the turn: Bo said yes at the question.
+    expect(actorsOf(s, all)).toEqual(['ash']);
+    expect(validateAction(s, all)).toBeNull();
+    s = run(s, all);
+    expect(['ash', 'birch', 'cedar'].map((id) => hiker(s, id).tileId)).toEqual(['L', 'L', 'L']);
+    expect(['ash', 'birch', 'cedar', 'dot'].map((id) => hiker(s, id).acted)).toEqual([
+      true,
+      true,
+      true,
+      false,
+    ]);
+    // Bo's turn now, with only Dot left to act.
+    expect([playerUp(s), ids(s)]).toEqual([1, ['cedar', 'dot']]);
   });
 
-  it('in Chosen, any hiker but the one who’s up is refused, either player’s', () => {
-    const s = run(coop('chosen', [0, 0, 1, 1]), {
-      type: 'setDayOrder',
-      order: ['cedar', 'ash', 'dot', 'birch'],
-    });
-    expect(hikerUp(s)?.id).toBe('cedar');
-    expect(validateAction(s, sit('ash'))).toBe('It’s Cedar’s turn.');
-    expect(validateAction(s, sit('dot'))).toBe('It’s Cedar’s turn.');
-    expect(validateAction(s, sit('cedar'))).toBeNull();
+  it('a plain move of the other player’s hiker is still refused, and so is their Move all', () => {
+    const s = coop('normal', [0, 0, 1, 1]);
+    expect(validateAction(s, { type: 'move', hikerId: 'cedar', toTileId: 'L' })).toBe(
+      'That’s Bo’s hiker.',
+    );
+    expect(
+      validateAction(s, { type: 'moveAll', hikerId: 'cedar', toTileId: 'L', bring: ['ash'] }),
+    ).toBe('That’s Bo’s hiker.');
   });
 
   it('a debug action is never refused, and the phase ends only on the last turn', () => {
@@ -197,15 +168,6 @@ describe('72 section 3.1: endTurn and the turn passing by itself', () => {
     expect(validateAction(s, END_TURN)).toBeNull();
     s = run(s, END_TURN);
     expect([s.phase, ids(s)]).toEqual(['afternoon', ['ash', 'birch', 'cedar']]);
-    // Chosen: the last hiker's ends it too.
-    let c = run(coop('chosen', [0, 0, 1, 1]), {
-      type: 'setDayOrder',
-      order: ['dot', 'ash', 'birch', 'cedar'],
-    });
-    c = run(c, END_TURN, END_TURN, END_TURN);
-    expect(hikerUp(c)?.id).toBe('cedar');
-    c = run(c, END_TURN);
-    expect([c.phase, hikerUp(c)?.id]).toEqual(['afternoon', 'dot']);
   });
 
   it('a turn passes on by itself when every hiker who’s up has acted, but waits for an open window', () => {
@@ -247,14 +209,56 @@ describe('72 section 3.1: endTurn and the turn passing by itself', () => {
 
 describe('72 section 3.4: saves', () => {
   it('a pass and play hike round-trips', () => {
-    let s = run(coop('chosen', [0, 1, 0, 1]), {
-      type: 'setDayOrder',
-      order: ['dot', 'ash', 'birch', 'cedar'],
-    });
-    s = run(s, sit('dot'));
+    let s = coop('serpentine', [0, 1, 0, 1]);
+    s = run(s, sit('ash'), sit('cedar'));
     const back = deserialize(serialize(s));
     expect(back.ok && back.state.coop).toEqual(s.coop);
-    expect(back.ok && hikerUp(back.state)?.id).toBe('ash');
+    expect(back.ok && ids(back.state)).toEqual(['birch', 'dot']);
+  });
+
+  /** A save from before 74 (version 68) in Chosen: the day's order and the place in it. */
+  function chosenSave(
+    order: string[],
+    place: number,
+    acted: string[],
+    orderDay: number | undefined,
+  ): string {
+    const raw = JSON.parse(serialize(coop('normal', [0, 0, 1, 1]))) as {
+      saveVersion: number;
+      coop: Record<string, unknown>;
+      hikers: { id: string; acted: boolean }[];
+    };
+    raw.saveVersion = 68;
+    raw.coop = { ...raw.coop, order: 'chosen', dayOrder: order, place, orderDay };
+    for (const h of raw.hikers) h.acted = acted.includes(h.id);
+    return JSON.stringify(raw);
+  }
+
+  it('74 section 1.1: a Chosen hike loads as Normal, on the turn of the hiker who was up', () => {
+    // Ash acted, then Cedar (Bo's) was up: Bo's turn, and Ana's Birch still gets hers.
+    const back = deserialize(chosenSave(['ash', 'cedar', 'birch', 'dot'], 1, ['ash'], 1));
+    expect(back.ok).toBe(true);
+    if (!back.ok) return;
+    expect(back.state.saveVersion).toBe(SAVE_VERSION);
+    const c = back.state.coop!;
+    expect([c.order, c.turn.player, c.turn.first]).toEqual(['normal', 1, 1]);
+    expect(c).not.toHaveProperty('dayOrder');
+    expect(c).not.toHaveProperty('orderDay');
+    expect(c).not.toHaveProperty('place');
+    const r = playPhase(back.state);
+    expect(r.turns).toEqual([
+      ['cedar', 'dot'],
+      ['ash', 'birch'],
+    ]);
+    expect(r.s.phase).toBe('afternoon');
+    // From the next phase on, plain Normal: Ana first.
+    expect(playerUp(r.s)).toBe(0);
+  });
+
+  it('a Chosen morning still waiting for its order loads on player 1’s turn', () => {
+    const back = deserialize(chosenSave([], 0, [], undefined));
+    expect(back.ok && back.state.coop?.turn).toMatchObject({ player: 0, first: 0 });
+    expect(back.ok && ids(back.state)).toEqual(['ash', 'birch']);
   });
 
   it('an old save loads as single player', () => {

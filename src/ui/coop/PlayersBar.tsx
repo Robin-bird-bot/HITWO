@@ -15,6 +15,8 @@ export interface SelectPlayer {
   colorId: PlayerColorId;
   /** The colors this player's pass owns, in the shop's order. */
   owned: readonly PlayerColorId[];
+  /** The Locked hikers this player's pass has opened (74, section 1.3; the starters count too). */
+  unlocked?: readonly string[];
 }
 
 const inkOn = (id: PlayerColorId) => (playerColor(id).light ? '#2b2520' : '#ffffff');
