@@ -185,7 +185,10 @@ describe('Hiker Select (section 2)', () => {
     const u = coopUnlocks(p(['pepper']), p(['goldie', 'pepper']));
     expect([...u.either].sort()).toEqual(['goldie', 'pepper']);
     expect(u.each).toEqual([['pepper'], ['goldie', 'pepper']]);
-    expect(coopUnlocks(p(['pepper']), null)).toEqual({ either: ['pepper'], each: [['pepper'], []] });
+    expect(coopUnlocks(p(['pepper']), null)).toEqual({
+      either: ['pepper'],
+      each: [['pepper'], []],
+    });
   });
 
   // Wyatt (player 1) has Pepper; Mom (player 2) has Goldie; both have the starters.
@@ -213,7 +216,11 @@ describe('Hiker Select (section 2)', () => {
     const out = handOver(['pepper', 'gdog', null, null], OWNERS, 0, 1, HAS);
     expect(out).toEqual({ party: [null, 'gdog', null, null], owners: [1, 0, 1, 1], out: 'pepper' });
     const kept = handOver(['pepper', 'gdog', null, null], OWNERS, 1, 1, HAS);
-    expect(kept).toEqual({ party: ['pepper', 'gdog', null, null], owners: [0, 1, 1, 1], out: null });
+    expect(kept).toEqual({
+      party: ['pepper', 'gdog', null, null],
+      owners: [0, 1, 1, 1],
+      out: null,
+    });
   });
 
   it('each hiker plays for their spot’s player, and the players wear their hikers’ color', () => {

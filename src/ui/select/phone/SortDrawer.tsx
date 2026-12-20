@@ -28,6 +28,8 @@ import styles from './PhoneSelect.module.css';
 export interface SortProps {
   order: OrderId;
   group: GroupId;
+  /** GROUP BY's choices (PLAYER only in pass and play: 74, section 1.3). */
+  groups?: readonly (typeof GROUPS)[number][];
   perPath: boolean;
   showLocked: boolean;
   /** Grouped: the rows, hidden ones too. */
@@ -80,6 +82,7 @@ export function SortDrawer({
 export function SortBody({
   order,
   group,
+  groups,
   perPath,
   showLocked,
   categories,
@@ -111,7 +114,7 @@ export function SortBody({
       </div>
       <h3 className={styles.section}>{GROUP_BY}</h3>
       <div className={styles.choices} style={{ '--across': 3 } as CSSProperties} role="group">
-        {GROUPS.map(([id, word]) => (
+        {(groups ?? GROUPS).map(([id, word]) => (
           <button
             key={id}
             type="button"

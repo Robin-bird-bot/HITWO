@@ -121,13 +121,7 @@ export function canPlace(
  * - from another spot, the two swap;
  * - from the list, it takes the spot, and whoever was there goes back.
  */
-export function place(
-  party: Party,
-  id: string,
-  spot: number,
-  isOpen?: IsOpen,
-  fits?: Fits,
-): Party {
+export function place(party: Party, id: string, spot: number, isOpen?: IsOpen, fits?: Fits): Party {
   if (!canPlace(party, id, spot, isOpen, fits)) return party;
   const next = [...party];
   const from = spotOf(party, id);
@@ -176,11 +170,7 @@ export function fillRandom(
     if (next[spot]) continue;
     const open = ROSTER.filter(
       (h) =>
-        !h.wip &&
-        isOpen(h.id) &&
-        fits(h.id, spot) &&
-        !next.includes(h.id) &&
-        !blocker(next, h.id),
+        !h.wip && isOpen(h.id) && fits(h.id, spot) && !next.includes(h.id) && !blocker(next, h.id),
     ).map((h) => h.id);
     // Pass and play: a spot of a player with nobody left can stay empty while the rest fill.
     if (!open.length) continue;

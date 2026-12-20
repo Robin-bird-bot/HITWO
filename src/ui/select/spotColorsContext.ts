@@ -1,4 +1,4 @@
-import { createContext } from 'react';
+import { createContext, createElement, type ReactNode } from 'react';
 import { DEFAULT_PLAYER_COLORS, type PlayerColorId } from '../../content/playerColors';
 
 /** The spots' colors, for the list's IN PARTY tags and the phone's picked cards. */
@@ -6,3 +6,32 @@ export const SpotColorsContext = createContext<readonly PlayerColorId[]>(DEFAULT
 
 /** Pass and play (72, section 2): each spot's player name, in place of `HIKER n`. */
 export const SpotLabelsContext = createContext<readonly string[] | null>(null);
+
+/** A player who has a hiker, for the card's chip. */
+export interface WhoHasPlayer {
+  name: string;
+  colorId: PlayerColorId;
+}
+
+/**
+ * Pass and play (74, section 1.3): the players who have each hiker, for the
+ * chips on the cards; null outside pass and play.
+ */
+export const WhoHasContext = createContext<((id: string) => readonly WhoHasPlayer[]) | null>(null);
+
+/** The spots' player names and who has each hiker, given to the list together. */
+export function SpotInfo({
+  labels,
+  whoHas,
+  children,
+}: {
+  labels: readonly string[] | null;
+  whoHas: ((id: string) => readonly WhoHasPlayer[]) | null;
+  children: ReactNode;
+}) {
+  return createElement(
+    SpotLabelsContext.Provider,
+    { value: labels },
+    createElement(WhoHasContext.Provider, { value: whoHas }, children),
+  );
+}

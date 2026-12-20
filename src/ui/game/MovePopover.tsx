@@ -284,9 +284,7 @@ function PlayerChip({ player }: { player: { name: string; colorId: PlayerColorId
     <span
       className={styles.checkPlayer}
       data-player-chip=""
-      style={
-        { '--c': color.shade, '--ink': color.light ? '#2b2520' : '#ffffff' } as CSSProperties
-      }
+      style={{ '--c': color.shade, '--ink': color.light ? '#2b2520' : '#ffffff' } as CSSProperties}
     >
       {player.name.toUpperCase()}
     </span>

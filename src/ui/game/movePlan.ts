@@ -210,18 +210,20 @@ export function bringOptions(state: GameState, mover: Hiker): BringOption[] {
  * on the mover's tile, and whether they can come to this tile.
  */
 export function bringChoices(state: GameState, mover: Hiker, tileId: TileId): BringOption[] {
-  return hikersOnTile(state, mover.tileId)
-    // Pass and play: the other player's hikers too, after their yes (74, section 1.2).
-    .filter((h) => h.id !== mover.id)
-    .map((h) => ({
-      hiker: h,
-      reason: validateAction(state, {
-        type: 'moveAll',
-        hikerId: mover.id,
-        toTileId: tileId,
-        bring: [h.id],
-      }),
-    }));
+  return (
+    hikersOnTile(state, mover.tileId)
+      // Pass and play: the other player's hikers too, after their yes (74, section 1.2).
+      .filter((h) => h.id !== mover.id)
+      .map((h) => ({
+        hiker: h,
+        reason: validateAction(state, {
+          type: 'moveAll',
+          hikerId: mover.id,
+          toTileId: tileId,
+          bring: [h.id],
+        }),
+      }))
+  );
 }
 
 /** What the pop-up's button does: Move alone (no list), or Move all with the checked hikers. */

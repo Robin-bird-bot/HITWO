@@ -33,7 +33,8 @@ export const PARTY_FULL = 'PARTY’S FULL';
 /** PARTY’S FULL's small line (DM Sans). */
 export const TAKE_SOMEONE_OUT = 'Take someone out first.';
 /** Pass and play (74-game-text.md): the one player who has the hiker has no empty spot. */
-export const spotsFullWords = (player: string): string => `${player.toUpperCase()}’S SPOTS ARE FULL`;
+export const spotsFullWords = (player: string): string =>
+  `${player.toUpperCase()}’S SPOTS ARE FULL`;
 
 /** A variant kept out by no cloning: who's in the way ("FINN IS IN"), on the list card and the button. */
 export const inWayWords = (name: string): string => `${name.toUpperCase()} IS IN`;

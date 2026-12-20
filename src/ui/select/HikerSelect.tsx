@@ -142,7 +142,8 @@ import {
 } from './selection';
 import {
   cardCount,
-  GROUPS,
+  groupHere,
+  groupsFor,
   groupWord,
   hiddenFor,
   listHikers,
@@ -156,7 +157,8 @@ import {
 import { useSelectPrefs } from './selectPrefs';
 import { boxOf, fromScreen, fromScreenBox } from '../app/fromScreen';
 import { CategoryIcon, ColorTag, KeyIcon, SpotColorTag } from './parts';
-import { SpotColorsContext, SpotLabelsContext } from './spotColorsContext';
+import { SpotColorsContext, SpotInfo, SpotLabelsContext } from './spotColorsContext';
+import { WhoHasChips } from './WhoHasChips';
 import { OwnerTag, PlayersBar, type SelectPlayer } from '../coop/PlayersBar';
 import coopStyles from '../coop/coop.module.css';
 import {
@@ -420,9 +422,8 @@ function SelectScreen({
   // spot's player) can pick.
   const [party, setParty] = useState<Party>(
     () =>
-      remembered?.party.map((id, i) =>
-        id && isOpen(id) && (!fits || fits(id, i)) ? id : null,
-      ) ?? EMPTY_PARTY,
+      remembered?.party.map((id, i) => (id && isOpen(id) && (!fits || fits(id, i)) ? id : null)) ??
+      EMPTY_PARTY,
   );
   const [starts, setStarts] = useState<Starts>(remembered?.starts ?? {});
   // The spots' player colors (19.3): the pass's, or the defaults swapped here (the tutorial).
@@ -464,11 +465,33 @@ function SelectScreen({
   }, []);
   // On the trail pass (71-phone-select-and-audit.md, section 8).
   const sorting = useSelectPrefs();
-  const { order, group: grouping, perPath, showLocked, hiddenJson } = sorting.choices;
+  const { order, group: savedGroup, perPath, showLocked, hiddenJson } = sorting.choices;
+  // GROUP BY PLAYER is pass and play's (74, section 1.3): elsewhere a saved PLAYER reads as NONE.
+  const grouping = groupHere(savedGroup, !!coop);
   const hidden = useMemo(() => hiddenFor(hiddenJson, grouping), [hiddenJson, grouping]);
+  const groupPlayers = useMemo(
+    () =>
+      coopPlayers
+        ? ([0, 1] as const).map((p) => ({
+            name: coopPlayers[p].name,
+            color: playerColor(coopPlayers[p].colorId).shade,
+            has: (id: string) => has(p, id),
+          }))
+        : null,
+    [coopPlayers, has],
+  );
   const { groups, categories } = useMemo(
-    () => listHikers(ROSTER, { order, group: grouping, perPath, hidden, showLocked, lock }),
-    [order, grouping, perPath, hidden, showLocked, lock],
+    () =>
+      listHikers(ROSTER, {
+        order,
+        group: grouping,
+        perPath,
+        hidden,
+        showLocked,
+        lock,
+        ...(groupPlayers ? { players: [groupPlayers[0]!, groupPlayers[1]!] as const } : {}),
+      }),
+    [order, grouping, perPath, hidden, showLocked, lock, groupPlayers],
   );
   // The list moved without a scroll (sorted, grouped, SHOW LOCKED): which cards are near now (66, section 3).
   useEffect(() => scheduleNearCheck(), [groups]);
@@ -846,6 +869,12 @@ function SelectScreen({
     setTeamOpen(true);
     emitTut('teamOpen');
   };
+  // Pass and play (74, section 1.3): who has each hiker, for the cards' chips.
+  const whoHas = useMemo(
+    () =>
+      coopPlayers ? (id: string) => coopPlayers.filter((_, p) => has(p as PlayerIndex, id)) : null,
+    [coopPlayers, has],
+  );
   const startTitle = members(party).some((id) => needsStart(id, starts))
     ? 'Pick a starting trait for each hiker first.'
     : undefined;
@@ -958,7 +987,7 @@ function SelectScreen({
   return (
     <PathsContext.Provider value={opener}>
       <SpotColorsContext.Provider value={spotColors}>
-        <SpotLabelsContext.Provider value={spotLabels}>
+        <SpotInfo labels={spotLabels} whoHas={whoHas}>
           <div
             ref={screenRef}
             className={styles.screen}
@@ -1050,6 +1079,7 @@ function SelectScreen({
                   height={stage.height}
                   order={order}
                   group={grouping}
+                  groups={groupsFor(!!coop)}
                   perPath={perPath}
                   showLocked={showLocked}
                   categories={categories}
@@ -1206,7 +1236,7 @@ function SelectScreen({
                   <Dropdown
                     word="GROUP BY"
                     value={grouping}
-                    options={GROUPS}
+                    options={groupsFor(!!coop)}
                     onPick={(id) => {
                       sorting.set({ group: id });
                       toTop();
@@ -1381,7 +1411,7 @@ function SelectScreen({
               </ComputerBox>
             )}
           </div>
-        </SpotLabelsContext.Provider>
+        </SpotInfo>
       </SpotColorsContext.Provider>
     </PathsContext.Provider>
   );
@@ -2010,6 +2040,7 @@ const ListCard = memo(function ListCard({
           </ColorTag>
         ))}
       {inWay && <span className={styles.tag}>{inWayWords(nameOf(inWay))}</span>}
+      {!up && <WhoHasChips hikerId={hikerId} phone={phoneStage} />}
       {dragged && <span className={styles.outline} />}
       {corner}
     </div>
@@ -2309,6 +2340,7 @@ function LiftedCard({
             onPointerLeave: () => setSide(null),
           }}
         />
+        <WhoHasChips hikerId={lifted.hikerId} />
         <span className={styles.sideLight} data-at="left" aria-hidden="true" />
         <span className={styles.sideLight} data-at="right" aria-hidden="true" />
         <span className={styles.turnArrow} data-at="left" aria-hidden="true">

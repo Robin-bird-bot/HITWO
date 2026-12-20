@@ -2,13 +2,7 @@
  * The one way the game changes (CLAUDE.md rule 1): applyAction(state, action)
  * returns a new state and never touches the one passed in.
  */
-import {
-  applyEndTurn,
-  applyPassDevice,
-  coopAfter,
-  turnReason,
-  validateEndTurn,
-} from './coop';
+import { applyEndTurn, applyPassDevice, coopAfter, turnReason, validateEndTurn } from './coop';
 import { applyEndHike, applyKeepGoing, validateEndHike, validateKeepGoing } from './endless';
 import { smogAfterAction } from './smog';
 import { scoreCaps } from './score';

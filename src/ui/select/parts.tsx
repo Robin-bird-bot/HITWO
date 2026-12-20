@@ -44,11 +44,29 @@ export function CategoryIcon({ glyph, size }: { glyph: CategoryGlyph; size: numb
       case 'unknown':
         return UNKNOWN;
       case 'family':
+      case 'players':
         return undefined;
     }
   })();
   if (glyph.kind === 'family') {
     return <FamilyMark icon={glyph.family} className={styles.catMark} />;
+  }
+  if (glyph.kind === 'players') {
+    // Pass and play's PLAYER rows (74, section 1.3): the player's color, both split for BOTH.
+    const [a = '#6B6F78', b] = glyph.colors;
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" data-players-glyph="">
+        {b ? (
+          <>
+            <path d="M12 3a9 9 0 0 0 0 18z" fill={a} />
+            <path d="M12 3a9 9 0 0 1 0 18z" fill={b} />
+          </>
+        ) : (
+          <circle cx="12" cy="12" r="9" fill={a} />
+        )}
+        <circle cx="12" cy="12" r="9" fill="none" stroke="#ffffff" strokeWidth="2" />
+      </svg>
+    );
   }
   return <Glyph path={path ?? ''} size={size} color="#ffffff" strokeWidth={2.2} />;
 }

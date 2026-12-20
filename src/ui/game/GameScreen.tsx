@@ -287,13 +287,7 @@ import { rulesLines } from '../custom/customWindow';
 import { LevelRow, PerfectionTrackerWindow } from '../perfection/PerfectionTracker';
 import { trackerOn } from '../../engine/perfection';
 import { boxOf } from '../app/fromScreen';
-import {
-  isLastTurn,
-  isUp,
-  ownerOf,
-  playerUp,
-  turnReason,
-} from '../../engine/coop';
+import { isLastTurn, isUp, ownerOf, playerUp, turnReason } from '../../engine/coop';
 import { TurnChip } from '../coop/TurnChip';
 import { HandoffScreen } from '../coop/HandoffScreen';
 import { BringAskDialog } from '../coop/BringAskHead';
@@ -599,9 +593,7 @@ export function GameScreen({
       ),
     [state],
   );
-  const turnKey = state.coop
-    ? `${state.coop.turn.at}:${state.coop.turn.player}`
-    : '';
+  const turnKey = state.coop ? `${state.coop.turn.at}:${state.coop.turn.player}` : '';
   const [turnSeen, setTurnSeen] = useState(turnKey);
   if (turnKey !== turnSeen) {
     setTurnSeen(turnKey);

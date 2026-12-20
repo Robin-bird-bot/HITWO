@@ -1,7 +1,8 @@
 /**
  * Pass and play's spots in Hiker Select (74-stamps-daily-and-pass-and-play.md,
  * section 1.3): a hiker goes only in a spot whose player has them, when
- * placing, swapping, adding (ADD TO PARTY, Enter), RANDOM and the Team Builder.
+ * placing, swapping, adding (ADD TO PARTY, Enter), RANDOM and the Team
+ * Builder; and GROUP BY PLAYER.
  */
 import { describe, expect, it } from 'vitest';
 import { baseOf, ROSTER } from '../../content/roster';
@@ -9,6 +10,7 @@ import type { PlayerIndex } from '../../engine/coop';
 import { spotFitsOf, type HasHiker } from '../coop/coopSetup';
 import { addFromLift, liftButtonFor, spotsFullWords } from './liftButton';
 import { add, canPlace, fillRandom, place, type Party } from './selection';
+import { groupHere, groupsFor, listHikers } from './sorting';
 import { pickTeam } from './teamBuilder';
 
 // Four hikers who don't keep each other out: Ana has A and B, Bo has C, both have D.
@@ -87,5 +89,63 @@ describe('74 section 1.3: each spot takes its player’s hikers', () => {
         if (id) expect(fits(id, spot), `${id} in spot ${spot}`).toBe(true);
       });
     }
+  });
+});
+
+describe('74 section 1.3: GROUP BY PLAYER', () => {
+  const players = [
+    { name: 'Ana', color: '#E06A3B', has: (id: string) => HAS(0, id) },
+    { name: 'Bo', color: '#4A90D9', has: (id: string) => HAS(1, id) },
+  ] as const;
+  const lock = (id: string) =>
+    HAS(0, id) || HAS(1, id)
+      ? ('open' as const)
+      : ROSTER.find((h) => h.id === id)?.wip
+        ? ('wip' as const)
+        : ('locked' as const);
+  const rows = (showLocked: boolean) =>
+    listHikers(ROSTER, {
+      order: 'unlock',
+      group: 'player',
+      perPath: false,
+      showLocked,
+      lock,
+      players,
+    });
+
+  it('BOTH, each player ONLY, and NEITHER with SHOW LOCKED on', () => {
+    const { groups, categories } = rows(true);
+    expect(categories.map((c) => c.name.toUpperCase())).toEqual([
+      'BOTH',
+      'ANA ONLY',
+      'BO ONLY',
+      'NEITHER',
+    ]);
+    const cards = (key: string) => groups.find((g) => g.key === key)?.cards.map((c) => c.hiker.id);
+    expect(cards('both')).toEqual([D]);
+    expect([...(cards('p1') ?? [])].sort()).toEqual([A, B].sort());
+    expect(cards('p2')).toEqual([C]);
+    expect(categories.find((c) => c.key === 'neither')?.hikers).toBe(0);
+    expect(categories.map((c) => c.glyph)).toEqual([
+      { kind: 'players', colors: ['#E06A3B', '#4A90D9'] },
+      { kind: 'players', colors: ['#E06A3B'] },
+      { kind: 'players', colors: ['#4A90D9'] },
+      { kind: 'unknown' },
+    ]);
+  });
+
+  it('SHOW LOCKED off leaves NEITHER out', () => {
+    expect(rows(false).categories.map((c) => c.key)).toEqual(['both', 'p1', 'p2']);
+  });
+
+  it('outside pass and play: not offered, and a saved PLAYER reads as NONE', () => {
+    expect(groupsFor(false).map(([id]) => id)).not.toContain('player');
+    expect(groupsFor(true).map(([id]) => id)).toContain('player');
+    expect(groupHere('player', false)).toBe('none');
+    expect(groupHere('player', true)).toBe('player');
+    expect(groupHere('class', false)).toBe('class');
+    // With no players, it's one list, as NONE.
+    const solo = listHikers(ROSTER, { order: 'unlock', group: 'player', perPath: false });
+    expect(solo.groups.map((g) => g.key)).toEqual(['all']);
   });
 });

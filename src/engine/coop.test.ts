@@ -6,14 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { applyAction, validateAction } from './applyAction';
-import {
-  actorsOf,
-  isLastTurn,
-  playerUp,
-  upHikers,
-  type CoopOrder,
-  type PlayerIndex,
-} from './coop';
+import { actorsOf, isLastTurn, playerUp, upHikers, type CoopOrder, type PlayerIndex } from './coop';
 import { deserialize, SAVE_VERSION, serialize } from './save';
 import { fixtureGame, hiker, place, run } from './test/fixtures';
 import type { Action, GameState } from './types';
