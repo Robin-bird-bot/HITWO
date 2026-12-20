@@ -1,0 +1,18 @@
+const puppeteer = require('puppeteer-core'); const chromium = require('@sparticuz/chromium');
+// node dodge-shot.js out [inspect]
+(async () => {
+  const [out, inspect] = process.argv.slice(2);
+  const b = await puppeteer.launch({ headless: true, args: chromium.args, executablePath: await chromium.executablePath() });
+  const p = await b.newPage();
+  await p.setViewport({ width: +(process.env.W || 1280), height: +(process.env.H || 960), deviceScaleFactor: +(process.env.DPR || 2) });
+  p.on('pageerror', (e) => console.log('ERR', e.message));
+  await p.goto('http://localhost:5199/HITWO/?debug=1' + (process.env.PHONEQ || '') + '#debug-minigame?game=dodge&tier=2&hikers=3&seed=4&demo=1&ids=mitchell,leah,catie&colors=orange,orange,blue', { waitUntil: 'networkidle2', timeout: 120000 });
+  await new Promise((r) => setTimeout(r, +(process.env.T || 9000)));
+  if (inspect) {
+    console.log(await p.evaluate(() => document.querySelector('[class*=_slot_]').outerHTML.slice(0, 1500)));
+    console.log(await p.evaluate(() => { const s = document.querySelector('[class*=_survive_]'); return s.outerHTML.slice(0, 1200) + '\nBOX ' + JSON.stringify((({ backgroundColor, color, borderTopColor, borderTopWidth, boxShadow, borderRadius, fontFamily }) => ({ backgroundColor, color, borderTopColor, borderTopWidth, boxShadow, borderRadius, fontFamily }))(getComputedStyle(s))); }));
+  }
+  if (process.env.DRESS) await require(process.env.DRESS)(p);
+  await p.screenshot({ path: out });
+  await b.close();
+})();

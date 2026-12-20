@@ -44,7 +44,13 @@ export interface RollOutcome {
   chance: number;
 }
 
-/** What a roll for this level can land on, points first (fewest first), then the two specials. */
+/**
+ * What a roll for this level can land on, points first (fewest first), then
+ * the two specials. Each points outcome is what it really gives: a band's
+ * value below the level's least gives the least, so it joins it and their
+ * chances add (73-wise-and-the-night-reel.md, section 3). The joined values
+ * are the lowest, so the list's order, and where a seed lands, is unchanged.
+ */
 export function rollOutcomes(level: number): RollOutcome[] {
   const band = R.bands.find((b) => level <= b.upTo) ?? R.bands[R.bands.length - 1];
   const entries = Object.entries(band?.points ?? { 1: 1 })
@@ -52,11 +58,16 @@ export function rollOutcomes(level: number): RollOutcome[] {
     .sort((a, b) => a.n - b.n);
   const total = entries.reduce((a, e) => a + e.w, 0) || 1;
   const rest = 1 - R.bonusXp - R.trinket;
-  return [
-    ...entries.map((e) => ({ kind: 'points' as const, points: e.n, chance: (e.w / total) * rest })),
-    { kind: 'xp', chance: R.bonusXp },
-    { kind: 'trinket', chance: R.trinket },
-  ];
+  const least = leastPoints(level);
+  const points: RollOutcome[] = [];
+  for (const e of entries) {
+    const n = Math.max(e.n, least);
+    const chance = (e.w / total) * rest;
+    const same = points.find((o) => o.points === n);
+    if (same) same.chance += chance;
+    else points.push({ kind: 'points', points: n, chance });
+  }
+  return [...points, { kind: 'xp', chance: R.bonusXp }, { kind: 'trinket', chance: R.trinket }];
 }
 
 /**
@@ -146,9 +157,8 @@ export function applyRollLevel(state: GameState): void {
   const outcome = force !== undefined ? forced(list, force) : drawn;
 
   if (outcome.kind === 'points') {
-    const landed = outcome.points ?? 1;
-    // A roll below the level's least gives the least (the reel shows 2 → 4).
-    const points = Math.max(landed, leastPoints(level));
+    // The outcomes already give at least the level's least (rollOutcomes).
+    const points = Math.max(outcome.points ?? 1, leastPoints(level));
     const wise = levelRollBonus(state);
     party.points += points + wise;
     party.rolls = party.rolls?.slice(1);
@@ -158,7 +168,6 @@ export function applyRollLevel(state: GameState): void {
       level,
       outcome: 'points',
       points,
-      ...(points > landed ? { landed } : {}),
       ...(wise ? { wise } : {}),
     });
     return;

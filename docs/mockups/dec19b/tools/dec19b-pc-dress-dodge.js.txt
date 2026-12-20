@@ -1,0 +1,35 @@
+// Dodge in pass and play on the computer: the split timer, then the handoff in the minigame's own style.
+module.exports = async (p) => {
+  await p.evaluate(async (handoff) => {
+    const pc = await import('/HITWO/src/content/playerColors.ts');
+    const ORANGE = pc.playerColor('orange').shade, BLUE = pc.playerColor('blue').shade;
+    const BG = 'rgb(29, 41, 24)', LINE = 'rgb(186, 201, 149)', TEXT = 'rgb(211, 223, 175)', DEEP = 'rgb(17, 26, 16)';
+    // Freeze animation for a still.
+    document.querySelectorAll('*').forEach((e) => { e.style.animationPlayState = 'paused'; });
+    const bar = document.querySelector('[class*=_bar_]');
+    const k = bar.getBoundingClientRect().width / bar.offsetWidth || 1;
+    const done = handoff ? 1 : 0.62; // Wyatt's part: all done at the handoff
+    bar.style.background = 'transparent'; bar.style.display = 'flex'; bar.style.gap = (3 / k) + 'px'; bar.style.overflow = 'visible';
+    const seg = (frac, color, fill, name) => `<span style="position:relative;flex:${frac};height:100%;background:${DEEP};outline:1px solid ${LINE};overflow:hidden;display:block;width:auto"><span style="position:absolute;left:0;top:0;bottom:0;width:${fill * 100}%;background:${color};opacity:.95"></span><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:${bar.offsetHeight * 0.55}px EditUndo, monospace;letter-spacing:.16em;color:${fill > 0.5 ? '#fff' : TEXT};">${name}</span></span>`;
+    bar.innerHTML = seg(2, ORANGE, done, 'WYATT') + seg(1, BLUE, 0, 'MOM');
+    if (!handoff) {
+      const slots = [...document.querySelectorAll('[class*=_slot_]')];
+      const catie = slots.find((s) => /CATIE/.test(s.textContent));
+      if (catie) { catie.parentElement.appendChild(catie); catie.style.opacity = '.4'; }
+      return;
+    }
+    // Wyatt's hikers are done; dim them in the roster.
+    for (const s of document.querySelectorAll('[class*=_slot_]')) if (!/CATIE/.test(s.textContent)) s.style.opacity = '.4';
+    const next = document.querySelector('[class*=_next_]'); if (next) next.style.visibility = 'hidden';
+    const z = window.innerWidth < 1000 ? 0.6 : 1;
+    const veil = document.createElement('div');
+    veil.style.cssText = `position:fixed;inset:0;z-index:9000;background:rgba(17,26,16,.62);display:grid;place-items:center;`;
+    veil.innerHTML = `<div style="width:${460 * z}px;background:${BG};border:1.5px solid ${LINE};border-radius:3px;box-shadow:0 3px 0 ${DEEP}, 0 18px 50px rgba(0,0,0,.4);text-align:center;padding:${30 * z}px ${32 * z}px ${32 * z}px;color:${TEXT};">
+      <div style="font:${14 * (z < 1 ? .8 : 1)}px EditUndo, monospace;letter-spacing:.24em;opacity:.85;margin-bottom:${18 * z}px;">PASS THE DEVICE</div>
+      <div style="font:${52 * z}px EditUndo, monospace;letter-spacing:.06em;color:${BLUE};line-height:1;margin-bottom:${30 * z}px;">MOM’S TURN</div>
+      <div style="margin:0 auto;width:${260 * z}px;height:${54 * z}px;display:grid;place-items:center;background:${TEXT};color:${BG};border-radius:3px;box-shadow:0 3px 0 ${DEEP};font:${19 * (z < 1 ? .8 : 1)}px EditUndo, monospace;letter-spacing:.18em;">CONTINUE</div>
+    </div>`;
+    document.body.appendChild(veil);
+  }, !!process.env.HANDOFF);
+  await new Promise((r) => setTimeout(r, 600));
+};

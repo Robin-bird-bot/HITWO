@@ -2352,7 +2352,8 @@ export const BALANCE = {
     /**
      * Mom's new paths (42-phase-12e.md, section 20). TODO(wyatt): every number
      * here is a first guess. Dog Mom: the chance, at its levels. Agility Class:
-     * its Energy at its levels; II: Mom's Luck while a Dog is on her tile.
+     * its Energy at its levels; II: Mom's Luck while a Dog is on her tile, and
+     * Agility Class at its learned level's Energy (73, section 2).
      */
     dogMom: { chance: [0.5, 0.75, 1] as readonly number[] },
     agilityClass: { energy: [2, 1, 0] as readonly number[] },
@@ -2551,10 +2552,13 @@ export const BALANCE = {
      *
      * Hershal. Guard Dog: [3] Appetite at night for a [15/25/50/75]% shield on
      * his tile; II: [2] / [1] Appetite / always on; III: [1] / [2] tiles next to
-     * his, then every hiker. Wise: [1/2/3/3] more XP (level 4 doubles it);
-     * III: [1] / [2] more skill points a level-up roll. Peacekeeper: a Dog's
+     * his, then every hiker (II and III at Guard Dog's learned shield). Wise:
+     * [1/2/3/3] more XP (level 4 doubles it); II gives Wise's at its learned
+     * level (73-wise-and-the-night-reel.md, section 1); III: [1] / [2] more
+     * skill points a level-up roll. Peacekeeper: a Dog's
      * Morale loss on his tile [50/75/100]% not to happen at 10 Morale; II: at
-     * [8] / [5] Morale or more / always / any hiker. Uplifting: [25/50]% for
+     * [8] / [5] Morale or more / always / any hiker, at Peacekeeper's learned
+     * chance (73, section 2). Uplifting: [25/50]% for
      * +1 Morale each phase at 10 Morale.
      */
     guardDog: {
@@ -2564,21 +2568,20 @@ export const BALANCE = {
     guardDogII: { appetite: [2, 1, 0] as readonly number[] },
     guardDogIII: { tiles: [1, 2] as readonly number[] },
     wise: { xp: [1, 2, 3, 3] as readonly number[] },
-    wiseII: { xp: 3 },
     wiseIII: { points: [1, 2] as readonly number[] },
     peacekeeper: { chance: [0.5, 0.75, 1] as readonly number[] },
     peacekeeperII: { atLeast: [8, 5, 0, 0] as readonly number[] },
     uplifting: { chance: [0.25, 0.5] as readonly number[] },
     /**
      * Sinjon. Fluff Armor II: back on [3] / [2] days after it's used (or at the
-     * next biome); III: [2] Fur. Doghouse: +[1] / +[2] Luck; II: +[2]. Pillow:
-     * [25/35/45/50]% for +1 Energy; II: [2] / [3] Energy; III: Energized
+     * next biome); III: [2] Fur. Doghouse: +[1] / +[2] Luck; II and III give
+     * Doghouse's at its learned level (73, section 2). Pillow: [25/35/45/50]%
+     * for +1 Energy; II: [2] / [3] Energy at Pillow's learned chance; III: Energized
      * (and Motivated) for [1] phase.
      */
     fluffArmorII: { days: [3, 2] as readonly number[] },
     fluffArmorIII: { fur: 2 },
     doghouse: { luck: [1, 2] as readonly number[] },
-    doghouseII: { luck: 2 },
     pillow: { chance: [0.25, 0.35, 0.45, 0.5] as readonly number[] },
     pillowII: { energy: [2, 3] as readonly number[] },
     pillowIII: { phases: 1 },

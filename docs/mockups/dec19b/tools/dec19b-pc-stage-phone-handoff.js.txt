@@ -1,0 +1,7 @@
+module.exports = async (p, out) => {
+  await p.evaluate(() => { window.__zzPhone = true; });
+  // The trail behind: hide the next-step button only; the rest is blurred.
+  await p.evaluate(() => { const n = [...document.querySelectorAll('button')].find((b) => /READ THE INFOBOARD/i.test(b.textContent)); if (n) n.style.visibility = 'hidden'; });
+  await p.screenshot({ path: out + '-plain.png' });
+  if (process.env.HANDOFF) await require('/tmp/pp/stage-handoff.js')(p, out);
+};

@@ -1,0 +1,837 @@
+/** Throwaway mock-ups (Dec 19): pass and play Co-op. #zz-coop?v=... */
+import type { CSSProperties, ReactNode } from 'react';
+import { asset } from './config/assets';
+import { hashParams } from './ui/app/useHash';
+import { Icon } from './ui/icons/Icon';
+import type { IconName } from './ui/icons/paths';
+import { HikerCard } from './ui/hikers/HikerCard';
+
+const W = 868;
+const H = 440;
+const K = 0.845;
+const SIDE = 59;
+
+const OR = '#E2683C';
+const PLAYERS = [{ name: 'WYATT', c: '#E2683C' }, { name: 'MOM', c: '#4A8FD4' }];
+const BL = '#4A8FD4';
+const YE = '#EBC04A';
+const PU = '#A06CC9';
+
+const PARTY = [
+  { id: 'mitchell', name: 'MITCHELL', c: OR, e: 0.8, a: 0.6, m: 0.7, acted: false, p: 0 },
+  { id: 'leah', name: 'LEAH', c: OR, e: 1, a: 0.9, m: 0.8, acted: true, p: 0 },
+  { id: 'loki', name: 'LOKI', c: OR, e: 0.6, a: 0.5, m: 0.9, acted: false, p: 0 },
+  { id: 'catie', name: 'CATIE', c: BL, e: 0.9, a: 0.7, m: 0.6, acted: false, p: 1 },
+];
+
+const CSS = `
+.zb{position:fixed;inset:0;background:#0f1512;color:#f1eadb;font-family:var(--font-pixel);overflow:hidden}
+.zb-h{position:absolute;left:44px;top:24px}
+.zb-h b{display:block;font-weight:normal;font-size:40px;letter-spacing:.05em;line-height:1}
+.zb-h small{display:block;margin-top:8px;font-size:13px;letter-spacing:.18em;color:#9c9585}
+.zb-n{position:absolute;font-family:var(--font-body);font-size:15px;line-height:1.45;color:#e8e0cf}
+.zb-n h3{font-family:var(--font-pixel);font-weight:normal;font-size:13px;letter-spacing:.16em;color:#e9b44c;margin:0 0 6px}
+.zb-n ul{margin:0 0 12px;padding-left:18px}
+.zb-n li{margin:0 0 4px}
+.zb-n b{color:#fff}
+.zb-cap{position:absolute;font-size:12px;letter-spacing:.16em;color:#c9c2b2}
+.ph{position:absolute;width:852px;height:393px;border-radius:46px;overflow:hidden;background:#000;box-shadow:0 0 0 9px #1c1f1d,0 0 0 11px #3a3f3b,0 18px 50px rgba(0,0,0,.6)}
+.ph[data-solo]{border-radius:0;box-shadow:none;left:0;top:0}
+.ph-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ph-dim{position:absolute;inset:0;background:rgba(20,16,12,.38)}
+.ph-isl{position:absolute;left:11px;top:133px;width:37px;height:126px;border-radius:19px;background:#000;z-index:50}
+.ph-home{position:absolute;left:356px;bottom:7px;width:140px;height:5px;border-radius:3px;background:rgba(255,255,255,.85);z-index:50}
+.ph-safe{position:absolute;top:0;bottom:21px;width:${SIDE}px;background:repeating-linear-gradient(135deg,rgba(255,80,60,.0) 0 7px,rgba(255,80,60,.0) 7px 14px)}
+.st{position:absolute;left:${SIDE}px;top:0;width:${W}px;height:${H}px;transform:scale(${K});transform-origin:0 0;color:var(--ink)}
+.pp{position:absolute;box-sizing:border-box;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:5px;box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 4px rgba(43,37,32,.35),0 6px 14px rgba(40,25,10,.3)}
+.px{font-family:var(--font-pixel);letter-spacing:.06em}
+.bd{font-family:var(--font-body)}
+.zp-party{left:8px;top:8px;width:200px;height:48px;display:flex;align-items:center;gap:9px;padding:0 10px 0 5px}
+.zp-lv{width:38px;height:38px;border-radius:4px;background:var(--ink);color:#e9b44c;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.zp-lv small{font-size:11px;color:#f1eadb;letter-spacing:.1em}.zp-lv b{font-weight:normal;font-size:20px;margin-top:2px}
+.zp-col{display:flex;flex-direction:column;gap:5px;flex:1}
+.zp-xprow{display:flex;align-items:center;gap:7px;font-size:13px}
+.zp-xp{flex:1;height:9px;border:1.5px solid var(--ink);border-radius:5px;background:var(--paper-2);overflow:hidden}
+.zp-xp i{display:block;height:100%;background:#e9b44c}
+.zp-acted{font-size:14px}
+.zp-day{left:${(W - 244) / 2}px;top:8px;width:244px;height:48px;display:flex;align-items:center;gap:6px;padding:0 6px 0 12px}
+.zp-day b{font-weight:normal;font-size:17px;margin-right:4px;white-space:nowrap}
+.zp-ph{width:36px;height:36px;border-radius:5px;display:grid;place-items:center;color:var(--ink-3)}
+.zp-ph[data-on]{background:#e9b44c;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.zp-sep{width:2px;height:28px;background:rgba(43,37,32,.3);margin:0 2px}
+.zp-wx{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#f7dc8e;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.zp-caps{left:618px;top:8px;width:136px;height:48px;display:flex;align-items:center;gap:8px;padding:0 10px}
+.zp-ab{width:52px;height:10px;border:1.5px solid var(--ink);border-radius:5px;background:var(--paper-2);overflow:hidden}
+.zp-ab i{display:block;height:100%;width:80%;background:#4f9e6e}
+.zp-caps b{font-weight:normal;font-size:18px}
+.zp-sq{width:48px;height:48px;display:grid;place-items:center;padding:0}
+.zp-badge{position:absolute;right:-7px;top:-7px;min-width:22px;height:22px;border-radius:11px;background:#c4562e;color:#fff;font-size:13px;display:grid;place-items:center;border:2px solid var(--ink);box-sizing:border-box;padding:0 4px}
+.zp-tile{left:8px;width:106px;height:68px;padding:4px;display:flex;gap:6px;transition:none}
+.zp-tile[data-sel]{left:14px;box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 4px rgba(43,37,32,.35),0 0 0 3px var(--c),0 6px 14px rgba(40,25,10,.3)}
+.zp-pic{position:relative;width:56px;height:56px;border-radius:5px;overflow:hidden;background:var(--c);box-shadow:inset 0 0 0 3px var(--c);flex:none;margin-top:2px}
+.zp-pic > div,.zp-pic img{width:100%;height:100%}
+.zp-tile[data-acted] .zp-pic{filter:grayscale(.9) brightness(.9)}
+.zp-bars{display:flex;gap:4px;align-items:flex-end;height:56px;margin-top:2px}
+.zp-bar{width:8px;height:100%;border:1.5px solid var(--ink);border-radius:3px;background:var(--paper-2);position:relative;overflow:hidden;box-sizing:border-box}
+.zp-bar i{position:absolute;left:0;right:0;bottom:0;background:var(--col)}
+.zp-tile[data-wait]{opacity:.7;background:#d9cdb2}
+.zp-tile[data-wait] .zp-pic{filter:grayscale(.5)}
+.zp-wait{position:absolute;z-index:3;left:4px;right:4px;bottom:3px;height:18px;border-radius:3px;background:var(--c);color:#fff;font-size:12px;display:grid;place-items:center;letter-spacing:.08em}
+.zp-chk{position:absolute;left:4px;bottom:3px;width:22px;height:22px;border-radius:50%;background:var(--ink);color:#f1eadb;display:grid;place-items:center;border:2px solid var(--paper)}
+.zp-num{position:absolute;right:-8px;top:-8px;width:24px;height:24px;border-radius:50%;background:var(--ink);color:#e9b44c;font-size:14px;display:grid;place-items:center;border:2px solid var(--paper)}
+.zp-group{left:8px;top:362px;width:106px;height:52px;display:flex;align-items:center;justify-content:center;gap:7px;font-size:14px}
+.zp-turn{left:624px;top:64px;width:236px;height:76px;display:flex;align-items:center;gap:10px;padding:0 6px 0 8px}
+.zp-turn .zp-pic{width:54px;height:54px;border-radius:50%;box-shadow:0 0 0 3px var(--c);margin:0}
+.zp-turn b{display:block;font-weight:normal;font-size:16px;line-height:1.1}
+.zp-turn small{display:block;font-size:13px;color:var(--ink-2);margin-top:3px}
+.zp-mini{display:flex;gap:10px;margin-top:5px;font-size:14px;align-items:center}
+.zp-mini span{display:flex;gap:4px;align-items:center}
+.zp-pull{margin-left:auto;width:30px;height:60px;border-left:1.5px solid rgba(43,37,32,.3);display:grid;place-items:center}
+.zp-pull > span{display:grid;transform:rotate(90deg)}
+.zp-tool{top:380px;width:64px;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;padding:0}
+.zp-zoom{left:808px;width:52px;height:52px;display:grid;place-items:center;padding:0}
+.zp-next{left:340px;top:380px;width:298px;height:52px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:15px}
+.zp-end{position:absolute;left:648px;top:376px;width:212px;height:56px;box-sizing:border-box;border-radius:6px;background:#e9b44c;border:2px solid var(--ink);box-shadow:0 6px 14px rgba(40,25,10,.3);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--ink)}
+.zp-end b{font-weight:normal;font-size:17px}.zp-end small{font-family:var(--font-body);font-size:13px}
+.zw{position:absolute;width:0;height:0}
+.zw-ring{position:absolute;left:-122px;top:-122px;width:244px;height:244px;border-radius:50%;border:3px dashed rgba(43,37,32,.55)}
+.zw-b{position:absolute;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-30px)}
+.zw-b[data-small]{transform:translate(-50%,-26px)}
+.zw-b .zw-l{position:absolute}
+.zw-b[data-side='t'] .zw-l{bottom:calc(100% + 4px)}
+.zw-b[data-side='b'] .zw-l{top:calc(100% + 2px)}
+.zw-b[data-side='r'] .zw-l{left:calc(100% + 6px);top:14px}
+.zw-b[data-side='l'] .zw-l{right:calc(100% + 6px);top:14px}
+.zw-c{width:60px;height:60px;border-radius:50%;background:var(--paper);border:2.5px solid var(--ink);display:grid;place-items:center;box-shadow:0 5px 12px rgba(40,25,10,.35)}
+.zw-b[data-small] .zw-c{width:52px;height:52px}
+.zw-b[data-off] .zw-c{background:repeating-linear-gradient(135deg,#e6d7b6 0 6px,#ddcca7 6px 12px);color:var(--ink-3)}
+.zw-cost{white-space:nowrap;margin-top:-11px;background:var(--ink);color:#f1eadb;border-radius:10px;padding:2px 8px;font-family:var(--font-body);font-weight:700;font-size:13px;display:flex;gap:3px;align-items:center;z-index:1}
+.zw-l{background:var(--paper);border:1.5px solid rgba(43,37,32,.35);border-radius:4px;padding:2px 7px;font-size:13px;white-space:nowrap}
+.zw-title{position:absolute;transform:translate(-50%,0);white-space:nowrap;background:var(--ink);color:#f1eadb;padding:5px 12px;border-radius:5px;font-size:14px}
+.dr{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;background:var(--paper);border:2px solid var(--ink);box-shadow:0 10px 30px rgba(20,12,6,.45)}
+.dr-h{display:flex;align-items:center;gap:10px;height:60px;padding:0 8px 0 12px;border-bottom:2px solid rgba(43,37,32,.25);flex:none}
+.dr-h b{font-weight:normal;font-size:18px}.dr-h small{font-size:13px;color:var(--ink-2);margin-left:auto}
+.dr-x{width:48px;height:48px;border-radius:6px;border:2px solid var(--ink);display:grid;place-items:center;background:var(--paper-2);flex:none}
+.dr-b{flex:1;overflow:hidden;padding:12px 14px;display:flex;flex-direction:column;gap:12px;position:relative}
+.dr-lab{display:flex;justify-content:space-between;font-size:13px;color:var(--ink-2);letter-spacing:.1em}
+.dr-row{display:flex;gap:8px}
+.dr-empty{width:84px;height:118px;border-radius:7px;background:#d9c7a1;border:2px solid rgba(43,37,32,.25);display:grid;place-items:center;color:rgba(43,37,32,.35)}
+.dr-res{width:64px;height:64px;border-radius:8px;background:var(--paper-2);display:grid;place-items:center;position:relative}
+.dr-res img{width:54px;height:54px;object-fit:contain}
+.dr-res i{position:absolute;right:-5px;bottom:-5px;min-width:22px;height:22px;border-radius:5px;background:var(--paper);border:1.5px solid var(--ink);font-style:normal;font-size:13px;display:grid;place-items:center;font-family:var(--font-pixel)}
+.dr-slot{width:84px;height:84px;border:2px dashed rgba(43,37,32,.35);border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:12px;color:var(--ink-2)}
+.dr-tilecard{background:var(--paper-2);border-radius:8px;padding:10px 12px;display:flex;gap:10px;align-items:center}
+.dr-tilecard b{display:block;font-weight:normal;font-size:15px}
+.dr-tilecard span{font-family:var(--font-body);font-size:14px;color:var(--ink-2)}
+.btn{box-sizing:border-box;height:48px;border-radius:6px;border:2px solid var(--ink);background:var(--paper);display:flex;align-items:center;justify-content:center;gap:7px;font-size:14px;padding:0 14px;white-space:nowrap}
+.btn[data-gold]{background:#e9b44c}
+.dr-more{position:absolute;left:0;right:0;bottom:0;height:46px;background:linear-gradient(transparent,var(--paper) 70%);display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;font-size:13px;color:var(--ink-2)}
+.fr-rib{display:flex;align-items:center;gap:10px;height:60px;padding:0 8px 0 14px;background:var(--c);color:#fff;flex:none}
+.fr-rib b{font-weight:normal;font-size:20px;text-shadow:0 2px 0 rgba(0,0,0,.25)}
+.fr-dia{width:14px;height:14px;transform:rotate(45deg);border:2px solid #fff;margin:0 2px}
+.fr-stat{display:grid;grid-template-columns:22px 92px 1fr;align-items:center;gap:8px;font-size:15px}
+.fr-stat small{grid-column:3;font-family:var(--font-body);font-size:13px;color:var(--ink-2);margin-top:-4px}
+.fr-bar{height:14px;border:1.5px solid var(--ink);border-radius:7px;background:var(--paper-2);overflow:hidden}
+.fr-bar i{display:block;height:100%}
+.chip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:18px;background:#d8ecd8;border:1.5px solid #3e8e5e;font-family:var(--font-body);font-size:14px}
+.trait{display:flex;flex-direction:column;align-items:center;gap:4px;width:74px;font-size:12px;text-align:center}
+.trait span{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--ink);background:var(--paper-2)}
+.lg-d{font-size:13px;color:var(--ink-2);letter-spacing:.12em;border-bottom:1.5px solid rgba(43,37,32,.2);padding-bottom:4px}
+.lg-e{display:flex;gap:10px;font-family:var(--font-body);font-size:15px;line-height:1.35}
+.lg-e .zp-pic{width:30px;height:30px;border-radius:50%;margin:0}
+.toast{position:absolute;left:${W / 2}px;top:64px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:6px 6px 6px 16px;font-family:var(--font-body);font-size:15px;white-space:nowrap}
+.cf-back{position:absolute;inset:-10px -80px -40px -80px;background:rgba(18,14,10,.55)}
+.cf{left:${(W - 540) / 2}px;top:96px;width:540px;padding:22px 24px 20px;display:flex;flex-direction:column;gap:14px}
+.cf h2{margin:0;font-weight:normal;font-size:22px;font-family:var(--font-pixel)}
+.cf p{margin:0;font-family:var(--font-body);font-size:17px;line-height:1.4}
+.cf-row{display:flex;gap:12px;justify-content:flex-end;margin-top:6px}
+.cf .btn{height:56px;font-size:16px;padding:0 22px}
+.sc{position:absolute;left:0;top:0;width:${W}px;height:${H}px}
+.sc-bg{position:absolute;left:-80px;right:-80px;top:0;bottom:-30px;background:#f4ecd8}
+.sc-hbg{position:absolute;left:-80px;right:-80px;top:0;height:58px;background:linear-gradient(90deg,#2f4a36,#3f6146 60%,#4b6e4f);border-bottom:2px solid var(--ink)}
+.sc-h{position:absolute;left:0;right:0;top:0;height:58px;display:flex;align-items:center;gap:10px;padding:0 4px 0 6px;color:#f1eadb}
+.sc-h b{font-weight:normal;font-size:20px;letter-spacing:.08em}
+.sc-node{width:30px;height:30px;border-radius:50%;background:#f1eadb;color:#2f4a36;display:grid;place-items:center}
+.sc-chip{height:44px;border-radius:22px;background:rgba(241,234,219,.95);color:var(--ink);display:flex;align-items:center;gap:7px;padding:0 12px 0 5px;font-size:14px}
+.sc-chip .zp-pic{width:36px;height:36px;border-radius:50%;margin:0}
+.sc-cards{position:absolute;left:0;right:0;top:70px;display:flex;justify-content:center;gap:12px}
+.sc-picks{position:absolute;left:0;right:0;top:304px;display:flex;justify-content:center;align-items:center;gap:8px;font-family:var(--font-body);font-size:15px}
+.sc-pick{height:48px;border-radius:24px;border:2px solid rgba(43,37,32,.35);background:var(--paper);display:flex;align-items:center;gap:6px;padding:0 14px 0 6px;font-family:var(--font-pixel);font-size:14px}
+.sc-pick[data-on]{border-color:#e9b44c;box-shadow:0 0 0 3px #e9b44c}
+.sc-pick img{width:36px;height:36px;object-fit:contain}
+.sc-f{position:absolute;left:0;right:0;bottom:0;height:72px;display:flex;align-items:center;gap:10px;padding:0 4px 0 6px}
+.sc-fl{position:absolute;left:-80px;right:-80px;bottom:72px;height:2px;background:rgba(43,37,32,.2)}
+.sc-msg{font-family:var(--font-body);font-size:15px;color:var(--ink-2);margin-right:auto;display:flex;align-items:center;gap:6px}
+.sc-take{height:56px;padding:0 22px;font-size:16px}
+.call{position:absolute;background:#fffaf0;color:#2a1d16;border:2px solid #ff5a3c;border-radius:6px;padding:3px 7px;font:700 12px/1.25 'DM Sans',system-ui,sans-serif;box-shadow:0 2px 6px rgba(0,0,0,.35);z-index:60;white-space:nowrap}
+`;
+
+function Pic({ id, c, style }: { id: string; c: string; style?: CSSProperties }) {
+  return (
+    <div className="zp-pic" style={{ '--c': c, ...style } as CSSProperties}>
+      <img src={asset(`portraits/${id}.png`)} alt="" style={{ objectFit: 'cover' }} />
+    </div>
+  );
+}
+
+function TopRow() {
+  return (
+    <>
+      <div className="pp zp-party px">
+        <div className="zp-lv">
+          <small>LV</small>
+          <b>3</b>
+        </div>
+        <div className="zp-col">
+          <div className="zp-xprow">
+            PARTY
+            <span className="zp-xp">
+              <i style={{ width: '40%' }} />
+            </span>
+          </div>
+          <div className="zp-acted">2 OF 4 ACTED</div>
+        </div>
+      </div>
+      <div className="pp zp-day px">
+        <b>DAY 1</b>
+        <span className="zp-ph" data-on>
+          <Icon name="sunrise" size={22} />
+        </span>
+        <span className="zp-ph">
+          <Icon name="sun" size={22} />
+        </span>
+        <span className="zp-ph">
+          <Icon name="moon" size={22} />
+        </span>
+        <span className="zp-sep" />
+        <span className="zp-wx">
+          <Icon name="sun" size={22} />
+        </span>
+      </div>
+      <div className="pp zp-caps px">
+        <span className="zp-ab">
+          <i />
+        </span>
+        <Icon name="acorn" size={22} color="#B8863F" />
+        <b>12</b>
+      </div>
+      <div className="pp zp-sq" style={{ left: 760, top: 8 }}>
+        <Icon name="book" size={26} />
+        <span className="zp-badge px">6</span>
+      </div>
+      <div className="pp zp-sq" style={{ left: 812, top: 8 }}>
+        <Icon name="menu" size={26} />
+      </div>
+    </>
+  );
+}
+
+function Strip({ sel = 0, order, turn = 0 }: { sel?: number; order?: number[]; turn?: number }) {
+  return (
+    <>
+      {PARTY.map((h, i) => (
+        <div
+          key={h.id}
+          className="pp zp-tile"
+          data-sel={i === sel || undefined}
+          data-acted={h.acted || undefined}
+          data-wait={(h.p !== turn) || undefined}
+          style={{ top: 64 + i * 74, '--c': h.c } as CSSProperties}
+        >
+          {h.p !== turn && <span className="zp-wait px">{PLAYERS[h.p]!.name}</span>}
+          <Pic id={h.id} c={h.c} />
+          <div className="zp-bars">
+            {[
+              [h.e, 'var(--paper-energy)'],
+              [h.a, 'var(--paper-appetite)'],
+              [h.m, 'var(--paper-morale)'],
+            ].map(([v, col], k) => (
+              <span key={k} className="zp-bar" style={{ '--col': col } as CSSProperties}>
+                <i style={{ height: `${(v as number) * 100}%` }} />
+              </span>
+            ))}
+          </div>
+          {h.acted && (
+            <span className="zp-chk">
+              <Icon name="check" size={14} strokeWidth={3} />
+            </span>
+          )}
+          {order?.[i] ? <span className="zp-num px">{order[i]}</span> : null}
+        </div>
+      ))}
+      <div className="pp zp-group px">
+        <Icon name="users" size={20} /> GROUP
+      </div>
+    </>
+  );
+}
+
+function TurnCard() {
+  return (
+    <div className="pp zp-turn px" style={{ '--c': OR } as CSSProperties}>
+      <Pic id="mitchell" c={OR} />
+      <div>
+        <b>MITCHELL</b>
+        <small style={{ color: OR }}>WYATT’S TURN</small>
+        <div className="zp-mini">
+          <span>
+            <Icon name="backpack" size={17} /> 2/4
+          </span>
+          <span>
+            <Icon name="package" size={17} /> 7
+          </span>
+        </div>
+      </div>
+      <span className="zp-pull">
+        <span>
+          <Icon name="chevronDown" size={26} strokeWidth={2.6} />
+        </span>
+      </span>
+    </div>
+  );
+}
+
+function Tools({ next = true }: { next?: boolean }) {
+  const tools: [IconName, string][] = [
+    ['menu', 'LEGEND'],
+    ['road', 'ROUTES'],
+    ['crosshair', 'CENTRE'],
+  ];
+  return (
+    <>
+      {tools.map(([icon, word], i) => (
+        <div key={word} className="pp zp-tool px" style={{ left: 124 + i * 70 }}>
+          <Icon name={icon} size={20} strokeWidth={2.4} />
+          {word}
+        </div>
+      ))}
+      <div className="pp zp-zoom" style={{ top: 260 }}>
+        <Icon name="plus" size={26} strokeWidth={2.6} />
+      </div>
+      <div className="pp zp-zoom" style={{ top: 316 }}>
+        <Icon name="minus" size={26} strokeWidth={2.6} />
+      </div>
+      {next && (
+        <div className="pp zp-next px">
+          <Icon name="sign" size={22} /> READ THE INFOBOARD <span style={{ fontSize: 18 }}>→</span>
+        </div>
+      )}
+      <div className="zp-end px">
+        <b>DONE · MOM’S TURN</b>
+        <small>2 hikers haven’t acted</small>
+      </div>
+    </>
+  );
+}
+
+
+const C2 = `
+.lap{position:absolute;width:896px;height:560px;border-radius:14px;overflow:hidden;background:#101512;box-shadow:0 0 0 10px #2a2e2c,0 0 0 12px #454b47,0 18px 50px rgba(0,0,0,.6)}
+.lap > .stg{position:absolute;left:0;top:0;width:1600px;height:1000px;transform:scale(.56);transform-origin:0 0;color:#f1eadb;font-family:var(--font-pixel)}
+.sw{position:absolute;inset:0;background:radial-gradient(900px 600px at 30% 20%,#2d4a3a,transparent 70%),radial-gradient(800px 600px at 80% 80%,#3a2f4f,transparent 70%),#141c18}
+.h1{position:absolute;left:0;right:0;top:70px;text-align:center;font-size:54px;letter-spacing:.06em}
+.h1s{position:absolute;left:0;right:0;top:146px;text-align:center;font-family:var(--font-body);font-size:24px;color:#c9c2b2}
+.pl{display:inline-flex;align-items:center;gap:10px;padding:0 18px;height:44px;border-radius:22px;color:#fff;font-size:22px;letter-spacing:.08em}
+.tc{position:absolute;top:220px;width:440px;height:560px;border-radius:18px;background:rgba(241,234,219,.06);border:3px solid rgba(241,234,219,.25);display:flex;flex-direction:column;align-items:center;gap:18px;padding:34px 26px;box-sizing:border-box}
+.tc[data-on]{border-color:#e9b44c;background:rgba(233,180,76,.12);box-shadow:0 0 0 6px rgba(233,180,76,.2)}
+.tc b{font-weight:normal;font-size:40px;letter-spacing:.08em}
+.tc p{margin:0;font-family:var(--font-body);font-size:22px;line-height:1.35;text-align:center;color:#e8e0cf}
+.rows{display:flex;flex-direction:column;gap:12px;width:100%;margin-top:6px}
+.rw{display:flex;align-items:center;gap:10px;font-size:18px;color:#c9c2b2;letter-spacing:.08em}
+.rw > span:first-child{width:130px}
+.ch{width:56px;height:40px;border-radius:8px;display:grid;place-items:center;color:#fff;font-size:18px}
+.ar{color:#9c9585;font-size:20px}
+.bt{position:absolute;height:72px;border-radius:10px;display:grid;place-items:center;font-size:26px;letter-spacing:.08em;border:3px solid rgba(241,234,219,.55);box-sizing:border-box}
+.bt[data-gold]{background:#e9b44c;color:#2b2520;border-color:#2b2520}
+.spot{position:absolute;top:170px;width:300px;height:430px;border-radius:14px;border:4px solid var(--c);box-sizing:border-box;display:grid;place-items:center;background:rgba(16,22,19,.6)}
+.spot .tg{position:absolute;left:-4px;top:-22px;height:38px;padding:0 14px;border-radius:8px 8px 0 0;background:var(--c);color:#fff;font-size:20px;display:flex;align-items:center;gap:8px;letter-spacing:.08em}
+.pop{position:absolute;background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+.pop b{font-weight:normal;font-size:20px;letter-spacing:.08em}
+.pop .o{height:56px;border-radius:8px;border:3px solid var(--ink);display:flex;align-items:center;gap:12px;padding:0 16px;font-size:22px;letter-spacing:.08em}
+.pop .o i{width:24px;height:24px;border-radius:50%;display:block}
+.pbar{position:absolute;left:40px;top:96px;display:flex;align-items:center;gap:14px;font-size:20px;letter-spacing:.1em;color:#c9c2b2}
+.pchip{display:inline-flex;align-items:center;gap:10px;height:48px;padding:0 16px;border-radius:10px;border:3px solid var(--c);color:#fff;font-size:22px;letter-spacing:.08em;background:rgba(0,0,0,.25)}
+.pchip i{width:22px;height:22px;border-radius:50%;background:var(--c);display:block}
+.chip-turn{position:absolute;left:${(868 - 200) / 2}px;top:62px;width:200px;height:34px;border-radius:17px;color:#fff;display:grid;place-items:center;font-size:14px;letter-spacing:.1em;box-shadow:0 0 0 2px #2b2520}
+.ho-dim{position:absolute;inset:-60px -90px;background:rgba(14,18,16,.86)}
+.ho{position:absolute;left:${(868 - 520) / 2}px;top:46px;width:520px;display:flex;flex-direction:column;align-items:center;gap:12px;color:#f1eadb}
+.ho small{font-size:14px;letter-spacing:.18em;color:#c9c2b2}
+.ho b{font-weight:normal;font-size:46px;letter-spacing:.08em}
+.ho p{margin:0;font-family:var(--font-body);font-size:16px;color:#e8e0cf}
+.ho .faces{display:flex;gap:12px}
+.ho .face{width:84px;height:84px;border-radius:10px;overflow:hidden;box-shadow:0 0 0 4px var(--c)}
+.ho .face img{width:100%;height:100%;object-fit:cover}
+.ho .go{margin-top:8px;width:300px;height:64px;border-radius:10px;background:#e9b44c;color:#2b2520;border:3px solid #2b2520;display:grid;place-items:center;font-size:22px;letter-spacing:.1em}
+.ord{position:absolute;inset:-10px -90px -40px -90px;background:rgba(14,18,16,.92)}
+.ord-h{position:absolute;left:0;right:0;top:18px;text-align:center;color:#f1eadb}
+.ord-h b{font-weight:normal;font-size:26px;letter-spacing:.08em;display:block}
+.ord-h span{font-family:var(--font-body);font-size:15px;color:#c9c2b2}
+.ot{position:absolute;top:100px;width:170px;height:228px;border-radius:12px;border:4px solid var(--c);background:rgba(241,234,219,.06);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:30px;color:#f1eadb}
+.ot .n{position:absolute;left:-14px;top:-14px;width:40px;height:40px;border-radius:50%;background:#e9b44c;color:#2b2520;border:3px solid #2b2520;display:grid;place-items:center;font-size:20px}
+.ot .pp2{position:absolute;top:6px;left:6px;right:6px;height:20px;border-radius:5px;background:var(--c);color:#fff;font-size:12px;display:grid;place-items:center;letter-spacing:.1em}
+.ot img{width:110px;height:110px;border-radius:10px;object-fit:cover}
+.ot b{font-weight:normal;font-size:16px;letter-spacing:.06em}
+.ot .mv{display:flex;gap:8px;margin-top:2px}
+.ot .mv span{width:52px;height:40px;border-radius:7px;border:2px solid rgba(241,234,219,.5);display:grid;place-items:center;font-size:18px}
+.sb{position:absolute;inset:0;background:#efe4c8;color:#2b2520}
+.sb h2{position:absolute;left:80px;top:46px;margin:0;font-weight:normal;font-size:52px;letter-spacing:.06em}
+.sb .ov{position:absolute;right:80px;top:40px;display:flex;align-items:center;gap:20px}
+.sb .ov b{font-weight:normal;font-size:84px;line-height:1}
+.sb .ov span{font-family:var(--font-body);font-size:22px;color:#6b5a48;text-align:right}
+.st2{position:absolute;left:80px;right:80px;top:170px;border-collapse:collapse;font-size:24px}
+.st2 th{text-align:left;font-weight:normal;font-size:18px;letter-spacing:.12em;color:#6b5a48;padding:0 14px 12px}
+.st2 td{padding:14px;border-top:2px solid rgba(43,37,32,.18)}
+.st2 td.g{font-size:30px;width:70px;text-align:center}
+.st2 td.team{color:#6b5a48;font-family:var(--font-body);font-size:20px}
+.st2 .pc{display:inline-flex;align-items:center;gap:10px;color:#fff;padding:4px 14px;border-radius:8px}
+.st2 td.pv{font-size:26px}
+.st2 td.pv small{font-family:var(--font-body);font-size:17px;color:#6b5a48;margin-left:6px}
+.lap-note{position:absolute;font-family:var(--font-body);font-size:20px;color:#6b5a48}
+.ovl{position:absolute}
+`;
+
+const PICS = ['mitchell', 'leah', 'loki', 'catie'];
+const NAMES = ['MITCHELL', 'LEAH', 'LOKI', 'CATIE'];
+const OWN = [0, 0, 0, 1];
+
+function Laptop({ children }: { children: ReactNode }) {
+  return (
+    <div className="lap">
+      <div className="stg">{children}</div>
+    </div>
+  );
+}
+
+function Turns() {
+  const W = PLAYERS[0]!;
+  const M = PLAYERS[1]!;
+  const chip = (p: typeof W) => (
+    <span className="ch" style={{ background: p.c }}>
+      {p.name[0]}
+    </span>
+  );
+  const rows = (pairs: (typeof W)[][]) => (
+    <div className="rows">
+      {['MORNING', 'AFTERNOON', 'NIGHT', 'MORNING'].map((ph, i) => (
+        <div key={i} className="rw">
+          <span>{ph}</span>
+          {chip(pairs[i]![0]!)}
+          <span className="ar">→</span>
+          {chip(pairs[i]![1]!)}
+        </div>
+      ))}
+    </div>
+  );
+  return (
+    <>
+      <div className="sw" />
+      <div className="h1">HOW DO YOU TAKE TURNS?</div>
+      <div className="h1s">
+        <span className="pl" style={{ background: W.c }}>WYATT</span>&nbsp;&nbsp;and&nbsp;&nbsp;
+        <span className="pl" style={{ background: M.c }}>MOM</span>&nbsp;&nbsp;on this device
+      </div>
+      <div className="tc" style={{ left: 90 }} data-on>
+        <b>NORMAL</b>
+        <p>Wyatt plays first, then Mom. The same every phase.</p>
+        {rows([[W, M], [W, M], [W, M], [W, M]])}
+      </div>
+      <div className="tc" style={{ left: 580 }}>
+        <b>SERPENTINE</b>
+        <p>Whoever went second goes first next phase.</p>
+        {rows([[W, M], [M, W], [W, M], [M, W]])}
+      </div>
+      <div className="tc" style={{ left: 1070 }}>
+        <b>CHOSEN</b>
+        <p>Each morning, put the hikers in order. It holds for the whole day.</p>
+        <div className="rows" style={{ alignItems: 'center', gap: 10 }}>
+          {[0, 3, 1, 2].map((k, i) => (
+            <div key={k} className="rw" style={{ gap: 14 }}>
+              <span style={{ width: 30, color: '#e9b44c' }}>{i + 1}</span>
+              <img src={asset(`portraits/${PICS[k]}.png`)} alt="" style={{ width: 44, height: 44, borderRadius: 8, objectFit: 'cover', boxShadow: `0 0 0 3px ${PLAYERS[OWN[k]!]!.c}` }} />
+              <span style={{ width: 160, color: '#f1eadb' }}>{NAMES[k]}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="bt" style={{ left: 90, top: 860, width: 220 }}>‹ BACK</div>
+      <div className="bt" data-gold style={{ left: 1290, top: 860, width: 220 }}>NEXT ›</div>
+    </>
+  );
+}
+
+function SelectCoop() {
+  return (
+    <>
+      <div className="sw" />
+      <div style={{ position: 'absolute', left: 40, top: 30, fontSize: 34, letterSpacing: '.08em' }}>CHOOSE YOUR HIKERS</div>
+      <div className="pbar">
+        PLAYERS
+        <span className="pchip" style={{ '--c': PLAYERS[0]!.c } as CSSProperties}>
+          <i /> WYATT ▾
+        </span>
+        <span className="pchip" style={{ '--c': PLAYERS[1]!.c } as CSSProperties}>
+          <i /> MOM ▾
+        </span>
+        <span style={{ fontFamily: 'var(--font-body)', fontSize: 20, letterSpacing: 0, marginLeft: 8 }}>
+          Tap a spot’s name tag to give it to the other player.
+        </span>
+      </div>
+      <div className="bt" data-gold style={{ left: 1330, top: 22, width: 230, height: 60, fontSize: 22 }}>START HIKE</div>
+      {PICS.map((id, i) => (
+        <div key={id} className="spot" style={{ left: 60 + i * 380, '--c': PLAYERS[OWN[i]!]!.c } as CSSProperties}>
+          <span className="tg">
+            {PLAYERS[OWN[i]!]!.name} ▾
+          </span>
+          <HikerCard hikerId={id} scale={0.95} side="front" />
+        </div>
+      ))}
+      <div className="pop" style={{ left: 1150, top: 150, width: 300 }}>
+        <b>WHO PLAYS CATIE?</b>
+        <span className="o">
+          <i style={{ background: PLAYERS[0]!.c }} /> WYATT
+        </span>
+        <span className="o" style={{ background: 'rgba(74,143,212,.18)', boxShadow: '0 0 0 3px #4A8FD4' }}>
+          <i style={{ background: PLAYERS[1]!.c }} /> MOM ✓
+        </span>
+      </div>
+      <div style={{ position: 'absolute', left: 60, top: 660, right: 60, fontFamily: 'var(--font-body)', fontSize: 22, color: '#c9c2b2' }}>
+        Wyatt plays 3 hikers, Mom plays 1. Each player’s hikers wear their color everywhere: frames, tokens and minigames.
+      </div>
+    </>
+  );
+}
+
+function TurnChip({ p }: { p: number }) {
+  return (
+    <span className="chip-turn px" style={{ background: PLAYERS[p]!.c }}>
+      {PLAYERS[p]!.name}’S TURN
+    </span>
+  );
+}
+
+function Handoff() {
+  return (
+    <>
+      <div className="ho-dim" />
+      <div className="ho px">
+        <small>PASS THE DEVICE</small>
+        <b style={{ color: '#8fbfee' }}>MOM’S TURN</b>
+        <div className="faces">
+          <span className="face" style={{ '--c': PLAYERS[1]!.c } as CSSProperties}>
+            <img src={asset('portraits/catie.png')} alt="" />
+          </span>
+        </div>
+        <p>Morning · Catie</p>
+        <span className="go">CONTINUE</span>
+      </div>
+    </>
+  );
+}
+
+function Order() {
+  const ord = [0, 3, 1, 2];
+  return (
+    <>
+      <div className="ord" />
+      <div className="ord-h px">
+        <b>DAY 2 · WHO GOES WHEN?</b>
+        <span>The order holds all day: morning, afternoon and night.</span>
+      </div>
+      {ord.map((k, i) => (
+        <div key={k} className="ot px" style={{ left: 70 + i * 190, '--c': PLAYERS[OWN[k]!]!.c } as CSSProperties}>
+          <span className="n">{i + 1}</span>
+          <span className="pp2">{PLAYERS[OWN[k]!]!.name}</span>
+          <img src={asset(`portraits/${PICS[k]}.png`)} alt="" />
+          <b>{NAMES[k]}</b>
+          <span className="mv">
+            <span>◂</span>
+            <span>▸</span>
+          </span>
+        </div>
+      ))}
+      <div className="bt px" data-gold style={{ left: 868 - 8 - 220, top: 376, width: 220, height: 56, fontSize: 18, color: '#2b2520' }}>
+        START DAY ›
+      </div>
+      <div className="px" style={{ position: 'absolute', left: 70, top: 392, fontFamily: 'var(--font-body)', fontSize: 14, color: '#c9c2b2' }}>
+        Drag a hiker, or use the arrows. Either player can change it.
+      </div>
+    </>
+  );
+}
+
+/** Screen px overlays on the Dodge still (852 × 393). */
+function DodgeCoop({ hand }: { hand: boolean }) {
+  return (
+    <>
+      <img src={`${import.meta.env.BASE_URL}zz/dodge.png`} alt="" style={{ position: 'absolute', inset: 0, width: 852, height: 393 }} />
+      <div className="ovl px" style={{ left: 329, top: 9, width: 245, height: 22, background: '#1f2a1d', borderRadius: 3, display: 'flex', alignItems: 'center', gap: 4, padding: '0 6px', boxSizing: 'border-box', color: '#d9e4b8', fontSize: 9, letterSpacing: '.08em' }}>
+        <span style={{ flex: 2, height: 10, borderRadius: 2, background: `linear-gradient(90deg,${OR} 55%, rgba(226,104,60,.35) 55%)`, position: 'relative' }} />
+        <span style={{ flex: 1, height: 10, borderRadius: 2, background: 'rgba(74,143,212,.4)' }} />
+      </div>
+      <div className="ovl px" style={{ left: 336, top: 33, width: 236, display: 'flex', justifyContent: 'space-between', fontSize: 8, letterSpacing: '.1em', color: '#2b3a22' }}>
+        <span>WYATT · 20 S</span>
+        <span>MOM · 10 S</span>
+      </div>
+      <div className="ovl px" style={{ left: 172, top: 344, width: 507, height: 41, background: '#1e281b', borderRadius: 3, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 18, color: '#d9e4b8', fontSize: 9, letterSpacing: '.06em' }}>
+        {PICS.map((id, i) => i === 2 ? null : (
+          <span key={id} style={{ display: 'flex', alignItems: 'center', gap: 6, opacity: OWN[i] === 1 && !hand ? 0.45 : 1, padding: '3px 6px', borderRadius: 3, boxShadow: i === 0 && !hand ? '0 0 0 1.5px #d9e4b8' : 'none' }}>
+            <span style={{ width: 12, height: 14, background: PLAYERS[OWN[i]!]!.c, borderRadius: 2 }} />
+            <span>
+              {NAMES[i]}
+              <br />
+              {OWN[i] === 1 ? 'MOM · NEXT' : '♥♥'}
+            </span>
+          </span>
+        ))}
+      </div>
+      {hand && (
+        <>
+          <div style={{ position: 'absolute', inset: 0, background: 'rgba(20,28,18,.84)' }} />
+          <div className="ho px" style={{ left: (852 - 520) / 2, top: 60 }}>
+            <small>WYATT’S PART IS DONE · PASS THE DEVICE</small>
+            <b style={{ color: '#8fbfee' }}>MOM’S PART</b>
+            <div className="faces">
+              <span className="face" style={{ '--c': PLAYERS[1]!.c } as CSSProperties}>
+                <img src={asset('portraits/catie.png')} alt="" />
+              </span>
+            </div>
+            <p>10 seconds of Bees with Catie</p>
+            <span className="go">CONTINUE</span>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+function Score() {
+  const rows: [string, string, string, ReactNode, ReactNode][] = [
+    ['Challenges passed', '41/48 ×1.9', 'A', <>31<small>/36</small></>, <>10<small>/12</small></>],
+    ['Caps collected', '96 / 75', 'P+', <>68<small>+5 shared</small></>, <>23</>],
+    ['Items crafted', '14 / 15', 'A+', <>9</>, <>5</>],
+    ['Party level', '11 / 10', 'P', <span className="team">team</span>, <span className="team">team</span>],
+    ['Days', '19 / 18', 'A', <span className="team">team</span>, <span className="team">team</span>],
+    ['Injuries sustained', '−2', 'P', <>1<small>of 3 hikers</small></>, <>1<small>of 1</small></>],
+    ['Hikers abandoned', '−0', 'P', <>0</>, <>0</>],
+  ];
+  return (
+    <div className="sb px">
+      <h2>HOW THE HIKE SCORED</h2>
+      <div className="ov">
+        <span>
+          OVERALL
+          <br />
+          ON MEDIUM
+        </span>
+        <b>A+</b>
+      </div>
+      <table className="st2">
+        <thead>
+          <tr>
+            <th>ROW</th>
+            <th>THE PARTY</th>
+            <th />
+            <th>
+              <span className="pc" style={{ background: OR }}>WYATT · 3 HIKERS</span>
+            </th>
+            <th>
+              <span className="pc" style={{ background: '#4A8FD4' }}>MOM · 1 HIKER</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([r, v, g, a, b]) => (
+            <tr key={r}>
+              <td style={{ fontFamily: 'var(--font-body)', fontSize: 24 }}>{r}</td>
+              <td>{v}</td>
+              <td className="g">{g}</td>
+              <td className="pv">{a}</td>
+              <td className="pv">{b}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="lap-note" style={{ left: 80, top: 900 }}>
+        Each player’s column counts their own hikers. Party level and days belong to the team; caps no hiker earned show as shared.
+      </div>
+    </div>
+  );
+}
+
+function Phone({ children, solo, bg = true }: { children: ReactNode; solo: boolean; bg?: boolean }) {
+  return (
+    <div className="ph" data-solo={solo || undefined}>
+      {bg && <img className="ph-bg" src={`${import.meta.env.BASE_URL}zz/mapbg.png`} alt="" />}
+      {children}
+      {!solo && <span className="ph-home" />}
+    </div>
+  );
+}
+
+function TrailCoop({ hand }: { hand?: boolean }) {
+  return (
+    <div className="st">
+      <TopRow />
+      <Strip sel={0} turn={hand ? 1 : 0} />
+      <TurnCard />
+      <TurnChip p={0} />
+      <Tools next={false} />
+      {hand && <Handoff />}
+    </div>
+  );
+}
+
+const BOARDS: Record<string, { t: string; s: string; body: (solo: boolean) => ReactNode; notes: ReactNode; wide?: boolean }> = {
+  turns: {
+    t: 'PASS AND PLAY: TAKING TURNS',
+    s: 'SPEC 72 · MULTIPLAYER → PASS AND PLAY → PLAYER 2’S PASS → THIS',
+    body: () => <Laptop><Turns /></Laptop>,
+    notes: (
+      <>
+        <h3>THREE ORDERS</h3>
+        <ul>
+          <li><b>Normal:</b> player 1 plays all their hikers, then player 2. Every phase.</li>
+          <li><b>Serpentine:</b> whoever went second goes first next phase, across days too.</li>
+          <li><b>Chosen:</b> each morning the players put the hikers in order; they act one by one in it, all day.</li>
+        </ul>
+        <h3>BEFORE THIS</h3>
+        <ul>
+          <li>Multiplayer opens <b>PASS AND PLAY</b>. Player 2 picks their trail pass, or makes one.</li>
+        </ul>
+      </>
+    ),
+  },
+  select: {
+    t: 'WHO PLAYS WHICH HIKER',
+    s: 'SPEC 72 · HIKER SELECT IN PASS AND PLAY',
+    body: () => <Laptop><SelectCoop /></Laptop>,
+    notes: (
+      <>
+        <h3>SPOTS BELONG TO PLAYERS</h3>
+        <ul>
+          <li>Each spot’s tag names its player. Tap it to hand the spot to the other player: 3 and 1, 2 and 2, any split.</li>
+          <li>At least one hiker each.</li>
+        </ul>
+        <h3>ONE COLOR PER PLAYER</h3>
+        <ul>
+          <li>Each player picks one color from their own pass. All their hikers wear it.</li>
+        </ul>
+      </>
+    ),
+  },
+  trail: {
+    t: 'WHOSE TURN IT IS',
+    s: 'SPEC 72 · THE TRAIL IN PASS AND PLAY (PHONE LAYOUT)',
+    body: (solo) => <Phone solo={solo}><TrailCoop /></Phone>,
+    notes: (
+      <>
+        <h3>ON THE TRAIL</h3>
+        <ul>
+          <li>A chip under the day says whose turn it is, in their color.</li>
+          <li>The other player’s hikers are dimmed with their name. They can’t be picked, but you can still drop an item on them to give it.</li>
+          <li><b>DONE · MOM’S TURN</b> ends your turn (with today’s check if a hiker hasn’t acted). The last player’s button is END MORNING.</li>
+        </ul>
+      </>
+    ),
+  },
+  handoff: {
+    t: 'PASSING THE DEVICE',
+    s: 'SPEC 72 · BETWEEN TURNS, AND BEFORE A PLAYER’S PART OF A MINIGAME',
+    body: (solo) => <Phone solo={solo}><TrailCoop hand /></Phone>,
+    notes: (
+      <>
+        <h3>PLAYER X TURN</h3>
+        <ul>
+          <li>Covers the screen whenever control moves to the other player. Nothing happens until CONTINUE.</li>
+          <li>Shows the hikers they’re about to play.</li>
+          <li>Skipped when one player has no hikers left to play.</li>
+        </ul>
+      </>
+    ),
+  },
+  order: {
+    t: 'CHOSEN ORDER',
+    s: 'SPEC 72 · EACH MORNING IN CHOSEN',
+    body: (solo) => <Phone solo={solo}><div className="st"><Order /></div></Phone>,
+    notes: (
+      <>
+        <h3>THE DAY’S ORDER</h3>
+        <ul>
+          <li>Every morning before anyone acts. Today’s order starts as yesterday’s.</li>
+          <li>During the day, only the hiker whose turn it is can act; the device passes when the next one is the other player’s.</li>
+        </ul>
+      </>
+    ),
+  },
+  dodge: {
+    t: 'A REAL-TIME GAME, SPLIT',
+    s: 'SPEC 72 · DODGE IN PASS AND PLAY: TWO OF WYATT’S HIKERS AND ONE OF MOM’S',
+    body: (solo) => (
+      <div style={{ display: 'flex', gap: 60 }}>
+        <Phone solo={solo} bg={false}>
+          <DodgeCoop hand={false} />
+        </Phone>
+        {!solo && (
+          <Phone solo={false} bg={false}>
+            <DodgeCoop hand />
+          </Phone>
+        )}
+      </div>
+    ),
+    wide: true,
+    notes: null,
+  },
+  score: {
+    t: 'THE SCORE, SPLIT',
+    s: 'SPEC 72 · THE END OF A PASS AND PLAY HIKE',
+    body: () => <Laptop><Score /></Laptop>,
+    notes: (
+      <>
+        <h3>TEAM AND PLAYERS</h3>
+        <ul>
+          <li>The board and its grade are the team’s, as today.</li>
+          <li>Each player’s column shows what their hikers did, row by row.</li>
+          <li>Both trail passes get the hike: its caps, unlocks and record.</li>
+        </ul>
+      </>
+    ),
+  },
+};
+
+export function ZzCoop() {
+  const p = hashParams(window.location.hash);
+  const v = p.get('v') ?? 'turns';
+  const solo = p.get('solo') === '1';
+  const b = BOARDS[v] ?? BOARDS.turns!;
+  if (solo)
+    return (
+      <div className="zb" style={{ background: '#000' }}>
+        <style>{CSS + C2}</style>
+        {b.body(true)}
+      </div>
+    );
+  return (
+    <div className="zb">
+      <style>{CSS + C2}</style>
+      <div className="zb-h">
+        <b>{b.t}</b>
+        <small>{b.s}</small>
+      </div>
+      <div style={{ position: 'absolute', left: 50, top: 130 }}>{b.body(false)}</div>
+      {b.notes && (
+        <div className="zb-n" style={{ left: 1000, top: 120, width: 560 }}>
+          {b.notes}
+        </div>
+      )}
+      {b.wide && (
+        <div className="zb-n" style={{ left: 50, top: 560, width: 1700 }}>
+          <h3>SPLIT BY TIME</h3>
+          <ul>
+            <li>Bees lasts 30 s, and three hikers are on the tile: Mitchell and Leah (Wyatt’s), Catie (Mom’s). <b>Each player’s part is their hikers’ share of the time:</b> Wyatt 20 s, then Mom 10 s. Within a part, that player’s hikers switch as today.</li>
+            <li>At the end of Wyatt’s part the game pauses on MOM’S PART, and goes on from the same moment when she taps CONTINUE.</li>
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}

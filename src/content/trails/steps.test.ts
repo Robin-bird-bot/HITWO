@@ -165,12 +165,17 @@ describe('Mom: Support Loop', () => {
     expect(hiker(s, 'mom').acted).toBe(false);
   });
 
-  it('Agility Class II: no Energy', () => {
-    let s = learn(trailGame(['mom', 'finn']), 'mom', 'mom-support-t2', 'mom-support-t3');
-    hiker(s, 'finn').acted = true;
-    s = run(s, use('mom', 'agilityClass', 'finn'));
-    expect(stat(s, 'mom', 'energy')).toBe(10);
-    expect(hiker(s, 'finn').acted).toBe(false);
+  // 73-wise-and-the-night-reel.md, section 2: what Agility Class costs at the level Mom has it.
+  it('Agility Class II: Agility Class’s Energy at its learned level, free once that’s free', () => {
+    B.agilityClass.energy.forEach((energy, i) => {
+      let s = learn(trailGame(['mom', 'finn']), 'mom', 'mom-support-t2');
+      for (let l = 1; l <= i; l++) learn(s, 'mom', 'mom-support-t2');
+      learn(s, 'mom', 'mom-support-t3');
+      hiker(s, 'finn').acted = true;
+      s = run(s, use('mom', 'agilityClass', 'finn'));
+      expect(stat(s, 'mom', 'energy'), `Agility Class ${i + 1}`).toBe(10 - energy);
+      expect(hiker(s, 'finn').acted).toBe(false);
+    });
   });
 });
 

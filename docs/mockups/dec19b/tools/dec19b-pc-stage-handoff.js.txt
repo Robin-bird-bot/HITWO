@@ -1,0 +1,23 @@
+// The PASS THE DEVICE screen over the trail.
+module.exports = async (p) => {
+  await p.evaluate(async (mode) => {
+    const pc = await import('/HITWO/src/content/playerColors.ts');
+    const BLUE = pc.playerColor('blue').shade;
+    const INK = 'rgb(43, 37, 32)', CREAM = 'rgb(244, 236, 216)';
+    const endBtn = document.querySelector('button[class*=_end_]');
+    const chosen = mode === 'chosen';
+    const ph = !!window.__zzPhone; const z = ph ? 0.62 : 1;
+    const face = chosen ? `<div style="margin:6px auto 22px;width:132px;"><div style="width:128px;height:128px;border:2px solid ${INK};border-radius:5px;background:${BLUE};overflow:hidden;box-shadow:inset 0 0 0 3px ${CREAM}, 0 3px 0 rgba(43,37,32,.25);"><img src="/HITWO/assets/portraits/catie.png" style="width:100%;height:100%;object-fit:cover;display:block"></div><div style="margin-top:10px;font:18px EditUndo, monospace;letter-spacing:.14em;color:${INK}">CATIE</div></div>` : '';
+    const veil = document.createElement('div');
+    veil.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(18,22,20,.58);backdrop-filter:blur(5px) saturate(.75);-webkit-backdrop-filter:blur(5px) saturate(.75);display:grid;place-items:center;';
+    veil.innerHTML = `<div style="width:${520 * z}px;background:${CREAM};border:2px solid ${INK};border-radius:6px;box-shadow:inset 0 0 0 3px ${CREAM}, inset 0 0 0 5px rgba(43,37,32,.12), 0 8px 0 rgba(0,0,0,.28), 0 24px 60px rgba(0,0,0,.35);text-align:center;overflow:hidden;">
+      <div style="background:${BLUE};border-bottom:2px solid ${INK};color:#fff;font:${15 * (ph ? 0.8 : 1)}px EditUndo, monospace;letter-spacing:.22em;padding:${11 * z}px 0 ${9 * z}px;">PASS THE DEVICE</div>
+      <div style="padding:${34 * z}px ${40 * z}px ${34 * z}px;">
+        <div style="font:${58 * z}px EditUndo, monospace;letter-spacing:.06em;color:${BLUE};text-shadow:0 3px 0 rgba(43,37,32,.18);line-height:1;margin-bottom:${(chosen ? 22 : 34) * z}px;">MOM’S TURN</div>
+        ${face}
+        <button id="zzContinue" class="${endBtn ? endBtn.className : ''}" style="position:static;width:${300 * z}px;height:${58 * z}px;margin:0 auto;display:flex;align-items:center;justify-content:center;font:${20 * (ph ? 0.8 : 1)}px EditUndo, monospace;letter-spacing:.16em;color:${INK};border:2px solid ${INK};box-shadow:0 4px 0 rgba(43,37,32,.35);">CONTINUE</button>
+      </div></div>`;
+    document.body.appendChild(veil);
+  }, process.env.MODE || 'normal');
+  await new Promise((r) => setTimeout(r, 900));
+};

@@ -411,21 +411,31 @@ const guardText = (appetite: number | null, share: number) =>
   appetite === null
     ? `Always on, for nothing: every hiker on Hershal’s tile is ${pct(share)} less likely to be hit by tonight’s night event.`
     : `For ${appetite} Appetite, every hiker on Hershal’s tile is ${pct(share)} less likely to be hit by tonight’s night event.`;
-/**
- * Guard Dog II and III shield at Guard Dog's last level whatever level it was
- * learned at (effects.ts, guardII and guardIII), so their words do too.
- */
-const GD_FULL = at(GD.shield, GD.shield.length);
-const guardIII = (l: number) =>
+// Guard Dog II and III shield at Guard Dog's learned level (73, section 2).
+const GUARD = 'hershal-watcher-t1';
+const guardShield = (lvOf: LevelOf) => at(GD.shield, lvOf(GUARD));
+const guardII = (appetite: number | null) => (lvOf: LevelOf) =>
+  guardText(appetite, guardShield(lvOf));
+const guardIII = (l: number) => (lvOf: LevelOf) =>
   l >= 3
-    ? `Always on: every hiker in the party is ${pct(GD_FULL)} less likely to be hit by a night event.`
-    : `Always on: hikers on Hershal’s tile and ${at(B.guardDogIII.tiles, l)} tile${at(B.guardDogIII.tiles, l) === 1 ? '' : 's'} next to it are ${pct(GD_FULL)} less likely to be hit by a night event.`;
+    ? `Always on: every hiker in the party is ${pct(guardShield(lvOf))} less likely to be hit by a night event.`
+    : `Always on: hikers on Hershal’s tile and ${at(B.guardDogIII.tiles, l)} tile${at(B.guardDogIII.tiles, l) === 1 ? '' : 's'} next to it are ${pct(guardShield(lvOf))} less likely to be hit by a night event.`;
 const wiseText = (l: number) =>
   l >= 4
     ? `Each time Hershal earns XP, he earns ${at(B.wise.xp, 4)} more, and then it’s doubled.`
     : `Each time Hershal earns XP, he earns ${at(B.wise.xp, l)} more.`;
-const wiseII = (who: string) =>
-  `Each time ${who} earns XP, they earn ${B.wiseII.xp} more, and then it’s doubled.`;
+/**
+ * Wise II gives what Wise gives at the level Hershal has it, doubled from
+ * Wise's Level 4 (73-wise-and-the-night-reel.md, section 1; 73-game-text.md).
+ */
+const WISE = 'hershal-support-t1';
+const wiseII = (who: string) => (lvOf: LevelOf) => {
+  const l = lvOf(WISE);
+  const n = at(B.wise.xp, l);
+  if (l >= 4) return `Each time ${who} earns XP, they earn ${n} more, and then it’s doubled.`;
+  const raise = l < B.wise.xp.length ? ' Raising Wise raises this too.' : '';
+  return `Each time ${who} earns XP, they earn ${n} more.${raise}`;
+};
 const wiseIII = (l: number) =>
   `Each level-up roll gives ${at(B.wiseIII.points, l)} more skill point${at(B.wiseIII.points, l) === 1 ? '' : 's'}.`;
 const peaceText = (l: number) =>
@@ -437,6 +447,23 @@ const PEACE_II = [
   'Dogs on Hershal’s tile never lose Morale.',
   'Hikers on Hershal’s tile never lose Morale.',
 ];
+/**
+ * Peacekeeper II at its level l, with Peacekeeper's chance at the level
+ * Hershal has it (73, section 2). At a sure chance it reads as before.
+ */
+const PEACE = 'hershal-entertainer-t1';
+const peaceChance = (lvOf: LevelOf) => at(B.peacekeeper.chance, lvOf(PEACE));
+const peaceII = (l: number) => (lvOf: LevelOf) => {
+  const chance = peaceChance(lvOf);
+  if (chance >= 1) return PEACE_II[l]!;
+  const loss = `each Morale loss of ${l >= 4 ? 'a hiker' : 'a Dog'} on his tile has a ${pct(chance)} chance not to happen`;
+  return l <= 2
+    ? `While Hershal has ${at(B.peacekeeperII.atLeast, l)} or more Morale, ${loss}.`
+    : `Whatever Hershal’s Morale, ${loss}.`;
+};
+/** Peacekeeper II's highlight at levels 3 and 4, which reads its words' way. */
+const peaceIIChanged = (sure: string, chance: string) => (lvOf: LevelOf) =>
+  peaceChance(lvOf) >= 1 ? sure : chance;
 const upliftText = (l: number) =>
   `While Hershal has 10 Morale, each hiker on his tile has a ${pct(at(B.uplifting.chance, l))} chance to gain 1 Morale at the start of each phase.`;
 
@@ -457,28 +484,35 @@ const FLUFF_III = [
 ];
 const dogText = (l: number) =>
   `On a tile with a shelter, Sinjon has +${at(B.doghouse.luck, l)} Luck.`;
-const DOG_II = [
-  '',
-  `On a tile with a shelter, Sinjon and every hiker on his tile have +${B.doghouseII.luck} Luck.`,
-  `Every hiker on a tile with a shelter has +${B.doghouseII.luck} Luck.`,
-];
-const DOG_III = `Every hiker on a tile with a shelter has +${B.doghouseII.luck} Luck. The first phase a shelter is put down on Sinjon’s tile, he’s Motivated.`;
+// Doghouse II and III: Doghouse's Luck, and Doghouse II's reach, at the levels Sinjon has them (73, section 2).
+const DOGHOUSE = 'sinjon-naturalist-t1';
+const DOGHOUSE_II = 'sinjon-naturalist-t2';
+const dogII = (l: number) => (lvOf: LevelOf) => {
+  const n = at(B.doghouse.luck, lvOf(DOGHOUSE));
+  return l >= 2
+    ? `Every hiker on a tile with a shelter has +${n} Luck.`
+    : `On a tile with a shelter, Sinjon and every hiker on his tile have +${n} Luck.`;
+};
+const dogIII = (lvOf: LevelOf) =>
+  `${dogII(lvOf(DOGHOUSE_II))(lvOf)} The first phase a shelter is put down on Sinjon’s tile, he’s Motivated.`;
 const pillowText = (chance: number, energy: number) =>
   `Each hiker who sleeps on Sinjon’s tile has a ${pct(chance)} chance to gain ${energy} Energy.`;
-/** Pillow II rolls at Pillow's last chance whatever its level (effects.ts, pillowFor). */
-const PILLOW_FULL = at(B.pillow.chance, B.pillow.chance.length);
+/** Pillow II rolls at Pillow's chance at the level Sinjon has it (73, section 2). */
+const pillowII = (energy: number) => (lvOf: LevelOf) =>
+  pillowText(at(B.pillow.chance, lvOf('sinjon-support-t1')), energy);
 const PILLOW_III = [
   '',
   'Pillow also makes them Energized for a phase.',
   'Pillow also makes them Energized and Motivated for a phase.',
 ];
 
-const artistText = (l: number) =>
-  `Crafting gets ${at(B.artist.flips, l)} more flip${at(B.artist.flips, l) === 1 ? '' : 's'}.`;
-const artistII = (who: string, l: number) =>
-  `Crafting gets ${at(B.artist.flips, 2)} more flips. Items ${who} crafts get +${at(B.artistII.quality, l)} Quality (at most 5).`;
-const artistIII = (who: string, l: number) =>
-  `Crafting gets ${at(B.artist.flips, 2)} more flips, and items ${who} crafts get +${at(B.artistII.quality, 2)} Quality. Each card in her deal is a tier higher ${pct(at(B.artistIII.higher, l))} of the time.`;
+const flipWords = (n: number) => `${n} more flip${n === 1 ? '' : 's'}`;
+const artistText = (l: number) => `Crafting gets ${flipWords(at(B.artist.flips, l))}.`;
+/** Artist II and III read Artist's flips and Artist II's Quality at the levels she has them (73, section 2). */
+const artistII = (ids: readonly string[], who: string, l: number) => (lvOf: LevelOf) =>
+  `Crafting gets ${flipWords(at(B.artist.flips, lvOf(ids[0]!)))}. Items ${who} crafts get +${at(B.artistII.quality, l)} Quality (at most 5).`;
+const artistIII = (ids: readonly string[], who: string, l: number) => (lvOf: LevelOf) =>
+  `Crafting gets ${flipWords(at(B.artist.flips, lvOf(ids[0]!)))}, and items ${who} crafts get +${at(B.artistII.quality, lvOf(ids[1]!))} Quality. Each card in her deal is a tier higher ${pct(at(B.artistIII.higher, l))} of the time.`;
 /** The Artist Path (Erin's and Catie's: Wyatt, "the paths are supposed to be repeated"). */
 function artistPath(make: ReturnType<typeof step>, who: string): [TrailStep, TrailStep, TrailStep] {
   const a = make(1, 'Artist', {
@@ -491,17 +525,17 @@ function artistPath(make: ReturnType<typeof step>, who: string): [TrailStep, Tra
     step: 'upgrade',
     kind: 'passive',
     upgrades: a.id,
-    text: artistII(who, 1),
+    text: artistII([a.id], who, 1),
     changed: [`+${at(B.artistII.quality, 1)} Quality`],
-    levels: [lv(artistII(who, 2), `+${at(B.artistII.quality, 2)} Quality`)],
+    levels: [lv(artistII([a.id], who, 2), `+${at(B.artistII.quality, 2)} Quality`)],
   });
   const c = make(3, 'Artist III', {
     step: 'upgrade',
     kind: 'passive',
     upgrades: b.id,
-    text: artistIII(who, 1),
+    text: artistIII([a.id, b.id], who, 1),
     changed: [pct(at(B.artistIII.higher, 1))],
-    levels: [lv(artistIII(who, 2), pct(at(B.artistIII.higher, 2)))],
+    levels: [lv(artistIII([a.id, b.id], who, 2), pct(at(B.artistIII.higher, 2)))],
   });
   return [a, b, c];
 }
@@ -821,10 +855,14 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           kind: 'usable',
           upgrades: 'mom-support-t2',
           uses: '1 per day',
-          text: `${agilityText(3)} ${agilityLuck(1)}`,
+          // Agility Class at the level Mom has it (73, section 2).
+          text: (lvOf) => `${agilityText(lvOf('mom-support-t2'))} ${agilityLuck(1)}`,
           changed: [agilityLuck(1)],
           levels: [2, 3].map((l) =>
-            lv(`${agilityText(3)} ${agilityLuck(l)}`, `+${at(B.agilityClassII.luck, l)} Luck`),
+            lv(
+              (lvOf) => `${agilityText(lvOf('mom-support-t2'))} ${agilityLuck(l)}`,
+              `+${at(B.agilityClassII.luck, l)} Luck`,
+            ),
           ),
         }),
       ]),
@@ -1854,14 +1892,11 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           kind: 'usable',
           uses: 'At night',
           upgrades: 'hershal-watcher-t1',
-          text: guardText(at(B.guardDogII.appetite, 1), GD_FULL),
+          text: guardII(at(B.guardDogII.appetite, 1)),
           changed: [`${at(B.guardDogII.appetite, 1)} Appetite`],
           levels: [
-            lv(
-              guardText(at(B.guardDogII.appetite, 2), GD_FULL),
-              `${at(B.guardDogII.appetite, 2)} Appetite`,
-            ),
-            lv(guardText(null, GD_FULL), 'Always on, for nothing'),
+            lv(guardII(at(B.guardDogII.appetite, 2)), `${at(B.guardDogII.appetite, 2)} Appetite`),
+            lv(guardII(null), 'Always on, for nothing'),
           ],
         }),
         hershalWatcher(3, 'Guard Dog III', {
@@ -1891,8 +1926,8 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'hershal-support-t1',
-          text: wiseII('a hiker on Hershal’s tile'),
-          changed: ['a hiker on Hershal’s tile'],
+          text: wiseII('Hershal or a hiker on his tile'),
+          changed: ['Hershal or a hiker on his tile'],
           levels: [lv(wiseII('any hiker'), 'any hiker')],
         }),
         hershalSupport(3, 'Wise III', {
@@ -1913,12 +1948,12 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'hershal-entertainer-t1',
-          text: PEACE_II[1]!,
+          text: peaceII(1),
           changed: [`${at(B.peacekeeperII.atLeast, 1)} or more`],
           levels: [
-            lv(PEACE_II[2]!, `${at(B.peacekeeperII.atLeast, 2)} or more`),
-            lv(PEACE_II[3]!, 'never'),
-            lv(PEACE_II[4]!, 'Hikers'),
+            lv(peaceII(2), `${at(B.peacekeeperII.atLeast, 2)} or more`),
+            lv(peaceII(3), peaceIIChanged('never', 'Whatever Hershal’s Morale')),
+            lv(peaceII(4), peaceIIChanged('Hikers', 'a hiker')),
           ],
         }),
         hershalEntertainer(3, 'Uplifting', {
@@ -1980,15 +2015,15 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'sinjon-naturalist-t1',
-          text: DOG_II[1]!,
+          text: dogII(1),
           changed: ['every hiker on his tile'],
-          levels: [lv(DOG_II[2]!, 'Every hiker')],
+          levels: [lv(dogII(2), 'Every hiker')],
         }),
         sinjonNaturalist(3, 'Doghouse III', {
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'sinjon-naturalist-t2',
-          text: DOG_III,
+          text: dogIII,
           changed: ['Motivated'],
         }),
       ]),
@@ -2005,14 +2040,9 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'sinjon-support-t1',
-          text: pillowText(PILLOW_FULL, at(B.pillowII.energy, 1)),
+          text: pillowII(at(B.pillowII.energy, 1)),
           changed: [`${at(B.pillowII.energy, 1)} Energy`],
-          levels: [
-            lv(
-              pillowText(PILLOW_FULL, at(B.pillowII.energy, 2)),
-              `${at(B.pillowII.energy, 2)} Energy`,
-            ),
-          ],
+          levels: [lv(pillowII(at(B.pillowII.energy, 2)), `${at(B.pillowII.energy, 2)} Energy`)],
         }),
         sinjonSupport(3, 'Pillow III', {
           step: 'new',
