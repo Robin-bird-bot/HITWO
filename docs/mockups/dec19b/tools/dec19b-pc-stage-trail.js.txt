@@ -1,0 +1,50 @@
+// Dresses the real computer trail as Wyatt's turn in pass and play (spec 72 mock-up).
+module.exports = async (p, out) => {
+  const res = await p.evaluate(async (mode) => {
+    const pc = await import('/HITWO/src/content/playerColors.ts');
+    const ORANGE = pc.playerColor('orange').shade, BLUE = pc.playerColor('blue').shade;
+    const INK = 'rgb(43, 37, 32)', CREAM = 'rgb(244, 236, 216)';
+    const log = [];
+    const deepest = (re) => { let best = null; for (const e of document.querySelectorAll('body *')) { if (re.test(e.textContent.trim())) { const r = e.getBoundingClientRect(); if (r.width > 0 && (!best || r.width * r.height <= best.a)) best = { e, a: r.width * r.height }; } } return best && best.e; };
+    const setText = (re, txt) => { const e = deepest(re); if (e) { e.textContent = txt; log.push('set ' + txt); } else log.push('MISSING ' + re); return e; };
+    const add = (css, html) => { const d = document.createElement('div'); d.style.cssText = css; d.innerHTML = html; document.body.appendChild(d); return d; };
+    const panelShadow = getComputedStyle(document.querySelector('[class*=_panel_]')).boxShadow;
+    // Declutter: the next-step button.
+    const next = [...document.querySelectorAll('button')].find((b) => /READ THE INFOBOARD/i.test(b.textContent)); if (next) next.style.visibility = 'hidden';
+    const chosen = mode === 'chosen';
+    // The selected hiker's name, without "'S TURN" (Normal and Serpentine); Chosen keeps it.
+    if (!chosen) { setText(/^MITCHELL’S TURN$/, 'MITCHELL'); setText(/^MITCHELL’S TURN$/, 'MITCHELL'); }
+    // The acted count: the current player's hikers.
+    setText(/^0\s*of\s*4\s*acted$/i, chosen ? '0 of 4 acted' : '0 of 3 acted');
+    // END becomes DONE.
+    const endLabel = document.querySelector('[class*=_endLabel]');
+    if (endLabel) { endLabel.textContent = chosen ? 'DONE · LEAH’S TURN' : 'DONE · MOM’S TURN'; const sub = [...endLabel.parentElement.children].find((c) => c !== endLabel); if (sub) sub.textContent = chosen ? 'Mitchell hasn’t acted' : '3 hikers haven’t acted'; }
+    // The turn chip under the day pill.
+    const pill = document.querySelector('[class*=_pill_][class*=_centered_]');
+    const pr = pill.getBoundingClientRect();
+    add(`position:fixed;left:${pr.left + pr.width / 2}px;top:${pr.bottom + 8}px;transform:translateX(-50%);z-index:50;background:${ORANGE};color:#fff;border:2px solid ${INK};border-radius:5px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.22), 0 3px 0 rgba(43,37,32,.28);font:18px EditUndo, monospace;letter-spacing:.14em;padding:9px 20px 8px;white-space:nowrap;`,
+      chosen ? 'MITCHELL’S TURN <span style="opacity:.8">· WYATT</span>' : 'WYATT’S TURN');
+    // The other player's hikers: dimmed, with their player's name.
+    const others = chosen ? ['LEAH', 'LOKI', 'CATIE'] : ['CATIE'];
+    for (const name of others) {
+      const nameEl = [...document.querySelectorAll('[class*=_name_]')].find((e) => e.textContent.trim() === name);
+      const frame = nameEl && nameEl.closest('[class*=_frame_]');
+      if (!frame) { log.push('no frame ' + name); continue; }
+      frame.style.opacity = '0.42'; frame.style.filter = 'saturate(.55)';
+      const fr = frame.getBoundingClientRect();
+      const owner = name === 'CATIE' ? ['MOM', BLUE] : ['WYATT', ORANGE];
+      const label = chosen ? `${owner[0]} · ${name === 'LEAH' ? '2ND' : name === 'LOKI' ? '3RD' : '4TH'}` : 'MOM’S HIKER';
+      add(`position:fixed;left:${fr.left + fr.width / 2 + 40}px;top:${fr.top + fr.height / 2 + 6}px;transform:translate(-50%,-50%);z-index:50;background:${owner[1]};color:#fff;border:2px solid ${INK};border-radius:5px;box-shadow:0 3px 0 rgba(43,37,32,.28);font:14px EditUndo, monospace;letter-spacing:.14em;padding:6px 12px 5px;white-space:nowrap;`, label);
+    }
+    // Their map tokens dimmed too.
+    for (const img of document.querySelectorAll('img')) {
+      const id = (img.src.match(/portraits\/([a-z-]+)\.png/) || [])[1];
+      if (!id || !others.includes(id.toUpperCase())) continue;
+      const box = img.closest('[class*=_tokenFace_], [class*=_railFacePic_]'); if (box) box.style.opacity = '0.45';
+    }
+    return log.join(', ');
+  }, process.env.MODE || 'normal');
+  console.log('stage', res);
+  await new Promise((r) => setTimeout(r, 800));
+  if (process.env.HANDOFF) await require('/tmp/pp/stage-handoff.js')(p, out);
+};

@@ -1,0 +1,16 @@
+const puppeteer = require('puppeteer-core'); const chromium = require('@sparticuz/chromium');
+(async () => {
+  const names = process.argv.slice(2);
+  const b = await puppeteer.launch({ headless: true, args: chromium.args, executablePath: await chromium.executablePath() });
+  const p = await b.newPage();
+  await p.setViewport({ width: 1600, height: 900, deviceScaleFactor: 2 });
+  for (const n of names) {
+    await p.goto(`http://localhost:5199/HITWO/zz/${n}.html`, { waitUntil: 'networkidle0', timeout: 60000 });
+    await p.evaluate(() => document.fonts.ready);
+    await new Promise((r) => setTimeout(r, 500));
+    const el = await p.$('.b');
+    await el.screenshot({ path: `/tmp/comp/${n}.png` });
+    console.log('shot', n);
+  }
+  await b.close();
+})();
