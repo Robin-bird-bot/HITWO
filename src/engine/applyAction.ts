@@ -14,7 +14,7 @@ import {
 import { applyEndHike, applyKeepGoing, validateEndHike, validateKeepGoing } from './endless';
 import { smogAfterAction } from './smog';
 import { scoreCaps } from './score';
-import { countAction } from './totals';
+import { capsShares, countAction } from './totals';
 import { applyDebug } from './actions/debug';
 import { applyChoose, applyResolve, validateChoose, validateResolve } from './challenges/resolve';
 import { applyAccept, validateAccept } from './challenges/trials';
@@ -610,7 +610,11 @@ export function applyAction(state: GameState, action: Action): GameState {
   // A plush's traits going off or back on with its Stuffing (56, section 24).
   noteTraitsOff(state, draft);
   // The score counts every cap gained, not the purse at the end (the debug panel's aside).
-  if (action.type !== 'debug') scoreCaps(draft, draft.caps - state.caps);
+  // In pass and play, whose they were (72, section 8).
+  if (action.type !== 'debug') {
+    const by = draft.coop ? capsShares(draft, state, action) : undefined;
+    scoreCaps(draft, draft.caps - state.caps, by);
+  }
   // The results table's running totals by hiker (55, section 7.3).
   countAction(draft, state, action);
   // A minigame challenge that just opened: Minigame Master may pass it without playing.

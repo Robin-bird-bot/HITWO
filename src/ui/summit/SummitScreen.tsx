@@ -31,7 +31,7 @@ import { sfx } from '../../audio/engine';
 import { press, useIsPhone } from '../app/device';
 import { useMusic } from '../../audio/useMusic';
 import { BALANCE } from '../../config/balance';
-import type { ScoreCard } from '../../engine/score';
+import type { RowId, ScoreCard } from '../../engine/score';
 import { TrailLine } from '../levels/TrailLine';
 import type { PastHiker } from '../../store/pastHikes';
 import { usePasses } from '../app/gameStore';
@@ -45,7 +45,9 @@ import { HikerPortrait } from '../hikers/HikerPortrait';
 import { GRAPH_WORDS } from '../hikeGraph/graphWords';
 import { HikeGraphWindow } from '../hikeGraph/HikeGraphWindow';
 import type { HikeGraph } from '../hikeGraph/graphLayout';
+import { BOARD_NOTE } from '../coop/coopWords';
 import { CapsStrip, CapsWallet, type CapsOnBoard } from './CapsEarned';
+import { CoopCells, CoopHead } from './CoopBoard';
 import { capsFlight, placeUnder } from './capsFlight';
 import { recordCrash } from './crashRecord';
 import { SafeBoard } from './SafeBoard';
@@ -70,6 +72,8 @@ const FLIGHT = BALANCE.goldenCaps.flight;
 const GOLD = '#E9B44C';
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const smooth = (u: number) => u * u * (3 - 2 * u);
+/** The caps strip's width under pass and play's wider board: the usual board's (its CSS). */
+const STRIP_WIDTH = 820;
 
 export function SummitScreen({
   view,
@@ -121,6 +125,8 @@ export function SummitScreen({
   // Black Diamond's board (54, section 7.2): rows climbed and two plain rows, no letters.
   const bd = view.blackDiamond;
   const lines = useMemo(() => (bd ? blackDiamondRows(bd) : card.rows), [bd, card.rows]);
+  // Pass and play's columns (72, section 8): on the lettered board only.
+  const cols = bd ? undefined : view.coop;
   const stamp = bd ? blackDiamondStamp(bd, abandoned) : null;
   const TL = useMemo(() => timelineFor(abandoned, lines.length), [abandoned, lines.length]);
   const great = bd ? !abandoned : !abandoned && ['P+', 'P', 'A+', 'A'].includes(card.overall);
@@ -186,8 +192,14 @@ export function SummitScreen({
     let raf = 0;
     start.current = performance.now();
     // The caps strip sits under the board; its caps fly to the wallet after the overall.
+    // Pass and play's wider board: the strip keeps the usual board's width, clear of the party.
     if (boardRef.current && capsRef.current)
-      placeUnder(boardRef.current, capsRef.current, buttonsRef.current);
+      placeUnder(
+        boardRef.current,
+        capsRef.current,
+        buttonsRef.current,
+        cols ? STRIP_WIDTH : undefined,
+      );
     const capsMove = caps
       ? capsFlight(
           root,
@@ -253,6 +265,10 @@ export function SummitScreen({
           value.textContent = cu > 0 ? countUp(row.shown, cu) : '';
         }
         if (cu > 0) play(`count-${i}`, 'score.count');
+        // Pass and play: each player's number comes in with the party's.
+        for (const cell of el.querySelectorAll<HTMLElement>('[data-cell]')) {
+          cell.style.opacity = String(cu);
+        }
         const on = t >= t0 + BALANCE_ROW.stamp && row.letter !== null;
         el.querySelector('[data-grade]')?.toggleAttribute('data-on', on);
         if (on)
@@ -380,6 +396,7 @@ export function SummitScreen({
         graph={graph}
         party={view.party}
         caps={caps}
+        coop={bd ? undefined : view.coop}
       />
     );
 
@@ -410,7 +427,13 @@ export function SummitScreen({
       <div ref={subRef} className={styles.sub}>
         {sub}
       </div>
-      <div ref={boardRef} className={styles.board} data-black-diamond={bd ? '' : undefined}>
+      <div
+        ref={boardRef}
+        className={styles.board}
+        data-black-diamond={bd ? '' : undefined}
+        data-coop={cols ? '' : undefined}
+      >
+        {cols && <CoopHead cols={cols} />}
         {bd && (
           <>
             {stamp && (
@@ -453,6 +476,7 @@ export function SummitScreen({
             >
               {row.letter ?? ''}
             </div>
+            {cols && <CoopCells cols={cols} row={row.id as RowId} shown={false} />}
           </div>
         ))}
         {!bd && card.bonus ? (
@@ -487,6 +511,7 @@ export function SummitScreen({
           </div>
         )}
         {partial && <p className={styles.partial}>Counted from when scoring arrived</p>}
+        {cols && <p className={styles.coopNote}>{BOARD_NOTE}</p>}
       </div>
       {caps && <CapsStrip earned={caps.earned} stripRef={capsRef} />}
       {caps?.before && (

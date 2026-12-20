@@ -7,6 +7,7 @@
  * signs.md, section 1.3): what it shows, built from a hike's state or from
  * its Past Hikes record, so a past hike's end can play again.
  */
+import { coopColumns, type CoopColumn } from '../../engine/coopScore';
 import { difficultyOf } from '../../config/difficulty';
 import { AREAS } from '../../content/areas';
 import { biome } from '../../content/biomes';
@@ -98,6 +99,8 @@ export interface SummitView {
   party: PastHiker[];
   /** A Black Diamond hike: its board shows these instead of letters (54, section 7.2). */
   blackDiamond?: BlackDiamondView;
+  /** Pass and play (72, section 8): each player's column beside the party's. */
+  coop?: CoopColumn[];
 }
 
 /** Black Diamond's board: the counters, the trail and the pass's best before this hike. */
@@ -134,6 +137,7 @@ export function summitViewOf(
           ...(state.endless ? { loop: state.endless.loop } : {}),
         })
       : null;
+  const columns = coopColumns(state);
   return {
     look: summitLookFor(state),
     peak: peakOf(state),
@@ -143,6 +147,7 @@ export function summitViewOf(
     day,
     party: state.hikers.map((h) => pastHikerOf(h)),
     ...(bd ? { blackDiamond: { ...bd, labels: biomeLabels(runBiomes(state)) } } : {}),
+    ...(columns ? { coop: columns } : {}),
   };
 }
 
@@ -158,6 +163,7 @@ export function summitViewOfHike(h: PastHike): SummitView {
     ...(h.blackDiamond
       ? { blackDiamond: { ...h.blackDiamond, labels: biomeLabels(h.biomes) } }
       : {}),
+    ...(h.coop ? { coop: h.coop } : {}),
   };
 }
 

@@ -720,3 +720,88 @@
   width: max-content;
   transform: translateX(-50%);
 }
+
+/* ── Pass and play (72-pass-and-play.md, section 8): a column for each player ── */
+/* The board widens to the left (clear of the summit's flag) and its words get a size smaller. */
+.board[data-coop] {
+  left: 560px;
+  width: 1000px;
+  padding-top: 14px;
+}
+
+.board[data-coop] .row {
+  grid-template-columns: 1fr 176px 92px 172px 172px;
+  height: 52px;
+}
+
+.board[data-coop] .name {
+  font-size: 25px;
+  letter-spacing: 1px;
+}
+
+.board[data-coop] .value {
+  padding-right: 14px;
+  font-size: 27px;
+}
+
+.board[data-coop] .grade:not(.big) {
+  width: 74px;
+  height: 40px;
+  font-size: 29px;
+}
+
+.coopHead {
+  display: grid;
+  grid-template-columns: 1fr 176px 92px 172px 172px;
+  align-items: center;
+  height: 40px;
+  border-bottom: 3px solid rgba(255, 246, 228, 0.3);
+}
+
+.coopParty {
+  grid-column: span 2;
+  padding-left: 8px;
+  color: #c9c2b2;
+  font: 400 18px var(--font-pixel);
+  letter-spacing: 2px;
+}
+
+.coopChip {
+  justify-self: start;
+  max-width: 166px;
+  overflow: hidden;
+  padding: 5px 7px 4px;
+  font: 400 14px var(--font-pixel);
+  letter-spacing: 1px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  box-shadow: 0 0 0 2px #2b2140;
+}
+
+.coopCell {
+  overflow: hidden;
+  padding-left: 8px;
+  color: #fff6e4;
+  font: 400 26px var(--font-pixel);
+  text-shadow: 3px 3px 0 #000000;
+  white-space: nowrap;
+}
+
+.coopCell small {
+  color: #c9c2b2;
+  font: 400 17px var(--font-body);
+  text-shadow: none;
+}
+
+/* Party level and Days: the team's. */
+.coopCell[data-team] {
+  color: #c9c2b2;
+  font-size: 20px;
+  text-transform: uppercase;
+}
+
+.coopNote {
+  margin: 10px 0 0;
+  color: #c9c2b2;
+  font: 400 18px var(--font-body);
+}

@@ -157,6 +157,7 @@ function SafeHikeEnd({ state, onNewHike, onTitle }: EndProps) {
       onTitle={onTitle}
       graph={graph}
       party={view.party}
+      coop={view.blackDiamond ? undefined : view.coop}
     />
   );
 }
@@ -201,6 +202,7 @@ export function PreviewEnd({
           graph={graph}
           party={view.party}
           caps={caps}
+          coop={view.coop}
         />
       }
     >

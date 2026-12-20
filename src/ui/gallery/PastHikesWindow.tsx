@@ -50,6 +50,7 @@ import {
   watchLabel,
 } from './pastHikesWords';
 import { LevelMark } from '../levels/LevelMark';
+import { coopWithLine } from '../coop/coopWords';
 import styles from './PastHikes.module.css';
 
 const BOX = { left: 100, top: 60, width: 1400, height: 880 } as const;
@@ -137,6 +138,12 @@ export function PastHikesWindow({
             </span>
           ) : (
             <span className={styles.line}>{pastLine(h)}</span>
+          )}
+          {/* Pass and play (72, section 8): who it was played with. */}
+          {h.coopWith && (
+            <span className={styles.coopWith} data-past-coop="">
+              {coopWithLine(h.coopWith)}
+            </span>
           )}
           {h.party.length > 0 && (
             <span className={styles.party}>
@@ -405,6 +412,7 @@ function Replay({ hike, onBack }: { hike: PastHike; onBack(): void }) {
           onTitle={onBack}
           onClose={onBack}
           closeLabel="BACK"
+          coop={view.blackDiamond ? undefined : view.coop}
         />
       }
     >

@@ -401,7 +401,8 @@ function givePacked(state: GameState, packed: readonly PackedHiker[]): void {
     // Caps take no room: they go straight into the purse (no bonuses yet at the start),
     // and count toward the score's caps (53-dec-7, section 5).
     state.caps += p.caps ?? 0;
-    scoreCaps(state, p.caps ?? 0);
+    // In pass and play they're the packing hiker's (72, section 8).
+    scoreCaps(state, p.caps ?? 0, { [h.id]: p.caps ?? 0 });
   });
 }
 

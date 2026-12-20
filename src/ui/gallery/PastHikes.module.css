@@ -134,6 +134,14 @@
   background: #53636f;
 }
 
+/* Pass and play (72, section 8): CO-OP WITH {the other player}. */
+.coopWith {
+  margin-top: 4px;
+  font: 400 11px var(--font-pixel);
+  letter-spacing: 1.5px;
+  color: #6b4f8a;
+}
+
 .preset {
   flex: none;
   font: 400 13px var(--font-lcd);
