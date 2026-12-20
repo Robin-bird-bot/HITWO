@@ -11,11 +11,14 @@
  *
  * It follows the live camera (68, section 2): each frame it draws, it reads
  * the camera store and moves the canvas to match, so the water stays on the
- * land while the map pans between its frames.
+ * land while the map pans between its frames. On the phone stage it skips its
+ * frames while a gesture moves the map, and starts again [300] ms after
+ * (74-stamps-daily-and-pass-and-play.md, section 5.2).
  */
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { BALANCE } from '../../../config/balance';
 import { useLighter } from '../../app/device';
-import { useMapBox } from '../../stage/StageContext';
+import { useMapBox, usePhoneStage } from '../../stage/StageContext';
 import { canvasFps, frameCap } from '../canvasFrames';
 import { coverSize, placeCover, stageCover, type CameraStore } from '../cameraStore';
 import { stageToWorld, type Bounds, type Camera } from '../mapLayout';
@@ -52,11 +55,12 @@ export function MapWater({
   // The whole window on the phone stage, the stage on a computer (70-phone-hike.md, section 2).
   const box = useMapBox();
   const size = coverSize(box);
-  const latest = useRef({ model, level, wind, reveal, bounds, box });
+  const phoneStage = usePhoneStage();
+  const latest = useRef({ model, level, wind, reveal, bounds, box, phoneStage });
   // The camera the canvas was last drawn for: it stays placed for that one until the next frame.
   const drawn = useRef<Camera | null>(null);
   useLayoutEffect(() => {
-    latest.current = { model, level, wind, reveal, bounds, box };
+    latest.current = { model, level, wind, reveal, bounds, box, phoneStage };
     placeCover(ref.current, drawn.current ?? store.get(), bounds, box);
   });
   const off = level === 'off' || reduced;
@@ -74,6 +78,8 @@ export function MapWater({
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
       if (document.hidden || !cap.due(now)) return;
+      // Still while the map moves on the phone stage, keeping its last frame.
+      if (latest.current.phoneStage && store.moving(now, BALANCE.phone.hike.waterResumeMs)) return;
       const { model: m, level: lv, wind: wd, reveal: rv, bounds: b, box: x } = latest.current;
       const { width: W, height: H } = coverSize(x);
       const cam = store.get();

@@ -1,0 +1,708 @@
+/**
+ * Mock-ups for spec 74 (Dec 20): the Gallery's STAMPS page and the Daily
+ * Challenge window, on the computer stage and the phone stage. Scratch only:
+ * never committed. #zz-dec20?view=stamps|stampsDog|daily&layout=pc|phone
+ */
+import type { CSSProperties, ReactNode } from 'react';
+import { asset } from './config/assets';
+import { Icon } from './ui/icons/Icon';
+import type { IconName } from './ui/icons/paths';
+import { Cap } from './ui/parchment/Cap';
+import p from './ui/parchment/parchment.module.css';
+import { Stage } from './ui/stage/Stage';
+import { ConfirmDialog } from './ui/game/ConfirmDialog';
+import { playerColor } from './content/playerColors';
+
+const INK = '#2b2520';
+const PAPER = '#f6eedb';
+const PAPER2 = '#fff6e4';
+const MUTED = '#7a6f60';
+
+// ------------------------------------------------------------ tiers
+
+type Tier = 0 | 1 | 2 | 3 | 4 | 5;
+const NUM = ['', 'I', 'II', 'III', 'IV', 'V'];
+const TIER = [
+  null,
+  { name: 'BASIC', edge: INK, fill: '#efe6d0', text: INK },
+  { name: 'BRONZE', edge: '#9a5a2c', fill: '#e8c29e', text: '#5a3214' },
+  { name: 'SILVER', edge: '#7d8894', fill: '#dfe5ea', text: '#3a434c' },
+  { name: 'GOLD', edge: '#b9892a', fill: '#f6dc8e', text: '#5c4310' },
+  { name: 'PRISMATIC', edge: 'prism', fill: '#f4ecff', text: '#4b3a78' },
+] as const;
+const PRISM_EDGE =
+  'conic-gradient(from 20deg, #ff9bd2, #ffe38a, #9bf2c0, #8fd3ff, #c6a2ff, #ff9bd2)';
+
+const edgeBg = (t: Tier) =>
+  t === 0 ? '#c9bfa8' : t === 5 ? PRISM_EDGE : (TIER[t] as { edge: string }).edge;
+
+// ------------------------------------------------------------ the stamps
+
+interface StampRow {
+  need: string;
+  have: number;
+  of: number;
+  /** A met need that waits for the tier below (the order rule). */
+}
+interface StampDef {
+  id: string;
+  name: string;
+  icon: IconName | 'cap';
+  what: string;
+  tier: Tier;
+  rows: StampRow[];
+  /** Tiers earned whose reward isn't collected yet. */
+  collect?: number[];
+  onPass?: boolean;
+}
+
+const C = (needs: string[], of: number[], have: number) =>
+  needs.map((need, i) => ({ need, have: Math.min(have, of[i] ?? 1), of: of[i] ?? 1 }));
+const count = (word: string, ns: number[], have: number) =>
+  C(ns.map((n) => `${n} ${word}`), ns, have);
+
+const STAMPS: StampDef[] = [
+  { id: 'quick', name: 'Quick Feet', icon: 'footprints', what: 'Reach the summit in few days a biome.', tier: 1, rows: C(['9 days a biome or fewer', '8, Medium or harder', '7, Medium or harder', '7, Hard or harder', '6, Hard or harder'], [1, 1, 1, 1, 1], 0).map((r, i) => ({ ...r, have: i === 0 ? 1 : 0 })) },
+  { id: 'scratch', name: 'Not a Scratch', icon: 'medical', what: 'Reach the summit with no injuries.', tier: 2, onPass: true, collect: [2], rows: [
+    { need: 'Once, on any level', have: 1, of: 1 },
+    { need: 'Once, on Medium or harder', have: 1, of: 1 },
+    { need: '3 times, on Medium or harder', have: 2, of: 3 },
+    { need: 'Once on Hard or harder, and 5 on Medium or harder', have: 2, of: 6 },
+    { need: '5 times, on Hard or harder', have: 0, of: 5 },
+  ] },
+  { id: 'happy', name: 'Happy Campers', icon: 'heart', what: 'Keep every hiker’s Morale up for a whole hike.', tier: 1, rows: C(['Never 0, Medium or harder', 'Never 2 or lower, Medium+', 'Never 3 or lower, Medium+', 'Never 5 or lower, Hard+', 'Never 7 or lower, Hard+'], [1, 1, 1, 1, 1], 0).map((r, i) => ({ ...r, have: i === 0 ? 1 : 0 })) },
+  { id: 'challenger', name: 'Challenger', icon: 'swords', what: 'Beat challenges, across every hike.', tier: 3, onPass: true, rows: count('challenges', [10, 25, 50, 75, 100], 61) },
+  { id: 'overcome', name: 'Overcome', icon: 'chevronsUp', what: 'Beat hard challenges.', tier: 2, rows: C(['10 of Tier II or higher', '10 of Tier III or higher', '10 of Tier IV or higher', '10 of Tier V', '25 of Tier V'], [10, 10, 10, 10, 25], 0).map((r, i) => ({ ...r, have: [10, 10, 6, 1, 1][i] ?? 0 })) },
+  { id: 'master', name: 'Minigame Master', icon: 'dice', what: 'Beat different minigames.', tier: 2, rows: count('minigames', [10, 25, 40, 55, 66], 31) },
+  { id: 'opp', name: 'Opportunist', icon: 'sparkles', what: 'Play opportunities.', tier: 3, collect: [3], rows: count('opportunities', [5, 10, 15, 25, 35], 17) },
+  { id: 'untouch', name: 'Untouchable', icon: 'shield', what: 'Win Dodge without losing a life.', tier: 1, rows: count('wins', [1, 3, 5, 10, 25], 2) },
+  { id: 'crafter', name: 'Crafter', icon: 'hammer', what: 'Craft items, across every hike.', tier: 4, onPass: true, rows: count('items', [5, 10, 25, 50, 100], 64) },
+  { id: 'cook', name: 'Camp Cook', icon: 'utensils', what: 'Craft food.', tier: 2, rows: count('foods', [3, 5, 10, 25, 50], 7) },
+  { id: 'tool', name: 'Toolmaker', icon: 'package', what: 'Craft tools.', tier: 3, rows: count('tools', [3, 5, 10, 25, 50], 12) },
+  { id: 'tailor', name: 'Tailor', icon: 'shirt', what: 'Craft clothes.', tier: 1, rows: count('clothes', [3, 5, 10, 25, 50], 4) },
+  { id: 'builder', name: 'Builder', icon: 'tent', what: 'Craft shelters.', tier: 0, rows: count('shelters', [3, 5, 10, 25, 50], 2) },
+  { id: 'mcraft', name: 'Master Crafter', icon: 'star', what: 'Craft high-tier items.', tier: 2, rows: C(['A Tier III item', '5 Tier III items', '5 Tier IV items', '10 Tier IV items', 'A Tier V item'], [1, 5, 5, 10, 1], 0).map((r, i) => ({ ...r, have: [1, 5, 2, 2, 1][i] ?? 0 })) },
+  { id: 'recipe', name: 'Recipe Book', icon: 'book', what: 'Craft different items.', tier: 2, rows: count('different items', [5, 10, 20, 30, 50], 14) },
+  { id: 'caps', name: 'Cap Collector', icon: 'cap', what: 'Gain caps, across every hike.', tier: 5, onPass: true, rows: count('caps', [25, 50, 75, 125, 250], 312) },
+  { id: 'golden', name: 'Golden Touch', icon: 'cap', what: 'Earn golden caps on this pass.', tier: 2, rows: count('golden caps', [10, 50, 150, 300, 600], 96) },
+  { id: 'biomes', name: 'Biome Passport', icon: 'road', what: 'Reach different biomes.', tier: 2, onPass: true, rows: count('biomes', [3, 5, 8, 11, 12], 7) },
+  { id: 'friends', name: 'Many Friends', icon: 'users', what: 'Reach the summit with different hikers.', tier: 2, rows: count('hikers', [4, 10, 20, 30, 44], 14) },
+  { id: 'trail', name: 'Trail Master', icon: 'sign', what: 'Take hikers to the top of a Skill Trail.', tier: 1, rows: count('hikers', [1, 5, 10, 20, 37], 3) },
+  { id: 'fav', name: 'Old Favorite', icon: 'user', what: 'Reach the summit with the same hiker.', tier: 3, rows: count('summits', [3, 5, 10, 15, 20], 11) },
+  { id: 'party', name: 'Party Animal', icon: 'campfire', what: 'Raise the party’s level in one hike.', tier: 2, rows: C(['Level 5', 'Level 10', 'Level 12', 'Level 15', 'Level 20'], [5, 10, 12, 15, 20], 11) },
+  { id: 'dogs', name: 'Dog Pack', icon: 'paw', what: 'Reach the summit with only dogs.', tier: 1, collect: [1], rows: [
+    { need: 'On Easy or harder', have: 1, of: 1 },
+    { need: 'On Medium or harder', have: 0, of: 1 },
+    { need: 'On Hard or harder', have: 0, of: 1 },
+    { need: 'On Hard or harder, full length', have: 0, of: 1 },
+    { need: 'On Black Diamond', have: 0, of: 1 },
+  ] },
+  { id: 'mixed', name: 'Mixed Bag', icon: 'split', what: 'Reach the summit with a human, a dog, a cat and a plush.', tier: 0, rows: C(['On Easy or harder', 'On Medium or harder', 'On Hard or harder', 'Hard, full length', 'On Black Diamond'], [1, 1, 1, 1, 1], 0) },
+  { id: 'fire', name: 'Into the Fire', icon: 'flame', what: 'Go far on Black Diamond.', tier: 1, rows: C(['Reach The Embers', 'Reach The Blaze', 'Reach the summit', 'The summit, nobody abandoned', 'The summit, no injuries'], [1, 1, 1, 1, 1], 0).map((r, i) => ({ ...r, have: i === 0 ? 1 : 0 })) },
+  { id: 'endless', name: 'No End in Sight', icon: 'zap', what: 'Climb past the summit on Black Diamond Endless.', tier: 0, rows: count('rows', [5, 10, 25, 35, 50], 0) },
+];
+
+const REWARD = [0, 1, 2, 3, 5, 10];
+
+// ------------------------------------------------------------ pieces
+
+function StampArt({ s, size, tier = s.tier }: { s: StampDef; size: number; tier?: Tier }) {
+  const t = TIER[tier];
+  const locked = tier === 0;
+  const hole = Math.max(3, size / 22);
+  const mask = `radial-gradient(circle ${hole}px at ${hole}px ${hole}px, transparent ${hole - 0.5}px, #000 ${hole}px) -${hole}px -${hole}px / ${hole * 3}px ${hole * 3}px`;
+  return (
+    <div style={{ width: size, height: size * 1.16, position: 'relative', filter: 'drop-shadow(0 3px 0 rgba(43,37,32,.35))' }}>
+      <div style={{ position: 'absolute', inset: 0, background: locked ? '#ddd3bd' : PAPER2, WebkitMask: mask, mask }} />
+      <div
+        style={{
+          position: 'absolute',
+          inset: size * 0.09,
+          background: edgeBg(tier),
+          padding: size * 0.05,
+          opacity: locked ? 0.55 : 1,
+        }}
+      >
+        <div
+          style={{
+            width: '100%',
+            height: '100%',
+            background: locked ? '#e9e1cd' : t?.fill,
+            display: 'grid',
+            placeItems: 'center',
+            color: locked ? '#a89c86' : t?.text,
+            position: 'relative',
+          }}
+        >
+          {s.icon === 'cap' ? (
+            <div style={{ filter: locked ? 'grayscale(1) opacity(.5)' : undefined }}>
+              <Cap kind={s.id === 'golden' && tier === 5 ? 'prism' : 'gold'} size={size * 0.42} />
+            </div>
+          ) : (
+            <Icon name={s.icon} size={size * 0.42} strokeWidth={2.2} />
+          )}
+        </div>
+      </div>
+      {tier > 0 && (
+        <div
+          style={{
+            position: 'absolute',
+            right: -size * 0.06,
+            bottom: size * 0.02,
+            minWidth: size * 0.3,
+            height: size * 0.3,
+            padding: '0 4px',
+            borderRadius: size,
+            background: tier === 5 ? PRISM_EDGE : (TIER[tier] as { edge: string }).edge,
+            border: `2px solid ${INK}`,
+            color: '#fff',
+            display: 'grid',
+            placeItems: 'center',
+            font: `700 ${size * 0.15}px var(--font-lcd)`,
+            letterSpacing: '.04em',
+            textShadow: '0 1px 0 rgba(0,0,0,.45)',
+          }}
+        >
+          {NUM[tier]}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Bar({ have, of, color, h = 10 }: { have: number; of: number; color: string; h?: number }) {
+  return (
+    <div style={{ height: h, background: '#e3d8bf', border: `2px solid ${INK}`, borderRadius: h, overflow: 'hidden' }}>
+      <div style={{ width: `${Math.min(100, (100 * have) / Math.max(1, of))}%`, height: '100%', background: color }} />
+    </div>
+  );
+}
+
+const Pix = ({ children, size = 13, color = INK, style }: { children: ReactNode; size?: number; color?: string; style?: CSSProperties }) => (
+  <span className={p.pix} style={{ fontSize: size, color, ...style }}>
+    {children}
+  </span>
+);
+
+function nextRow(s: StampDef) {
+  return s.tier < 5 ? s.rows[s.tier] : null;
+}
+
+function Tile({ s, selected, small = false }: { s: StampDef; selected?: boolean; small?: boolean }) {
+  const next = nextRow(s);
+  const w = small ? 136 : 168;
+  return (
+    <div
+      style={{
+        width: w,
+        padding: small ? '8px 8px 9px' : '10px 10px 11px',
+        background: selected ? PAPER2 : 'transparent',
+        border: `3px solid ${selected ? INK : 'transparent'}`,
+        boxShadow: selected ? `0 5px 0 ${INK}` : undefined,
+        position: 'relative',
+        display: 'grid',
+        justifyItems: 'center',
+        gap: small ? 4 : 6,
+      }}
+    >
+      <StampArt s={s} size={small ? 66 : 82} />
+      <div style={{ font: `400 ${small ? 15 : 17}px/1.05 var(--font-slab)`, textAlign: 'center', color: s.tier ? INK : MUTED }}>{s.name}</div>
+      <div style={{ width: '100%' }}>
+        {next ? (
+          <>
+            <Bar have={next.have} of={next.of} color={s.tier === 4 ? PRISM_EDGE : '#3f8f6b'} h={small ? 8 : 10} />
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 3 }}>
+              <Pix size={small ? 9 : 10} color={MUTED}>TO {NUM[s.tier + 1]}</Pix>
+              <Pix size={small ? 9 : 10} color={MUTED}>{next.of > 1 ? `${next.have} / ${next.of}` : next.have ? 'DONE' : '0 / 1'}</Pix>
+            </div>
+          </>
+        ) : (
+          <Pix size={small ? 9 : 10} color="#7a5bb0" style={{ display: 'block', textAlign: 'center' }}>ALL FIVE TIERS</Pix>
+        )}
+      </div>
+      {s.collect && (
+        <div style={{ position: 'absolute', top: small ? 2 : 4, right: small ? 6 : 10, display: 'flex', alignItems: 'center', gap: 2, background: '#c1502e', color: PAPER2, border: `2px solid ${INK}`, borderRadius: 14, padding: '1px 7px 1px 2px' }}>
+          <Cap kind="gold" size={small ? 16 : 18} />
+          <Pix size={small ? 10 : 11} color={PAPER2}>+{s.collect.reduce((a, t) => a + REWARD[t], 0)}</Pix>
+        </div>
+      )}
+      {s.onPass && (
+        <div style={{ position: 'absolute', top: small ? 4 : 6, left: small ? 6 : 10 }} title="On your pass">
+          <Pix size={9} color={PAPER2} style={{ background: '#2e6f9e', border: `2px solid ${INK}`, padding: '1px 5px' }}>PASS</Pix>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TierRows({ s, compact = false }: { s: StampDef; compact?: boolean }) {
+  return (
+    <div style={{ display: 'grid', gap: compact ? 4 : 9 }}>
+      {s.rows.map((r, i) => {
+        const t = (i + 1) as Tier;
+        const earned = s.tier >= t;
+        const waiting = !earned && r.have >= r.of && t > s.tier + 1;
+        const current = t === s.tier + 1;
+        const toCollect = s.collect?.includes(t);
+        return (
+          <div
+            key={t}
+            style={{
+              display: 'grid',
+              gridTemplateColumns: compact ? '34px 1fr 96px' : '44px 1fr 150px',
+              alignItems: 'center',
+              gap: compact ? 8 : 12,
+              padding: compact ? '4px 8px' : '9px 12px',
+              background: current ? PAPER2 : earned ? 'rgba(63,143,107,.08)' : 'transparent',
+              border: `2px solid ${current ? INK : 'rgba(43,37,32,.18)'}`,
+            }}
+          >
+            <div style={{ width: compact ? 32 : 40, height: compact ? 32 : 40, borderRadius: '50%', background: edgeBg(t), border: `2px solid ${INK}`, display: 'grid', placeItems: 'center', color: '#fff', font: `700 ${compact ? 13 : 15}px var(--font-lcd)`, textShadow: '0 1px 0 rgba(0,0,0,.5)', opacity: earned || current || waiting ? 1 : 0.55 }}>
+              {NUM[t]}
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ font: `500 ${compact ? 13 : 16}px/1.2 var(--font-body)`, color: INK }}>{r.need}</div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', alignItems: 'center', gap: 8, marginTop: compact ? 3 : 5 }}>
+                <Bar have={r.have} of={r.of} color={earned ? '#3f8f6b' : t === 5 ? PRISM_EDGE : '#c58a2a'} h={compact ? 7 : 9} />
+                <Pix size={compact ? 9 : 11} color={MUTED}>{r.of > 1 ? `${r.have} / ${r.of}` : r.have ? 'DONE' : '0 / 1'}</Pix>
+              </div>
+            </div>
+            <div style={{ justifySelf: 'end', textAlign: 'right' }}>
+              {earned && toCollect ? (
+                <button className={`${p.btn} ${p.go}`} style={{ height: compact ? 30 : 40, padding: compact ? '0 8px' : '0 12px', fontSize: compact ? 13 : 17, ['--c' as string]: '#c1502e', boxShadow: `0 4px 0 ${INK}` }}>
+                  <Cap kind="gold" size={compact ? 16 : 20} /> +{REWARD[t]}
+                </button>
+              ) : earned ? (
+                <Pix size={compact ? 9 : 11} color="#3f8f6b">EARNED ✓</Pix>
+              ) : waiting ? (
+                <Pix size={compact ? 9 : 11} color="#b0562f">DONE · EARN {NUM[s.tier + 1]} FIRST</Pix>
+              ) : (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, opacity: current ? 1 : 0.6 }}>
+                  <Cap kind="gold" size={compact ? 14 : 18} />
+                  <Pix size={compact ? 10 : 12} color={INK}>{REWARD[t]}</Pix>
+                  {t === 5 && (
+                    <>
+                      <Cap kind="prism" size={compact ? 14 : 18} />
+                      <Pix size={compact ? 10 : 12} color={INK}>3</Pix>
+                    </>
+                  )}
+                </span>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Detail({ s, compact = false }: { s: StampDef; compact?: boolean }) {
+  return (
+    <div style={{ display: 'grid', gap: compact ? 8 : 14 }}>
+      <div style={{ display: 'flex', gap: compact ? 12 : 18, alignItems: 'center' }}>
+        <StampArt s={s} size={compact ? 70 : 104} />
+        <div style={{ minWidth: 0 }}>
+          <Pix size={compact ? 10 : 12} color={MUTED}>
+            {s.tier ? `${TIER[s.tier]!.name} · TIER ${NUM[s.tier]}` : 'NOT EARNED YET'}
+          </Pix>
+          <div style={{ font: `400 ${compact ? 24 : 34}px/1.05 var(--font-slab)` }}>{s.name}</div>
+          <div style={{ font: `400 ${compact ? 13 : 16}px/1.3 var(--font-body)`, color: '#4d4438', marginTop: 4 }}>{s.what}</div>
+        </div>
+        <button className={p.btn} style={{ marginLeft: 'auto', height: compact ? 40 : 44, fontSize: compact ? 14 : 17, padding: compact ? '0 10px' : '0 14px', alignSelf: 'flex-start', flex: 'none' }}>
+          {compact ? (s.onPass ? 'ON PASS ✓' : 'PUT ON PASS') : s.onPass ? 'ON YOUR PASS ✓' : 'PUT ON YOUR PASS'}
+        </button>
+      </div>
+      <TierRows s={s} compact={compact} />
+      <div style={{ display: compact ? 'none' : 'block', font: '400 13px/1.3 var(--font-body)', color: MUTED }}>
+        Tiers come in order. Everything counts toward every tier, but a tier waits for the one below it.
+      </div>
+    </div>
+  );
+}
+
+const PASS_SLOTS = (sel: StampDef[], size: number, gap = 10) => (
+  <div style={{ display: 'flex', gap }}>
+    {Array.from({ length: 6 }, (_, i) => {
+      const s = sel[i];
+      return s ? (
+        <StampArt key={i} s={s} size={size} />
+      ) : (
+        <div key={i} style={{ width: size, height: size * 1.16, border: `2px dashed ${MUTED}`, display: 'grid', placeItems: 'center', color: MUTED }}>
+          <Icon name="plus" size={size * 0.3} />
+        </div>
+      );
+    })}
+  </div>
+);
+
+// ------------------------------------------------------------ the stamps page
+
+function StampsPage({ layout, pick }: { layout: 'pc' | 'phone'; pick: string }) {
+  const sel = STAMPS.find((s) => s.id === pick) ?? STAMPS[0]!;
+  const onPass = STAMPS.filter((s) => s.onPass);
+  const earned = STAMPS.filter((s) => s.tier > 0).length;
+  const owed = STAMPS.reduce((a, s) => a + (s.collect ?? []).reduce((b, t) => b + REWARD[t], 0), 0);
+  if (layout === 'phone') {
+    return (
+      <div className={p.parch} style={{ position: 'absolute', left: 10, top: 8, right: 10, bottom: 14, padding: '10px 14px', display: 'grid', gridTemplateRows: 'auto 1fr', gap: 8, boxShadow: `0 6px 0 ${INK}` }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <button className={p.btn} style={{ height: 44, fontSize: 17, padding: '0 14px' }}>◂ BACK</button>
+          <div>
+            <Pix size={10} color="#2e6f9e">GALLERY · WYATT</Pix>
+            <div style={{ font: '400 26px/1 var(--font-slab)' }}>Stamps</div>
+          </div>
+          <Pix size={11} color={MUTED} style={{ marginLeft: 8 }}>{earned} OF {STAMPS.length} EARNED</Pix>
+          <button className={`${p.btn} ${p.go}`} style={{ marginLeft: 'auto', height: 44, fontSize: 16, padding: '0 12px', ['--c' as string]: '#c1502e' }}>
+            <Cap kind="gold" size={22} /> COLLECT {owed}
+          </button>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 430px', gap: 12, minHeight: 0 }}>
+          <div style={{ overflow: 'hidden', display: 'flex', flexWrap: 'wrap', alignContent: 'flex-start', gap: 2, borderRight: `2px solid rgba(43,37,32,.2)` }}>
+            {STAMPS.slice(0, 9).map((s) => (
+              <Tile key={s.id} s={s} selected={s.id === sel.id} small />
+            ))}
+          </div>
+          <div style={{ overflow: 'hidden' }}>
+            <Detail s={sel} compact />
+          </div>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className={`${p.parch}`} style={{ position: 'absolute', left: 122, top: 42, width: 1356, height: 916, padding: '26px 34px 28px', display: 'grid', gridTemplateRows: 'auto auto auto 1fr', gap: 14 }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start' }}>
+        <div>
+          <span className={`${p.pix} ${p.kicker}`} style={{ ['--k' as string]: '#2e6f9e' }}>GALLERY · WYATT</span>
+          <h1 className={p.title}>Gallery</h1>
+        </div>
+        <button className={p.btn} style={{ marginLeft: 'auto', height: 50, fontSize: 20 }}>◂ BACK</button>
+        <button className={p.btn} style={{ marginLeft: 14, width: 50, height: 50, padding: 0 }}>
+          <Icon name="x" size={26} />
+        </button>
+      </div>
+      <div style={{ display: 'flex', gap: 12, alignItems: 'center', borderBottom: `3px solid ${INK}`, paddingBottom: 12 }}>
+        <button className={`${p.btn} ${p.go}`} style={{ height: 48, fontSize: 20, ['--c' as string]: '#2e6f9e' }}>STAMPS</button>
+        <button className={p.btn} style={{ height: 48, fontSize: 20 }}>ART</button>
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 14 }}>
+          <Pix size={12} color={MUTED}>ON YOUR PASS</Pix>
+          {PASS_SLOTS(onPass, 34, 8)}
+          <Pix size={11} color={MUTED}>{onPass.length} OF 6</Pix>
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+        {['ALL', 'EARNED', 'IN PROGRESS', 'REWARDS'].map((f, i) => (
+          <button key={f} className={p.btn} style={{ height: 38, fontSize: 15, padding: '0 14px', background: i === 0 ? INK : undefined, color: i === 0 ? PAPER2 : undefined, boxShadow: `0 4px 0 ${INK}` }}>
+            {f}
+          </button>
+        ))}
+        <Pix size={12} color={MUTED} style={{ marginLeft: 10 }}>{earned} OF {STAMPS.length} EARNED</Pix>
+        <button className={`${p.btn} ${p.go}`} style={{ marginLeft: 'auto', height: 46, fontSize: 19, ['--c' as string]: '#c1502e' }}>
+          <Cap kind="gold" size={26} /> COLLECT ALL · {owed}
+        </button>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 560px', gap: 22, minHeight: 0 }}>
+        <div style={{ overflow: 'hidden', display: 'flex', flexWrap: 'wrap', alignContent: 'flex-start', gap: 6, paddingRight: 8, borderRight: `2px solid rgba(43,37,32,.2)`, maskImage: 'linear-gradient(#000 88%, transparent)' }}>
+          {STAMPS.map((s) => (
+            <Tile key={s.id} s={s} selected={s.id === sel.id} />
+          ))}
+        </div>
+        <div style={{ overflow: 'hidden' }}>
+          <Detail s={sel} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------ the daily
+
+const DAILY = {
+  date: 'SUN · DEC 20',
+  theme: 'Dodge Day',
+  line: 'Every challenge is a Dodge, any creature. The Challengers take it on.',
+  biomes: [
+    { id: 'highDesert', name: 'High Desert' },
+    { id: 'alpine', name: 'Alpine' },
+  ],
+  hikers: [
+    { id: 'wyatt', name: 'Wyatt', trial: false },
+    { id: 'mitchell', name: 'Mitchell', trial: true },
+    { id: 'ben', name: 'Ben', trial: true },
+    { id: 'agility-finn', name: 'Agility Finn', trial: false },
+  ],
+  rules: [{ name: 'One Game: Dodge', line: 'Every challenge is a Dodge.' }],
+  games: ['bee-attack', 'bear-attack', 'ant-attack'],
+  gameNames: ['Bees', 'Bear', 'Ants'],
+  hard: 'HARD',
+  bests: [
+    { name: 'Wyatt', color: '#E2683C', best: 'A, DAY 13' },
+    { name: 'Mom', color: '#4A8FD4', best: 'NOT YET' },
+  ],
+};
+
+function Section({ label, children, compact }: { label: string; children: ReactNode; compact?: boolean }) {
+  return (
+    <div style={{ display: 'grid', gap: compact ? 4 : 8, alignContent: 'start' }}>
+      <Pix size={compact ? 10 : 12} color={MUTED}>{label}</Pix>
+      {children}
+    </div>
+  );
+}
+
+function DailyBody({ compact = false }: { compact?: boolean }) {
+  const port = compact ? 64 : 112;
+  return (
+    <>
+      <Section label="THE BIOMES" compact={compact}>
+        <div style={{ display: 'flex', gap: compact ? 8 : 12 }}>
+          {DAILY.biomes.map((b, i) => (
+            <div key={b.id} style={{ flex: 1, border: `3px solid ${INK}`, height: compact ? 62 : 96, position: 'relative', overflow: 'hidden', background: `url(${asset(`menu/maps/${b.id}.webp`)}) center 40% / cover` }}>
+              <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: compact ? '3px 8px' : '5px 10px', background: 'rgba(43,37,32,.82)', color: PAPER2, display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ font: `400 ${compact ? 14 : 18}px var(--font-slab)` }}>{b.name}</span>
+                <Pix size={compact ? 9 : 11} color={PAPER2}>BIOME {i + 1}</Pix>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Section>
+      <Section label="THE HIKERS" compact={compact}>
+        <div style={{ display: 'flex', gap: compact ? 8 : 14 }}>
+          {DAILY.hikers.map((h) => (
+            <div key={h.id} style={{ display: 'grid', justifyItems: 'center', gap: 4, position: 'relative' }}>
+              <img src={asset(`portraits/list/${h.id}.webp`)} alt="" style={{ width: port, height: port, objectFit: 'cover', border: `3px solid ${INK}`, background: '#d9cfb8' }} />
+              {h.trial && (
+                <Pix size={compact ? 8 : 10} color={PAPER2} style={{ position: 'absolute', top: port - (compact ? 16 : 20), background: '#7a5aa6', border: `2px solid ${INK}`, padding: '1px 6px' }}>
+                  TRIAL
+                </Pix>
+              )}
+              <span style={{ font: `400 ${compact ? 12 : 16}px var(--font-slab)` }}>{h.name}</span>
+              {!compact && <Pix size={10} color={MUTED}>CHALLENGER</Pix>}
+            </div>
+          ))}
+        </div>
+      </Section>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: compact ? 10 : 16 }}>
+        <Section label="THE RULES" compact={compact}>
+          <div style={{ display: 'grid', gap: 6, alignContent: 'start' }}>
+          {DAILY.rules.map((r) => (
+            <div key={r.name} style={{ border: `2px solid ${INK}`, background: PAPER2, padding: compact ? '5px 8px' : '8px 12px' }}>
+              <div style={{ font: `400 ${compact ? 14 : 18}px var(--font-slab)` }}>{r.name}</div>
+              <div style={{ font: `400 ${compact ? 12 : 14}px var(--font-body)`, color: '#4d4438' }}>{r.line}</div>
+            </div>
+          ))}
+          </div>
+        </Section>
+        <Section label="TODAY’S GAMES" compact={compact}>
+          <div style={{ display: 'flex', gap: compact ? 6 : 10 }}>
+            {DAILY.games.map((g, i) => (
+              <div key={g} style={{ display: 'grid', justifyItems: 'center', gap: 3 }}>
+                <img src={asset(`posters/thumb/${g}.webp`)} alt="" style={{ width: compact ? 44 : 76, height: compact ? 66 : 114, objectFit: 'cover', border: `2px solid ${INK}` }} />
+                <Pix size={compact ? 8 : 10}>{DAILY.gameNames[i]}</Pix>
+              </div>
+            ))}
+            <Pix size={compact ? 9 : 11} color={MUTED} style={{ alignSelf: 'center' }}>AND MORE</Pix>
+          </div>
+        </Section>
+      </div>
+    </>
+  );
+}
+
+function DailyAside({ compact = false }: { compact?: boolean }) {
+  return (
+    <div style={{ display: 'grid', gap: compact ? 8 : 14, alignContent: 'start' }}>
+      <div style={{ border: `3px solid ${INK}`, background: PAPER2, padding: compact ? '8px 10px' : '12px 14px', display: 'grid', gap: compact ? 4 : 8 }}>
+        <Pix size={compact ? 10 : 12} color={MUTED}>FIRST SUMMIT TODAY</Pix>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Cap kind="gold" size={compact ? 26 : 36} />
+          <span style={{ font: `400 ${compact ? 24 : 32}px var(--font-slab)` }}>+30</span>
+          <Cap kind="prism" size={compact ? 26 : 36} />
+          <span style={{ font: `400 ${compact ? 24 : 32}px var(--font-slab)` }}>+2</span>
+        </div>
+        <div style={{ font: `400 ${compact ? 11 : 13}px/1.3 var(--font-body)`, color: '#4d4438' }}>On top of the hike’s usual caps. Once a day.</div>
+      </div>
+      <div style={{ border: `3px solid ${INK}`, padding: compact ? '8px 10px' : '12px 14px', display: 'grid', gap: compact ? 4 : 8 }}>
+        <Pix size={compact ? 10 : 12} color={MUTED}>BEST TODAY ON THIS DEVICE</Pix>
+        {DAILY.bests.map((b) => (
+          <div key={b.name} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ width: 12, height: 12, borderRadius: '50%', background: b.color, border: `2px solid ${INK}` }} />
+            <span style={{ font: `400 ${compact ? 14 : 18}px var(--font-slab)` }}>{b.name}</span>
+            <Pix size={compact ? 10 : 12} style={{ marginLeft: 'auto' }}>{b.best}</Pix>
+          </div>
+        ))}
+      </div>
+      <Pix size={compact ? 11 : 13} color={MUTED} style={{ textAlign: 'center' }}>NEW IN 6 H 12 M</Pix>
+    </div>
+  );
+}
+
+function DailyPage({ layout }: { layout: 'pc' | 'phone' }) {
+  const header = (compact: boolean) => (
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14 }}>
+      <div style={{ minWidth: 0 }}>
+        <span className={`${p.pix} ${p.kicker}`} style={{ ['--k' as string]: '#7a5aa6', fontSize: compact ? 11 : 14 }}>DAILY CHALLENGE · {DAILY.date}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <h1 className={p.title} style={{ fontSize: compact ? 32 : 50 }}>{DAILY.theme}</h1>
+          <Pix size={compact ? 10 : 12} color={PAPER2} style={{ background: '#c1502e', border: `2px solid ${INK}`, padding: compact ? '2px 7px' : '3px 9px', marginTop: compact ? 4 : 8 }}>{DAILY.hard}</Pix>
+        </div>
+        <div style={{ font: `400 ${compact ? 13 : 17}px/1.3 var(--font-body)`, color: '#4d4438', marginTop: 2 }}>{DAILY.line}</div>
+      </div>
+    </div>
+  );
+  if (layout === 'phone') {
+    return (
+      <div className={p.parch} style={{ position: 'absolute', left: 10, top: 8, right: 10, bottom: 14, padding: '10px 16px', display: 'grid', gridTemplateColumns: '1fr 300px', gridTemplateRows: 'auto 1fr', gap: '8px 16px', boxShadow: `0 6px 0 ${INK}` }}>
+        <div style={{ gridColumn: '1 / 3' }}>{header(true)}</div>
+        <div style={{ display: 'grid', gap: 8, alignContent: 'start' }}>
+          <DailyBody compact />
+        </div>
+        <div style={{ display: 'grid', gridTemplateRows: '1fr auto', gap: 8 }}>
+          <DailyAside compact />
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className={p.btn} style={{ height: 48, fontSize: 17, padding: '0 12px' }}>◂ BACK</button>
+            <button className={`${p.btn} ${p.go}`} style={{ flex: 1, height: 48, fontSize: 19, ['--c' as string]: '#7a5aa6' }}>START ▸</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className={p.parch} style={{ position: 'absolute', left: 230, top: 110, width: 1140, height: 780, padding: '26px 34px 28px', display: 'grid', gridTemplateColumns: '1fr 330px', gridTemplateRows: 'auto 1fr auto', gap: '16px 26px' }}>
+      <div style={{ gridColumn: '1 / 3', display: 'flex' }}>
+        {header(false)}
+        <button className={p.btn} style={{ marginLeft: 'auto', width: 50, height: 50, padding: 0, flex: 'none' }}>
+          <Icon name="x" size={26} />
+        </button>
+      </div>
+      <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
+        <DailyBody />
+      </div>
+      <DailyAside />
+      <div style={{ gridColumn: '1 / 3', display: 'flex', alignItems: 'center' }}>
+        <button className={p.btn}>◂ Back</button>
+        <Pix size={12} color={MUTED} style={{ marginLeft: 24 }}>YOUR TRY IS SAVED IN THE DAILY SLOT · TRIES TODAY: 1</Pix>
+        <button className={`${p.btn} ${p.go}`} style={{ marginLeft: 'auto', ['--c' as string]: '#7a5aa6' }}>Start ▸</button>
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------ Move all: the other player says yes
+
+function MoveConfirm({ phone }: { phone: boolean }) {
+  const blue = playerColor('blue').shade;
+  const who = [
+    { id: 'gdog', name: 'Gdog' },
+    { id: 'catie', name: 'Catie' },
+  ];
+  const size = phone ? 52 : 64;
+  const head = (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '2px 0 6px' }}>
+      <span style={{ font: `400 ${phone ? 12 : 13}px var(--font-lcd)`, letterSpacing: '0.12em', color: '#fff', background: blue, border: `2px solid ${INK}`, padding: '3px 9px' }}>
+        MOM’S HIKERS
+      </span>
+      {who.map((h) => (
+        <span key={h.id} style={{ display: 'grid', justifyItems: 'center', gap: 2 }}>
+          <img src={asset(`portraits/list/${h.id}.webp`)} alt="" style={{ width: size, height: size, objectFit: 'cover', border: `3px solid ${blue}`, borderRadius: '50%', background: '#e9dfc8' }} />
+          <span style={{ font: `400 ${phone ? 11 : 12}px var(--font-lcd)`, letterSpacing: '0.08em' }}>{h.name.toUpperCase()}</span>
+        </span>
+      ))}
+    </div>
+  );
+  return (
+    <ConfirmDialog
+      title="Mom, can Gdog and Catie come?"
+      head={head}
+      message="Wyatt is moving the group to the Opportunity. They’d go too, and use their action this Morning."
+      lines={['No: the group goes without them.']}
+      confirmLabel="Yes, bring them"
+      cancelLabel="No, they stay"
+      focusCancel
+      onConfirm={() => {}}
+      onCancel={() => {}}
+    />
+  );
+}
+
+// ------------------------------------------------------------ a stamp earned (the end of a hike)
+
+function EarnedPage({ layout }: { layout: 'pc' | 'phone' }) {
+  const phone = layout === 'phone';
+  const byId = (id: string) => STAMPS.find((x) => x.id === id)!;
+  const got: { s: StampDef; tier: Tier }[] = [
+    { s: byId('scratch'), tier: 2 },
+    { s: byId('cook'), tier: 3 },
+  ];
+  const moved: { s: StampDef; from: number; to: number; of: number; next: Tier }[] = [
+    { s: byId('challenger'), from: 61, to: 68, of: 75, next: 4 },
+    { s: byId('master'), from: 31, to: 34, of: 40, next: 3 },
+    { s: byId('caps'), from: 312, to: 341, of: 250, next: 5 },
+  ].filter((m) => m.to < m.of);
+  const big = phone ? 112 : 168;
+  return (
+    <div className={p.parch} style={phone
+      ? { position: 'absolute', left: 60, top: 14, right: 60, bottom: 18, padding: '12px 22px', display: 'grid', gridTemplateRows: 'auto 1fr auto', gap: 8, boxShadow: `0 6px 0 ${INK}` }
+      : { position: 'absolute', left: 300, top: 150, width: 1000, height: 700, padding: '28px 36px', display: 'grid', gridTemplateRows: 'auto 1fr auto', gap: 18 }}>
+      <div style={{ textAlign: 'center' }}>
+        <span className={`${p.pix} ${p.kicker}`} style={{ ['--k' as string]: '#2f7d6a', fontSize: phone ? 11 : 14 }}>SUMMIT REACHED · STAMPS</span>
+        <h1 className={p.title} style={{ fontSize: phone ? 30 : 48, margin: 0 }}>New stamps!</h1>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr 1fr 1.2fr' : '1fr 1fr', gridTemplateRows: phone ? '1fr' : '1fr auto', gap: phone ? 14 : 18, alignItems: 'center' }}>
+        {got.map(({ s, tier }) => (
+          <div key={s.id} style={{ display: 'grid', justifyItems: 'center', gap: phone ? 4 : 8 }}>
+            <div style={{ transform: 'rotate(-4deg)' }}><StampArt s={s} size={big} tier={tier} /></div>
+            <Pix size={phone ? 10 : 12} color={MUTED}>{(TIER[tier] as { name: string }).name} · TIER {NUM[tier]}</Pix>
+            <div style={{ font: `400 ${phone ? 20 : 28}px var(--font-slab)` }}>{s.name}</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, font: `400 ${phone ? 13 : 15}px var(--font-body)`, color: '#4d4438' }}>
+              <Cap kind="gold" size={phone ? 18 : 22} /> <b>{REWARD[tier]}</b> waiting in the Gallery
+            </div>
+          </div>
+        ))}
+        <div style={{ gridColumn: phone ? 'auto' : '1 / 3', display: 'grid', gap: phone ? 6 : 8, alignSelf: phone ? 'center' : 'end' }}>
+          <Pix size={phone ? 10 : 12} color={MUTED}>ALSO GOT CLOSER</Pix>
+          <div style={{ display: 'grid', gridTemplateColumns: phone ? '1fr' : '1fr 1fr', gap: phone ? 6 : '8px 18px' }}>
+            {moved.map((m) => (
+              <div key={m.s.id} style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', alignItems: 'center', gap: 10 }}>
+                <StampArt s={m.s} size={phone ? 34 : 44} />
+                <div style={{ display: 'grid', gap: 3 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                    <span style={{ font: `400 ${phone ? 13 : 16}px var(--font-slab)` }}>{m.s.name}</span>
+                    <Pix size={phone ? 9 : 11} color={MUTED}>TO {NUM[m.next]} · {m.to} / {m.of}</Pix>
+                  </div>
+                  <Bar have={m.to} of={m.of} color="#2f7d6a" h={phone ? 8 : 10} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'center', gap: 12 }}>
+        <button className={p.btn} style={phone ? { height: 46, fontSize: 16, padding: '0 14px' } : undefined}>See stamps</button>
+        <button className={`${p.btn} ${p.go}`} style={phone ? { height: 46, fontSize: 17, padding: '0 18px' } : undefined}>Continue ▸</button>
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------ the page
+
+export function ZzDec20() {
+  const q = new URLSearchParams(location.hash.split('?')[1] ?? '');
+  const view = q.get('view') ?? 'stamps';
+  const layout = (q.get('layout') ?? 'pc') as 'pc' | 'phone';
+  const confirm = view === 'confirm';
+  const bg = asset(confirm ? (layout === 'phone' ? '../zz/coop-ph.png' : '../zz/coop-pc.png') : layout === 'phone' ? '../zz/menu-phone.png' : '../zz/menu.png');
+  const backdrop = (
+    <div style={{ position: 'absolute', inset: 0, background: `url(${bg}) center / cover` }}>
+      {!confirm && <div style={{ position: 'absolute', inset: 0, background: 'rgba(10,8,6,.55)', backdropFilter: 'blur(2px)' }} />}
+    </div>
+  );
+  return (
+    <Stage layout={layout === 'phone' ? 'phone' : 'computer'} backdrop={backdrop}>
+      <div style={{ position: 'absolute', inset: 0, fontFamily: 'var(--font-body)', color: confirm && layout === 'pc' ? '#F1EADB' : INK }}>
+        {confirm ? <MoveConfirm phone={layout === 'phone'} /> : view === 'earned' ? <EarnedPage layout={layout} /> : view === 'daily' ? <DailyPage layout={layout} /> : <StampsPage layout={layout} pick={view === 'stampsDog' ? 'mcraft' : (q.get('pick') ?? 'scratch')} />}
+      </div>
+    </Stage>
+  );
+}

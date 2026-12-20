@@ -147,6 +147,7 @@ import {
   twiceInARow,
   useRecovered,
 } from '../app/busyMarker';
+import { crumbs } from '../app/crumbs';
 import { OpportunityWindow } from '../opportunity/OpportunityWindow';
 import { passedAsOpened, revealCardsFor, type PassedOpening } from '../reveal/revealFor';
 import { LevelUpScreen } from '../levelUp/LevelUpScreen';
@@ -1056,6 +1057,9 @@ export function GameScreen({
   useEffect(() => {
     if (crashed && !state.challenge) busyGuard.end();
   }, [crashed, state.challenge]);
+  // Crash breadcrumbs (74, section 5.3): the trail or the station.
+  const crumbPlace = state.station ? 'station' : 'trail';
+  useEffect(() => crumbs.screen(crumbPlace), [crumbPlace]);
   const [revealOpened, setRevealOpened] = useState<string | null>(null);
   // A one-button opportunity or Hot Springs plays in its own window (47, section 7.1).
   const openOpp = openChallenge ? CARDS[openChallenge.cardId] : undefined;

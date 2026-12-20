@@ -9,26 +9,39 @@
  * Nothing waits for them; one that's late fades in.
  */
 import { ASSETS, asset } from '../../config/assets';
+import { currentDevice, lighter, PHONE_LAYOUT_SETTING, phoneLayoutOn } from '../app/device';
 import type { StationTheme, StationVisit } from '../../engine';
 import stones from './fireplace-stones.svg';
 import { shelfGoods } from './shelf';
 
 /**
- * The window's forest, back to front, each a little brighter (BUILD_PLAN:
- * "roughly brightness 0.42–0.6"). Each layer is drawn 1600 stage px wide, so
- * it uses the scenes' 1600 × 1000 copies in cards/lift/, not the 3200 × 2000
- * originals: four layers, four copies each, were 448 MB of decoded pictures
- * on a phone (71-phone-select-and-audit.md, section 7).
+ * The window's forest (74-stamps-daily-and-pass-and-play.md, section 5.1). The
+ * window shows only a 1600 × 400 band, so its pictures are that band, baked
+ * from the 3200 × 2000 originals by tools/make-station-band.py:
+ * - **`layers`**, on the computer: the four layers back to front (241, 271,
+ *   266, 265), each 1600 × 400 with its darkening baked in and its
+ *   see-through parts kept. Each drifts as the image and its mirror, twice.
+ * - **`phoneBand`**, in the phone layout or under Lighter: the four layers and
+ *   the window's gradient flattened into one opaque 3200 × 400 picture (the
+ *   image, then its mirror), shown twice as one drifting layer. Four
+ *   6400 × 1000 filtered layers were about 2 GB of layers on a phone.
  */
-export const FOREST: readonly { src: string; filter: string }[] = [
-  { src: asset('cards/lift/241-mountains-blue.webp'), filter: 'brightness(0.42) saturate(0.75)' },
-  { src: asset('cards/lift/271-pine-row-navy.webp'), filter: 'brightness(0.5) saturate(0.8)' },
-  {
-    src: asset('cards/lift/266-pine-forest-dense.webp'),
-    filter: 'brightness(0.55) saturate(0.8)',
-  },
-  { src: asset('cards/lift/265-pine-row-bright.webp'), filter: 'brightness(0.6) saturate(0.85)' },
-];
+export const FOREST = {
+  layers: [0, 1, 2, 3].map((i) => asset(`station/forest-${i}.webp`)),
+  phoneBand: asset('station/forest-band.webp'),
+} as const;
+
+/** The one baked band, not the four layers: in the phone layout, or under Lighter. */
+export const forestBandOn = (phoneLayout: boolean, lighterOn: boolean): boolean =>
+  phoneLayout || lighterOn;
+
+/** The band now? (For code outside React's renders; StationRoom uses the hooks.) */
+export const forestBand = (): boolean =>
+  forestBandOn(phoneLayoutOn(PHONE_LAYOUT_SETTING.get(), currentDevice()), lighter());
+
+/** The forest's pictures for the band or the layers. */
+export const forestArt = (band: boolean): readonly string[] =>
+  band ? [FOREST.phoneBand] : FOREST.layers;
 
 /** What sits on the mantel. */
 export const MANTEL: readonly { id: string; left: number; top: number; size: number }[] = [
@@ -37,10 +50,10 @@ export const MANTEL: readonly { id: string; left: number; top: number; size: num
   { id: 'meat', left: 296, top: 160, size: 40 },
 ];
 
-/** Every station's room. */
-export function stationRoomArt(): string[] {
+/** Every station's room (the forest as this device shows it). */
+export function stationRoomArt(band: boolean = forestBand()): string[] {
   return [
-    ...FOREST.map((l) => l.src),
+    ...forestArt(band),
     stones,
     ...MANTEL.flatMap((m) => ASSETS.resources[m.id] ?? []),
     ASSETS.itemCards.front,

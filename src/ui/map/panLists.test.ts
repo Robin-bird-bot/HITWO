@@ -121,7 +121,11 @@ describe('the map’s gestures move only the live camera', () => {
     expect(wheel).not.toContain('setCamera(');
     expect(wheel).toContain('zoomCamera(');
     expect(wheel).toContain('panCamera(');
-    expect(wheel).toMatch(/setTimeout\(commit, MAP_STYLE\.camera\.commitMs\)/);
+    // The gesture's end: the store hears it's over, then commit (74, section 5.2).
+    expect(wheel).toMatch(/setTimeout\(endGesture, MAP_STYLE\.camera\.commitMs\)/);
+    expect(bodyOf(mapViewSource, 'const endGesture = useStableCallback(() => {')).toMatch(
+      /store\.gesture\(false\);\s*commit\(\);/,
+    );
   });
 
   it('the screen’s camera is set in one place: the gesture’s end', () => {
@@ -131,8 +135,11 @@ describe('the map’s gestures move only the live camera', () => {
     expect(bodyOf(mapViewSource, 'const commit = useStableCallback(() => {')).toContain(
       'setCamera(cam)',
     );
-    // The lifted finger ends it (and so does the next touch, if a pointerup got lost).
-    expect(bodyOf(mapViewSource, 'const stop = (andCommit = true) => {')).toContain('commit()');
+    // The lifted finger ends it, or its fling's end (and so does the next touch, if a pointerup
+    // got lost).
+    const stop = bodyOf(mapViewSource, 'const stop = (andCommit = true, lifted = false) => {');
+    expect(stop).toContain('endGesture()');
+    expect(stop).toMatch(/flingCamera\([^]*endGesture\(\);/);
   });
 
   it('the game screen hands the map its store, and its lists come from the caches', () => {

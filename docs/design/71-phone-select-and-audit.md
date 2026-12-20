@@ -195,6 +195,7 @@ Claude covered the screens in section 1. Claude Code goes through the rest the s
 - No screen over [150] MB of decoded pictures.
 - No picture decoded at more than [3]× the pixels it's drawn at, unless it's the menu's map or a hike map's still.
 - No frame over [500] ms at 4× after it opens.
+- **Layers (Dec 20, spec 74 section 5.4):** on the phone stage, nothing may have `will-change` or an endless animation on a layer bigger than [2] × the screen's pixels (`BALANCE.ui.audit.layerMaxScreens`). `docs/mockups/dec20/tools/dec20-layerish.js.txt` lists the big layers on a page: run it on the station, the trail (zoomed in), Hiker Select and the Trading Post before each phone PR.
 
 **Anything over the bar:** fix it with the same tools (a small file, built only when near, decode before showing), or list it in the PR with what it would take.
 

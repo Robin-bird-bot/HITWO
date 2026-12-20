@@ -1,0 +1,46 @@
+// Who's Hiking? with stamps on the pass, then How Do You Hike? with the Daily Challenge (spec 74 mock-ups).
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+module.exports = async (p, out) => {
+  for (let k = 0; k < 10; k++) { if (await p.evaluate(() => /Who’s Hiking|Who's Hiking/i.test(document.body.innerText))) break; await sleep(1500); }
+  await sleep(2500);
+  console.log('PASS', await p.evaluate(async () => {
+    const { ICON_PATHS } = await import('/HITWO/src/ui/icons/paths.ts');
+    const INK = '#2b2520';
+    const PRISM = 'conic-gradient(from 20deg, #ff9bd2, #ffe38a, #9bf2c0, #8fd3ff, #c6a2ff, #ff9bd2)';
+    const T = { 2: ['#9a5a2c', '#e8c29e', '#5a3214'], 3: ['#7d8894', '#dfe5ea', '#3a434c'], 4: ['#b9892a', '#f6dc8e', '#5c4310'], 5: [PRISM, '#f4ecff', '#4b3a78'] };
+    const svg = (name, c) => { const d = ICON_PATHS[name]; const inner = Array.isArray(d) ? d.map((x) => `<path d="${x}"/>`).join('') : typeof d === 'string' ? `<path d="${d}"/>` : ''; return `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`; };
+    const stamp = (icon, t) => { const [edge, fill, text] = T[t]; return `<span style="display:inline-grid;place-items:center;width:48px;height:56px;background:#fff6e4;border:1px dashed #b8ab90;filter:drop-shadow(0 2px 0 rgba(43,37,32,.3));position:relative"><span style="display:grid;place-items:center;width:38px;height:45px;background:${edge};padding:2px;box-sizing:border-box"><span style="display:grid;place-items:center;width:100%;height:100%;background:${fill}">${svg(icon, text)}</span></span></span>`; };
+    const pick = [['medical', 2], ['swords', 3], ['hammer', 4], ['star', 5], ['road', 2], ['paw', 2]];
+    const box = document.querySelector('[class*=_patches]');
+    if (!box) return 'no patches box';
+    for (const n of box.parentElement.childNodes) if (n.nodeType === 3 && /PATCHES/.test(n.textContent)) n.textContent = n.textContent.replace('PATCHES', 'STAMPS');
+    box.innerHTML = '';
+    box.style.cssText += ';display:flex;gap:6px;margin-top:6px;';
+    box.innerHTML = pick.map(([i, t]) => stamp(i, t)).join('');
+    return 'ok';
+  }));
+  await sleep(600);
+  await p.screenshot({ path: out + '-pass.png' });
+  // On to How Do You Hike?
+  await p.evaluate(() => [...document.querySelectorAll('[role=button]')].find((b) => /WYATT/i.test(b.textContent))?.click());
+  await sleep(4000);
+  await p.evaluate(() => [...document.querySelectorAll('button')].find((b) => /^SINGLEPLAYER/i.test(b.textContent.trim()))?.click());
+  await sleep(3500);
+  console.log('MODES', await p.evaluate(() => {
+    const rowOf = (t) => [...document.querySelectorAll('button')].find((b) => b.textContent.includes(t));
+    const endless = rowOf('Endless'), ch = rowOf('Challenges'), custom = rowOf('Custom');
+    if (!ch || !custom) return 'rows missing';
+    endless?.remove();
+    const daily = custom.cloneNode(true);
+    const walk = (n) => { for (const c of n.childNodes) { if (c.nodeType === 3) { c.textContent = c.textContent.replace('Custom', 'Daily Challenge').replace(/Change the rules.*$/, 'A new themed hike every day. Today: Dodge Day.').replace(/PICK A SLOT/i, 'PLAY TODAY'); } else walk(c); } };
+    walk(daily);
+    // Its icon: the trophy from the old Challenges row, on purple.
+    const oldIcon = ch.querySelector('svg'); const newIcon = daily.querySelector('svg');
+    if (oldIcon && newIcon) newIcon.replaceWith(oldIcon.cloneNode(true));
+    const tile = daily.querySelector('svg')?.parentElement; if (tile) tile.style.background = '#7A5AA6';
+    ch.replaceWith(daily);
+    return 'ok';
+  }));
+  await sleep(500);
+  await p.screenshot({ path: out + '-modes.png' });
+};

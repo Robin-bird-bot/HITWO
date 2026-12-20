@@ -61,12 +61,13 @@
   background: linear-gradient(to bottom, #263536, #55634f);
 }
 
+/* The band the window shows (74, section 5.1): the pictures are cut to it, filters baked in. */
 .forest {
   position: absolute;
   left: 0;
-  top: -400px;
+  top: 0;
   width: 1600px;
-  height: 1000px;
+  height: 400px;
 }
 
 /* One drifting layer: the image, its mirror, then both again, sliding left by one pair. */
@@ -75,7 +76,7 @@
   left: 0;
   top: 0;
   width: 6400px;
-  height: 1000px;
+  height: 400px;
   animation: drift linear infinite;
   will-change: transform;
 }
@@ -84,8 +85,13 @@
   position: absolute;
   top: 0;
   width: 1600px;
-  height: 1000px;
+  height: 400px;
   display: block;
+}
+
+/* The phone's baked band holds its own mirror: 3200 wide, shown twice. */
+.drift[data-band] img {
+  width: 3200px;
 }
 
 .drift img[data-mirror] {
