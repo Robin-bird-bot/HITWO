@@ -144,6 +144,7 @@ import {
   cardCount,
   groupHere,
   groupsFor,
+  paintOf,
   groupWord,
   hiddenFor,
   listHikers,
@@ -1442,7 +1443,7 @@ function CategoryChip({
       className={styles.cat}
       data-hidden={hidden || undefined}
       data-cat={category.key}
-      style={{ '--cc': category.color } as CSSProperties}
+      style={{ '--cc': category.color, '--cp': paintOf(category) } as CSSProperties}
     >
       <button
         type="button"
@@ -1503,7 +1504,7 @@ function Sidebar({
           <li
             key={c.key}
             data-here={c.key === here || undefined}
-            style={{ '--cc': c.color } as CSSProperties}
+            style={{ '--cc': c.color, '--cp': paintOf(c) } as CSSProperties}
           >
             <button
               type="button"
@@ -1789,7 +1790,7 @@ const Group = memo(function Group({
           key={flash}
           className={styles.ribbon}
           data-flash={flash !== undefined || undefined}
-          style={{ background: c.color }}
+          style={{ background: paintOf(c, true) }}
         >
           <CategoryIcon glyph={c.glyph} size={18} />
           {c.name.toUpperCase()}

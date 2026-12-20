@@ -18,7 +18,15 @@ import type { CSSProperties } from 'react';
 import { Drawer } from '../../phoneHike/Drawer';
 import { Icon } from '../../icons/Icon';
 import { CategoryIcon } from '../parts';
-import { cardCount, GROUPS, ORDERS, type Category, type GroupId, type OrderId } from '../sorting';
+import {
+  cardCount,
+  GROUPS,
+  ORDERS,
+  paintOf,
+  type Category,
+  type GroupId,
+  type OrderId,
+} from '../sorting';
 import { sortBox } from './layout';
 import { SortGlyph } from './PhoneTop';
 import { GROUP_BY, HIDE, ORDER, ROWS, SHOW, SORT } from './words';
@@ -146,7 +154,7 @@ export function SortBody({
                   className={styles.row}
                   data-row={c.key}
                   data-hidden={off || undefined}
-                  style={{ '--cc': c.color } as CSSProperties}
+                  style={{ '--cc': c.color, '--cp': paintOf(c) } as CSSProperties}
                 >
                   <button type="button" className={styles.rowGo} onClick={() => onGoRow(c.key)}>
                     <span className={styles.dot}>

@@ -143,7 +143,20 @@ export interface Category {
   locked: number;
   /** How many cards its row has (one per path with ONE CARD PER PATH). */
   cards: number;
+  /** GROUP BY PLAYER's BOTH: the two players' colors, painted split. */
+  split?: readonly [string, string];
 }
+
+/**
+ * What a category's circle or ribbon is painted with: its color, or BOTH's
+ * two colors split (a hard cut on circles, a blend along a ribbon).
+ */
+export const paintOf = (c: Pick<Category, 'color' | 'split'>, ribbon = false): string =>
+  c.split
+    ? ribbon
+      ? `linear-gradient(90deg, ${c.split[0]}, ${c.split[1]})`
+      : `linear-gradient(135deg, ${c.split[0]} 50%, ${c.split[1]} 50%)`
+    : c.color;
 
 /** A card in the list. */
 export interface ListEntry {
@@ -257,6 +270,7 @@ interface Draft {
   has(h: RosterHiker): boolean;
   /** A class group: the paths of this class. */
   cls?: ClassId;
+  split?: readonly [string, string];
 }
 
 const DIFFICULTY_NAMES = ['Easy', 'Medium', 'Hard', 'Expert'];
@@ -316,6 +330,7 @@ function drafts(group: GroupId, players?: readonly [GroupPlayer, GroupPlayer]): 
           name: 'Both',
           color: a.color,
           glyph: { kind: 'players', colors: [a.color, b.color] },
+          split: [a.color, b.color],
           has: (h) => a.has(h.id) && b.has(h.id),
         },
         {
@@ -400,6 +415,7 @@ export function listHikers(
       hikers: members.filter(isOpen).length,
       locked: members.filter((h) => !isOpen(h)).length,
       cards: cards.length,
+      ...(d.split ? { split: d.split } : {}),
     };
     categories.push(category);
     if (hidden.has(d.key)) continue;

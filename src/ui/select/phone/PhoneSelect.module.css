@@ -538,7 +538,7 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--cc);
+  background: var(--cp, var(--cc));
 }
 
 .hide {

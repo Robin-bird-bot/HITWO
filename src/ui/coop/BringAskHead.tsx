@@ -128,6 +128,7 @@ export function BringAskDialog({
       extra={<DontMove label={words.dontMove} phone={phone} onClick={onDontMove} />}
       onConfirm={onYes}
       onCancel={onNo}
+      extraInRow
       onBackdrop={onDontMove}
     />
   );

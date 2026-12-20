@@ -10,7 +10,7 @@ import type { PlayerIndex } from '../../engine/coop';
 import { spotFitsOf, type HasHiker } from '../coop/coopSetup';
 import { addFromLift, liftButtonFor, spotsFullWords } from './liftButton';
 import { add, canPlace, fillRandom, place, type Party } from './selection';
-import { groupHere, groupsFor, listHikers } from './sorting';
+import { groupHere, groupsFor, listHikers, paintOf } from './sorting';
 import { pickTeam } from './teamBuilder';
 
 // Four hikers who don't keep each other out: Ana has A and B, Bo has C, both have D.
@@ -132,6 +132,11 @@ describe('74 section 1.3: GROUP BY PLAYER', () => {
       { kind: 'players', colors: ['#4A90D9'] },
       { kind: 'unknown' },
     ]);
+    // BOTH is painted in both colors; the others in one.
+    expect(categories[0]?.split).toEqual(['#E06A3B', '#4A90D9']);
+    expect(paintOf(categories[0]!)).toBe('linear-gradient(135deg, #E06A3B 50%, #4A90D9 50%)');
+    expect(paintOf(categories[0]!, true)).toBe('linear-gradient(90deg, #E06A3B, #4A90D9)');
+    expect(paintOf(categories[1]!)).toBe('#E06A3B');
   });
 
   it('SHOW LOCKED off leaves NEITHER out', () => {
