@@ -19,12 +19,30 @@
  *   the start row or near the start, and never closing off part of the board.
  * - **The end:** when the time runs out, each hiker passes with at least
  *   their quota of bags; those who fail lose [1] energy.
+ * - **Pass and play** (72-pass-and-play.md, sections 7.3 and 7.4): the time
+ *   is cut into the players' parts (`coop`). A player's hikers share one
+ *   color, so their bags count together against the sum of their quotas
+ *   (`teams`), and they pass or fail together. In a part only that player's
+ *   trash is out and their hikers lead the line; a crash drops only their
+ *   bags. At a part's end (or once that player's countdown runs out,
+ *   skipping the rest of it) the other player's trash goes and the game
+ *   stands still until the handoff's CONTINUE.
  *
  * Pure and seeded. Cells are (x, y), x across, y down.
  */
 import { BALANCE } from '../../config/balance';
 import { int, pick, seedRng } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
+import {
+  cutPart,
+  inPart,
+  newRun,
+  partFirst,
+  partIndexAt,
+  teamsOf,
+  type CoopRun,
+  type Side,
+} from '../coop';
 import { quickResult } from '../quick/turns';
 import type { MinigameResult, Tier } from '../types';
 
@@ -89,6 +107,8 @@ export interface CampCleanupOptions {
   slower?: number;
   fewerBags?: number;
   fewerObstacles?: number;
+  /** Pass and play (72, section 7.3): each hiker's player; the time is split between them. */
+  coop?: Readonly<Record<string, Side>>;
 }
 
 export type CampPhase = 'run' | 'crash' | 'wait' | 'done';
@@ -128,6 +148,14 @@ export interface CampCleanupState {
   lastPickup?: { at: number; owner: string; x: number; y: number };
   time: number;
   over: boolean;
+  /**
+   * Pass and play (72, section 7.3): the players' parts of the time (in
+   * seconds gone, `timeSec - timeLeft`). A new part stands still until the
+   * handoff's CONTINUE.
+   */
+  coop?: CoopRun;
+  /** Pass and play (72, section 7.4): each hiker's team, keyed by their player's first hiker. */
+  teams?: Readonly<Record<string, string>>;
   rng: RngState;
 }
 
@@ -145,6 +173,22 @@ export const cellsOf = (o: Obstacle): { x: number; y: number }[] =>
 /** Each hiker's bag count. */
 export const bagsOf = (s: Pick<CampCleanupState, 'snake'>, owner: string): number =>
   s.snake.filter((g) => g.kind === 'bag' && g.owner === owner).length;
+
+type Counting = Pick<CampCleanupState, 'snake' | 'order' | 'quota' | 'teams'>;
+
+/** A hiker's team: their player's hikers in pass and play (72, section 7.4), else just them. */
+export const teamOf = (s: Pick<CampCleanupState, 'order' | 'teams'>, id: string): string[] =>
+  s.teams ? s.order.filter((h) => s.teams![h] === s.teams![id]) : [id];
+
+/** A hiker's team's bags, all together. */
+export const teamBags = (s: Counting, id: string): number =>
+  teamOf(s, id).reduce((n, h) => n + bagsOf(s, h), 0);
+
+/** A hiker's quota: their team's, the sum of each hiker's (72, section 7.4). */
+export const quotaOf = (s: Counting, id: string): number => s.quota * teamOf(s, id).length;
+
+/** Whether a hiker (with their team, in pass and play) has their quota or more. */
+export const hasEnough = (s: Counting, id: string): boolean => teamBags(s, id) >= quotaOf(s, id);
 
 const blockedCells = (s: Pick<CampCleanupState, 'obstacles'>): Set<string> =>
   new Set(s.obstacles.flatMap((o) => cellsOf(o).map((c) => key(c.x, c.y))));
@@ -329,10 +373,44 @@ export function newCampCleanup(
     countdownSec: t.countdownSec,
     time: 0,
     over: order.length === 0,
+    ...(options.coop
+      ? { coop: newRun(options.coop, timeSec, order), teams: teamsOf(order, options.coop) }
+      : {}),
     rng,
   };
-  for (const id of order) s = newTrash(rng, s, id);
+  // Pass and play: only the first part's player's trash.
+  for (const id of order) if (inPart(s.coop, id)) s = newTrash(rng, s, id);
   return s;
+}
+
+/** How far into the time it is (the parts' measure). */
+const gone = (s: Pick<CampCleanupState, 'timeSec' | 'timeLeft'>) => s.timeSec - s.timeLeft;
+
+/**
+ * Pass and play: part `at` starts. Its player's hikers lead the line (the
+ * cells stay where they are), the other player's trash goes and theirs comes
+ * out, turns waiting are dropped, and the game stands still for the handoff.
+ */
+function startPart(s: CampCleanupState, at: number): CampCleanupState {
+  if (!s.coop) return s;
+  const coop: CoopRun = { ...s.coop, at, wait: true };
+  const rng: RngState = [...s.rng];
+  const lead = partFirst(coop, s.order);
+  let k = 0;
+  const snake = s.snake.map((g) =>
+    g.kind === 'hiker' ? { ...g, owner: lead[k++] ?? g.owner } : g,
+  );
+  let out: CampCleanupState = {
+    ...s,
+    coop,
+    snake,
+    queue: [],
+    countdown: null,
+    trash: s.trash.filter((t) => inPart(coop, t.owner)),
+    rng,
+  };
+  for (const id of s.order) if (inPart(coop, id)) out = newTrash(rng, out, id);
+  return out;
 }
 
 /** The way the snake will go next (the first queued turn, or straight on). */
@@ -340,7 +418,8 @@ const heading = (s: CampCleanupState): Dir => s.queue[s.queue.length - 1] ?? s.d
 
 /** A direction pressed: queued (up to [2]); never a reverse of the way it's heading. While waiting after a crash, it goes at once. */
 export function turn(s: CampCleanupState, d: Dir): CampCleanupState {
-  if (s.over) return s;
+  // (Pass and play: nothing while the device passes.)
+  if (s.over || s.coop?.wait) return s;
   if (s.phase === 'wait') {
     const head = s.snake[0]!;
     const neck = s.snake[1];
@@ -364,15 +443,25 @@ function nextCell(s: CampCleanupState, d: Dir): { x: number; y: number; crash: b
   return { x, y, crash: body.some((g) => g.x === x && g.y === y) };
 }
 
-/** A crash: the snake stops, and a random number of bags fall off the end (never a hiker). */
+/**
+ * A crash: the snake stops, and a random number of bags fall off the end
+ * (never a hiker). Pass and play: only the part's player's bags, their last
+ * ones; the line closes up behind them.
+ */
 function crash(s: CampCleanupState, rng: RngState): CampCleanupState {
   const [a, b] = C.tiers[s.tier].crash;
-  const bags = s.snake.filter((g) => g.kind === 'bag').length;
+  const mine = (g: Segment) => g.kind === 'bag' && inPart(s.coop, g.owner);
+  const bags = s.snake.filter(mine).length;
   const lose = Math.min(bags, int(rng, a, b));
-  const lost = s.snake.slice(s.snake.length - lose);
+  // The last `lose` of them (without pass and play, the end of the line).
+  const off = new Set<number>();
+  for (let k = s.snake.length - 1; k >= 0 && off.size < lose; k--)
+    if (mine(s.snake[k]!)) off.add(k);
+  const lost = s.snake.filter((_, k) => off.has(k));
+  const kept = s.snake.filter((_, k) => !off.has(k));
   return {
     ...s,
-    snake: s.snake.slice(0, s.snake.length - lose),
+    snake: kept.map((g, k) => ({ ...g, x: s.snake[k]!.x, y: s.snake[k]!.y })),
     pending: [],
     queue: [],
     phase: 'crash',
@@ -428,16 +517,42 @@ function bestWay(s: CampCleanupState): Dir {
   return best;
 }
 
-/** Does every hiker have their quota (or more) right now? */
-export const everyoneHasEnough = (s: Pick<CampCleanupState, 'order' | 'snake' | 'quota'>) =>
-  s.order.length > 0 && s.order.every((id) => bagsOf(s, id) >= s.quota);
+/**
+ * Does every hiker have their quota (or more) right now? In pass and play,
+ * every hiker in the part (with their team).
+ */
+export const everyoneHasEnough = (
+  s: Pick<CampCleanupState, 'order' | 'snake' | 'quota' | 'teams' | 'coop'>,
+) => s.order.length > 0 && s.order.every((id) => !inPart(s.coop, id) || hasEnough(s, id));
 
 export function tick(s0: CampCleanupState, dt: number): CampCleanupState {
-  if (s0.over) return s0;
+  // Pass and play: still while the device passes.
+  if (s0.over || s0.coop?.wait) return s0;
   const s = moveOn({ ...s0, time: s0.time + dt, timeLeft: s0.timeLeft - dt }, dt);
   // Time ran out first: the usual end.
   if (s.over) return s;
+  // Pass and play: a new part starts (and stands still for the handoff).
+  if (s.coop) {
+    const at = partIndexAt(s.coop.parts, gone(s));
+    if (at > s.coop.at) return startPart(s, at);
+  }
   return countDown(s, dt);
+}
+
+/**
+ * Pass and play: the part's countdown ran out, so the rest of the part is
+ * skipped (the time is that much shorter) and the next part starts; after
+ * the last part, the game ends.
+ */
+function partDone(s: CampCleanupState): CampCleanupState {
+  const run = s.coop;
+  if (!run || run.at >= run.parts.length - 1)
+    return { ...s, countdown: 0, phase: 'done', over: true };
+  const { run: cut, by } = cutPart(run, gone(s));
+  return startPart(
+    { ...s, coop: cut, timeSec: s.timeSec - by, timeLeft: s.timeLeft - by },
+    run.at + 1,
+  );
 }
 
 /**
@@ -452,6 +567,7 @@ function countDown(s: CampCleanupState, dt: number): CampCleanupState {
   if (s.countdown === null) return { ...s, countdown: s.countdownSec };
   const countdown = s.countdown - dt;
   if (countdown > 0) return { ...s, countdown };
+  if (s.coop) return partDone(s);
   return { ...s, countdown: 0, phase: 'done', over: true };
 }
 
@@ -478,6 +594,10 @@ function moveOn(s0: CampCleanupState, dt: number): CampCleanupState {
   return { ...s, stepLeft: Math.max(stepLeft, s.phase === 'run' ? 0 : s.stepSec), rng };
 }
 
-/** Each hiker passes with at least their quota of bags when time runs out; those who fail lose [1] energy. */
+/**
+ * Each hiker passes with at least their quota of bags when time runs out;
+ * those who fail lose [1] energy. In pass and play a player's hikers pass or
+ * fail together, each paying their own energy.
+ */
 export const result = (s: CampCleanupState): MinigameResult =>
-  quickResult(s.order, (id) => bagsOf(s, id) >= s.quota);
+  quickResult(s.order, (id) => hasEnough(s, id));

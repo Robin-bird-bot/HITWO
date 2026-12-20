@@ -22,9 +22,11 @@ import {
   previewDone,
   resolveMiss,
   result,
+  rosterRows,
   setsLeft,
   tick,
 } from '../../../minigames/memory/logic';
+import { useCoopTeamOwners } from '../coopPlay';
 import { HikerToken } from '../HikerToken';
 import { Bar } from '../Bar';
 import { PixelScreen } from '../PixelScreen';
@@ -51,6 +53,7 @@ export function MemoryPuzzle({ settings, hikers, seed, onDone, still = false }: 
   const tier = tierOf(settings);
   const match = pickOf(settings, 'match');
   const swaps = pickOf(settings, 'swaps');
+  const coopOwners = useCoopTeamOwners();
   const [game, setGame] = useState(() =>
     newMemory(
       {
@@ -66,6 +69,8 @@ export function MemoryPuzzle({ settings, hikers, seed, onDone, still = false }: 
         matchBonus: num(settings.matchBonus),
         missCost: num(settings.missCost),
         lucky: prepNumber(settings, 'prep.lucky'),
+        // Pass and play (72, section 7.4): a player's hikers count together.
+        ...(coopOwners ? { coop: coopOwners } : {}),
       },
       hikers.map((h) => h.id),
       seed,
@@ -246,7 +251,8 @@ export function MemoryPuzzle({ settings, hikers, seed, onDone, still = false }: 
       <p className={`${ui.muted} ${panel.label}`} style={{ top: 114 }}>
         {word.toUpperCase()}
       </p>
-      {game.order.map((id, k) => {
+      {/* Pass and play (72, section 7.4): one row per player, their hikers' names together. */}
+      {rosterRows(game).map(({ id, names }, k) => {
         const n = setsLeft(game, id);
         return (
           <span key={id} className={styles.who} style={{ top: 120 + k * 15 }}>
@@ -256,7 +262,7 @@ export function MemoryPuzzle({ settings, hikers, seed, onDone, still = false }: 
               state={n === 0 ? 'safe' : game.phase === 'over' ? 'out' : 'waiting'}
             />
             <span className={ui.text}>
-              {byId(id).name} {n === 0 ? 'done' : `${n} left`}
+              {names.map((h) => byId(h).name).join(' & ')} {n === 0 ? 'done' : `${n} left`}
             </span>
           </span>
         );

@@ -16,6 +16,11 @@
  * - **The end:** every set matched, everyone passes. When the time runs
  *   out, each hiker who still has an unmatched set fails.
  *
+ * - **Pass and play** (72-pass-and-play.md, section 7.4): a player's hikers
+ *   share one color, so their sets are dealt to the player (keyed by their
+ *   first hiker, `teams`): never the same snack twice for one player, as many
+ *   sets as their hikers would have had, and they pass or fail together.
+ *
  * Cards keep their ids when they swap places: `cards` maps each position to
  * a card (or to nothing, when the sets don't fill the grid).
  */
@@ -24,6 +29,7 @@ import { int, seedRng, shuffle } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { SNACKS, type Snack } from '../findObject/logic';
 import { passFailResult } from '../lineup';
+import { teamsOf, type Side } from '../coop';
 import type { MinigameResult, Tier } from '../types';
 
 const M = BALANCE.minigames.memory;
@@ -65,6 +71,8 @@ export interface MemoryState {
   /** The last change to the clock ("+5 S", "−2 S"), and when (in `elapsed`). */
   clockNote?: { sec: number; at: number };
   order: string[];
+  /** Pass and play: each hiker's team (their player's first hiker), who the sets are dealt to. */
+  teams?: Readonly<Record<string, string>>;
   rng: RngState;
 }
 
@@ -79,16 +87,29 @@ export interface MemoryOptions {
   missCost?: 'auto' | number;
   /** Prepare's LUCKY PAIR: this many sets start matched (24-challenges-reset.md, section 5). */
   lucky?: number;
+  /** Pass and play (72, section 7.4): each hiker's player; a player's hikers count together. */
+  coop?: Readonly<Record<string, Side>>;
 }
 
 const orAuto = (v: 'auto' | number | undefined, fallback: number) =>
   typeof v === 'number' ? v : fallback;
 
-/** Deals the sets: to the hikers in turn, each hiker's snacks all different. */
-export function dealSets(rng: RngState, count: number, order: readonly string[]): MemorySet[] {
-  const bags = new Map(order.map((id) => [id, shuffle(rng, SNACKS)]));
+/**
+ * Deals the sets: to the hikers in turn, each hiker's snacks all different.
+ * With `teams` (pass and play), each set goes to the hiker's team, and a
+ * team's snacks are all different.
+ */
+export function dealSets(
+  rng: RngState,
+  count: number,
+  order: readonly string[],
+  teams?: Readonly<Record<string, string>>,
+): MemorySet[] {
+  const keyOf = (id: string) => teams?.[id] ?? id;
+  const keys = [...new Set(order.map(keyOf))];
+  const bags = new Map(keys.map((id) => [id, shuffle(rng, SNACKS)]));
   return Array.from({ length: count }, (_, i) => {
-    const hiker = order[i % order.length]!;
+    const hiker = keyOf(order[i % order.length]!);
     const bag = bags.get(hiker)!;
     return { hiker, snack: bag.shift() ?? SNACKS[i % SNACKS.length]! };
   });
@@ -103,7 +124,8 @@ export function newMemory(
   const t = M.tiers[options.tier];
   const setSize: 2 | 3 = options.match === 'pairs' ? 2 : options.match === 'threes' ? 3 : t.setSize;
   const cells = t.cols * t.rows;
-  const sets = dealSets(rng, Math.floor(cells / setSize), order);
+  const teams = options.coop ? teamsOf(order, options.coop) : undefined;
+  const sets = dealSets(rng, Math.floor(cells / setSize), order, teams);
   const cardSet = sets.flatMap((_, i) => Array.from({ length: setSize }, () => i));
   const ids = shuffle(
     rng,
@@ -146,6 +168,7 @@ export function newMemory(
     matchSec: orAuto(options.matchBonus, t.matchSec),
     missSec: orAuto(options.missCost, t.missSec),
     order: [...order],
+    ...(teams ? { teams } : {}),
     rng,
   };
 }
@@ -239,11 +262,26 @@ export function resolveMiss(s: MemoryState): MemoryState {
 export const timeUp = (s: MemoryState): MemoryState =>
   s.phase === 'over' ? s : { ...s, phase: 'over' };
 
-/** How many sets a hiker still has to match. */
-export const setsLeft = (s: MemoryState, hiker: string): number =>
-  s.sets.filter(
-    (set, i) => set.hiker === hiker && s.cardSet.some((c, id) => c === i && !s.matched[id]),
+/**
+ * The roster's rows: a hiker each, or in pass and play a row per player
+ * (keyed by their first hiker) with their hikers in line order.
+ */
+export function rosterRows(s: MemoryState): { id: string; names: string[] }[] {
+  const rows = new Map<string, string[]>();
+  for (const id of s.order) {
+    const key = s.teams?.[id] ?? id;
+    rows.set(key, [...(rows.get(key) ?? []), id]);
+  }
+  return [...rows].map(([id, names]) => ({ id, names }));
+}
+
+/** How many sets a hiker (in pass and play, their player) still has to match. */
+export const setsLeft = (s: MemoryState, hiker: string): number => {
+  const key = s.teams?.[hiker] ?? hiker;
+  return s.sets.filter(
+    (set, i) => set.hiker === key && s.cardSet.some((c, id) => c === i && !s.matched[id]),
   ).length;
+};
 
 /** A hiker passes when all their sets are matched. */
 export function result(s: MemoryState): MinigameResult {

@@ -12,6 +12,10 @@
  * On a phone, a tap on a side of the screen. The raft keeps drifting, so a
  * narrow gap takes quick strokes back and forth. Each stroke dips the paddle
  * on the side it pushes from, with a small splash.
+ *
+ * Pass and play (72-pass-and-play.md, section 7.3): the DOCK bar is cut into
+ * the players' parts of the river, and the other player's hikers wait after
+ * the current player's in LIVES, dimmed.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { asset } from '../../../config/assets';
@@ -48,6 +52,9 @@ import { useMinigameColors } from '../useMinigameColor';
 import { usePhoneInput } from '../phone';
 import { usePhoneHintLine } from '../phone/playTouch';
 import { RAFTING_PHONE } from './phoneLanes';
+import { inPart, partFirst, resumeRun } from '../../../minigames/coop';
+import { useCoopOwners, useCoopWait } from '../coopPlay';
+import { CoopTimerBar } from '../CoopTimerBar';
 
 const R = BALANCE.minigames.rafting;
 const art = (f: string) => asset(`minigames/rafting/${f}`);
@@ -65,6 +72,7 @@ const KEY_WAY: Readonly<Record<string, -1 | 1>> = { ArrowLeft: -1, a: -1, ArrowR
 
 export function Rafting({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
+  const coopOwners = useCoopOwners();
   const [game, setGame] = useState(() =>
     newRafting(
       {
@@ -76,11 +84,15 @@ export function Rafting({ settings, hikers, seed, onDone, still = false }: Puzzl
         extraLives: perHikerCounts(settings, 'prep.lives'),
         slower: slowerShare(prepNumber(settings, 'prep.slower')),
         sturdy: prepNumber(settings, 'prep.sturdy') > 0,
+        // Pass and play (72, section 7.3): the river split between the players.
+        ...(coopOwners ? { coop: coopOwners } : {}),
       },
       hikers.map((h) => h.id),
       seed,
     ),
   );
+  // Pass and play: a new part stands still until the handoff's CONTINUE (and its 3-2-1).
+  useCoopWait(game.coop, () => setGame((g) => (g.coop ? { ...g, coop: resumeRun(g.coop) } : g)));
   const sceneRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const reduced = useReducedMotion();
@@ -202,7 +214,12 @@ export function Rafting({ settings, hikers, seed, onDone, still = false }: Puzzl
         <div className={`${ui.box} ${hud.name}`}>RAFTING</div>
         <div className={`${ui.box} ${hud.meter}`}>
           <span>DOCK</span>
-          <Bar value={game.traveled / game.distance} live />
+          {game.coop && game.coop.parts.length > 1 ? (
+            // Pass and play: cut into the players' parts of the river (72, section 7.3).
+            <CoopTimerBar run={game.coop} at={game.traveled} />
+          ) : (
+            <Bar value={game.traveled / game.distance} live />
+          )}
         </div>
         <div className={`${ui.box} ${hud.tier}`}>TIER {TIER_LABELS[tier]}</div>
 
@@ -210,8 +227,13 @@ export function Rafting({ settings, hikers, seed, onDone, still = false }: Puzzl
         <div className={`${ui.box} ${hud.panel}`}>
           <span className={styles.lives}>
             <span>LIVES</span>
-            {game.order.map((id) => (
-              <span key={id} className={game.lost.includes(id) ? styles.lost : undefined}>
+            {/* In pass and play the other player's hikers wait after, dimmed (72, section 7.3). */}
+            {partFirst(game.coop, game.order).map((id) => (
+              <span
+                key={id}
+                className={game.lost.includes(id) ? styles.lost : undefined}
+                data-waiting={!inPart(game.coop, id) || undefined}
+              >
                 <HikerToken
                   hiker={byId(id)}
                   size={10}

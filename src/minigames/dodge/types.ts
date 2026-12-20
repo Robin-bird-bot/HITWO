@@ -15,6 +15,7 @@
  *   1's tables), and `easy` marks Easy.
  */
 import type { RngState } from '../../engine/types';
+import type { CoopRun } from '../coop';
 import type { AntPart } from './attacks/ants';
 import type { EaglePart } from './attacks/eagle';
 import type { SnowPart } from './attacks/snow';
@@ -635,5 +636,11 @@ export interface DodgeState {
   /** The walls are on fire (56-custom-black-diamond-and-shop.md, section 10.3). */
   fireWalls?: true;
   over: boolean;
+  /**
+   * Pass and play (72-pass-and-play.md, section 7.3): the players' parts of
+   * the clock. In a part only that player's hikers switch; a new part stands
+   * still until the handoff's CONTINUE.
+   */
+  coop?: CoopRun;
   rng: RngState;
 }

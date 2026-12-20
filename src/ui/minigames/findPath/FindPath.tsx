@@ -37,6 +37,7 @@ import ui from '../gpsUi.module.css';
 import styles from './FindPath.module.css';
 import { prepNumber } from '../../../minigames/prepare';
 import { useDemoMode } from '../demo';
+import { useCoopActive } from '../coopPlay';
 import { PHONE } from './phoneFindPath';
 import { usePhoneInput } from '../phone/usePhoneInput';
 
@@ -81,6 +82,8 @@ export function FindPath({ settings, hikers, seed, onDone, still = false }: Puzz
   const [startAttempts] = useState(game.attempts);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
   const who = currentHiker(game);
+  // Pass and play (72, section 7.2): the device passes before the other player's hiker.
+  useCoopActive(game.over ? undefined : who);
   const left = 312 - game.cols * TILE;
   const top = (240 - game.rows * TILE) / 2 + 4;
   const busy = shown !== walked.length - 1 || game.over || still;

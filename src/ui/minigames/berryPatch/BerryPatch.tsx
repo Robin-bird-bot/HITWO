@@ -51,6 +51,7 @@ import { current, playing } from '../../../minigames/quick/turns';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import styles from './BerryPatch.module.css';
 import { useDemoBot, useDemoMode } from '../demo';
+import { useCoopTeamOwners } from '../coopPlay';
 import type { PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
@@ -112,9 +113,11 @@ const hash = (k: number, salt = 0): number =>
   (((k + 1) * 2654435761 + salt * 40503) >>> 0) / 4294967296;
 
 export function BerryPatch({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
+  // Pass and play (72, section 7.4): a player's hikers count together.
+  const coopOwners = useCoopTeamOwners();
   const [game, setGame] = useState(() =>
     newBerryPatch(
-      optionsFrom(settings),
+      { ...optionsFrom(settings), ...(coopOwners ? { coop: coopOwners } : {}) },
       hikers.map((h) => h.id),
       seed,
     ),

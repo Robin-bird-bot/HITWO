@@ -8,13 +8,19 @@ import type { BerryPatchState } from './logic';
 
 const BP = BALANCE.minigames.berryPatch;
 
-/** A hiker's goal: the tier's share of their own berries (fixed at the start). */
-export const goal = (s: BerryPatchState, id: string): number => s.need[id] ?? 0;
+/**
+ * Whose a hiker's berries are: their own, or in pass and play their player's,
+ * keyed by the player's first hiker (72-pass-and-play.md, section 7.4).
+ */
+export const teamOf = (s: Pick<BerryPatchState, 'team'>, id: string): string => s.team?.[id] ?? id;
 
-/** The berries a hiker has picked. */
-export const pickedBy = (s: BerryPatchState, id: string): number => s.picked[id] ?? 0;
+/** A hiker's goal (their player's, in pass and play): the tier's share of their berries, fixed at the start. */
+export const goal = (s: BerryPatchState, id: string): number => s.need[teamOf(s, id)] ?? 0;
 
-/** Each hiker's berries still on the patch. */
+/** The berries a hiker (their player, in pass and play) has picked. */
+export const pickedBy = (s: BerryPatchState, id: string): number => s.picked[teamOf(s, id)] ?? 0;
+
+/** Each hiker's (or player's) berries still on the patch, by whose they are. */
 export function leftOf(s: BerryPatchState): Record<string, number> {
   const out: Record<string, number> = {};
   for (const k of s.berries) {
@@ -36,8 +42,10 @@ export function spareOwners(s: BerryPatchState): Set<string> {
   const left = leftOf(s);
   const out = new Set<string>();
   for (const id of s.turns.order) {
-    if (finished(s, id) || pickedBy(s, id) + (left[id] ?? 0) - 1 >= goal(s, id) + BP.spare)
-      out.add(id);
+    const key = teamOf(s, id);
+    // In pass and play, a player's berries are spare once all their hikers are done.
+    const done = s.turns.order.every((x) => teamOf(s, x) !== key || finished(s, x));
+    if (done || pickedBy(s, id) + (left[key] ?? 0) - 1 >= goal(s, id) + BP.spare) out.add(key);
   }
   return out;
 }

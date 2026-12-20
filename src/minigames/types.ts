@@ -9,6 +9,7 @@
  * touch, and tap, then tap always works too (Nov 24 follow-up).
  */
 import type { PlayerColorId } from '../content/playerColors';
+import type { CoopKind } from './coop';
 
 /** A hiker in a minigame: who, and their color (their portrait ring and their figure). */
 export interface MinigameHiker {
@@ -297,6 +298,13 @@ export interface MinigameInfo {
    * without it, hikers play one after another ({NAME} GOES FIRST).
    */
   atOnce?: true;
+  /**
+   * How it runs in pass and play (72-pass-and-play.md, section 7):
+   * `together` side by side as today, `turns` one hiker at a time with each
+   * player's hikers together, or `time` one control for the party with the
+   * game's length split between the players (`src/minigames/coop.ts`).
+   */
+  coop: CoopKind;
   settings: readonly MinigameSetting[];
   /** A note for the testing tab, shown under the hikers when it applies (Rock Climb with 5 or 6 hikers). */
   note?(settings: MinigameSettings): string | null;

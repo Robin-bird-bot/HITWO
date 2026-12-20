@@ -13,8 +13,14 @@
  * section 4): the game comes up and sits still (its clock at speed 0, its
  * keys off, a layer over it taking the pointer) while 3, 2, 1 and GO! show
  * with their sounds. The rest play only `mg.go` as they start.
+ *
+ * Pass and play (72-pass-and-play.md, section 7): with `coop`, a `turns` or
+ * `time` game plays each player's hikers together, the player whose turn it
+ * is first. When the device passes (the other player's first hiker in a
+ * `turns` game, a new part in a `time` one) the game stands still under the
+ * handoff box; in a `time` game CONTINUE runs the 3-2-1 again.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { endInfo } from '../../minigames/catalog';
 import { countsIn } from '../../minigames/countIn';
 import { needsLineUp, playersOf } from '../../minigames/lineup';
@@ -26,7 +32,10 @@ import {
   type MinigameSettings,
 } from '../../minigames/types';
 import { speedOf } from '../../minigames/customMods';
+import { coopOrder, sideOf, type CoopTeams, type Side } from '../../minigames/coop';
+import { CoopPlay, type CoopPlayContext } from './coopPlay';
 import { CountIn } from './CountIn';
+import { HandoffBox } from './HandoffBox';
 import { useHeldUpright } from '../device/heldUpright';
 import { EndScreen, type ChangesByHiker } from './EndScreen';
 import { CountingIn, GameSpeed } from './gameClock';
@@ -40,6 +49,8 @@ export function PlayStage({
   hikers,
   seed,
   changesFor,
+  coop,
+  onPass,
   onDone,
 }: {
   info: MinigameInfo;
@@ -48,11 +59,19 @@ export function PlayStage({
   seed: number;
   /** A real challenge: what each hiker will lose, for the end screen (42-phase-12e.md, section 1). */
   changesFor?(result: MinigameResult): ChangesByHiker;
+  /** Pass and play: who plays which hiker, and who's first. */
+  coop?: CoopTeams;
+  /** Pass and play: the device passed to this player (its CONTINUE). */
+  onPass?(side: Side): void;
   onDone(result: MinigameResult): void;
 }) {
   const lineUp = !!info.lineUp && needsLineUp(hikers.length);
   const [step, setStep] = useState<'lineup' | 'game'>(lineUp ? 'lineup' : 'game');
-  const [order, setOrder] = useState<string[]>(() => hikers.map((h) => h.id));
+  // Pass and play: Line up starts with each player's hikers together, the first player's first.
+  const [order, setOrder] = useState<string[]>(() => {
+    const ids = hikers.map((h) => h.id);
+    return coop && info.coop !== 'together' ? coopOrder(ids, coop.owners, coop.first) : ids;
+  });
   // Who sits out (only where the game allows it).
   const [sitting, setSitting] = useState<string[]>([]);
   const [result, setResult] = useState<MinigameResult | null>(null);
@@ -68,16 +87,53 @@ export function PlayStage({
     [result, changesFor],
   );
 
+  // Pass and play: who holds the device, the handoff showing (and what goes
+  // on after it), and the 3-2-1 after a `time` game's handoff.
+  const kind = coop ? info.coop : undefined;
+  const holderRef = useRef<Side>(coop?.first ?? 0);
+  const [handoff, setHandoff] = useState<{ side: Side; go?: () => void } | null>(null);
+  const [recount, setRecount] = useState<{ side: Side; go: () => void } | null>(null);
+  const active = useCallback(
+    (id: string | undefined) => {
+      if (!coop || id === undefined) return;
+      const side = sideOf(coop.owners, id);
+      if (side !== holderRef.current) setHandoff((h) => h ?? { side });
+    },
+    [coop],
+  );
+  const wait = useCallback((side: Side, go: () => void) => {
+    if (side === holderRef.current) go();
+    else setHandoff((h) => (h?.side === side && h.go ? h : { side, go }));
+  }, []);
+  const coopCtx = useMemo<CoopPlayContext | null>(
+    () => (coop && kind ? { teams: coop, kind, active, wait } : null),
+    [coop, kind, active, wait],
+  );
+  const pass = () => {
+    if (!handoff) return;
+    const { side, go } = handoff;
+    holderRef.current = side;
+    setHandoff(null);
+    onPass?.(side);
+    if (!go) return;
+    if (countIn) setRecount({ side, go });
+    else go();
+  };
+
   // A game without the count-in plays GO as it comes up (after Line up); the
   // count-in plays its own beeps with its numbers.
   useEffect(() => {
     if (step === 'game' && !countIn) mgSfx('mg.go');
   }, [step, countIn]);
 
+  // The game stands still while the device passes (and counts in again after).
+  const still = !!handoff || !!recount;
   const Game = PUZZLES[info.id];
   if (!Game) return null;
 
-  const players = playersOf(order, sitting);
+  const lined = playersOf(order, sitting);
+  // Pass and play: each player's hikers together, the first player's first.
+  const players = coop && kind !== 'together' ? coopOrder(lined, coop.owners, coop.first) : lined;
   const ordered = players.flatMap((id) => hikers.filter((h) => h.id === id));
   if (step === 'lineup') {
     return (
@@ -98,17 +154,37 @@ export function PlayStage({
     <>
       {/* The runner's clock: a Custom hike's Slower Minigames slows every game (56, section 9.7);
           stopped while it counts in (59, section 4) and while a phone is held upright (60, section 3). */}
-      <GameSpeed.Provider value={counting || upright ? 0 : speedOf(settings)}>
-        <CountingIn.Provider value={counting}>
-          <Game
-            settings={settings}
-            hikers={ordered}
-            seed={seed}
-            onDone={(r) => setResult({ ...r, order: players })}
-          />
+      <GameSpeed.Provider value={counting || upright || still ? 0 : speedOf(settings)}>
+        <CountingIn.Provider value={counting || still}>
+          <CoopPlay.Provider value={coopCtx}>
+            <Game
+              settings={settings}
+              hikers={ordered}
+              seed={seed}
+              onDone={(r) => setResult({ ...r, order: players })}
+            />
+          </CoopPlay.Provider>
         </CountingIn.Provider>
       </GameSpeed.Provider>
       {counting && <CountIn info={info} players={ordered} onDone={() => setCounted(true)} />}
+      {handoff && coop && !result && (
+        <HandoffBox
+          name={coop.players[handoff.side].name}
+          color={coop.players[handoff.side].color}
+          onContinue={pass}
+        />
+      )}
+      {recount && !handoff && !result && (
+        <CountIn
+          info={info}
+          players={ordered.filter((h) => coop && sideOf(coop.owners, h.id) === recount.side)}
+          onDone={() => {
+            const { go } = recount;
+            setRecount(null);
+            go();
+          }}
+        />
+      )}
       {result && (
         <EndScreen
           result={result}

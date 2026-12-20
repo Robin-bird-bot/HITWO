@@ -12,6 +12,7 @@ import { useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'r
 import type { MinigameChallenge } from '../../content/minigameChallenges';
 import { DODGE_KEY, type GalleryTile } from '../../minigames/galleryTiles';
 import type { MinigameHiker, MinigameSettings } from '../../minigames/types';
+import { pretendHikers, pretendTeams } from '../../minigames/coopTest';
 import type { TrailPass } from '../../store/passes';
 import { MinigameFlow } from '../minigames/MinigameFlow';
 import { ParchWindow } from '../parchment/ParchWindow';
@@ -59,6 +60,12 @@ export function MinigamesWindow({
 }) {
   const [tile, setTile] = useState<GalleryTile | null>(null);
   const [playing, setPlaying] = useState<Playing | null>(null);
+  // MORE SETTINGS' PASS AND PLAY (72, section 7.4): two pretend players.
+  const coop = useMemo(() => playing && pretendTeams(playing.hikers, playing.settings), [playing]);
+  const coopHikers = useMemo(
+    () => (playing ? pretendHikers(playing.hikers, coop ?? undefined) : []),
+    [playing, coop],
+  );
   // The pass's spot colors, as in a run (56, section 19.5; 58, section 19: animated ones move).
   const colors = useMemo(() => passColors(pass), [pass]);
   const stills = useMemo(() => galleryHikers(hikerIds, colors), [hikerIds, colors]);
@@ -141,7 +148,8 @@ export function MinigamesWindow({
       {playing && (
         <MinigameFlow
           challenge={playing.challenge}
-          hikers={playing.hikers}
+          hikers={coopHikers}
+          {...(coop ? { coop } : {})}
           settings={playing.settings}
           testMode
           backLabel="BACK TO GALLERY"

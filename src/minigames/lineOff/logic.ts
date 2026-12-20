@@ -22,12 +22,17 @@
  *   speed (and counts as food).
  * - **Obstacles** from Tier III: rocks and a stick, mirrored left and right
  *   so neither side is luckier. They're walls.
+ * - **Pass and play** (72-pass-and-play.md, section 7.3): the clock is cut
+ *   into the players' parts (`coop`); at the end of a part the game stands
+ *   still until the handoff's CONTINUE, and the next player steers on. The
+ *   length to beat stays the party's.
  *
  * Pure and seeded. Cells are (x, y), x across, y down.
  */
 import { BALANCE } from '../../config/balance';
 import { int, nextFloat, seedRng } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
+import { newRun, partIndexAt, type CoopRun, type Side } from '../coop';
 import { quickResult } from '../quick/turns';
 import type { MinigameResult, Tier } from '../types';
 
@@ -96,6 +101,11 @@ export interface LineOffState {
   time: number;
   over: boolean;
   won: boolean;
+  /**
+   * Pass and play (72-pass-and-play.md, section 7.3): the players' parts of
+   * the clock. A new part stands still until the handoff's CONTINUE.
+   */
+  coop?: CoopRun;
   rng: RngState;
 }
 
@@ -189,7 +199,12 @@ function freeCell(
 }
 
 export function newLineOff(
-  options: { tier: Tier; clockSec?: number },
+  options: {
+    tier: Tier;
+    clockSec?: number;
+    /** Pass and play (72, section 7.3): each hiker's player; the clock is split between them. */
+    coop?: Readonly<Record<string, Side>>;
+  },
   order: readonly string[],
   seed: number,
 ): LineOffState {
@@ -217,6 +232,7 @@ export function newLineOff(
     time: 0,
     over: order.length === 0,
     won: false,
+    ...(options.coop ? { coop: newRun(options.coop, options.clockSec ?? LO.clockSec, order) } : {}),
     rng,
   };
   const food: Cell[] = [];
@@ -226,9 +242,9 @@ export function newLineOff(
   return { ...s, food, sugar };
 }
 
-/** Steering the party: queued, at most two turns ahead, never straight back. */
+/** Steering the party: queued, at most two turns ahead, never straight back (nor while the device passes). */
 export function turn(s: LineOffState, d: Dir): LineOffState {
-  if (s.over) return s;
+  if (s.over || s.coop?.wait) return s;
   const p = s.party;
   const last = p.queue.at(-1) ?? p.dir;
   if (d === last || d === OPPOSITE[last] || p.queue.length >= 2) return s;
@@ -443,11 +459,17 @@ export function stepTime(l: Line, time: number): number {
 }
 
 export function tick(s0: LineOffState, dt: number): LineOffState {
-  if (s0.over) return s0;
+  // Pass and play: still while the device passes.
+  if (s0.over || s0.coop?.wait) return s0;
   let s: LineOffState = { ...s0, time: s0.time + dt, left: s0.left - dt };
   if (s.left <= 0) {
     const won = s.party.cells.length > s.ants.cells.length;
     return { ...s, left: 0, over: true, won };
+  }
+  // Pass and play: a new part starts and stands still for the handoff.
+  if (s.coop) {
+    const at = partIndexAt(s.coop.parts, s.time);
+    if (at > s.coop.at) return { ...s, coop: { ...s.coop, at, wait: true } };
   }
   const rng: RngState = [...s.rng];
   // A new sugar cube when there are too few and its time has come.

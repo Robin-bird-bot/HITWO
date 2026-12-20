@@ -182,7 +182,7 @@ describe('the game clock (56, section 9.7)', () => {
   it('the play stage gives every game the clock', () => {
     const stage = sourceOf('./PlayStage.tsx');
     expect(stage).toMatch(
-      /<GameSpeed\.Provider value=\{counting \|\| upright \? 0 : speedOf\(settings\)\}>/,
+      /<GameSpeed\.Provider value=\{counting \|\| upright \|\| still \? 0 : speedOf\(settings\)\}>/,
     );
     // The shared loops take it.
     expect(sourceOf('./quick/useQuick.ts')).toMatch(/frameSec\(now - last, speed\.current\)/);

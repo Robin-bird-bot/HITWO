@@ -18,6 +18,9 @@
  *   stopped for a moment in a light frame.
  * - On a phone (60-phone-controls.md, section 8): TAP in the right strip
  *   (it holds Space), or a tap anywhere.
+ * - Pass and play (72-pass-and-play.md, section 7.3): a player's part is
+ *   their hikers' chunks. Under the energy bar, the players' parts fill as
+ *   the chunks are spent; the other player's chunks wait after, dimmed.
  */
 import { TIER_LABELS } from '../../../minigames/types';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
@@ -30,6 +33,7 @@ import {
   axePose,
   chopFrame,
   chopHitSec,
+  chunksSpent,
   circleRadius,
   frozen,
   markerAt,
@@ -58,6 +62,9 @@ import styles from './TrailBlocks.module.css';
 import { prepNumber } from '../../../minigames/prepare';
 import { useDemoMode } from '../demo';
 import { frameSec, useCountingIn, useGameSpeedRef } from '../gameClock';
+import { inPart, partFirst, resumeRun } from '../../../minigames/coop';
+import { useCoopOwners, useCoopWait } from '../coopPlay';
+import { CoopTimerBar } from '../CoopTimerBar';
 
 const B = BALANCE.minigames.trailBlocks;
 const FIXED = 1 / 120;
@@ -104,6 +111,7 @@ export function TrailBlocks({ settings, hikers, seed, onDone, still = false }: P
   const version: Version = VERSIONS.some((v) => v.id === picked) ? (picked as Version) : 'chop';
   const info = VERSIONS.find((v) => v.id === version)!;
   const showQuality = pickOf(settings, 'quality') === 'on';
+  const coopOwners = useCoopOwners();
   const [game, setGame] = useState(() =>
     newTrailBlocks(
       {
@@ -111,11 +119,15 @@ export function TrailBlocks({ settings, hikers, seed, onDone, still = false }: P
         tier,
         lessWork: prepNumber(settings, 'prep.lessWork'),
         snacks: prepNumber(settings, 'prep.snack'),
+        // Pass and play (72, section 7.3): the chunks split between the players.
+        ...(coopOwners ? { coop: coopOwners } : {}),
       },
       hikers.map((h) => h.id),
       seed,
     ),
   );
+  // Pass and play: a new part stands still until the handoff's CONTINUE (and its 3-2-1).
+  useCoopWait(game.coop, () => setGame((g) => (g.coop ? { ...g, coop: resumeRun(g.coop) } : g)));
   const holding = useRef(false);
   const reported = useRef(false);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
@@ -536,11 +548,13 @@ export function TrailBlocks({ settings, hikers, seed, onDone, still = false }: P
         </div>
         <div className={`${ui.box} ${hud.tier}`}>TIER {TIER_LABELS[tier]}</div>
 
-        {/* The energy bar: each hiker's chunk, in line order. */}
+        {/* The energy bar: each hiker's chunk, in line order (in pass and
+            play the other player's wait after, dimmed: 72, section 7.3). */}
         <div className={`${ui.box} ${hud.panel}`}>
           <span className={styles.energyWord}>ENERGY</span>
           <span className={styles.chunks}>
-            {game.order.map((id, k) => {
+            {partFirst(game.coop, game.order).map((id) => {
+              const k = game.order.indexOf(id);
               const left = game.chunks[k] ?? 0;
               const out = left <= 0;
               return (
@@ -548,6 +562,7 @@ export function TrailBlocks({ settings, hikers, seed, onDone, still = false }: P
                   key={id}
                   className={styles.chunk}
                   data-active={(k === game.active && running) || undefined}
+                  data-waiting={!inPart(game.coop, id) || undefined}
                 >
                   <span
                     className={styles.chunkFill}
@@ -564,6 +579,10 @@ export function TrailBlocks({ settings, hikers, seed, onDone, still = false }: P
               );
             })}
           </span>
+          {game.coop && game.coop.parts.length > 1 && (
+            // Pass and play: the players' parts, filling as their chunks are spent (72, section 7.3).
+            <CoopTimerBar run={game.coop} at={chunksSpent(game)} className={styles.parts} />
+          )}
         </div>
       </div>
     </PixelScreen>

@@ -385,6 +385,21 @@
   color: #6a7e51;
 }
 
+/* Pass and play: the other player's chunks wait for their part (72, section 7.3). */
+.chunk[data-waiting] {
+  opacity: 0.4;
+}
+
+/* Pass and play: the players' parts, under the chunks' names (over the bar's own size). */
+.parts[data-coop-bar] {
+  position: absolute;
+  left: 39px;
+  right: 6px;
+  top: 23px;
+  width: auto;
+  height: 6px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .felled,
   .treeChips,

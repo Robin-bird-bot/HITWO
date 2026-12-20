@@ -36,6 +36,7 @@ import { slowerShare } from '../../../minigames/popups/common';
 import { prepNumber } from '../../../minigames/prepare';
 import { sleepingBearBot } from '../../../minigames/sleepingBear/bot';
 import { useDemoBot, useDemoMode } from '../demo';
+import { useCoopActive } from '../coopPlay';
 import { frameSec, useCountingIn, useGameSpeedRef } from '../gameClock';
 
 const SB = BALANCE.minigames.sleepingBear;
@@ -87,6 +88,8 @@ export function SleepingBear({ settings, hikers, seed, onDone, still = false }: 
 
   // The game loop: fixed steps, as fast as the screen draws.
   const running = !still && !game.over;
+  // Pass and play (72, section 7.2): the device passes before the other player's hiker.
+  useCoopActive(game.over ? undefined : game.order[game.current]);
   const demo = useDemoMode();
   // The game's clock: Slower Minigames slows it (56, section 9.7).
   const speed = useGameSpeedRef();

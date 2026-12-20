@@ -1,0 +1,63 @@
+/* The handoff in a minigame (72 sections 4 and 7; coop-pc-dodge.png), in scene units (320 × 240). */
+
+/* Over the game and its count-in, under the end screen. */
+.overlay {
+  z-index: 16;
+}
+
+/* The game stands still, dimmed; nothing reaches it. */
+.dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(17, 26, 16, 0.55);
+  cursor: default;
+}
+
+/* One of the game's dark HUD boxes, in the middle. */
+.box {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 150px;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 8px 9px;
+  transform: translate(-50%, -50%);
+}
+
+.pass {
+  font-size: 5px;
+  letter-spacing: 0.14em;
+  color: #d3dfaf;
+}
+
+/* {PLAYER}’S TURN in their color. */
+.whose {
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--c);
+  text-shadow: 0 1px 0 #111a10;
+}
+
+/* CONTINUE: the light green button. */
+.go {
+  min-width: 70px;
+  height: 15px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 1px;
+  background: #d3dfaf;
+  box-shadow: 0 1.25px 0 #111a10;
+  color: #1d2918;
+  font-family: var(--font-pixel);
+  font-size: 6px;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+}
+
+.go:hover,
+.go:focus-visible {
+  background: #e6efc8;
+  outline: none;
+}

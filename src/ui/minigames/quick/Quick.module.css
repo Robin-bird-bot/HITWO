@@ -113,6 +113,11 @@
   color: #e5624a;
 }
 
+/* Pass and play: the other player's hikers wait for their part (72, section 7.3). */
+.slot[data-waiting] {
+  opacity: 0.4;
+}
+
 .slotExtra {
   display: flex;
   align-items: center;

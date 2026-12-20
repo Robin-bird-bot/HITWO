@@ -15,6 +15,12 @@
  *
  * From Tier III a gust's arrows stream across the lawn; from Tier IV a
  * dotted line inside the tarp shows where leaves can blow off.
+ *
+ * Pass and play (72-pass-and-play.md, sections 7.3 and 7.4): the meter
+ * becomes the TIME bar cut into the players' parts (no seconds); the part's
+ * hikers lead the strip and the other player's wait after them, dimmed.
+ * A player's hikers count together: each shows the player's leaves of their
+ * goal.
  */
 import {
   memo,
@@ -29,6 +35,7 @@ import { applyMove, leafRakerBot, playFor } from '../../../minigames/leafRaker/b
 import {
   aimAt,
   dragTo,
+  goalOf,
   headOf,
   made,
   newLeafRaker,
@@ -36,6 +43,7 @@ import {
   partyCount,
   raker,
   result,
+  teamCount,
   tick,
   walk,
   type LeafRakerOptions,
@@ -60,6 +68,9 @@ import { chunkyByFeet } from '../shell/pixelPlacement';
 import { pixelDigits, pixelDigitsWidth, rrectRows } from '../shell/pixelShapes';
 import { useClockTicks, useFrameSounds, type FrameSound } from '../sound';
 import { CROSS, edgeDots, lawnSpecks, MIDDLE_RING, rakePaths, tarpPaths, windArrows } from './art';
+import { inPart, partFirst, resumeRun } from '../../../minigames/coop';
+import { useCoopOwners, useCoopWait } from '../coopPlay';
+import { CoopTimerBar } from '../CoopTimerBar';
 
 const LR = BALANCE.minigames.leafRaker;
 const T = LR.tarp;
@@ -188,15 +199,19 @@ function Rake({ game, hand }: { game: LeafRakerState; hand: { x: number; y: numb
 
 export function LeafRaker({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
+  const coopOwners = useCoopOwners();
   const [game, setGame] = useState(() => {
     const s = newLeafRaker(
-      leafRakerOptions(settings),
+      // Pass and play (72, section 7.3): the clock split between the players.
+      { ...leafRakerOptions(settings), ...(coopOwners && !still ? { coop: coopOwners } : {}) },
       hikers.map((h) => h.id),
       seed,
     );
     // The still: the raker a few seconds in.
     return still ? playFor(s, LR.stillSec, seed) : s;
   });
+  // Pass and play: a new part stands still until the handoff's CONTINUE (and its 3-2-1).
+  useCoopWait(game.coop, () => setGame((g) => (g.coop ? { ...g, coop: resumeRun(g.coop) } : g)));
   const sceneRef = useRef<HTMLDivElement>(null);
   // Each key held down now (the WALK stick's too, on a phone); a way walks while any of its keys is held.
   const held = useRef(new Set<string>());
@@ -303,6 +318,9 @@ export function LeafRaker({ settings, hikers, seed, onDone, still = false }: Puz
   const count = partyCount(game);
   const goalAll = game.goal * game.order.length;
   const playingNow = !game.over && game.stage === 'play';
+  // Pass and play: the other player's hikers wait, dimmed, after the part's (72, section 7.3).
+  const run = game.coop;
+  const waiting = (id: string) => !inPart(run, id);
 
   // The hiker, facing the way the rake points; the rake behind them when it points up the lawn.
   const flip = Math.cos(game.angle) < 0;
@@ -336,18 +354,30 @@ export function LeafRaker({ settings, hikers, seed, onDone, still = false }: Puz
       still={still}
       name="LEAF RAKER"
       tier={tier}
-      meter={{
-        label: `LEAVES ${count}/${goalAll}`,
-        value: count / Math.max(1, goalAll),
-        live: running && game.stage === 'play',
-      }}
+      meter={
+        run && run.parts.length > 1
+          ? {
+              // Pass and play: cut into the players' parts, filling as it goes (72, section 7.3).
+              label: 'TIME',
+              value: 0,
+              body: <CoopTimerBar run={run} at={game.sec - game.timeLeft} />,
+            }
+          : {
+              label: `LEAVES ${count}/${goalAll}`,
+              value: count / Math.max(1, goalAll),
+              live: running && game.stage === 'play',
+            }
+      }
       hint={phone.on ? hintFor(LEAF_RAKER_PHONE, phone.choice) : WORDS.hint}
-      hikers={hikers}
+      hikers={partFirst(run, game.order).flatMap((id) => hikers.filter((h) => h.id === id))}
+      waiting={waiting}
       word={(id) => {
-        // Each hiker's leaves on the tarp (Claude's: like Camp Cleanup's strip).
+        // Each hiker's leaves on the tarp (Claude's: like Camp Cleanup's strip); in pass and
+        // play, their player's leaves of their player's goal.
         if (!playingNow) return made(game, id) ? 'PASSED' : 'FAILED';
-        const n = onTarpCount(game, id);
-        return n >= game.goal ? 'DONE' : `${n} OF ${game.goal}`;
+        const n = teamCount(game, id);
+        const goal = goalOf(game, id);
+        return n >= goal ? 'DONE' : `${n} OF ${goal}`;
       }}
       active={game.over ? undefined : who}
       {...(dragPick

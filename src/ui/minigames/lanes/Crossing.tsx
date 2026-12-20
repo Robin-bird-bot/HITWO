@@ -36,6 +36,7 @@ import ui from '../gpsUi.module.css';
 import hud from '../hud.module.css';
 import styles from './Lanes.module.css';
 import { useLaneInput } from './useLaneInput';
+import { useCoopActive } from '../coopPlay';
 import { usePhoneInput } from '../phone';
 import { usePhoneHintLine, usePlayerTouch } from '../phone/playTouch';
 import { CROSSING_PHONE, crossingHop } from './phoneLanes';
@@ -96,6 +97,8 @@ export function Crossing({ settings, hikers, seed, onDone, still = false }: Puzz
   const info = VERSIONS.find((v) => v.id === game.version) ?? VERSIONS[0]!;
 
   const running = !still && !game.over;
+  // Pass and play (72, section 7.2): the device passes before the other player's hiker.
+  useCoopActive(game.over ? undefined : crossingHiker(game));
   // The game's clock: Slower Minigames slows it (56, section 9.7).
   const speed = useGameSpeedRef();
   useEffect(() => {

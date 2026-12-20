@@ -42,6 +42,17 @@
  *   him; walking to a point (a finger, the bot) goes around him. His spots
  *   keep clear of the brewers' fronts and the counters' ends, so he never
  *   blocks one completely. He waits rather than walk into the hiker.
+ * - **Pass and play** (72-pass-and-play.md, sections 7.3 and 7.4): the shift
+ *   is cut into the players' parts (`coop`). In a part the player's first
+ *   hiker works it, only patrons in their color come in, and the café and
+ *   its misses are as for a party of their hikers (Claude's call): running
+ *   out of misses skips the rest of the part. A player's hikers share one
+ *   color, so they count together (`teams`): the prize steps are the sum of
+ *   their hikers' (each step × their hikers), and each of them wins the
+ *   step they reach. At a part's end the cold patrons walk out (no misses),
+ *   the mugs on the counters go, and the game stands still until the
+ *   handoff's CONTINUE; the kitchen (the tray, the brewers, the chef) goes on
+ *   as it was.
  *
  * Pure and seeded.
  */
@@ -51,6 +62,7 @@ import type { RngState } from '../../engine/types';
 import type { MinigameResult, Tier, Win } from '../types';
 import { addPrize, someResources, winsResult, type Prize } from '../prizes/prizes';
 import { RESOURCES } from '../../content/resources';
+import { cutPart, inPart, newRun, partIndexAt, teamsOf, type CoopRun, type Side } from '../coop';
 
 const CC = BALANCE.minigames.cocoaCounter;
 const PZ = BALANCE.minigames.prizes;
@@ -178,11 +190,15 @@ export const missesFor = (hikers: number): number =>
 /** The top prize's step at a tier (the patrons in a hiker's color served right). */
 export const topAt = (tier: Tier): number => CC.prizes.top[tier];
 
-/** The prize steps a hiker has reached, 0 to 3. */
-export function stepFor(served: number, tier: Tier): 0 | 1 | 2 | 3 {
-  if (served >= topAt(tier)) return 3;
-  if (served >= CC.prizes.at[1]) return 2;
-  if (served >= CC.prizes.at[0]) return 1;
+/**
+ * The prize steps a hiker has reached, 0 to 3. In pass and play a player's
+ * `hikers` count together, so each step is the sum of theirs (72, section 7.4).
+ */
+export function stepFor(served: number, tier: Tier, hikers = 1): 0 | 1 | 2 | 3 {
+  const k = Math.max(1, hikers);
+  if (served >= topAt(tier) * k) return 3;
+  if (served >= CC.prizes.at[1] * k) return 2;
+  if (served >= CC.prizes.at[0] * k) return 1;
   return 0;
 }
 
@@ -200,8 +216,9 @@ export function prizesFor(
   tier: Tier,
   rng: RngState,
   pool: readonly string[],
+  hikers = 1,
 ): Prize[] {
-  const step = stepFor(served, tier);
+  const step = stepFor(served, tier, hikers);
   const P = CC.prizes;
   const out: Prize[] = [];
   if (step >= 1) {
@@ -226,9 +243,14 @@ export function prizesFor(
   return out;
 }
 
-/** What a hiker's serving wins, as a Win. */
-export const winFor = (served: number, tier: Tier, rng: RngState, pool: readonly string[]): Win =>
-  prizesFor(served, tier, rng, pool).reduce(addPrize, {} as Win);
+/** What a hiker's serving wins, as a Win (`hikers`: counting together, in pass and play). */
+export const winFor = (
+  served: number,
+  tier: Tier,
+  rng: RngState,
+  pool: readonly string[],
+  hikers = 1,
+): Win => prizesFor(served, tier, rng, pool, hikers).reduce(addPrize, {} as Win);
 
 /**
  * The most patrons of one color that can come in during a shift: every
@@ -381,6 +403,19 @@ export interface CocoaCounterState {
   wins: Record<string, Win>;
   time: number;
   over: boolean;
+  /**
+   * Pass and play (72, section 7.3): the players' parts of the shift (in
+   * seconds gone, `shiftSec - clock`). A new part stands still until the
+   * handoff's CONTINUE.
+   */
+  coop?: CoopRun;
+  /** Pass and play (72, section 7.4): each hiker's team, keyed by their player's first hiker. */
+  teams?: Readonly<Record<string, string>>;
+  /**
+   * Pass and play: the misses before this part (`missesMax` is the part's
+   * own), and Extra Heart's misses on top of each part's.
+   */
+  partMisses?: { from: number; extra: number };
   rng: RngState;
 }
 
@@ -390,6 +425,30 @@ export const holdsAt = (tier: Tier): number => CC.holds[tier];
 /** Every patron served right, in all colors. */
 export const servedAll = (s: Pick<CocoaCounterState, 'served'>): number =>
   Object.values(s.served).reduce((a, b) => a + b, 0);
+
+/** A hiker's team: their player's hikers in pass and play (72, section 7.4), else just them. */
+export const teamOf = (s: Pick<CocoaCounterState, 'order' | 'teams'>, id: string): string[] =>
+  s.teams ? s.order.filter((h) => s.teams![h] === s.teams![id]) : [id];
+
+/** The patrons a hiker's team served right, all together. */
+export const teamServed = (
+  s: Pick<CocoaCounterState, 'order' | 'teams' | 'served'>,
+  id: string,
+): number => teamOf(s, id).reduce((n, h) => n + (s.served[h] ?? 0), 0);
+
+/** The prize steps a hiker (with their team, in pass and play) has reached. */
+export const stepOf = (
+  s: Pick<CocoaCounterState, 'order' | 'teams' | 'served' | 'tier'>,
+  id: string,
+): 0 | 1 | 2 | 3 => stepFor(teamServed(s, id), s.tier, teamOf(s, id).length);
+
+/** The misses so far (in pass and play, in this part). */
+export const missesNow = (s: Pick<CocoaCounterState, 'misses' | 'partMisses'>): number =>
+  s.misses.length - (s.partMisses?.from ?? 0);
+
+/** The hikers in play: everyone, or in pass and play the part's player's. */
+const playing = (s: Pick<CocoaCounterState, 'order' | 'coop'>): readonly string[] =>
+  s.coop ? s.order.filter((id) => inPart(s.coop, id)) : s.order;
 
 /** The brewers' fronts (the first `kinds`), then each counter's end. */
 export function spotsFor(counters: number, kinds: number): Spot[] {
@@ -434,6 +493,8 @@ export function newCocoaCounter(
     pool?: readonly string[];
     /** Custom hikes' Extra Heart: more misses allowed. */
     extraLives?: number;
+    /** Pass and play (72, section 7.3): each hiker's player; the shift is split between them. */
+    coop?: Readonly<Record<string, Side>>;
   },
   order: readonly string[],
   seed: number,
@@ -450,6 +511,10 @@ export function newCocoaCounter(
     const spot = int(rng, 0, places.length - 1);
     chef = { ...places[spot]!, spot, wait: standFor(rng), facing: -1 };
   }
+  // Pass and play: the first part's player's hikers are in play.
+  const run = options.coop ? newRun(options.coop, shiftSec, order) : undefined;
+  const crew = playing({ order, coop: run });
+  const extra = options.extraLives ?? 0;
   return {
     tier: options.tier,
     counters: t.counters,
@@ -458,11 +523,11 @@ export function newCocoaCounter(
     trayMax: Math.max(1, Math.round(options.trayMax ?? CC.trayMax)),
     spots,
     order,
-    server: order[0],
+    server: crew[0],
     pool: options.pool?.length ? options.pool : RESOURCES.map((r) => r.id),
     shiftSec,
-    atOnce: atOnceFor(order.length),
-    missesMax: missesFor(order.length) + (options.extraLives ?? 0),
+    atOnce: atOnceFor(crew.length),
+    missesMax: missesFor(crew.length) + extra,
     ...startAt(spots),
     dir: { x: 0, y: 0 },
     goal: null,
@@ -485,13 +550,57 @@ export function newCocoaCounter(
     wins: {},
     time: 0,
     over: order.length === 0,
+    ...(run && options.coop
+      ? { coop: run, teams: teamsOf(order, options.coop), partMisses: { from: 0, extra } }
+      : {}),
     rng,
   };
 }
 
+/**
+ * Pass and play: part `at` starts. Its player's first hiker works the shift,
+ * the café and its misses are as for a party of their hikers, the cold
+ * patrons walk out (no misses), the mugs on the counters go, and the game
+ * stands still for the handoff. The kitchen goes on as it was.
+ */
+function startPart(s: CocoaCounterState, at: number): CocoaCounterState {
+  if (!s.coop) return s;
+  const coop: CoopRun = { ...s.coop, at, wait: true };
+  const crew = playing({ order: s.order, coop });
+  const extra = s.partMisses?.extra ?? 0;
+  return {
+    ...s,
+    coop,
+    server: crew[0] ?? s.server,
+    atOnce: atOnceFor(crew.length),
+    missesMax: missesFor(crew.length) + extra,
+    partMisses: { from: s.misses.length, extra },
+    patrons: s.patrons.map((p) => (p.state === 'walk' ? { ...p, state: 'leave', t: 0 } : p)),
+    mugs: [],
+    deck: [],
+    dir: { x: 0, y: 0 },
+    goal: null,
+    via: null,
+    holding: false,
+  };
+}
+
+/**
+ * Pass and play: the part's player is out of misses, so the rest of their
+ * part is skipped (the shift is that much shorter) and the next part
+ * starts; in the last part, the shift is over.
+ */
+function partDone(s: CocoaCounterState): CocoaCounterState {
+  const run = s.coop;
+  if (!run || run.at >= run.parts.length - 1) return endShift(s);
+  const { run: cut, by } = cutPart(run, s.shiftSec - s.clock);
+  return startPart({ ...s, coop: cut, shiftSec: s.shiftSec - by, clock: s.clock - by }, run.at + 1);
+}
+
 // ── Where the hiker is ─────────────────────────────────────────────────────
 
-const active = (s: CocoaCounterState): boolean => !s.over && !s.shiftOver;
+/** The hiker can act: the shift is on (and, in pass and play, not waiting for the handoff). */
+const active = (s: CocoaCounterState): boolean => !s.over && !s.shiftOver && !s.coop?.wait;
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -803,11 +912,14 @@ function dealColor(
 
 // ── The clock ──────────────────────────────────────────────────────────────
 
-/** The shift is over: each hiker wins by the patrons in their color served right. */
+/**
+ * The shift is over: each hiker wins by the patrons in their color served
+ * right (in pass and play, each wins their team's step).
+ */
 function endShift(s: CocoaCounterState): CocoaCounterState {
   const rng: RngState = [...s.rng];
   const wins = Object.fromEntries(
-    s.order.map((id) => [id, winFor(s.served[id] ?? 0, s.tier, rng, s.pool)]),
+    s.order.map((id) => [id, winFor(teamServed(s, id), s.tier, rng, s.pool, teamOf(s, id).length)]),
   );
   return {
     ...s,
@@ -823,7 +935,8 @@ function endShift(s: CocoaCounterState): CocoaCounterState {
 }
 
 export function tick(s0: CocoaCounterState, dt: number): CocoaCounterState {
-  if (s0.over) return s0;
+  // Pass and play: still while the device passes.
+  if (s0.over || s0.coop?.wait) return s0;
   const s: CocoaCounterState = { ...s0, time: s0.time + dt };
   if (s.shiftOver) return s.time - s.endTime >= CC.endSec ? { ...s, over: true } : s;
   const t = CC.tiers[s.tier];
@@ -862,14 +975,16 @@ export function tick(s0: CocoaCounterState, dt: number): CocoaCounterState {
       const counter = open[int(rng, 0, open.length - 1)]!;
       const wish = newWish(rng, s.tier, s.kinds);
       const look = int(rng, 0, 2);
-      const dealt = dealColor(rng, deck, s.order.length);
+      // Pass and play: only the part's player's colors.
+      const crew = playing(s);
+      const dealt = dealColor(rng, deck, crew.length);
       deck = dealt.deck;
       patrons.push({
         id: ids++,
         counter,
         x: ENTER,
         look,
-        owner: s.order[dealt.who] ?? s.server ?? '',
+        owner: crew[dealt.who] ?? s.server ?? '',
         wish,
         got: [],
         state: 'walk',
@@ -946,7 +1061,15 @@ export function tick(s0: CocoaCounterState, dt: number): CocoaCounterState {
     nextIn,
     clock: s.clock - dt,
   };
-  if (misses.length >= s.missesMax || next.clock <= 0) return endShift(next);
+  const outOfMisses = missesNow(next) >= s.missesMax;
+  // Pass and play: out of misses before the end skips the rest of the part.
+  if (outOfMisses && next.coop && next.clock > 0) return partDone(next);
+  if (outOfMisses || next.clock <= 0) return endShift(next);
+  // Pass and play: a new part starts (and stands still for the handoff).
+  if (next.coop) {
+    const at = partIndexAt(next.coop.parts, next.shiftSec - next.clock);
+    if (at > next.coop.at) return startPart(next, at);
+  }
   return next;
 }
 
