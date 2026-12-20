@@ -39,6 +39,8 @@ const E = BALANCE.endless;
 
 /** A hike that can keep going at its summit: Black Diamond on the Nightmare Lands' one trail. */
 export const endlessOpen = (state: GameState): boolean =>
+  // Endless isn't in pass and play for now (72, section 1).
+  !state.coop &&
   state.difficulty === 'blackDiamond' &&
   runBiomes(state).length === 1 &&
   runBiomes(state)[0] === 'nightmareLands';

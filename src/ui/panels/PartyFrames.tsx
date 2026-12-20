@@ -22,6 +22,10 @@
  * Shift- or Ctrl-click (or Select, on touch) picks hikers for a group
  * instead. Pack things dropped on a tag give, eat or feed, as before.
  */
+import { isUp, ownerOf, playerUp } from '../../engine/coop';
+import { actedCount, theirHikerLabel } from '../coop/coopWords';
+import coopStyles from '../coop/coopTrail.module.css';
+import { playerColor } from '../../content/playerColors';
 import { memo, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { sfx } from '../../audio/engine';
 import { BALANCE } from '../../config/balance';
@@ -112,8 +116,8 @@ export const PartyFrames = memo(function PartyFrames(props: PartyFramesProps) {
   const column = useRef<HTMLElement>(null);
   // Down to the stage's foot: 1000, or the phone stage's (70-phone-hike.md, section 9.2).
   const stage = useStageSize();
-  const active = state.hikers.filter((h) => h.status === 'active');
-  const acted = active.filter((h) => h.acted).length;
+  // Pass and play: the current player's hikers (72, section 3.3).
+  const { acted, of } = actedCount(state);
 
   const press = (h: Hiker, add: boolean) => {
     // Picking for a group: just in or out of the group.
@@ -150,7 +154,7 @@ export const PartyFrames = memo(function PartyFrames(props: PartyFramesProps) {
         {onPicking && (
           <div className={styles.strip}>
             <span>
-              {acted} of {active.length} acted
+              {acted} of {of} acted
             </span>
             <SelectToggle on={picking} onChange={onPicking} />
           </div>
@@ -227,9 +231,15 @@ function Frame({
   const names = looks.map((l) => `${l.name}${l.short ? ` · ${l.short}` : ''}`);
   const count = usePackCount(state, h.id);
   const shaker = useRefusedShake(dropNote?.key);
+  // Pass and play (72, section 3.3): a hiker who isn't up is dimmed; the other player's
+  // is marked with their name, in their color.
+  const notUp = !!state.coop && !out && !isUp(state, h.id);
+  const theirs = notUp && ownerOf(state, h.id) !== playerUp(state);
+  const owner = state.coop?.players[ownerOf(state, h.id)];
   return (
     <div
       ref={shaker}
+      data-not-up={notUp || undefined}
       className={styles.frame}
       data-frame={h.id}
       data-tut={`frame-${h.id}`}
@@ -287,6 +297,20 @@ function Frame({
             title={`Injuries: ${h.injuries} of ${injuryLimit(state)}`}
           />
         </PlayerBanner>
+        {theirs && owner && (
+          <span
+            className={coopStyles.theirs}
+            data-theirs=""
+            style={
+              {
+                '--c': playerColor(owner.colorId).shade,
+                '--ink': playerColor(owner.colorId).light ? '#2b2520' : '#ffffff',
+              } as CSSProperties
+            }
+          >
+            {theirHikerLabel(state, h)}
+          </span>
+        )}
         <span className={styles.bars}>
           {bars.map((b) => (
             <FrameBar

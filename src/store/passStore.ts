@@ -6,6 +6,7 @@
  * old single autosave into the first pass's Slot 1, and reads and adds save
  * codes.
  */
+import type { CoopOrder } from '../engine/coop';
 import type { DifficultyId, HikeLength } from '../config/difficulty';
 import type { GameState, LoadResult } from '../engine';
 import type { CustomRules } from '../engine/custom';
@@ -44,6 +45,7 @@ import {
   setGalleryHikers,
   setSelect,
   setLastLevel,
+  setLastCoopOrder,
   addCustomPreset,
   saveCustomPreset,
   renameCustomPreset,
@@ -96,8 +98,12 @@ export interface PassSnapshot {
 export interface PassStore {
   getSnapshot(): PassSnapshot;
   subscribe(listener: () => void): () => void;
-  /** Fills out a new pass and picks it (section 2.4). The waiting hike goes in its Slot 1. */
-  make(input: PassInput): PassResult;
+  /**
+   * Fills out a new pass and picks it (section 2.4). The waiting hike goes in
+   * its Slot 1. Player 2's new pass in pass and play (72, section 1.2) isn't
+   * picked: `activate: false`.
+   */
+  make(input: PassInput, options?: { activate?: boolean }): PassResult;
   edit(id: string, input: PassInput): PassResult;
   /** Deletes a pass and its slot saves. */
   remove(id: string): void;
@@ -125,6 +131,8 @@ export interface PassStore {
   setSelect(passId: string, change: Partial<SelectPrefs>): void;
   /** How Hard?'s START: the level and length it opens on next time (54, section 5.2). */
   setLastLevel(passId: string, difficulty: DifficultyId, length: HikeLength): void;
+  /** How do you take turns?'s NEXT (72, section 1.3). */
+  setLastCoopOrder(passId: string, order: CoopOrder): void;
   /** Custom's presets (56-custom-black-diamond-and-shop.md, section 6). */
   addCustomPreset(passId: string, name: string, rules: CustomRules): void;
   saveCustomPreset(passId: string, index: number, rules: CustomRules): void;
@@ -262,10 +270,14 @@ export function createPassStore({
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    make(input) {
+    make(input, { activate = true } = {}) {
       const made = makePass(list, input, { now: now(), rand });
       if (!made.ok) return made;
       let pass = made.pass;
+      if (!activate) {
+        commit(putPass(made.list, pass));
+        return { ok: true, list, pass };
+      }
       if (waiting) {
         const adopted = adoptWaiting(storage, pass, waiting, now());
         if (adopted) {
@@ -330,6 +342,9 @@ export function createPassStore({
     },
     setLastLevel(passId, difficulty, length) {
       update(passId, (p) => setLastLevel(p, difficulty, length));
+    },
+    setLastCoopOrder(passId, order) {
+      update(passId, (p) => setLastCoopOrder(p, order));
     },
     addCustomPreset(passId, name, rules) {
       update(passId, (p) => addCustomPreset(p, name, rules));

@@ -8,6 +8,8 @@
  * - While the bag drawer is closed, the bag and resources numbers are where
  *   things fly to the bag land (TakeFly looks for `data-pack-of`).
  */
+import { playerUp } from '../../engine/coop';
+import { playerColor } from '../../content/playerColors';
 import { useRef, type CSSProperties } from 'react';
 import { BALANCE } from '../../config/balance';
 import { hikerColor } from '../../content/characters';
@@ -78,8 +80,21 @@ export function TurnCard({
             {hiker.name.toUpperCase()}
           </b>
         </span>
-        <small className={styles.turnPhase}>
-          {out ? (OUT_LINE[hiker.status] ?? '') : PHASE_TURN[state.phase]}
+        <small
+          className={styles.turnPhase}
+          // Pass and play: the line is in the player's color (72, section 3.3).
+          style={
+            state.coop && !out
+              ? { color: playerColor(state.coop.players[playerUp(state)].colorId).shade }
+              : undefined
+          }
+        >
+          {out
+            ? (OUT_LINE[hiker.status] ?? '')
+            : state.coop
+              ? // Pass and play: whose turn it is (72, section 3.3).
+                `${state.coop.players[playerUp(state)].name.toUpperCase()}’S TURN`
+              : PHASE_TURN[state.phase]}
         </small>
         <span className={styles.turnMinis}>
           <span {...pack('bag')}>

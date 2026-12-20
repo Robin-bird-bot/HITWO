@@ -5,6 +5,7 @@
  */
 import type { GameState } from '../../engine';
 import { Icon } from '../icons/Icon';
+import { actedCount } from '../coop/coopWords';
 import { pointsWords, shownProgress } from '../trails/partyProgress';
 import styles from './PhoneHike.module.css';
 
@@ -16,8 +17,8 @@ import styles from './PhoneHike.module.css';
  */
 export function PartyChip({ state, onOpen }: { state: GameState; onOpen(): void }) {
   const { level, points, fill, rolls } = shownProgress(state);
-  const active = state.hikers.filter((h) => h.status === 'active');
-  const acted = active.filter((h) => h.acted).length;
+  // Pass and play: the current player's hikers (72, section 3.3).
+  const { acted, of } = actedCount(state);
   return (
     <button
       type="button"
@@ -25,7 +26,7 @@ export function PartyChip({ state, onOpen }: { state: GameState; onOpen(): void 
       data-tut="party-level"
       data-ready={points > 0 || rolls > 0 || undefined}
       onClick={onOpen}
-      aria-label={`Party level ${level}.${rolls ? ' A roll for skill points is waiting.' : points ? ` ${pointsWords(points)}.` : ''} ${acted} of ${active.length} acted. Open the skill trails.`}
+      aria-label={`Party level ${level}.${rolls ? ' A roll for skill points is waiting.' : points ? ` ${pointsWords(points)}.` : ''} ${acted} of ${of} acted. Open the skill trails.`}
     >
       <span className={styles.level} aria-hidden="true">
         <small>LV</small>
@@ -39,7 +40,7 @@ export function PartyChip({ state, onOpen }: { state: GameState; onOpen(): void 
           </span>
         </span>
         <span className={styles.acted}>
-          {acted} OF {active.length} ACTED
+          {acted} OF {of} ACTED
         </span>
       </span>
     </button>

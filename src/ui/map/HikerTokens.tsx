@@ -64,6 +64,8 @@ interface HikerTokensProps {
   stormy?: ReadonlySet<HikerId>;
   /** Hikers a trait just gave something to: a small heart floats over them (Live Laugh Love). */
   hearts?: ReadonlySet<HikerId>;
+  /** Pass and play (72, section 3.3): hikers who aren't up, dimmed. */
+  notUp?: ReadonlySet<HikerId>;
 }
 
 /** A token in the storm: fainter and darker. */
@@ -83,6 +85,7 @@ export function HikerTokens({
   rideOf,
   stormy,
   hearts,
+  notUp,
 }: HikerTokensProps) {
   const place = usePlacer(section);
   const onMap = hikers.filter((h) => h.status !== 'abandoned');
@@ -160,7 +163,10 @@ export function HikerTokens({
             width: size,
             height: size,
             zIndex: z,
-            opacity: (faded && !passedOut ? 0.6 : 1) * (stormy?.has(h.id) ? STORMY.opacity : 1),
+            opacity:
+              (faded && !passedOut ? 0.6 : 1) *
+              (stormy?.has(h.id) ? STORMY.opacity : 1) *
+              (notUp?.has(h.id) ? 0.45 : 1),
             filter:
               [
                 passedOut ? 'saturate(0.4)' : faded ? 'grayscale(1)' : '',

@@ -53,6 +53,7 @@ import { startStorm } from './storm';
 import { placePool } from './challenges/pool';
 import { revealWholeMap } from './challenges/reveal';
 import { pushEvent } from './log';
+import { coopAfter, newCoop, type CoopOrder, type CoopPlayer, type PlayerIndex } from './coop';
 
 /**
  * What a character brings (07-characters.md, "Starting bags"): random
@@ -95,6 +96,8 @@ export interface HikerSetup {
    * starts with (the first tree when left out).
    */
   start?: string;
+  /** Pass and play (72, section 2): the player who plays them (player 1 when left out). */
+  player?: PlayerIndex;
 }
 
 export interface NewGameOptions {
@@ -127,6 +130,8 @@ export interface NewGameOptions {
   custom?: CustomRules;
   /** The preset it was started from, if one was loaded and unchanged (Past Hikes). */
   customPreset?: string;
+  /** Pass and play (72-pass-and-play.md): the two players and how they take turns. */
+  coop?: { players: [CoopPlayer, CoopPlayer]; order: CoopOrder };
 }
 
 /** One hiker's packing: item ids for the bag, and the resources their bundles opened into. */
@@ -150,6 +155,7 @@ export function createGame({
   length: asked,
   custom: askedCustom,
   customPreset,
+  coop,
 }: NewGameOptions): GameState {
   const rng = seedRng(seed);
   // A Custom hike is Medium underneath, with its rules over it (56, section 9.1).
@@ -204,6 +210,15 @@ export function createGame({
     rules,
     ...(custom ? { custom } : {}),
     ...(custom && customPreset ? { customPreset } : {}),
+    ...(coop
+      ? {
+          coop: newCoop(
+            coop.players,
+            coop.order,
+            Object.fromEntries(hikers.map((h) => [h.id, h.player ?? 0])),
+          ),
+        }
+      : {}),
     rng,
     day: 1,
     phase: 'morning',
@@ -299,6 +314,8 @@ export function createGame({
   scoutAround(state);
   // Day 1 on the trailhead's row is their first: action XP counts there today.
   noteXpRows(state);
+  // Pass and play: the first morning's turns (Chosen waits for the day's order).
+  coopAfter(state);
   return state;
 }
 

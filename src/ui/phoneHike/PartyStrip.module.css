@@ -416,3 +416,19 @@
     opacity: 0;
   }
 }
+
+/* Pass and play (72, section 3.3): a hiker who isn't up is dimmed under a wash. */
+.tile[data-not-up] .hit::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: 6px;
+  background: rgba(214, 205, 186, 0.62);
+  pointer-events: none;
+}
+
+.tile[data-not-up] .ribbon[data-theirs] {
+  z-index: 4;
+  font-size: 13px;
+}

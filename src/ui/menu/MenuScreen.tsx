@@ -58,6 +58,10 @@ import { MenuMap, type MapTag } from './MenuMap';
 import { loadAllMetas, MENU_STILLS } from './menuMaps';
 import { introAt, type MapMeta } from './menuPlan';
 import { ModesWindow } from './ModesWindow';
+import { MultiWindow } from './MultiWindow';
+import { CoopTurnsWindow } from './CoopTurnsWindow';
+import { firstColors } from '../coop/coopSetup';
+import type { CoopOrder } from '../../engine/coop';
 import { SlotsWindow } from './SlotsWindow';
 import { TutorialsWindow } from '../tutorial/TutorialsWindow';
 import { welcomeLine } from '../summit/capsWords';
@@ -94,6 +98,12 @@ interface MenuScreenProps {
   onMinigames?(): void;
   /** Shop: the Trading Post's own mode (55-medium-fixes-caps-and-the-shop.md, section 10.1). */
   onShop?(): void;
+  /** Pass and play (72, section 1): player 2's pass pick, its own screen. */
+  onPassAndPlay?(): void;
+  /** Player 2's pass, once picked: How do you take turns? and the slots are for both. */
+  partner?: TrailPass | null;
+  /** How do you take turns?'s BACK: player 2's pass pick again. */
+  onCoopBack?(): void;
 }
 
 /** The menu's windows that cover its map: it stops under them. */
@@ -117,6 +127,9 @@ export function MenuScreen({
   tutorialWindow,
   onMinigames,
   onShop,
+  onPassAndPlay,
+  partner = null,
+  onCoopBack,
 }: MenuScreenProps) {
   const reduced = useReducedMotion();
   const [now] = useState(() => new Date());
@@ -126,9 +139,11 @@ export function MenuScreen({
   // How Hard?'s slot (54-difficulty-storm-and-food.md, section 5.1), and the Custom Hike window's.
   const [hardSlot, setHardSlot] = useState<SlotIndex | null>(startSlot);
   // The new hike's mode: Standard picks its level on How Hard?, Custom its rules (56, section 1).
-  const [newMode, setNewMode] = useState<'standard' | 'custom'>(
-    startWindow === 'custom' ? 'custom' : 'standard',
+  const [newMode, setNewMode] = useState<'standard' | 'custom' | 'coop'>(
+    startWindow === 'custom' ? 'custom' : startWindow === 'coopTurns' ? 'coop' : 'standard',
   );
+  // Pass and play's order, picked on How do you take turns? (72, section 1.3).
+  const [coopOrder, setCoopOrder] = useState<CoopOrder>(pass.record.lastCoopOrder ?? 'normal');
   const openAll = useOpenLevels();
   // The Gallery's tab, picked in its chooser (49-tutorial-gallery-and-rewards.md, section 1.1).
   // Minigames leaves the menu for its own mode (50, section 1.1).
@@ -338,7 +353,7 @@ export function MenuScreen({
         </div>
         <nav className={styles.buttons} aria-label="Menu">
           {buttons.map((b, i) => {
-            const soon = 'soon' in b && b.soon;
+            const soon = 'soon' in b && b.soon === true;
             const line = b.id === 'continue' && cont ? continueLine(cont) : b.line;
             return (
               <button
@@ -471,6 +486,30 @@ export function MenuScreen({
           onClose={() => step('close')}
         />
       )}
+      {win === 'multi' && (
+        <MultiWindow
+          passName={pass.name}
+          onPassAndPlay={() => onPassAndPlay?.()}
+          onClose={() => step('close')}
+        />
+      )}
+      {win === 'coopTurns' && partner && (
+        <CoopTurnsWindow
+          players={[
+            { name: pass.name, colorId: firstColors(pass, partner)[0] },
+            { name: partner.name, colorId: firstColors(pass, partner)[1] },
+          ]}
+          start={coopOrder}
+          onNext={(order) => {
+            setCoopOrder(order);
+            passStore.setLastCoopOrder(pass.id, order);
+            setNewMode('coop');
+            step('coopSlots');
+          }}
+          onBack={() => onCoopBack?.()}
+          onClose={() => step('close')}
+        />
+      )}
       {win === 'tutorials' && (
         <TutorialsWindow
           passName={pass.name}
@@ -489,7 +528,10 @@ export function MenuScreen({
           newMode={newMode}
           metas={metas}
           now={now}
-          onBack={() => step('back')}
+          // A pass and play hike's slots go back to How do you take turns?.
+          onBack={() =>
+            newMode === 'coop' && win === 'slotsNew' ? setWin('coopTurns') : step('back')
+          }
           onClose={() => step('close')}
           onContinue={onContinue}
           onStart={(slot) => {
@@ -522,7 +564,13 @@ export function MenuScreen({
           }
           onStart={(difficulty, length) => {
             passStore.setLastLevel(pass.id, difficulty, length);
-            onNewHike(hardSlot, { difficulty, length });
+            onNewHike(hardSlot, {
+              difficulty,
+              length,
+              ...(newMode === 'coop' && partner
+                ? { coop: { p2: partner.id, order: coopOrder } }
+                : {}),
+            });
           }}
           onBack={() => step('back')}
           onClose={() => step('close')}

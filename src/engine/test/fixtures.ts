@@ -11,6 +11,7 @@
  *
  * T–L normal, T–M steep, T–R paved, L–M muddy, M–R rough, and L/M/R–C normal.
  */
+import type { CoopOrder, CoopPlayer, PlayerIndex } from '../coop';
 import { ROSTER_BY_ID } from '../../content/roster';
 import { applyAction } from '../applyAction';
 import { createGame, type HikerSetup } from '../newGame';
@@ -88,7 +89,18 @@ export interface FixtureOptions {
   weather?: boolean;
   /** A night event at every camp. Off unless a test is about night events. */
   nightEvents?: boolean;
+  /**
+   * Pass and play (72): Ana (player 1) and Bo (player 2) taking turns in this
+   * order; `owners` says whose each hiker is, in party order.
+   */
+  coop?: { order: CoopOrder; owners: readonly PlayerIndex[] };
 }
+
+/** The two test players of a pass and play fixture. */
+export const COOP_PLAYERS: [CoopPlayer, CoopPlayer] = [
+  { passId: 'pass-ana', name: 'Ana', colorId: 'orange' },
+  { passId: 'pass-bo', name: 'Bo', colorId: 'blue' },
+];
 
 /** Four placeholder hikers on the trailhead, Day 1 Morning. */
 export function fixtureGame({
@@ -97,12 +109,15 @@ export function fixtureGame({
   challenges = false,
   weather = false,
   nightEvents = false,
+  coop,
 }: FixtureOptions = {}): GameState {
+  const setups = hikers ?? ['ash', 'birch', 'cedar', 'dot'].map((id) => fixtureHiker(id));
   const state = createGame({
     seed,
     section: fixtureSection(),
-    hikers: hikers ?? ['ash', 'birch', 'cedar', 'dot'].map((id) => fixtureHiker(id)),
+    hikers: coop ? setups.map((h, i) => ({ ...h, player: coop.owners[i] ?? 0 })) : setups,
     startingResources: false,
+    ...(coop ? { coop: { players: structuredClone(COOP_PLAYERS), order: coop.order } } : {}),
   });
   if (!challenges) state.noChallenges = true;
   if (!weather) state.weather.hold = true;

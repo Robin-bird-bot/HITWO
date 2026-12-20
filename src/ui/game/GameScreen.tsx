@@ -278,6 +278,20 @@ import { rulesLines } from '../custom/customWindow';
 import { LevelRow, PerfectionTrackerWindow } from '../perfection/PerfectionTracker';
 import { trackerOn } from '../../engine/perfection';
 import { boxOf } from '../app/fromScreen';
+import {
+  awaitingOrder,
+  hikerUp,
+  isLastTurn,
+  isUp,
+  ownerOf,
+  playerUp,
+  turnReason,
+} from '../../engine/coop';
+import { TurnChip } from '../coop/TurnChip';
+import { HandoffScreen } from '../coop/HandoffScreen';
+import { OrderScreen } from '../coop/OrderScreen';
+import { endTurnCheck, panelHeader } from '../coop/coopWords';
+import { partyProgress } from '../trails/partyProgress';
 
 const PHASE_WORD = { morning: 'morning', afternoon: 'afternoon', night: 'night' } as const;
 
@@ -562,10 +576,33 @@ export function GameScreen({
   const [selectedId, setSelectedId] = useState<HikerId | null>(
     () =>
       (
-        hikers.find((h) => h.status === 'active' && !h.acted) ??
+        hikers.find((h) => h.status === 'active' && !h.acted && isUp(state, h.id)) ??
+        hikers.find((h) => h.status === 'active' && isUp(state, h.id)) ??
         hikers.find((h) => h.status === 'active')
       )?.id ?? null,
   );
+  // Pass and play (72, section 3.1): a new turn picks its first hiker who can still act.
+  // Their tokens dim (72, section 3.3); one set per state, so the map's memo holds.
+  const notUpIds = useMemo(
+    () =>
+      new Set(
+        state.coop
+          ? state.hikers.filter((h) => h.status === 'active' && !isUp(state, h.id)).map((h) => h.id)
+          : [],
+      ),
+    [state],
+  );
+  const turnKey = state.coop
+    ? `${state.coop.turn.at}:${state.coop.turn.player}:${state.coop.place ?? ''}`
+    : '';
+  const [turnSeen, setTurnSeen] = useState(turnKey);
+  if (turnKey !== turnSeen) {
+    setTurnSeen(turnKey);
+    const first =
+      hikers.find((h) => h.status === 'active' && !h.acted && isUp(state, h.id)) ??
+      hikers.find((h) => h.status === 'active' && isUp(state, h.id));
+    if (first) setSelectedId(first.id);
+  }
   const selected = hikers.find((h) => h.id === selectedId) ?? hikers[0];
   const [wheelOpen, setWheelOpen] = useState(true);
   const [abilitiesOpen, setAbilitiesOpen] = useState(false);
@@ -586,6 +623,8 @@ export function GameScreen({
 
   const [pendingTile, setPendingTile] = useState<TileId | null>(null);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  // Pass and play's END check: a turn ends with hikers who haven't acted (72, section 3.1).
+  const [confirmTurn, setConfirmTurn] = useState(false);
   // A hiker the player asked to abandon the hike, waiting on the confirm.
   const [confirmAbandon, setConfirmAbandon] = useState<HikerId | null>(null);
   // Endless (56, section 15.3): END THE HIKE in the game menu replaces a hiker's Abandon.
@@ -852,6 +891,13 @@ export function GameScreen({
 
   const pickHiker = (id: HikerId, add = false) => {
     setSkipNote(undefined);
+    // Pass and play (72, section 3.3): the other player's hiker (or, in Chosen, any but
+    // the one who's up) can't be picked.
+    const theirs = hikers.find((h) => h.id === id);
+    if (state.coop && theirs?.status === 'active' && !isUp(state, id)) {
+      setNote(turnReason(state, { type: 'sitByFire', hikerId: id }));
+      return;
+    }
     // Picking up a wooden game piece (no hiker motifs: Wyatt).
     if (id !== selected?.id || add) sfx('map.select');
     if (!add) {
@@ -1579,6 +1625,12 @@ export function GameScreen({
   };
   const closeCamp = () => (camp?.ending ? endNight() : setCamp(null));
   const endPhase = () => {
+    // Pass and play (72, section 3.1): DONE ends this turn; the last turn ends the phase.
+    if (state.coop && !isLastTurn(state)) {
+      if (waiting.length) setConfirmTurn(true);
+      else dispatch({ type: 'endTurn' });
+      return;
+    }
     if (!waiting.length && !overnight.length) {
       endThePhase();
       return;
@@ -1659,6 +1711,28 @@ export function GameScreen({
   // station, during a change of screen, or while loading.
   const moving = useSyncExternalStore(spotlightView.subscribe, () => spotlightView.get().active);
   const bigOk = canOpenBigScreen({ view, moving, loading: !!loadingBiome });
+  // Pass and play (72, sections 4 and 5). A pick for one hiker (spending points on their
+  // Skill Trail, a level-up's trait) goes to their player; otherwise the device goes to
+  // whoever's up. Only looking at a trail (no points to spend) needs no handoff.
+  const trailsHikerId = trailsOpen?.hikerId ?? (camp?.step === 'trails' ? camp.hikerId : undefined);
+  const perHikerId =
+    state.traitPick?.hikerId ??
+    (state.coop && trailsHikerId && partyProgress(state).points > 0 ? trailsHikerId : undefined);
+  const wantHolder = state.coop ? (perHikerId ? ownerOf(state, perHikerId) : playerUp(state)) : 0;
+  const coopQuiet = !!state.coop && !isHikeOver(state) && bigOk && !nightShown && !weatherShown;
+  const orderUp = coopQuiet && awaitingOrder(state) && !camp && !state.station && !perHikerId;
+  const handoffTo =
+    coopQuiet &&
+    !orderUp &&
+    wantHolder !== state.coop?.holder &&
+    (perHikerId ? true : !camp && !state.station && !state.challenge && !state.scavenge)
+      ? wantHolder
+      : null;
+  const upNow = hikerUp(state);
+  const handoffHiker =
+    state.coop?.order === 'chosen' && !perHikerId && upNow
+      ? { id: upNow.id, name: upNow.name }
+      : undefined;
   // The storm's notice waits like the weather does, and for the weather to be read.
   const stormNoticeUp =
     !!state.storm &&
@@ -2201,6 +2275,7 @@ export function GameScreen({
                 store={cameraStore}
                 section={section}
                 hikers={hikers}
+                {...(notUpIds.size ? { notUp: notUpIds } : {})}
                 targets={targets}
                 routes={routes}
                 geo={geo}
@@ -2507,6 +2582,8 @@ export function GameScreen({
                   <>
                     {/* The biome pill went: the map's plaque already says it (35, section 2). */}
                     <DayPill state={state} />
+                    {/* Pass and play: whose turn it is, under the day (72, section 3.3). */}
+                    <TurnChip state={state} />
                     {/* Black Diamond's party injuries, right of the day strip (59, section 3). */}
                     {partyPlate({
                       left: BALANCE.injuries.plate.left,
@@ -2578,6 +2655,7 @@ export function GameScreen({
                   <>
                     <BiomeCard state={state} />
                     <DayBar state={state} />
+                    <TurnChip state={state} />
                     {partyPlate({
                       left: 1050,
                       top: state.endless ? 128 : 86,
@@ -2681,7 +2759,7 @@ export function GameScreen({
                     key={`${selected.id}-${state.phase}`}
                     actions={wheelActionsFor(state, selected, group)}
                     at={wheelAt}
-                    title={`${selected.name.toUpperCase()}’S TURN`}
+                    title={panelHeader(state, selected.name)}
                     night={state.phase === 'night'}
                     extra={extraActionFrom(state, selected)}
                     {...(wheelSidesAt ? { sidesAt: wheelSidesAt } : {})}
@@ -3100,6 +3178,24 @@ export function GameScreen({
                   />
                 </ComputerBox>
               )}
+              {/* Pass and play (72, sections 4 and 5): Chosen's order, then the handoff. */}
+              {orderUp && (
+                <OrderScreen
+                  key={`order-${state.day}`}
+                  state={state}
+                  phone={phoneLayout}
+                  onStart={(order) => dispatch({ type: 'setDayOrder', order })}
+                />
+              )}
+              {handoffTo !== null && state.coop && (
+                <HandoffScreen
+                  name={state.coop.players[handoffTo].name}
+                  colorId={state.coop.players[handoffTo].colorId}
+                  hiker={handoffHiker}
+                  phone={phoneLayout}
+                  onContinue={() => dispatch({ type: 'passDevice', player: handoffTo })}
+                />
+              )}
               {/* Opening a Present (and Choosy's pick), or smashing one. */}
               {!state.station && <PresentFx state={state} onAction={dispatch} />}
               {wonderOpen && !state.challenge && !state.scavenge && !result && (
@@ -3256,6 +3352,21 @@ export function GameScreen({
                 />
               )}
 
+              {confirmTurn && (
+                <ConfirmDialog
+                  {...(({ title, message, keep, end }) => ({
+                    title,
+                    message,
+                    cancelLabel: keep,
+                    confirmLabel: end,
+                  }))(endTurnCheck(waiting.map((h) => h.name)))}
+                  onCancel={() => setConfirmTurn(false)}
+                  onConfirm={() => {
+                    setConfirmTurn(false);
+                    dispatch({ type: 'endTurn' });
+                  }}
+                />
+              )}
               {confirmEnd && (
                 <ConfirmDialog
                   title={`End the ${phaseWord}?`}

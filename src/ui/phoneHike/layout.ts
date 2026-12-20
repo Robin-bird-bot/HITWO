@@ -110,7 +110,12 @@ export function bottomRow(stageWidth: number): { tools: number[]; next: Slot; en
  */
 export function extraChipsShow(state: GameState, tracker: boolean): boolean {
   return (
-    tracker || !!state.endless || (partyInjuryRule(state)?.slots ?? 0) > 0 || !!state.trials?.length
+    tracker ||
+    !!state.endless ||
+    (partyInjuryRule(state)?.slots ?? 0) > 0 ||
+    !!state.trials?.length ||
+    // Pass and play's turn chip (72, section 3.3).
+    !!state.coop
   );
 }
 

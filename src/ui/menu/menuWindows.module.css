@@ -309,6 +309,12 @@
   color: #6b5b49;
 }
 
+/* A pass and play hike's partner, on its own line under the name (72, section 1). */
+.meta[data-coop-with] {
+  display: block;
+  color: #2b2520;
+}
+
 .chips {
   display: flex;
   gap: 6px;

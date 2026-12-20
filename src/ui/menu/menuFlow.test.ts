@@ -85,7 +85,9 @@ describe('46 test 17: Continue', () => {
     expect(html).not.toContain('aria-label="Continue"');
     for (const b of MENU_BUTTONS.filter((x) => x.id !== 'continue'))
       expect(html).toContain(b.label);
-    expect(html).toContain('Multiplayer: coming soon');
+    // Pass and play (72, section 1): Multiplayer opens its chooser now.
+    expect(html).not.toContain('Multiplayer: coming soon');
+    expect(html).toContain('PASS AND PLAY ON ONE DEVICE');
     expect(html).toContain('SWITCH PASS');
     expect(html).toContain('A FAMILY TRAIL GAME');
   });

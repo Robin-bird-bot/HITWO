@@ -2,6 +2,7 @@
  * Planning a move for the UI: which connected tiles the selected hiker can
  * go to, and a preview of what it costs each hiker. Pure, so it's tested.
  */
+import { isUp } from '../../engine/coop';
 import {
   adjacentTileIds,
   bringReach,
@@ -182,6 +183,8 @@ export function bringOptions(state: GameState, mover: Hiker): BringOption[] {
         (h) =>
           h.id !== mover.id &&
           h.status === 'active' &&
+          // Pass and play: only the hikers who are up (72, section 3.3).
+          isUp(state, h.id) &&
           tileDistance(state.section, h.tileId, mover.tileId) <= reach,
       )
       // The rules say who can come (a Tank Butt leader can bring hikers who've acted).
@@ -209,7 +212,7 @@ export function bringOptions(state: GameState, mover: Hiker): BringOption[] {
  */
 export function bringChoices(state: GameState, mover: Hiker, tileId: TileId): BringOption[] {
   return hikersOnTile(state, mover.tileId)
-    .filter((h) => h.id !== mover.id)
+    .filter((h) => h.id !== mover.id && isUp(state, h.id))
     .map((h) => ({
       hiker: h,
       reason: validateAction(state, {
@@ -238,7 +241,8 @@ export function nextReadyHiker(state: GameState, afterId: HikerId): Hiker | unde
   const start = order.findIndex((h) => h.id === afterId);
   for (let i = 1; i <= order.length; i++) {
     const h = order[(start + i) % order.length];
-    if (h && h.status === 'active' && !h.acted) return h;
+    // Pass and play: only a hiker who's up (72, section 3.1).
+    if (h && h.status === 'active' && !h.acted && isUp(state, h.id)) return h;
   }
   return undefined;
 }

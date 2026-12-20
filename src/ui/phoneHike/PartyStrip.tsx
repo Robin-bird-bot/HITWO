@@ -19,6 +19,9 @@
  * - More than 4 hikers: the tiles shrink to share the space (stripLayout);
  *   under [48] tall the strip scrolls.
  */
+import { isUp, ownerOf, playerUp } from '../../engine/coop';
+import { theirHikerLabel } from '../coop/coopWords';
+import { playerColor } from '../../content/playerColors';
 import { memo, useMemo, useRef, type CSSProperties } from 'react';
 import { injuryLimit } from '../../config/difficulty';
 import { hikerColor } from '../../content/characters';
@@ -151,9 +154,14 @@ function Tile({
   const hold = useLongPress(() => onHold(h.id));
   const names = looks.map((l) => `${l.name}${l.short ? ` · ${l.short}` : ''}`);
   const limit = injuryLimit(state);
+  // Pass and play (72, section 3.3): dimmed when not up; the other player's, named.
+  const notUp = !!state.coop && !out && !isUp(state, h.id);
+  const owner = state.coop?.players[ownerOf(state, h.id)];
+  const theirs = notUp && ownerOf(state, h.id) !== playerUp(state);
   return (
     <div
       ref={shaker}
+      data-not-up={notUp || undefined}
       className={styles.tile}
       data-frame={h.id}
       data-tut={`frame-${h.id}`}
@@ -207,6 +215,18 @@ function Tile({
         </span>
         {out && OUT_RIBBON[h.status] && (
           <span className={styles.ribbon}>{OUT_RIBBON[h.status]}</span>
+        )}
+        {theirs && owner && (
+          <span
+            className={styles.ribbon}
+            data-theirs=""
+            style={{
+              background: playerColor(owner.colorId).shade,
+              color: playerColor(owner.colorId).light ? '#2b2520' : '#ffffff',
+            }}
+          >
+            {theirHikerLabel(state, h)}
+          </span>
         )}
         {tone && (
           <span className={styles.dot} data-tone={tone} title={names.join(', ')}>

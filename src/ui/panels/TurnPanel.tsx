@@ -2,6 +2,8 @@
  * The right panel: the selected hiker's turn (docs/mockups/Main.dc.html).
  * Actions, abilities, the current tile, equipped items, bag and resources.
  */
+import { doneLabel, panelHeader } from '../coop/coopWords';
+import { isLastTurn } from '../../engine/coop';
 import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ITEMS } from '../../content';
 import { RESOURCES } from '../../content/resources';
@@ -118,7 +120,7 @@ export const TurnPanel = memo(function TurnPanel({
       paper
       label="selected hiker's turn"
       style={{ left: 1240, top: 120, width: 344, height: 864 }}
-      title={<span className={styles.heading}>{hiker.name.toUpperCase()}’S TURN</span>}
+      title={<span className={styles.heading}>{panelHeader(state, hiker.name)}</span>}
       aside={<span>{PHASE_NAME[state.phase]}</span>}
     >
       <div className={styles.scroll}>
@@ -1216,6 +1218,8 @@ export function EndButton({
   onDispatch?(a: Action): void;
 }) {
   const sub = endSub(state);
+  // Pass and play (72, section 3.1): DONE · {next}’S TURN before the last turn.
+  const done = isLastTurn(state) ? undefined : doneLabel(state);
   return (
     <>
       {onDispatch && <SleepAllButton state={state} onDispatch={onDispatch} />}
@@ -1223,11 +1227,14 @@ export function EndButton({
         type="button"
         className={styles.end}
         data-tut="end-phase"
+        data-done={done ? '' : undefined}
         onClick={onEndPhase}
         data-sound="ui.endPhase"
-        aria-label={`End the ${state.phase}. ${sub}.`}
+        aria-label={done ? `${done}. ${sub}.` : `End the ${state.phase}. ${sub}.`}
       >
-        <span className={styles.endLabel}>END {PHASE_NAME[state.phase].toUpperCase()}</span>
+        <span className={styles.endLabel}>
+          {done ?? `END ${PHASE_NAME[state.phase].toUpperCase()}`}
+        </span>
         <span className={styles.endSub}>{sub}</span>
       </button>
     </>

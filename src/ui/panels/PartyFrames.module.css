@@ -784,3 +784,19 @@
   background: transparent;
   font-size: 14px;
 }
+
+/*
+ * Pass and play (72, section 3.3): a hiker who isn't up is dimmed under a
+ * wash; the other player's name tag sits above it. Drops (giving) still reach it.
+ */
+.frame[data-not-up]::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  z-index: 3;
+  border-radius: 5px;
+  background: rgba(214, 205, 186, 0.62);
+  backdrop-filter: saturate(0.5);
+  -webkit-backdrop-filter: saturate(0.5);
+  pointer-events: none;
+}

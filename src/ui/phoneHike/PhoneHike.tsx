@@ -15,9 +15,11 @@
  *   trail, closes the open one. A tutorial step pointing inside the bag
  *   drawer opens it for the step (section 12).
  * - **While the wheel is open** (section 8) the map tools, the next step and
- *   the encounter buttons hide (the wheel's bottom labels are where they sit);
- *   END and the turn card stay.
+ *   the encounter buttons hide (the wheel's bottom labels are where they sit),
+ *   and so does pass and play's turn chip (under the wheel's top button; the
+ *   turn card names the player); END and the turn card stay.
  */
+import { TurnChip } from '../coop/TurnChip';
 import { useEffect, useRef, useState } from 'react';
 import { TrialChips } from '../challenge/TrialChips';
 import { fromScreenBox } from '../app/fromScreen';
@@ -198,6 +200,8 @@ export function PhoneHike(props: PhoneHikeProps) {
       <MenuSquare open={open === 'menu'} onOpen={() => send({ kind: 'toggle', drawer: 'menu' })} />
       {extras && (
         <div className={styles.extras}>
+          {/* Under the wheel's top button while it's open; the turn card says it then. */}
+          {!wheelOpen && <TurnChip state={state} phone />}
           {partyPlate({ position: 'relative', left: 'auto', top: 'auto' })}
           <EndlessRows
             state={state}
