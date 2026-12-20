@@ -66,8 +66,8 @@ describe('Cocoa Counter in pass and play', () => {
     expect(s.coop?.at).toBe(1);
     expect(s.shiftSec - s.clock).toBeCloseTo(CUT, 1);
     expect([...first].sort()).toEqual(['ann', 'bea']);
-    // The cold patrons walk out (no misses), the mugs go, and player 2's hiker works it.
-    expect(s.patrons.every((p) => p.state !== 'walk')).toBe(true);
+    // The patrons go (no misses), the mugs go, and player 2's hiker works it.
+    expect(s.patrons).toEqual([]);
     expect(s.mugs).toEqual([]);
     expect(s.server).toBe('cal');
     expect(s.atOnce).toBe(atOnceFor(1));
@@ -81,6 +81,45 @@ describe('Cocoa Counter in pass and play', () => {
     expect(s.coop?.wait).toBe(false);
     expect(s.shiftSec - s.clock).toBeGreaterThan(CUT + 19.9);
     expect([...second]).toEqual(['cal']);
+  });
+
+  it('the last part’s patrons all go at the switch, sipping or leaving too; their serves still count', () => {
+    let s = until(game(999), CUT - 0.5);
+    expect(s.coop?.wait).toBe(false);
+    const patron = (id: number, owner: string, state: Patron['state'], x: number): Patron => ({
+      id,
+      counter: 0,
+      x,
+      look: 0,
+      owner,
+      wish: { mode: 'any', kinds: [] },
+      got: [0],
+      state,
+      t: 0,
+    });
+    // Ann's patron was just served and sips; Bea's walks out slowly from the rail.
+    s = {
+      ...s,
+      patrons: [
+        patron(90, 'ann', 'drink', END - PATRON_W - 5),
+        patron(91, 'bea', 'leave', END - PATRON_W),
+      ],
+      served: { ...s.served, ann: 1 },
+    };
+    const misses = s.misses.length;
+    s = until(s, 5);
+    expect(s.coop?.wait).toBe(true);
+    expect(s.patrons).toEqual([]);
+    expect(s.served.ann).toBe(1);
+    expect(s.misses).toHaveLength(misses);
+    // After CONTINUE, everyone in the café wears Cal's color, whatever they're doing.
+    const owners = new Set<string>();
+    s = resume(s);
+    for (let i = 0; i < Math.round(10 / DT); i++) {
+      s = tick(s, DT);
+      for (const p of s.patrons) owners.add(p.owner);
+    }
+    expect([...owners]).toEqual(['cal']);
   });
 
   it('each part has its own misses: running out skips the rest of the part', () => {
