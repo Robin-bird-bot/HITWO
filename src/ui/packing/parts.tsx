@@ -203,9 +203,9 @@ export function Drawers({
   );
 }
 
-/** A hiker's portrait, cut out, standing at the bottom of the card's top. */
+/** A hiker's portrait, cut out, standing at the bottom of the card's top (the 400 px copy). */
 function CardPortrait({ hikerId, className }: { hikerId: string; className: string | undefined }) {
-  const art = portraitArt(hikerId);
+  const art = portraitArt(hikerId, 'list');
   if (art.kind === 'icon') return <FamilyMark icon={art.icon} className={className} />;
   return <img className={className} src={art.src} alt="" draggable={false} />;
 }

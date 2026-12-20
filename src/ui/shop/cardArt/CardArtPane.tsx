@@ -84,7 +84,7 @@ export function CardArtPane() {
                     ))}
                   </span>
                   {newCard(h.id, h.owned) && <NewTag />}
-                  <HikerPortrait hikerId={h.id} className={styles.round} />
+                  <HikerPortrait art="list" hikerId={h.id} className={styles.round} />
                   <span className={styles.name}>{h.name}</span>
                   <span className={styles.pips} aria-hidden="true">
                     {Array.from({ length: BALANCE.packs.repeats }, (_, i) => (

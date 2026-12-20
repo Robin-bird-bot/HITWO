@@ -83,7 +83,7 @@ export function HikerPicker({
               }}
             >
               <span className={styles.portrait}>
-                <HikerPortrait hikerId={h.id} className={styles.face} />
+                <HikerPortrait art="list" hikerId={h.id} className={styles.face} />
               </span>
               <span className={styles.banner}>{h.name}</span>
               <span className={styles.trees}>

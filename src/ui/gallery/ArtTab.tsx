@@ -5,7 +5,9 @@
  * one is a dark silhouette with ??? that only shakes. Each fades in as its
  * picture arrives (63-phone-patch.md, section 8).
  */
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { useDecodedSwap } from '../app/decodeFirst';
+import { useNearIn } from '../app/useNearIn';
 import type { TrailPass } from '../../store/passes';
 import { ART_CHIPS, artChipCount, artWall, tierWords, type ArtChip, type ArtPoster } from './art';
 import styles from './Gallery.module.css';
@@ -39,6 +41,9 @@ export function ArtTab({
   const [chip, setChip] = useState<ArtChip>('all');
   const [shake, setShake] = useState<{ key: string; n: number } | null>(null);
   const wall = artWall(chip, pass.record.seenCards, dev);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  // The big view shows the thumb until the full poster is decoded (71, section 2).
+  const bigSrc = useDecodedSwap(open?.file, open?.thumb);
 
   // Esc or a click closes the big poster.
   const live = useRef(onOpen);
@@ -77,41 +82,23 @@ export function ArtTab({
         </span>
       </div>
       {dev && <p className={`${styles.pix} ${styles.devNote}`}>DEV MODE: EVERY POSTER IS SEEN</p>}
-      <div className={styles.scroll}>
+      <div ref={scrollRef} className={styles.scroll}>
         <div
           className={styles.grid}
           style={{ '--cols': COLUMNS, '--tile': `${TILE_PX}px` } as CSSProperties}
         >
           {wall.posters.map((p) => (
-            <button
+            <ArtTile
               key={p.key}
-              type="button"
-              className={`${styles.tile} ${art.tile}`}
-              data-poster={p.key}
-              data-locked={p.seen ? undefined : true}
-              data-shake={shake?.key === p.key ? shake.n % 2 : undefined}
-              data-sound={p.seen ? undefined : 'ui.error'}
-              title={p.seen ? undefined : 'Find this card on the trail to see its poster.'}
-              aria-label={p.seen ? p.name : 'Unseen poster'}
-              onClick={() =>
+              p={p}
+              root={scrollRef}
+              shake={shake?.key === p.key ? shake.n % 2 : undefined}
+              onPress={() =>
                 p.seen
                   ? onOpen(p)
                   : setShake((s) => ({ key: p.key, n: s?.key === p.key ? s.n + 1 : 0 }))
               }
-            >
-              <span className={art.poster}>
-                <img
-                  ref={imgFadeRef}
-                  className={ART_FADE}
-                  src={p.file}
-                  alt=""
-                  loading="lazy"
-                  draggable={false}
-                />
-                {!p.seen && <span className={styles.lock}>???</span>}
-              </span>
-              <span className={styles.name}>{p.seen ? p.name : '???'}</span>
-            </button>
+            />
           ))}
         </div>
       </div>
@@ -123,7 +110,7 @@ export function ArtTab({
           data-art-big={open.key}
           onClick={() => onOpen(null)}
         >
-          <img src={open.file} alt={open.name} draggable={false} />
+          <img src={bigSrc} alt={open.name} draggable={false} />
           <div className={art.caption}>
             <span className={art.bigName}>{open.name}</span>
             <span className={styles.pix}>
@@ -133,5 +120,46 @@ export function ArtTab({
         </div>
       )}
     </>
+  );
+}
+
+/**
+ * One poster on the wall: its thumb, built only while it's near the view, and
+ * only its frame further away (71-phone-select-and-audit.md, section 3).
+ */
+function ArtTile({
+  p,
+  root,
+  shake,
+  onPress,
+}: {
+  p: ArtPoster & { seen: boolean };
+  root: RefObject<HTMLDivElement | null>;
+  shake: number | undefined;
+  onPress(): void;
+}) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const near = useNearIn(ref, root);
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className={`${styles.tile} ${art.tile}`}
+      data-poster={p.key}
+      data-locked={p.seen ? undefined : true}
+      data-shake={shake}
+      data-sound={p.seen ? undefined : 'ui.error'}
+      title={p.seen ? undefined : 'Find this card on the trail to see its poster.'}
+      aria-label={p.seen ? p.name : 'Unseen poster'}
+      onClick={onPress}
+    >
+      <span className={art.poster}>
+        {near && (
+          <img ref={imgFadeRef} className={ART_FADE} src={p.thumb} alt="" draggable={false} />
+        )}
+        {!p.seen && <span className={styles.lock}>???</span>}
+      </span>
+      <span className={styles.name}>{p.seen ? p.name : '???'}</span>
+    </button>
   );
 }

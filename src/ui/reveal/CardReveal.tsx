@@ -56,6 +56,7 @@ import { BALANCE } from '../../config/balance';
 import { tierLabel } from '../../minigames/types';
 import { WOODS_MONSTER_REVEAL } from '../../content/minigameChallenges';
 import { isPhone } from '../app/device';
+import { decodeFirst } from '../app/decodeFirst';
 import { loadImages } from '../loading/decode';
 import { FADE_IN, fadeStyle, useLate } from '../loading/fade';
 import { LoadingMark } from '../loading/FadeIn';
@@ -291,6 +292,19 @@ export function CardReveal({
     };
   }, [cards]);
   const artLate = useLate(artIn);
+  // The first card's poster is decoded before the clock starts, so its decode doesn't land on
+  // a frame of the deal; at most [150] ms (71-phone-select-and-audit.md, section 6.2).
+  const posterGo = useRef(false);
+  useEffect(() => {
+    const first = cards[0]?.poster;
+    if (!first) {
+      posterGo.current = true;
+      return;
+    }
+    void decodeFirst(first).then(() => {
+      posterGo.current = true;
+    });
+  }, [cards]);
 
   // The clock and cues live in refs, run by requestAnimationFrame.
   const start = useRef<number | null>(null);
@@ -335,6 +349,10 @@ export function CardReveal({
     let raf = 0;
     const tick = () => {
       const now = performance.now();
+      if (start.current === null && !posterGo.current && !resumed) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
       start.current ??= now + landDelaySec * 1000;
       const t = (now - start.current) / 1000 + skipBy.current;
       for (const c of cues) {

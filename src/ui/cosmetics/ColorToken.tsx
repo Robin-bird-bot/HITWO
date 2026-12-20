@@ -39,6 +39,7 @@ export function ColorToken({
     >
       <HikerPortrait
         hikerId={hikerId}
+        art="list"
         className={styles.face}
         small={size < BALANCE.cardArt.portrait.minPx}
       />

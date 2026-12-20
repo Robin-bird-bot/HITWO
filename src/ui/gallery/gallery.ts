@@ -30,7 +30,7 @@ import {
 import { spotHiker } from '../../minigames/hikers';
 import { POPUPS } from '../../minigames/popups';
 import type { Bar, BarKind } from '../../minigames/popups/types';
-import { posterFor } from '../reveal/posterPath';
+import { posterFor, type PosterSize } from '../reveal/posterPath';
 import {
   CATEGORIES,
   TIERS,
@@ -321,10 +321,18 @@ export const changed = (info: MinigameInfo, settings: MinigameSettings): boolean
 
 // ── PLAY ─────────────────────────────────────────────────────────────────────
 
-/** A tile's poster: its version's, else its card's, else the card's old art or the placeholder. */
-export function tilePoster(tile: GalleryTile, tier: Tier): string | undefined {
+/**
+ * A tile's poster: its version's, else its card's, else the card's old art or
+ * the placeholder. The grid's tiles draw the thumb (71-phone-select-and-audit.md,
+ * section 2); a game's page, the full poster.
+ */
+export function tilePoster(
+  tile: GalleryTile,
+  tier: Tier,
+  size: PosterSize = 'full',
+): string | undefined {
   const card = tile.cardId ? (CARDS[tile.cardId] as ChallengeDef | undefined) : undefined;
-  return card ? posterFor(card, tileVersion(tile, tier)) : undefined;
+  return card ? posterFor(card, tileVersion(tile, tier), size) : undefined;
 }
 
 /** The most hikers the Gallery plays with (`gallery:pick:line`: 1 to 4). */

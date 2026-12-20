@@ -27,7 +27,10 @@ export interface ArtPoster {
   kind: 'challenge' | 'opportunity';
   /** The tiers it plays at, lowest and highest. */
   tiers: readonly [number, number];
+  /** The full poster, for the big view. */
   file: string;
+  /** Its 400 × 600 thumb, for the wall's tiles (71-phone-select-and-audit.md, section 2). */
+  thumb: string;
 }
 
 const TOP = 5;
@@ -73,6 +76,7 @@ function posterOf(key: string): ArtPoster | undefined {
     kind: card.kind,
     tiers: tierRange(card, version),
     file: posterFile(key),
+    thumb: posterFile(key, 'thumb'),
   };
 }
 

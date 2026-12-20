@@ -109,6 +109,16 @@ describe('the art sizes (66, section 4)', () => {
     expect(cardArtFor('finn').src).toBe('/assets/cards/backgrounds/forest-mist.webp');
   });
 
+  it('the lifted card’s scene has a 1600 × 1000 copy; a missing one falls back (71, section 2)', () => {
+    expect(sceneFor('dog', 'lift')).toBe('/assets/cards/lift/239-forest-misty.webp');
+    expect(backgroundFile('backgrounds/266-pine-forest-dense.webp', 'lift')).toBe(
+      '/assets/cards/lift/266-pine-forest-dense.webp',
+    );
+    expect(backgroundFile('backgrounds/nowhere.webp', 'lift')).toBe(
+      '/assets/backgrounds/nowhere.webp',
+    );
+  });
+
   it('a missing list copy falls back to the full file', () => {
     expect(portraitFile('nobody', 'list')).toBe('/assets/portraits/nobody.png');
     expect(backgroundFile('backgrounds/nowhere.webp', 'list')).toBe(
@@ -134,11 +144,13 @@ describe('the art sizes (66, section 4)', () => {
     expect(page).not.toContain('/assets/backgrounds/');
   });
 
-  it('the lifted card uses the full art', () => {
+  it('the lifted card uses its big art once decoded, the list art until then (71, section 2)', () => {
     const at = selectSource.indexOf('className={styles.liftCard}');
     const card = selectSource.lastIndexOf('<HikerCard', at);
     expect(card).toBeGreaterThan(0);
-    expect(selectSource.slice(card, at)).not.toMatch(/\sart=/);
+    expect(selectSource.slice(card, at)).toContain("art={artReady ? 'lift' : 'list'}");
+    expect(selectSource).toContain("sizedArt(cardFor(lifted.hikerId), 'lift')");
+    expect(selectSource).toContain('decodeFirst(bigArt).then(rise)');
   });
 
   it('every portrait has a list copy 400 px wide (or its own width), the same shape within 1%', () => {

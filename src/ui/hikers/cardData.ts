@@ -170,16 +170,24 @@ const LIST_BACKGROUNDS = new Set(
   ),
 );
 
+/** The 1600 × 1000 scene copies (public/assets/cards/lift/; 71-phone-select-and-audit.md, section 2). */
+const LIFT_BACKGROUNDS = new Set(
+  Object.keys(import.meta.glob('/public/assets/cards/lift/*.webp')).map((path) =>
+    path.slice(path.lastIndexOf('/') + 1, -'.webp'.length),
+  ),
+);
+
 /**
  * A scene's or watercolor's file at this size (66-hiker-select-light.md,
- * section 4): its 800 × 500 copy in cards/list/ when there is one, else the
- * full file.
+ * section 4): its 800 × 500 copy in cards/list/ for `list`, its 1600 × 1000
+ * copy in cards/lift/ for `lift` (71, section 2), when there is one; else
+ * the full file.
  */
 export function backgroundFile(path: string, size: ArtSize = 'full'): string {
   const name = path.slice(path.lastIndexOf('/') + 1).replace(/\.\w+$/, '');
-  return size === 'list' && LIST_BACKGROUNDS.has(name)
-    ? asset(`cards/list/${name}.webp`)
-    : asset(path);
+  if (size === 'list' && LIST_BACKGROUNDS.has(name)) return asset(`cards/list/${name}.webp`);
+  if (size === 'lift' && LIFT_BACKGROUNDS.has(name)) return asset(`cards/lift/${name}.webp`);
+  return asset(path);
 }
 
 /**
@@ -221,18 +229,21 @@ export function cardArtFor(hikerId: string, size: ArtSize = 'full'): { src: stri
 }
 
 const listCards = new WeakMap<HikerCardData, HikerCardData>();
+const liftCards = new WeakMap<HikerCardData, HikerCardData>();
 
 /**
  * The card's data with its art at this size (66, section 4): at `list`, the
- * scene and the watercolor are the small copies (the portrait's size is
- * HikerCard's). Kept per card, so the same card gives the same object.
+ * scene and the watercolor are the small copies; at `lift`, their 1600 × 1000
+ * copies when there are any (71, section 2). The portrait's size is
+ * HikerCard's. Kept per card and size, so the same card gives the same object.
  */
 export function sizedArt(
   data: HikerCardData | undefined,
   size: ArtSize,
 ): HikerCardData | undefined {
   if (!data || size === 'full') return data;
-  const hit = listCards.get(data);
+  const kept = size === 'list' ? listCards : liftCards;
+  const hit = kept.get(data);
   if (hit) return hit;
   const hiker = ROSTER_BY_ID.get(data.id);
   const fileOf = (src: string) => {
@@ -241,10 +252,10 @@ export function sizedArt(
   };
   const out: HikerCardData = {
     ...data,
-    scene: hiker ? sceneFor(hiker.family, 'list') : backgroundFile(fileOf(data.scene), 'list'),
-    cardArt: { ...data.cardArt, src: backgroundFile(fileOf(data.cardArt.src), 'list') },
+    scene: hiker ? sceneFor(hiker.family, size) : backgroundFile(fileOf(data.scene), size),
+    cardArt: { ...data.cardArt, src: backgroundFile(fileOf(data.cardArt.src), size) },
   };
-  listCards.set(data, out);
+  kept.set(data, out);
   return out;
 }
 

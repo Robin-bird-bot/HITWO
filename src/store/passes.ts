@@ -366,7 +366,36 @@ export interface TrailPass {
   /** Each hiker's repeats from packs, 0 to 3 (55, section 13.4). */
   repeats: Record<string, number>;
   packsOpened: number;
+  /**
+   * Hiker Select's sort choices on this pass (71-phone-select-and-audit.md,
+   * section 8). Left out on a pass from before: Hiker Select gives it this
+   * device's choices once, as it opens.
+   */
+  select?: SelectPrefs;
 }
+
+/**
+ * ORDER, GROUP BY, ONE CARD PER PATH, SHOW LOCKED and the hidden rows for
+ * each GROUP BY. The ids are Hiker Select's (`ui/select/sorting.ts`), which
+ * reads an unknown one as its default.
+ */
+export interface SelectPrefs {
+  order: string;
+  group: string;
+  perPath: boolean;
+  showLocked: boolean;
+  /** Each GROUP BY's hidden rows: `{ "class": ["leader"] }`. */
+  hidden: Record<string, string[]>;
+}
+
+/** A new pass's: unlock order, no groups, every card, the locked ones too, none hidden. */
+export const NEW_PASS_SELECT: Readonly<SelectPrefs> = {
+  order: 'unlock',
+  group: 'none',
+  perPath: false,
+  showLocked: true,
+  hidden: {},
+};
 
 export interface PassList {
   passVersion: typeof PASS_VERSION;
@@ -945,7 +974,35 @@ function readPass(v: unknown, from: number): TrailPass | null {
     packsOpened: Math.max(0, Math.round(num(v.packsOpened))),
     // Passes from before the unlocks have none yet: they earn theirs below.
     ...readUnlockLists(v),
+    // Passes from before (or an unreadable one): none, so Hiker Select gives the device's (71, section 8).
+    ...(readSelect(v.select) ? { select: readSelect(v.select)! } : {}),
   };
+}
+
+/** A pass's sort choices, read leniently; null when it's missing or can't be read. */
+export function readSelect(v: unknown): SelectPrefs | null {
+  if (!isRecord(v)) return null;
+  if (typeof v.order !== 'string' || typeof v.group !== 'string') return null;
+  const hidden: Record<string, string[]> = {};
+  if (isRecord(v.hidden)) {
+    for (const [group, keys] of Object.entries(v.hidden)) {
+      if (!Array.isArray(keys)) continue;
+      hidden[group] = [...new Set(keys.filter((k): k is string => typeof k === 'string'))].sort();
+    }
+  }
+  return {
+    order: v.order,
+    group: v.group,
+    perPath: v.perPath === true,
+    showLocked: v.showLocked !== false,
+    hidden,
+  };
+}
+
+/** Hiker Select's choices changed on this pass (or given it, the first time). */
+export function setSelect(pass: TrailPass, change: Partial<SelectPrefs>): TrailPass {
+  const was = pass.select ?? NEW_PASS_SELECT;
+  return { ...pass, select: readSelect({ ...was, ...change }) ?? { ...NEW_PASS_SELECT } };
 }
 
 /**
@@ -1097,6 +1154,8 @@ export function makePass(
     caps: { gold: 0, prism: 0 },
     patches: [],
     ...freshShop(),
+    // A new pass opens Hiker Select with no groups (71, section 8).
+    select: { ...NEW_PASS_SELECT, hidden: {} },
   };
   const gifted = earnCaps(pass, { gold: BALANCE.goldenCaps.welcome }, 'welcome');
   return { ok: true, list: { ...list, passes: [...list.passes, gifted] }, pass: gifted };

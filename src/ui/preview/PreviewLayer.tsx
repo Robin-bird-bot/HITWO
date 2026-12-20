@@ -17,6 +17,8 @@ import { placePopup } from '../layout/placePopup';
 import { previewScale } from '../stage/popupScale';
 import styles from './PreviewLayer.module.css';
 import { fromScreenBox } from '../app/fromScreen';
+import { useDevice } from '../app/device';
+import { PhonePreview } from './PhonePreview';
 
 /**
  * The preview's size on the stage: an item card 260 wide (364 tall), a
@@ -109,6 +111,10 @@ export function PreviewLayer({ children }: { children: ReactNode }) {
 
   // On the phone stage, a preview taller (or wider) than the stage less [16] is scaled down to fit (70, section 3).
   const phone = usePhoneStage();
+  // In Phone mode it fills half the phone's screen instead, at the phone's own size (71, section 9).
+  const phoneMode = useDevice() === 'phone';
+  let phoneCard: ReactNode = null;
+  let phoneNotes: ReactNode = null;
   let card: ReactNode = null;
   let place: { left: number; top: number } | null = null;
   let scale = 1;
@@ -135,6 +141,45 @@ export function PreviewLayer({ children }: { children: ReactNode }) {
     }
     // Why its holder's numbers changed (59, section 16): "+1 from Meatball Soup".
     const why = c.kind === 'item' ? changedWhy(c.numbers) : [];
+    const whyNote = why.length > 0 && (
+      <span className={`${styles.note} ${styles.why}`}>
+        {why.map((w, i) => (
+          <span key={i} data-up={w.n > 0 || undefined}>
+            {whyLine(w)}
+          </span>
+        ))}
+      </span>
+    );
+    const qualityNote = c.kind === 'item' && (c.note || c.unrolled) && (
+      <span className={styles.note}>
+        {c.note ?? 'Quality not rolled yet: the ranges cover Qualities 1 to 5.'}
+      </span>
+    );
+    if (phoneMode) {
+      phoneCard =
+        c.kind === 'item' ? (
+          <ItemCard
+            itemId={c.itemId}
+            item={c.item}
+            unrolled={c.unrolled}
+            width={SIZE.item.w}
+            {...(c.numbers ? { numbers: c.numbers } : {})}
+          />
+        ) : c.kind === 'scavenge' ? (
+          <ScavCard card={{ ...c.card, flipped: true }} size={240} faceUp caption="full" />
+        ) : c.kind === 'hiker' ? (
+          <HikerCard hikerId={c.hikerId} side="back" />
+        ) : (
+          <TraitHover badge={c.badge} />
+        );
+      phoneNotes =
+        whyNote || qualityNote ? (
+          <>
+            {whyNote}
+            {qualityNote}
+          </>
+        ) : null;
+    }
     card =
       c.kind === 'item' ? (
         <>
@@ -145,20 +190,8 @@ export function PreviewLayer({ children }: { children: ReactNode }) {
             width={real.w}
             {...(c.numbers ? { numbers: c.numbers } : {})}
           />
-          {why.length > 0 && (
-            <span className={`${styles.note} ${styles.why}`}>
-              {why.map((w, i) => (
-                <span key={i} data-up={w.n > 0 || undefined}>
-                  {whyLine(w)}
-                </span>
-              ))}
-            </span>
-          )}
-          {(c.note || c.unrolled) && (
-            <span className={styles.note}>
-              {c.note ?? 'Quality not rolled yet: the ranges cover Qualities 1 to 5.'}
-            </span>
-          )}
+          {whyNote}
+          {qualityNote}
         </>
       ) : c.kind === 'scavenge' ? (
         <ScavCard card={{ ...c.card, flipped: true }} size={240} faceUp caption="full" />
@@ -169,10 +202,29 @@ export function PreviewLayer({ children }: { children: ReactNode }) {
       );
   }
 
+  const label = !shown
+    ? ''
+    : shown.content.kind === 'trait'
+      ? 'Trait'
+      : shown.content.kind === 'hiker'
+        ? 'Hiker card'
+        : 'Card preview';
+
   return (
     <PreviewContext.Provider value={api}>
       {children}
-      {shown && place && (
+      {shown && phoneMode && (
+        <PhonePreview
+          card={phoneCard}
+          notes={phoneNotes}
+          trait={shown.content.kind === 'trait'}
+          pinned={shown.pinned}
+          held={shown.rect}
+          label={label}
+          measureKey={shown}
+        />
+      )}
+      {shown && place && !phoneMode && (
         <div
           className={styles.preview}
           data-pinned={shown.pinned || undefined}
@@ -186,13 +238,7 @@ export function PreviewLayer({ children }: { children: ReactNode }) {
             ...(scale < 1 ? { scale: `${scale}`, transformOrigin: '0 0' } : {}),
           }}
           role="dialog"
-          aria-label={
-            shown.content.kind === 'trait'
-              ? 'Trait'
-              : shown.content.kind === 'hiker'
-                ? 'Hiker card'
-                : 'Card preview'
-          }
+          aria-label={label}
         >
           {card}
           {shown.pinned && <span className={styles.hint}>Tap anywhere to close</span>}

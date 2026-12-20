@@ -229,6 +229,23 @@ export function usePhoneLayout(): boolean {
 }
 
 /**
+ * Preview side (71-phone-select-and-audit.md, section 9): Settings →
+ * Controls, Phone mode only. Which half of the screen a held card's preview
+ * fills on a phone: LEFT (the default, away from a right thumb) or RIGHT.
+ */
+export type PreviewSide = 'left' | 'right';
+export const PREVIEW_SIDE_SETTING = deviceSetting<PreviewSide>(
+  'hitwo.previewSide',
+  ['left', 'right'],
+  'left',
+);
+
+/** The preview's side, re-rendering when it changes. */
+export function usePreviewSide(): PreviewSide {
+  return useDeviceSetting(PREVIEW_SIDE_SETTING);
+}
+
+/**
  * PLAY SIDEWAYS ANYWAY (63-phone-patch.md, section 16; `ui/device/sideways.ts`):
  * Settings → Controls' Play sideways when the screen won't turn, never used
  * yet (no row), ON or OFF.

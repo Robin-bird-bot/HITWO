@@ -13,15 +13,21 @@ import type { StationTheme, StationVisit } from '../../engine';
 import stones from './fireplace-stones.svg';
 import { shelfGoods } from './shelf';
 
-/** The window's forest, back to front, each a little brighter (BUILD_PLAN: "roughly brightness 0.42–0.6"). */
+/**
+ * The window's forest, back to front, each a little brighter (BUILD_PLAN:
+ * "roughly brightness 0.42–0.6"). Each layer is drawn 1600 stage px wide, so
+ * it uses the scenes' 1600 × 1000 copies in cards/lift/, not the 3200 × 2000
+ * originals: four layers, four copies each, were 448 MB of decoded pictures
+ * on a phone (71-phone-select-and-audit.md, section 7).
+ */
 export const FOREST: readonly { src: string; filter: string }[] = [
-  { src: asset('backgrounds/241-mountains-blue.webp'), filter: 'brightness(0.42) saturate(0.75)' },
-  { src: asset('backgrounds/271-pine-row-navy.webp'), filter: 'brightness(0.5) saturate(0.8)' },
+  { src: asset('cards/lift/241-mountains-blue.webp'), filter: 'brightness(0.42) saturate(0.75)' },
+  { src: asset('cards/lift/271-pine-row-navy.webp'), filter: 'brightness(0.5) saturate(0.8)' },
   {
-    src: asset('backgrounds/266-pine-forest-dense.webp'),
+    src: asset('cards/lift/266-pine-forest-dense.webp'),
     filter: 'brightness(0.55) saturate(0.8)',
   },
-  { src: asset('backgrounds/265-pine-row-bright.webp'), filter: 'brightness(0.6) saturate(0.85)' },
+  { src: asset('cards/lift/265-pine-row-bright.webp'), filter: 'brightness(0.6) saturate(0.85)' },
 ];
 
 /** What sits on the mantel. */

@@ -203,7 +203,8 @@ describe('The lobby (§6.5)', () => {
     const html = show('lobby');
     expect(html).toContain('data-player-color="orange"');
     expect(html).toContain('data-player-color="blue"');
-    expect(html).toMatch(/portraits\/finn\.png/);
+    // The 400 px copy (71-phone-select-and-audit.md, section 2).
+    expect(html).toMatch(/portraits\/list\/finn\.webp/);
     // An animated color moves (its look), with no solid background over it.
     const lava = show('lobby', { ...WYATT, colorId: 'lavaLamp' });
     expect(lava).toContain('data-player-color="lavaLamp"');

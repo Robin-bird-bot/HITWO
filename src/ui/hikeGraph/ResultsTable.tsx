@@ -163,6 +163,7 @@ function Row({ hiker, children }: { hiker: GraphHiker; children: ReactNode }) {
     <>
       <div className={styles.who}>
         <HikerPortrait
+          art="list"
           hikerId={hiker.id}
           className={styles.face}
           style={{ '--c': hiker.color } as CSSProperties}
@@ -218,6 +219,7 @@ export function TurnByTurn({
                 <th key={h.id} scope="col" data-lit={i === lit ? '' : undefined}>
                   <button type="button" className={styles.pick} onClick={() => onPick(h.id)}>
                     <HikerPortrait
+                      art="list"
                       hikerId={h.id}
                       className={styles.small}
                       style={{ '--c': h.color } as CSSProperties}

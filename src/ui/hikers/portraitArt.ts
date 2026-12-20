@@ -55,9 +55,11 @@ export const FACE_Y: Readonly<Record<string, number>> = Object.fromEntries(
  * The art's size (66-hiker-select-light.md, section 4): `list` for cards drawn
  * at Hiker Select's list size or smaller, from the small copies (portraits 400
  * px wide, the backgrounds 800 × 500, WebP; docs/ASSETS.md); `full` for the
- * lifted card, the reveal and anything bigger.
+ * lifted card, the reveal and anything bigger; `lift` for the lifted card
+ * (71-phone-select-and-audit.md, section 2): a scene's 1600 × 1000 copy in
+ * cards/lift/ when there is one, else as `full`.
  */
-export type ArtSize = 'list' | 'full';
+export type ArtSize = 'list' | 'lift' | 'full';
 
 /** The small portrait copies on disk (public/assets/portraits/list/), read when the game is built. */
 const LIST_PORTRAITS = new Set(

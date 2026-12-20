@@ -501,7 +501,7 @@ export function SummitScreen({
         {view.party.map((h) => (
           <div key={h.id} style={{ '--c': h.color } as CSSProperties}>
             <span className={styles.faceBox}>
-              <HikerPortrait hikerId={h.id} className={styles.face} hats />
+              <HikerPortrait art="list" hikerId={h.id} className={styles.face} hats />
               {/* An animated player color moves round the circle (56, section 19.5). */}
               {h.colorId && playerColor(h.colorId).look && (
                 <PlayerRing colorId={h.colorId} width={4} />

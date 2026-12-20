@@ -468,11 +468,13 @@ describe('55 §11.4–11.5: the pack art', () => {
     const html = inShop(newPass(), createElement(VendingMachine));
     for (const id of Object.keys(PACKS) as PackId[]) {
       if (id === 'boosterBox') continue;
-      expect(html).toContain(`shop/packs/art/${PACKS[id].art}.png`);
+      // The shelves draw the half-size files (71-phone-select-and-audit.md, section 2).
+      expect(html).toContain(`shop/packs/half/art/${PACKS[id].art}.png`);
     }
-    expect(html).toContain('shop/packs/art/booster-box.png');
-    expect(html).toContain('pack-mask.png');
-    expect(html).toContain('pack-overlay.png');
+    expect(html).toContain('shop/packs/half/art/booster-box.png');
+    expect(html).toContain('shop/packs/half/pack-mask.png');
+    expect(html).toContain('shop/packs/half/pack-overlay.png');
+    expect(html).not.toMatch(/shop\/packs\/art\//);
     expect(html).not.toContain('data-stand-in');
     expect(html).toContain('GOLDEN KEY');
     expect(html).toContain('PRISMATIC KEY');
@@ -483,6 +485,12 @@ describe('55 §11.4–11.5: the pack art', () => {
       f.replace('/public/assets/shop/packs/art/', ''),
     );
     for (const p of Object.values(PACKS)) expect(files).toContain(`${p.art}.png`);
+    // And each has its half-size copy, as do the mask and the overlay (71, section 2).
+    const half = Object.keys(import.meta.glob('/public/assets/shop/packs/half/**/*.png')).map((f) =>
+      f.replace('/public/assets/shop/packs/half/', ''),
+    );
+    for (const p of Object.values(PACKS)) expect(half).toContain(`art/${p.art}.png`);
+    expect(half).toEqual(expect.arrayContaining(['pack-mask.png', 'pack-overlay.png']));
     for (const gone of ['class.png', 'family.png', 'difficulty.png'])
       expect(files).not.toContain(gone);
   });

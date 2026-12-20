@@ -42,6 +42,7 @@ import {
   seeCards,
   setTeamBuilds,
   setGalleryHikers,
+  setSelect,
   setLastLevel,
   addCustomPreset,
   saveCustomPreset,
@@ -65,6 +66,7 @@ import {
   type Foil,
   type PassNotice,
   type PassStyle,
+  type SelectPrefs,
   type TrailPass,
 } from './passes';
 import { deserialize } from '../engine';
@@ -119,6 +121,8 @@ export interface PassStore {
   setTeamBuilds(passId: string, builds: readonly (readonly (ClassId | null)[])[]): void;
   /** Who's Playing? picked these hikers for the Minigame Gallery (50, section 1.1). */
   setGalleryHikers(passId: string, ids: readonly string[]): void;
+  /** Hiker Select's sort choices changed (or given the pass the first time; 71, section 8). */
+  setSelect(passId: string, change: Partial<SelectPrefs>): void;
   /** How Hard?'s START: the level and length it opens on next time (54, section 5.2). */
   setLastLevel(passId: string, difficulty: DifficultyId, length: HikeLength): void;
   /** Custom's presets (56-custom-black-diamond-and-shop.md, section 6). */
@@ -320,6 +324,9 @@ export function createPassStore({
     },
     setGalleryHikers(passId, ids) {
       update(passId, (p) => setGalleryHikers(p, ids));
+    },
+    setSelect(passId, change) {
+      update(passId, (p) => setSelect(p, change));
     },
     setLastLevel(passId, difficulty, length) {
       update(passId, (p) => setLastLevel(p, difficulty, length));

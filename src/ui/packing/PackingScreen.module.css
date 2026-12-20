@@ -49,6 +49,13 @@
   letter-spacing: 1px;
 }
 
+/* Under the card in the phone's preview layer, on the dim. */
+.phoneHint {
+  margin-top: 0;
+  color: #f1eadb;
+  font-size: 11px;
+}
+
 .corner {
   position: absolute;
   right: 84px;

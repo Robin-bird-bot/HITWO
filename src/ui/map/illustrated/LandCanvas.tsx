@@ -15,6 +15,7 @@
 import { useEffect, useRef } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { MAP_STYLE } from '../../../config/mapStyle';
+import { lighter } from '../../app/device';
 import type { Section } from '../../../engine';
 import type { MapGeometry } from './geometry';
 import type { LandResult } from './generate';
@@ -53,9 +54,11 @@ interface LandCanvasProps {
   debug?: LandDebug;
   /**
    * The mask changed: how much paint shows at a world point, 0–1, and the
-   * mask itself (the Oregon Coast's waves are cut to it).
+   * mask itself (the Oregon Coast's waves are cut to it). `growing` while a
+   * reveal is still spreading: the water's shores wait for its end
+   * (71-phone-select-and-audit.md, section 6.1).
    */
-  onMask?(paintAt: (x: number, y: number) => number, mask: MaskGrid): void;
+  onMask?(paintAt: (x: number, y: number) => number, mask: MaskGrid, growing?: boolean): void;
   /** A new land's first frame is on screen (the loading screen waits for it). */
   onDrawn?(): void;
 }
@@ -264,6 +267,8 @@ export function LandCanvas({
         y1: Math.max(a.y1, b.y1),
       }));
     cancelAnimationFrame(e.frame);
+    // Lighter: the paint spreads at [15] frames a second (71, section 6.1); its last frame always draws.
+    let painted = -Infinity;
     const step = () => {
       const t = performance.now();
       let done = true;
@@ -272,11 +277,15 @@ export function LandCanvas({
         e.growth[id] = k;
         if (k < 1) done = false;
       }
-      paintMask(e.mask, all(), e.growth, box);
-      e.gl?.uploadMask(e.mask.alpha, e.mask.w, box);
-      e.draw();
-      // Names fade in as the paint reaches them, not after it has finished.
-      live.current.onMask?.((x, y) => paintAt(e.mask, x, y), e.mask);
+      const gap = lighter() ? 1000 / BALANCE.ui.phoneMemory.revealGrowFps : 0;
+      if (done || t - painted >= gap) {
+        painted = t;
+        paintMask(e.mask, all(), e.growth, box);
+        e.gl?.uploadMask(e.mask.alpha, e.mask.w, box);
+        e.draw();
+        // Names fade in as the paint reaches them, not after it has finished.
+        live.current.onMask?.((x, y) => paintAt(e.mask, x, y), e.mask, !done);
+      }
       if (done) return;
       e.frame = requestAnimationFrame(step);
     };

@@ -137,7 +137,7 @@ export function NightEventWindow({
                     className={styles.ring}
                     style={{ '--c': colorOfHiker(hit.hikerId) } as CSSProperties}
                   >
-                    <HikerPortrait hikerId={hit.hikerId} className={styles.portrait} />
+                    <HikerPortrait art="list" hikerId={hit.hikerId} className={styles.portrait} />
                   </span>
                   <div className={styles.words}>
                     <span className={styles.line}>{hit.text}</span>

@@ -3930,6 +3930,24 @@ export const BALANCE = {
        */
       popups: { previewRoom: 16, bannerRoom: 32 },
     },
+    /**
+     * The held-card preview in Phone mode (71-phone-select-and-audit.md,
+     * section 9), in CSS px at the phone's own size: a half of the safe area,
+     * `insetPx` in from each edge; the rest of the screen dims to `dim`; a
+     * `ringPx` gold ring on the held card; the trait window scaled up to
+     * `traitMax`; `Tap anywhere to close` at `hintPx`. The notes go beside
+     * the card when they don't fit under it and at least `notesBesideMinPx`
+     * is left beside it. TODO(wyatt): [10], [0.45], [3], [1.8] and [12] are
+     * the spec’s; [96] is mine.
+     */
+    preview: {
+      insetPx: 10,
+      dim: 0.45,
+      ringPx: 3,
+      traitMax: 1.8,
+      hintPx: 12,
+      notesBesideMinPx: 96,
+    },
   },
   /**
    * Play Together, the multiplayer test (61-play-together-test.md). Nothing
@@ -11227,6 +11245,46 @@ export const BALANCE = {
         /** Dragging a card (69-hiker-select-tap-and-drag.md, section 3). TODO(wyatt): [40], spec 69 §3. */
         fpsDrag: 40,
       },
+    },
+    /**
+     * Phone memory and the audit (71-phone-select-and-audit.md, sections 2 to
+     * 7). TODO(wyatt): the spec's [brackets], but [500] for menuMapNapMs and [2] for
+     * nearBuildsPerFrame are mine.
+     */
+    phoneMemory: {
+      /** A poster drawn narrower than this (stage px) uses its 400 × 600 thumb. */
+      thumbBelowPx: 300,
+      /** A big picture waits this long (ms) to be decoded before its animation starts. */
+      decodeWaitMs: 150,
+      /** The galleries' tiles: built within this many screens, dropped past this many. */
+      galleryNearScreens: 1,
+      galleryKeepScreens: 2,
+      /** Tiles that come near are built this many a frame, so a fast scroll doesn't build a screen at once. Mine, not the spec's. */
+      nearBuildsPerFrame: 2,
+      /** The Art wall's decoded pictures after a full scroll down and back stay under this (MB). */
+      artWallMB: 60,
+      /** The Infoboard's posters stay under this (MB). */
+      infoboardMB: 20,
+      /** Under Lighter: the trail's reveal grows at this many frames a second. */
+      revealGrowFps: 15,
+      /** Under Lighter: the menu's map draws at this many frames a second. */
+      menuMapFps: 30,
+      /** Covered by a window, the menu's map looks this often (ms) whether it's uncovered. Mine, not the spec's. */
+      menuMapNapMs: 500,
+    },
+    /**
+     * The bar every screen is measured against (71, section 7), and the
+     * Memory line's refresh. TODO(wyatt): the spec's [brackets].
+     */
+    audit: {
+      /** No screen over this many MB of decoded pictures. */
+      pictureMB: 150,
+      /** No picture decoded at more than this many times the pixels it's drawn at. */
+      oversize: 3,
+      /** No frame over this (ms) at 4× slower, after a screen opens. */
+      worstFrameMs: 500,
+      /** The Memory line refreshes this often (ms) while it's showing. */
+      memoryLineMs: 2000,
     },
     /**
      * The trading card's hover (41-phase-12d.md, section 1): it tilts toward

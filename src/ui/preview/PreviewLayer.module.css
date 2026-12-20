@@ -58,8 +58,100 @@
   }
 }
 
+/*
+ * The held-card preview in Phone mode (71-phone-select-and-audit.md, section 9):
+ * CSS px at the phone's own size, over everything, the taps going through as
+ * on a computer (a tap anywhere closes it).
+ */
+.phoneLayer {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  overflow: hidden;
+  pointer-events: none;
+  animation: fade 140ms ease-out;
+}
+
+/* The rest of the screen dims; the held card doesn't, and gets a gold ring. */
+.phoneRing {
+  position: absolute;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 var(--ring) #e9b44c,
+    0 0 14px calc(var(--ring) + 2px) rgba(233, 180, 76, 0.55),
+    0 0 0 200vmax rgba(0, 0, 0, var(--dim));
+}
+
+.phoneDim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, var(--dim));
+}
+
+.phoneBox {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.phoneRow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.phoneRow[data-beside] {
+  flex-direction: row;
+}
+
+.phoneCard {
+  position: relative;
+  flex: none;
+  filter: drop-shadow(0 12px 22px rgba(8, 10, 9, 0.55));
+}
+
+.phoneScaled {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  transform-origin: 0 0;
+}
+
+.phoneNotes {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.phoneNotes .note {
+  font-size: 13px;
+}
+
+.phoneHint {
+  color: #f1eadb;
+  font-family: var(--font-body);
+  font-size: var(--hint);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .preview {
+  .preview,
+  .phoneLayer {
     animation: none;
   }
 }

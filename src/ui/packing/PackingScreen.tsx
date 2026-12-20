@@ -50,7 +50,9 @@ import { useDirector } from './useDirector';
 import { emitTut } from '../tutorial/bus';
 import { FADE_IN, fadeStyle } from '../loading/fade';
 import styles from './PackingScreen.module.css';
-import { boxOf, fromScreen, fromScreenBox } from '../app/fromScreen';
+import { boxOf, fromScreen, fromScreenBox, type Box } from '../app/fromScreen';
+import { useDevice } from '../app/device';
+import { PhonePreview } from '../preview/PhonePreview';
 
 const SKINS: Readonly<Record<PackingLook, Skin>> = {
   trailmate: TRAILMATE,
@@ -65,7 +67,14 @@ export function PackingBackdrop({ look }: { look?: PackingLook }) {
 }
 
 type Preview =
-  | { kind: 'item'; itemId: string; at: Rect; hint: boolean }
+  | {
+      kind: 'item';
+      itemId: string;
+      at: Rect;
+      hint: boolean;
+      /** The held symbol's box in the app's frame, for the phone preview's ring. */
+      held: Box | null;
+    }
   | { kind: 'bundle'; parts: string[]; capsOnly: boolean; at: Rect };
 
 interface Drag {
@@ -240,7 +249,13 @@ export function PackingScreen({
     const at = rectOf(el);
     setPreview(
       v.kind === 'item'
-        ? { kind: 'item', itemId: v.itemId, at, hint }
+        ? {
+            kind: 'item',
+            itemId: v.itemId,
+            at,
+            hint,
+            held: boxOf(el.querySelector('[data-sym="mid"] > *') ?? el),
+          }
         : { kind: 'bundle', parts: bundleParts(v), capsOnly: !!v.capsOnly, at },
     );
   };
@@ -416,6 +431,9 @@ export function PackingScreen({
   };
 
   const card = preview && previewSpot(preview.at, preview.kind === 'item');
+  // In Phone mode an item's card shows in the phone's own layer, as big as half the
+  // screen, while it's held (71-phone-select-and-audit.md, section 9).
+  const phoneMode = useDevice() === 'phone';
   const Machine = skin.Machine;
   const Symbol = skin.Symbol;
   const forces = state.step === 'items' ? FORCE_ITEMS : FORCE_BUNDLES;
@@ -475,7 +493,9 @@ export function PackingScreen({
           picked={picked}
           onHiker={onHiker}
           onSlotEnter={(el, itemId) => {
-            if (!drag.current) setPreview({ kind: 'item', itemId, at: rectOf(el), hint: false });
+            if (!drag.current) {
+              setPreview({ kind: 'item', itemId, at: rectOf(el), hint: false, held: boxOf(el) });
+            }
           }}
           onSlotLeave={() => setPreview(null)}
         />
@@ -495,7 +515,24 @@ export function PackingScreen({
           <Symbol value={ghost.value} />
         </div>
       )}
-      {preview?.kind === 'item' && card && ITEMS[preview.itemId] && (
+      {phoneMode && preview?.kind === 'item' && ITEMS[preview.itemId] && (
+        <PhonePreview
+          card={<ItemCard itemId={preview.itemId} width={CARD_W} unrolled />}
+          notes={
+            preview.hint ? (
+              <div className={`${styles.hint} ${styles.phoneHint}`}>
+                DRAG ONTO A HIKER TO PACK IT
+              </div>
+            ) : null
+          }
+          trait={false}
+          pinned={false}
+          held={preview.held}
+          label={ITEMS[preview.itemId]!.name}
+          measureKey={preview}
+        />
+      )}
+      {!phoneMode && preview?.kind === 'item' && card && ITEMS[preview.itemId] && (
         <div className={styles.card} style={{ left: card.x, top: card.y }}>
           <ItemCard itemId={preview.itemId} width={CARD_W} unrolled />
           {preview.hint && (

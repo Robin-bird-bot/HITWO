@@ -432,7 +432,7 @@ function YourHikersPanel({ pass }: { pass: TrailPass }) {
       <ul className={styles.faces}>
         {y.faces.map((f) => (
           <li key={f.id} data-have={f.have || undefined}>
-            <HikerPortrait hikerId={f.id} className={styles.face} />
+            <HikerPortrait art="list" hikerId={f.id} className={styles.face} />
           </li>
         ))}
       </ul>

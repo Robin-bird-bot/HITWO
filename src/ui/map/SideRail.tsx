@@ -113,7 +113,7 @@ export const SideRail = memo(function SideRail({
           title={`Jump to ${h.name}`}
           onClick={() => onJump(focusOn(center, store.get().zoom, bounds))}
         >
-          <HikerPortrait hikerId={h.id} className={styles.railFacePic} />
+          <HikerPortrait art="list" hikerId={h.id} className={styles.railFacePic} />
         </button>
       ))}
       <div className={styles.railStart}>START</div>

@@ -121,7 +121,7 @@ export function CrateScreen({
             data-tut="crates"
             style={{ '--hiker': colorOf(next) } as CSSProperties}
           >
-            <HikerPortrait hikerId={next} view="face" className={styles.chipFace} />
+            <HikerPortrait art="list" hikerId={next} view="face" className={styles.chipFace} />
             {nameOf(next)}: PICK A CRATE
           </span>
         )}
@@ -155,7 +155,7 @@ export function CrateScreen({
                 <span className={styles.label}>{LABEL[crate.label]}</span>
               </span>
               <span className={styles.lid} aria-hidden="true" />
-              {by && <HikerPortrait hikerId={by} view="face" className={styles.badge} />}
+              {by && <HikerPortrait art="list" hikerId={by} view="face" className={styles.badge} />}
             </button>
           );
         })}

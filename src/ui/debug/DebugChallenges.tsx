@@ -345,8 +345,14 @@ function Entry({ card, seed, luck, scale, hikers }: EntryProps) {
       data-off={notPlayableYet(card) ? '' : undefined}
     >
       <div className={styles.art}>
-        {cardPicture(card) ? (
-          <img src={cardPicture(card)} alt="" loading="lazy" width={960} height={540} />
+        {cardPicture(card, undefined, 'thumb') ? (
+          <img
+            src={cardPicture(card, undefined, 'thumb')}
+            alt=""
+            loading="lazy"
+            width={960}
+            height={540}
+          />
         ) : (
           <span>No art yet</span>
         )}

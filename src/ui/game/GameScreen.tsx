@@ -536,8 +536,10 @@ export function GameScreen({
   const shown = useMemo(() => new Set(shownKey ? shownKey.split('\n') : []), [shownKey]);
   // The land's reveal mask, shared with the water layer (the coast's waves show only where it's painted).
   const [reveal] = useState(() => new RevealSource());
-  const onMask = (paintAt: (x: number, y: number) => number, mask: MaskGrid) => {
-    reveal.set(mask);
+  const onMask = (paintAt: (x: number, y: number) => number, mask: MaskGrid, growing?: boolean) => {
+    // The water's shores are cut to the mask once the reveal has finished
+    // spreading, not on each of its frames (71-phone-select-and-audit.md, section 6.1).
+    if (!growing) reveal.set(mask);
     if (!landReady) return;
     setShownKey(
       paintedPlaces(landReady.features.places, paintAt)

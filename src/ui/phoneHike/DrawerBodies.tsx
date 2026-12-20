@@ -51,7 +51,7 @@ export function BagHeader({ state, hiker }: { state: GameState; hiker: Hiker }) 
   return (
     <>
       <span className={styles.headPic} style={{ '--c': hikerColor(hiker) } as CSSProperties}>
-        <HikerPortrait hikerId={hiker.id} className={styles.headFace} hats />
+        <HikerPortrait art="list" hikerId={hiker.id} className={styles.headFace} hats />
       </span>
       <b className={styles.headTitle}>{hiker.name.toUpperCase()}’S TURN</b>
       <small className={styles.headSmall}>{PHASE_NAME[state.phase]}</small>

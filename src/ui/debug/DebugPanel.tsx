@@ -61,6 +61,7 @@ import { SimplifyTools } from './DebugSimplify';
 import { TrailsTools } from './DebugTrails';
 import styles from './DebugPanel.module.css';
 import { useBacktickToggle } from './useBacktickToggle';
+import { MemoryLine } from './memoryStats';
 
 const PHASE_NAMES = { morning: 'Morning', afternoon: 'Afternoon', night: 'Night' } as const;
 
@@ -93,6 +94,8 @@ export function DebugPanel({ state, onQuit, onNewGame, onNewTestHike }: DebugPan
         <span className={styles.meta}>
           Seed {state.seed} · Day {state.day} · {PHASE_NAMES[state.phase]}
         </span>
+        {/* The page's memory (71-phone-select-and-audit.md, section 7). */}
+        <MemoryLine className={styles.meta} />
         <button type="button" className={styles.close} onClick={() => setOpen(false)}>
           Close
         </button>
