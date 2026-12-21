@@ -162,11 +162,14 @@ export function FireLayer({
   areaAt,
   mask,
   reduced,
+  paused = false,
 }: {
   land: FireLand;
   areaAt(y: number): number;
   mask?: { grid?: MaskGrid; version: number };
   reduced: boolean;
+  /** Something covers the map: the fire holds its last frame (75-phone-memory-for-real.md, section 5). */
+  paused?: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const sources = useMemo(() => {
@@ -231,6 +234,7 @@ export function FireLayer({
       draw(0);
       return;
     }
+    if (paused) return;
     let frame = 0;
     let last = 0;
     const loop = (t: number) => {
@@ -279,7 +283,7 @@ export function FireLayer({
     };
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
-  }, [sources, land, reduced, mask, areaAt]);
+  }, [sources, land, reduced, mask, areaAt, paused]);
 
   return (
     <canvas
@@ -300,12 +304,14 @@ export function AreaFire({
   land,
   mask,
   reduced,
+  paused = false,
 }: {
   section: Section;
   marks: readonly AreaMark[];
   land: FireLand;
   mask?: { grid?: MaskGrid; version: number };
   reduced: boolean;
+  paused?: boolean;
 }) {
   const { below } = useRowEdges(section);
   const edges = marks.filter((m) => m.row > 0).map((m) => ({ y: below(m.row), area: m.area }));
@@ -317,7 +323,15 @@ export function AreaFire({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [key],
   );
-  return <FireLayer land={land} areaAt={areaAt} reduced={reduced} {...(mask ? { mask } : {})} />;
+  return (
+    <FireLayer
+      land={land}
+      areaAt={areaAt}
+      reduced={reduced}
+      paused={paused}
+      {...(mask ? { mask } : {})}
+    />
+  );
 }
 
 /** A small flame: a teardrop of deep red, orange and a yellow heart. */

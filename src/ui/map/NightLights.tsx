@@ -129,12 +129,15 @@ export function NightLights({
   store,
   bounds,
   look = 'lanterns',
+  paused = false,
 }: {
   pools: readonly LightPool[];
   /** The live camera, and the map's bounds (their view). */
   store: CameraStore;
   bounds?: Bounds | undefined;
   look?: NightLight;
+  /** Something covers the map: the headlamps don't follow the pointer (75-phone-memory-for-real.md, section 5). */
+  paused?: boolean;
 }) {
   const reduced = useReducedMotion();
   const fit = useStage();
@@ -144,7 +147,7 @@ export function NightLights({
   const ref = useRef<HTMLCanvasElement>(null);
   /** Where the headlamps point, in stage pixels: the mouse, or the last tap. */
   const aim = useRef<Point | null>(null);
-  const live = useRef({ pools, store, bounds, reduced, look, box });
+  const live = useRef({ pools, store, bounds, reduced, look, box, paused });
   // Placed over the view and drawn for the same camera, so the pools never lag behind the map.
   const draw = (still: boolean, at?: Camera) => {
     const canvas = ref.current;
@@ -156,7 +159,7 @@ export function NightLights({
   };
   // Redrawn with the map, in the same frame.
   useLayoutEffect(() => {
-    live.current = { pools, store, bounds, reduced, look, box };
+    live.current = { pools, store, bounds, reduced, look, box, paused };
     draw(reduced);
   });
   // A pan or pinch: redrawn on each frame the map moves, without a render.
@@ -177,13 +180,13 @@ export function NightLights({
       return { x: (p.x - fit.left) / fit.scale, y: (p.y - fit.top) / fit.scale };
     };
     const move = (e: PointerEvent) => {
-      if (e.pointerType === 'touch') return;
+      if (e.pointerType === 'touch' || live.current.paused) return;
       aim.current = toStage(e);
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => draw(live.current.reduced));
     };
     const tap = (e: PointerEvent) => {
-      if (e.pointerType !== 'touch') return;
+      if (e.pointerType !== 'touch' || live.current.paused) return;
       aim.current = toStage(e);
       draw(live.current.reduced);
     };
