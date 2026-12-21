@@ -22,6 +22,7 @@
 import { resourceCount, resourceLimit } from '../inventory';
 import { cardSource } from '../injuries';
 import { pushEvent } from '../log';
+import { countOpportunity } from '../stampCounts';
 import { adjacentTileIds } from '../map';
 import { pick, roll, weightedPick } from '../rng';
 import { addInjury, changeStat } from '../stats';
@@ -143,6 +144,8 @@ export function applyPress(state: GameState, action: PressAction): void {
   open.presses = { ...open.presses, [key]: (open.presses?.[key] ?? 0) + 1 };
   // A per-hiker press uses their go at it (47, section 5.2).
   if (hiker && card.kind === 'opportunity') {
+    // Their first go at it is an opportunity played (the stamps, 74, section 3.4).
+    if (!open.usedBy?.includes(hiker.id)) countOpportunity(state, hiker.id);
     open.usedBy = [...new Set([...(open.usedBy ?? []), hiker.id])];
   }
   const here = challengeHikers(state, open);

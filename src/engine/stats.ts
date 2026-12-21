@@ -25,6 +25,7 @@ import {
 import { passOut, wakeUp } from './health';
 import { fillPartySlot, partyInjuriesFull } from './injuries';
 import { pushEvent } from './log';
+import { noteMorale } from './stampCounts';
 import { STAT_NAMES, type GameState, type Hiker, type InjurySource, type StatName } from './types';
 
 /**
@@ -59,6 +60,7 @@ export function clampToCaps(state: GameState, hiker: Hiker): void {
     const from = hiker.stats[stat];
     if (from <= max) continue;
     hiker.stats[stat] = max;
+    if (stat === 'morale') noteMorale(state, hiker);
     pushEvent(state, {
       kind: 'stat',
       hikerId: hiker.id,
@@ -105,6 +107,8 @@ export function changeStat(
 
   hiker.stats[stat] = to;
   mirrorStuffing(hiker, stat);
+  // The stamps' lowest Morale (74, section 3.4).
+  if (stat === 'morale') noteMorale(state, hiker);
   pushEvent(state, {
     kind: 'stat',
     hikerId: hiker.id,
@@ -155,6 +159,7 @@ export function shiftStat(
   if (to === from) return;
   hiker.stats[stat] = to;
   mirrorStuffing(hiker, stat);
+  if (stat === 'morale') noteMorale(state, hiker);
   pushEvent(state, { kind: 'stat', hikerId: hiker.id, stat, from, to, cause });
 }
 

@@ -53,6 +53,8 @@ export interface MinigameResult {
   energy?: string;
   /** Hits each hiker took (Dodge): "Mom: 1 hit". Every hit will count for the challenge's effect later. */
   hits?: Record<string, number>;
+  /** Won with no life lost (Dodge): the Untouchable stamp (74-stamps-daily-and-pass-and-play.md, section 3.4). */
+  clean?: true;
   /** What each hiker pays (shown on the results card; applied once challenges run from tiles). */
   pays?: Record<string, Pay>;
   /**

@@ -28,6 +28,7 @@ import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content';
 import { RESOURCES } from '../../content/resources';
 import { countChallenge, countMinigame } from '../counters';
+import { countBeaten, countDodgeClean, countGameBeaten } from '../stampCounts';
 import {
   failEase,
   fireChallengeBeaten,
@@ -81,6 +82,8 @@ export interface MinigameOutcome {
    * (Abandoned Ranger Station's; 48-hikers-games-and-gallery.md, section 6.4).
    */
   found?: Record<HikerId, string[]>;
+  /** Won with no life lost (Dodge): the Untouchable stamp (74, section 3.4). */
+  clean?: true;
 }
 
 /** One thing Prepare took: a resource (count of them) or an item's use (count of them). */
@@ -380,6 +383,8 @@ export function applyResolveMinigame(
       entered.push(...applyEffects(state, runFor(h), each).entered);
     }
   }
+  // The score's challenges beaten so far: the stamps count this one if it's a first (74, section 3.4).
+  const beatenBefore = state.score?.beaten ?? 0;
   for (const h of here) {
     h.lastChallengeDay = state.day;
     countChallenge(state, h.id, passed(h));
@@ -422,6 +427,12 @@ export function applyResolveMinigame(
     tier,
     tileId: open.tileId,
   });
+  // The stamps (74, section 3.4): a first win at its tier; the game, when someone
+  // really played and passed; Dodge with no life lost.
+  const winners = here.filter(passed).map((h) => h.id);
+  if ((state.score?.beaten ?? 0) > beatenBefore) countBeaten(state, tier, winners);
+  if (!everyone) countGameBeaten(state, game.game, winners);
+  if (!everyone && action.outcome.clean) countDodgeClean(state, winners);
 
   // A passing challenge nobody got past stays on the tile, face up.
   const tile = state.section.tiles[open.tileId];

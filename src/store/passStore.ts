@@ -31,6 +31,15 @@ import { withSpotColor } from './playerColors';
 import type { PlayerColorId } from '../content/playerColors';
 import { showArt, spend, type Cost } from './shop';
 import { earnUnlocks, seeUnlocks } from './unlocks';
+import {
+  collectAll,
+  collectStamp,
+  putOnPass,
+  seenFresh,
+  settleStamps,
+  takeOffPass,
+} from './stamps';
+import type { StampId } from '../content/stamps';
 import type { UnlockId } from '../content/unlocks';
 import {
   adoptWaiting,
@@ -188,6 +197,14 @@ export interface PassStore {
   seeUnlocks(passId: string, ids: readonly UnlockId[]): void;
   /** Shows an owned golden or prismatic card for a hiker, or Standard (null) (55, section 15.4). */
   showArt(passId: string, hikerId: string, foil: Foil | null): void;
+  /** Collects one stamp tier's caps ("stampId:tier"), or all that wait (74, section 3.7). */
+  collectStamp(passId: string, key: string): void;
+  collectAllStamps(passId: string): void;
+  /** Puts a stamp on the pass (with 6 there, `replacing` comes off), or takes one off (74, section 3.9). */
+  putStampOnPass(passId: string, id: StampId, replacing?: StampId): void;
+  takeStampOff(passId: string, id: StampId): void;
+  /** The end-of-hike window showed the new stamps (74, section 3.10). */
+  seenFreshStamps(passId: string): void;
   /**
    * A pass's golden and prismatic caps just before a hike paid them, when it
    * paid this launch (55, section 9.2: the end board's caps fly from here).
@@ -243,7 +260,9 @@ export function createPassStore({
     const p = passOf(id);
     if (!p) return;
     const changed = change(p);
-    const next = unlocksMayChange(p, changed) ? earnUnlocks(changed) : changed;
+    const unlocked = unlocksMayChange(p, changed) ? earnUnlocks(changed) : changed;
+    // Golden caps earned (a repeat cashed in) can earn a Golden Touch tier (74, section 3.7).
+    const next = unlocked.capsEarned.gold !== p.capsEarned.gold ? settleStamps(unlocked) : unlocked;
     if (next !== p) commit(putPass(list, next));
   };
 
@@ -473,6 +492,21 @@ export function createPassStore({
     },
     showArt(passId, hikerId, foil) {
       update(passId, (p) => showArt(p, hikerId, foil));
+    },
+    collectStamp(passId, key) {
+      update(passId, (p) => collectStamp(p, key));
+    },
+    collectAllStamps(passId) {
+      update(passId, (p) => collectAll(p));
+    },
+    putStampOnPass(passId, id, replacing) {
+      update(passId, (p) => putOnPass(p, id, replacing));
+    },
+    takeStampOff(passId, id) {
+      update(passId, (p) => takeOffPass(p, id));
+    },
+    seenFreshStamps(passId) {
+      update(passId, (p) => seenFresh(p));
     },
     paidBefore(passId, seed) {
       return paid.get(paidKey(passId, seed)) ?? null;

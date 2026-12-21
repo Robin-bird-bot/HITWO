@@ -16,6 +16,7 @@ import { gainXp } from '../xp';
 import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content/items';
 import { countCrafted, countFoodCrafted } from '../counters';
+import { countStampCraft } from '../stampCounts';
 import { countCraftedTier } from '../items/learnTier';
 import { foodAppetiteEstimate } from '../items/foodValue';
 import { changeFoodAppetite } from '../items/foodChange';
@@ -411,6 +412,11 @@ function finishCraft(
     paid: how.paid,
   });
   countCrafted(state, hiker.id, def.type);
+  // The stamps (74, section 3.4): its type, tier and id.
+  countStampCraft(state, hiker.id, {
+    type: def.type,
+    ...(def.type !== 'present' ? { tier: def.tier, itemId } : {}),
+  });
   // Enough of a tier teach the next (58, section 12.2): blueprints and trinkets count too.
   if (def.type !== 'present') countCraftedTier(state, hiker, def.type, def.tier);
   if (def.type === 'food') countFoodCrafted(state, foodAppetiteEstimate(def, qualityOf(item) ?? 3));
