@@ -50,7 +50,7 @@
  * Positions are in scene units (320 × 240).
  */
 import { BALANCE } from '../../config/balance';
-import { int, nextFloat, seedRng } from '../../engine/rng';
+import { int, nextFloat, seedRng, weightedPick } from '../../engine/rng';
 import { cutPart, inPart, newRun, partIndexAt, sideOf, type Side } from '../coop';
 import type { RngState } from '../../engine/types';
 import { passFailResult } from '../lineup';
@@ -65,6 +65,7 @@ import {
   SNOW_ANIMALS,
   type LevelPick,
   type PoolEntry,
+  weightAt,
   type Rank,
 } from './animals';
 import { oneClawRow } from './attacks/bear';
@@ -481,6 +482,19 @@ export const inHoney = (s: DodgeState): boolean =>
 export const onSand = (s: DodgeState): boolean =>
   !!s.sand?.length && onSandAt(effectiveBox(s), s.sand, s.pos);
 
+/** What the parts do to the sprite's speed now (rune circles), as a share. */
+export function partSpeed(s: DodgeState): number {
+  let k = 1;
+  let w: World | undefined;
+  for (const p of s.parts) {
+    const rules = rulesFor(p);
+    if (!rules.speed) continue;
+    w ??= worldOf(s, 0, [...s.rng] as RngState, { next: s.nextId });
+    k *= rules.speed(p, w);
+  }
+  return k;
+}
+
 /** Whether a sprung bear trap has the sprite slowed now. */
 export const slowed = (s: DodgeState): boolean => s.time < s.slowUntil;
 
@@ -602,7 +616,16 @@ function pick(s: DodgeState, rng: RngState): PoolEntry | undefined {
   ];
   for (const ok of tries) {
     const list = all.filter(ok);
-    if (list.length) return list[int(rng, 0, list.length - 1)];
+    if (!list.length) continue;
+    // Weighted only when an entry has its own weights (the Woods Monster's
+    // rune circles), so every other animal's seeded runs stay the same.
+    if (list.some((e) => e.weightByTier)) {
+      return weightedPick(
+        rng,
+        list.map((e) => ({ item: e, weight: weightAt(e, s.hudTier) })),
+      );
+    }
+    return list[int(rng, 0, list.length - 1)];
   }
   return undefined;
 }
@@ -802,6 +825,17 @@ const worldOf = (s: DodgeState, dt: number, rng: RngState, ids: { next: number }
  * (a hit that only happens at one moment, like a bite's snap, shows for
  * `window` seconds after it).
  */
+/**
+ * What of these kinds can hit right now (their real shapes, not what's
+ * coming): the demo bot won't walk through the Woods Monster's burning fire.
+ */
+export function liveShapes(s: DodgeState, kinds: readonly Part['kind'][]): Shape[] {
+  const parts = s.parts.filter((p) => kinds.includes(p.kind));
+  if (!parts.length) return [];
+  const w = worldOf(s, 0, [...s.rng] as RngState, { next: s.nextId });
+  return parts.flatMap((p) => rulesFor(p).shapes(p, w, s.time));
+}
+
 export function hitShapes(s: DodgeState, window = 0.15): Shape[] {
   const w = worldOf(s, 0, [...s.rng] as RngState, { next: s.nextId });
   return s.parts.flatMap((p) => {
@@ -892,6 +926,8 @@ export function step(s0: DodgeState, dt: number, input: Point): DodgeState {
     (!icy && onSnow(s) ? WX.snow.speed : 1) *
     // A heat wave tires it; a sun spot's burst speeds it up (53, section 9.4).
     heatSpeed(s) *
+    // Rune circles (76, section 9.2): purple slows it inside, yellow speeds it up.
+    partSpeed(s) *
     (1 + (s.faster?.[s.active] ?? 0));
   // How much it slides: all of ice's on ice, part of it in the rain (53, section 9.1).
   const slide = icy ? 1 : rainSlick(s) ? WX.rain.slide : 0;

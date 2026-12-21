@@ -615,7 +615,7 @@ describe('the Woods Monster', () => {
     expect(t5.speed).toBeCloseTo(D.levels[3].speed * D.monster.boost.speed);
     expect(t5.overlapChance).toBeCloseTo(D.tiers[5].overlapChance + D.monster.boost.overlapChance);
     expect(t5.maxAtOnce).toBe(D.tiers[5].maxAtOnce + D.monster.boost.maxAtOnce);
-    // At Level 3 his fire has the second set.
+    // His fire comes in two waves (76, section 9.1).
     const flames = partsSeen(atTier('monster', 3, { attack: 'fire', lengthSec: 6 })).filter(
       (p) => p.kind === 'flame',
     );

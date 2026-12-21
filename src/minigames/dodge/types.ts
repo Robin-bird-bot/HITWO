@@ -397,6 +397,12 @@ export interface PartRules<P extends Part> {
   slippery?(p: P, w: World): Shape[];
   /** A push on the sprite now (units/s; Wing Gust), or none. */
   push?(p: P, w: World): Point | null;
+  /**
+   * The sprite's speed now as a share, or 1: a purple rune circle slows it
+   * inside, a yellow one speeds it up for a while after it steps in (76,
+   * section 9.2).
+   */
+  speed?(p: P, w: World): number;
 }
 
 /** An animal's tweaks to an attack it shares (Bobcat claws are faster with a shorter warning). */

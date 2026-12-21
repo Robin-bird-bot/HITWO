@@ -1,7 +1,8 @@
 /**
  * Dodge's hit shapes (docs/design/12-minigames-dodge.md, section 6):
  * circles, segments with a thickness, rectangles, ellipses, arc bands (a
- * shout's waves) and triangles (flames, the Eye's gaze). Every attack says where it can hit as a list of these, and the
+ * shout's waves), triangles (flames, the Eye's gaze) and everything outside a
+ * circle (a blue rune circle's fire). Every attack says where it can hit as a list of these, and the
  * same list drives the hits and the testing tab's "Show hitboxes".
  *
  * The sprite's own hitbox is a circle, so every test is "does this shape
@@ -26,7 +27,40 @@ export type Shape =
    * toward down).
    */
   | { kind: 'arc'; cx: number; cy: number; r: number; half: number; at: number; spread: number }
-  | { kind: 'triangle'; points: readonly [Point, Point, Point] };
+  | { kind: 'triangle'; points: readonly [Point, Point, Point] }
+  /**
+   * Everywhere in a box but a circle (a blue rune circle's fire;
+   * 76-daily-paths-geocache-and-gallery.md, section 9.2): the fire comes in
+   * from the walls toward the circle, `in` of the way (0 to 1). At 1 only
+   * the circle is safe.
+   */
+  | { kind: 'outside'; cx: number; cy: number; r: number; box: OutsideBox; in: number };
+
+/** A box by its middle and size (the same as geometry's Box). */
+export interface OutsideBox {
+  cx: number;
+  cy: number;
+  w: number;
+  h: number;
+}
+
+/** How far it is from a circle's middle to the box's wall, going at `angle`. */
+function toWall(shape: { cx: number; cy: number; box: OutsideBox }, angle: number): number {
+  const dx = Math.cos(angle);
+  const dy = Math.sin(angle);
+  const b = shape.box;
+  const tx = Math.abs(dx) < 1e-9 ? Infinity : (b.cx + (Math.sign(dx) * b.w) / 2 - shape.cx) / dx;
+  const ty = Math.abs(dy) < 1e-9 ? Infinity : (b.cy + (Math.sign(dy) * b.h) / 2 - shape.cy) / dy;
+  return Math.max(0, Math.min(tx, ty));
+}
+
+/** Where an outside shape's fire has reached, going out from the circle's middle at `angle`. */
+export function outsideFront(shape: Extract<Shape, { kind: 'outside' }>, angle: number): Point {
+  const wall = toWall(shape, angle);
+  const r = Math.min(shape.r, wall);
+  const front = wall - shape.in * (wall - r);
+  return { x: shape.cx + Math.cos(angle) * front, y: shape.cy + Math.sin(angle) * front };
+}
 
 /** The distance from a point to a segment. */
 export function distToSegment(p: Point, a: Point, b: Point): number {
@@ -83,6 +117,14 @@ export function touches(shape: Shape, p: Point, reach: number): boolean {
         distToSegment(p, b, c) <= reach ||
         distToSegment(p, c, a) <= reach
       );
+    }
+    case 'outside': {
+      // Wholly inside the circle is safe; elsewhere, wherever the fire has reached.
+      const d = Math.hypot(p.x - shape.cx, p.y - shape.cy);
+      if (d + reach <= shape.r) return false;
+      if (shape.in >= 1) return true;
+      const front = outsideFront(shape, Math.atan2(p.y - shape.cy, p.x - shape.cx));
+      return d + reach >= Math.hypot(front.x - shape.cx, front.y - shape.cy);
     }
   }
 }

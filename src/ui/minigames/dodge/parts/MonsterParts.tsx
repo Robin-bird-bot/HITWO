@@ -1,8 +1,8 @@
 /**
  * Drawing the Woods Monster's attacks (docs/design/12-minigames-dodge.md,
- * section 12; mockups 14, 15, 18 and 19): fire tongues with their embers,
- * the long arms, grasping hands and their cracks, candle wisps, rune beams,
- * the ritual circle and Glare. Darkness is drawn by the Dodge screen itself,
+ * section 12; mockups 14, 15, 18 and 19): fire to the far wall (76, section
+ * 9.1), the long arms, grasping hands and their cracks, candle wisps, rune
+ * beams, rune circles in their colors (76, section 9.2) and Glare. Darkness is drawn by the Dodge screen itself,
  * over the box.
  */
 import { BALANCE } from '../../../../config/balance';
@@ -11,66 +11,165 @@ import {
   armAim,
   armAt,
   armGrabbing,
+  blueFire,
+  blueShape,
   CANDLES,
+  type FlamePart,
   flameBase,
   flameHeight,
   glareBeam,
   HAND,
   handUp,
+  type RitualPart,
+  type RuneColor,
   ritualDrawn,
+  ritualRadius,
+  starAt,
 } from '../../../../minigames/dodge/attacks/monster';
+import { outsideFront } from '../../../../minigames/dodge/shapes';
 import { edges } from '../../../../minigames/dodge/geometry';
 import { g, RED } from '../../../../minigames/greens';
 import ui from '../../gpsUi.module.css';
 import styles from '../Dodge.module.css';
 import { Bang, Sprite } from './Bits';
-import { arcPath, art, deg, LIGHT, pathOf, type DrawCtx, type DrawTable } from './drawTypes';
+import { arcPath, art, deg, LIGHT, MID, pathOf, type DrawCtx, type DrawTable } from './drawTypes';
 
 const D = BALANCE.minigames.dodge;
 
+/** The rune circles' colors, in the game's palette (76, section 9.2). */
+const RUNE_LOOK: Readonly<Record<RuneColor, string>> = {
+  purple: '#b98cf0',
+  red: '#e5624a',
+  blue: '#6fb6ff',
+  yellow: '#f2d25a',
+};
+
+/** The fire's pale core. */
+const CORE = '#eef5d0';
+
+/**
+ * A flame's outline (76, section 9.1): full width for `fullFor` of its
+ * length, then to its tip, its sides jagged a little (the jags swap each
+ * frame so it flickers). `share` narrows it (the pale core).
+ */
+function flamePoints(p: FlamePart, c: DrawCtx, share: number): string {
+  const h = flameHeight(p, c.box, c.time);
+  const b = flameBase(p, c.box);
+  const half = (b.w * share) / 2;
+  const way = p.ceiling ? 1 : -1;
+  const body = h * p.fullFor;
+  const phase = c.reduced ? 0 : Math.floor(c.time / D.fire.frameSec) % 2;
+  const steps = Math.max(1, Math.round(body / 3));
+  const jag = (k: number) => ((k + phase) % 2 ? 0.6 : 0) * share;
+  const left: string[] = [];
+  const right: string[] = [];
+  for (let k = 0; k <= steps; k++) {
+    const y = b.y + (way * (body * k)) / steps;
+    left.push(`${(b.x - half + jag(k)).toFixed(2)},${y.toFixed(2)}`);
+    right.unshift(`${(b.x + half - jag(k + 1)).toFixed(2)},${y.toFixed(2)}`);
+  }
+  const tip = `${b.x.toFixed(2)},${(b.y + way * h).toFixed(2)}`;
+  return [...left, tip, ...right].join(' ');
+}
+
+/** A closed rune circle: a flash as it closes, then its color, fading as it goes. */
+function closedCircle(p: RitualPart, c: DrawCtx) {
+  const look = RUNE_LOOK[p.color];
+  const r = ritualRadius(p, c.time);
+  const fade = c.time <= p.endAt ? 1 : Math.max(0, 1 - (c.time - p.endAt) / 0.2);
+  if (fade <= 0) return null;
+  const flash = c.reduced ? 0 : Math.max(0, 1 - (c.time - p.activeAt) / 0.15);
+  const ticks = Array.from({ length: p.runes * 2 }, (_, k) => {
+    const a = -Math.PI / 2 + (k / (p.runes * 2)) * 2 * Math.PI;
+    const x = p.cx + r * Math.cos(a);
+    const y = p.cy + r * Math.sin(a);
+    return `M${(x - 1.2).toFixed(2)} ${y.toFixed(2)}h2.4M${x.toFixed(2)} ${(y - 1.2).toFixed(2)}v2.4`;
+  }).join('');
+  return (
+    <g opacity={fade} data-rune={p.color}>
+      {/* Purple: a faint ring where it will grow to. */}
+      {p.color === 'purple' && (
+        <circle
+          cx={p.cx}
+          cy={p.cy}
+          r={p.r * D.ritual.purple.grow}
+          fill="none"
+          stroke={look}
+          strokeOpacity={0.3}
+          strokeWidth={0.5}
+        />
+      )}
+      <circle
+        cx={p.cx}
+        cy={p.cy}
+        r={r}
+        fill={look}
+        fillOpacity={D.ritual.fill}
+        stroke={look}
+        strokeWidth={0.8}
+      />
+      <path d={ticks} stroke={look} strokeWidth={0.5} />
+      {flash > 0 && <circle cx={p.cx} cy={p.cy} r={r} fill={CORE} opacity={0.8 * flash} />}
+    </g>
+  );
+}
+
+/**
+ * A blue circle's fire: from the box's walls toward the circle, as tongues
+ * pointing in, in the fire's pale green (the hit is everything up to their tips).
+ */
+function blueFlames(p: RitualPart, c: DrawCtx, share: number) {
+  const shape = blueShape(p, c.box, share);
+  if (shape.kind !== 'outside') return null;
+  const n = 48;
+  const at = (a: number, k: number) => {
+    const q = outsideFront({ ...shape, in: k }, a);
+    return `${q.x.toFixed(2)},${q.y.toFixed(2)}`;
+  };
+  const e = { l: c.left, r: c.right, t: c.top, b: c.bottom };
+  const front = Array.from({ length: n }, (_, k) => at((k / n) * 2 * Math.PI, share));
+  const region = `M${e.l} ${e.t}H${e.r}V${e.b}H${e.l}Z M${front.join(' L')}Z`;
+  const flick = c.reduced ? 0 : Math.floor(c.time / D.fire.frameSec) % 2;
+  return (
+    <g data-blue-fire>
+      <path d={region} fill={MID} fillRule="evenodd" opacity={0.75} />
+      {Array.from({ length: n }, (_, k) => {
+        const a = (k / n) * 2 * Math.PI;
+        const d = Math.PI / n;
+        // Tongues: from the wall, tips at the fire's front.
+        const points = [at(a - d, 0), at(a + d, 0), at(a, share)].join(' ');
+        return <polygon key={k} points={points} fill={(k + flick) % 2 ? LIGHT : CORE} />;
+      })}
+    </g>
+  );
+}
+
 export const MONSTER_DRAW: DrawTable<
-  'flame' | 'hand' | 'wisp' | 'beam' | 'ritual' | 'glare' | 'arm' | 'dark'
+  'flame' | 'hand' | 'wisp' | 'beam' | 'ritual' | 'runeStar' | 'glare' | 'arm' | 'dark'
 > = {
   flame: {
     svg(p, c) {
-      // Embers on the floor (or the ceiling) where it'll rise.
-      if (c.time >= p.activeAt) return null;
-      const b = flameBase(p, c.box);
-      const y = p.ceiling ? b.y + 2 : b.y - 2;
-      const on = c.reduced || Math.floor(c.time / 0.15) % 2 === 0;
+      // To the far wall, full width most of the way (76, section 9.1).
+      if (flameHeight(p, c.box, c.time) < 0.5) return null;
       return (
-        <g fill={LIGHT} opacity={on ? 0.9 : 0.5}>
-          {[-1, 0, 1].map((k) => (
-            <rect key={k} x={b.x + k * 3 - 0.6} y={y - 0.6} width={1.2} height={1.2} />
-          ))}
+        <g shapeRendering="crispEdges" data-flame={p.wave}>
+          <polygon points={flamePoints(p, c, 1)} fill={LIGHT} />
+          <polygon points={flamePoints(p, c, 0.45)} fill={CORE} />
         </g>
       );
     },
-    over(p, c) {
-      const h = flameHeight(p, c.box, c.time);
-      if (h < 0.5) return null;
-      const b = flameBase(p, c.box);
-      const frame = Math.floor(c.time / D.fire.frameSec) % 2 === 0 ? 'flame-1.png' : 'flame-2.png';
-      return (
-        <img
-          className={`${ui.sprite} ${styles.part}`}
-          src={art(frame)}
-          alt=""
-          draggable={false}
-          style={{
-            left: b.x - b.w / 2,
-            top: p.ceiling ? b.y : b.y - h,
-            width: b.w,
-            height: h,
-            transform: p.ceiling ? 'scaleY(-1)' : undefined,
-          }}
-        />
-      );
-    },
     warn(p, c) {
+      // A "!" only at a burning column's end; wave 2's dim until wave 1 is up.
       if (c.time >= p.activeAt) return null;
       const b = flameBase(p, c.box);
-      return <Bang x={b.x} y={p.ceiling ? c.top - 7 : c.bottom + 7} box={c.box} />;
+      return (
+        <Bang
+          x={b.x}
+          y={p.ceiling ? c.top - 7 : c.bottom + 7}
+          box={c.box}
+          dim={c.time < p.brightAt}
+        />
+      );
     },
   },
 
@@ -175,10 +274,14 @@ export const MONSTER_DRAW: DrawTable<
   ritual: {
     svg(p, c) {
       if (c.time >= p.activeAt) {
-        // It closes: the inside erupts.
-        const u = (c.time - p.activeAt) / (p.eruptSec + 0.2);
-        if (u > 1) return null;
-        return <circle cx={p.cx} cy={p.cy} r={p.r} fill={LIGHT} opacity={0.7 * (1 - u)} />;
+        // Blue's fire comes in from the walls over everything but its circle.
+        const share = blueFire(p, c.time);
+        return (
+          <>
+            {share !== null && blueFlames(p, c, share)}
+            {closedCircle(p, c)}
+          </>
+        );
       }
       // The ring draws itself round.
       const drawn = ritualDrawn(p, c.time);
@@ -193,7 +296,7 @@ export const MONSTER_DRAW: DrawTable<
       );
     },
     over(p, c) {
-      if (c.time >= p.activeAt + p.eruptSec) return null;
+      if (c.time >= p.activeAt) return null;
       const drawn = ritualDrawn(p, c.time);
       return Array.from({ length: p.runes }, (_, k) => {
         if (k / p.runes > drawn) return null;
@@ -209,6 +312,26 @@ export const MONSTER_DRAW: DrawTable<
           />
         );
       });
+    },
+    warn(p, c) {
+      // Blue: a "!" over it before the fire comes.
+      if (p.bangAt === undefined || p.flamesAt === undefined) return null;
+      if (c.time < p.bangAt || c.time >= p.flamesAt) return null;
+      return <Bang x={p.cx} y={p.cy - p.r - 6} box={c.box} />;
+    },
+  },
+
+  runeStar: {
+    svg(p, c) {
+      if (c.time < p.activeAt) return null;
+      const at = starAt(p, c.time);
+      const r = p.r + 0.6;
+      const pts = Array.from({ length: 8 }, (_, k) => {
+        const a = (k * Math.PI) / 4 - Math.PI / 2;
+        const len = k % 2 ? r * 0.4 : r;
+        return `${(at.x + len * Math.cos(a)).toFixed(2)},${(at.y + len * Math.sin(a)).toFixed(2)}`;
+      }).join(' ');
+      return <polygon points={pts} fill={RUNE_LOOK.yellow} />;
     },
   },
 

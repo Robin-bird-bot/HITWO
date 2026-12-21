@@ -5,6 +5,7 @@
  */
 import { BALANCE } from '../../../config/balance';
 import type { Point, Shape } from '../../../minigames/dodge/logic';
+import { outsideFront } from '../../../minigames/dodge/shapes';
 import { arcPath } from './parts/drawTypes';
 import styles from './Dodge.module.css';
 
@@ -87,6 +88,19 @@ function Outline({ shape }: { shape: Shape }) {
           strokeWidth={0.5}
         />
       );
+    case 'outside': {
+      // The box with the safe circle (or the fire's front) cut out.
+      const b = shape.box;
+      const front = Array.from({ length: 48 }, (_, k) => {
+        const q = outsideFront(shape, (k / 48) * 2 * Math.PI);
+        return `${q.x.toFixed(2)} ${q.y.toFixed(2)}`;
+      });
+      const d =
+        `M${b.cx - b.w / 2} ${b.cy - b.h / 2}h${b.w}v${b.h}h${-b.w}Z ` + `M${front.join(' L')}Z`;
+      return (
+        <path d={d} fillRule="evenodd" fill="rgba(255,90,74,0.25)" stroke={RED} strokeWidth={0.5} />
+      );
+    }
   }
 }
 

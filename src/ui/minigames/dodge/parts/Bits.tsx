@@ -61,12 +61,14 @@ export function Sprite({
 }
 
 /** A "!" warning mark, by its middle, kept clear of the HUDs (`box` is the box now). */
-export function Bang({ x, y, box }: { x: number; y: number; box: Box }) {
+export function Bang({ x, y, box, dim }: { x: number; y: number; box: Box; dim?: boolean }) {
   const at = markSpot({ x, y }, box);
   return (
     <span
       className={styles.mark}
       data-inside={at.inside || undefined}
+      // A "!" for later (the Woods Monster's second wave of fire): dim until it's next.
+      data-dim={dim || undefined}
       style={{ left: at.x - 3.5, top: at.y - 3.5 }}
     >
       !

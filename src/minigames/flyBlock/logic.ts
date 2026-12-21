@@ -14,6 +14,11 @@
  * - **A round:** one hiker at a time, in line order, each facing the tier's
  *   flies (a few at once later in the round). [3] bites and that hiker
  *   fails at once; finishing with bites to spare passes.
+ * - **The swat** (76-daily-paths-geocache-and-gallery.md, section 8): the
+ *   swatter shoots [40] units out along its lane and back. What's within
+ *   reach then is hit as if it reached the swatter: flies are SWAT, a
+ *   horsefly loses a swat and is knocked back, and a bee stings. Then a
+ *   [2] s cooldown.
  *
  * Lanes are numbered clockwise from the top; distances are along a lane,
  * from the ring outward.
@@ -87,6 +92,10 @@ export interface FlyBlockState {
   bees: boolean;
   speedK: number;
   last?: RingEvent;
+  /** The last swat: when it began, and its lane (drawn for `swat.sec`). */
+  swat?: { at: number; lane: number };
+  /** No swat before this time. */
+  cooldownUntil: number;
   time: number;
   over: boolean;
   rng: RngState;
@@ -116,6 +125,7 @@ export function newFlyBlock(
     bees:
       options.bees === 'on' ? true : options.bees === 'off' ? false : options.tier >= FB.bee.from,
     speedK: 1 - (options.slower ?? 0),
+    cooldownUntil: 0,
     time: 0,
     over: order.length === 0,
     rng: seedRng(seed),
@@ -135,6 +145,50 @@ export const bitesLeft = (s: FlyBlockState): number => {
 export function move(s: FlyBlockState, dir: 1 | -1): FlyBlockState {
   if (s.over || !playing(s.turns)) return s;
   return { ...s, at: (s.at + dir + s.panels) % s.panels };
+}
+
+/** Can the swatter swat now (in play, and not cooling down)? */
+export const canSwat = (s: FlyBlockState): boolean =>
+  !s.over && playing(s.turns) && s.time >= s.cooldownUntil;
+
+/** Seconds until the swatter can swat again (0: ready). */
+export const swatIn = (s: FlyBlockState): number => Math.max(0, s.cooldownUntil - s.time);
+
+/** Is `f` within the swat's reach on the swatter's lane? */
+export const inReach = (s: FlyBlockState, f: Fly): boolean =>
+  f.lane === s.at && f.dist <= FB.swat.reach;
+
+/**
+ * Swat: what's within reach on the swatter's lane is hit at once. Flies are
+ * SWAT, a horsefly loses a swat and is knocked back, a bee stings (a bite).
+ * Then the cooldown. While cooling down (or out of play) the same state.
+ */
+export function swat(s: FlyBlockState): FlyBlockState {
+  if (!canSwat(s)) return s;
+  const flies: Fly[] = [];
+  let bites = s.bites;
+  let hit: RingEvent['kind'] | undefined;
+  for (const f of s.flies) {
+    if (!inReach(s, f)) {
+      flies.push(f);
+      continue;
+    }
+    if (f.kind === 'bee') {
+      bites++;
+      hit = 'sting';
+    } else if (f.hp > 1) {
+      flies.push({ ...f, hp: f.hp - 1, dist: Math.max(f.dist, FB.horse.knockBack) });
+      if (hit !== 'sting' && hit !== 'swat') hit = 'knock';
+    } else if (hit !== 'sting') hit = 'swat';
+  }
+  return {
+    ...s,
+    flies,
+    bites,
+    swat: { at: s.time, lane: s.at },
+    cooldownUntil: s.time + FB.swat.cooldownSec,
+    ...(hit ? { last: { kind: hit, lane: s.at, at: s.time } } : {}),
+  };
 }
 
 /** Whether a zig-zag fly is blinking (about to hop). */
@@ -186,6 +240,7 @@ function finishRound(s: FlyBlockState, passed: boolean): FlyBlockState {
     flies: [],
     sent: 0,
     bites: 0,
+    cooldownUntil: 0,
     nextAt: s.time + BALANCE.minigames.quick.handoffSec + FB.firstSec,
     over: allDone(turns),
   };

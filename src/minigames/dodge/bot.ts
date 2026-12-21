@@ -14,13 +14,40 @@
 import { BALANCE } from '../../config/balance';
 import { nextFloat } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
-import { edges, SPRITE_HALF } from './geometry';
-import { blocksNow, effectiveBox, hitShapes, step, type DodgeState } from './logic';
+import { edges, SPRITE_HALF, type Box } from './geometry';
+import { blocksNow, effectiveBox, hitShapes, liveShapes, step, type DodgeState } from './logic';
 import { onSandAt, sandWaypoint } from './sand';
 import { touches, type Point, type Shape } from './shapes';
+import type { Part } from './types';
 import { spotAt, windPush } from './weather';
 
 const D = BALANCE.minigames.dodge;
+
+/**
+ * Where the Woods Monster's fire leaves room now: the middle of every column
+ * with no flame (76, section 9.1). A narrow column can fall between the
+ * bot's usual spots, so it tries these too.
+ */
+export function fireGaps(parts: readonly Part[], box: Box): number[] {
+  const flames = parts.flatMap((p) => (p.kind === 'flame' ? [p] : []));
+  if (!flames.length) return [];
+  const n = Math.round(D.fire.width / flames[0]!.uw);
+  const burning = new Set(flames.map((p) => Math.round(p.u * n - 0.5)));
+  const e = edges(box);
+  return Array.from({ length: n }, (_, c) => c)
+    .filter((c) => !burning.has(c))
+    .map((c) => e.left + ((c + 0.5) * box.w) / n);
+}
+
+/** Whether the straight way from `a` to `b` runs through any of these shapes (past its first few units). */
+function through(shapes: readonly Shape[], a: Point, b: Point): boolean {
+  const d = Math.hypot(b.x - a.x, b.y - a.y);
+  for (let k = 4; k <= d; k += 3) {
+    const q = { x: a.x + ((b.x - a.x) * k) / d, y: a.y + ((b.y - a.y) * k) / d };
+    if (shapes.some((sh) => touches(sh, q, D.hitRadius + 1))) return true;
+  }
+  return false;
+}
 
 /** The cells that slow the sprite: the sand, or snow's snow patches (never both). */
 const slowCells = (s: DodgeState): readonly number[] => s.sand ?? s.snowCells ?? [];
@@ -81,12 +108,21 @@ export function dodgeBot(
     const spots = (s.sun?.spots ?? []).map(spotAt);
     let best: Point = s.pos;
     let bestScore = Infinity;
-    for (let i = 0; i < 9; i++) {
-      for (let j = 0; j < 7; j++) {
-        const p = {
-          x: e.left + 8 + ((box.w - 16) * i) / 8,
-          y: e.top + 8 + ((box.h - 16) * j) / 6,
-        };
+    // Spots across the box, plus the Woods Monster's gaps: the fire's safe
+    // columns and the middle of a blue rune circle (76, section 9).
+    const rows = Array.from({ length: 7 }, (_, j) => e.top + 8 + ((box.h - 16) * j) / 6);
+    const burning = liveShapes(s, ['flame']);
+    const places: Point[] = [
+      ...Array.from({ length: 9 }, (_, i) => e.left + 8 + ((box.w - 16) * i) / 8).flatMap((x) =>
+        rows.map((y) => ({ x, y })),
+      ),
+      ...fireGaps(s.parts, box).flatMap((x) => rows.map((y) => ({ x, y }))),
+      ...s.parts.flatMap((p) =>
+        p.kind === 'ritual' && p.color === 'blue' ? [{ x: p.cx, y: p.cy }] : [],
+      ),
+    ];
+    {
+      for (const p of places) {
         if (blocks.some((b) => Math.hypot(p.x - b.x, p.y - b.y) < b.r + 6)) continue;
         // Fire walls (56, section 10.3): it keeps [16] px clear of them.
         if (
@@ -107,7 +143,9 @@ export function dodgeBot(
         const sunny = spots.some((c) => Math.hypot(p.x - c.x, p.y - c.y) <= D.weather.heat.spotR)
           ? D.weather.heat.botWant
           : 0;
-        const score = danger(shapes, p) + far + edge + sandy - sunny;
+        // Never across the Woods Monster's fire while it burns (76, section 9.1).
+        const across = burning.length && through(burning, s.pos, p) ? 3 : 0;
+        const score = danger(shapes, p) + far + edge + sandy - sunny + across;
         if (score < bestScore) {
           bestScore = score;
           best = p;

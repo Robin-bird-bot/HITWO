@@ -43,6 +43,19 @@
   pointer-events: none;
 }
 
+/* Under the pie: SWAT READY, or SWAT IN 1.2 S while it cools (76, section 8). */
+.swatLine {
+  position: absolute;
+  left: 110px;
+  width: 100px;
+  top: 150px;
+  color: #1f2b19;
+  font-family: var(--font-pixel);
+  font-size: 4.5px;
+  text-align: center;
+  pointer-events: none;
+}
+
 .pips {
   display: flex;
   gap: 2px;

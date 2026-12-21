@@ -34,6 +34,11 @@ const D = BALANCE.minigames.dodge;
 export interface AnimalAttack {
   attack: AttackId;
   tweak?: Tweak;
+  /**
+   * How often it's picked by tier (I to V), against 1 for the rest: the
+   * Woods Monster's rune circles come more often higher up (76, section 9.2).
+   */
+  weightByTier?: readonly [number, number, number, number, number];
 }
 
 export interface Animal {
@@ -124,7 +129,11 @@ export const ANIMALS: Readonly<Record<AnimalId, Animal>> = {
     id: 'monster',
     name: 'Woods Monster',
     hud: 'Woods monster',
-    attacks: plain('fire', 'arms', 'hands', 'wisps', 'runes', 'ritual', 'glare', 'darkness'),
+    attacks: [
+      ...plain('fire', 'arms', 'hands', 'wisps', 'runes'),
+      { attack: 'ritual', weightByTier: D.ritual.poolWeight },
+      ...plain('glare', 'darkness'),
+    ],
   },
   eagle: {
     id: 'eagle',
@@ -201,7 +210,12 @@ export interface PoolEntry {
   attacker: Attacker;
   attack: AttackId;
   tweak: Tweak;
+  /** How often it's picked by tier, when it says (`AnimalAttack.weightByTier`). */
+  weightByTier?: readonly [number, number, number, number, number];
 }
+
+/** An entry's weight at a tier: its own, or 1. */
+export const weightAt = (e: PoolEntry, tier: Tier): number => e.weightByTier?.[tier - 1] ?? 1;
 
 /** Every attack an animal can make, ignoring tiers and switches (the Eagle's by his version). */
 function everything(animal: AnimalId, version: EagleVersion = 'eagle'): PoolEntry[] {
@@ -224,6 +238,7 @@ function everything(animal: AnimalId, version: EagleVersion = 'eagle'): PoolEntr
     attacker: animal,
     attack: x.attack,
     tweak: x.tweak ?? {},
+    ...(x.weightByTier ? { weightByTier: x.weightByTier } : {}),
   }));
 }
 

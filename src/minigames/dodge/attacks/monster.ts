@@ -3,10 +3,10 @@
  * 12). He's the night events' monster, with two cultists holding candles
  * beside the box, and he's meant to be really hard.
  *
- * - **Fire tongues** (Wyatt's idea; area): flames rise from the floor in
- *   columns with gaps between them, each column warned by embers and a "!"
- *   below the box. Tier II: a second set follows at once, in the gaps.
- *   Tier III: flames come down from the ceiling too, in the other columns.
+ * - **Fire** (Wyatt's idea; area; 76-daily-paths-geocache-and-gallery.md,
+ *   section 9.1): flames reach the far wall in columns, in two waves from
+ *   opposite sides, each burning column warned by a "!" at its end. A few
+ *   columns never burn and have no "!" (fewer at higher tiers).
  * - **Long arms** (Wyatt's idea; missile): two long arms reach out from
  *   behind his head, taking turns. One winds up beside him, aiming at the
  *   sprite (a dotted line and a "!"), then thrusts down along the line,
@@ -22,21 +22,29 @@
  *   toward the sprite, turning slowly, and fade after a while.
  * - **Rune beams** (area): lines flash, then burn. Tier III: sometimes a
  *   5-line star through the middle.
- * - **Ritual circle** (area): runes draw a ring around the sprite; when it
- *   closes, the inside erupts.
+ * - **Rune circles** (area; 76, section 9.2): runes draw a ring around the
+ *   sprite; when it closes it takes a color by tier: purple slows, red
+ *   hurts, yellow throws stars but speeds the sprite up, and blue's inside
+ *   is the only safe spot when its fire comes. Tiers IV and V make more
+ *   than one.
  * - **Darkness** (changer, Tier III second half): the box goes dark but for
  *   a light around the sprite; other attacks and their warnings go on.
  */
 import { BALANCE } from '../../../config/balance';
+import { int, weightedPick } from '../../../engine/rng';
+import type { RngState } from '../../../engine/types';
+import type { Tier } from '../../types';
 import {
   between,
   coin,
   count,
   DEG,
+  dist,
   edges,
   onSide,
   oneOf,
   SIDES,
+  spotIn,
   unit,
   type Box,
 } from '../geometry';
@@ -58,14 +66,21 @@ export const CANDLES: readonly Point[] = [
 
 // ── Parts ──────────────────────────────────────────────────────────────────
 
-/** A tongue of flame rising from the floor (or the ceiling) in one column of the box. */
+/**
+ * A flame rising from the floor (or the ceiling) in one column of the box,
+ * to the far wall (76, section 9.1).
+ */
 export interface FlamePart extends PartBase {
   kind: 'flame';
-  /** Its middle and width as shares of the box's width, and its height at most as a share of the box's height. */
+  /** Its middle and width as shares of the box's width (so it follows the box as it is now). */
   u: number;
   uw: number;
-  height: number;
   ceiling?: true;
+  /** The share of its length at full width; the rest narrows to its tip. */
+  fullFor: number;
+  /** Its wave, and when its "!" turns bright (wave 2's waits for wave 1 to rise). */
+  wave: 1 | 2;
+  brightAt: number;
   riseSec: number;
   flickerSec: number;
   sinkSec: number;
@@ -106,14 +121,45 @@ export interface BeamPart extends PartBase {
   endAt: number;
 }
 
-/** A ritual circle drawing itself around a spot; it erupts when it closes (`activeAt`). */
+/** A rune circle's colors (76, section 9.2). */
+export type RuneColor = 'purple' | 'red' | 'yellow' | 'blue';
+export const RUNE_COLORS: readonly RuneColor[] = ['purple', 'red', 'yellow', 'blue'];
+
+/**
+ * A rune circle drawing itself around a spot; when it closes (`activeAt`)
+ * it shows its color, which says what it does, until `endAt`.
+ */
 export interface RitualPart extends PartBase {
   kind: 'ritual';
   cx: number;
   cy: number;
   r: number;
   runes: number;
-  eruptSec: number;
+  /** Rolled at the start, shown when it closes. */
+  color: RuneColor;
+  endAt: number;
+  /** Blue: when its "!" shows, and when its fire starts coming in from the walls. */
+  bangAt?: number;
+  flamesAt?: number;
+  /** Yellow: the next ring of stars and its turn (radians). */
+  nextStarAt?: number;
+  starTurn?: number;
+  /** Yellow: whether the sprite was inside last step, and its speed-up. */
+  inside?: true;
+  boostUntil?: number;
+}
+
+/** One of a yellow rune circle's stars, flying out from its middle. */
+export interface RuneStarPart extends PartBase {
+  kind: 'runeStar';
+  child: true;
+  x0: number;
+  y0: number;
+  /** Its way (a unit vector), speed and size. */
+  dx: number;
+  dy: number;
+  speed: number;
+  r: number;
 }
 
 /**
@@ -156,15 +202,23 @@ export interface DarkPart extends PartBase {
 }
 
 export type MonsterPart =
-  FlamePart | HandPart | WispPart | BeamPart | RitualPart | GlarePart | ArmPart | DarkPart;
+  | FlamePart
+  | HandPart
+  | WispPart
+  | BeamPart
+  | RitualPart
+  | RuneStarPart
+  | GlarePart
+  | ArmPart
+  | DarkPart;
 
-// ── Fire tongues ───────────────────────────────────────────────────────────
+// ── Fire ───────────────────────────────────────────────────────────────────
 
 const F = D.fire;
 
-/** How tall a flame is now (units): rising, flickering, then sinking. */
+/** How long a flame is now (units): rising to the far wall, flickering, then sinking. */
 export function flameHeight(p: FlamePart, box: Box, time: number): number {
-  const full = p.height * box.h;
+  const full = box.h;
   const t = time - p.activeAt;
   if (t <= 0) return 0;
   if (t < p.riseSec) return full * (t / p.riseSec);
@@ -179,61 +233,139 @@ export function flameBase(p: FlamePart, box: Box): { x: number; y: number; w: nu
   return { x: e.left + p.u * box.w, y: p.ceiling ? e.top : e.bottom, w: p.uw * box.w };
 }
 
+/** The columns' range at a tier: [10–12] at Tiers I–II, [12–14] from III. */
+export const fireColumns = (tier: Tier): readonly [number, number] =>
+  tier <= 2 ? F.columns.low : F.columns.high;
+
+/**
+ * Which columns burn, and in which wave (76, section 9.1): `safe` columns
+ * never burn, one of them within reach of the sprite (`nearSafe`). The
+ * columns the sprite touches (`here`), and any between them and that safe
+ * column, wait for wave 2, so standing still survives wave 1 and there's
+ * always time to get across. The rest split about half and half.
+ */
+export function planFire(
+  rng: RngState,
+  n: number,
+  safeCount: number,
+  here: readonly number[],
+  nearSafe: readonly number[],
+): { safe: number[]; wave1: number[]; wave2: number[] } {
+  const all = Array.from({ length: n }, (_, c) => c);
+  const first = nearSafe.length ? oneOf(rng, nearSafe) : (here[0] ?? 0);
+  const safe = new Set([first]);
+  while (safe.size < Math.min(n - 1, safeCount)) {
+    safe.add(
+      oneOf(
+        rng,
+        all.filter((c) => !safe.has(c)),
+      ),
+    );
+  }
+  // On the way: from the columns the sprite touches to that safe one.
+  const lo = Math.min(first, ...here);
+  const hi = Math.max(first, ...here);
+  const burning = all.filter((c) => !safe.has(c));
+  // A seeded shuffle, then about half go first, never one on the way.
+  for (let i = burning.length - 1; i > 0; i--) {
+    const j = int(rng, 0, i);
+    [burning[i], burning[j]] = [burning[j]!, burning[i]!];
+  }
+  const firstCount = coin(rng) ? Math.floor(burning.length / 2) : Math.ceil(burning.length / 2);
+  const wave1: number[] = [];
+  const wave2: number[] = [];
+  for (const c of burning) {
+    if ((c < lo || c > hi) && wave1.length < firstCount) wave1.push(c);
+    else wave2.push(c);
+  }
+  const byCol = (a: number, b: number) => a - b;
+  return { safe: [...safe].sort(byCol), wave1: wave1.sort(byCol), wave2: wave2.sort(byCol) };
+}
+
+/**
+ * The columns a sprite at `x` touches: its own, and any whose flame would
+ * reach its hitbox (it may stand near a column's edge).
+ */
+export function columnsAt(box: Box, n: number, x: number): number[] {
+  const e = edges(box);
+  const colW = box.w / n;
+  const reach = (F.width * colW) / 2 + D.hitRadius;
+  const own = Math.max(0, Math.min(n - 1, Math.floor((x - e.left) / colW)));
+  return Array.from({ length: n }, (_, c) => c).filter(
+    (c) => c === own || Math.abs(e.left + (c + 0.5) * colW - x) < reach,
+  );
+}
+
 export const FIRE: AttackDef = {
   id: 'fire',
   name: 'Fire tongues',
   kind: 'area',
   start(ctx) {
-    const n = count(ctx.rng, F.columns);
-    const slots = 2 * n;
-    const set = (parity: number, warnAt: number, activeAt: number, ceiling: boolean) =>
-      Array.from({ length: n }, (_, j): FlamePart => ({
-        kind: 'flame',
-        ...base(ctx, warnAt, activeAt),
-        u: (2 * j + parity + 0.5) / slots,
-        uw: F.width / slots,
-        height: between(ctx.rng, F.height[0], F.height[1]),
-        ...(ceiling ? { ceiling: true as const } : {}),
-        riseSec: F.riseSec,
-        flickerSec: F.flickerSec,
-        sinkSec: F.sinkSec,
-      }));
-    const warn = warnFor(ctx);
-    const first = ctx.time + warn;
-    const parity = coin(ctx.rng) ? 0 : 1;
-    const parts = [...set(parity, ctx.time, first, false)];
-    if (from(ctx, F.ceilingFrom)) parts.push(...set(1 - parity, ctx.time, first, true));
-    if (from(ctx, F.secondFrom)) {
-      // The second set rises in the gaps as the first sinks: move across between them.
-      const second = first + F.riseSec + F.flickerSec;
-      parts.push(...set(1 - parity, second - warn, second, false));
-      if (from(ctx, F.ceilingFrom)) parts.push(...set(parity, second - warn, second, true));
-    }
-    return { parts, endsAt: 'parts' };
+    const tier = ctx.state.hudTier;
+    const box = ctx.box;
+    const e = edges(box);
+    const n = count(ctx.rng, fireColumns(tier));
+    const colW = box.w / n;
+    const mid = (c: number) => e.left + (c + 0.5) * colW;
+    const here = columnsAt(box, n, ctx.pos.x);
+    const near = Array.from({ length: n }, (_, c) => c).filter(
+      (c) => Math.abs(mid(c) - ctx.pos.x) <= F.reachToSafe,
+    );
+    const plan = planFire(ctx.rng, n, F.safe[tier - 1]!, here, near);
+    const first = ctx.time + warnFor(ctx);
+    const second = first + F.waveGapSec[tier - 1]!;
+    // Wave 1 from the floor or the ceiling (a coin flip), wave 2 from the other side.
+    const floorFirst = coin(ctx.rng);
+    const flame = (c: number, wave: 1 | 2): FlamePart => ({
+      kind: 'flame',
+      ...base(ctx, ctx.time, wave === 1 ? first : second),
+      u: (c + 0.5) / n,
+      uw: F.width / n,
+      ...((wave === 1) !== floorFirst ? { ceiling: true as const } : {}),
+      fullFor: F.fullFor,
+      wave,
+      brightAt: wave === 1 ? ctx.time : first,
+      riseSec: F.riseSec,
+      flickerSec: F.flickerSec,
+      sinkSec: F.sinkSec,
+    });
+    return {
+      parts: [...plan.wave1.map((c) => flame(c, 1)), ...plan.wave2.map((c) => flame(c, 2))],
+      endsAt: 'parts',
+    };
   },
 };
 
-/** A flame's hit shape now: a tall triangle on its base, or none. */
-export function flameShape(p: FlamePart, box: Box, time: number): Shape | null {
+/**
+ * A flame's hit shape now: full width for `fullFor` of its length (a
+ * rectangle), then narrowing to its tip (a triangle); none while it's down.
+ */
+export function flameShapes(p: FlamePart, box: Box, time: number): Shape[] {
   const h = flameHeight(p, box, time);
-  if (h < 0.5) return null;
+  if (h < 0.5) return [];
   const b = flameBase(p, box);
-  const tip = p.ceiling ? b.y + h : b.y - h;
-  return {
-    kind: 'triangle',
-    points: [
-      { x: b.x - b.w / 2, y: b.y },
-      { x: b.x + b.w / 2, y: b.y },
-      { x: b.x, y: tip },
-    ],
-  };
+  const body = h * p.fullFor;
+  const way = p.ceiling ? 1 : -1;
+  const neck = b.y + way * body;
+  const tip = b.y + way * h;
+  return [
+    { kind: 'rect', x: b.x - b.w / 2, y: Math.min(b.y, neck), w: b.w, h: body },
+    {
+      kind: 'triangle',
+      points: [
+        { x: b.x - b.w / 2, y: neck },
+        { x: b.x + b.w / 2, y: neck },
+        { x: b.x, y: tip },
+      ],
+    },
+  ];
 }
 
 const FLAME_RULES: PartRules<FlamePart> = {
-  shapes(p, w) {
-    const shape = flameShape(p, w.box, w.time);
-    return shape ? [shape] : [];
-  },
+  shapes: (p, w) => flameShapes(p, w.box, w.time),
+  // Dangerous from its "!" on: the bot and "Show hitboxes" see it at full length while it warns.
+  outline: (p, w) =>
+    flameShapes(p, w.box, Math.max(w.time, p.activeAt + p.riseSec * (w.time < p.activeAt ? 1 : 0))),
   done: (p, w) => w.time > p.activeAt + p.riseSec + p.flickerSec + p.sinkSec,
 };
 
@@ -428,7 +560,7 @@ const BEAM_RULES: PartRules<BeamPart> = {
   done: (p, w) => w.time > p.endAt + 0.1,
 };
 
-// ── Ritual circle ──────────────────────────────────────────────────────────
+// ── Rune circles ───────────────────────────────────────────────────────────
 
 const RI = D.ritual;
 
@@ -436,37 +568,226 @@ const RI = D.ritual;
 export const ritualDrawn = (p: RitualPart, time: number): number =>
   Math.max(0, Math.min(1, (time - p.warnAt) / Math.max(0.01, p.activeAt - p.warnAt)));
 
+/** Whether a rune circle is doing its color's thing now (closed and not yet gone). */
+export const ritualOn = (p: RitualPart, time: number): boolean =>
+  time >= p.activeAt && time < p.endAt;
+
+/** A rune circle's radius now: purple grows slowly to `grow` times its size. */
+export function ritualRadius(p: RitualPart, time: number): number {
+  if (p.color !== 'purple' || time <= p.activeAt) return p.r;
+  const u = Math.min(1, (time - p.activeAt) / RI.purple.sec);
+  return p.r * (1 + (RI.purple.grow - 1) * u);
+}
+
+/** The colors a tier can roll, by weight (76, section 9.2). */
+export function runeWeights(tier: Tier): { item: RuneColor; weight: number }[] {
+  const table = RI.colors[tier];
+  return RUNE_COLORS.flatMap((c) => {
+    const weight = table[c] ?? 0;
+    return weight > 0 ? [{ item: c, weight }] : [];
+  });
+}
+
+/**
+ * The colors for this many circles at once: each different, never blue with
+ * red (red in blue's only safe spot), so never two blues. Fewer if the
+ * tier's colors run out.
+ */
+export function rollRuneColors(rng: RngState, tier: Tier, n: number): RuneColor[] {
+  const out: RuneColor[] = [];
+  for (let k = 0; k < n; k++) {
+    const left = runeWeights(tier).filter(
+      (w) =>
+        !out.includes(w.item) &&
+        !(w.item === 'red' && out.includes('blue')) &&
+        !(w.item === 'blue' && out.includes('red')),
+    );
+    if (!left.length) break;
+    out.push(weightedPick(rng, left));
+  }
+  return out;
+}
+
+/** How many circles at once: 1 below Tier IV; [1–2] at IV and [2–3] at V. */
+export const runeCount = (rng: RngState, tier: Tier): number => {
+  const range = RI.count[tier];
+  return range ? count(rng, range) : 1;
+};
+
+/**
+ * Where the circles go: the first around the sprite, the others at random
+ * spots inside the box, at least `apart` from the others edge to edge. Their
+ * middles keep as far from the walls as the first's, so a circle can reach
+ * past the box's edge (at the biggest size, two can't sit side by side
+ * inside it). One that can't fit after a few tries is left out (the shrunk box).
+ */
+export function placeRunes(rng: RngState, box: Box, pos: Point, r: number, n: number): Point[] {
+  const e = edges(box);
+  const m = 6;
+  const out: Point[] = [
+    {
+      x: Math.min(e.right - m, Math.max(e.left + m, pos.x)),
+      y: Math.min(e.bottom - m, Math.max(e.top + m, pos.y)),
+    },
+  ];
+  for (let k = 1; k < n; k++) {
+    for (let tries = 0; tries < 24; tries++) {
+      const at = spotIn(rng, box, m);
+      if (out.every((o) => dist(o, at) >= 2 * r + RI.apart)) {
+        out.push(at);
+        break;
+      }
+    }
+  }
+  return out;
+}
+
 export const RITUAL: AttackDef = {
   id: 'ritual',
-  name: 'Ritual circle',
+  name: 'Rune circle',
   kind: 'area',
   start(ctx) {
-    const e = edges(ctx.box);
-    const m = 6;
-    return {
-      parts: [
-        {
-          kind: 'ritual',
-          ...base(ctx, ctx.time, ctx.time + warnFor(ctx, RI.drawSec)),
-          cx: Math.min(e.right - m, Math.max(e.left + m, ctx.pos.x)),
-          cy: Math.min(e.bottom - m, Math.max(e.top + m, ctx.pos.y)),
-          r: RI.radius,
-          runes: RI.runes,
-          eruptSec: RI.eruptSec,
-        },
-      ],
-      endsAt: 'parts',
-    };
+    const tier = ctx.state.hudTier;
+    const r = RI.radius[tier - 1]!;
+    const colors = rollRuneColors(ctx.rng, tier, runeCount(ctx.rng, tier));
+    const spots = placeRunes(ctx.rng, ctx.box, ctx.pos, r, colors.length);
+    const closeAt = ctx.time + warnFor(ctx, RI.drawSec);
+    const parts = spots.map((at, k): RitualPart => {
+      const color = colors[k]!;
+      const own = { kind: 'ritual' as const, ...base(ctx, ctx.time, closeAt) };
+      const circle = { cx: at.x, cy: at.y, r, runes: RI.runes, color };
+      if (color === 'blue') {
+        const bangAt = closeAt + between(ctx.rng, RI.blue.sec[0], RI.blue.sec[1]);
+        const flamesAt = bangAt + RI.blue.warnSec;
+        return {
+          ...own,
+          ...circle,
+          bangAt,
+          flamesAt,
+          endAt: flamesAt + RI.blue.inSec + RI.blue.burnSec,
+        };
+      }
+      if (color === 'yellow') {
+        return {
+          ...own,
+          ...circle,
+          endAt: closeAt + RI.yellow.sec,
+          nextStarAt: closeAt + RI.yellow.everySec,
+          starTurn: between(ctx.rng, 0, 2 * Math.PI),
+        };
+      }
+      return { ...own, ...circle, endAt: closeAt + RI[color].sec };
+    });
+    return { parts, endsAt: 'parts' };
   },
 };
 
+/** Whether a point is inside a rune circle now. */
+export const inRitual = (p: RitualPart, at: Point, time: number): boolean =>
+  dist(at, { x: p.cx, y: p.cy }) <= ritualRadius(p, time);
+
+/** Blue's fire now: how far in from the walls (0 to 1), or none. */
+export function blueFire(p: RitualPart, time: number): number | null {
+  if (p.color !== 'blue' || p.flamesAt === undefined) return null;
+  if (time < p.flamesAt || time > p.endAt) return null;
+  return Math.min(1, (time - p.flamesAt) / RI.blue.inSec);
+}
+
+/** Blue's fire as a hit shape: everywhere in the box but its circle, `share` of the way in. */
+export const blueShape = (p: RitualPart, box: Box, share: number): Shape => ({
+  kind: 'outside',
+  cx: p.cx,
+  cy: p.cy,
+  r: p.r,
+  box,
+  in: share,
+});
+
 const RITUAL_RULES: PartRules<RitualPart> = {
-  shapes(p, w, t0) {
-    // When it closes: the inside erupts.
-    if (w.time < p.activeAt || t0 > p.activeAt + p.eruptSec) return [];
-    return [{ kind: 'circle', x: p.cx, y: p.cy, r: p.r }];
+  update(p, w) {
+    if (!ritualOn(p, w.time) || p.color !== 'yellow') return { part: p };
+    const part: RitualPart = { ...p };
+    // Stepping in (or being inside when it closes) speeds the sprite up.
+    const inside = inRitual(p, w.pos, w.time);
+    if (inside && !p.inside) part.boostUntil = w.time + RI.yellow.boostSec;
+    if (inside) part.inside = true;
+    else delete part.inside;
+    // A ring of stars from its middle, turning a little each time.
+    const spawn: RuneStarPart[] = [];
+    let next = p.nextStarAt ?? Infinity;
+    let turn = p.starTurn ?? 0;
+    while (w.time >= next && next < p.endAt) {
+      for (let k = 0; k < RI.yellow.stars; k++) {
+        const a = turn + (k * 2 * Math.PI) / RI.yellow.stars;
+        spawn.push({
+          kind: 'runeStar',
+          id: w.nextId(),
+          round: p.round,
+          warnAt: next,
+          activeAt: next,
+          child: true,
+          x0: p.cx,
+          y0: p.cy,
+          dx: Math.cos(a),
+          dy: Math.sin(a),
+          speed: RI.yellow.speed,
+          r: RI.yellow.starRadius,
+        });
+      }
+      next += RI.yellow.everySec;
+      turn += RI.yellow.turnDeg * DEG;
+    }
+    part.nextStarAt = next;
+    part.starTurn = turn;
+    return spawn.length ? { part, spawn } : { part };
   },
-  done: (p, w) => w.time > p.activeAt + p.eruptSec + 0.2,
+  shapes(p, w) {
+    if (!ritualOn(p, w.time)) return [];
+    if (p.color === 'red') return [{ kind: 'circle', x: p.cx, y: p.cy, r: p.r }];
+    const share = blueFire(p, w.time);
+    return share === null ? [] : [blueShape(p, w.box, share)];
+  },
+  outline(p, w) {
+    // A red one is dangerous while it draws: step out before it closes.
+    if (p.color === 'red' && w.time < p.endAt) {
+      return [{ kind: 'circle', x: p.cx, y: p.cy, r: p.r }];
+    }
+    if (!ritualOn(p, w.time)) return [];
+    // Blue is dangerous from its "!" on: the bot heads inside, and "Show hitboxes" shows why.
+    if (p.color === 'blue' && w.time >= (p.bangAt ?? Infinity)) return [blueShape(p, w.box, 1)];
+    return [];
+  },
+  speed(p, w) {
+    if (p.color === 'yellow') {
+      return w.time < (p.boostUntil ?? -1) ? 1 + RI.yellow.boost : 1;
+    }
+    if (p.color === 'purple' && ritualOn(p, w.time) && inRitual(p, w.pos, w.time)) {
+      return RI.purple.slow;
+    }
+    return 1;
+  },
+  // A yellow circle's speed-up lasts after it's gone.
+  done: (p, w) => w.time > p.endAt + 0.2 && w.time >= (p.boostUntil ?? -1),
+};
+
+/** Where a star is now. */
+export const starAt = (p: RuneStarPart, time: number): Point => {
+  const t = Math.max(0, time - p.activeAt);
+  return { x: p.x0 + p.dx * p.speed * t, y: p.y0 + p.dy * p.speed * t };
+};
+
+const STAR_RULES: PartRules<RuneStarPart> = {
+  shapes(p, w) {
+    if (w.time < p.activeAt) return [];
+    const at = starAt(p, w.time);
+    return [{ kind: 'circle', x: at.x, y: at.y, r: p.r }];
+  },
+  // Gone once it's out of the box.
+  done(p, w) {
+    const at = starAt(p, w.time);
+    const e = edges(w.box);
+    return at.x < e.left - 4 || at.x > e.right + 4 || at.y < e.top - 4 || at.y > e.bottom + 4;
+  },
 };
 
 // ── Glare ──────────────────────────────────────────────────────────────────
@@ -718,6 +1039,7 @@ export const MONSTER_RULES: {
   wisp: WISP_RULES,
   beam: BEAM_RULES,
   ritual: RITUAL_RULES,
+  runeStar: STAR_RULES,
   glare: GLARE_RULES,
   arm: ARM_RULES,
   dark: DARK_RULES,
