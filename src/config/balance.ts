@@ -10744,6 +10744,30 @@ export const BALANCE = {
      */
     defaults: { master: 0.8, music: 0.6, ambience: 0.7, effects: 0.8 },
     /**
+     * Phone mode's sound runs at this sample rate (75-phone-memory-for-real.md,
+     * section 2): every decoded song and sound is half the size of 48 kHz.
+     * TODO(wyatt): listen on the phone; 32000 if it sounds dull.
+     */
+    phoneSampleRate: 24000,
+    /**
+     * Decoded sounds kept at most (MB, length × channels × 4) before the least
+     * recently played go (75, section 3). Sounds playing now and pinned ones
+     * stay. TODO(wyatt): [24] MB on a phone, [96] MB on a computer.
+     */
+    soundBudgetMb: { phone: 24, computer: 96 },
+    /**
+     * A sound shorter than this (s), from one of the title's common groups
+     * (`ui.`, `select.`, `card.` …), is pinned: never let go (75, section 3).
+     * TODO(wyatt): [1.5 s].
+     */
+    pinSec: 1.5,
+    /**
+     * After a sudden ending, the reopened hike's toast stays this long (s),
+     * with its PLAY MUSIC button (75, section 6). TODO(wyatt): [8 s], mine; the
+     * spec gives no time.
+     */
+    suddenToastSec: 8,
+    /**
      * The music player (section 5). Crossfades in seconds: a piece's
      * versions at dusk and dawn, and for weather; a new piece, starting on
      * the next bar line. Wind sweeps a low-pass between two frequencies;
@@ -10755,6 +10779,14 @@ export const BALANCE = {
      */
     music: {
       fade: { dayNight: 8, weather: 4, piece: 2 },
+      /**
+       * Only what plays stays decoded (75-phone-memory-for-real.md, section 1):
+       * a piece that faded out goes this long (s) after its fade, and a
+       * preloaded piece that hasn't started goes after `preloadDropSec`.
+       * TODO(wyatt): [1 s] and [30 s].
+       */
+      fadeHoldSec: 1,
+      preloadDropSec: 30,
       wind: { lowHz: 1200, highHz: 4000, sweepSec: 6 },
       heat: { cents: 8, hz: 0.2 },
       hurry: { lastSec: 10, rate: 1.06 },
@@ -11496,6 +11528,17 @@ export const BALANCE = {
       menuMapFps: 30,
       /** Covered by a window, the menu's map looks this often (ms) whether it's uncovered. Mine, not the spec's. */
       menuMapNapMs: 500,
+      /**
+       * The WebKit check before a phone PR (75-phone-memory-for-real.md,
+       * section 7.2; `tools/webkit-memory/`): the web process's memory (MB)
+       * at the end of `biomes.json` and settled in `station-continue.json`,
+       * and each one's peak. Nothing in the game reads these.
+       * TODO(wyatt): [1,050] / [1,250] and [900] / [1,000] MB.
+       */
+      webkitBudgetMb: {
+        biomes: { end: 1050, peak: 1250 },
+        stationContinue: { settled: 900, peak: 1000 },
+      },
     },
     /**
      * The bar every screen is measured against (71, section 7), and the

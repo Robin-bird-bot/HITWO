@@ -17,8 +17,20 @@
  * A gate (`setGate(name, patterns)`, 59-injuries-slots-and-black-diamond.md,
  * section 5) refuses every sound it names until it's cleared, and logs each
  * refusal: the Minigame Gallery keeps out `night.*`, `amb.*` and `weather.*`.
+ *
+ * Memory on a phone (75-phone-memory-for-real.md, sections 2 and 3):
+ * - In Phone mode the context runs at [24 kHz], so every decoded sound is
+ *   half the size (old Safari, refusing the option, gets the usual rate).
+ * - Decoded sounds stay within a budget ([24] MB on a phone, [96] MB on a
+ *   computer). Over it, the least recently played go first, but never a sound
+ *   playing now or a pinned one: shorter than [1.5] s, from the title's common
+ *   groups. A loop that stops is let go when its fade ends. A sound played
+ *   after it went is fetched (from the browser's cache) and decoded again.
+ * - Lean (after a sudden ending, section 6): only the pinned sounds are kept.
  */
 import { BALANCE } from '../config/balance';
+import { isPhone } from '../ui/app/device';
+import { isCommonSound } from './commonSounds';
 import {
   BUSES,
   fileUrl,
@@ -84,6 +96,28 @@ export const gateMatches = (id: string, pattern: string): boolean =>
   pattern.endsWith('*') ? id.startsWith(pattern.slice(0, -1)) : id === pattern;
 
 const now = () => (typeof performance === 'undefined' ? Date.now() : performance.now());
+
+/** A decoded sound's size in bytes: 32-bit samples on every channel. */
+const sizeOf = (b: AudioBuffer): number => b.length * b.numberOfChannels * 4;
+
+/** MB for the Sound tab: one decimal under 10. */
+export const mbText = (mb: number): string =>
+  mb < 10 ? (Math.round(mb * 10) / 10).toFixed(1) : String(Math.round(mb));
+
+/**
+ * The context: at the phone's lower rate in Phone mode (75, section 2), or the
+ * usual one if the browser refuses the option.
+ */
+export function makeContext(phone: boolean): AudioContext {
+  if (phone) {
+    try {
+      return new AudioContext({ sampleRate: A.phoneSampleRate });
+    } catch {
+      // Old Safari: no sampleRate option. The usual rate.
+    }
+  }
+  return new AudioContext();
+}
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
 class Loop implements LoopHandle {
@@ -95,6 +129,8 @@ class Loop implements LoopHandle {
   private level: number;
   private rate = 1;
   private stopped = false;
+  /** The file it plays, once picked. */
+  file: string | null = null;
 
   constructor(engine: AudioEngine, id: string, options: LoopOptions) {
     this.engine = engine;
@@ -121,9 +157,19 @@ class Loop implements LoopHandle {
     source.loop = true;
     source.playbackRate.value = this.rate;
     source.connect(gain).connect(this.engine.busInput(entry.bus) ?? context.destination);
+    // Let go of when its fade has ended (75, section 3).
+    source.onended = () => {
+      source.disconnect();
+      this.engine.loopEnded(this);
+    };
     source.start(t);
     this.source = source;
     this.gain = gain;
+  }
+
+  /** Has it started playing? */
+  get started(): boolean {
+    return this.source !== null;
   }
 
   fadeOut(seconds = 0.5): void {
@@ -176,8 +222,18 @@ class AudioEngine {
   private ducks = new Map<Bus, Map<string, number>>();
   private bytes = new Map<string, Promise<ArrayBuffer | null>>();
   private buffers = new Map<string, Promise<AudioBuffer | null>>();
-  /** Decoded files, for their lengths. */
+  /** Decoded files, for their lengths and the budget. */
   private decoded = new Map<string, AudioBuffer>();
+  /** When each decoded file was last played or decoded (a counter), for the budget. */
+  private lastUse = new Map<string, number>();
+  private useCount = 0;
+  /** How many voices and loops play each file now: those are never let go. */
+  private inUse = new Map<string, number>();
+  private voiceFile = new Map<Voice, string>();
+  /** Each file's sound id, for the pin rule. */
+  private fileIds = new Map<string, string>();
+  /** Only the pinned sounds kept (after a sudden ending, 75 section 6). */
+  private lean = false;
   private voices: Voice[] = [];
   private lastStart = new Map<string, number>();
   private lastVersion = new Map<string, number>();
@@ -212,7 +268,12 @@ class AudioEngine {
     this.loading = fetch(`${siteBase}assets/audio/manifest.json`)
       .then((r) => (r.ok ? r.json() : null))
       .then((raw: unknown) => {
-        this.manifest = parseManifest(raw);
+        const manifest = parseManifest(raw);
+        this.manifest = manifest;
+        this.fileIds.clear();
+        for (const [id, e] of Object.entries(manifest?.sounds ?? {})) {
+          for (const f of e.files) if (!this.fileIds.has(f)) this.fileIds.set(f, id);
+        }
         // Loops asked for while it loaded: the ones with files start (once there's a context).
         for (const l of [...this.loops]) {
           if (!this.playable(l.id)) this.loops.delete(l);
@@ -229,7 +290,7 @@ class AudioEngine {
   unlock(): AudioContext | null {
     if (!this.context) {
       try {
-        this.context = new AudioContext();
+        this.context = makeContext(isPhone());
       } catch {
         return null;
       }
@@ -357,6 +418,8 @@ class AudioEngine {
       },
     };
     this.voices.push(voice);
+    this.voiceFile.set(voice, file);
+    this.use(file);
     this.changed();
 
     void this.buffer(file).then((buffer) => {
@@ -402,6 +465,89 @@ class AudioEngine {
 
   forgetLoop(l: Loop): void {
     if (this.loops.delete(l)) this.changed();
+    // A loop stopped before it started: what it loaded goes now.
+    if (!l.started && l.file) this.release(l.file);
+  }
+
+  /** A loop's fade has ended: its file goes, unless something else plays it or it's pinned. */
+  loopEnded(l: Loop): void {
+    if (!l.file) return;
+    this.unuse(l.file);
+    this.release(l.file);
+  }
+
+  /**
+   * Lean (75, section 6): only the pinned sounds are kept, so everything else
+   * goes as soon as it stops. Off, the usual budget.
+   */
+  setLean(on: boolean): void {
+    if (this.lean === on) return;
+    this.lean = on;
+    this.trim();
+    this.changed();
+  }
+
+  /** The decoded sounds kept now (MB), the budget (MB) and how many files. */
+  memory(): { mb: number; budgetMb: number; n: number } {
+    let bytes = 0;
+    for (const b of this.decoded.values()) bytes += sizeOf(b);
+    return { mb: bytes / 1e6, budgetMb: this.budgetMb(), n: this.decoded.size };
+  }
+
+  /** The budget now: none past the pinned sounds when lean. */
+  private budgetMb(): number {
+    if (this.lean) return 0;
+    return isPhone() ? A.soundBudgetMb.phone : A.soundBudgetMb.computer;
+  }
+
+  /** Short and common: never let go. */
+  private pinned(file: string): boolean {
+    const b = this.decoded.get(file);
+    const id = this.fileIds.get(file);
+    return !!b && !!id && b.duration < A.pinSec && isCommonSound(id);
+  }
+
+  private use(file: string): void {
+    this.inUse.set(file, (this.inUse.get(file) ?? 0) + 1);
+    this.lastUse.set(file, ++this.useCount);
+  }
+
+  private unuse(file: string): void {
+    const n = (this.inUse.get(file) ?? 0) - 1;
+    if (n > 0) this.inUse.set(file, n);
+    else this.inUse.delete(file);
+  }
+
+  /** Lets go of a decoded file now, unless it's playing or pinned. */
+  private release(file: string): void {
+    if (this.inUse.has(file) || this.pinned(file)) return;
+    if (this.drop(file)) this.changed();
+  }
+
+  private drop(file: string): boolean {
+    const had = this.decoded.delete(file);
+    // A file still decoding keeps its promise: it's let go of after.
+    if (had) this.buffers.delete(file);
+    this.lastUse.delete(file);
+    return had;
+  }
+
+  /** Over the budget, the least recently played go first (not playing, not pinned). */
+  private trim(): void {
+    const budget = this.budgetMb() * 1e6;
+    let total = 0;
+    for (const b of this.decoded.values()) total += sizeOf(b);
+    if (total <= budget) return;
+    const order = [...this.decoded.keys()]
+      .filter((f) => !this.inUse.has(f) && !this.pinned(f))
+      .sort((a, b) => (this.lastUse.get(a) ?? 0) - (this.lastUse.get(b) ?? 0));
+    let changed = false;
+    for (const f of order) {
+      if (total <= budget) break;
+      total -= sizeOf(this.decoded.get(f)!);
+      changed = this.drop(f) || changed;
+    }
+    if (changed) this.changed();
   }
 
   /** Fetches these sounds' files ahead of time (and decodes them once the context exists). */
@@ -471,15 +617,29 @@ class AudioEngine {
   private async beginLoop(l: Loop): Promise<void> {
     const entry = this.entry(l.id);
     const context = this.context;
-    if (!entry || !context || l.done) return;
+    if (!entry || !context || l.done || l.file) return;
     const file = entry.files[Math.floor(Math.random() * entry.files.length)] ?? '';
-    l.begin(context, entry, await this.buffer(file));
+    l.file = file;
+    this.use(file);
+    const buffer = await this.buffer(file);
+    l.begin(context, entry, buffer);
+    // Stopped while it loaded (or nothing to play): it isn't playing, so it can go.
+    if (!l.started) {
+      this.unuse(file);
+      this.release(file);
+    }
   }
 
   private forgetVoice(v: Voice): void {
     const i = this.voices.indexOf(v);
     if (i >= 0) {
       this.voices.splice(i, 1);
+      const file = this.voiceFile.get(v);
+      this.voiceFile.delete(v);
+      if (file !== undefined) {
+        this.unuse(file);
+        this.trim();
+      }
       this.changed();
     }
   }
@@ -507,7 +667,13 @@ class AudioEngine {
         if (!bytes) return null;
         try {
           const buffer = await context.decodeAudioData(bytes);
-          this.decoded.set(file, buffer);
+          // Let go of while it decoded: kept only if something still wants it.
+          if (this.buffers.get(file) === p) {
+            this.decoded.set(file, buffer);
+            this.lastUse.set(file, ++this.useCount);
+            this.trim();
+            this.changed();
+          }
           return buffer;
         } catch {
           return null;

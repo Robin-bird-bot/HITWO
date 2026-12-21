@@ -8,9 +8,15 @@
  * pitch wobble in a heatwave (Claude's ideas). A minigame's last seconds
  * raise the playback rate. With no songs in the manifest yet, it plays
  * nothing.
+ *
+ * Only what plays stays decoded (75-phone-memory-for-real.md, section 1): a
+ * decoded song is about 25 times its file, and a phone runs out. Kept are the
+ * playing piece's versions, the piece fading out until its fade has ended
+ * (+[1] s), and at most one preloaded piece for [30] s. Going back to a piece
+ * decodes it again. After a sudden ending the music can be held (section 6).
  */
 import { BALANCE } from '../config/balance';
-import { audio } from './engine';
+import { audio, mbText } from './engine';
 import { pickFormat } from './manifest';
 import {
   chooseMusic,
@@ -34,13 +40,23 @@ interface Playing extends NowPlaying {
   versions: Map<string, { gain: GainNode; source: AudioBufferSourceNode }>;
 }
 
-class MusicPlayer {
+export class MusicPlayer {
   private manifest: MusicManifest = { pieces: {} };
   private siteBase = '/';
   private format: 'ogg' | 'mp3' = 'ogg';
   private scene: MusicScene = { place: 'none' };
   private playing: Playing | null = null;
   private buffers = new Map<string, Promise<AudioBuffer | null>>();
+  /** The decoded files among `buffers`, for the Sound tab's `kept` line. */
+  private decoded = new Map<string, AudioBuffer>();
+  /** The piece a start is loading now: kept while it loads. */
+  private starting: string | null = null;
+  /** The one preloaded piece, until it starts or its wait runs out. */
+  private preloaded: { piece: string; timer: ReturnType<typeof setTimeout> } | null = null;
+  /** Lets go of what's no longer playing once a fade has ended. */
+  private releaseTimer: ReturnType<typeof setTimeout> | null = null;
+  /** No music at all while held (after a sudden ending, section 6). */
+  private held = false;
   private chain: {
     filter: BiquadFilterNode;
     sweep: GainNode;
@@ -135,12 +151,46 @@ class MusicPlayer {
     return p ? { bpm: p.bpm, firstBeat: p.firstBeat ?? 0 } : null;
   }
 
-  /** Starts fetching and decoding a piece now, so it can start on time later (the menu song on the pick). */
+  /**
+   * Starts fetching and decoding a piece now, so it can start on time later
+   * (the menu song on the pick). One preload at a time: an earlier one goes,
+   * and this one goes too if it hasn't started within [30] s.
+   */
   preload(piece: string): void {
     const c = audio.context;
     const p = this.manifest.pieces[piece];
-    if (!c || !p) return;
+    if (!c || !p || this.held) return;
+    if (this.preloaded?.piece !== piece) {
+      this.dropPreload();
+      const timer = setTimeout(() => {
+        if (this.preloaded?.piece === piece) this.dropPreload();
+      }, M.preloadDropSec * 1000);
+      this.preloaded = { piece, timer };
+    }
     for (const file of Object.values(p.versions)) void this.load(c, file);
+  }
+
+  /**
+   * Holds the music (75, section 6): nothing plays until it's let go. A
+   * reopened hike after a sudden ending starts held.
+   */
+  hold(on: boolean): void {
+    if (this.held === on) return;
+    this.held = on;
+    if (on) this.dropPreload();
+    this.apply();
+    this.info();
+  }
+
+  get isHeld(): boolean {
+    return this.held;
+  }
+
+  /** The decoded songs kept now: how many files and how many MB (length × channels × 4). */
+  memory(): { n: number; mb: number } {
+    let bytes = 0;
+    for (const b of this.decoded.values()) bytes += b.length * b.numberOfChannels * 4;
+    return { n: this.decoded.size, mb: bytes / 1e6 };
   }
 
   /** Where the game is: the music follows. */
@@ -170,13 +220,86 @@ class MusicPlayer {
   private load(c: AudioContext, file: string): Promise<AudioBuffer | null> {
     let p = this.buffers.get(file);
     if (!p) {
-      p = fetch(this.url(file))
+      const loading: Promise<AudioBuffer | null> = fetch(this.url(file))
         .then((r) => (r.ok ? r.arrayBuffer() : null))
         .then((bytes) => (bytes ? c.decodeAudioData(bytes) : null))
-        .catch(() => null);
+        .catch(() => null)
+        .then((buffer) => {
+          // Let go of while it loaded: it isn't kept (a start that uses it keeps it again).
+          if (buffer && this.buffers.get(file) === loading) {
+            this.decoded.set(file, buffer);
+            this.info();
+          }
+          return buffer;
+        });
+      p = loading;
       this.buffers.set(file, p);
     }
     return p;
+  }
+
+  /** A piece's version files. */
+  private filesOf(piece: string | null | undefined): string[] {
+    const p = piece ? this.manifest.pieces[piece] : undefined;
+    return p ? Object.values(p.versions) : [];
+  }
+
+  /** What stays decoded: the playing piece, the one loading to start, and the preload. */
+  private keep(): Set<string> {
+    return new Set([
+      ...this.filesOf(this.playing?.piece),
+      ...this.filesOf(this.starting),
+      ...this.filesOf(this.preloaded?.piece),
+    ]);
+  }
+
+  /** Lets go of every decoded song that isn't kept; with no reference left, the browser frees it. */
+  private release(): void {
+    const keep = this.keep();
+    let changed = false;
+    for (const file of [...this.buffers.keys()]) {
+      if (keep.has(file)) continue;
+      this.buffers.delete(file);
+      this.decoded.delete(file);
+      changed = true;
+    }
+    if (changed) this.info();
+  }
+
+  /** Lets go once this many seconds have passed (a fade's end and [1] s); a later call moves it. */
+  private releaseIn(seconds: number): void {
+    if (this.releaseTimer) clearTimeout(this.releaseTimer);
+    this.releaseTimer = setTimeout(
+      () => {
+        this.releaseTimer = null;
+        this.release();
+      },
+      Math.max(0, seconds) * 1000,
+    );
+  }
+
+  /** The preload goes, unless it's playing or starting. */
+  private dropPreload(): void {
+    const p = this.preloaded;
+    if (!p) return;
+    clearTimeout(p.timer);
+    this.preloaded = null;
+    // Only its own files go now; a fading piece waits for its fade.
+    const keep = this.keep();
+    for (const file of this.filesOf(p.piece)) {
+      if (keep.has(file)) continue;
+      this.buffers.delete(file);
+      this.decoded.delete(file);
+    }
+    this.info();
+  }
+
+  /** The decoded buffers a start uses are kept, even if they were let go while they loaded. */
+  private remember(file: string, buffer: AudioBuffer): void {
+    if (!this.decoded.has(file)) {
+      this.decoded.set(file, buffer);
+      this.buffers.set(file, Promise.resolve(buffer));
+    }
   }
 
   /** The filter and the two slow oscillators, made once. */
@@ -219,7 +342,7 @@ class MusicPlayer {
   private apply(): void {
     const c = audio.context;
     if (!c) return;
-    const want = chooseMusic(this.scene, this.manifest);
+    const want = this.held ? null : chooseMusic(this.scene, this.manifest);
     this.applyWeather(c, want?.piece);
     const plan = planMusic(
       this.playing,
@@ -230,6 +353,7 @@ class MusicPlayer {
       this.scene.immediate,
     );
     const turn = ++this.turn;
+    if (plan.kind !== 'start') this.starting = null;
     if (plan.kind === 'keep') {
       this.info();
       return;
@@ -246,20 +370,33 @@ class MusicPlayer {
     if (plan.kind === 'stop') {
       this.fadeOut(c, plan.at, plan.fade);
       this.playing = null;
+      // The stopped piece goes once its fade has ended.
+      this.releaseIn(Math.max(0, plan.at - c.currentTime) + plan.fade + M.fadeHoldSec);
       this.info();
       return;
     }
     if (plan.kind !== 'start') return;
     const piece = this.manifest.pieces[plan.piece];
     if (!piece) return;
+    this.starting = plan.piece;
+    if (this.preloaded?.piece === plan.piece) {
+      clearTimeout(this.preloaded.timer);
+      this.preloaded = null;
+    }
     const names = Object.keys(piece.versions);
     void Promise.all(names.map((n) => this.load(c, piece.versions[n] ?? ''))).then((buffers) => {
       if (turn !== this.turn) return;
+      this.starting = null;
       // A missing file (the Andante on the live site) plays nothing, quietly.
       if (!buffers.some((b) => b)) {
+        this.release();
         this.info();
         return;
       }
+      names.forEach((n, i) => {
+        const b = buffers[i];
+        if (b) this.remember(piece.versions[n] ?? '', b);
+      });
       const range = loopRange(piece);
       const chain = this.ensureChain(c);
       // Loading may have taken a while: the bar line it waits for is still the plan's, or the next one.
@@ -286,8 +423,11 @@ class MusicPlayer {
         source.start(at);
         versions.set(name, { gain, source });
       });
-      if (this.playing) this.fadeOut(c, at, plan.fade || M.fade.piece);
+      const fade = plan.fade || M.fade.piece;
+      if (this.playing) this.fadeOut(c, at, fade);
       this.playing = { piece: plan.piece, version: plan.version, startedAt: at, out, versions };
+      // Every other song goes once the old piece's fade has ended.
+      this.releaseIn(at - c.currentTime + fade + M.fadeHoldSec);
       this.info();
     });
   }
@@ -311,11 +451,15 @@ class MusicPlayer {
   private info(): void {
     const p = this.playing;
     const pieces = Object.keys(this.manifest.pieces).length;
+    const { n, mb } = this.memory();
     audio.setInfo(
       'music',
-      p
+      (p
         ? `${p.piece} · ${p.version}${this.rate !== 1 ? ` · ×${this.rate}` : ''}`
-        : `off (${this.scene.place}${pieces ? '' : ', no songs yet'})`,
+        : this.held
+          ? 'held (after a sudden ending)'
+          : `off (${this.scene.place}${pieces ? '' : ', no songs yet'})`) +
+        ` · kept ${n} file${n === 1 ? '' : 's'} · ${mbText(mb)} MB`,
     );
   }
 }
