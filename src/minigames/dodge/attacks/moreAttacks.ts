@@ -1,11 +1,12 @@
 /**
- * Claude's ideas (docs/design/12-minigames-dodge.md, section 6): attacks
- * suggested on top of Wyatt's list. Wyatt keeps or cuts them after playing,
- * and the testing tab's "Include Claude's ideas" switches them all off.
+ * More attacks for the Bear, Bear with a Sword, the Bobcat, the Squirrel Army
+ * and the Stampede (docs/design/12-minigames-dodge.md, section 6). They
+ * were suggested on top of Wyatt's list; he played them all and kept them
+ * as ordinary attacks (76-daily-paths-geocache-and-gallery.md, section 7).
  *
  * Everything for them is here, so cutting one means removing it from this
  * file, from the animals' lists (animals.ts) and its drawing
- * (ui/minigames/dodge/parts/ClaudesIdeasParts.tsx).
+ * (ui/minigames/dodge/parts/MoreAttackParts.tsx).
  *
  * - **Shout** (Bear; it was Roar): a burst of small arc waves from the
  *   bear's mouth toward the sprite, spreading as they go; step sideways out
@@ -169,7 +170,7 @@ export interface HerdPart extends PartBase {
   vx: number;
 }
 
-export type ClaudePart =
+export type MorePart =
   | ShoutPart
   | HugPart
   | DropPart
@@ -197,7 +198,6 @@ export const SHOUT: AttackDef = {
   id: 'shout',
   name: 'Shout',
   kind: 'area',
-  claudesIdea: true,
   start(ctx) {
     const mouth = mouthOf(ctx.box);
     const e = edges(ctx.box);
@@ -269,7 +269,6 @@ export const HUG: AttackDef = {
   id: 'hug',
   name: 'Bear hug',
   kind: 'changer',
-  claudesIdea: true,
   start(ctx) {
     // A changer: other attacks keep coming while the walls are in.
     const hug: HugPart = {
@@ -314,7 +313,6 @@ export const HONEY: AttackDef = {
   id: 'honey',
   name: 'Honey drips',
   kind: 'missile',
-  claudesIdea: true,
   start(ctx) {
     const e = edges(ctx.box);
     const n = count(ctx.rng, HO.columns);
@@ -381,7 +379,6 @@ export const X_SLASH: AttackDef = {
   id: 'xSlash',
   name: 'X slash',
   kind: 'area',
-  claudesIdea: true,
   start(ctx) {
     const e = edges(ctx.box);
     const first = ctx.time + warnFor(ctx);
@@ -433,7 +430,6 @@ export const THROWN: AttackDef = {
   id: 'thrown',
   name: 'Thrown sword',
   kind: 'missile',
-  claudesIdea: true,
   start(ctx) {
     const e = edges(ctx.box);
     const ltr = coin(ctx.rng);
@@ -531,7 +527,6 @@ export const DASH: AttackDef = {
   id: 'dash',
   name: 'Zigzag dash',
   kind: 'missile',
-  claudesIdea: true,
   start(ctx) {
     const box = ctx.box;
     const e = edges(box);
@@ -595,7 +590,6 @@ export const LANDING_SWIPE: AttackDef = {
   id: 'landingSwipe',
   name: 'Landing swipe',
   kind: 'missile',
-  claudesIdea: true,
   start(ctx) {
     const land = pounce(ctx, { ...ctx.pos }, ctx.time, ctx.time + warnFor(ctx, D.pounce.growSec));
     // A curved row of claws bursts out from the landing spot, warned during the shadow.
@@ -621,7 +615,6 @@ export const PINECONES: AttackDef = {
   id: 'pinecones',
   name: 'Pinecone rain',
   kind: 'missile',
-  claudesIdea: true,
   start(ctx) {
     const e = edges(ctx.box);
     const n = count(ctx.rng, ctx.easy ? PC.easyColumns : PC.columns);
@@ -731,7 +724,6 @@ export const SCURRY: AttackDef = {
   id: 'scurry',
   name: 'Wall scurry',
   kind: 'missile',
-  claudesIdea: true,
   start(ctx) {
     const { corners, length } = scurryLoop(ctx.box);
     // Start at a corner.
@@ -823,7 +815,6 @@ export const HERD: AttackDef = {
   id: 'herd',
   name: 'Herd rush',
   kind: 'area',
-  claudesIdea: true,
   start(ctx) {
     const e = edges(ctx.box);
     const lanes = Math.max(2, Math.floor(ctx.box.h / HR.lane));
@@ -878,7 +869,7 @@ const HERD_RULES: PartRules<HerdPart> = {
 
 // ── The lists ──────────────────────────────────────────────────────────────
 
-export const CLAUDES_IDEAS: readonly AttackDef[] = [
+export const MORE_ATTACKS: readonly AttackDef[] = [
   SHOUT,
   HUG,
   HONEY,
@@ -891,8 +882,8 @@ export const CLAUDES_IDEAS: readonly AttackDef[] = [
   HERD,
 ];
 
-export const CLAUDE_RULES: {
-  [K in ClaudePart['kind']]: PartRules<Extract<ClaudePart, { kind: K }>>;
+export const MORE_RULES: {
+  [K in MorePart['kind']]: PartRules<Extract<MorePart, { kind: K }>>;
 } = {
   shout: SHOUT_RULES,
   hug: HUG_RULES,

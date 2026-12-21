@@ -14,14 +14,13 @@
  *   At Level 3 it walks to a new spot during the warning.
  * - **Ant Hill** (changer, Level 2 and up): a crack, then a hill rises. It's
  *   solid, and it fires ants at the sprite while it's up.
- * - **Leafcutter Parade** (Claude's idea; missile): a row of ants carrying
+ * - **Leafcutter Parade** (missile): a row of ants carrying
  *   leaves crosses the box, with gaps to slip through.
- * - **Crumb Rush** (Claude's idea, Level 3; missile): crumbs drop, then ants
+ * - **Crumb Rush** (Level 3; missile): crumbs drop, then ants
  *   pour in from all the walls straight at the nearest one.
  *
  * The fire ants don't hit by touch (only their blasts), so standing by the
- * safe one is safe. Claude's ideas are here with the rest, marked
- * `claudesIdea`.
+ * safe one is safe.
  */
 import { BALANCE } from '../../../config/balance';
 import { int, nextFloat, shuffle } from '../../../engine/rng';
@@ -643,7 +642,7 @@ const WALKER_RULES: PartRules<WalkerPart> = {
   },
 };
 
-// ── Leafcutter Parade (Claude's idea) ──────────────────────────────────────
+// ── Leafcutter Parade ──────────────────────────────────────────────────────
 
 const PA = AN.parade;
 
@@ -671,7 +670,6 @@ export const LEAFCUTTER: AttackDef = {
   id: 'leafcutter',
   name: 'Leafcutter Parade',
   kind: 'missile',
-  claudesIdea: true,
   start(ctx) {
     const side = oneOf(ctx.rng, SIDES);
     const e = edges(ctx.box);
@@ -714,7 +712,7 @@ const PARADE_RULES: PartRules<ParadePart> = {
   },
 };
 
-// ── Crumb Rush (Claude's idea) ─────────────────────────────────────────────
+// ── Crumb Rush ─────────────────────────────────────────────────────────────
 
 const CR = AN.crumbs;
 
@@ -736,7 +734,6 @@ export const CRUMB_RUSH: AttackDef = {
   id: 'crumbRush',
   name: 'Crumb Rush',
   kind: 'missile',
-  claudesIdea: true,
   start(ctx) {
     const n = ctx.state.hudTier === 5 ? CR.tierFive : CR.count;
     const crumbs: Point[] = [];

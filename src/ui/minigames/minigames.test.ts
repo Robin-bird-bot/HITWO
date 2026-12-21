@@ -522,7 +522,7 @@ describe('the minigame list', () => {
       expect(info.lineUp).toBe(true);
     }
     // Dodge: Animal, Version (the Eagle only), Floor (47, section 9.2), Weather (53, section 9),
-    // Walls (56, section 10.3), Attack, Overlaps, Level, Include Claude's ideas, Show hitboxes, Portrait style and motion,
+    // Walls (56, section 10.3), Attack, Overlaps, Level, Show hitboxes, Portrait style and motion,
     // Tier, Hikers, Lives (1 to 3), Length (10 to 60 s) and Switch every (3 to 10 s).
     expect(ids(DODGE)).toEqual([
       'animal',
@@ -533,7 +533,6 @@ describe('the minigame list', () => {
       'attack',
       'overlaps',
       'level',
-      'ideas',
       'hitboxes',
       'motion',
       'tier',
@@ -547,7 +546,6 @@ describe('the minigame list', () => {
       attack: 'all',
       overlaps: 'auto',
       level: 'auto',
-      ideas: 'on',
       hitboxes: 'off',
       motion: 'on',
       lives: 'auto',
@@ -567,7 +565,7 @@ describe('the minigame list', () => {
     expect(cleanSettings(FIND_PATH, { fog: 'on' }, TEST_HIKERS).fog).toBe('on');
   });
 
-  it('Dodge’s Animal and Attack: twelve animals; the Attack list follows the Animal, the level (from the Tier or the Level setting) and Claude’s ideas', () => {
+  it('Dodge’s Animal and Attack: twelve animals; the Attack list follows the Animal, the level (from the Tier or the Level setting)', () => {
     const animal = DODGE.settings.find((s) => s.id === 'animal');
     const attack = DODGE.settings.find((s) => s.id === 'attack');
     if (animal?.kind !== 'pick' || attack?.kind !== 'pick' || !attack.optionsFor) {
@@ -588,10 +586,10 @@ describe('the minigame list', () => {
       'Abominable Snowgirl',
     ]);
     expect(animal.menu && attack.menu).toBe(true);
-    // Nov 26: their attacks in the picker, Claude's ideas marked.
+    // Nov 26: their attacks in the picker (every one an ordinary attack since 76, section 7).
     const open26 = (settings: Record<string, string | number>) =>
       attack.optionsFor!(settings).map((o) => `${o.id}${o.disabled ? ' (closed)' : ''}`);
-    expect(open26({ animal: 'gunBear', tier: 3, ideas: 'on' })).toEqual([
+    expect(open26({ animal: 'gunBear', tier: 3 })).toEqual([
       'all',
       'aimedShot',
       'rapidFire',
@@ -609,17 +607,19 @@ describe('the minigame list', () => {
       attack.optionsFor!({ animal: 'gunBear', tier: 4 }).find((o) => o.id === 'bulletRing')
         ?.disabled,
     ).toBeFalsy();
-    expect(open26({ animal: 'ants', tier: 2, ideas: 'off' })).toEqual([
+    expect(open26({ animal: 'ants', tier: 2 })).toEqual([
       'all',
       'marching',
       'antMill',
+      'leafcutter',
       'fireAnts (closed)',
       'antHill (closed)',
+      'crumbRush (closed)',
     ]);
     const open = (settings: Record<string, string | number>) =>
       attack.optionsFor!(settings).map((o) => `${o.id}${o.disabled ? ' (closed)' : ''}`);
     // A Bear isn't at Tier I: it plays its lowest level, 1. At Tier II it's Level 1 too.
-    expect(open({ animal: 'bear', tier: 2, ideas: 'on' })).toEqual([
+    expect(open({ animal: 'bear', tier: 2 })).toEqual([
       'all',
       'claws',
       'bite',
@@ -627,22 +627,20 @@ describe('the minigame list', () => {
       'hug (closed)',
       'honey (closed)',
     ]);
-    expect(open({ animal: 'bear', tier: 3, ideas: 'off' })).toEqual(['all', 'claws', 'bite']);
-    expect(attack.optionsFor({ animal: 'bear', tier: 3, ideas: 'on' })[3]).toMatchObject({
-      label: 'Shout · Claude’s idea',
-    });
-    expect(attack.optionsFor({ animal: 'bear', tier: 2, ideas: 'on' })[3]?.label).toBe(
-      'Shout · Claude’s idea · from Level 2',
-    );
+    expect(attack.optionsFor({ animal: 'bear', tier: 3 })[3]).toMatchObject({ label: 'Shout' });
+    expect(attack.optionsFor({ animal: 'bear', tier: 2 })[3]?.label).toBe('Shout · from Level 2');
     // The Level setting wins over the tier.
-    expect(open({ animal: 'bear', tier: 2, level: '2', ideas: 'off' })).toEqual([
+    expect(open({ animal: 'bear', tier: 2, level: '2' })).toEqual([
       'all',
       'claws',
       'bite',
+      'shout',
+      'hug',
+      'honey (closed)',
     ]);
-    expect(open({ animal: 'bear', tier: 5, level: '1', ideas: 'on' })).toContain('shout (closed)');
+    expect(open({ animal: 'bear', tier: 5, level: '1' })).toContain('shout (closed)');
     // Bees at Tier I are Easy: one at a time and pairs only.
-    expect(open({ animal: 'bees', tier: 1, ideas: 'on' })).toEqual([
+    expect(open({ animal: 'bees', tier: 1 })).toEqual([
       'all',
       'single',
       'pairs',
@@ -653,7 +651,7 @@ describe('the minigame list', () => {
       'aimed (closed)',
     ]);
     // The Woods Monster always plays Level 3: everything is open, at any tier.
-    expect(open({ animal: 'monster', tier: 1, ideas: 'on' })).toEqual([
+    expect(open({ animal: 'monster', tier: 1 })).toEqual([
       'all',
       'fire',
       'arms',
@@ -663,13 +661,6 @@ describe('the minigame list', () => {
       'ritual',
       'glare',
       'darkness',
-    ]);
-    // Long arms are Wyatt's, and Glare isn't marked Claude's idea any more.
-    expect(open({ animal: 'monster', tier: 1, ideas: 'off' })).toEqual([
-      'all',
-      'fire',
-      'arms',
-      'glare',
     ]);
     expect(cleanSettings(DODGE, { level: 'hard' }, TEST_HIKERS).level).toBe('auto');
     // The Portrait style setting is gone (Solid + red only).

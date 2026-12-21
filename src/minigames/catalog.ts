@@ -290,12 +290,12 @@ function dodgeAttacks(settings: MinigameSettings): PickOption[] {
     typeof v === 'string' && (EAGLE_VERSIONS as readonly string[]).includes(v)
       ? (v as EagleVersion)
       : undefined;
-  const choices = attackChoices(animal, rank, settings.ideas !== 'off', tier, version);
+  const choices = attackChoices(animal, rank, tier, version);
   return [
     { id: 'all', label: 'All' },
     ...choices.map((c) => ({
       id: c.id,
-      label: `${c.name}${c.claudesIdea ? ' · Claude’s idea' : ''}${c.unlocked ? '' : ` · ${c.where}`}`,
+      label: `${c.name}${c.unlocked ? '' : ` · ${c.where}`}`,
       disabled: !c.unlocked,
     })),
   ];
@@ -304,10 +304,7 @@ function dodgeAttacks(settings: MinigameSettings): PickOption[] {
 /** Every attack any animal uses, once (so a remembered Attack is kept while the Animal changes). */
 const ALL_DODGE_ATTACKS = [
   ...new Map(
-    ANIMAL_IDS.flatMap((a) => attackChoices(a, 3, true)).map((c) => [
-      c.id,
-      { id: c.id, label: c.name },
-    ]),
+    ANIMAL_IDS.flatMap((a) => attackChoices(a, 3)).map((c) => [c.id, { id: c.id, label: c.name }]),
   ).values(),
 ];
 
@@ -427,17 +424,6 @@ export const DODGE: MinigameInfo = {
       ],
       default: 'auto',
       hint: 'Auto uses the tier’s. Easy is for Bees, Squirrel Army, Ants and the Eagle (the others play 1)',
-    },
-    {
-      kind: 'pick',
-      id: 'ideas',
-      dev: true,
-      label: 'Include Claude’s ideas',
-      options: [
-        { id: 'on', label: 'On' },
-        { id: 'off', label: 'Off' },
-      ],
-      default: 'on',
     },
     {
       kind: 'pick',

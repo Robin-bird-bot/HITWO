@@ -7,7 +7,7 @@ import { ANT_ATTACKS, ANT_RULES } from './attacks/ants';
 import { BEE_ATTACKS, BEE_RULES } from './attacks/bees';
 import { BEAR_ATTACKS, BITE_RULES, CLAWS_RULES } from './attacks/bear';
 import { BOBCAT_ATTACKS, POUNCE_RULES, STALK_RULES } from './attacks/bobcat';
-import { CLAUDE_RULES, CLAUDES_IDEAS } from './attacks/claudesIdeas';
+import { MORE_ATTACKS, MORE_RULES } from './attacks/moreAttacks';
 import { EAGLE_ATTACKS, EAGLE_RULES } from './attacks/eagle';
 import { SNOW_ATTACKS, SNOW_RULES } from './attacks/snow';
 import { GUN_ATTACKS, GUN_RULES } from './attacks/gunBear';
@@ -34,7 +34,7 @@ export const ATTACKS: Readonly<Record<AttackId, AttackDef>> = Object.fromEntries
     ...BEAR_ATTACKS,
     ...BOBCAT_ATTACKS,
     ...SQUIRREL_ATTACKS,
-    ...CLAUDES_IDEAS,
+    ...MORE_ATTACKS,
     ...MONSTER_ATTACKS,
     ...GUN_ATTACKS,
     ...ANT_ATTACKS,
@@ -92,7 +92,7 @@ const RULES: { [K in Part['kind']]: PartRules<Extract<Part, { kind: K }>> } = {
   crumbs: CRUMBS_RULES,
   wave: WAVE_RULES,
   stalk: STALK_RULES,
-  ...CLAUDE_RULES,
+  ...MORE_RULES,
   ...MONSTER_RULES,
   ...GUN_RULES,
   ...ANT_RULES,

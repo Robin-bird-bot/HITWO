@@ -1,7 +1,7 @@
 /**
  * Dodge's attack library and animals (docs/design/12-minigames-dodge.md,
  * section 13): what each animal uses at each level, the Attack picker,
- * Claude's ideas, warnings, the Squirrel Army's acorns and shrapnel (and
+ * warnings, the Squirrel Army's acorns and shrapnel (and
  * its Easy level), the bear hug and the shrinking box, honey, the Stampede,
  * and a fuzz run of every animal on every tier.
  */
@@ -10,7 +10,6 @@ import { BALANCE } from '../../config/balance';
 import { TIERS } from '../types';
 import { ANIMAL_IDS, attackChoices, boxFor, pool, type LevelPick, type Rank } from './animals';
 import { edges } from './geometry';
-import { ATTACKS } from './library';
 import { effectiveBox, hitShapes, newDodge, step, type DodgeState } from './logic';
 import type { AnimalId, AttackId, Part } from './types';
 
@@ -56,8 +55,8 @@ function partsSeen(s0: DodgeState, input?: (t: number) => { x: number; y: number
   return [...seen.values()];
 }
 
-const ids = (animal: AnimalId, level: Rank, ideas = true) =>
-  [...new Set(pool(animal, level, ideas).map((e) => e.attack))].sort();
+const ids = (animal: AnimalId, level: Rank) =>
+  [...new Set(pool(animal, level).map((e) => e.attack))].sort();
 
 describe('what each animal uses, by level', () => {
   it.each([
@@ -121,59 +120,18 @@ describe('what each animal uses, by level', () => {
     expect(many('ants', 0).easy).toBe(true);
   });
 
-  it('switching Claude’s ideas off removes every attack marked as one', () => {
-    for (const animal of ANIMAL_IDS) {
-      for (const level of [0, ...LEVELS] as const) {
-        const on = pool(animal, level, true);
-        const off = pool(animal, level, false);
-        // An animal with nothing but Claude's ideas (the Snowgirl) keeps them all.
-        if (on.length > 0 && on.every((e) => ATTACKS[e.attack].claudesIdea)) {
-          expect(off).toEqual(on);
-          continue;
-        }
-        expect(off.every((e) => !ATTACKS[e.attack].claudesIdea)).toBe(true);
-        expect(attackChoices(animal, level, false).some((c) => c.claudesIdea)).toBe(false);
-      }
-    }
-    // And in play, none of their parts ever show up.
-    const claude = new Set([
-      'shout',
-      'hug',
-      'drop',
-      'puddle',
-      'slash',
-      'thrown',
-      'dash',
-      'pinecone',
-      'scurry',
-      'nut',
-      'herd',
-      'hand',
-      'wisp',
-      'beam',
-      'ritual',
-      'dark',
-    ]);
-    for (const animal of ['stampede', 'monster'] as const) {
-      const seen = partsSeen(many(animal, 3, { ideas: false }));
-      expect(seen.length).toBeGreaterThan(20);
-      expect(seen.some((p) => claude.has(p.kind))).toBe(false);
-    }
-  });
-
   it('the testing tab lists each attack once, with the levels it plays at', () => {
-    const bear = attackChoices('bear', 1, true);
+    const bear = attackChoices('bear', 1);
     expect(bear.map((c) => c.id)).toEqual(['claws', 'bite', 'shout', 'hug', 'honey']);
     expect(bear.find((c) => c.id === 'shout')).toMatchObject({
       unlocked: false,
       where: 'from Level 2',
-      claudesIdea: true,
     });
     expect(bear.find((c) => c.id === 'claws')).toMatchObject({
       unlocked: true,
       where: 'every level',
     });
-    const bees = attackChoices('bees', 0, true);
+    const bees = attackChoices('bees', 0);
     expect(bees.map((c) => c.id)).toEqual([
       'single',
       'pairs',
@@ -189,14 +147,14 @@ describe('what each animal uses, by level', () => {
     expect(bees.find((c) => c.id === 'lane')?.where).toBe('from Level 1');
     expect(bees.find((c) => c.id === 'zigzag')?.where).toBe('Level 2 only');
     expect(bees.find((c) => c.id === 'aimed')?.where).toBe('Level 3 only');
-    const stampede = attackChoices('stampede', 3, true).map((c) => c.id);
+    const stampede = attackChoices('stampede', 3).map((c) => c.id);
     expect(new Set(stampede).size).toBe(stampede.length);
     expect(stampede).toContain('herd');
     // Darkness needs Level 3 (the Woods Monster always plays it, unless the Level setting says otherwise).
-    const monster = attackChoices('monster', 2, true);
+    const monster = attackChoices('monster', 2);
     expect(monster.filter((c) => !c.unlocked).map((c) => c.id)).toEqual(['darkness']);
     expect(monster.find((c) => c.id === 'darkness')?.where).toBe('Level 3 only');
-    expect(attackChoices('monster', 3, true).every((c) => c.unlocked)).toBe(true);
+    expect(attackChoices('monster', 3).every((c) => c.unlocked)).toBe(true);
   });
 });
 
@@ -224,7 +182,6 @@ describe('the Attack picker', () => {
     expect(many('bees', 3, { attack: 'single' }).only).toBe('all');
     expect(many('bear', 1, { attack: 'shout' }).only).toBe('all');
     expect(many('bear', 2, { attack: 'shout' }).only).toBe('shout');
-    expect(many('bear', 2, { attack: 'shout', ideas: false }).only).toBe('all');
     expect(many('bees', 3, { attack: 'claws' }).only).toBe('all');
     expect(many('monster', 2, { attack: 'darkness' }).only).toBe('all');
     expect(many('monster', 3, { attack: 'darkness' }).only).toBe('darkness');
@@ -490,12 +447,10 @@ describe('the Wild Predator Stampede', () => {
 });
 
 describe('a fuzz run', () => {
-  it.each(
-    ANIMAL_IDS.flatMap((a) => TIERS.flatMap((t) => [true, false].map((i) => [a, t, i] as const))),
-  )(
-    '%s, Tier %i, Claude’s ideas %s: it always ends, and nothing goes off the map',
-    (animal, tier, ideas) => {
-      const end = play(newDodge({ animal, tier, ideas, lives: 3 }, FOUR, 11), (s) => {
+  it.each(ANIMAL_IDS.flatMap((a) => TIERS.map((t) => [a, t] as const)))(
+    '%s, Tier %i: it always ends, and nothing goes off the map',
+    (animal, tier) => {
+      const end = play(newDodge({ animal, tier, lives: 3 }, FOUR, 11), (s) => {
         expect(Number.isFinite(s.pos.x) && Number.isFinite(s.pos.y)).toBe(true);
         for (const sh of hitShapes(s)) {
           const values = Object.values(sh).flatMap((v) =>

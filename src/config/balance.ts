@@ -7380,8 +7380,8 @@ export const BALANCE = {
       >,
       /**
        * The first level each attack shows up on (1 when not listed). The
-       * attacks marked Claude's idea are in attacks/claudesIdeas.ts. The
-       * bees' patterns go by `bees.levels` instead.
+       * more attacks are in attacks/moreAttacks.ts. The bees' patterns go by
+       * `bees.levels` instead.
        */
       unlocks: {
         shout: 2,
@@ -7660,7 +7660,7 @@ export const BALANCE = {
        */
       shrapnel: { from: 3, bombPieces: 8, acornPieces: 4, speed: 100, radius: 1.5 },
 
-      // Claude's ideas (attacks/claudesIdeas.ts): Wyatt keeps or cuts them after playing.
+      // The more attacks for the Bear, Bobcat, Squirrel Army and Stampede (attacks/moreAttacks.ts).
       /**
        * Shout (it was Roar): a burst of small arc waves, each this wide, this
        * far apart in time, spreading at this speed, from the bear's mouth this
@@ -7758,7 +7758,7 @@ export const BALANCE = {
         hitInset: 3,
       },
 
-      // The Woods Monster's attacks (attacks/monster.ts). Fire tongues are Wyatt's; the rest are Claude's ideas.
+      // The Woods Monster's attacks (attacks/monster.ts).
       /**
        * Fire tongues: flames in this many columns (every other slot across
        * the box), rising to this share of the box's height, flickering this
@@ -8077,7 +8077,7 @@ export const BALANCE = {
        * The snow animals (sections 9.2 and 9.3): only from their snow
        * challenges and the testing tab; Level 2 at Tier III and Level 3 at
        * Tiers IV and V (their lowest, 2, when tested at Tiers I and II). The
-       * whole box is ice. Every attack is Claude's idea but the Claws.
+       * whole box is ice.
        * Pounce: a red dotted line to where the sprite is, then a leap this
        * long after at this speed, hitting within this radius; at Level 3
        * sometimes a second (this often: my guess). Prowl: he pads round the
@@ -8098,7 +8098,7 @@ export const BALANCE = {
        * middle is at most this far from the sprite (never over it), after
        * this warning, this fast, in a band this tall (Nov 26 evening,
        * 26-fixes-and-wyatt-trees.md section 3.2: [38], [60] and [1.1 s]; the
-       * near gap and the longer warning are Claude's ideas).
+       * near gap and the longer warning were Claude's call).
        * TODO(wyatt): every number from the design's [brackets]; the rest are my guesses.
        */
       snow: {
@@ -8228,7 +8228,7 @@ export const BALANCE = {
           speed: { 1: 200, 2: 230, 3: 260 } as Readonly<Record<1 | 2 | 3, number>>,
           radius: 2,
         },
-        /** Ricochet (Claude's idea, Level 2 and up): one slow shot whose path shows this long first, bouncing this many times. */
+        /** Ricochet (Level 2 and up): one slow shot whose path shows this long first, bouncing this many times. */
         ricochet: {
           speed: 260,
           warnSec: 0.8,
@@ -8256,7 +8256,7 @@ export const BALANCE = {
           radius: 2,
         },
         /**
-         * Quick Draw (Claude's idea, Level 3): "!" over the portrait this
+         * Quick Draw (Level 3): "!" over the portrait this
          * long, then a band this thick across the sprite's row, then this long
          * later one down its column. Each blast shows and hits this long (my
          * guess). A band never covers more than 1 − this share of the box.
@@ -8355,14 +8355,14 @@ export const BALANCE = {
           speed: { 1: 70, 2: 70, 3: 80 } as Readonly<Record<1 | 2 | 3, number>>,
           sinkSec: 0.3,
         },
-        /** Leafcutter Parade (Claude's idea): a row of leaf carriers crosses at this speed with these gaps; a leaf hits as this box. */
+        /** Leafcutter Parade: a row of leaf carriers crosses at this speed with these gaps; a leaf hits as this box. */
         parade: {
           speed: 40,
           gap: { 1: 18, 2: 15, 3: 12 } as Readonly<Record<1 | 2 | 3, number>>,
           leaf: [10, 8] as const,
         },
         /**
-         * Crumb Rush (Claude's idea, Level 3): this many crumbs (more at Tier
+         * Crumb Rush (Level 3): this many crumbs (more at Tier
          * V), each at least this far from the sprite and from each other (my
          * guesses); then this many ants pour in from the walls over this long
          * (my guess) at this speed, and stay this long once there (my guess).

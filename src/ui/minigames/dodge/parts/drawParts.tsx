@@ -1,13 +1,13 @@
 /**
  * Draws every part on one layer, using each kind's drawing (Wyatt's attacks,
- * Claude's ideas, the Woods Monster's, Bear with a Gun's and the Ants').
+ * the more attacks, the Woods Monster's, Bear with a Gun's and the Ants').
  */
 import { Fragment, type ReactNode } from 'react';
 import { arrowFade, moveArrows } from '../../../../minigames/dodge/arrows';
 import type { Part } from '../../../../minigames/dodge/logic';
 import { MoveArrows } from './Bits';
 import { ANT_DRAW } from './AntParts';
-import { CLAUDES_DRAW } from './ClaudesIdeasParts';
+import { MORE_DRAW } from './MoreAttackParts';
 import { EAGLE_DRAW } from './EagleParts';
 import { SNOW_DRAW } from './SnowParts';
 import type { DrawCtx, Layer, PartDrawing } from './drawTypes';
@@ -17,7 +17,7 @@ import { WYATT_DRAW } from './WyattParts';
 
 const DRAW = {
   ...WYATT_DRAW,
-  ...CLAUDES_DRAW,
+  ...MORE_DRAW,
   ...MONSTER_DRAW,
   ...GUN_DRAW,
   ...ANT_DRAW,

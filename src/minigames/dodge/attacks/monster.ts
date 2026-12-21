@@ -15,7 +15,7 @@
  *   each eye sweeps across the box, the two in opposite directions;
  *   staying in one a moment is a hit.
  *
- * Claude's ideas (all switched off together in the testing tab):
+ * And:
  * - **Grasping hands** (missile): a chain of hands bursts up where the
  *   sprite is, each warned by a crack a moment before.
  * - **Candle wisps** (missile): wisps drift from the cultists' candles
@@ -258,7 +258,6 @@ export const HANDS: AttackDef = {
   id: 'hands',
   name: 'Grasping hands',
   kind: 'missile',
-  claudesIdea: true,
   start(ctx) {
     const n = count(ctx.rng, HA.count);
     const parts = Array.from({ length: n }, (_, k): HandPart => {
@@ -302,7 +301,6 @@ export const WISPS: AttackDef = {
   id: 'wisps',
   name: 'Candle wisps',
   kind: 'missile',
-  claudesIdea: true,
   start(ctx) {
     const n = count(ctx.rng, WI.count);
     const first = coin(ctx.rng) ? 0 : 1;
@@ -382,7 +380,6 @@ export const RUNES: AttackDef = {
   id: 'runes',
   name: 'Rune beams',
   kind: 'area',
-  claudesIdea: true,
   start(ctx) {
     const box = ctx.box;
     let lines: [Point, Point][];
@@ -443,7 +440,6 @@ export const RITUAL: AttackDef = {
   id: 'ritual',
   name: 'Ritual circle',
   kind: 'area',
-  claudesIdea: true,
   start(ctx) {
     const e = edges(ctx.box);
     const m = 6;
@@ -679,7 +675,6 @@ export const DARKNESS: AttackDef = {
   id: 'darkness',
   name: 'Darkness',
   kind: 'changer',
-  claudesIdea: true,
   secondHalf: true,
   start(ctx: AttackCtx) {
     const activeAt = ctx.time + warnFor(ctx);

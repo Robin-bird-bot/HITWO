@@ -68,7 +68,7 @@ import {
   type Rank,
 } from './animals';
 import { oneClawRow } from './attacks/bear';
-import { puddleShape, squeezed } from './attacks/claudesIdeas';
+import { puddleShape, squeezed } from './attacks/moreAttacks';
 import { between, clampToBox, coin, edges, SPRITE_HALF, type Box } from './geometry';
 import { ATTACKS, rulesFor } from './library';
 import { onCellsAt, onSandAt, placeSand } from './sand';
@@ -129,8 +129,6 @@ export interface DodgeOptions {
   level?: LevelPick;
   /** The testing tab's Attack picker: all, or only one attack. */
   attack?: AttackId | 'all';
-  /** Include Claude's ideas (on unless switched off). */
-  ideas?: boolean;
   /** The testing tab's Overlaps: the tier's chance (auto: Tier V only), never, or whenever they fit. */
   overlaps?: 'auto' | 'off' | 'on';
   /** The testing tab's overrides: "auto" uses the tier's value. */
@@ -285,7 +283,6 @@ export function newDodge(
   seed: number,
 ): DodgeState {
   const animal: AnimalId = isAnimal(options.animal) ? options.animal : 'bees';
-  const ideas = options.ideas ?? true;
   const hudTier: Tier = isTier(options.tier) ? options.tier : 1;
   const rank = rankFor(animal, hudTier, options.level);
   const version: EagleVersion =
@@ -299,7 +296,7 @@ export function newDodge(
   const wanted = options.attack ?? 'all';
   const only =
     wanted !== 'all' &&
-    attackChoices(animal, rank, ideas, hudTier, version).some((c) => c.id === wanted && c.unlocked)
+    attackChoices(animal, rank, hudTier, version).some((c) => c.id === wanted && c.unlocked)
       ? wanted
       : 'all';
   const first: Attacker = animal === 'stampede' ? 'herd' : animal === 'eagle' ? version : animal;
@@ -351,7 +348,6 @@ export function newDodge(
     overlapChance,
     maxAtOnce: cap + (boost ? B.maxAtOnce : 0),
     only,
-    ideas,
     order: [...order],
     lives: Object.fromEntries(order.map((id) => [id, lives + (options.extraLives?.[id] ?? 0)])),
     startLives: Object.fromEntries(
@@ -587,9 +583,7 @@ function fits(s: DodgeState, e: PoolEntry): boolean {
  * animal that isn't attacking yet when one fits.
  */
 function pick(s: DodgeState, rng: RngState): PoolEntry | undefined {
-  const all = pool(s.animal, rankOf(s), s.ideas, s.only, s.hudTier, s.eagle).filter((e) =>
-    fits(s, e),
-  );
+  const all = pool(s.animal, rankOf(s), s.only, s.hudTier, s.eagle).filter((e) => fits(s, e));
   if (!all.length) return undefined;
   const last = s.history.at(-1);
   const recent = s.history.slice(-D.stampede.maxSameAnimal).map((h) => h.attacker);

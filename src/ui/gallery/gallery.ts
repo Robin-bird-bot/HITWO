@@ -372,8 +372,8 @@ export function tileAtTier(
 
 /**
  * The settings MORE SETTINGS shows (50, section 1.3): everyone gets the
- * game's own; dev mode adds the developer switches (`dev`: hitboxes, Claude's
- * ideas, tuning helpers) and the settings that make a tile what it is (Dodge's
+ * game's own; dev mode adds the developer switches (`dev`: hitboxes and tuning
+ * helpers) and the settings that make a tile what it is (Dodge's
  * animal, Crossing's version, the Eagle's version: the tiles pick those), so
  * Woods Monster and Mixed Crossing stay a click away there. The tier is on
  * the page; the hikers are the picked ones. PASS AND PLAY is last on every

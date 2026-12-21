@@ -10,9 +10,8 @@
  * (`weights`). The Woods Monster always plays Level 3. Easy is only for
  * Bees and the Squirrel Army; the Stampede never plays it.
  *
- * Which attacks can be picked: the ones that play at the level, without
- * Claude's ideas when they're off, and (in the testing tab) only the one
- * chosen attack.
+ * Which attacks can be picked: the ones that play at the level, and (in the
+ * testing tab) only the one chosen attack.
  *
  * Nov 26, third round (23-minigames-final.md, section 9): the Eagle, whose
  * version follows the level (Eagle, Toupeeagle, Freeagle), each keeping the
@@ -274,27 +273,20 @@ export function pickAnimal(rng: RngState, tier: Tier): AnimalId {
 }
 
 /**
- * The attacks that can be picked: playing at the level, Claude's ideas
- * only if on, and only `only` if set. Darkness also waits for the Woods
- * Monster's second half (logic.ts checks that).
+ * The attacks that can be picked: playing at the level and tier, and only
+ * `only` if set. Darkness also waits for the Woods Monster's second half
+ * (logic.ts checks that).
  */
 export function pool(
   animal: AnimalId,
   rank: Rank,
-  ideas: boolean,
   only: AttackId | 'all' = 'all',
   tier: Tier = 5,
   version?: EagleVersion,
 ): PoolEntry[] {
-  const all = everything(animal, version ?? eagleVersionFor(rank));
-  // An animal with nothing but Claude's ideas (the Snowgirl) keeps them when they're switched off.
-  const keepIdeas = ideas || all.every((e) => ATTACKS[e.attack].claudesIdea);
-  return all.filter(
+  return everything(animal, version ?? eagleVersionFor(rank)).filter(
     (e) =>
-      playsAt(e.attack, rank) &&
-      atTier(e.attack, tier) &&
-      (keepIdeas || !ATTACKS[e.attack].claudesIdea) &&
-      (only === 'all' || e.attack === only),
+      playsAt(e.attack, rank) && atTier(e.attack, tier) && (only === 'all' || e.attack === only),
   );
 }
 
@@ -326,17 +318,14 @@ export function levelsWord(id: AttackId): string {
 export function attackChoices(
   animal: AnimalId,
   rank: Rank,
-  ideas: boolean,
   tier: Tier = 5,
   version?: EagleVersion,
-): { id: AttackId; name: string; where: string; claudesIdea: boolean; unlocked: boolean }[] {
+): { id: AttackId; name: string; where: string; unlocked: boolean }[] {
   const seen = new Set<AttackId>();
   const out: ReturnType<typeof attackChoices> = [];
-  const all = everything(animal, version ?? eagleVersionFor(rank));
-  const keepIdeas = ideas || all.every((e) => ATTACKS[e.attack].claudesIdea);
-  for (const e of all) {
+  for (const e of everything(animal, version ?? eagleVersionFor(rank))) {
     const def = ATTACKS[e.attack];
-    if (seen.has(e.attack) || (!keepIdeas && def.claudesIdea)) continue;
+    if (seen.has(e.attack)) continue;
     seen.add(e.attack);
     out.push({
       id: e.attack,
@@ -344,7 +333,6 @@ export function attackChoices(
       where: atTier(e.attack, tier)
         ? levelsWord(e.attack)
         : `from Tier ${TIER_LABELS[def.fromTier ?? 1]}`,
-      claudesIdea: !!def.claudesIdea,
       unlocked: playsAt(e.attack, rank) && atTier(e.attack, tier),
     });
   }

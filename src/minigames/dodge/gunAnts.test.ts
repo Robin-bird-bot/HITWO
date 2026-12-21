@@ -32,12 +32,7 @@ const only = (
   level: 1 | 2 | 3,
   seed = 7,
   extra: Partial<DodgeOptions> = {},
-) =>
-  newDodge(
-    { animal, tier: 4, level, attack, lives: 9, lengthSec: 30, ideas: true, ...extra },
-    FOUR,
-    seed,
-  );
+) => newDodge({ animal, tier: 4, level, attack, lives: 9, lengthSec: 30, ...extra }, FOUR, seed);
 
 function play(
   s0: DodgeState,

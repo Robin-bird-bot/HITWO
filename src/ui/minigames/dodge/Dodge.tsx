@@ -124,7 +124,6 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
   const botMove = useRef<Point>({ x: 0, y: 0 });
   const chosen = pickOf(settings, 'animal');
   const animal: AnimalId = isAnimal(chosen) ? chosen : 'bees';
-  const ideas = pickOf(settings, 'ideas') !== 'off';
   const showHitboxes = pickOf(settings, 'hitboxes') === 'on';
   const overlapPick = pickOf(settings, 'overlaps');
   const overlaps = overlapPick === 'off' || overlapPick === 'on' ? overlapPick : 'auto';
@@ -136,7 +135,6 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
         tier: tierOf(settings),
         level: dodgeLevelPick(settings),
         attack: (pickOf(settings, 'attack') || 'all') as AttackId | 'all',
-        ideas,
         overlaps,
         lives: numberOr(settings, 'lives'),
         lengthSec: numberOr(settings, 'length'),
