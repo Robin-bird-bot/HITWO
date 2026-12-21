@@ -33,7 +33,6 @@ import { useHash } from './ui/app/useHash';
 import { DebugItems } from './ui/debug/DebugItems';
 import { GreenSheet } from './ui/debug/GreenSheet';
 import { DebugCards } from './ui/debug/DebugCards';
-import { HatFitter } from './ui/hats/HatFitter';
 import { DebugChallenges } from './ui/debug/DebugChallenges';
 import { ConditionsMockup } from './ui/mockup/ConditionsMockup';
 import { JumpscareMockup } from './ui/mockup/JumpscareMockup';
@@ -254,7 +253,6 @@ function Screens({
 
   if (hash.startsWith('#debug-map')) return <DebugMap hash={hash} />;
   if (hash.startsWith('#debug-cards') && debugEnabled()) return <DebugCards />;
-  if (hash.startsWith('#debug-hats') && debugEnabled()) return <HatFitter />;
   if (hash.startsWith('#debug-items') && debugEnabled()) return <DebugItems />;
   if (hash.startsWith('#debug-green-sheet') && debugEnabled()) return <GreenSheet />;
   if (hash.startsWith('#debug-challenges') && debugEnabled()) return <DebugChallenges />;

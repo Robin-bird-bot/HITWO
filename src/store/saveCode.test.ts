@@ -63,6 +63,18 @@ describe('46 test 8: a round trip', () => {
     expect(read.notes).toEqual([]);
   });
 
+  it('carries spec 76’s new pass fields (76, section 11)', () => {
+    const { pass } = wyatt();
+    const full: TrailPass = {
+      ...pass,
+      record: { ...pass.record, seenItems: ['compass', 'jerky'], metRangers: ['finn', 'trader'] },
+      daily: { paths: { day: '2026-12-22', picks: { coco: 'coco-support' } } },
+      codesUsed: ['SYLLABUS'],
+    };
+    const read = ok(readSaveCode(encodeSaveCode(full, three())));
+    expect(read.pass).toEqual(full);
+  });
+
   it('the pass store’s code holds the stored slots; the file is <name>.hikepass', () => {
     const storage = memoryStorage();
     const passes = createPassStore({ storage, now: () => NOW, rand });

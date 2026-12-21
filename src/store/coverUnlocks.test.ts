@@ -257,8 +257,8 @@ describe('62 §6 Saving: the readers already drop or ignore unknown ids, so no v
     return readPasses(storage, NOW).list.passes[0]!;
   };
 
-  it('the pass list was still version 5 (6 since the stamps, 74 section 3.5)', () => {
-    expect(PASS_VERSION).toBe(6);
+  it('the pass list was still version 5 (6 since the stamps, 74 section 3.5; 7 since 76)', () => {
+    expect(PASS_VERSION).toBe(7);
   });
 
   it('a new cover, Thunderstorm and the cover unlocks come back as they were saved', () => {

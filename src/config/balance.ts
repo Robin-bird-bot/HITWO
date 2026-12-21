@@ -453,20 +453,6 @@ export const BALANCE = {
    * TODO(wyatt): every price.
    */
   cosmetics: {
-    /**
-     * Hats (17.1) and how each sits (17.2): width × the anchor's, sunk a share
-     * of its height. TODO(wyatt): the fit [1.25] and [0.42], [0.78] and
-     * [0.16], [1.35].
-     */
-    hats: {
-      price: { pirateHat: { gold: 80 }, sunglasses: { gold: 60 }, crown: { prism: 8 } },
-      fit: {
-        pirateHat: { width: 1.25, sink: 0.42 },
-        crown: { width: 0.78, sink: 0.16 },
-        sunglasses: { width: 1.35, sink: 0.5 },
-      },
-    },
-
     /** Flags (18.1); a flag drops onto a beaten tile in `dropSec` at `mapPx` per art pixel (18.2). */
     flags: {
       price: {

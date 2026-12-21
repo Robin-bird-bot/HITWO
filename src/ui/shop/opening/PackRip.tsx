@@ -514,8 +514,8 @@ export function PackRip({
                   <CardBack scale={L.w / CARD_W} />
                 </div>
                 <div className={`${styles.face} ${styles.front}`} style={look.front}>
-                  {/* Card art shows for a hiker the pass had; hats never here (55, 15.4 and 17.2). */}
-                  <HikerCard hikerId={c.id} scale={L.w / CARD_W} side="front" hat={null} />
+                  {/* Card art shows for a hiker the pass had (55, 15.4). */}
+                  <HikerCard hikerId={c.id} scale={L.w / CARD_W} side="front" />
                   {c.have && <RepeatFace card={c} />}
                 </div>
               </div>

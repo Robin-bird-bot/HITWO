@@ -11,11 +11,6 @@
  *
  * The box takes its size, shape and ring from `className` and `style`.
  *
- * **Hats** (55-medium-fixes-caps-and-the-shop.md, section 17.2): with `hats`,
- * the hiker wears the pass's hats (or the ones given) over the picture. The
- * box then clips only the picture, through an inner layer with the box's
- * corners, so a hat sticks out over the frame's ring.
- *
  * **Golden and Prismatic** (56-custom-black-diamond-and-shop.md, section
  * 21.2): when the pass shows a hiker's Golden or Prismatic card
  * (`useHikerLooks()`), the portrait takes the card's look wherever it's
@@ -35,8 +30,6 @@ import type { CSSProperties } from 'react';
 import { ASSETS } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
 import type { Foil } from '../../store/passes';
-import { canWearHats, type HatsWorn } from '../../content/hats';
-import { HatLayer } from '../hats/HatLayer';
 import { useHikerLooks } from './hikerLooks';
 import styles from './HikerPortrait.module.css';
 import {
@@ -76,7 +69,6 @@ export function HikerPortrait({
   aspect,
   className,
   style,
-  hats,
   small,
   foil,
   art: size,
@@ -89,8 +81,6 @@ export function HikerPortrait({
   aspect?: number;
   className?: string | undefined;
   style?: CSSProperties | undefined;
-  /** Wear hats: the pass's (`true`), or these (the shop's try-on). */
-  hats?: boolean | HatsWorn | undefined;
   /** A small view (under [40] px, like a map token): no gleam or sheen. Else from `style`'s width. */
   small?: boolean | undefined;
   /** Golden, Prismatic or Nightmare; left out: the card the pass shows; null: plain. */
@@ -116,12 +106,6 @@ export function HikerPortrait({
     : { style };
   const art = portraitArt(hikerId, size ?? (tiny ? 'list' : 'full'));
   const cls = className ? `${styles.box} ${className}` : styles.box;
-  const worn =
-    art.kind === 'portrait' && hats && canWearHats(hikerId)
-      ? hats === true
-        ? (looks?.hats(hikerId) ?? null)
-        : hats
-      : null;
   if (art.kind === 'image') {
     return (
       <span className={cls} {...foiled} aria-hidden="true">
@@ -165,14 +149,6 @@ export function HikerPortrait({
       {shown && <FoilOver foil={shown} tiny={tiny} />}
     </>
   );
-  if (worn && (worn.head || worn.face)) {
-    return (
-      <span className={cls} {...foiled} data-view={view} data-hats="" aria-hidden="true">
-        <span className={styles.clip}>{picture}</span>
-        <HatLayer hikerId={hikerId} worn={worn} style={place} />
-      </span>
-    );
-  }
   return (
     <span className={cls} {...foiled} data-view={view} aria-hidden="true">
       {picture}

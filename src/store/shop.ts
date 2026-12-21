@@ -45,7 +45,7 @@ export function spend<P extends { caps: CapsAmount }>(pass: P, cost: Cost): P | 
 
 // ------------------------------------------------------------ owning looks
 
-/** The pass owns this look (a hat, flag, table skin, ring, device color or cover, by id). */
+/** The pass owns this look (a flag, table skin, ring, device color or cover, by id). */
 export const owns = (pass: { cosmetics: readonly string[] }, id: string): boolean =>
   pass.cosmetics.includes(id);
 

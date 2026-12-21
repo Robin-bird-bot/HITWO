@@ -4,7 +4,8 @@
  * and the picked category under it. Each category is its own file.
  *
  * PLAYER COLORS took TOKEN RINGS' place (56-custom-black-diamond-and-shop.md,
- * section 19.2).
+ * section 19.2). HATS is gone (76-daily-paths-geocache-and-gallery.md,
+ * section 2), so FLAGS comes first.
  *
  * Owned looks show `EQUIP`, or `EQUIPPED` on the one that's on, saved per
  * pass in `pass.style` (`passStore.setStyle`). Buying goes through
@@ -15,14 +16,12 @@ import { ShopPane } from '../ShopPane';
 import { COSMETICS, COSMETIC_CATEGORIES, type CosmeticCategory } from '../shopWords';
 import { DeviceColorsCategory } from './DeviceColorsCategory';
 import { FlagsCategory } from './FlagsCategory';
-import { HatsCategory } from './HatsCategory';
 import { PassCoversCategory } from './PassCoversCategory';
 import { PlayerColorsCategory } from './PlayerColorsCategory';
 import { TableSkinsCategory } from './TableSkinsCategory';
 import styles from './CosmeticsPane.module.css';
 
 const SHOWS: Record<CosmeticCategory, ComponentType> = {
-  hats: HatsCategory,
   flags: FlagsCategory,
   tables: TableSkinsCategory,
   colors: PlayerColorsCategory,
@@ -30,7 +29,7 @@ const SHOWS: Record<CosmeticCategory, ComponentType> = {
   covers: PassCoversCategory,
 };
 
-export function CosmeticsPane({ start = 'hats' }: { start?: CosmeticCategory }) {
+export function CosmeticsPane({ start = 'flags' }: { start?: CosmeticCategory }) {
   const [cat, setCat] = useState<CosmeticCategory>(start);
   const Shows = SHOWS[cat];
   return (

@@ -181,7 +181,7 @@ export interface PassStore {
    * 59, section 11).
    */
   keepHikers(passId: string, index: number, chosen: readonly string[]): KeptPack | null;
-  /** Changes the looks a pass has on (55, sections 16 to 19): hats, flag, table, device, cover. */
+  /** Changes the looks a pass has on (55, sections 16 to 19): flag, table, device, cover. */
   setStyle(passId: string, change: (style: PassStyle) => PassStyle): void;
   /**
    * Puts an owned player color on a spot (56, section 19.3); the spot that

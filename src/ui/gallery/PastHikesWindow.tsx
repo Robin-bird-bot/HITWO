@@ -158,7 +158,6 @@ export function PastHikesWindow({
                   hikerId={p.id}
                   className={styles.face}
                   style={{ '--c': p.color } as CSSProperties}
-                  hats
                 />
               ))}
             </span>

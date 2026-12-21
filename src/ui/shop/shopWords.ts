@@ -18,17 +18,17 @@ export const COSMETICS = 'Cosmetics';
 export const SHOP_TABS: readonly { id: ShopTab; name: string; line: string; color: string }[] = [
   { id: 'packs', name: PACKS_AND_KEYS, line: 'PACKS, BOXES AND KEYS', color: '#7A35C9' },
   { id: 'art', name: CARD_ART, line: 'GOLDEN AND PRISMATIC CARDS', color: '#B8860B' },
-  { id: 'cosmetics', name: COSMETICS, line: 'HATS, FLAGS, TABLES AND MORE', color: '#2E7D6B' },
+  { id: 'cosmetics', name: COSMETICS, line: 'FLAGS, TABLES AND MORE', color: '#2E7D6B' },
 ];
 
-export type CosmeticCategory = 'hats' | 'flags' | 'tables' | 'colors' | 'devices' | 'covers';
+export type CosmeticCategory = 'flags' | 'tables' | 'colors' | 'devices' | 'covers';
 
 /**
  * The Cosmetics tab's chips (55-game-text.md, "Cosmetics"); `PLAYER COLORS`
- * in place of `TOKEN RINGS` (56-game-text.md, "Player colors").
+ * in place of `TOKEN RINGS` (56-game-text.md, "Player colors"). Hats are gone
+ * (76-daily-paths-geocache-and-gallery.md, section 2): FLAGS is first.
  */
 export const COSMETIC_CATEGORIES: readonly { id: CosmeticCategory; label: string }[] = [
-  { id: 'hats', label: 'HATS' },
   { id: 'flags', label: 'FLAGS' },
   { id: 'tables', label: 'TABLE SKINS' },
   { id: 'colors', label: 'PLAYER COLORS' },

@@ -39,10 +39,6 @@
  * under reduced motion), embers rising, and the portrait in greys under a red
  * wash.
  *
- * **Hats** (55, section 17): the hats the hiker has on (`hat`, or the pass's)
- * sit over the portrait, outside the window and the paper, so they're never
- * clipped. Never on a locked hiker.
- *
  * A click (or Space) turns it over in place, unless `onPress` takes the click
  * (the selection screen lifts the card instead, and the lifted card turns with
  * `turn`). Only the face toward the player takes clicks. Locked hikers are a
@@ -68,10 +64,8 @@ import { createPortal } from 'react-dom';
 import { BALANCE } from '../../config/balance';
 import { CLASS_NAMES } from '../../content/classes';
 import { baseOf } from '../../content/roster';
-import type { HatsWorn } from '../../content/hats';
 import type { Foil } from '../../store/passes';
 import { mergeHandlers } from '../app/mergeHandlers';
-import { HatLayer } from '../hats/HatLayer';
 import { deviceLine, useIsPhone } from '../app/device';
 import { stillHolding } from '../touch/touch';
 import { useTapAway } from '../touch/useLongPress';
@@ -199,7 +193,6 @@ export function HikerCard({
   tips = false,
   silhouette = false,
   foil,
-  hat,
   art = 'full',
   lite = false,
 }: {
@@ -252,11 +245,6 @@ export function HikerCard({
    */
   foil?: Foil | null;
   /**
-   * The hats on (55, section 17), or null for none (the pack reveal). Left
-   * out, the hiker wears what they have on with the picked pass.
-   */
-  hat?: HatsWorn | null;
-  /**
    * The art's size (66-hiker-select-light.md, section 4): `list` for a card
    * drawn at Hiker Select's list size or smaller (the small copies), `full`
    * for the lifted card, the reveal and anything bigger.
@@ -284,7 +272,6 @@ export function HikerCard({
       : foil === undefined
         ? (looks?.card(hikerId) ?? null)
         : (looks?.foil(hikerId, foil) ?? { foil, tier: 1 });
-  const worn = data.locked ? null : hat === undefined ? (looks?.hats(hikerId) ?? null) : hat;
 
   const box = { width: CARD_W * scale, height: CARD_H * scale };
   // The stamp is the card's own path (one card per path), else the hiker's
@@ -297,7 +284,6 @@ export function HikerCard({
     <Front
       data={data}
       look={look}
-      worn={worn}
       still={reduced || lite}
       art={art}
       stamp={stampId}
@@ -710,7 +696,6 @@ function Postmark({ data, look }: { data: HikerCardData; look: CardLook | null }
 function Front({
   data,
   look,
-  worn,
   still,
   art,
   stamp,
@@ -724,8 +709,6 @@ function Front({
   data: HikerCardData;
   /** Golden or prismatic, or null for Standard. */
   look: CardLook | null;
-  /** The hats on, over the portrait. */
-  worn: HatsWorn | null;
   /** Reduced motion (or a Lighter list card): no glare or sheen movement. */
   still: boolean;
   /** The art's size: the small copies in the list. */
@@ -898,12 +881,8 @@ function Front({
         })}
     </div>
   );
-  const hats = worn && portraitArt(data.id).kind === 'portrait' && (
-    <HatLayer hikerId={data.id} worn={worn} className={styles.hats} />
-  );
-  if (!look && !hats) return paper;
-  // The ribbon sticks out past the card's left edge, and a hat over the window and header, so
-  // they sit outside the perforated paper.
+  if (!look) return paper;
+  // The ribbon sticks out past the card's left edge, so it sits outside the perforated paper.
   return (
     <>
       {paper}
@@ -923,7 +902,6 @@ function Front({
           </span>
         </>
       )}
-      {hats}
     </>
   );
 }

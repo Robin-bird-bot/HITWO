@@ -72,7 +72,7 @@ export function TurnCard({
       onClick={onOpen}
     >
       <span className={styles.turnPic}>
-        <HikerPortrait art="list" hikerId={hiker.id} className={styles.turnFace} hats />
+        <HikerPortrait art="list" hikerId={hiker.id} className={styles.turnFace} />
       </span>
       <span className={styles.turnText}>
         <span className={styles.turnNameBox}>
