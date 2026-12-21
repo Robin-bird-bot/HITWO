@@ -96,6 +96,7 @@ export function GamePage({
   onTier,
   onBack,
   onPlay,
+  playing = false,
 }: {
   tile: GalleryTile;
   /** Who's Playing?'s picks, in spot order. */
@@ -111,6 +112,11 @@ export function GamePage({
   onTier?(t: Tier): void;
   onBack(): void;
   onPlay(play: Playing): void;
+  /**
+   * The game is being played over the page (76, section 6): the still, muted
+   * while it's up, comes down so the game has its sound.
+   */
+  playing?: boolean;
 }) {
   const { info } = tile;
   const [settings, setSettings] = useState<MinigameSettings>(() =>
@@ -159,7 +165,7 @@ export function GamePage({
             <div ref={inertRef}>
               <ScaledScreen width={BIG_PX}>
                 {/* Keyed by the settings, so a new tier or slider draws a new still. */}
-                {Still && (
+                {Still && !playing && (
                   <Still key={JSON.stringify(settings)} settings={settings} hikers={hikers} />
                 )}
               </ScaledScreen>

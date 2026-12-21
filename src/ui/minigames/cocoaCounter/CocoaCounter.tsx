@@ -62,6 +62,7 @@ import { useDemoBot, useDemoMode } from '../demo';
 import { clock, tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { toScene } from '../sceneCoords';
 import { mgSfx } from '../sound';
+import { wentUp } from '../wentUp';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { Squares } from '../quick/TurnBar';
 import { GameShell, Scene } from '../shell/GameShell';
@@ -681,10 +682,13 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
 
   // Sounds: someone warmed up; a hiker reached a prize step; a mug broke or
   // someone got cold; a batch is done.
+  // The sip only when someone's served more, never in a still (76, section 6).
   const total = servedAll(game);
+  const lastTotal = useRef(total);
   useEffect(() => {
-    if (total > 0) mgSfx('item.drink', { volume: 0.7 });
-  }, [total]);
+    if (wentUp(lastTotal.current, total, still)) mgSfx('item.drink', { volume: 0.7 });
+    lastTotal.current = total;
+  }, [total, still]);
   const steps = game.order.map((id) => stepOf(game, id)).join('');
   const lastSteps = useRef(steps);
   useEffect(() => {
@@ -693,9 +697,12 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
     lastSteps.current = steps;
   }, [steps, still]);
   const lastMiss = game.misses.at(-1);
+  const missHeard = useRef(lastMiss);
   useEffect(() => {
-    if (lastMiss) mgSfx(lastMiss.why === 'mug' ? 'item.break' : 'mg.miss');
-  }, [lastMiss]);
+    if (!still && lastMiss && lastMiss !== missHeard.current)
+      mgSfx(lastMiss.why === 'mug' ? 'item.break' : 'mg.miss');
+    missHeard.current = lastMiss;
+  }, [lastMiss, still]);
   const full = game.brewers.map((b) => (b.fill > 0 ? '1' : '0')).join('');
   const lastFull = useRef(full);
   useEffect(() => {

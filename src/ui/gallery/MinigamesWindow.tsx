@@ -86,6 +86,8 @@ export function MinigamesWindow({
     tier: place.tier,
     onBack: () => setTile(null),
     onPlay: setPlaying,
+    // Its still is muted while up, so it comes down while the game plays over it (76, section 6).
+    playing: !!playing,
   };
 
   return (

@@ -43,6 +43,7 @@ import {
 import { useDemoBot, useDemoMode } from '../demo';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
+import { wentUp } from '../wentUp';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { PixelLayer } from '../shell/PixelLayer';
@@ -150,14 +151,19 @@ export function Corral({ settings, hikers, seed, onDone, still = false }: Puzzle
     setGame((s) => hold(s, d));
   });
 
+  // Counts sound only when they go up, never in a still (76, section 6).
   const caught = game.caught.length;
+  const caughtHeard = useRef(caught);
   useEffect(() => {
-    if (caught > 0) mgSfx('rope.join', { rate: 0.6 });
-  }, [caught]);
+    if (wentUp(caughtHeard.current, caught, still)) mgSfx('rope.join', { rate: 0.6 });
+    caughtHeard.current = caught;
+  }, [caught, still]);
   const claimed = game.claimed;
+  const claimedHeard = useRef(claimed);
   useEffect(() => {
-    if (claimed > 0) mgSfx('rope.join');
-  }, [claimed]);
+    if (wentUp(claimedHeard.current, claimed, still)) mgSfx('rope.join');
+    claimedHeard.current = claimed;
+  }, [claimed, still]);
 
   const name = who ? byId(who).name.toUpperCase() : '';
   const snapped = game.time - game.snapAt < 1.2;

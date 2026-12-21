@@ -76,6 +76,7 @@ import { Corral } from './corral/Corral';
 import { Logjam } from './logjam/Logjam';
 import type { PuzzleRunProps } from './puzzleProps';
 import { RememberPath } from './rememberPath/RememberPath';
+import { StillFrame } from './StillFrame';
 import { Traildle } from './traildle/Traildle';
 
 export interface MinigamePreviewProps {
@@ -153,237 +154,506 @@ export const PUZZLES: Readonly<Record<string, ComponentType<PuzzleRunProps>>> = 
   resourceMemory: ResourceMemory,
 };
 
-/** Still frames of the puzzle games (the pop-up's GPS and the testing tab). */
+/**
+ * Still frames of the games (the Gallery and the testing tab), each in a
+ * `StillFrame`: muted while it's up (76-daily-paths-geocache-and-gallery.md,
+ * section 6).
+ */
 const noop = () => {};
 function TraildleStill({ settings, hikers }: MinigamePreviewProps) {
-  return <Traildle settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <Traildle settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function FindObjectStill({ settings, hikers }: MinigamePreviewProps) {
-  return <FindObject settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <FindObject settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function RememberPathStill({ settings, hikers }: MinigamePreviewProps) {
-  return <RememberPath settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <RememberPath settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function FindPathStill({ settings, hikers }: MinigamePreviewProps) {
-  return <FindPath settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <FindPath settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function DodgeStill({ settings, hikers }: MinigamePreviewProps) {
-  return <Dodge settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <Dodge settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function TrailMapStill({ settings, hikers }: MinigamePreviewProps) {
-  return <TrailMap settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <TrailMap settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function MemoryStill({ settings, hikers }: MinigamePreviewProps) {
-  return <MemoryPuzzle settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <MemoryPuzzle settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function PicturePuzzleStill({ settings, hikers }: MinigamePreviewProps) {
-  return <PicturePuzzle settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <PicturePuzzle settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function MinefieldStill({ settings, hikers }: MinigamePreviewProps) {
-  return <Minefield settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <Minefield settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function ThinIceStill({ settings, hikers }: MinigamePreviewProps) {
-  return <ThinIce settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <ThinIce settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function TrailBlocksStill({ settings, hikers }: MinigamePreviewProps) {
-  return <TrailBlocks settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <TrailBlocks settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function SleepingBearStill({ settings, hikers }: MinigamePreviewProps) {
-  return <SleepingBear settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <SleepingBear settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function WhackoonStill({ settings, hikers }: MinigamePreviewProps) {
-  return <Whackoon settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <Whackoon settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function CrossingStill({ settings, hikers }: MinigamePreviewProps) {
-  return <Crossing settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <Crossing settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function TrainStill({ settings, hikers }: MinigamePreviewProps) {
-  return <Train settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <Train settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function RaftingStill({ settings, hikers }: MinigamePreviewProps) {
-  return <Rafting settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <Rafting settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function TrailBlazesStill({ settings, hikers }: MinigamePreviewProps) {
-  return <TrailBlazes settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <TrailBlazes settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function FireflyCatchStill({ settings, hikers }: MinigamePreviewProps) {
-  return <FireflyCatch settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <FireflyCatch settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function SizeUpStill({ settings, hikers }: MinigamePreviewProps) {
-  return <SizeUp settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <SizeUp settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function SafariStill({ settings, hikers }: MinigamePreviewProps) {
-  return <Safari settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <Safari settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function FlySwatterStill({ settings, hikers }: MinigamePreviewProps) {
-  return <FlySwatter settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <FlySwatter settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function RaccoonShuffleStill({ settings, hikers }: MinigamePreviewProps) {
-  return <RaccoonShuffle settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <RaccoonShuffle settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function FakeSignsStill({ settings, hikers }: MinigamePreviewProps) {
-  return <FakeSigns settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <FakeSigns settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function TrailsStill({ settings, hikers }: MinigamePreviewProps) {
-  return <Trails settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <Trails settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function CrossroadsStill({ settings, hikers }: MinigamePreviewProps) {
-  return <Crossroads settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <Crossroads settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function RockClimbStill({ settings, hikers }: MinigamePreviewProps) {
-  return <RockClimb settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <RockClimb settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function CampCleanupStill({ settings, hikers }: MinigamePreviewProps) {
-  return <CampCleanup settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <CampCleanup settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function SketchyBridgeStill({ settings, hikers }: MinigamePreviewProps) {
-  return <SketchyBridge settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <SketchyBridge settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function FallingRocksStill({ settings, hikers }: MinigamePreviewProps) {
-  return <FallingRocks settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <FallingRocks settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function FlyBlockStill({ settings, hikers }: MinigamePreviewProps) {
-  return <FlyBlock settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <FlyBlock settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function SquirrelTheftStill({ settings, hikers }: MinigamePreviewProps) {
-  return <SquirrelTheft settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <SquirrelTheft settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function BirdsongStill({ settings, hikers }: MinigamePreviewProps) {
-  return <Birdsong settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <Birdsong settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function SpookyGhostStill({ settings, hikers }: MinigamePreviewProps) {
-  return <SpookyGhost settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <SpookyGhost settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function CrackedPotsStill({ settings, hikers }: MinigamePreviewProps) {
-  return <CrackedPots settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <CrackedPots settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function IncomingBikeStill({ settings, hikers }: MinigamePreviewProps) {
-  return <IncomingBike settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <IncomingBike settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function WrongTurnStill({ settings, hikers }: MinigamePreviewProps) {
-  return <WrongTurn settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <WrongTurn settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function FallenBranchStill({ settings, hikers }: MinigamePreviewProps) {
-  return <FallenBranch settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <FallenBranch settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function SnaggedPackStill({ settings, hikers }: MinigamePreviewProps) {
-  return <SnaggedPack settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <SnaggedPack settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 function PackItUpStill({ settings, hikers }: MinigamePreviewProps) {
-  return <PackItUp settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <PackItUp settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function ResourceMemoryStill({ settings, hikers }: MinigamePreviewProps) {
-  return <ResourceMemory settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <ResourceMemory settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function SnakeSlotsStill({ settings, hikers }: MinigamePreviewProps) {
-  return <SnakeSlots settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <SnakeSlots settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function RoccoShellGameStill({ settings, hikers }: MinigamePreviewProps) {
-  return <RoccoShellGame settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <RoccoShellGame settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function PineconePlinkoStill({ settings, hikers }: MinigamePreviewProps) {
-  return <PineconePlinko settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <PineconePlinko settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function GoneFishinStill({ settings, hikers }: MinigamePreviewProps) {
-  return <GoneFishin settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <GoneFishin settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function CitroTubStill({ settings, hikers }: MinigamePreviewProps) {
-  return <CitroTub settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <CitroTub settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function RockSkippingStill({ settings, hikers }: MinigamePreviewProps) {
-  return <RockSkipping settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <RockSkipping settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function CoastalCliffStill({ settings, hikers }: MinigamePreviewProps) {
-  return <CoastalCliff settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <CoastalCliff settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function RopeSwingStill({ settings, hikers }: MinigamePreviewProps) {
-  return <RopeSwing settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <RopeSwing settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function FloorIsLavaStill({ settings, hikers }: MinigamePreviewProps) {
-  return <FloorIsLava settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <FloorIsLava settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function BeekoutStill({ settings, hikers }: MinigamePreviewProps) {
-  return <Beekout settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <Beekout settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function LineOffStill({ settings, hikers }: MinigamePreviewProps) {
-  return <LineOff settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <LineOff settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function AbandonedStationStill({ settings, hikers }: MinigamePreviewProps) {
-  return <AbandonedStation settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <AbandonedStation settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function CreepyStationStill({ settings, hikers }: MinigamePreviewProps) {
-  return <CreepyStation settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <CreepyStation settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function CairnStackerStill({ settings, hikers }: MinigamePreviewProps) {
-  return <CairnStacker settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <CairnStacker settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function RaccoonCardsStill({ settings, hikers }: MinigamePreviewProps) {
-  return <RaccoonCards settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <RaccoonCards settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function LeafSearchStill({ settings, hikers }: MinigamePreviewProps) {
-  return <LeafSearch settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <LeafSearch settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function PileJumpStill({ settings, hikers }: MinigamePreviewProps) {
-  return <PileJump settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <PileJump settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function LeafRakerStill({ settings, hikers }: MinigamePreviewProps) {
-  return <LeafRaker settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <LeafRaker settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function HikerDiceStill({ settings, hikers }: MinigamePreviewProps) {
-  return <HikerDice settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <HikerDice settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function CocoaCounterStill({ settings, hikers }: MinigamePreviewProps) {
-  return <CocoaCounter settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <CocoaCounter settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function CampfireSingAlongStill({ settings, hikers }: MinigamePreviewProps) {
-  return <CampfireSingAlong settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <CampfireSingAlong settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function BerryPatchStill({ settings, hikers }: MinigamePreviewProps) {
-  return <BerryPatch settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <BerryPatch settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function EmberWatchStill({ settings, hikers }: MinigamePreviewProps) {
-  return <EmberWatch settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <EmberWatch settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function HailstormStill({ settings, hikers }: MinigamePreviewProps) {
-  return <Hailstorm settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <Hailstorm settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function CorralStill({ settings, hikers }: MinigamePreviewProps) {
-  return <Corral settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <Corral settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
 function LogjamStill({ settings, hikers }: MinigamePreviewProps) {
-  return <Logjam settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+  return (
+    <StillFrame>
+      <Logjam settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
 }
 
+/** Still frames of the games, each in its `StillFrame` (the Gallery and the testing tab). */
 export const PREVIEWS: Readonly<Record<string, ComponentType<MinigamePreviewProps>>> = {
   traildle: TraildleStill,
   findObject: FindObjectStill,

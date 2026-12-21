@@ -36,6 +36,7 @@ export function DodgePage({
   tier,
   onBack,
   onPlay,
+  playing,
 }: {
   record: TileRecord;
   /** The creature picked last (a `DODGE_CREATURES` id), or none yet. */
@@ -49,6 +50,8 @@ export function DodgePage({
   tier: Tier;
   onBack(): void;
   onPlay(play: Playing): void;
+  /** The game is being played over the page: its still comes down. */
+  playing?: boolean;
 }) {
   const picked = DODGE_CREATURES.find((c) => c.id === creature) ?? firstCreature(record, dev);
   const [pageTier, setPageTier] = useState<Tier>(tier);
@@ -103,6 +106,7 @@ export function DodgePage({
       onTier={setPageTier}
       onBack={onBack}
       onPlay={onPlay}
+      {...(playing ? { playing } : {})}
     />
   );
 }
