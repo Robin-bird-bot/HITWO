@@ -134,6 +134,11 @@
   background: #53636f;
 }
 
+/* A daily's chip, in the Daily Challenge's purple (74, section 4.10). */
+.customChip[data-daily] {
+  background: #7a5aa6;
+}
+
 /* Pass and play (72, section 8): CO-OP WITH {the other player}. */
 .coopWith {
   margin-top: 4px;

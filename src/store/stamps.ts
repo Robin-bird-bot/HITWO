@@ -514,9 +514,11 @@ const areaOf = (state: GameState): number =>
  */
 export function stampsFor(
   state: GameState,
-  { player, asMedium = false }: { player?: 0 | 1; asMedium?: boolean } = {},
+  { player, asMedium: medium = false }: { player?: 0 | 1; asMedium?: boolean } = {},
 ): StampAdds | null {
-  if (state.custom || state.testing?.minigamesOnly) return null;
+  // A daily is a Custom hike underneath, and counts as Medium (section 4.9).
+  if ((state.custom && !state.daily) || state.testing?.minigamesOnly) return null;
+  const asMedium = medium || !!state.daily;
   const c = state.counters.stamps;
   const coop = state.coop && player !== undefined ? player : undefined;
   const share: StampShare = (coop !== undefined ? c?.byPlayer?.[coop] : c) ?? {
@@ -604,7 +606,8 @@ function lowestMorale(hike: PastHike): number | undefined {
 
 /** What a Past Hike from before stamps adds (section 3.6): its own counts if it kept them. */
 export function stampsOfPastHike(hike: PastHike): StampAdds | null {
-  if (hike.custom) return null;
+  // A daily is a Custom hike underneath but counts as Medium (74, section 4.9).
+  if (hike.custom && !hike.daily) return null;
   if (hike.stamps) return hike.stamps;
   const bd = hike.level === 'blackDiamond';
   const low = lowestMorale(hike);

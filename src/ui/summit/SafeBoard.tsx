@@ -147,7 +147,7 @@ export function SafeBoard({
           {coop && <p className={styles.coopNote}>{BOARD_NOTE}</p>}
         </div>
       )}
-      {caps && <CapsStrip earned={caps.earned} stripRef={stripRef} still />}
+      {caps && <CapsStrip earned={caps.earned} daily={caps.daily} stripRef={stripRef} still />}
       <div ref={buttonsRef} className={styles.buttons}>
         {!!graph?.history.length && (
           <button

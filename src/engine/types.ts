@@ -2486,6 +2486,33 @@ export interface EndlessState {
   waiting?: true;
 }
 
+/** The daily's own rules (74, section 4.5). */
+export type DailyRuleId =
+  | 'noShelters'
+  | 'stuckLevel1'
+  | 'oneGame'
+  | 'newFaces'
+  | 'smallParty'
+  | 'steepStart'
+  | 'capToll'
+  | 'stormy';
+
+/** A Daily Challenge try (74-stamps-daily-and-pass-and-play.md, section 4.6). */
+export interface DailyState {
+  /** The day it's for: the device's local date, `YYYY-MM-DD`. */
+  dayKey: string;
+  themeId: string;
+  /** The theme's level label (the bonus is read from the rules' band). */
+  level: 'easy' | 'medium' | 'hard' | 'veryHard';
+  rules: DailyRuleId[];
+  /** One Game: the game every challenge tile holds. */
+  oneGame?: 'dodge';
+  /** Hikers the pass hadn't unlocked: they hike as trials (4.3). */
+  trial: string[];
+  /** This try's number today, from 1. */
+  tryNo: number;
+}
+
 export interface GameState {
   saveVersion: number;
   seed: number;
@@ -2609,6 +2636,13 @@ export interface GameState {
   custom?: CustomRules;
   /** The preset a Custom hike was started from, for Past Hikes (56, section 8). */
   customPreset?: string;
+  /**
+   * A Daily Challenge try (74-stamps-daily-and-pass-and-play.md, section 4.6):
+   * a Custom hike underneath (`custom`), with the day, its theme and the
+   * daily's own rules, read where each acts (`engine/daily.ts`). Missing:
+   * not a daily.
+   */
+  daily?: DailyState;
   /** The Storm in this section, when the hike's rule gives it one (54, section 6.2). */
   storm?: StormState;
   /** The storm's first-time notice was shown (once a hike; 54, section 6.4). */

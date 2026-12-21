@@ -2,6 +2,7 @@
  * The recipe book's rows (35-ui-overhaul.md, section 6): each recipe's name,
  * its line, its parts, how the party pays them now, and whether it's open.
  */
+import { dailyRule, NO_SHELTERS } from '../../engine/daily';
 import { ITEMS } from '../../content';
 import { RESOURCES } from '../../content/resources';
 import {
@@ -85,6 +86,15 @@ function recipeWords(parts: Recipe): string {
 }
 
 export function rowFor(state: GameState, hiker: Hiker, key: string): Row | null {
+  const row = rowOf(state, hiker, key);
+  // A daily's No Shelters (74, section 4.5): every shelter recipe greyed.
+  if (row?.type === 'shelter' && dailyRule(state, 'noShelters')) {
+    return { ...row, state: 'locked', sub: NO_SHELTERS };
+  }
+  return row;
+}
+
+function rowOf(state: GameState, hiker: Hiker, key: string): Row | null {
   const r = recipeOf(state, hiker, key);
   if (!r) return null;
   const [kind, a, b] = key.split(':');

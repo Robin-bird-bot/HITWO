@@ -38,7 +38,13 @@ import {
   type LoadResult,
   summitReached,
 } from '../engine';
-import { customHardness, readCustomRules, shownHardness, type CustomRules } from '../engine/custom';
+import {
+  CUSTOM_MEDIUM,
+  customHardness,
+  readCustomRules,
+  shownHardness,
+  type CustomRules,
+} from '../engine/custom';
 import { runBiomes } from '../engine/run';
 import { CLASS_IDS, type ClassId } from '../engine/types';
 import {
@@ -49,6 +55,7 @@ import {
 } from '../engine/score';
 import { AUTOSAVE_KEY, loadAutosave, type StorageLike } from './autosave';
 import { keptRules } from './customKept';
+import { bonusOf, dayKeyOf } from './dailyDay';
 import { capsEarned, earnCaps, earnInputOf, readCaps } from './goldenCaps';
 import {
   addPastHike,
@@ -57,6 +64,7 @@ import {
   pastHikeOf,
   readPastHikes,
   type PastHike,
+  type PastDaily,
 } from './pastHikes';
 import {
   backfillStamps,
@@ -101,9 +109,21 @@ export const passColorHex = (c: PassColor): string => W.passColors[c] ?? W.passC
 export type SlotIndex = 0 | 1 | 2;
 export const SLOT_INDEXES: readonly SlotIndex[] = [0, 1, 2];
 
+/**
+ * Where a pass keeps a hike: one of its 3 slots, or its daily slot
+ * (74-stamps-daily-and-pass-and-play.md, section 4.6), apart from them.
+ */
+export type SlotPlace = SlotIndex | 'daily';
+export const SLOT_PLACES: readonly SlotPlace[] = [...SLOT_INDEXES, 'daily'];
+
 export interface SlotInfo {
-  /** Standard, or a Custom hike (56-custom-black-diamond-and-shop.md, section 8). */
-  mode: 'standard' | 'custom';
+  /**
+   * Standard, a Custom hike (56-custom-black-diamond-and-shop.md, section 8),
+   * or a Daily Challenge try (74, section 4.6: in the daily slot).
+   */
+  mode: 'standard' | 'custom' | 'daily';
+  /** A daily try's day and theme. */
+  daily?: { dayKey: string; themeId: string };
   /** A Custom hike's hardness as shown (one decimal): the slot's `CUSTOM · HARDNESS 1.4`. */
   hardness?: number;
   /** The hike's level (54, section 5.5). */
@@ -326,6 +346,20 @@ export interface UnopenedPack {
   done?: { pack: PackId; kept: string[] }[];
 }
 
+/** A pass's Daily Challenge (74-stamps-daily-and-pass-and-play.md, sections 4.6 to 4.8). */
+export interface PassDaily {
+  /** The day the first summit's bonus was paid (`YYYY-MM-DD`). */
+  paidDay?: string;
+  /** The best summit on a day: its grade (and average, to compare) and days. */
+  best?: { day: string; grade: string; average: number; days: number };
+  /** A day a try ended without a summit (`TRIED`). */
+  tried?: string;
+  /** Tries started on a day. */
+  tries?: { day: string; n: number };
+  /** The daily slot's hike. */
+  slot?: SlotInfo;
+}
+
 export interface TrailPass {
   /** 'p_' + 10 base-36 characters; kept when moved by save code. */
   id: string;
@@ -339,9 +373,11 @@ export interface TrailPass {
   /** ISO date. */
   created: string;
   lastPlayed: string | null;
-  lastSlot: SlotIndex | null;
+  lastSlot: SlotPlace | null;
   slots: Slots;
   record: PassRecord;
+  /** The Daily Challenge on this pass (74, section 4.6 to 4.8): none until the first try. */
+  daily?: PassDaily;
   /** Golden and prismatic caps (55, section 9): earned by playing, spent in the Trading Post. */
   caps: { gold: number; prism: number };
   /**
@@ -425,8 +461,8 @@ export const emptyPassList = (): PassList => ({
   last: null,
 });
 
-export const slotKey = (passId: string, slot: SlotIndex): string =>
-  `hike-in-the-woods/slot/${passId}/${slot + 1}`;
+export const slotKey = (passId: string, slot: SlotPlace): string =>
+  `hike-in-the-woods/slot/${passId}/${slot === 'daily' ? 'daily' : slot + 1}`;
 export const brokenKey = (day: string): string => `hike-in-the-woods/passes-broken-${day}`;
 
 /** "2026-12-03", for keys. */
@@ -469,7 +505,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 const num = (v: unknown, or = 0): number => (typeof v === 'number' && Number.isFinite(v) ? v : or);
 const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
-const isSlot = (v: unknown): v is SlotIndex => v === 0 || v === 1 || v === 2;
+const isSlot = (v: unknown): v is SlotPlace => v === 0 || v === 1 || v === 2 || v === 'daily';
 const isBiome = (v: unknown): v is BiomeId =>
   typeof v === 'string' && (BIOME_IDS as readonly string[]).includes(v);
 const isColor = (v: unknown): v is PassColor =>
@@ -478,8 +514,16 @@ const isColor = (v: unknown): v is PassColor =>
 function slotInfoFrom(v: unknown): SlotInfo | null {
   if (!isRecord(v)) return null;
   const custom = v.mode === 'custom';
+  const daily =
+    v.mode === 'daily' &&
+    isRecord(v.daily) &&
+    typeof v.daily.dayKey === 'string' &&
+    typeof v.daily.themeId === 'string'
+      ? { dayKey: v.daily.dayKey, themeId: v.daily.themeId }
+      : null;
   return {
-    mode: custom ? 'custom' : 'standard',
+    mode: daily ? 'daily' : custom ? 'custom' : 'standard',
+    ...(daily ? { daily } : {}),
     // Hardness runs from below Easy to past Black Diamond; none kept: the slot works it out.
     ...(custom && typeof v.hardness === 'number' && Number.isFinite(v.hardness)
       ? {
@@ -499,6 +543,34 @@ function slotInfoFrom(v: unknown): SlotInfo | null {
       ? { coop: { passId: v.coop.passId, name: v.coop.name } }
       : {}),
   };
+}
+
+/** A pass's daily, read leniently: a part that doesn't read is left out. */
+function readDaily(v: unknown): { daily?: PassDaily } {
+  if (!isRecord(v)) return {};
+  const day = (x: unknown) => (typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : null);
+  const b = isRecord(v.best) ? v.best : null;
+  const t = isRecord(v.tries) ? v.tries : null;
+  const slot = slotInfoFrom(v.slot);
+  const out: PassDaily = {
+    ...(day(v.paidDay) ? { paidDay: day(v.paidDay)! } : {}),
+    ...(b && day(b.day) && typeof b.grade === 'string'
+      ? {
+          best: {
+            day: day(b.day)!,
+            grade: b.grade,
+            average: num(b.average),
+            days: Math.max(1, Math.round(num(b.days, 1))),
+          },
+        }
+      : {}),
+    ...(day(v.tried) ? { tried: day(v.tried)! } : {}),
+    ...(t && day(t.day)
+      ? { tries: { day: day(t.day)!, n: Math.max(0, Math.round(num(t.n))) } }
+      : {}),
+    ...(slot?.mode === 'daily' ? { slot } : {}),
+  };
+  return Object.keys(out).length ? { daily: out } : {};
 }
 
 const LENGTHS: readonly HikeLength[] = ['normal', 'full'];
@@ -926,6 +998,8 @@ function readPass(v: unknown, from: number): TrailPass | null {
     lastPlayed: str(v.lastPlayed),
     lastSlot: isSlot(v.lastSlot) ? v.lastSlot : null,
     slots: [slotInfoFrom(slots[0]), slotInfoFrom(slots[1]), slotInfoFrom(slots[2])],
+    // Passes from before the Daily Challenge have none (74, section 4).
+    ...readDaily(v.daily),
     record: {
       hikes: num(r.hikes),
       finished: num(r.finished),
@@ -1211,7 +1285,7 @@ export function editPass(list: PassList, id: string, input: PassInput): PassResu
 
 /** Deletes a pass and its slot saves from this computer. */
 export function deletePass(storage: StorageLike | undefined, list: PassList, id: string): PassList {
-  for (const slot of SLOT_INDEXES) remove(storage, slotKey(id, slot));
+  for (const slot of SLOT_PLACES) remove(storage, slotKey(id, slot));
   return {
     ...list,
     passes: list.passes.filter((p) => p.id !== id),
@@ -1229,16 +1303,13 @@ export function clearSlot(
   storage: StorageLike | undefined,
   list: PassList,
   passId: string,
-  slot: SlotIndex,
+  slot: SlotPlace,
 ): PassList {
   const pass = list.passes.find((p) => p.id === passId);
   if (!pass) return list;
   writeSlotText(storage, passId, slot, null);
-  const slots = [...pass.slots] as Slots;
-  slots[slot] = null;
   return putPass(list, {
-    ...pass,
-    slots,
+    ...withSlotInfo(pass, slot, null),
     lastSlot: pass.lastSlot === slot ? null : pass.lastSlot,
   });
 }
@@ -1256,14 +1327,14 @@ export const freeColor = (list: PassList): PassColor =>
 // ------------------------------------------------------------- the slots
 
 /** A slot's save text, as stored. */
-export const readSlotText = (storage: StorageLike | undefined, passId: string, slot: SlotIndex) =>
+export const readSlotText = (storage: StorageLike | undefined, passId: string, slot: SlotPlace) =>
   get(storage, slotKey(passId, slot));
 
 /** A slot's game (the same `LoadFailure`s as the old autosave). */
 export const readSlot = (
   storage: StorageLike | undefined,
   passId: string,
-  slot: SlotIndex,
+  slot: SlotPlace,
 ): LoadResult =>
   storage ? deserialize(readSlotText(storage, passId, slot)) : { ok: false, reason: 'empty' };
 
@@ -1271,7 +1342,7 @@ export const readSlot = (
 export const writeSlot = (
   storage: StorageLike | undefined,
   passId: string,
-  slot: SlotIndex,
+  slot: SlotPlace,
   state: GameState,
 ): boolean => set(storage, slotKey(passId, slot), serialize(state));
 
@@ -1279,7 +1350,7 @@ export const writeSlot = (
 export function writeSlotText(
   storage: StorageLike | undefined,
   passId: string,
-  slot: SlotIndex,
+  slot: SlotPlace,
   text: string | null,
 ): boolean {
   return text === null
@@ -1291,8 +1362,11 @@ export function writeSlotText(
 
 /** A new hike's slot info. */
 export const slotInfoFor = (state: GameState, started: string): SlotInfo => ({
-  mode: state.custom ? 'custom' : 'standard',
-  ...(state.custom ? { hardness: shownHardness(customHardness(state.custom)) } : {}),
+  mode: state.daily ? 'daily' : state.custom ? 'custom' : 'standard',
+  ...(state.daily ? { daily: { dayKey: state.daily.dayKey, themeId: state.daily.themeId } } : {}),
+  ...(state.custom && !state.daily
+    ? { hardness: shownHardness(customHardness(state.custom)) }
+    : {}),
   difficulty: state.difficulty ?? 'medium',
   length: state.length,
   started,
@@ -1304,16 +1378,27 @@ export const slotInfoFor = (state: GameState, started: string): SlotInfo => ({
     : {}),
 });
 
-const withSlot = (pass: TrailPass, slot: SlotIndex, info: SlotInfo | null): Slots => {
+/** A place's slot info: one of the 3 slots', or the daily slot's. */
+export const slotInfoOf = (pass: TrailPass, slot: SlotPlace): SlotInfo | null =>
+  slot === 'daily' ? (pass.daily?.slot ?? null) : pass.slots[slot];
+
+/** The pass with a place's slot info changed (null: empty). */
+export function withSlotInfo(pass: TrailPass, slot: SlotPlace, info: SlotInfo | null): TrailPass {
+  if (slot === 'daily') {
+    const daily: PassDaily = { ...pass.daily };
+    if (info) daily.slot = info;
+    else delete daily.slot;
+    return { ...pass, daily };
+  }
   const slots = [...pass.slots] as Slots;
   slots[slot] = info;
-  return slots;
-};
+  return { ...pass, slots };
+}
 
 /** A slot opened: it's the last played, and the pass's footer shows where it is. */
 export function touchSlot(
   pass: TrailPass,
-  slot: SlotIndex,
+  slot: SlotPlace,
   state: GameState | null,
   now: string,
 ): TrailPass {
@@ -1328,17 +1413,24 @@ export function touchSlot(
 /** A hike starts in a slot (section 3.3): one more hike, and the slot's info. */
 export function recordStart(
   pass: TrailPass,
-  slot: SlotIndex,
+  slot: SlotPlace,
   state: GameState,
   now: string,
 ): TrailPass {
   const touched = touchSlot(pass, slot, state, now);
+  const started = withSlotInfo(touched, slot, slotInfoFor(state, now));
   return {
-    ...touched,
-    slots: withSlot(pass, slot, slotInfoFor(state, now)),
+    ...started,
+    ...(state.daily ? { daily: countTry(started.daily ?? {}, dayKeyOf(new Date(now))) } : {}),
     record: { ...touched.record, hikes: touched.record.hikes + 1 },
   };
 }
+
+/** One more daily try today (74, section 4.10: TRIES TODAY). */
+const countTry = (d: PassDaily, today: string): PassDaily => ({
+  ...d,
+  tries: { day: today, n: d.tries?.day === today ? d.tries.n + 1 : 1 },
+});
 
 /** The biomes a hike reached: its run's, up to the section it's in. */
 export const biomesReached = (state: GameState): BiomeId[] => [
@@ -1357,17 +1449,14 @@ export const biomesReached = (state: GameState): BiomeId[] => [
  */
 export function recordEnd(
   pass: TrailPass,
-  slot: SlotIndex,
+  slot: SlotPlace,
   state: GameState,
   now: string,
 ): TrailPass {
-  const info = pass.slots[slot];
+  const info = slotInfoOf(pass, slot);
   if (!info || info.recorded || !isHikeOver(state)) return pass;
   const recorded = hikeRecorded(pass, state, now, 0);
-  return earnUnlocks({
-    ...recorded,
-    slots: withSlot(pass, slot, { ...info, over: true, recorded: true }),
-  });
+  return earnUnlocks(withSlotInfo(recorded, slot, { ...info, over: true, recorded: true }));
 }
 
 /**
@@ -1445,13 +1534,19 @@ function hikeRecorded(pass: TrailPass, state: GameState, now: string, player: 0 
   for (const b of biomesReached(state)) if (!biomes.includes(b)) biomes.push(b);
   const hike = { ...pastHikeOf(state, now, r.bestBlackDiamond), ...coopMark(pass.id, state) };
   const earned = capsEarned(earnInputOf(state, hike));
-  const paid = earnCaps(pass, earned, 'hike');
+  // A Daily Challenge try (74, sections 4.7 and 4.8): the day's bonus once, on top, and the best today.
+  const daily = state.daily ? dailyEnded(pass.daily ?? {}, state, score, summit, now) : null;
+  const paid = earnCaps(earnCaps(pass, earned, 'hike'), daily?.bonus ?? {}, 'hike');
+  // A trial hiker's tier isn't kept (4.3): they hiked on loan.
+  const trial = new Set(state.daily?.trial ?? []);
+  const kept = hike.party.filter((h) => !trial.has(h.characterId ?? h.id));
   // Tier V wins (58, section 17): never from a Custom hike.
   const tierVWins = r.tierVWins + (custom ? 0 : (state.counters.tierVWins ?? 0));
   // Its stamps (74, section 3.5), kept on its Past Hike too; its unlocks (58, section 13) come after.
   const stamps = stampsFor(state, state.coop ? { player } : {});
   const ended: TrailPass = {
     ...paid,
+    ...(daily ? { daily: daily.pass } : {}),
     record: {
       ...pass.record,
       finished: pass.record.finished + 1,
@@ -1461,14 +1556,51 @@ function hikeRecorded(pass: TrailPass, state: GameState, now: string, player: 0 
       summitsBy,
       biomes,
       lastBiome: state.section.biome,
-      pastHikes: addPastHike(r.pastHikes, { ...hike, earned, ...(stamps ? { stamps } : {}) }),
-      bestTier: bestTierWith(r.bestTier, hike.party),
+      pastHikes: addPastHike(r.pastHikes, {
+        ...hike,
+        earned,
+        ...(stamps ? { stamps } : {}),
+        ...(daily ? { daily: daily.past } : {}),
+      }),
+      bestTier: bestTierWith(r.bestTier, kept),
       tierVWins,
       ...blackDiamond,
     },
   };
   // "Also got closer" reads the pass before this hike's caps and biomes.
   return earnStamps(ended, stamps, pass);
+}
+
+/**
+ * A daily try's end on its pass (74, sections 4.7 and 4.8). A summit of
+ * today's daily pays the bonus the first time today, and is the pass's best
+ * today if it beats it (the grade, then fewer days); a try from an earlier
+ * day pays none. A try that ends without a summit marks the day TRIED.
+ */
+function dailyEnded(
+  d: PassDaily,
+  state: GameState,
+  score: { overall: string; average: number },
+  summit: boolean,
+  now: string,
+): { pass: PassDaily; bonus: { gold: number; prism: number } | null; past: PastDaily } {
+  const ds = state.daily!;
+  const today = dayKeyOf(new Date(now));
+  const isToday = ds.dayKey === today;
+  const base = { dayKey: ds.dayKey, themeId: ds.themeId };
+  if (!summit) {
+    return { pass: isToday ? { ...d, tried: today } : d, bonus: null, past: base };
+  }
+  if (!isToday) return { pass: d, bonus: null, past: { ...base, bonus: 'old' } };
+  const mine = { day: today, grade: score.overall, average: score.average, days: state.day };
+  const was = d.best?.day === today ? d.best : undefined;
+  const better =
+    !was || mine.average > was.average || (mine.average === was.average && mine.days < was.days);
+  const best = better ? mine : was;
+  if (d.paidDay === today)
+    return { pass: { ...d, best }, bonus: null, past: { ...base, bonus: 'paid' } };
+  const bonus = bonusOf(state.custom ?? CUSTOM_MEDIUM);
+  return { pass: { ...d, best, paidDay: today }, bonus, past: { ...base, bonus } };
 }
 
 /**

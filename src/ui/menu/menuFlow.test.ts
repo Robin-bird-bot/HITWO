@@ -158,9 +158,11 @@ describe('46 test 18: Singleplayer → Standard → Pick a Trail Slot (new) → 
     const html = renderToStaticMarkup(
       createElement(ModesWindow, {
         passName: 'Wyatt',
+        daily: { theme: 'Dodge Day', state: 'play' },
         onStandard: () => undefined,
         onTutorial: () => undefined,
         onCustom: () => undefined,
+        onDaily: () => undefined,
         onClose: () => undefined,
       }),
     );
@@ -171,9 +173,14 @@ describe('46 test 18: Singleplayer → Standard → Pick a Trail Slot (new) → 
     expect(triMarks(html)).toContain('PICK A LESSON ▶');
     expect(html).toContain('Ranger Finn shows you how to hike, one lesson at a time.');
     // 56, How Do You Hike?: Custom stops saying SOON.
-    // 74, section 2: Endless left (Black Diamond's stays); Challenges is still SOON.
-    expect(html.match(/>SOON</g)).toHaveLength(1);
+    // 74, sections 2 and 4.10: Endless left (Black Diamond's stays), and the Daily Challenge
+    // took Challenges' place: nothing says SOON.
+    expect(html).not.toContain('>SOON<');
     expect(html).not.toContain('Endless');
+    expect(html).not.toContain('Set hikes to beat');
+    expect(html).toContain('Daily Challenge');
+    expect(html).toContain('A new themed hike every day. Today: Dodge Day.');
+    expect(triMarks(html)).toContain('PLAY TODAY ▶');
     expect(html).toContain(
       'Change the rules: biomes, challenges, weather, minigames, items and more.',
     );

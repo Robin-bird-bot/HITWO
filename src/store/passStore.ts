@@ -74,7 +74,7 @@ import {
   type PassInput,
   type PassList,
   type PassResult,
-  type SlotIndex,
+  type SlotPlace,
   type Foil,
   type PassNotice,
   type PassStyle,
@@ -124,9 +124,9 @@ export interface PassStore {
   /** Adds a read save code's pass (section 2.7). It isn't picked. */
   importCode(read: Extract<CodeRead, { ok: true }>, mode: ImportMode): ImportResult;
   /** A slot's game, read without opening it (for the menu's lines and the slots' art). */
-  peekSlot(passId: string, slot: SlotIndex): LoadResult;
+  peekSlot(passId: string, slot: SlotPlace): LoadResult;
   /** Deletes one slot's hike; the pass's record stays (47, section 15.3). */
-  clearSlot(passId: string, slot: SlotIndex): void;
+  clearSlot(passId: string, slot: SlotPlace): void;
   /**
    * Keys opened a Locked hiker on this pass (49, section 3.3; 55, section
    * 12): golden keys (the hiker's cost) or one prismatic key. False, and
@@ -276,7 +276,7 @@ export function createPassStore({
   const paid = new Map<string, CapsAmount>();
   const paidKey = (passId: string, seed: number) => `${passId}#${seed}`;
   /** Records a slot's end (if it ended), keeping what the pass had before it paid. */
-  const recordAndPay = (p: TrailPass, slot: SlotIndex, state: GameState): TrailPass => {
+  const recordAndPay = (p: TrailPass, slot: SlotPlace, state: GameState): TrailPass => {
     const ended = recordEnd(p, slot, state, now());
     keepPaid(p, ended, state);
     // Pass and play: player 2's pass gets the hike once player 1's has it.

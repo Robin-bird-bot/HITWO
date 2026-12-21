@@ -34,6 +34,7 @@ export type MenuWindow =
   | 'tutorials'
   | 'multi'
   | 'coopTurns'
+  | 'daily'
   | null;
 export type MenuEvent =
   | 'continue'
@@ -51,6 +52,7 @@ export type MenuEvent =
   | 'multiplayer'
   | 'coopTurns'
   | 'coopSlots'
+  | 'daily'
   | 'back'
   | 'close';
 
@@ -93,6 +95,9 @@ export function menuStep(win: MenuWindow, event: MenuEvent): MenuWindow {
       return win === 'slotsNew' ? 'custom' : win;
     case 'tutorial':
       return win === 'modes' ? 'tutorials' : win;
+    // The Daily Challenge (74, section 4.1): its window, whose Back returns to the modes.
+    case 'daily':
+      return win === 'modes' ? 'daily' : win;
     case 'settings':
       return 'settings';
     case 'manage':
@@ -106,7 +111,7 @@ export function menuStep(win: MenuWindow, event: MenuEvent): MenuWindow {
     case 'back':
       return win === 'howHard' || win === 'custom'
         ? 'slotsNew'
-        : win === 'slotsNew' || win === 'tutorials'
+        : win === 'slotsNew' || win === 'tutorials' || win === 'daily'
           ? 'modes'
           : win === 'gallery' || win === 'pastHikes'
             ? 'galleryPick'
@@ -123,8 +128,8 @@ export const MENU_BUTTONS = [
     id: 'single',
     label: 'Singleplayer',
     color: '#2E7D6B',
-    // Endless left (74-stamps-daily-and-pass-and-play.md, section 2): Black Diamond's stays.
-    line: 'STANDARD · TUTORIAL · CUSTOM · CHALLENGES',
+    // Endless left and the Daily came in (74-stamps-daily-and-pass-and-play.md, sections 2 and 4).
+    line: 'STANDARD · TUTORIAL · CUSTOM · DAILY',
   },
   // Pass and play (72-pass-and-play.md, section 1).
   { id: 'multi', label: 'Multiplayer', color: '#7A5AA6', line: 'PASS AND PLAY ON ONE DEVICE' },
@@ -167,7 +172,10 @@ export function menuPress(id: MenuButtonId): MenuPress {
   }
 }
 
-/** The modes (section 5.1): Standard, the Tutorial (49, section 9.1) and Custom (56, section 1) play today. */
+/**
+ * The modes (section 5.1): Standard, the Tutorial (49, section 9.1), Custom
+ * (56, section 1) and the Daily Challenge (74, section 4).
+ */
 export const MODES = [
   {
     id: 'standard',
@@ -190,13 +198,25 @@ export const MODES = [
     line: 'Change the rules: biomes, challenges, weather, minigames, items and more.',
   },
   {
-    id: 'challenges',
-    name: 'Challenges',
+    // The Daily Challenge (74, section 4.1) in Challenges' place; its line names today's theme.
+    id: 'daily',
+    name: 'Daily Challenge',
     color: '#7A5AA6',
-    line: 'Set hikes to beat, like achievements.',
-    soon: true,
+    line: 'A new themed hike every day. Today: {Theme}.',
   },
 ] as const;
+
+/** The daily's row line with today's theme in it. */
+export const dailyModeLine = (theme: string): string =>
+  `A new themed hike every day. Today: ${theme}.`;
+
+/** The daily row's right label (74-game-text.md, "Menu"). */
+export type DailyModeState = 'play' | 'continue' | 'done';
+export const DAILY_MODE_SIDE: Record<DailyModeState, string> = {
+  play: 'PLAY TODAY',
+  continue: 'CONTINUE',
+  done: 'DONE TODAY ✓',
+};
 
 // ------------------------------------------------------------ the slots
 
@@ -240,9 +260,13 @@ export function slotViews(pass: TrailPass, peek: (slot: SlotIndex) => LoadResult
   });
 }
 
-/** The slot Continue opens: the last-played unfinished one, else the first unfinished. */
+/**
+ * The slot Continue opens: the last-played unfinished one, else the first
+ * unfinished. (The daily slot's try is the menu's own: 74, section 4.6.)
+ */
 export function continueSlot(pass: TrailPass, views: readonly SlotView[]): SlotView | null {
-  const last = pass.lastSlot === null ? undefined : views[pass.lastSlot];
+  const last =
+    pass.lastSlot === null || pass.lastSlot === 'daily' ? undefined : views[pass.lastSlot];
   if (last?.kind === 'hike') return last;
   return views.find((v) => v.kind === 'hike') ?? null;
 }

@@ -11,7 +11,7 @@ import { STARTING_PARTY } from '../../content/characters';
 import { createGame, type GameState, type LoadResult } from '../../engine';
 import type { StorageLike } from '../../store/autosave';
 import type { SlotRef } from '../../store/gameStore';
-import type { SlotIndex } from '../../store/passes';
+import type { SlotPlace } from '../../store/passes';
 import {
   BUSY_KEY,
   createBusyGuard,
@@ -290,8 +290,8 @@ describe('68 §5: the app opens the marked slot (Wyatt, Dec 14)', () => {
   };
   const list = { passes: [{ id: A.passId }] };
   const peekOf =
-    (saves: Partial<Record<SlotIndex, GameState>>) =>
-    (_: string, slot: SlotIndex): LoadResult => {
+    (saves: Partial<Record<SlotPlace, GameState>>) =>
+    (_: string, slot: SlotPlace): LoadResult => {
       const state = saves[slot];
       return state ? { ok: true, state } : { ok: false, reason: 'empty' };
     };

@@ -13,7 +13,11 @@ import { autoPack } from './packing/logic';
 import { seatsFor } from './packing/seats';
 import { gameStore, passStore, useGame, usePasses } from './ui/app/gameStore';
 import { useReducedMotion } from './ui/app/useReducedMotion';
-import type { SlotIndex } from './store/passes';
+import type { SlotIndex, SlotPlace } from './store/passes';
+import { dailyFor, dailyState } from './store/daily';
+import { dayKeyOf } from './store/dailyDay';
+import { dailySetups } from './ui/daily/dailyStart';
+import { triesToday } from './ui/daily/dailyWords';
 import { WhiteFlash } from './ui/menu/WhiteFlash';
 import { whiteFlash } from './ui/menu/flashStore';
 import { menuReady, preloadMenu } from './ui/menu/menuMaps';
@@ -143,7 +147,7 @@ function Screens({
   /** Who's Hiking fades up from black at launch, not when coming back to it. */
   const [whoFadeIn, setWhoFadeIn] = useState(true);
   /** The slot a new hike goes in (section 3.2): its old save goes only when the new hike starts. */
-  const [newSlot, setNewSlot] = useState<SlotIndex | null>(null);
+  const [newSlot, setNewSlot] = useState<SlotPlace | null>(null);
   /**
    * The menu makes its entrance the first time, in from Who's Hiking; after
    * that (SWITCH PASS, or back from a hike) it's already settled (4.7, 2.9).
@@ -274,7 +278,8 @@ function Screens({
     packed?: NewGameOptions['packed'],
     picked: LevelPick | null = null,
   ) => {
-    const slot = newSlot ?? gameStore.where()?.slot ?? 0;
+    // A daily's try goes in the pass's daily slot (74, section 4.6).
+    const slot = picked?.daily ? 'daily' : (newSlot ?? gameStore.where()?.slot ?? 0);
     if (active) gameStore.open(active.id, slot);
     // A hike without a level (the dev test hikes) is today's: 3 biomes of 5 rows, Medium's dials.
     gameStore.newGame(
@@ -294,6 +299,8 @@ function Screens({
               ...(picked.custom.preset ? { customPreset: picked.custom.preset } : {}),
             }
           : {}),
+        // The Daily Challenge (74, section 4.6): a Custom hike underneath, with its own rules.
+        ...(picked?.daily ? { daily: picked.daily } : {}),
       }),
     );
     sfx('hike.start');
@@ -309,22 +316,50 @@ function Screens({
     });
   };
   /** Hiker select's Start: the party packs for the hike (Testing → Skip packing: at random). */
-  const pack = (hikers: readonly HikerSetup[]) => {
-    const seed = randomSeed();
+  const pack = (
+    hikers: readonly HikerSetup[],
+    picked: LevelPick | null = level,
+    seed = randomSeed(),
+  ) => {
     if (skipPacking) {
-      const kit = level ? { kit: kitPicksFor(level.difficulty, level.custom?.rules) } : {};
+      const kit = picked ? { kit: kitPicksFor(picked.difficulty, picked.custom?.rules) } : {};
       startNew(
         seed,
         hikers,
-        autoPack({ seed, seats: seatsFor(seed, hikers, level?.custom?.rules), ...kit }),
-        level,
+        autoPack({ seed, seats: seatsFor(seed, hikers, picked?.custom?.rules), ...kit }),
+        picked,
       );
     } else {
       go(() => {
-        setPacking({ seed, hikers, level });
+        setPacking({ seed, hikers, level: picked });
         setScreen('pack');
       });
     }
+  };
+  /**
+   * The Daily Challenge's Start (74, section 4.10): today's daily for this
+   * pass, straight to packing (no Hiker Select or How Hard?), on the day's
+   * seed so every try has the same trail. Its try number is today's next.
+   */
+  const startDaily = (dayKey: string) => {
+    if (!active) return;
+    const tryNo = triesToday(active, dayKey) + 1;
+    const daily = dailyFor(
+      dayKey,
+      { unlocked: active.record.unlocked, dev: debugEnabled() },
+      tryNo,
+    );
+    setMenuStart(null);
+    pack(
+      dailySetups(daily, passColors(active)),
+      {
+        difficulty: 'medium',
+        length: 'normal',
+        custom: { rules: daily.rules, preset: null },
+        daily: dailyState(daily, tryNo),
+      },
+      daily.seed,
+    );
   };
   /** Hiker select for a new hike in this slot. */
   const toSelect = (slot: SlotIndex | null, picked: Selection | null = null) =>
@@ -340,6 +375,17 @@ function Screens({
    */
   const newHikeHere = () => {
     const slot = gameStore.where()?.slot ?? null;
+    // A daily's NEW HIKE: the Daily Challenge window again (74, section 4.10).
+    if (slot === 'daily' || game?.daily) {
+      go(() => {
+        setMenuIntro(false);
+        setPacking(null);
+        setMenuSlot(null);
+        setMenuStart('daily');
+        setScreen('menu');
+      });
+      return;
+    }
     if (slot === null) {
       toSelect(null);
       return;
@@ -358,6 +404,11 @@ function Screens({
    * starts (43, section 13), on the same level and length (Claude's call).
    */
   const tryAgain = () => {
+    // A daily tries again: today's daily, a new try (an earlier day's: today's).
+    if (game?.daily) {
+      startDaily(dayKeyOf(new Date()));
+      return;
+    }
     // A Custom hike tries again with the same rules (Claude's call).
     setLevel(
       game
@@ -370,7 +421,8 @@ function Screens({
           }
         : null,
     );
-    toSelect(gameStore.where()?.slot ?? null, game ? selectionOf(game.hikers) : null);
+    const at = gameStore.where()?.slot ?? null;
+    toSelect(at === 'daily' ? null : at, game ? selectionOf(game.hikers) : null);
   };
   /** New stamps!'s See stamps (74, section 3.10): the menu, on the Gallery's STAMPS. */
   const seeStamps = () =>
@@ -410,7 +462,7 @@ function Screens({
     });
   };
   /** Continue: the slot opens on its loading screen (a finished hike, straight onto its end). */
-  const continueSlot = (slot: SlotIndex) => {
+  const continueSlot = (slot: SlotPlace) => {
     if (!active) return;
     const peek = passStore.peekSlot(active.id, slot);
     go(() => {
@@ -602,10 +654,18 @@ function Screens({
           seed={packing.seed}
           hikers={packing.hikers}
           onBack={() =>
-            go(() => {
-              setPacking(null);
-              setScreen('select');
-            })
+            // A daily skipped Hiker Select: its Back returns to the Daily Challenge window.
+            packing.level?.daily
+              ? go(() => {
+                  setPacking(null);
+                  setMenuIntro(false);
+                  setMenuStart('daily');
+                  setScreen('menu');
+                })
+              : go(() => {
+                  setPacking(null);
+                  setScreen('select');
+                })
           }
           onTitle={() => {
             setSelection(null);
@@ -679,6 +739,7 @@ function Screens({
         startWindow={menuStart}
         startSlot={menuSlot}
         onTutorial={openTutorial}
+        onDaily={startDaily}
         onMinigames={() =>
           go(() => {
             setMenuIntro(false);

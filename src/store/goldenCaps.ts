@@ -145,7 +145,8 @@ export function earnInputOf(
     climbed: blackDiamondScore(state).climbed,
     of: trailLength(state),
     newBest: !!hike.blackDiamond?.newBest,
-    ...(state.custom ? { custom: state.custom } : {}),
+    // A daily pays the usual hike's caps, as Medium (74, section 4.6), not Custom's half.
+    ...(state.custom && !state.daily ? { custom: state.custom } : {}),
   };
 }
 

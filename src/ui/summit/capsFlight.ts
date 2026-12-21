@@ -5,7 +5,14 @@
  */
 import { sfx } from '../../audio/engine';
 import { BALANCE } from '../../config/balance';
+import type { CapsAmount } from '../../store/goldenCaps';
 import type { CapsOnBoard } from './CapsEarned';
+
+/** Everything the hike paid: the usual caps and a daily's bonus on top. */
+export function paidOnBoard(on: Pick<CapsOnBoard, 'earned' | 'daily'>): CapsAmount {
+  const bonus = typeof on.daily === 'object' ? on.daily : { gold: 0, prism: 0 };
+  return { gold: on.earned.gold + bonus.gold, prism: on.earned.prism + bonus.prism };
+}
 
 const F = BALANCE.goldenCaps.flight;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -75,7 +82,9 @@ export function capsFlight(
   at: { stripAt: number; flyAt: number },
 ): (t: number, quiet: boolean) => void {
   const { strip, wallet, flying } = parts;
-  const { earned, before } = on;
+  const { before } = on;
+  // A daily's bonus flies with the usual caps (74, section 4.7).
+  const earned = paidOnBoard(on);
   const caps = [...(flying?.children ?? [])] as HTMLElement[];
   const counts = {
     gold: wallet?.querySelector<HTMLElement>('[data-count="gold"]') ?? null,

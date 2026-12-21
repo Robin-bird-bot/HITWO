@@ -8,7 +8,7 @@
  * its Past Hikes record, so a past hike's end can play again.
  */
 import { coopColumns, type CoopColumn } from '../../engine/coopScore';
-import { difficultyOf } from '../../config/difficulty';
+import { levelNameOf } from '../../config/difficulty';
 import { AREAS } from '../../content/areas';
 import { biome } from '../../content/biomes';
 import { hikerColor } from '../../content/characters';
@@ -141,8 +141,8 @@ export function summitViewOf(
   return {
     look: summitLookFor(state),
     peak: peakOf(state),
-    // A Custom hike says Custom (56, section 8).
-    difficulty: difficultyOf(state).name,
+    // A Custom hike says Custom (56, section 8); a daily, Daily (74, section 4.6).
+    difficulty: levelNameOf(state),
     ...(fullLengthBonus(state) ? { fullLength: true } : {}),
     day,
     party: state.hikers.map((h) => pastHikerOf(h)),

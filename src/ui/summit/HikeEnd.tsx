@@ -87,11 +87,15 @@ function useBlackDiamondRecord(state: GameState): PastBlackDiamond | undefined {
  */
 function useCaps(state: GameState): CapsOnBoard | undefined {
   const { active } = usePasses();
-  const earned = active?.record.pastHikes.find((h) => h.seed === state.seed)?.earned;
+  const past = active?.record.pastHikes.find((h) => h.seed === state.seed);
+  const earned = past?.earned;
+  // A daily's bonus (74, section 4.7), kept on its Past Hike: paid now, or why not.
+  const daily = past?.daily?.bonus;
   const [before] = useState(() => (active ? passStore.paidBefore(active.id, state.seed) : null));
   return useMemo(
-    () => (earned ? { earned, ...(before ? { before } : {}) } : undefined),
-    [earned, before],
+    () =>
+      earned ? { earned, ...(before ? { before } : {}), ...(daily ? { daily } : {}) } : undefined,
+    [earned, before, daily],
   );
 }
 

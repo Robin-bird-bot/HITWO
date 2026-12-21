@@ -1,3 +1,4 @@
+import { tollButton } from '../../engine/daily';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { BALANCE } from '../../config/balance';
 import { hikerColor } from '../../content/characters';
@@ -251,6 +252,11 @@ export function MovePopover({
         {!all && ready.length > 0 && preview.reason === null && (
           <button type="button" className={styles.cancel} onClick={() => setAll(true)}>
             Move all
+          </button>
+        )}
+        {preview.tollShort !== undefined && (
+          <button type="button" className={styles.confirm} disabled>
+            {tollButton(preview.tollShort)}
           </button>
         )}
         {preview.reason === null && (

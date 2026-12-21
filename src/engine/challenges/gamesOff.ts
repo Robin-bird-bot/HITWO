@@ -29,6 +29,14 @@ export function tileKeyOf(card: Card, version?: number): string {
   return splitsByVersion(card) ? (versionKey(card, version ?? 0) ?? card.id) : card.id;
 }
 
+/**
+ * A daily's One Game (74-stamps-daily-and-pass-and-play.md, section 4.4): is
+ * this a card of the game every challenge tile holds? Its cards fit any
+ * challenge tile's nodes and biome; the other games are off (`gamesOff`).
+ */
+export const isOneGame = (state: Pick<GameState, 'daily'>, card: Card): boolean =>
+  !!state.daily?.oneGame && card.minigame?.game === state.daily.oneGame;
+
 const offList = (state: Pick<GameState, 'custom'>): readonly string[] =>
   state.custom?.gamesOff ?? [];
 
