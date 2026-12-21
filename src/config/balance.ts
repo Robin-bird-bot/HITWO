@@ -10952,6 +10952,14 @@ export const BALANCE = {
   },
   ui: {
     /**
+     * The Art gallery's sections (76-daily-paths-geocache-and-gallery.md,
+     * section 5): the section buttons' height, an item card on its tile and
+     * in its big view, and a trait badge on its tile (stage px); how long an
+     * unseen tile's hint stays beside the count after it shakes (ms).
+     * TODO(wyatt): the spec's [44], [112], [260] and [58]; hintMs is Claude's.
+     */
+    artGallery: { chipPx: 44, itemCardPx: 112, itemBigPx: 260, traitBadgePx: 58, hintMs: 1800 },
+    /**
      * Injury diamonds (55-medium-fixes-caps-and-the-shop.md, section 3): a
      * taken one's side in pixels on the party frames (was 10).
      */

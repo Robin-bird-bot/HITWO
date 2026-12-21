@@ -1704,6 +1704,37 @@ export function seeCards(pass: TrailPass, keys: readonly string[]): TrailPass {
   return { ...pass, record: { ...pass.record, seenCards: [...pass.record.seenCards, ...fresh] } };
 }
 
+/**
+ * Items a hiker on this pass has held: the Art gallery's ITEMS
+ * (76-daily-paths-geocache-and-gallery.md, section 5.6). The same pass when
+ * it had them all.
+ */
+export function seeItems(pass: TrailPass, itemIds: readonly string[]): TrailPass {
+  const fresh = [...new Set(itemIds)].filter((id) => !pass.record.seenItems.includes(id));
+  if (!fresh.length) return pass;
+  return { ...pass, record: { ...pass.record, seenItems: [...pass.record.seenItems, ...fresh] } };
+}
+
+/**
+ * Rangers met on this pass, by station theme id or `'trader'`: the Art
+ * gallery's RANGERS (section 5.6). The same pass when it had met them.
+ */
+export function meetRangers(pass: TrailPass, ids: readonly string[]): TrailPass {
+  const fresh = [...new Set(ids)].filter((id) => !pass.record.metRangers.includes(id));
+  if (!fresh.length) return pass;
+  return { ...pass, record: { ...pass.record, metRangers: [...pass.record.metRangers, ...fresh] } };
+}
+
+/** The items in the hikers' bags and worn, for `seeItems`. */
+export function heldItemIds(state: GameState): string[] {
+  const ids = new Set<string>();
+  for (const h of state.hikers) {
+    for (const it of h.inventory.bag) ids.add(it.itemId);
+    for (const it of Object.values(h.inventory.equipped)) if (it) ids.add(it.itemId);
+  }
+  return [...ids];
+}
+
 // ---------------------------------------------------------- the counts
 
 type WithUnlocks = { record: Pick<PassRecord, 'unlocked'> };

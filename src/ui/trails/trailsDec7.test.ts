@@ -24,15 +24,18 @@ const noop = () => {};
 const RULE = FAMILIES.plush.rules!;
 
 describe('Pepper and Goldie in Skill Trails', () => {
-  it('the Paths window before a hike: their paths, 4 steps each, the class glyphs for art', () => {
+  it('the Paths window before a hike: their paths, 4 steps each, Shifty’s icon, else the class glyphs', () => {
     const pepper = previewView('pepper');
     expect(pepper.map((t) => t.tree.name)).toEqual(['Trekker Path', 'Hardy Path']);
     expect(pepper.map((t) => t.steps.map((s) => s.step.name))).toEqual([
       ['Shifty', 'Shifty II', 'Hidden', 'Teleport'],
       ['Troublemaker', 'Troublemaker II', 'Always Awake', 'Always Awake II'],
     ]);
+    // Shifty and Shifty II find shifty.png by name (76, section 5.4).
     expect(pepper.flatMap((t) => t.steps.map((s) => s.look.glyph))).toEqual([
-      ...Array(4).fill('trekker'),
+      undefined,
+      undefined,
+      ...Array(2).fill('trekker'),
       ...Array(4).fill('hardy'),
     ]);
     // Hidden is a switch; Teleport a use.

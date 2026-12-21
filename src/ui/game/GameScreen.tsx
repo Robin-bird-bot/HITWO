@@ -76,7 +76,7 @@ import {
   type TileId,
   type WeatherId,
 } from '../../engine';
-import { gameStore, usePasses } from '../app/gameStore';
+import { gameStore, passStore, usePasses } from '../app/gameStore';
 import { opensBlackDiamond } from '../levels/howHard';
 import { CARDS, ITEMS } from '../../content';
 import { useUiMode } from '../app/uiMode';
@@ -182,6 +182,7 @@ import { TakeFly, type Fly } from '../scavenge/TakeFly';
 import { tookLabel } from '../scavenge/tookWords';
 import { CraftWindow, type CraftTab } from '../craft/CraftWindow';
 import { TrailShopWindow } from '../trail/TrailShopWindow';
+import { shopRanger } from '../trail/popupLook';
 import { usePopupPing } from '../trail/usePopupPing';
 import { PreviewLayer } from '../preview/PreviewLayer';
 import { DragLayer } from '../drag/DragLayer';
@@ -660,6 +661,13 @@ export function GameScreen({
   const [craftOpen, setCraftOpen] = useState<{ hikerId: string; tab: CraftTab } | null>(null);
   /** The tile whose Merchant or Traveling Trader is open. */
   const [shopTile, setShopTile] = useState<TileId | null>(null);
+  // The Art gallery's RANGERS (76, section 5.6): opening a pop-up Merchant's or the
+  // Trader's window meets them.
+  const metRanger = shopTile ? shopRanger(state.section, shopTile) : null;
+  const passId = pass?.id;
+  useEffect(() => {
+    if (metRanger && passId) passStore.meetRanger(passId, metRanger);
+  }, [metRanger, passId]);
   // The Trail Infoboard (25-challenges-on-the-map.md, section 2), and the tile it just found.
   const [infoboardOpen, setInfoboardOpen] = useState(false);
   const [foundPin, setFoundPin] = useState<TileId | null>(null);

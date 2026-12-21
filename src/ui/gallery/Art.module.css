@@ -118,3 +118,20 @@
     animation: none;
   }
 }
+
+/*
+ * The section row (76-daily-paths-geocache-and-gallery.md, section 5), under
+ * the tab bar's rule, with its own rule below.
+ */
+.sections {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  padding-bottom: 14px;
+  border-bottom: 3px solid #2b2520;
+}
+
+.section {
+  padding: 0 16px;
+  font-size: 15px;
+}

@@ -1,15 +1,31 @@
 /**
  * The Gallery's Art tab (49-tutorial-gallery-and-rewards.md, section 1.2):
- * the poster wall. Chips along the top with SEEN n / total, then the
- * posters, 6 to a row. A seen poster shows in full and opens big; an unseen
- * one is a dark silhouette with ??? that only shakes. Each fades in as its
- * picture arrives (63-phone-patch.md, section 8).
+ * a row of sections (76-daily-paths-geocache-and-gallery.md, section 5), then
+ * the poster wall or a section's grid (`ArtSectionView`).
+ *
+ * The poster wall: chips along the top with SEEN n / total, then the posters,
+ * 6 to a row. A seen poster shows in full and opens big; an unseen one is a
+ * dark silhouette with ??? that only shakes. Each fades in as its picture
+ * arrives (63-phone-patch.md, section 8).
  */
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { useDecodedSwap } from '../app/decodeFirst';
 import { useNearIn } from '../app/useNearIn';
 import type { TrailPass } from '../../store/passes';
-import { ART_CHIPS, artChipCount, artWall, tierWords, type ArtChip, type ArtPoster } from './art';
+import { BALANCE } from '../../config/balance';
+import { Icon } from '../icons/Icon';
+import {
+  ART_CHIPS,
+  ART_POSTERS,
+  artChipCount,
+  artWall,
+  tierWords,
+  type ArtChip,
+  type ArtPoster,
+} from './art';
+import { ArtBig, type ArtOpen } from './ArtBig';
+import { ArtSectionView } from './ArtSections';
+import { ART_SECTIONS, type ArtSection } from './artLists';
 import styles from './Gallery.module.css';
 import { ART_FADE, imgFadeRef } from '../loading/fade';
 import art from './Art.module.css';
@@ -34,16 +50,19 @@ export function ArtTab({
 }: {
   pass: TrailPass;
   dev: boolean;
-  /** The poster open big, if any (the window holds Escape while it is). */
-  open: ArtPoster | null;
-  onOpen(p: ArtPoster | null): void;
+  /** The entry open big, if any (the window holds Escape while it is). */
+  open: ArtOpen | null;
+  onOpen(o: ArtOpen | null): void;
 }) {
+  const [section, setSection] = useState<ArtSection>('posters');
   const [chip, setChip] = useState<ArtChip>('all');
   const [shake, setShake] = useState<{ key: string; n: number } | null>(null);
   const wall = artWall(chip, pass.record.seenCards, dev);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const poster =
+    open?.section === 'posters' ? (ART_POSTERS.find((p) => p.key === open.key) ?? null) : null;
   // The big view shows the thumb until the full poster is decoded (71, section 2).
-  const bigSrc = useDecodedSwap(open?.file, open?.thumb);
+  const bigSrc = useDecodedSwap(poster?.file, poster?.thumb);
 
   // Esc or a click closes the big poster.
   const live = useRef(onOpen);
@@ -62,8 +81,45 @@ export function ArtTab({
     return () => window.removeEventListener('keydown', onKey, true);
   }, [open]);
 
+  const sections = (
+    <div className={art.sections} role="group" aria-label="Sections" data-art-sections>
+      {ART_SECTIONS.map((x) => (
+        <button
+          key={x.id}
+          type="button"
+          className={`${styles.pix} ${styles.chip} ${art.section}`}
+          style={{ height: BALANCE.ui.artGallery.chipPx }}
+          aria-pressed={section === x.id}
+          data-section={x.id}
+          onClick={() => setSection(x.id)}
+        >
+          <Icon name={x.icon} size={16} /> {x.label}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (section !== 'posters') {
+    return (
+      <>
+        {sections}
+        <ArtSectionView
+          key={section}
+          section={section}
+          pass={pass}
+          dev={dev}
+          onOpen={(key) => onOpen({ section, key })}
+        />
+        {open && open.section !== 'posters' && (
+          <ArtBig open={open} pass={pass} dev={dev} onClose={() => onOpen(null)} />
+        )}
+      </>
+    );
+  }
+
   return (
     <>
+      {sections}
       <div className={styles.chips} role="group" aria-label="Kinds">
         {ART_CHIPS.map((c) => (
           <button
@@ -95,26 +151,26 @@ export function ArtTab({
               shake={shake?.key === p.key ? shake.n % 2 : undefined}
               onPress={() =>
                 p.seen
-                  ? onOpen(p)
+                  ? onOpen({ section: 'posters', key: p.key })
                   : setShake((s) => ({ key: p.key, n: s?.key === p.key ? s.n + 1 : 0 }))
               }
             />
           ))}
         </div>
       </div>
-      {open && (
+      {poster && (
         <div
           className={art.big}
           role="dialog"
-          aria-label={open.name}
-          data-art-big={open.key}
+          aria-label={poster.name}
+          data-art-big={poster.key}
           onClick={() => onOpen(null)}
         >
-          <img src={bigSrc} alt={open.name} draggable={false} />
+          <img src={bigSrc} alt={poster.name} draggable={false} />
           <div className={art.caption}>
-            <span className={art.bigName}>{open.name}</span>
+            <span className={art.bigName}>{poster.name}</span>
             <span className={styles.pix}>
-              {KIND_WORDS[open.kind]} · {tierWords(open.tiers)}
+              {KIND_WORDS[poster.kind]} · {tierWords(poster.tiers)}
             </span>
           </div>
         </div>

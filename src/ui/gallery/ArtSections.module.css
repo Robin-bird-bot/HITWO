@@ -1,0 +1,713 @@
+/*
+ * The Art gallery's sections (76-daily-paths-geocache-and-gallery.md,
+ * section 5; mock-ups docs/mockups/dec21/gallery-*.png): the count, the
+ * grids, unseen tiles and the big views. Stage pixels.
+ */
+
+/* ── The count, and the hint after a shake ── */
+.countRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 18px;
+  min-height: 24px;
+  margin-top: 12px;
+}
+
+.count {
+  font-size: 14px;
+  color: #2b2520;
+}
+
+.hint {
+  font: 600 15px var(--font-body);
+  color: #a0402c;
+}
+
+.scroll {
+  margin-top: 8px;
+  padding-right: 12px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: 16px;
+  padding-bottom: 22px;
+}
+
+/* ── Groups (ITEMS by type, TRAITS by class) ── */
+.group + .group {
+  margin-top: 6px;
+}
+
+.groupHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding-bottom: 6px;
+  border-bottom: 3px solid;
+  font-weight: 400;
+}
+
+.groupName {
+  font: 400 22px var(--font-slab);
+  color: #2b2520;
+}
+
+.groupHead .pix,
+.groupHead > span:last-child {
+  font-size: 12px;
+  color: #6b5b49;
+}
+
+/* ── Tiles ── */
+.tile {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  color: #2b2520;
+  background: none;
+  border: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tile:focus-visible {
+  outline: 3px solid #e9b44c;
+  outline-offset: 3px;
+}
+
+.tile[data-locked] {
+  cursor: default;
+}
+
+.art {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.art > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Unseen: the art as a dark shape. */
+.tile[data-locked] .art {
+  filter: brightness(0) opacity(0.75);
+}
+
+.name {
+  max-width: 100%;
+  font: 400 16px/1.15 var(--font-slab);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.tile[data-locked] .name,
+.tile[data-locked] .rangerName,
+.tile[data-locked] .traitName {
+  color: #8d8270;
+}
+
+.small {
+  font-size: 11px;
+  color: #6b5b49;
+  text-align: center;
+}
+
+.lock {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 400 24px var(--font-slab);
+  color: #b6a990;
+}
+
+.dot {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border: 2px solid #2b2520;
+  border-radius: 50%;
+}
+
+/* HIKERS: a 3:4 portrait, class dots at the bottom left. */
+.portrait {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  background: #e8e2d6;
+  border: 3px solid #2b2520;
+  box-shadow: 0 3px 0 #2b2520;
+  transition: transform 0.12s ease-out;
+}
+
+.tile[data-locked] .portrait {
+  background: #2f2924;
+}
+
+.dots {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  display: flex;
+  gap: 3px;
+}
+
+/* ITEMS: the card itself. */
+.card {
+  position: relative;
+  display: block;
+  transition: transform 0.12s ease-out;
+}
+
+.tile[data-locked] .card {
+  background: #4a433b;
+  border-radius: 10px;
+}
+
+.tile[data-locked][data-kind='item'] .art {
+  display: none;
+}
+
+/* RANGERS: the portrait on a pale green panel. */
+.tile[data-kind='ranger'] {
+  justify-items: stretch;
+  gap: 4px;
+  padding: 12px;
+  background: #fff6e4;
+  border: 3px solid #2b2520;
+  box-shadow: 0 4px 0 #2b2520;
+  text-align: left;
+}
+
+.tile[data-kind='ranger'][data-locked] {
+  background: #d9cfbd;
+  border-color: #b6a990;
+  box-shadow: none;
+}
+
+.rangerArt {
+  position: relative;
+  display: block;
+  height: 220px;
+  overflow: hidden;
+  background: #cfe0d2;
+}
+
+.tile[data-locked] .rangerArt {
+  background: #bfb39b;
+}
+
+.rangerArt .art > img,
+.rangerBigArt > img {
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+.rangerName {
+  margin-top: 4px;
+  font: 400 22px var(--font-slab);
+}
+
+.tile[data-kind='ranger'] .small {
+  text-align: left;
+}
+
+/* The Trader: the `?` shape from his window. */
+.trader {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 46%;
+  height: 82%;
+  transform: translateX(-50%);
+  display: grid;
+  place-items: center;
+  border-radius: 140px 140px 10px 10px;
+  background: linear-gradient(#5b4a3c, #3a2e24);
+  box-shadow: 0 0 0 3px #2b2520;
+  color: #e8d6a8;
+  font:
+    400 64px 'Game Quotes',
+    var(--font-pixel);
+}
+
+/* TRAITS: a band in the class color, the badge, the name. */
+.tile[data-kind='trait'] {
+  gap: 4px;
+  padding: 10px 6px 8px;
+  background: #fff6e4;
+  border: 2px solid #2b2520;
+  border-top: 6px solid #8d8270;
+  box-shadow: 0 3px 0 #2b2520;
+}
+
+.tile[data-kind='trait'][data-locked] {
+  background: #d9cfbd;
+  border-color: #b6a990;
+  border-top-color: #8d8270;
+  box-shadow: none;
+}
+
+.badge {
+  display: grid;
+  place-items: center;
+}
+
+.unknown {
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #3a332c;
+  color: #b6a990;
+  font: 400 20px var(--font-slab);
+  transform: rotate(45deg) scale(0.78);
+}
+
+.unknown > span {
+  transform: rotate(-45deg);
+}
+
+.traitName {
+  display: grid;
+  align-items: center;
+  min-height: 34px;
+  font: 400 14px/1.1 var(--font-slab);
+  text-align: center;
+}
+
+/* BIOMES: the still, and a dark band with the name. */
+.tile[data-kind='biome'] {
+  display: block;
+  height: 170px;
+  overflow: hidden;
+  background: #2f2924;
+  border: 3px solid #2b2520;
+  box-shadow: 0 4px 0 #2b2520;
+}
+
+.biomeColor {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  background: rgba(43, 37, 32, 0.82);
+  color: #fff6e4;
+  text-align: left;
+}
+
+.band b {
+  font: 400 22px/1.1 var(--font-slab);
+}
+
+.band .pix,
+.band > span {
+  flex: none;
+  font-size: 10px;
+  color: #e9dcc0;
+}
+
+/* Hover lifts a seen tile, as the posters do. */
+.tile:not([data-locked]):hover .portrait,
+.tile:not([data-locked]):hover .card,
+.tile[data-kind='ranger']:not([data-locked]):hover,
+.tile[data-kind='trait']:not([data-locked]):hover,
+.tile[data-kind='biome']:not([data-locked]):hover {
+  transform: translateY(-4px);
+}
+
+.tile[data-kind] {
+  transition: transform 0.12s ease-out;
+}
+
+.tile[data-shake='0'] {
+  animation: shakeA 0.4s;
+}
+
+.tile[data-shake='1'] {
+  animation: shakeB 0.4s;
+}
+
+@keyframes shakeA {
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+
+@keyframes shakeB {
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+
+/* ── The big views ── */
+.big {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  background: rgba(29, 34, 32, 0.94);
+}
+
+.bigCard {
+  position: relative;
+  display: flex;
+  max-width: 1120px;
+  max-height: 680px;
+  background: #f6eedb;
+  border: 3px solid #2b2520;
+  box-shadow: 0 6px 0 #2b2520;
+  color: #2b2520;
+  cursor: default;
+}
+
+.close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: #2b2520;
+  background: #fff6e4;
+  border: 3px solid #2b2520;
+  cursor: pointer;
+}
+
+.close:hover,
+.close:focus-visible {
+  outline: none;
+  background: #e9b44c;
+}
+
+.bigWords {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 34px 60px 34px 38px;
+}
+
+.kicker {
+  font-size: 12px;
+  color: #6b5b49;
+}
+
+.bigName {
+  font: 400 40px/1.05 var(--font-slab);
+}
+
+.bigText {
+  max-width: 520px;
+  margin: 0;
+  font: 400 17px/1.4 var(--font-body);
+}
+
+/* A hiker: the portrait left, the words right. */
+.hikerBig {
+  display: grid;
+  grid-template-columns: 400px 1fr;
+  width: 1040px;
+  height: 620px;
+}
+
+.hikerBigArt {
+  position: relative;
+  overflow: hidden;
+  background: #e8e2d6;
+  border-right: 3px solid #2b2520;
+}
+
+.hikerName {
+  font: 400 48px/1 var(--font-slab);
+}
+
+.title {
+  font-size: 13px;
+  color: #2b2520;
+}
+
+.paths {
+  display: grid;
+  gap: 8px;
+}
+
+.path {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: #fff6e4;
+  border: 2px solid #2b2520;
+  border-left: 8px solid;
+}
+
+.path b {
+  font: 400 18px var(--font-slab);
+}
+
+.pathTraits {
+  margin-left: auto;
+  font: 400 14px var(--font-body);
+  color: #6b5b49;
+  text-align: right;
+}
+
+/* An item: the card big, its tier and type, its recipe. */
+.itemBig {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 34px 0 34px 40px;
+}
+
+.recipe {
+  display: grid;
+  gap: 8px;
+}
+
+/* A ranger: the portrait big. */
+.rangerBig {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  width: 980px;
+  min-height: 520px;
+}
+
+.rangerBigArt {
+  position: relative;
+  overflow: hidden;
+  background: #cfe0d2;
+  border-right: 3px solid #2b2520;
+}
+
+.rangerBigArt > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.station {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  background: #fff6e4;
+  border: 2px solid #cbbfa8;
+}
+
+.station b {
+  font: 400 18px var(--font-slab);
+}
+
+.station .pix,
+.station > span {
+  font-size: 11px;
+  color: #6b5b49;
+}
+
+.station q {
+  font: 400 16px/1.35 var(--font-body);
+}
+
+/* A trait: the class side and EVERY LEVEL. */
+.traitBig {
+  display: grid;
+  grid-template-columns: 330px 1fr;
+  width: 1120px;
+  height: 640px;
+}
+
+.traitSide {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 12px;
+  padding: 34px 22px;
+  border-right: 3px solid #2b2520;
+  color: #fff6e4;
+  overflow-y: auto;
+}
+
+.traitSide > .pix,
+.traitSide > span:not([class]) {
+  font-size: 12px;
+}
+
+.traitBadge {
+  padding: 14px;
+  background: #fff6e4;
+  border: 3px solid #2b2520;
+  border-radius: 18px;
+}
+
+.traitBigName {
+  font: 400 34px/1.05 var(--font-slab);
+  text-align: center;
+  text-shadow: 0 2px 0 #2b2520;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  background: #2b2520;
+  border-radius: 99px;
+}
+
+.pill .pix,
+.pill > span {
+  font-size: 12px;
+  color: #fff6e4;
+}
+
+.whoHead {
+  margin-top: 14px;
+}
+
+.owners {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.owner {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+}
+
+.owner > .pix,
+.owner > span:last-child {
+  font-size: 9px;
+}
+
+.ownerFace {
+  position: relative;
+  width: 70px;
+  height: 70px;
+  overflow: hidden;
+  background: #e8e2d6;
+  border: 3px solid #2b2520;
+}
+
+.owner[data-locked] .ownerFace > * {
+  filter: brightness(0);
+}
+
+.ownerName {
+  font: 400 15px var(--font-slab);
+}
+
+.levels {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 30px 64px 30px 34px;
+  overflow-y: auto;
+}
+
+.level {
+  display: grid;
+  grid-template-columns: 108px 1fr;
+  gap: 14px;
+  align-items: start;
+  padding: 10px 12px;
+  background: #fff6e4;
+  border: 2px solid #cbbfa8;
+}
+
+.level[data-first] {
+  background: #fff;
+  border-color: #2b2520;
+}
+
+.levelTag {
+  display: grid;
+  gap: 2px;
+}
+
+.levelTag .pix,
+.levelTag > span {
+  font-size: 11px;
+  color: #2b2520;
+}
+
+.levelText {
+  font: 400 16px/1.35 var(--font-body);
+}
+
+.levelText b {
+  font: 400 17px var(--font-slab);
+}
+
+/* A biome: the still wide. */
+.biomeBig {
+  display: grid;
+  grid-template-rows: 380px auto;
+  width: 900px;
+}
+
+.biomeBigArt {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 3px solid #2b2520;
+}
+
+.biomeBigArt > img,
+.biomeBigArt > .biomeColor {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile[data-shake] {
+    animation: none;
+  }
+  .tile[data-kind],
+  .portrait,
+  .card {
+    transition: none;
+  }
+}

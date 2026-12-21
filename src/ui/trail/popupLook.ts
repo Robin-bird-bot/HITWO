@@ -7,6 +7,7 @@
  * - the Traveling Trader's sign and trade cards;
  * - both shops' big icons on a tile, with their tooltips.
  */
+import { TRADER_ID } from '../../content/artGallery';
 import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content';
 import { STATION_THEME_BY_ID } from '../../content/stations';
@@ -246,4 +247,19 @@ const NO_ICONS: readonly ShopIconLook[] = [];
 export function shopIcons(section: Pick<Section, 'popup'>, tile: Tile): readonly ShopIconLook[] {
   const look = shopIconOf(section, tile);
   return look ? [look] : NO_ICONS;
+}
+
+/**
+ * Who keeps the shop on this tile, for the Art gallery's RANGERS
+ * (76-daily-paths-geocache-and-gallery.md, section 5.6): a pop-up Merchant's
+ * station theme, or the Traveling Trader. Null with no shop.
+ */
+export function shopRanger(
+  section: Pick<Section, 'popup' | 'tiles'>,
+  tileId: TileId,
+): string | null {
+  const shop = section.tiles[tileId]?.shop;
+  if (!shop) return null;
+  if (shop.kind === 'trader') return TRADER_ID;
+  return popupOn(section, tileId)?.theme.id ?? null;
 }

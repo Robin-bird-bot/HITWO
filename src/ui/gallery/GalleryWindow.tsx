@@ -4,7 +4,8 @@
  *
  * - **Stamps:** the pass's stamps in five tiers, their caps to collect, and
  *   the 6 on the pass (74-stamps-daily-and-pass-and-play.md, section 3.8).
- * - **Art:** the poster wall (49-tutorial-gallery-and-rewards.md, section 1.2).
+ * - **Art:** the poster wall (49-tutorial-gallery-and-rewards.md, section 1.2),
+ *   and the hikers, items, rangers, traits and biomes (76, section 5).
  *
  * The Minigames have their own mode since Dec 6 (`GalleryMode`,
  * 50-gallery-mode-fixes-and-new-looks.md, section 1). It opens from the
@@ -16,7 +17,7 @@ import type { TrailPass } from '../../store/passes';
 import { ParchWindow } from '../parchment/ParchWindow';
 import parch from '../parchment/parchment.module.css';
 import { Tri } from '../icons/Tri';
-import type { ArtPoster } from './art';
+import type { ArtOpen } from './ArtBig';
 import { ArtTab } from './ArtTab';
 import { GALLERY_TABS, type GalleryWindowTab } from './gallery';
 import { PassStrip, StampsTab } from '../stamps/StampsPage';
@@ -43,7 +44,7 @@ export function GalleryWindow({
   onClose(): void;
 }) {
   const [tab, setTab] = useState<GalleryWindowTab>(initialTab);
-  const [poster, setPoster] = useState<ArtPoster | null>(null);
+  const [artOpen, setArtOpen] = useState<ArtOpen | null>(null);
   const [shake, setShake] = useState(0);
   const [soon, setSoon] = useState<string | null>(null);
   const soonTimer = useRef(0);
@@ -68,7 +69,7 @@ export function GalleryWindow({
       title="Gallery"
       box={BOX}
       className={styles.window}
-      holdEscape={!!poster}
+      holdEscape={!!artOpen}
       {...(onBack ? { onEscape: onBack } : {})}
       onClose={onClose}
     >
@@ -114,7 +115,7 @@ export function GalleryWindow({
         )}
       </div>
       {tab === 'stamps' && <StampsTab pass={pass} page={stamps} />}
-      {tab === 'art' && <ArtTab pass={pass} dev={dev} open={poster} onOpen={setPoster} />}
+      {tab === 'art' && <ArtTab pass={pass} dev={dev} open={artOpen} onOpen={setArtOpen} />}
     </ParchWindow>
   );
 }
