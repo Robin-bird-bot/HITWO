@@ -72,8 +72,10 @@ describe('68 §3: covered, both canvases stop', () => {
 
   it('the water already pauses; the game screen pauses both whenever the map is covered', () => {
     expect(waterSource).toMatch(/if \(off \|\| paused\) return;/);
-    // Covered: a window, the reveal, a pop-up, a big screen, the loading screen (the widest hold).
-    expect(gameScreenSource).toContain('const mapCovered = injuryHold;');
+    // Covered: a window, the reveal, a pop-up, a big screen, the loading screen (the widest hold),
+    // and since spec 75 the station, a minigame and the night recap (mapCover.test.ts).
+    expect(gameScreenSource).toMatch(/const cover = mapCover\(\{\s*injuryHold,/);
+    expect(gameScreenSource).toContain('const mapCovered = cover.paused;');
     expect(gameScreenSource).toMatch(
       /const injuryHold =\s*mainWindow \|\|\s*revealShows \|\|\s*!!passed \|\|/,
     );

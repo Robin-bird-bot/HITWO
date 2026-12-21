@@ -1,12 +1,13 @@
 /**
  * The debug panel's Sound tab (32-audio-system.md, section 7): every sound id
  * with a play button for each version, filtered by search or status; how
- * many sounds are playing; the ambience and music state; and a switch that
- * logs every sound to the console. Sounds that need a recording are listed
+ * many sounds are playing; the ambience and music state; the decoded sounds
+ * kept against their budget (75-phone-memory-for-real.md, section 3); and a
+ * switch that logs every sound to the console. Sounds that need a recording are listed
  * here too.
  */
 import { useState, useSyncExternalStore } from 'react';
-import { audio, sfx } from '../../audio/engine';
+import { audio, mbText, sfx } from '../../audio/engine';
 import type { SoundStatus } from '../../audio/manifest';
 import { Tri } from '../icons/Tri';
 import styles from './DebugPanel.module.css';
@@ -31,11 +32,18 @@ function useEngine(): string {
         loops.join(','),
         audio.getInfo('ambience'),
         audio.getInfo('music'),
+        soundsLine(),
         !!audio.manifest,
         audio.context?.state,
       ].join('|');
     },
   );
+}
+
+/** `sounds 12.3 / 24 MB · 87 kept` (75, section 3). */
+function soundsLine(): string {
+  const { mb, budgetMb, n } = audio.memory();
+  return `sounds ${mbText(mb)} / ${budgetMb} MB · ${n} kept`;
 }
 
 export function DebugSound() {
@@ -63,6 +71,7 @@ export function DebugSound() {
       </p>
       <p className={styles.note}>Ambience: {audio.getInfo('ambience') ?? 'nothing yet'}</p>
       <p className={styles.note}>Music: {audio.getInfo('music') ?? 'nothing yet'}</p>
+      <p className={styles.note}>Sounds: {soundsLine()}</p>
       <label className={own.switch}>
         <input
           type="checkbox"

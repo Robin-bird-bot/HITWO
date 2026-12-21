@@ -301,6 +301,16 @@
   filter: brightness(0) invert(1) opacity(0.92);
 }
 
+/* The icon in white without a filter (75, section 4): the picture as a mask on white. */
+.blueprintMask {
+  display: none;
+  width: 46px;
+  height: 46px;
+  background: rgba(255, 255, 255, 0.92);
+  -webkit-mask: var(--art) center / contain no-repeat;
+  mask: var(--art) center / contain no-repeat;
+}
+
 /* The station special: its animated gold border, round its icon. */
 .specialIcon {
   position: relative;
@@ -539,4 +549,25 @@
   .specialIcon {
     transition: none;
   }
+}
+
+/*
+ * On the phone stage or under Lighter (75-phone-memory-for-real.md, section 4): no CSS
+ * filter (WebKit keeps big off-screen pictures for each filtered element in a scaled box),
+ * and each endless loop holds its middle frame. The computer without Lighter is as before.
+ */
+:global(html[data-lighter]) .art img,
+:global([data-station-light]) .art img {
+  filter: none;
+}
+
+:global(html[data-lighter]) .blueprintIcon img,
+:global([data-station-light]) .blueprintIcon img {
+  display: none;
+  filter: none;
+}
+
+:global(html[data-lighter]) .blueprintMask,
+:global([data-station-light]) .blueprintMask {
+  display: block;
 }

@@ -29,6 +29,11 @@
   display: block;
 }
 
+/* The drawn shadow under its feet: only where the drop-shadow is off (75, section 4). */
+.shadow {
+  display: none;
+}
+
 /* RADIO, RECORD PLAYER: on hover, focus or a long-press. */
 .hint {
   position: absolute;
@@ -88,6 +93,13 @@
   border-bottom: 0;
   border-radius: 0 30px 0 0;
   animation: wave 1.4s ease-out infinite;
+}
+.waves i:nth-child(2) {
+  animation-delay: 0.45s;
+}
+
+.waves i:nth-child(3) {
+  animation-delay: 0.9s;
 }
 
 @keyframes wave {
@@ -166,6 +178,14 @@
   animation: note 2.4s ease-out infinite;
 }
 
+.device[data-on] .notes b:nth-child(2) {
+  animation-delay: 0.8s;
+}
+
+.device[data-on] .notes b:nth-child(3) {
+  animation-delay: 1.6s;
+}
+
 @keyframes note {
   0% {
     opacity: 0;
@@ -194,4 +214,53 @@
   .arm {
     transition: none;
   }
+}
+
+/*
+ * On the phone stage or under Lighter (75-phone-memory-for-real.md, section 4): no CSS
+ * filter (WebKit keeps big off-screen pictures for each filtered element in a scaled box),
+ * and each endless loop holds its middle frame. The computer without Lighter is as before.
+ */
+:global(html[data-lighter]) .device,
+:global([data-station-light]) .device {
+  filter: none;
+}
+
+/* The hover and focus glow becomes the gold outline :focus-visible already has. */
+:global(html[data-lighter]) .device:hover,
+:global([data-station-light]) .device:hover,
+:global(html[data-lighter]) .device:focus-visible,
+:global([data-station-light]) .device:focus-visible {
+  filter: none;
+  outline: 2px solid var(--gold);
+  outline-offset: 4px;
+  border-radius: 10px;
+}
+
+:global(html[data-lighter]) .shadow,
+:global([data-station-light]) .shadow {
+  display: inline;
+}
+
+:global(html[data-lighter]) .device[data-on] .dial,
+:global([data-station-light]) .device[data-on] .dial {
+  filter: none;
+}
+
+:global(html[data-lighter]) .waves i,
+:global([data-station-light]) .waves i {
+  animation-play-state: paused;
+  animation-delay: -0.7s;
+}
+
+:global(html[data-lighter]) .device[data-on] .record,
+:global([data-station-light]) .device[data-on] .record {
+  animation-play-state: paused;
+  animation-delay: -0.9s;
+}
+
+:global(html[data-lighter]) .device[data-on] .notes b,
+:global([data-station-light]) .device[data-on] .notes b {
+  animation-play-state: paused;
+  animation-delay: -1.2s;
 }

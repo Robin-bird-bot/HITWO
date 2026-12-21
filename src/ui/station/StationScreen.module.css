@@ -708,3 +708,62 @@
 .screen:focus {
   outline: none;
 }
+
+/*
+ * On the phone stage or under Lighter (75-phone-memory-for-real.md, section 4): no CSS
+ * filter (WebKit keeps big off-screen pictures for each filtered element in a scaled box),
+ * and each endless loop holds its middle frame. The computer without Lighter is as before.
+ */
+:global(html[data-lighter]) .drift,
+:global([data-station-light]) .drift {
+  animation-play-state: paused;
+  animation-delay: 0s;
+}
+
+:global(html[data-lighter]) .embers,
+:global([data-station-light]) .embers,
+:global(html[data-lighter]) .firelight,
+:global([data-station-light]) .firelight {
+  animation-play-state: paused;
+  animation-delay: -1.2s;
+}
+
+:global(html[data-lighter]) .flameA,
+:global([data-station-light]) .flameA {
+  animation-play-state: paused;
+  animation-delay: -0.65s;
+}
+
+:global(html[data-lighter]) .flameB,
+:global([data-station-light]) .flameB {
+  animation-play-state: paused;
+  animation-delay: -0.45s;
+}
+
+:global(html[data-lighter]) .flameC,
+:global([data-station-light]) .flameC {
+  animation-play-state: paused;
+  animation-delay: -0.35s;
+}
+
+/* The coals' blur becomes a soft glow round them. */
+:global(html[data-lighter]) .coals,
+:global([data-station-light]) .coals {
+  filter: none;
+  box-shadow: 0 0 8px 3px #ff9a4a;
+  animation-play-state: paused;
+  animation-delay: -0.85s;
+}
+
+:global(html[data-lighter]) .mantelThing,
+:global([data-station-light]) .mantelThing,
+:global(html[data-lighter]) .keeper,
+:global([data-station-light]) .keeper {
+  filter: none;
+}
+
+:global(html[data-lighter]) .preview:disabled,
+:global([data-station-light]) .preview:disabled {
+  filter: none;
+  opacity: 0.6;
+}

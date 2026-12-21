@@ -102,6 +102,7 @@ export function MinigameFlow({
   lightDemo,
   coop,
   onPass,
+  onPlaying,
 }: {
   challenge: MinigameChallenge;
   hikers: readonly MinigameHiker[];
@@ -128,6 +129,11 @@ export function MinigameFlow({
   coop?: CoopTeams;
   /** Pass and play: the device passed to this player in the game. */
   onPass?(side: Side): void;
+  /**
+   * Past the pop-up's PLAY, until it turns back for the end screen: the game
+   * covers the whole map, which hides (75-phone-memory-for-real.md, section 5).
+   */
+  onPlaying?(playing: boolean): void;
 }) {
   const fit = useStage();
   const phone = useIsPhone();
@@ -239,6 +245,17 @@ export function MinigameFlow({
     audio.duck('ambience', 'minigame', minigameDuck, minigameFadeSec);
     return () => audio.duck('ambience', 'minigame', 1, minigameFadeSec);
   }, [stage]);
+
+  // The map hides under the game while it plays (75, section 5).
+  const playingNow = stage === 'turning' || stage === 'playing';
+  const onPlayingRef = useRef(onPlaying);
+  useEffect(() => {
+    onPlayingRef.current = onPlaying;
+  });
+  useEffect(() => {
+    onPlayingRef.current?.(playingNow);
+  }, [playingNow]);
+  useEffect(() => () => onPlayingRef.current?.(false), []);
 
   // The crash guard: up from the pop-up to the end, in a hike (not the testing tab or the Gallery).
   useBusy('minigame', !testMode, { again: stage });

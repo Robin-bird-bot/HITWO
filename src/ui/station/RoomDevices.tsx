@@ -24,6 +24,7 @@ import {
 } from 'react';
 import { loop, sfx } from '../../audio/engine';
 import { music } from '../../audio/musicPlayer';
+import { musicHold } from '../app/musicHoldApp';
 import { MUSIC_LAYER, useMusic } from '../../audio/useMusic';
 import { BALANCE } from '../../config/balance';
 import { useDeviceSetting } from '../app/deviceSetting';
@@ -55,7 +56,9 @@ export function Radio({ arrived }: { arrived: boolean }) {
       className={styles.radio}
       onToggle={() => setRoomDevice('radio', !on, sfx)}
     >
-      <svg width="104" height="74" viewBox="0 0 104 74" aria-hidden="true">
+      <svg width="104" height="74" viewBox="0 0 104 74" overflow="visible" aria-hidden="true">
+        {/* The shadow under its feet where the drop-shadow is off (75, section 4). */}
+        <ellipse className={styles.shadow} cx="52" cy="71" rx="52" ry="5" fill="rgba(0,0,0,0.35)" />
         <path d="M6 70V30Q6 4 52 4t46 26v40z" fill="#8c5a30" stroke="#2e1909" strokeWidth="3" />
         <path d="M14 66V32q0-20 38-20t38 20v34z" fill="#6b3f1f" />
         <path d="M20 62V36q0-15 32-15t32 15v26z" fill="#e8d6ae" stroke="#2e1909" strokeWidth="2" />
@@ -83,8 +86,8 @@ export function Radio({ arrived }: { arrived: boolean }) {
       </svg>
       <span className={styles.waves} aria-hidden="true">
         <i style={{ width: 14, height: 14, left: 0, top: 10 }} />
-        <i style={{ width: 24, height: 24, left: 4, top: 2, animationDelay: '0.45s' }} />
-        <i style={{ width: 34, height: 34, left: 8, top: -6, animationDelay: '0.9s' }} />
+        <i style={{ width: 24, height: 24, left: 4, top: 2 }} />
+        <i style={{ width: 34, height: 34, left: 8, top: -6 }} />
       </span>
     </DeviceButton>
   );
@@ -110,6 +113,11 @@ export function RecordPlayer({ arrived }: { arrived: boolean }) {
   );
   const toggle = () => {
     window.clearTimeout(starting.current);
+    // After a sudden ending the music waits: the record player brings it back, and stays on (75, section 6).
+    if (musicHold.held) {
+      musicHold.release();
+      if (on) return;
+    }
     setRoomDevice('recordPlayer', !on, sfx);
     if (on) setPlaying(false);
     else starting.current = window.setTimeout(() => setPlaying(true), S.recordPlayerStartMs);
@@ -133,7 +141,15 @@ export function RecordPlayer({ arrived }: { arrived: boolean }) {
       className={styles.recordPlayer}
       onToggle={toggle}
     >
-      <svg width="184" height="152" viewBox="0 0 184 152" aria-hidden="true">
+      <svg width="184" height="152" viewBox="0 0 184 152" overflow="visible" aria-hidden="true">
+        <ellipse
+          className={styles.shadow}
+          cx="93"
+          cy="149"
+          rx="75"
+          ry="5"
+          fill="rgba(0,0,0,0.35)"
+        />
         <rect x="18" y="104" width="150" height="12" rx="3" fill="#B88352" />
         <rect x="30" y="116" width="10" height="36" fill="#8A5A34" />
         <rect x="146" y="116" width="10" height="36" fill="#8A5A34" />
@@ -167,8 +183,8 @@ export function RecordPlayer({ arrived }: { arrived: boolean }) {
       </svg>
       <span className={styles.notes} aria-hidden="true">
         <b style={{ left: 0, '--nx': '-16px' } as CSSProperties}>♪</b>
-        <b style={{ left: 22, '--nx': '14px', animationDelay: '0.8s' } as CSSProperties}>♫</b>
-        <b style={{ left: 40, '--nx': '22px', animationDelay: '1.6s' } as CSSProperties}>♪</b>
+        <b style={{ left: 22, '--nx': '14px' } as CSSProperties}>♫</b>
+        <b style={{ left: 40, '--nx': '22px' } as CSSProperties}>♪</b>
       </span>
     </DeviceButton>
   );

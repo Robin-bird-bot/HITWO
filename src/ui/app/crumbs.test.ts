@@ -191,7 +191,7 @@ describe('crash breadcrumbs', () => {
   it('shows in Settings → Testing and the debug panel; the screens tell it where they are', async () => {
     expect(topBar).toMatch(/<SuddenEnding lineClass=\{styles\.small\}/);
     expect(debugPanel).toMatch(/<SuddenEnding lineClass=\{styles\.note\}/);
-    expect(app).toMatch(/useState\(\(\) => crumbs\.recover\(\)\);/);
+    expect(app).toMatch(/const \[suddenCrumb\] = useState\(\(\) => crumbs\.recover\(\)\);/);
     expect(app).toMatch(/if \(screen !== 'game'\) crumbs\.screen\(screen\);/);
     expect(gameScreen).toMatch(/crumbs\.screen\(crumbPlace\)/);
     expect(mapView).toMatch(/if \(on\) crumbs\.note\(\);/);

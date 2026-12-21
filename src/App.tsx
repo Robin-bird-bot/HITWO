@@ -75,6 +75,7 @@ import { usePhonePage } from './ui/device/usePhonePage';
 import { useLighterPage } from './ui/device/lighterPage';
 import { busyGuard, slotToReopen } from './ui/app/busyMarker';
 import { crumbs } from './ui/app/crumbs';
+import { musicHold } from './ui/app/musicHoldApp';
 
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 const noSubscribe = () => () => undefined;
@@ -91,9 +92,11 @@ export function App() {
   usePhonePage();
   // The crash guard (68-hike-lag-and-crashes.md, section 5): the busy marker left behind is
   // read once, first thing, before any moment writes its own.
-  useState(() => busyGuard.recover());
+  const [recoveredMoment] = useState(() => busyGuard.recover());
   // Crash breadcrumbs (74, section 5.3): where the last session was, if it ended suddenly.
-  useState(() => crumbs.recover());
+  const [suddenCrumb] = useState(() => crumbs.recover());
+  // That hike's music waits when it reopens (75-phone-memory-for-real.md, section 6).
+  useState(() => musicHold.arm({ crumb: suddenCrumb, marker: recoveredMoment }));
   // How are you playing? (60-phone-controls.md, section 1): asked every launch,
   // unless the URL already says (`?device=phone`, for testing).
   const [picked, setPicked] = useState(() => deviceFromThisUrl() !== null);

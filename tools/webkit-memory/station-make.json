@@ -1,0 +1,75 @@
+{
+ "timeout": 500,
+ "steps": [
+  {
+   "do": "load",
+   "url": "http://localhost:4173/HITWO/?debug",
+   "wait": 12000
+  },
+  {
+   "do": "js",
+   "js": "const H = window.__hitwo; if (!H.passStore.getSnapshot().list.passes.length) H.passStore.make({ name: 'Wyatt', color: 'orange', favorite: 'gdog' }); localStorage.setItem('hike-in-the-woods/test-skip-packing', 'on'); return 'dpr=' + devicePixelRatio + ' ' + innerWidth + 'x' + innerHeight;",
+   "wait": 1500
+  },
+  {
+   "do": "reload",
+   "wait": 12000
+  },
+  {
+   "do": "js",
+   "js": "const b = [...document.querySelectorAll('button,[role=button]')].find((e) => /PHONE/i.test(e.textContent)); b && b.click(); window.webkit.messageHandlers.mark.postMessage('[audio ' + Math.round(window.__aud?.mb||0) + 'MB in ' + (window.__aud?.n||0) + ' buffers] ' + 'menu'); return 'phone ' + !!b;",
+   "wait": 7000
+  },
+  {
+   "do": "js",
+   "js": "const b = [...document.querySelectorAll('[role=button]')].find((e) => /TRAIL PASS/i.test(e.textContent)); b && b.click(); window.webkit.messageHandlers.mark.postMessage('[audio ' + Math.round(window.__aud?.mb||0) + 'MB in ' + (window.__aud?.n||0) + ' buffers] ' + 'who'); return 'pass ' + !!b;",
+   "wait": 7000
+  },
+  {
+   "do": "js",
+   "js": "const b = [...document.querySelectorAll('button')].find((e) => /^NEW HIKE WITH 4/i.test(e.textContent.trim())); b && b.click(); window.webkit.messageHandlers.mark.postMessage('[audio ' + Math.round(window.__aud?.mb||0) + 'MB in ' + (window.__aud?.n||0) + ' buffers] ' + 'start hike'); return 'hike ' + !!b;",
+   "wait": 18000
+  },
+  {
+   "do": "js",
+   "js": "const b=[...document.querySelectorAll('button')].find((e)=>/GOT IT/i.test(e.textContent)); b&&b.click(); const gl = document.createElement('canvas').getContext('webgl2'); return 'tip ' + !!b + ' webgl2 ' + !!gl + ' offscreen ' + (typeof OffscreenCanvas);",
+   "wait": 1000
+  },
+  {
+   "do": "js",
+   "js": "window.webkit.messageHandlers.mark.postMessage('[audio ' + Math.round(window.__aud?.mb||0) + 'MB in ' + (window.__aud?.n||0) + ' buffers] ' + 'meadow trail'); return 'x';",
+   "wait": 500
+  },
+  {
+   "do": "js",
+   "js": "window.__hitwo.gameStore.dispatch({ type: 'debug', op: { kind: 'openStation', themeId: 'finn' } }); window.webkit.messageHandlers.mark.postMessage('[audio ' + Math.round(window.__aud?.mb||0) + 'MB in ' + (window.__aud?.n||0) + ' buffers] ' + 'open station'); return 'opened';",
+   "wait": 500
+  },
+  {
+   "do": "js",
+   "js": "const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const seen = [];\nfor (let k = 0; k < 14; k++) { await sleep(1800);\n  const all = [...document.querySelectorAll('button')].filter((x) => x.getBoundingClientRect().width > 0).map((x) => x.textContent.trim());\n  if (all.some((t) => /LEAVE|HEAD OUT|BACK TO THE TRAIL|SELL/i.test(t))) { seen.push('STATION'); break; }\n  const e = [...document.querySelectorAll('button')].find((x) => /^(STOP!?|CONTINUE|NEXT|OK|DONE|GOT IT|SLEEP|COLLECT.*|CLOSE|SKIP|CHECK IN.*)$/i.test((x.textContent || '').trim()) && x.getBoundingClientRect().width > 0);\n  if (e) { seen.push(e.textContent.trim()); e.click(); } else seen.push('-'); }\nreturn seen.join(' > ');",
+   "wait": 6000
+  },
+  {
+   "do": "js",
+   "js": "window.webkit.messageHandlers.mark.postMessage('[audio ' + Math.round(window.__aud?.mb||0) + 'MB in ' + (window.__aud?.n||0) + ' buffers] ' + 'at station'); return [...document.querySelectorAll('button')].filter((x) => x.getBoundingClientRect().width > 0).map((x) => x.textContent.trim()).slice(0, 10).join(' | ');",
+   "wait": 8000
+  },
+  {
+   "do": "shot",
+   "path": "/tmp/wk/station-1.png",
+   "wait": 1000
+  },
+  {
+   "do": "js",
+   "js": "return 'AUDIO ' + Math.round(window.__aud.mb) + 'MB ' + window.__aud.list.sort((a,b)=>parseInt(b)-parseInt(a)).slice(0,10).join(' ');",
+   "wait": 500
+  },
+  {
+   "do": "js",
+   "js": "return 'saved ' + Object.keys(localStorage).filter((k)=>/slot|save/i.test(k)).join(',');",
+   "wait": 3000
+  }
+ ],
+ "prejs": "try { localStorage.setItem('hitwo.homeTip', JSON.stringify('never')); localStorage.setItem('hitwo.homeTip.v', 'never'); } catch (e) {}\n(() => { window.__aud = { mb: 0, n: 0, list: [] };\n  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;\n  const orig = AC.prototype.decodeAudioData;\n  AC.prototype.decodeAudioData = function (bytes, ...rest) {\n    const kb = Math.round((bytes.byteLength || 0) / 1024);\n    return orig.call(this, bytes, ...rest).then((b) => { const mb = b.length * b.numberOfChannels * 4 / 1e6; window.__aud.mb += mb; window.__aud.n++; window.__aud.list.push(Math.round(mb) + 'MB/' + Math.round(b.duration) + 's/' + kb + 'KB'); return b; });\n  };\n})();"
+}

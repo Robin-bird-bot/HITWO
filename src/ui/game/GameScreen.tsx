@@ -123,6 +123,9 @@ import { hikeBounds } from '../map/hikeBounds';
 import { createCameraStore } from '../map/cameraStore';
 import { glideCamera } from '../map/cameraGlide';
 import { FollowCamera } from '../map/FollowCamera';
+import { mapCover } from './mapCover';
+import { SuddenMusicToast } from './SuddenMusicToast';
+import { useSuddenMusic } from './useSuddenMusic';
 import { useStableCallback } from '../app/useStableCallback';
 import type { TileMark } from '../map/MapTile';
 import { MapView } from '../map/MapView';
@@ -735,12 +738,16 @@ export function GameScreen({
   );
   // The night camp recap and the hiker picker (35-ui-overhaul.md, section 7).
   const [camp, setCamp] = useState<CampOpen | null>(null);
+  // A minigame past its pop-up's PLAY: the map hides under it (75, section 5).
+  const [minigamePlaying, setMinigamePlaying] = useState(false);
   // "Move on when everyone has acted" (36-phase-12b.md, section 7).
   const moveOn = useMoveOn();
   // A new biome's loading screen (35-ui-overhaul.md, section 9).
   const [loadingBiome, setLoadingBiome] = useState<BiomeId | null>(() =>
     entering && !isHikeOver(state) ? state.section.biome : null,
   );
+  // The hike that ended suddenly reopens with its music waiting; the toast once the trail shows (75, section 6).
+  const suddenMusic = useSuddenMusic(`${state.day}:${state.phase}`, !loadingBiome);
   // Sound (Phase 12): what each action did, and the ambience of where the party is.
   useGameSounds(state);
   const selectedTile = selected ? section.tiles[selected.tileId] : undefined;
@@ -2174,8 +2181,18 @@ export function GameScreen({
     !!state.summitChoice;
   const injuryFlash = useInjuryFlashQueue(state, injuryHold);
   // Something covers the map (a window, the reveal, a pop-up, a big screen, the loading
-  // screen): the water and weather canvases stop on their last frame (68, section 3).
-  const mapCovered = injuryHold;
+  // screen): the water and weather canvases stop on their last frame (68, section 3), and so
+  // do the land's loop, the fire and the night lights. Under the station and a minigame's
+  // play the map is hidden too (75-phone-memory-for-real.md, section 5).
+  const minigameUp = !!(state.challenge && minigame && !autoPass && windowShows);
+  const cover = mapCover({
+    injuryHold,
+    station: view === 'station',
+    minigame: minigameUp,
+    minigamePlaying,
+    recap: camp?.step === 'recap',
+  });
+  const mapCovered = cover.paused;
   const partyPlate = (style: CSSProperties, phone = false) => (
     <PartyInjuries
       state={state}
@@ -2284,6 +2301,8 @@ export function GameScreen({
               )}
               <MapView
                 store={cameraStore}
+                paused={mapCovered}
+                hidden={cover.hidden}
                 section={section}
                 hikers={hikers}
                 {...(notUpIds.size ? { notUp: notUpIds } : {})}
@@ -2351,6 +2370,7 @@ export function GameScreen({
                                 : 0,
                             })}
                             reduceMotion={reduceMotion}
+                            paused={mapCovered}
                             onMask={onMask}
                             onDrawn={() => setLandDrawn(landReq?.key ?? null)}
                             debug={landDebugOf(dbg, wholeMap)}
@@ -2369,6 +2389,7 @@ export function GameScreen({
                               }}
                               mask={reveal}
                               reduced={reduceMotion}
+                              paused={mapCovered}
                             />
                           )}
                           {(dbg.view === 'type' || dbg.view === 'height') && (
@@ -2978,6 +2999,7 @@ export function GameScreen({
               {state.challenge && minigame && !autoPass && windowShows && (
                 <MinigameFlow
                   key={`${state.challenge.tileId}:${state.challenge.cardId}`}
+                  onPlaying={setMinigamePlaying}
                   challenge={minigame.challenge}
                   hikers={minigame.hikers}
                   settings={minigame.challenge.settings ?? {}}
@@ -3480,6 +3502,14 @@ export function GameScreen({
                 />
               )}
               {ask && <DropAsk {...ask} onCancel={() => setAsk(null)} />}
+              {/* After a sudden ending, the music waits (75, section 6). */}
+              {suddenMusic.toast && (
+                <SuddenMusicToast
+                  onPlay={suddenMusic.playMusic}
+                  style={toastAt}
+                  phone={phoneLayout}
+                />
+              )}
               {/* A hiker hurt: the red flash and a strip each (59, section 1). */}
               <InjuryFlash state={state} group={injuryFlash.group} onEnd={injuryFlash.end} />
             </ItemDropsContext.Provider>

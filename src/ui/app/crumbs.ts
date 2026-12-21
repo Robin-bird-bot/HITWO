@@ -17,6 +17,7 @@
  */
 import { BALANCE } from '../../config/balance';
 import { browserStorage, type StorageLike } from '../../store/autosave';
+import type { SlotRef } from '../../store/gameStore';
 import { memoryStats } from '../debug/memoryStats';
 import { suddenLine } from './crashWords';
 import { gameStore } from './gameStore';
@@ -25,7 +26,7 @@ export const CRUMBS_KEY = 'hitwo.crumbs';
 export const LAST_SUDDEN_KEY = 'hitwo.crumbs.last';
 
 /** The screens a hike counts as open on: the crumbs are written every second there. */
-const HIKE_SCREENS = new Set(['trail', 'station']);
+export const HIKE_SCREENS: ReadonlySet<string> = new Set(['trail', 'station']);
 
 export interface Crumb {
   /** `trail`, `station`, `select`, `menu`, … */
@@ -42,6 +43,8 @@ export interface Crumb {
   canvasesMB: number | null;
   /** When (ms, `Date.now()`). */
   t: number;
+  /** The open hike's slot (75-phone-memory-for-real.md, section 6): its music waits when it reopens. */
+  slot?: SlotRef;
   /** The page was hidden or closed after this: not a crash. */
   ended?: true;
 }
@@ -85,11 +88,21 @@ export function parseCrumb(raw: string | null): Crumb | null {
       picturesMB: num(c.picturesMB),
       canvasesMB: num(c.canvasesMB),
       t,
+      ...(slotOf(c.slot) ? { slot: slotOf(c.slot)! } : {}),
       ...(c.ended === true ? { ended: true as const } : {}),
     };
   } catch {
     return null;
   }
+}
+
+/** A stored slot read back: a pass id and one of its slots (0–2 or the daily). */
+function slotOf(v: unknown): SlotRef | null {
+  if (!v || typeof v !== 'object') return null;
+  const { passId, slot } = v as Record<string, unknown>;
+  if (typeof passId !== 'string' || !passId) return null;
+  if (slot === 'daily' || slot === 0 || slot === 1 || slot === 2) return { passId, slot };
+  return null;
 }
 
 /** What COPY puts on the clipboard: the line, then everything the crumb kept. */
@@ -105,8 +118,11 @@ export function crumbText(c: Crumb): string {
 }
 
 export interface Crumbs {
-  /** At the app's start, once: a crumb left without `ended` becomes the last sudden ending. */
-  recover(): void;
+  /**
+   * At the app's start, once: a crumb left without `ended` becomes the last
+   * sudden ending, and is returned (null when the last session ended as usual).
+   */
+  recover(): Crumb | null;
   /** The last sudden ending kept, or null. */
   last(): Crumb | null;
   /** The screen now: written at once, and every [1] s on the trail or in the station. */
@@ -129,6 +145,8 @@ export function createCrumbs(deps: {
   now(): number;
   memory?(): { picturesMB: number; canvasesMB: number };
   every?(fn: () => void, ms: number): () => void;
+  /** The open hike's slot. */
+  where?(): SlotRef | null;
 }): Crumbs {
   let screen: string | null = null;
   let readCamera: (() => CrumbCamera | null) | null = null;
@@ -154,6 +172,7 @@ export function createCrumbs(deps: {
     if (!screen) return null;
     const cam = attempt(() => (screen === 'trail' ? (readCamera?.() ?? null) : null));
     const mem = attempt(() => deps.memory?.() ?? null);
+    const slot = HIKE_SCREENS.has(screen) ? attempt(() => deps.where?.() ?? null) : null;
     return {
       screen,
       zoom: cam ? cam.zoom : null,
@@ -164,6 +183,7 @@ export function createCrumbs(deps: {
       picturesMB: mem ? mem.picturesMB : null,
       canvasesMB: mem ? mem.canvasesMB : null,
       t: deps.now(),
+      ...(slot ? { slot: { passId: slot.passId, slot: slot.slot } } : {}),
       ...(ended ? { ended: true as const } : {}),
     };
   };
@@ -180,8 +200,9 @@ export function createCrumbs(deps: {
   return {
     recover() {
       const c = parseCrumb(get(CRUMBS_KEY));
-      if (c && !c.ended) {
-        put(LAST_SUDDEN_KEY, JSON.stringify(c));
+      const sudden = c && !c.ended ? c : null;
+      if (sudden) {
+        put(LAST_SUDDEN_KEY, JSON.stringify(sudden));
         for (const l of listeners) l();
       }
       try {
@@ -189,6 +210,7 @@ export function createCrumbs(deps: {
       } catch {
         // Nothing to remove.
       }
+      return sudden;
     },
     last: () => parseCrumb(get(LAST_SUDDEN_KEY)),
     screen(next) {
@@ -228,6 +250,7 @@ export const crumbs = createCrumbs({
   storage: browserStorage(),
   now: () => Date.now(),
   memory: () => memoryStats(),
+  where: () => gameStore.where(),
   every: (fn, ms) => {
     const id = window.setInterval(fn, ms);
     return () => window.clearInterval(id);

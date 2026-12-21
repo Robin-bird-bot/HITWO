@@ -115,11 +115,11 @@ function runners(rules: readonly CssRule[], name: string) {
 }
 
 describe('68 §3: the checklist of loops that repaint', () => {
-  it('reads all 99 keyframes, 74 of them looping forever in 27 files', () => {
-    expect(LISTED).toHaveLength(99);
+  it('reads all 106 keyframes, 81 of them looping forever in 29 files (the station’s 7 from spec 75)', () => {
+    expect(LISTED).toHaveLength(106);
     const loops = LISTED.filter((l) => l.infinite);
-    expect(loops).toHaveLength(74);
-    expect(new Set(loops.map((l) => l.file)).size).toBe(27);
+    expect(loops).toHaveLength(81);
+    expect(new Set(loops.map((l) => l.file)).size).toBe(29);
   });
 
   it('every keyframe it lists (and the five it missed, and the ones added) is still in its file, run as listed', () => {

@@ -20,6 +20,7 @@ import type { Section } from '../../../engine';
 import type { MapGeometry } from './geometry';
 import type { LandResult } from './generate';
 import { createLandGl, type Grade, type LandGl } from './landGl';
+import { landLoopRuns } from './landLoop';
 import {
   easeOut,
   maskGrid,
@@ -61,9 +62,15 @@ interface LandCanvasProps {
   onMask?(paintAt: (x: number, y: number) => number, mask: MaskGrid, growing?: boolean): void;
   /** A new land's first frame is on screen (the loading screen waits for it). */
   onDrawn?(): void;
+  /**
+   * Something covers the map (75-phone-memory-for-real.md, section 5): the
+   * rain and shimmer loop stops on its last frame, and draws once when it lifts.
+   */
+  paused?: boolean;
 }
 
 const GROW_MS = MAP_STYLE.reveal.growSeconds * 1000;
+
 const MAP_WEATHER = BALANCE.ui.mapWeather;
 
 export function LandCanvas({
@@ -77,6 +84,7 @@ export function LandCanvas({
   debug,
   onMask,
   onDrawn,
+  paused = false,
 }: LandCanvasProps) {
   const glCanvas = useRef<HTMLCanvasElement>(null);
   const flatCanvas = useRef<HTMLCanvasElement>(null);
@@ -319,7 +327,7 @@ export function LandCanvas({
     if (!e) return;
     e.draw();
     const moving = () => grade.rain > 0 || grade.shimmer > 0 || e.shimmer > 0;
-    if (!moving() || reduceMotion || !e.gl) return;
+    if (!landLoopRuns({ moving: moving(), reduceMotion, gl: !!e.gl, paused })) return;
     let frame = 0;
     let last = 0;
     const tick = (t: number) => {
@@ -335,7 +343,7 @@ export function LandCanvas({
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gradeKey, reduceMotion, result]);
+  }, [gradeKey, reduceMotion, result, paused]);
 
   const style = {
     left: result.x0,

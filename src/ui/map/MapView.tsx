@@ -189,6 +189,16 @@ interface MapViewProps {
   /** The Storm in this section (54, section 6.4): the rows it covers and tomorrow's line. */
   storm?: StormView & { key: number };
   /**
+   * Something covers the map (75-phone-memory-for-real.md, section 5): the
+   * night lights hold still. Its water and weather take their own `paused`.
+   */
+  paused?: boolean;
+  /**
+   * A screen covers all of the map (the station, a minigame): the viewport is
+   * `visibility: hidden`, keeping its sizes and camera, so nothing in it paints.
+   */
+  hidden?: boolean;
+  /**
    * Flags on beaten challenges (55, section 18.2): the tiles, the pass's
    * flag, and whether a window is up (a new flag waits to drop). `key` is
    * the section: a new map starts with its own.
@@ -344,6 +354,8 @@ export function MapView({
   water,
   rideOf,
   storm,
+  paused = false,
+  hidden = false,
   flags,
   areas,
   smog,
@@ -664,8 +676,8 @@ export function MapView({
       data-routes={routes || undefined}
       data-style={mapStyle}
       data-table-layer={tableLayerOn || undefined}
-      style={
-        phoneStage
+      style={{
+        ...(phoneStage
           ? {
               left: box.left,
               top: box.top,
@@ -674,8 +686,10 @@ export function MapView({
             }
           : table
             ? tableStyle(camera, bounds)
-            : undefined
-      }
+            : {}),
+        ...(hidden ? { visibility: 'hidden' as const } : {}),
+      }}
+      data-covered={hidden || undefined}
       {...(itemDrag ? { ...mapDrop.props(), 'data-drop-exact': '' } : {})}
       onPointerDown={onPointerDown}
       // A new touch clears the last pan's flag before a token (which keeps its press to itself,
@@ -862,6 +876,7 @@ export function MapView({
               store={store}
               bounds={bounds}
               look={nightLight}
+              paused={paused}
             />
           )}
           <HikerTokens

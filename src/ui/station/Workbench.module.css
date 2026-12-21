@@ -434,3 +434,13 @@
   outline: 2px solid #f1eadb;
   outline-offset: 2px;
 }
+
+/*
+ * On the phone stage or under Lighter (75-phone-memory-for-real.md, section 4): no CSS
+ * filter (WebKit keeps big off-screen pictures for each filtered element in a scaled box),
+ * and each endless loop holds its middle frame. The computer without Lighter is as before.
+ */
+:global(html[data-lighter]) .recipe[data-skin],
+:global([data-station-light]) .recipe[data-skin] {
+  filter: none;
+}
