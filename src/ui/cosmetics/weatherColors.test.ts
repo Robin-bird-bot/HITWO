@@ -55,6 +55,8 @@ describe('62 §5.1–5.3 The data', () => {
       name: 'Thunderstorm',
       shade: '#31506F',
       look: 'thunderstorm',
+      // A weather color: pulled harder toward its shade in minigames (76 §4.1).
+      weather: true,
       keys: ['#1b2a3c', '#31506f', '#e4f0ff', '#4c7096', '#ffffff'],
     });
     expect(C.price.thunderstorm).toEqual({ prism: 4 });

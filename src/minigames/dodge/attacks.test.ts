@@ -446,6 +446,10 @@ describe('the Wild Predator Stampede', () => {
   });
 });
 
+/** Every plain value in a shape, inside its points and boxes too (76 §9.2's outside shape has a box). */
+const leaves = (v: unknown): unknown[] =>
+  v !== null && typeof v === 'object' ? Object.values(v).flatMap(leaves) : [v];
+
 describe('a fuzz run', () => {
   it.each(ANIMAL_IDS.flatMap((a) => TIERS.map((t) => [a, t] as const)))(
     '%s, Tier %i: it always ends, and nothing goes off the map',
@@ -453,10 +457,7 @@ describe('a fuzz run', () => {
       const end = play(newDodge({ animal, tier, lives: 3 }, FOUR, 11), (s) => {
         expect(Number.isFinite(s.pos.x) && Number.isFinite(s.pos.y)).toBe(true);
         for (const sh of hitShapes(s)) {
-          const values = Object.values(sh).flatMap((v) =>
-            Array.isArray(v) ? v.flatMap((q: { x: number; y: number }) => [q.x, q.y]) : [v],
-          );
-          expect(values.every((v) => typeof v === 'string' || Number.isFinite(v))).toBe(true);
+          expect(leaves(sh).every((v) => typeof v === 'string' || Number.isFinite(v))).toBe(true);
         }
       });
       expect(end.over).toBe(true);
