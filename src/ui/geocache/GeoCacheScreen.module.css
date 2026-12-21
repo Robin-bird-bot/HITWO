@@ -1,0 +1,648 @@
+/*
+ * The Geocache (76-daily-paths-geocache-and-gallery.md, section 3.3). Stage
+ * pixels, built like the reward crates; times from balance.ts (ui.crates).
+ * On the phone ([data-phone]) the same window on the phone stage, the
+ * capsules at --scale.
+ */
+
+.screen {
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-overlays);
+  color: #f1eadb;
+  font-family: var(--font-body);
+}
+
+/* The trail behind, blurred and darkened. */
+.veil {
+  position: absolute;
+  inset: 0;
+  background: rgba(12, 14, 13, var(--dim));
+  backdrop-filter: blur(var(--blur));
+  -webkit-backdrop-filter: blur(var(--blur));
+  animation: fade 0.3s ease-out both;
+}
+
+.title {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 104px;
+  margin: 0;
+  color: #e9b44c;
+  font-family: var(--font-pixel);
+  font-size: 56px;
+  font-weight: normal;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-shadow: 0 4px 0 rgba(0, 0, 0, 0.45);
+  animation: fade 0.4s ease-out both;
+}
+
+.line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 184px;
+  margin: 0;
+  color: #f1eadb;
+  font-size: 21px;
+  text-align: center;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+
+/* Whose pick it is, or the item waiting for a hiker. */
+.chipRow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 234px;
+  display: flex;
+  justify-content: center;
+  height: 56px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  height: 56px;
+  padding: 0 24px 0 7px;
+  border-radius: 28px;
+  background: rgba(29, 34, 32, 0.94);
+  box-shadow: 0 0 0 4px var(--hiker);
+  font-family: var(--font-pixel);
+  font-size: 22px;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  animation: pop 0.3s ease-out both;
+}
+
+.chipFace {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--hiker);
+}
+
+.row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 400px;
+  display: flex;
+  justify-content: center;
+  gap: 100px;
+  transform-origin: 50% 0;
+}
+
+/* A capsule: it drops in from above and lands with a bounce. */
+.capsule {
+  position: relative;
+  width: 124px;
+  height: 214px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  animation: drop var(--drop) cubic-bezier(0.3, 0, 0.6, 1) var(--delay) both;
+}
+
+.capsule:disabled {
+  cursor: default;
+}
+
+/* The screw-top cap, ridged, in the type's color. */
+.cap {
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  top: 0;
+  height: 56px;
+  box-sizing: border-box;
+  border: 4px solid #2b2520;
+  border-radius: 18px 18px 6px 6px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 9px,
+      color-mix(in srgb, var(--accent) 70%, #2b2520) 9px 12px
+    ),
+    var(--accent);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.3);
+  transition:
+    transform 0.15s ease-out,
+    box-shadow 0.2s;
+}
+
+.body {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50px;
+  bottom: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 22px;
+  border: 4px solid #2b2520;
+  border-radius: 10px 10px 34px 34px;
+  background: linear-gradient(90deg, #7f8f4e, #a3b26a 45%, #7f8f4e);
+  box-shadow:
+    inset 0 0 0 3px rgba(255, 255, 220, 0.12),
+    0 12px 20px rgba(0, 0, 0, 0.5);
+  transition:
+    transform 0.15s ease-out,
+    box-shadow 0.2s;
+}
+
+.capsule:not(:disabled):hover .body,
+.capsule:not(:disabled):focus-visible .body {
+  box-shadow:
+    inset 0 0 0 3px rgba(255, 255, 220, 0.16),
+    0 0 0 4px #e9b44c,
+    0 18px 24px rgba(0, 0, 0, 0.5);
+}
+
+.capsule:not(:disabled):hover .body,
+.capsule:not(:disabled):hover .cap,
+.capsule:not(:disabled):focus-visible .body,
+.capsule:not(:disabled):focus-visible .cap {
+  transform: translateY(-6px);
+}
+
+/* The cream sticker: the type's icon and name. */
+.sticker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 84px;
+  padding: 10px 0 8px;
+  border: 3px solid #2b2520;
+  border-radius: 6px;
+  background: #f5ecd8;
+  color: #2b2520;
+}
+
+.typeIcon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 3px solid #2b2520;
+  border-radius: 10px;
+  background: var(--accent);
+}
+
+.capsule[data-capsule='food'] .typeIcon {
+  border-radius: 50%;
+}
+
+.typeName {
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+}
+
+/* The tier numeral on a dark tag at the bottom. */
+.tier {
+  margin-top: 8px;
+  min-width: 36px;
+  padding: 3px 6px 1px;
+  border-radius: 4px;
+  background: #2b2520;
+  color: #e9b44c;
+  font-family: var(--font-slab);
+  font-size: 22px;
+  line-height: 1;
+}
+
+/* The opener's face on their capsule. */
+.badge {
+  position: absolute;
+  right: -20px;
+  bottom: -14px;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 3px var(--hiker),
+    0 4px 8px rgba(0, 0, 0, 0.5);
+  animation: pop 0.3s ease-out both;
+}
+
+/* Open: the cap twists off, a soft glow comes out and the card rises. */
+.glow {
+  position: absolute;
+  left: 50%;
+  top: 40px;
+  width: 300px;
+  height: 300px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 236, 170, 0.85) 0%,
+    rgba(233, 180, 76, 0.38) 38%,
+    transparent 68%
+  );
+  opacity: 0;
+  pointer-events: none;
+}
+
+.capsule[data-open] .glow {
+  animation: glow var(--rise) ease-out both;
+}
+
+.capsule[data-open] .cap {
+  animation: twist var(--lid) ease-in-out forwards;
+}
+
+.card {
+  position: absolute;
+  left: 50%;
+  bottom: 150px;
+  z-index: 1;
+  translate: -50% 0;
+  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.45));
+  animation: rise var(--rise) cubic-bezier(0.2, 0.8, 0.3, 1.1) both;
+}
+
+/* GIVE IT TO A HIKER ON THIS TILE. */
+.give {
+  position: absolute;
+  left: 50%;
+  top: 752px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  min-width: 600px;
+  padding: 18px 22px 20px;
+  translate: -50% 0;
+  box-sizing: border-box;
+  border: 4px solid #e9b44c;
+  border-radius: 14px;
+  background: rgba(29, 34, 32, 0.96);
+  animation: pop 0.25s ease-out both;
+}
+
+.giveTitle {
+  color: #c9c2b2;
+  font-family: var(--font-pixel);
+  font-size: 15px;
+  letter-spacing: 0.12em;
+}
+
+.takers {
+  display: flex;
+  gap: 12px;
+}
+
+.taker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 132px;
+  padding: 10px 6px 12px;
+  border: 3px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: #f1eadb;
+  cursor: pointer;
+}
+
+.taker[data-opener] {
+  border-color: var(--hiker);
+  background: rgba(241, 234, 219, 0.07);
+}
+
+.taker:not(:disabled):hover,
+.taker:not(:disabled):focus-visible {
+  border-color: #e9b44c;
+  background: rgba(233, 180, 76, 0.14);
+}
+
+.taker:disabled {
+  cursor: default;
+}
+
+.takerFace {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--hiker);
+}
+
+.taker:disabled .takerFace {
+  filter: grayscale(0.7) brightness(0.7);
+}
+
+.takerName {
+  font-family: var(--font-pixel);
+  font-size: 15px;
+  font-weight: normal;
+  letter-spacing: 0.06em;
+}
+
+.bag {
+  color: #c9c2b2;
+  font-size: 16px;
+}
+
+.bag[data-full] {
+  color: #e5624a;
+}
+
+.leave {
+  min-width: 220px;
+  height: 56px;
+  border: 0;
+  border-radius: 12px;
+  background: #e9b44c;
+  color: #1d2220;
+  font-family: var(--font-pixel);
+  font-size: 22px;
+  letter-spacing: 0.08em;
+  box-shadow: 0 5px 0 #a87b2c;
+  cursor: pointer;
+}
+
+/* The openers' row, and CONTINUE beside it. */
+.foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 866px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 40px;
+}
+
+.openers {
+  display: flex;
+  gap: 26px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.opener {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #c9c2b2;
+  font-family: var(--font-pixel);
+  font-size: 14px;
+  letter-spacing: 0.08em;
+}
+
+.opener[data-word='PICKING'] {
+  color: #e9b44c;
+}
+
+.opener[data-word='NONE LEFT'] {
+  color: #9c9585;
+}
+
+.openerFace {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--hiker);
+}
+
+.opener[data-word='NONE LEFT'] .openerFace {
+  filter: grayscale(0.7) brightness(0.75);
+}
+
+.continue {
+  min-width: 200px;
+  height: 64px;
+  padding: 0 32px;
+  border: 0;
+  border-radius: 12px;
+  background: #e9b44c;
+  color: #1d2220;
+  font-family: var(--font-pixel);
+  font-size: 26px;
+  letter-spacing: 0.08em;
+  box-shadow: 0 5px 0 #a87b2c;
+  cursor: pointer;
+  animation: pop 0.3s ease-out both;
+}
+
+.continue:hover,
+.continue:focus-visible,
+.leave:hover,
+.leave:focus-visible {
+  background: #f2c565;
+}
+
+/* --- The phone stage --------------------------------------------------- */
+
+.screen[data-phone] .title {
+  top: 14px;
+  font-size: 34px;
+}
+
+.screen[data-phone] .line {
+  top: 60px;
+  padding: 0 24px;
+  font-size: 15px;
+}
+
+.screen[data-phone] .chipRow {
+  top: 88px;
+  height: 40px;
+}
+
+.screen[data-phone] .chip {
+  height: 40px;
+  gap: 8px;
+  padding: 0 16px 0 5px;
+  font-size: var(--name-px);
+}
+
+.screen[data-phone] .chipFace {
+  width: 30px;
+  height: 30px;
+}
+
+.screen[data-phone] .row {
+  top: 186px;
+  gap: 60px;
+  scale: var(--scale);
+}
+
+/* Giving: the line hides, and the panel sits under the capsules. */
+.screen[data-phone][data-giving] .line {
+  visibility: hidden;
+}
+
+.screen[data-phone][data-giving] .chipRow {
+  top: 56px;
+}
+
+.screen[data-phone][data-giving] .row {
+  top: 154px;
+}
+
+.screen[data-phone] .give {
+  top: auto;
+  bottom: 10px;
+  min-width: 0;
+  gap: 8px;
+  padding: 10px 14px 12px;
+}
+
+.screen[data-phone] .giveTitle {
+  font-size: 13px;
+}
+
+.screen[data-phone] .taker {
+  flex-direction: row;
+  gap: 8px;
+  width: auto;
+  padding: 6px 10px;
+}
+
+.screen[data-phone] .takerFace {
+  width: 34px;
+  height: 34px;
+}
+
+.screen[data-phone] .takerName,
+.screen[data-phone] .bag {
+  font-size: var(--name-px);
+}
+
+.screen[data-phone] .foot {
+  top: auto;
+  bottom: 14px;
+  gap: 20px;
+}
+
+.screen[data-phone] .openers {
+  gap: 14px;
+}
+
+.screen[data-phone] .opener {
+  font-size: 13px;
+}
+
+.screen[data-phone] .openerFace {
+  width: 28px;
+  height: 28px;
+}
+
+.screen[data-phone] .continue,
+.screen[data-phone] .leave {
+  min-width: 150px;
+  height: 48px;
+  font-size: 20px;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    scale: 0.85;
+  }
+}
+
+@keyframes drop {
+  0% {
+    translate: 0 -760px;
+  }
+  68% {
+    translate: 0 0;
+  }
+  80% {
+    translate: 0 -22px;
+  }
+  90% {
+    translate: 0 0;
+  }
+  95% {
+    translate: 0 -5px;
+  }
+  100% {
+    translate: 0 0;
+  }
+}
+
+/* The cap twists (two turns' worth), then flips off to the upper left. */
+@keyframes twist {
+  0% {
+    rotate: 0deg;
+  }
+  35% {
+    rotate: -14deg;
+    translate: 0 -6px;
+  }
+  55% {
+    rotate: 10deg;
+    translate: 0 -12px;
+  }
+  100% {
+    rotate: -38deg;
+    translate: -92px -58px;
+  }
+}
+
+@keyframes glow {
+  0% {
+    opacity: 0;
+    scale: 0.3;
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.7;
+    scale: 1;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: -50% 90px;
+    scale: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .capsule,
+  .veil,
+  .title,
+  .chip,
+  .badge,
+  .continue,
+  .card,
+  .give,
+  .capsule[data-open] .glow {
+    animation: none;
+  }
+
+  .capsule[data-open] .glow {
+    opacity: 0.7;
+  }
+
+  .capsule[data-open] .cap {
+    animation: none;
+    rotate: -38deg;
+    translate: -92px -58px;
+  }
+}

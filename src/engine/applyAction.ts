@@ -125,6 +125,16 @@ import {
   validateClaimCrates,
   validatePickCrate,
 } from './challenges/crates';
+import {
+  applyCloseGeoCache,
+  applyGiveCapsule,
+  applyOpenGeoCache,
+  applyPickCapsule,
+  validateCloseGeoCache,
+  validateGiveCapsule,
+  validateOpenGeoCache,
+  validatePickCapsule,
+} from './challenges/geoCache';
 
 /** What can happen while a scavenge is open (plus the debug tools). */
 const SCAVENGE_STEPS = new Set<Action['type']>([
@@ -155,6 +165,15 @@ const STATION_STEPS = new Set<Action['type']>([
 
 /** What can happen while reward crates wait (49, section 6): the picks, CONTINUE, a level-up's pick. */
 const CRATE_STEPS = new Set<Action['type']>(['pickCrate', 'claimCrates', 'pickTrait', 'debug']);
+
+/** What can happen while a Geocache is open (76, section 3.4): its picks, gifts and CONTINUE. */
+const GEO_STEPS = new Set<Action['type']>([
+  'pickCapsule',
+  'giveCapsule',
+  'closeGeoCache',
+  'pickTrait',
+  'debug',
+]);
 
 export class InvalidActionError extends Error {
   readonly reason: string;
@@ -209,6 +228,8 @@ export function validateAction(state: GameState, action: Action): string | null 
   }
   // Reward crates wait for every pick and CONTINUE.
   if (state.crates && !CRATE_STEPS.has(action.type)) return 'Pick a crate first.';
+  // So does an open Geocache.
+  if (state.geoCache && !GEO_STEPS.has(action.type)) return 'Finish the Geocache first.';
   // So does an open challenge.
   const challengeSteps: Action['type'][] = [
     'pickTrait',
@@ -357,6 +378,14 @@ export function validateAction(state: GameState, action: Action): string | null 
       return validatePickCrate(state, action) ?? null;
     case 'claimCrates':
       return validateClaimCrates(state) ?? null;
+    case 'openGeoCache':
+      return validateOpenGeoCache(state, action) ?? null;
+    case 'pickCapsule':
+      return validatePickCapsule(state, action) ?? null;
+    case 'giveCapsule':
+      return validateGiveCapsule(state, action) ?? null;
+    case 'closeGeoCache':
+      return validateCloseGeoCache(state) ?? null;
     case 'keepGoing':
       return validateKeepGoing(state) ?? null;
     case 'endHike':
@@ -573,6 +602,18 @@ export function applyAction(state: GameState, action: Action): GameState {
     case 'claimCrates':
       applyClaimCrates(draft);
       break;
+    case 'openGeoCache':
+      applyOpenGeoCache(draft, action);
+      break;
+    case 'pickCapsule':
+      applyPickCapsule(draft, action);
+      break;
+    case 'giveCapsule':
+      applyGiveCapsule(draft, action);
+      break;
+    case 'closeGeoCache':
+      applyCloseGeoCache(draft);
+      break;
     case 'learnStep':
       applyLearn(draft, action);
       break;
@@ -616,7 +657,7 @@ export function applyAction(state: GameState, action: Action): GameState {
   syncExtraUses(draft);
   // Nobody left on the trail and someone checked in: the station opens (or the summit),
   // once any reward crates are claimed.
-  if (!draft.crates && readyToLeave(draft)) finishSection(draft);
+  if (!draft.crates && !draft.geoCache && readyToLeave(draft)) finishSection(draft);
   // The last active hiker passed out or abandoned, or the summit: the hike is over.
   if (!isHikeOver(state) && isHikeOver(draft)) {
     pushEvent(draft, { kind: 'hikeOver', day: draft.day });

@@ -305,7 +305,8 @@ export const blockingWindow = (state: GameState): boolean =>
     state.challenge ||
     state.presentPick ||
     state.traitPick ||
-    state.crates
+    state.crates ||
+    state.geoCache
   );
 
 /** Ring and middle colors by type; grey for a used-up trait (the mockup's). */

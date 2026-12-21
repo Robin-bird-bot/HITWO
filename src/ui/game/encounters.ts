@@ -7,6 +7,8 @@
  *
  * - **Hot Springs** (section 7.8) with soaks left: "SOAK IN THE HOT SPRINGS
  *   · 3 LEFT", for a hiker who still has their action this phase.
+ * - **A Geocache** nobody has opened (76, section 3.1): "OPEN THE GEOCACHE".
+ *   Free, like the Merchant.
  *
  * A hiker who can't use it now (passed out) gets none.
  */
@@ -15,11 +17,11 @@ import type { GameState, Hiker } from '../../engine';
 import type { IconName } from '../icons/paths';
 import { FEATURE_LOOK } from '../map/looks';
 
-export type EncounterKind = 'merchant' | 'trader' | 'infoboard' | 'hotSprings';
+export type EncounterKind = 'merchant' | 'trader' | 'infoboard' | 'hotSprings' | 'geoCache';
 
 export interface Encounter {
   kind: EncounterKind;
-  /** VISIT THE MERCHANT, VISIT THE TRADER, READ THE INFOBOARD, SOAK IN THE HOT SPRINGS · 3 LEFT. */
+  /** VISIT THE MERCHANT, VISIT THE TRADER, READ THE INFOBOARD, SOAK IN THE HOT SPRINGS · 3 LEFT, OPEN THE GEOCACHE. */
   label: string;
   icon: IconName;
 }
@@ -38,6 +40,9 @@ export function encountersFor(state: GameState, hiker: Hiker | null | undefined)
   }
   if (tile.id === state.section.trailheadId && (state.section.pool ?? []).length > 0) {
     out.push({ kind: 'infoboard', label: 'READ THE INFOBOARD', icon: 'sign' });
+  }
+  if (tile.special === 'geoCache' && !tile.geoCacheOpened) {
+    out.push({ kind: 'geoCache', label: 'OPEN THE GEOCACHE', icon: 'package' });
   }
   const placed = tile.revealedCard;
   const card = placed && CARDS[placed.cardId];
