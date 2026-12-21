@@ -21,6 +21,7 @@ import { useOpenSound } from '../../audio/uiSounds';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { STATION_THEME_BY_ID } from '../../content/stations';
 import { findOffer, type Action, type GameState, type StationTheme } from '../../engine';
+import { useLighter, usePhoneLayout } from '../app/device';
 import { useFocusOnOpen } from '../app/useFocusOnOpen';
 import { STAGE_WIDTH } from '../stage/fitStage';
 import { ConfirmDialog } from '../game/ConfirmDialog';
@@ -59,6 +60,10 @@ export function StationScreen({
   // Into the station and out again (33-sound-list.md, "Ranger Station").
   // The check-in's clock wipe plays station.enter as it finishes (36-phase-12b.md, section 6).
   useOpenSound(null, 'station.leave');
+  // No CSS filter and no endless loops on the phone stage or under Lighter (75, section 4).
+  const phoneStage = usePhoneLayout();
+  const lighter = useLighter();
+  const light = phoneStage || lighter;
   const [talk, setTalk] = useState<Talk | null>('greet');
   const [buying, setBuying] = useState<string | null>(null);
   const [selling, setSelling] = useState<SaleRequest | null>(null);
@@ -128,6 +133,7 @@ export function StationScreen({
       tabIndex={-1}
       className={styles.screen}
       data-tut="station"
+      data-station-light={light || undefined}
       aria-label={`${theme.name}, a ranger station`}
     >
       <StationRoom theme={theme} checkpoint={station.checkpoint} />

@@ -305,7 +305,8 @@
   animation: goldShift 7s ease-in-out infinite alternate;
 }
 /* Lighter effects (68-hike-lag-and-crashes.md, section 3): each loop here holds its first frame. */
-:global(html[data-lighter]) .goldShift {
+:global(html[data-lighter]) .goldShift,
+:global([data-station-light]) .goldShift {
   animation-play-state: paused;
 }
 

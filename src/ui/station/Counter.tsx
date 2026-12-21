@@ -249,6 +249,13 @@ function GoodIcon({ good }: { good: Good }) {
         {good.art && (
           <img ref={imgFadeRef} className={ART_FADE} src={good.art} alt="" draggable={false} />
         )}
+        {/* The white icon without a filter, on a phone or under Lighter (75, section 4). */}
+        {good.art && (
+          <i
+            className={shelf.blueprintMask}
+            style={{ '--art': `url("${good.art}")` } as CSSProperties}
+          />
+        )}
       </span>
     );
   }

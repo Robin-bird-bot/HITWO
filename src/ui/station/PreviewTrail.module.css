@@ -206,3 +206,15 @@
 .left:focus {
   outline: none;
 }
+
+/*
+ * On the phone stage or under Lighter (75-phone-memory-for-real.md, section 4): no CSS
+ * filter (WebKit keeps big off-screen pictures for each filtered element in a scaled box),
+ * and each endless loop holds its middle frame. The computer without Lighter is as before.
+ */
+:global(html[data-lighter]) .dim,
+:global([data-station-light]) .dim {
+  background: rgba(16, 20, 18, 0.94);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}

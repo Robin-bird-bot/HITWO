@@ -132,3 +132,16 @@ src/ui/weather/WeatherIcon.module.css
   gust [stroke-dashoffset]
 src/ui/wonder/WonderWindow.module.css
   shift [background-position]  (infinite)
+
+# Station (75-phone-memory-for-real.md, section 4): transform and opacity loops, which WebKit repaints
+# (the flames, record and notes are SVG). On the phone stage or under Lighter each holds its middle frame
+# (the forest band at 0); its pause rules also name [data-station-light] for the phone stage with Lighter off.
+src/ui/station/StationScreen.module.css
+  drift [transform]  (infinite)
+  flameA [transform]  (infinite)
+  flameB [transform]  (infinite)
+  glow [opacity]  (infinite)
+src/ui/station/RoomDevices.module.css
+  wave [opacity,transform]  (infinite)
+  spin [transform]  (infinite)
+  note [opacity,transform]  (infinite)
