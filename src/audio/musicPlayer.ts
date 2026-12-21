@@ -179,6 +179,8 @@ export class MusicPlayer {
     this.held = on;
     if (on) this.dropPreload();
     this.apply();
+    // Anything that was loading goes now; a piece that was playing goes after its fade.
+    if (on && !this.releaseTimer) this.release();
     this.info();
   }
 

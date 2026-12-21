@@ -24,6 +24,7 @@ import {
 } from 'react';
 import { loop, sfx } from '../../audio/engine';
 import { music } from '../../audio/musicPlayer';
+import { musicHold } from '../app/musicHoldApp';
 import { MUSIC_LAYER, useMusic } from '../../audio/useMusic';
 import { BALANCE } from '../../config/balance';
 import { useDeviceSetting } from '../app/deviceSetting';
@@ -112,6 +113,11 @@ export function RecordPlayer({ arrived }: { arrived: boolean }) {
   );
   const toggle = () => {
     window.clearTimeout(starting.current);
+    // After a sudden ending the music waits: the record player brings it back, and stays on (75, section 6).
+    if (musicHold.held) {
+      musicHold.release();
+      if (on) return;
+    }
     setRoomDevice('recordPlayer', !on, sfx);
     if (on) setPlaying(false);
     else starting.current = window.setTimeout(() => setPlaying(true), S.recordPlayerStartMs);

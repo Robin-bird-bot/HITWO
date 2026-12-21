@@ -124,6 +124,8 @@ import { createCameraStore } from '../map/cameraStore';
 import { glideCamera } from '../map/cameraGlide';
 import { FollowCamera } from '../map/FollowCamera';
 import { mapCover } from './mapCover';
+import { SuddenMusicToast } from './SuddenMusicToast';
+import { useSuddenMusic } from './useSuddenMusic';
 import { useStableCallback } from '../app/useStableCallback';
 import type { TileMark } from '../map/MapTile';
 import { MapView } from '../map/MapView';
@@ -736,6 +738,8 @@ export function GameScreen({
   );
   // The night camp recap and the hiker picker (35-ui-overhaul.md, section 7).
   const [camp, setCamp] = useState<CampOpen | null>(null);
+  // The hike that ended suddenly reopens with its music waiting (75, section 6).
+  const suddenMusic = useSuddenMusic(`${state.day}:${state.phase}`);
   // A minigame past its pop-up's PLAY: the map hides under it (75, section 5).
   const [minigamePlaying, setMinigamePlaying] = useState(false);
   // "Move on when everyone has acted" (36-phase-12b.md, section 7).
@@ -3498,6 +3502,14 @@ export function GameScreen({
                 />
               )}
               {ask && <DropAsk {...ask} onCancel={() => setAsk(null)} />}
+              {/* After a sudden ending, the music waits (75, section 6). */}
+              {suddenMusic.toast && (
+                <SuddenMusicToast
+                  onPlay={suddenMusic.playMusic}
+                  style={toastAt}
+                  phone={phoneLayout}
+                />
+              )}
               {/* A hiker hurt: the red flash and a strip each (59, section 1). */}
               <InjuryFlash state={state} group={injuryFlash.group} onEnd={injuryFlash.end} />
             </ItemDropsContext.Provider>
