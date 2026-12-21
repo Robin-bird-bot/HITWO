@@ -19,6 +19,7 @@
  * points to spend on Skill Trails (src/engine/levelRoll.ts, Phase 12g).
  * Hikers no longer level up on their own.
  */
+import { dailyRule } from './daily';
 import { BALANCE } from '../config/balance';
 import { effectContext, effectSourcesFor, queryContext, type XpModifier } from './effects';
 import { pushEvent } from './log';
@@ -65,6 +66,8 @@ export const partyOf = (state: Readonly<GameState>): PartyXp =>
 export function addPartyXp(state: GameState, xp: number): void {
   const party = (state.party ??= { xp: 0, level: 0, points: 0 });
   party.xp += Math.max(0, xp);
+  // A daily's Stuck at Level 1 (74, section 4.5): XP still shows, the level never rises.
+  if (dailyRule(state, 'stuckLevel1')) return;
   const reached = levelForXp(party.xp);
   while (party.level < reached) {
     party.level += 1;

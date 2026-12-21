@@ -18,7 +18,7 @@ import { BALANCE } from '../../config/balance';
 import { difficultyOf } from '../../config/difficulty';
 import { biomeStage, fixedTierAt } from '../areas';
 import { customTwist } from '../custom';
-import { playsHere } from './gamesOff';
+import { isOneGame, playsHere } from './gamesOff';
 import { CHALLENGES, OPPORTUNITIES, TRIALS } from '../../content/challenges';
 import { int, nextFloat, seedRng, weightedPick } from '../rng';
 import type { GameState, Hiker, RngState, Tile } from '../types';
@@ -82,9 +82,12 @@ export function cardFits(
   if (notPlayableYet(card)) return false;
   // A card for one biome fits nowhere else (47-opportunities-and-new-challenges.md,
   // section 9.3); in Custom's Random Mode, anywhere (56, section 9.7).
+  // A daily's One Game (74, section 4.4): its cards go on any challenge tile.
+  const one = card.kind === 'challenge' && isOneGame(state, card);
   if (
     card.kind !== 'trial' &&
     card.biomes &&
+    !one &&
     !card.biomes.includes(state.section.biome) &&
     !customTwist(state, 'randomMode')
   ) {
@@ -93,7 +96,7 @@ export function cardFits(
   // Opportunities are written for Tier I and can appear at any tier; a
   // challenge from its "From" tier on (24-challenges-reset.md, section 4).
   if (card.kind === 'trial' ? card.tier !== tier : card.tier > tier) return false;
-  if (!nodesMatch(card, tile)) return false;
+  if (!one && !nodesMatch(card, tile)) return false;
   // A Custom hike's minigames switched off (56, section 9.5).
   if (card.kind !== 'trial' && !playsHere(state, card, tile, tier)) return false;
   return (card.gates ?? []).every((g) => gatePasses(g, state, onTile));

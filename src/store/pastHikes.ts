@@ -10,6 +10,7 @@
 import { BALANCE } from '../config/balance';
 import {
   CUSTOM_NAME,
+  DAILY_NAME,
   DEFAULT_DIFFICULTY,
   DIFFICULTY,
   DIFFICULTY_IDS,
@@ -178,6 +179,24 @@ export interface PastHike {
    * Hikes from before Dec 20 have none.
    */
   stamps?: StampAdds;
+  /**
+   * A Daily Challenge try (74-stamps-daily-and-pass-and-play.md, section 4):
+   * its day and theme, and on a summit what the daily's bonus did. It's a
+   * Custom hike underneath (`custom` stays, so the records skip it as they
+   * skip Custom), shown as DAILY, not CUSTOM.
+   */
+  daily?: PastDaily;
+}
+
+/** A daily try's mark in Past Hikes. */
+export interface PastDaily {
+  dayKey: string;
+  themeId: string;
+  /**
+   * A summit's bonus (4.7): what it paid, `paid` when the day's was paid
+   * before, `old` when the try was from an earlier day.
+   */
+  bonus?: { gold: number; prism: number } | 'paid' | 'old';
 }
 
 /** A Custom hike's mark in Past Hikes. */
@@ -267,7 +286,11 @@ export function pastHikeOf(
   return {
     seed: state.seed,
     ended,
-    difficulty: custom ? CUSTOM_NAME : DIFFICULTY[state.difficulty ?? DEFAULT_DIFFICULTY].name,
+    difficulty: state.daily
+      ? DAILY_NAME
+      : custom
+        ? CUSTOM_NAME
+        : DIFFICULTY[state.difficulty ?? DEFAULT_DIFFICULTY].name,
     level: state.difficulty ?? DEFAULT_DIFFICULTY,
     length: state.length,
     ...(fullLengthBonus(state) ? { fullLength: true as const } : {}),
@@ -297,6 +320,7 @@ export function pastHikeOf(
     ...(newBlackDiamondTrail(state) ? { trail: 2 as const } : {}),
     ...(state.history?.length ? { history: structuredClone(state.history) } : {}),
     ...(custom ? { custom } : {}),
+    ...(state.daily ? { daily: { dayKey: state.daily.dayKey, themeId: state.daily.themeId } } : {}),
     // A hike that ended before the count began has none (58, section 23).
     ...(state.counters.minigameFails !== undefined
       ? { minigameFails: state.counters.minigameFails }
@@ -347,7 +371,13 @@ export function pastHikerOf(h: Hiker, area?: number): PastHiker {
  * the newest [5] keep their graph's history. The same list if it's there.
  */
 export function addPastHike(list: readonly PastHike[], hike: PastHike): PastHike[] {
-  if (list.some((h) => h.seed === hike.seed)) return list as PastHike[];
+  if (list.some((h) => h.seed === hike.seed)) {
+    // Every try of a day's daily shares its seed (74, section 4.1): the latest takes its place.
+    if (!hike.daily) return list as PastHike[];
+    return keepHistories(
+      [hike, ...list.filter((h) => h.seed !== hike.seed)].slice(0, BALANCE.ui.pastHikes.max),
+    );
+  }
   return keepHistories([hike, ...list].slice(0, BALANCE.ui.pastHikes.max));
 }
 
@@ -491,7 +521,19 @@ function hikeFrom(v: unknown): PastHike | null {
       : {}),
     ...coopFrom(v),
     ...stampsField(v.stamps),
+    ...dailyField(v.daily),
   };
+}
+
+/** A daily try's mark, read leniently. */
+function dailyField(v: unknown): Pick<PastHike, 'daily'> {
+  if (typeof v !== 'object' || v === null) return {};
+  const o = v as Record<string, unknown>;
+  if (typeof o.dayKey !== 'string' || typeof o.themeId !== 'string') return {};
+  const b = o.bonus;
+  const bonus =
+    b === 'paid' || b === 'old' ? b : typeof b === 'object' && b !== null ? readCaps(b) : undefined;
+  return { daily: { dayKey: o.dayKey, themeId: o.themeId, ...(bonus ? { bonus } : {}) } };
 }
 
 /** Its stamps' counts, read leniently. */

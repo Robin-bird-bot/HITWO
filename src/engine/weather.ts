@@ -14,8 +14,8 @@ import { BALANCE } from '../config/balance';
 import { endWeatherConditions } from './conditions';
 import { pushEvent } from './log';
 import { int, seedRng, weightedPick } from './rng';
-import type { CustomWeather } from './custom';
-import type { BiomeId, GameState, WeatherId, WeatherState } from './types';
+import type { CustomRules, CustomWeather } from './custom';
+import type { BiomeId, DailyState, GameState, WeatherId, WeatherState } from './types';
 
 const W = BALANCE.weather;
 
@@ -24,11 +24,21 @@ export const weatherOdds = (biome: BiomeId | undefined): Record<WeatherId, numbe
   BALANCE.biomes.weatherOdds[biome ?? 'meadow'] ?? BALANCE.biomes.weatherOdds.meadow;
 
 /**
- * A Custom hike's weather rule (56-custom-black-diamond-and-shop.md, section
- * 9.4), from the state: `usual` (as the biome) when it has none.
+ * A hike's weather rule: a Custom hike's (56-custom-black-diamond-and-shop.md,
+ * section 9.4), `usual` (as the biome) when it has none, or a daily's Stormy
+ * (74-stamps-daily-and-pass-and-play.md, section 4.5): the biome's weather
+ * every day, never Clear.
  */
-export const weatherRule = (state: Pick<GameState, 'custom'>): CustomWeather =>
-  state.custom?.weather ?? 'usual';
+export type WeatherRule = CustomWeather | 'stormy';
+
+/** The rule from a hike's Custom rules and daily. */
+export const weatherRuleOf = (
+  custom: Pick<CustomRules, 'weather'> | undefined,
+  daily: Pick<DailyState, 'rules'> | undefined,
+): WeatherRule => (daily?.rules.includes('stormy') ? 'stormy' : (custom?.weather ?? 'usual'));
+
+export const weatherRule = (state: Pick<GameState, 'custom' | 'daily'>): WeatherRule =>
+  weatherRuleOf(state.custom, state.daily);
 
 /**
  * How many days a weather lasts, and which comes next, in this biome. A
@@ -38,18 +48,24 @@ export const weatherRule = (state: Pick<GameState, 'custom'>): CustomWeather =>
 export function nextSpell(
   w: WeatherState,
   biome?: BiomeId,
-  rule: CustomWeather = 'usual',
+  rule: WeatherRule = 'usual',
 ): { weather: WeatherId; days: number } {
   const S = W.schedule;
-  if (rule !== 'usual' && rule !== 'daily') return { weather: rule, days: 1 };
-  const kinds = (Object.entries(weatherOdds(biome)) as [WeatherId, number][]).filter(
-    ([, weight]) => weight > 0,
-  );
+  if (rule !== 'usual' && rule !== 'daily' && rule !== 'stormy') return { weather: rule, days: 1 };
+  const all = Object.entries(weatherOdds(biome)) as [WeatherId, number][];
+  // Stormy: the biome's weather without Clear (a biome with none: any but Clear).
+  const stormy = all.filter(([id, weight]) => id !== 'clear' && weight > 0);
+  const kinds =
+    rule === 'stormy'
+      ? stormy.length
+        ? stormy
+        : all.filter(([id]) => id !== 'clear').map(([id]): [WeatherId, number] => [id, 1])
+      : all.filter(([, weight]) => weight > 0);
   const weather = weightedPick(
     w.rng,
     kinds.map(([item, weight]) => ({ item, weight })),
   );
-  return { weather, days: rule === 'daily' ? 1 : int(w.rng, S.days.min, S.days.max) };
+  return { weather, days: rule === 'usual' ? int(w.rng, S.days.min, S.days.max) : 1 };
 }
 
 /** A new hike's weather: Clear to start, for as long as a spell lasts. */
@@ -57,26 +73,28 @@ export function freshWeather(
   seed: number,
   day = 1,
   biome?: BiomeId,
-  rule: CustomWeather = 'usual',
+  rule: WeatherRule = 'usual',
 ): WeatherState {
   // One weather always (Custom, 56 section 9.4): that one from the first day.
-  const fixed = rule !== 'usual' && rule !== 'daily' ? rule : null;
+  const fixed = rule !== 'usual' && rule !== 'daily' && rule !== 'stormy' ? rule : null;
   const w: WeatherState = {
     today: fixed ?? 'clear',
     since: day,
     ahead: [],
     rng: seedRng((seed ^ 0x5eedfa11) >>> 0),
   };
+  // Stormy (74, section 4.5): bad weather from the first day too.
+  if (rule === 'stormy') w.today = nextSpell(w, biome, rule).weather;
   // Clear to start, for a spell (a new weather every day: just the first day).
   const clear =
-    fixed || rule === 'daily' ? 1 : int(w.rng, W.schedule.days.min, W.schedule.days.max);
+    fixed || rule !== 'usual' ? 1 : int(w.rng, W.schedule.days.min, W.schedule.days.max);
   for (let i = 1; i < clear; i++) w.ahead.push('clear');
   fillForecast(w, biome, rule);
   return w;
 }
 
 /** Tops up the days ahead with spells of this biome's weather (or a Custom hike's rule). */
-export function fillForecast(w: WeatherState, biome?: BiomeId, rule?: CustomWeather): void {
+export function fillForecast(w: WeatherState, biome?: BiomeId, rule?: WeatherRule): void {
   while (w.ahead.length < W.forecastDays) {
     const { weather, days } = nextSpell(w, biome, rule);
     for (let i = 0; i < days; i++) w.ahead.push(weather);

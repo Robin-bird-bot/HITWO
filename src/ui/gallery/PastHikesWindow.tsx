@@ -129,8 +129,12 @@ export function PastHikesWindow({
           </span>
           {custom ? (
             <span className={styles.customRow}>
-              <span className={styles.customChip} data-past-custom={custom.chip}>
-                <LevelMark level="custom" size={11} />
+              <span
+                className={styles.customChip}
+                data-past-custom={custom.chip}
+                data-daily={custom.daily || undefined}
+              >
+                {!custom.daily && <LevelMark level="custom" size={11} />}
                 {custom.chip}
               </span>
               {custom.preset && <span className={styles.preset}>{custom.preset}</span>}

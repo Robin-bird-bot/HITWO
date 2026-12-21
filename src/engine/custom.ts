@@ -137,7 +137,15 @@ export const NIGHTMARE_LANDS: BiomeId = 'nightmareLands';
 
 /** Medium's dials (2.2 to 2.5): what every rule starts at. */
 function mediumDials(): CustomDials {
-  const d = DIFFICULTY.medium;
+  return levelDials('medium');
+}
+
+/**
+ * A level's dials as Custom's (2.2 to 2.5): what a Daily Challenge's level
+ * starts from (74-stamps-daily-and-pass-and-play.md, section 4.6).
+ */
+export function levelDials(level: 'easy' | 'medium' | 'hard'): CustomDials {
+  const d = DIFFICULTY[level];
   return {
     challengeShare: d.challengeShare,
     challengeTierOffset: d.challengeTierOffset,

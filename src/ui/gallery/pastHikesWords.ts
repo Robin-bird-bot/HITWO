@@ -4,6 +4,7 @@
  * subtitle, its WATCH button, and its record as the end screen's card.
  */
 import { biome } from '../../content/biomes';
+import { DAILY_THEME_BY_ID } from '../../content/dailies';
 import type { FailLetter, Letter, ScoreCard } from '../../engine/score';
 import type { PastHike } from '../../store/pastHikes';
 
@@ -37,11 +38,26 @@ export function pastLine(h: PastHike): string {
 
 /**
  * A Custom hike's chip in place of the level's mark (56-game-text.md, "During
- * and after"): `CUSTOM 1.4`, and the preset's name if one was loaded.
+ * and after"): `CUSTOM 1.4`, and the preset's name if one was loaded. A
+ * daily's: `DAILY · DODGE DAY`.
  */
-export function pastCustom(h: PastHike): { chip: string; preset: string | null } | null {
+export function pastCustom(
+  h: PastHike,
+): { chip: string; preset: string | null; daily?: true } | null {
+  // A daily is a Custom hike underneath, but it's never shown as one (74, section 4.6).
+  if (h.daily) {
+    const theme = DAILY_THEME_BY_ID.get(h.daily.themeId);
+    return {
+      chip: theme ? `DAILY · ${theme.name.toUpperCase()}` : 'DAILY',
+      preset: null,
+      daily: true,
+    };
+  }
   if (!h.custom) return null;
-  return { chip: `CUSTOM ${h.custom.hardness.toFixed(1)}`, preset: h.custom.preset ?? null };
+  return {
+    chip: `CUSTOM ${h.custom.hardness.toFixed(1)}`,
+    preset: h.custom.preset ?? null,
+  };
 }
 
 /** The board's subtitle: "{PEAK} · DAY {n} · {DATE}" (only the date on an older record). */

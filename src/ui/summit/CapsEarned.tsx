@@ -15,8 +15,9 @@
 import type { CSSProperties, RefObject } from 'react';
 import { BALANCE } from '../../config/balance';
 import type { CapsAmount, Earned } from '../../store/goldenCaps';
+import type { PastDaily } from '../../store/pastHikes';
 import { Cap } from '../parchment/Cap';
-import { goldLine, howLine, noCaps, prismLine, walletLabel } from './capsWords';
+import { dailyBonusWords, goldLine, howLine, noCaps, prismLine, walletLabel } from './capsWords';
 import styles from './CapsEarned.module.css';
 
 const F = BALANCE.goldenCaps.flight;
@@ -26,15 +27,43 @@ export interface CapsOnBoard {
   earned: Earned;
   /** The pass's caps before the hike paid: the wallet chip and the flight. None in a replay. */
   before?: CapsAmount | undefined;
+  /** A daily's bonus (74, section 4.7): paid on top of the usual caps, or why not. */
+  daily?: PastDaily['bonus'] | undefined;
+}
+
+/** A daily's row on the strip: `DAILY BONUS · +30 (golden) +2 (prismatic)`, or why it paid none. */
+function DailyBonus({ bonus }: { bonus: NonNullable<PastDaily['bonus']> }) {
+  if (typeof bonus !== 'object') {
+    return (
+      <span className={styles.daily} data-daily-bonus={bonus}>
+        {dailyBonusWords(bonus)}
+      </span>
+    );
+  }
+  return (
+    <span className={styles.daily} data-daily-bonus="paid-now">
+      DAILY BONUS · +{bonus.gold}
+      <Cap kind="gold" size={22} />
+      {bonus.prism > 0 && (
+        <>
+          +{bonus.prism}
+          <Cap kind="prism" size={22} />
+        </>
+      )}
+    </span>
+  );
 }
 
 /** The strip under the board. */
 export function CapsStrip({
   earned,
+  daily,
   stripRef,
   still = false,
 }: {
   earned: Earned;
+  /** A daily's bonus, its own row. */
+  daily?: PastDaily['bonus'] | undefined;
   stripRef?: RefObject<HTMLDivElement>;
   /** Shown at once (the safe board, a replay's last frame): no fade. */
   still?: boolean;
@@ -46,6 +75,7 @@ export function CapsStrip({
       className={styles.strip}
       data-caps-strip=""
       data-still={still ? '' : undefined}
+      data-daily={daily ? '' : undefined}
       role="status"
     >
       {!noCaps(earned.how) && (
@@ -64,6 +94,7 @@ export function CapsStrip({
           {prismLine(earned.prism)}
         </span>
       )}
+      {daily && <DailyBonus bonus={daily} />}
       <span className={styles.how}>
         {how.map((line, i) => (
           <span key={i}>{line}</span>
@@ -84,7 +115,8 @@ export function CapsWallet({
   flyRef,
 }: {
   before: CapsAmount;
-  earned: Earned;
+  /** Everything the hike paid (a daily's bonus too). */
+  earned: CapsAmount;
   walletRef: RefObject<HTMLDivElement>;
   flyRef: RefObject<HTMLDivElement>;
 }) {

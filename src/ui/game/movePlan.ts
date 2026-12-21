@@ -2,6 +2,7 @@
  * Planning a move for the UI: which connected tiles the selected hiker can
  * go to, and a preview of what it costs each hiker. Pure, so it's tested.
  */
+import { tollShort } from '../../engine/daily';
 import { isUp, ownerOf } from '../../engine/coop';
 import {
   adjacentTileIds,
@@ -87,6 +88,8 @@ export interface MovePreview {
   checkIn?: { last: boolean; summit: boolean; leftBehind: string[]; then?: 'choice' | 'loop' };
   /** Why it can't happen, if it can't. */
   reason: string | null;
+  /** A daily's Cap Toll at the checkpoint (74, section 4.5): the caps still needed. */
+  tollShort?: number;
 }
 
 /** What a move would do, for the confirm popover. */
@@ -101,6 +104,7 @@ export function movePreview(
   if (!from || !to) return null;
   const action = actionFor(hiker, mode, tileId);
   const reason = validateAction(state, action);
+  const toll = tollShort(state, tileId);
 
   const costs =
     mode.kind === 'move'
@@ -146,6 +150,7 @@ export function movePreview(
     reveals: to.nodes.filter((n) => !n.revealed).length,
     night: state.phase === 'night',
     ...(to.kind === 'checkpoint' ? { checkIn: checkInWords(state, hiker, mode) } : {}),
+    ...(toll ? { tollShort: toll.short } : {}),
     carrying: (mode.kind === 'moveAll' ? [hiker.id, ...mode.bring] : [hiker.id]).flatMap((id) => {
       const carried = state.hikers.find((h) => h.id === id)?.carrying;
       const c = carried ? state.hikers.find((h) => h.id === carried) : undefined;

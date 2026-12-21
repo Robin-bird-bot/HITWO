@@ -17,14 +17,15 @@ import {
   type LoadFailure,
 } from '../engine';
 import type { StorageLike } from './autosave';
-import { readSlot, writeSlot, type SlotIndex } from './passes';
+import { readSlot, writeSlot, type SlotPlace } from './passes';
 
 export type DispatchResult = { ok: true } | { ok: false; reason: string };
 
 /** Which pass's slot is open. */
 export interface SlotRef {
   passId: string;
-  slot: SlotIndex;
+  /** One of the pass's 3 slots, or its daily slot (74, section 4.6). */
+  slot: SlotPlace;
 }
 
 /** What the pass store hears about. */
@@ -47,7 +48,7 @@ export interface GameStore {
   /** The open slot, or null. */
   where(): SlotRef | null;
   /** Opens a slot: its save is loaded, and every change saves to it. */
-  open(passId: string, slot: SlotIndex): void;
+  open(passId: string, slot: SlotPlace): void;
   /** Lets the open slot go. */
   close(): void;
   dispatch(action: Action): DispatchResult;

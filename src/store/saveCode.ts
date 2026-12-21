@@ -155,7 +155,16 @@ export function readSaveCode(text: string): CodeRead {
   // A slot left out has no hike, so its info goes too.
   const info = [...pass.slots] as TrailPass['slots'];
   for (const i of SLOT_INDEXES) if (!slots[i]) info[i] = null;
-  return { ok: true, pass: { ...pass, slots: info }, slots, notes };
+  // The daily slot's try stays on the device it was played on (74, section 4.6).
+  const daily = pass.daily ? { ...pass.daily } : undefined;
+  if (daily) delete daily.slot;
+  const last = pass.lastSlot === 'daily' ? null : pass.lastSlot;
+  return {
+    ok: true,
+    pass: { ...pass, slots: info, lastSlot: last, ...(daily ? { daily } : {}) },
+    slots,
+    notes,
+  };
 }
 
 // ------------------------------------------------------------------- add
@@ -187,6 +196,7 @@ export function importPass(
   if (mode === 'replace' && here) {
     const pass = { ...read.pass, no: here.no };
     for (const i of SLOT_INDEXES) writeSlotText(storage, pass.id, i, read.slots[i]);
+    writeSlotText(storage, pass.id, 'daily', null);
     return {
       ok: true,
       list: { ...list, passes: list.passes.map((p) => (p.id === pass.id ? pass : p)) },

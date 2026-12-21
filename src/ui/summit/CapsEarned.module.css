@@ -48,6 +48,24 @@
   flex: none;
 }
 
+/* A daily's bonus (74, section 4.7): its own row under the caps, so the strip wraps. */
+.strip[data-daily] {
+  flex-wrap: wrap;
+  row-gap: 2px;
+  padding-bottom: 8px;
+}
+
+.daily {
+  order: 3;
+  flex-basis: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #cda6ee;
+  font-size: 18px;
+  letter-spacing: 1.5px;
+}
+
 /* How it was worked out: small, on the right. */
 .how {
   margin-left: auto;

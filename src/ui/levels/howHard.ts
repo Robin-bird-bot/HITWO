@@ -5,6 +5,7 @@
  */
 import type { CoopPick } from '../coop/coopSetup';
 import type { CustomRules } from '../../engine/custom';
+import type { DailyState } from '../../engine/types';
 import { BALANCE } from '../../config/balance';
 import {
   DIFFICULTY,
@@ -28,6 +29,8 @@ export interface LevelPick {
   custom?: { rules: CustomRules; preset: string | null };
   /** Pass and play (72, section 1): player 2's pass and how the players take turns. */
   coop?: CoopPick;
+  /** The Daily Challenge (74, section 4.6): the try's `state.daily`; it goes in the daily slot. */
+  daily?: DailyState;
 }
 
 /** Each level's line under its name. */

@@ -12,6 +12,7 @@
  *   take, for a deal), so Fatigued greys the deal from the Energy before it;
  *   and a trinket deal rolls each card's tier.
  */
+import { dailyRule, NO_SHELTERS } from '../daily';
 import { gainXp } from '../xp';
 import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content/items';
@@ -121,6 +122,8 @@ export function validateCraft(state: GameState, action: CraftAction): string | u
   // Gift Wrapper: Presents only, even at a station's Workbench.
   if (wrapsPresents(state, hiker)) return `${hiker.name} only wraps Presents.`;
   if (!CRAFT_TYPES.includes(action.itemType)) return 'That isn’t something to craft.';
+  // A daily's No Shelters (74, section 4.5).
+  if (action.itemType === 'shelter' && dailyRule(state, 'noShelters')) return NO_SHELTERS;
   if (action.blueprint) {
     const def = ITEMS[action.blueprint];
     if (!def || def.type !== action.itemType) return 'That blueprint isn’t that type.';

@@ -283,6 +283,8 @@ export const MAX_CHALLENGES_IN_A_ROW = 3;
 
 /** Custom's grey and its trail-sign mark, a gear (56-custom-black-diamond-and-shop.md, section 8). */
 export const CUSTOM_NAME = 'Custom';
+/** A Daily Challenge try's name in Past Hikes (74-stamps-daily-and-pass-and-play.md, section 4). */
+export const DAILY_NAME = 'Daily';
 export const CUSTOM_COLOR = '#53636F';
 export const CUSTOM_MARK = 'custom';
 
@@ -335,6 +337,13 @@ export const difficultyOf = (state: LevelView): DifficultySettings =>
   state.custom
     ? customDifficulty(state.custom)
     : DIFFICULTY[state.difficulty ?? DEFAULT_DIFFICULTY];
+
+/**
+ * The hike's level as the end board names it: a Custom hike says Custom (56,
+ * section 8), and a daily says Daily, never Custom (74, section 4.6).
+ */
+export const levelNameOf = (state: LevelView & { daily?: object | undefined }): string =>
+  state.daily ? DAILY_NAME : difficultyOf(state).name;
 
 /** A level id from a save: 'nightmare' is Black Diamond now, and anything unknown is Medium. */
 export function readDifficulty(v: unknown): DifficultyId {

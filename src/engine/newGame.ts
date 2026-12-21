@@ -31,10 +31,11 @@ import { generateSection } from './trail/generate';
 import { firstAreaRows } from './areas';
 import { customLength, pickCustomBiomes, pickRunBiomes } from './run';
 import { customHikeRules, type CustomRules } from './custom';
-import { freshWeather } from './weather';
+import { freshWeather, weatherRuleOf } from './weather';
 import type {
   BiomeId,
   ClassId,
+  DailyState,
   Family,
   GameState,
   Hiker,
@@ -132,6 +133,12 @@ export interface NewGameOptions {
   customPreset?: string;
   /** Pass and play (72-pass-and-play.md): the two players and how they take turns. */
   coop?: { players: [CoopPlayer, CoopPlayer]; order: CoopOrder };
+  /**
+   * A Daily Challenge try (74-stamps-daily-and-pass-and-play.md, section
+   * 4.6), with `custom` as the rules underneath. Never with `coop` (no pass
+   * and play dailies): a co-op hike drops it.
+   */
+  daily?: DailyState;
 }
 
 /** One hiker's packing: item ids for the bag, and the resources their bundles opened into. */
@@ -156,7 +163,9 @@ export function createGame({
   custom: askedCustom,
   customPreset,
   coop,
+  daily: askedDaily,
 }: NewGameOptions): GameState {
+  const daily = askedDaily && !coop ? structuredClone(askedDaily) : undefined;
   const rng = seedRng(seed);
   // A Custom hike is Medium underneath, with its rules over it (56, section 9.1).
   const custom = askedCustom ? structuredClone(askedCustom) : undefined;
@@ -210,6 +219,7 @@ export function createGame({
     rules,
     ...(custom ? { custom } : {}),
     ...(custom && customPreset ? { customPreset } : {}),
+    ...(daily ? { daily } : {}),
     ...(coop
       ? {
           coop: newCoop(
@@ -224,7 +234,7 @@ export function createGame({
     phase: 'morning',
     sectionIndex: 0,
     section,
-    weather: freshWeather(seed, 1, section.biome, custom?.weather),
+    weather: freshWeather(seed, 1, section.biome, weatherRuleOf(custom, daily)),
     hikers: hikers.map((setup, i): Hiker => ({
       id: setup.id,
       name: setup.name,

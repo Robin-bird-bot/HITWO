@@ -1,3 +1,4 @@
+import { tollLine, tollShort } from '../daily';
 import { reachArea } from '../areas';
 import { rollTrailShop } from '../station/trail';
 import { CONDITIONS } from '../../content/conditions';
@@ -97,6 +98,9 @@ export function tileEntryReason(state: GameState, tileId: TileId): string | unde
   if (!tile) return 'That tile isn’t on the map.';
   // Endless (56, section 15.2): the party spends the night at the end tile.
   if (state.endless?.waiting) return 'The next loop starts in the morning.';
+  // A daily's Cap Toll (74, section 4.5): hold the caps to check in.
+  const toll = tollShort(state, tileId);
+  if (toll) return tollLine(toll.toll, state.caps);
   return undefined;
 }
 

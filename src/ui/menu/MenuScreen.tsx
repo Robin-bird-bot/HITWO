@@ -17,7 +17,24 @@ import { useAmbience } from '../../audio/useAmbience';
 import { BALANCE } from '../../config/balance';
 import { BIOMES } from '../../content/biomes';
 import type { BiomeId } from '../../engine';
-import { nextPresetName, passHikerIds, type SlotIndex, type TrailPass } from '../../store/passes';
+import {
+  nextPresetName,
+  passHikerIds,
+  type SlotIndex,
+  type SlotPlace,
+  type TrailPass,
+} from '../../store/passes';
+import { dailyFor } from '../../store/daily';
+import { dayKeyOf } from '../../store/dailyDay';
+import { DailyPhonePage, DailyWindow } from '../daily/DailyWindow';
+import {
+  bestRows,
+  dailyContinueLine,
+  dailyModeState,
+  dailyTryOf,
+  paidToday,
+  triesToday,
+} from '../daily/dailyWords';
 import { gameStore, passStore, usePasses } from '../app/gameStore';
 import { debugEnabled } from '../debug/debugEnabled';
 import type { GalleryTab, GalleryWindowTab } from '../gallery/gallery';
@@ -82,7 +99,10 @@ interface MenuScreenProps {
   pass: TrailPass;
   /** Play the entrance (just in from Who's Hiking, the first time). */
   intro: boolean;
-  onContinue(slot: SlotIndex): void;
+  /** Continue a hike: one of the 3 slots, or the daily slot's try (74, section 4.6). */
+  onContinue(slot: SlotPlace): void;
+  /** The Daily Challenge's Start (74, section 4.10): today's daily, straight to packing. */
+  onDaily?(dayKey: string): void;
   /** A new hike in this slot, at the level and length picked on How Hard? (none in the tutorial). */
   onNewHike(slot: SlotIndex, level?: LevelPick): void;
   onSwitchPass(): void;
@@ -126,6 +146,7 @@ export function MenuScreen({
   startWindow = null,
   startSlot = null,
   onTutorial,
+  onDaily,
   tutorialWindow,
   onMinigames,
   onShop,
@@ -173,7 +194,13 @@ export function MenuScreen({
 
   const views = slotViews(pass, (slot) => passStore.peekSlot(pass.id, slot));
   const cont = continueSlot(pass, views);
-  const buttons = MENU_BUTTONS.filter((b) => b.id !== 'continue' || cont);
+  // The Daily Challenge (74, sections 4.6 and 4.10): today, the try in the daily slot, and the
+  // day's daily for this pass. Continue opens that try when it was the pass's last hike.
+  const today = dayKeyOf(now);
+  const dailyTry = dailyTryOf(passStore.peekSlot(pass.id, 'daily'), today);
+  const dailyCont = pass.lastSlot === 'daily' ? dailyTry : null;
+  const daily = dailyFor(today, { unlocked: pass.record.unlocked, dev: debugEnabled() });
+  const buttons = MENU_BUTTONS.filter((b) => b.id !== 'continue' || dailyCont || cont);
 
   const [metas, setMetas] = useState<ReadonlyMap<string, MapMeta>>(new Map());
   useEffect(() => {
@@ -269,6 +296,10 @@ export function MenuScreen({
   };
 
   const pick = (id: MenuButtonId) => {
+    if (id === 'continue' && dailyCont) {
+      onContinue('daily');
+      return;
+    }
     const press = menuPress(id);
     if ('soon' in press) {
       const label = MENU_BUTTONS.find((x) => x.id === id)?.label ?? '';
@@ -358,7 +389,14 @@ export function MenuScreen({
         <nav className={styles.buttons} aria-label="Menu">
           {buttons.map((b, i) => {
             const soon = 'soon' in b && b.soon === true;
-            const line = b.id === 'continue' && cont ? continueLine(cont) : b.line;
+            const line =
+              b.id !== 'continue'
+                ? b.line
+                : dailyCont
+                  ? dailyContinueLine(dailyCont)
+                  : cont
+                    ? continueLine(cont)
+                    : b.line;
             return (
               <button
                 key={b.id}
@@ -491,9 +529,27 @@ export function MenuScreen({
             step('customMode');
           }}
           onTutorial={() => step('tutorial')}
+          daily={{ theme: daily.theme.name, state: dailyModeState(pass, today, dailyTry) }}
+          onDaily={() => step('daily')}
           onClose={() => step('close')}
         />
       )}
+      {win === 'daily' &&
+        (() => {
+          const props = {
+            passName: pass.name,
+            daily,
+            open: dailyTry,
+            tries: triesToday(pass, today),
+            paid: paidToday(pass, today),
+            bests: bestRows(passStore.getSnapshot().list.passes, today),
+            onStart: () => onDaily?.(today),
+            onContinue: () => onContinue('daily'),
+            onBack: () => step('back'),
+            onClose: () => step('close'),
+          };
+          return phoneLayout ? <DailyPhonePage {...props} /> : <DailyWindow {...props} />;
+        })()}
       {win === 'multi' && (
         <MultiWindow
           passName={pass.name}

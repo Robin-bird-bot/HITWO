@@ -48,7 +48,7 @@ import type { HikeGraph } from '../hikeGraph/graphLayout';
 import { BOARD_NOTE } from '../coop/coopWords';
 import { CapsStrip, CapsWallet, type CapsOnBoard } from './CapsEarned';
 import { CoopCells, CoopHead } from './CoopBoard';
-import { capsFlight, placeUnder } from './capsFlight';
+import { capsFlight, paidOnBoard, placeUnder } from './capsFlight';
 import { recordCrash } from './crashRecord';
 import { SafeBoard } from './SafeBoard';
 import { summitClock, guardFrames } from './summitFrame';
@@ -513,11 +513,11 @@ export function SummitScreen({
         {partial && <p className={styles.partial}>Counted from when scoring arrived</p>}
         {cols && <p className={styles.coopNote}>{BOARD_NOTE}</p>}
       </div>
-      {caps && <CapsStrip earned={caps.earned} stripRef={capsRef} />}
+      {caps && <CapsStrip earned={caps.earned} daily={caps.daily} stripRef={capsRef} />}
       {caps?.before && (
         <CapsWallet
           before={caps.before}
-          earned={caps.earned}
+          earned={paidOnBoard(caps)}
           walletRef={walletRef}
           flyRef={flyRef}
         />

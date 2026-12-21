@@ -29,7 +29,7 @@ import { BALANCE } from '../../config/balance';
 import { isHikeOver, type LoadResult } from '../../engine';
 import { browserStorage, type StorageLike } from '../../store/autosave';
 import type { SlotRef } from '../../store/gameStore';
-import type { SlotIndex } from '../../store/passes';
+import type { SlotPlace } from '../../store/passes';
 import { gameStore } from './gameStore';
 
 export const BUSY_KEY = 'hitwo.busy';
@@ -61,8 +61,10 @@ export function parseMarker(raw: string | null): BusyMarker | null {
     if (typeof m.t !== 'number' || !Number.isFinite(m.t)) return null;
     const s = m.slot as Partial<SlotRef> | null | undefined;
     const slot =
-      s && typeof s.passId === 'string' && (s.slot === 0 || s.slot === 1 || s.slot === 2)
-        ? { passId: s.passId, slot: s.slot as SlotIndex }
+      s &&
+      typeof s.passId === 'string' &&
+      (s.slot === 0 || s.slot === 1 || s.slot === 2 || s.slot === 'daily')
+        ? { passId: s.passId, slot: s.slot as SlotPlace }
         : null;
     const count = typeof m.count === 'number' && m.count >= 1 ? Math.floor(m.count) : 1;
     return { kind: m.kind as BusyKind, slot, t: m.t, count };
@@ -117,7 +119,7 @@ export interface PassIds {
 export function slotToReopen(
   marker: BusyMarker | null,
   list: PassIds,
-  peek: (passId: string, slot: SlotIndex) => LoadResult,
+  peek: (passId: string, slot: SlotPlace) => LoadResult,
 ): SlotRef | null {
   const at = marker?.slot;
   if (!at || !list.passes.some((p) => p.id === at.passId)) return null;

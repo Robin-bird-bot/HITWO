@@ -145,7 +145,7 @@ const ICONS = {
       <rect x="16.4" y="14.6" width="5.2" height="4" rx="1" fill="currentColor" />
     </>
   ),
-  challenges: (
+  daily: (
     <>
       <path d="M7 3h10v5.2a5 5 0 0 1-10 0z" fill="currentColor" />
       <path

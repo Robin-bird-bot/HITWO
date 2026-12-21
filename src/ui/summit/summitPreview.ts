@@ -5,7 +5,7 @@
  * the targets. Also the finished hike's record (section 11, "Kept").
  */
 import { useSyncExternalStore } from 'react';
-import { DEFAULT_DIFFICULTY, difficultyOf } from '../../config/difficulty';
+import { DEFAULT_DIFFICULTY, difficultyOf, levelNameOf } from '../../config/difficulty';
 import { PHASES, type GameState, type PhaseSnap } from '../../engine';
 import { freshTotals } from '../../engine/totals';
 import { capsEarned, type Earned } from '../../store/goldenCaps';
@@ -314,7 +314,7 @@ export function recordHike(state: GameState, card: ScoreCard): void {
     list.push({
       seed: state.seed,
       date: new Date().toISOString().slice(0, 10),
-      difficulty: difficultyOf(state).name,
+      difficulty: levelNameOf(state),
       biomes: [...(state.runBiomes ?? [])],
       rows: card.rows.map((r) => ({ id: r.id, shown: r.shown, letter: r.letter })),
       overall: card.overall,

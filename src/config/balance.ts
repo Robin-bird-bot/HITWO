@@ -4274,6 +4274,40 @@ export const BALANCE = {
     pressMs: 160,
   },
 
+  /** The Daily Challenge (74-stamps-daily-and-pass-and-play.md, section 4). */
+  daily: {
+    /** TODO(wyatt): each kept theme's weight [1], and no theme twice in [7] days. */
+    themeWeight: 1,
+    noRepeatDays: 7,
+    /** The day's mix: this many challenge games (TODO(wyatt): [12]). */
+    mixGames: 12,
+    /** Money Talks' opportunities in every biome (TODO(wyatt): [2] a section). */
+    opportunitiesPerSection: 2,
+    /** Cap Toll: hold this many caps × the biome's number to check in (Wyatt: hold, not pay). TODO(wyatt): [20]. */
+    capToll: 20,
+    /** Small Party: 2 or 3 hikers. */
+    smallParty: [2, 3] as readonly number[],
+    /**
+     * The first summit of the day's bonus, by level band (section 4.7).
+     * TODO(wyatt): Easy [10]; Medium [20]; Hard [30] and [2] prismatic; Very Hard [40] and [5] prismatic.
+     */
+    bonus: {
+      easy: { gold: 10, prism: 0 },
+      medium: { gold: 20, prism: 0 },
+      hard: { gold: 30, prism: 2 },
+      veryHard: { gold: 40, prism: 5 },
+    },
+    /**
+     * Custom's hardness score's bands: Medium from [0.5], Hard from [1.5],
+     * Very Hard from [2.5]. TODO(wyatt): Very Hard from 2.1 here, not [2.5]:
+     * your Very Hard dials (Hard's, tiers +1, an injury less) score 2.2–2.3,
+     * and Hard's own score 1.9.
+     */
+    bands: { medium: 0.5, hard: 1.5, veryHard: 2.1 },
+    /** Very Hard's dials (Wyatt, Dec 20): Hard's, with challenge tiers +1 and an injury limit 1 lower. */
+    veryHard: { tierOffset: 1, injuryLimit: -1 },
+  },
+
   /**
    * The Storm (54-difficulty-storm-and-food.md, section 6): which biomes have
    * it is the hike's own rule (`state.rules.storm`), saved when it's made.

@@ -80,6 +80,7 @@ export function HikerPortrait({
   small,
   foil,
   art: size,
+  backdrop,
 }: {
   /** A hiker in the run, or a roster id on the selection screen. */
   hikerId: string;
@@ -100,6 +101,8 @@ export function HikerPortrait({
    * out, `list` for a small view and the full PNG otherwise.
    */
   art?: ArtSize | undefined;
+  /** The card's forest and pixel pattern behind the hiker; false: the box's own color (the Daily Challenge). */
+  backdrop?: boolean | undefined;
 }) {
   const looks = useHikerLooks();
   const shown = foil === undefined ? (looks?.card(hikerId)?.foil ?? null) : foil;
@@ -139,8 +142,11 @@ export function HikerPortrait({
   const place = { left: `${crop.left}%`, top: `${crop.top}%`, width: `${crop.width}%` };
   const picture = (
     <>
-      <span className={styles.window} style={{ ...WINDOW_BG, ...place }}>
-        <span className={styles.pattern} style={PATTERN_BG} />
+      <span
+        className={styles.window}
+        style={backdrop === false ? place : { ...WINDOW_BG, ...place }}
+      >
+        {backdrop !== false && <span className={styles.pattern} style={PATTERN_BG} />}
         {shown && <span className={styles.tone} aria-hidden="true" />}
         {art.kind === 'portrait' && (
           <img className={styles.portrait} src={art.src} alt="" draggable={false} />

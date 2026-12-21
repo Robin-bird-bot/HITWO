@@ -14,6 +14,8 @@ interface ParchWindowProps {
   /** The kicker's color. */
   kickerColor?: string;
   title: string;
+  /** Beside the title, on its line (the Daily Challenge's level chip). */
+  titleAfter?: ReactNode;
   /** Where the box sits on the stage: left, top, width (and height when fixed). */
   box: CSSProperties;
   onClose(): void;
@@ -36,6 +38,7 @@ export function ParchWindow({
   kicker,
   kickerColor,
   title,
+  titleAfter,
   box,
   onClose,
   holdEscape = false,
@@ -91,7 +94,10 @@ export function ParchWindow({
         >
           {kicker}
         </span>
-        <h2 className={styles.title}>{title}</h2>
+        <h2 className={styles.title}>
+          {title}
+          {titleAfter}
+        </h2>
         {children}
       </div>
     </div>

@@ -15,6 +15,13 @@ export const goldLine = (n: number): string => `+${n} GOLDEN CAPS`;
 /** `+3 PRISMATIC CAPS` */
 export const prismLine = (n: number): string => `+${n} PRISMATIC CAPS`;
 
+/**
+ * A daily's bonus row (74-game-text.md, "The summit window"): its caps,
+ * `ALREADY PAID TODAY`, or `NOT TODAY'S` (a try from an earlier day).
+ */
+export const dailyBonusWords = (bonus: 'paid' | 'old'): string =>
+  bonus === 'paid' ? 'DAILY BONUS · ALREADY PAID TODAY' : 'DAILY BONUS · NOT TODAY’S';
+
 /** A multiplier as the line writes it: 1.25, 1, 0.4. */
 const times = (n: number): string => String(Math.round(n * 100) / 100);
 
