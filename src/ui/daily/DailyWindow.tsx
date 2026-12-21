@@ -20,6 +20,7 @@ import { ParchConfirm, ParchWindow } from '../parchment/ParchWindow';
 import parch from '../parchment/parchment.module.css';
 import { tilePoster } from '../gallery/gallery';
 import { Stage } from '../stage/Stage';
+import { boxOf } from '../app/fromScreen';
 import { ComputerBox } from '../stage/ComputerBox';
 import { PathsWindow } from '../select/PathsWindow';
 import { TREES_BY_HIKER } from '../../content/trails/trees';
@@ -202,9 +203,10 @@ function Hikers({
   /** The badge's middle from the row's left edge, in stage px. */
   const arrowAt = (badge: HTMLElement): number => {
     const r = row.current;
-    if (!r) return 0;
-    const box = r.getBoundingClientRect();
-    const b = badge.getBoundingClientRect();
+    // In the app's frame, so a phone turned sideways (63, section 16) measures the same.
+    const box = boxOf(r);
+    const b = boxOf(badge);
+    if (!r || !box || !b) return 0;
     const scale = box.width ? r.offsetWidth / box.width : 1;
     return (b.left + b.width / 2 - box.left) * scale;
   };
