@@ -113,7 +113,12 @@ describe('75 §6: the music waits after a sudden ending', () => {
     expect(app).toMatch(
       /useState\(\(\) => musicHold\.arm\(\{ crumb: suddenCrumb, marker: recoveredMoment \}\)\);/,
     );
-    expect(gameScreen).toMatch(/useSuddenMusic\(`\$\{state\.day\}:\$\{state\.phase\}`\)/);
+    expect(gameScreen).toMatch(
+      /useSuddenMusic\(`\$\{state\.day\}:\$\{state\.phase\}`, !loadingBiome\)/,
+    );
+    // The toast and its [8] s wait for the loading screen to go.
+    expect(useSuddenMusic).toMatch(/if \(!held \|\| !showing\) return;/);
+    expect(useSuddenMusic).toMatch(/toast: held && showing && !gone/);
     expect(useSuddenMusic).toMatch(
       /useLayoutEffect\(\(\) => \{\s*musicHold\.take\(gameStore\.where\(\)\);\s*return \(\) => musicHold\.release\(\);/,
     );

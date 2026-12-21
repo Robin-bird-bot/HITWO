@@ -564,6 +564,7 @@
 :global(html[data-lighter]) .blueprintIcon img,
 :global([data-station-light]) .blueprintIcon img {
   display: none;
+  filter: none;
 }
 
 :global(html[data-lighter]) .blueprintMask,

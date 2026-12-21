@@ -738,8 +738,6 @@ export function GameScreen({
   );
   // The night camp recap and the hiker picker (35-ui-overhaul.md, section 7).
   const [camp, setCamp] = useState<CampOpen | null>(null);
-  // The hike that ended suddenly reopens with its music waiting (75, section 6).
-  const suddenMusic = useSuddenMusic(`${state.day}:${state.phase}`);
   // A minigame past its pop-up's PLAY: the map hides under it (75, section 5).
   const [minigamePlaying, setMinigamePlaying] = useState(false);
   // "Move on when everyone has acted" (36-phase-12b.md, section 7).
@@ -748,6 +746,8 @@ export function GameScreen({
   const [loadingBiome, setLoadingBiome] = useState<BiomeId | null>(() =>
     entering && !isHikeOver(state) ? state.section.biome : null,
   );
+  // The hike that ended suddenly reopens with its music waiting; the toast once the trail shows (75, section 6).
+  const suddenMusic = useSuddenMusic(`${state.day}:${state.phase}`, !loadingBiome);
   // Sound (Phase 12): what each action did, and the ambience of where the party is.
   useGameSounds(state);
   const selectedTile = selected ? section.tiles[selected.tileId] : undefined;
