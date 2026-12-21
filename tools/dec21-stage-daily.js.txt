@@ -1,0 +1,36 @@
+// Opens the Daily Challenge window, then opens the path pop-up on one hiker (env PICK: index).
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const click = (p, re) => p.evaluate((re) => { const e = [...document.querySelectorAll('button,[role=button]')].find((b) => new RegExp(re, 'i').test((b.textContent || '').trim()) && b.getBoundingClientRect().width > 0); e?.click(); return e ? e.textContent.trim().slice(0, 30) : null; }, re);
+module.exports = async (p, out) => {
+  await sleep(1500);
+  console.log('open', await click(p, '^Daily Challenge'));
+  await sleep(3500);
+  const ids = await p.evaluate(() => [...document.querySelectorAll('[data-hiker]')].map((e) => e.getAttribute('data-hiker')));
+  console.log('hikers', ids.join(','));
+  await p.screenshot({ path: out + '-closed.png' });
+  const pick = ids[+(process.env.PICK || 1)];
+  if (!pick) return;
+  await p.evaluate((id) => localStorage.setItem('zz.open', id), pick);
+  console.log('back', await click(p, '^(◂ )?Back'));
+  await sleep(2500);
+  console.log('reopen', await click(p, '^Daily Challenge'));
+  await sleep(3500);
+  console.log('arrow', await p.evaluate((id) => {
+    const pop = document.querySelector('[class*="zzPop"]'); const badge = document.querySelector(`[data-hiker="${id}"] [class*="zzBadge"]`);
+    if (!pop || !badge) return 'missing';
+    if (pop.dataset.phone !== undefined) return 'phone';
+    const host = pop.offsetParent; const hr = host.getBoundingClientRect();
+    let pr = pop.getBoundingClientRect(); const br = badge.getBoundingClientRect();
+    const scale = pr.width / pop.offsetWidth;
+    const face = badge.parentElement.getBoundingClientRect();
+    const left = Math.max(0, Math.min((face.left - hr.left) / scale, host.offsetWidth - pop.offsetWidth + 40));
+    pop.style.setProperty('--zz-left', `${left}px`);
+    pr = pop.getBoundingClientRect();
+    pop.style.setProperty('--zz-x', `${(br.left + br.width / 2 - pr.left) / scale - 13}px`);
+    if (pop.dataset.phone !== undefined) pop.style.setProperty('display', 'block');
+    return 'ok';
+  }, pick));
+  await sleep(600);
+  await p.screenshot({ path: out + '-open.png' });
+  await p.evaluate(() => localStorage.removeItem('zz.open'));
+};

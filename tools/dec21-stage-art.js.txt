@@ -1,0 +1,15 @@
+// Opens Gallery → Art with zz.* set by env ART (section), TRAIT, HIKER.
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const click = (p, re) => p.evaluate((re) => { const e = [...document.querySelectorAll('button,[role=button],[role=tab]')].find((b) => new RegExp(re, 'i').test((b.textContent || '').trim()) && b.getBoundingClientRect().width > 0); e?.click(); return e ? e.textContent.trim().slice(0, 30) : null; }, re);
+module.exports = async (p, out) => {
+  await p.evaluate((a) => { localStorage.setItem('zz.art', a.art); a.trait ? localStorage.setItem('zz.trait', a.trait) : localStorage.removeItem('zz.trait'); a.hiker ? localStorage.setItem('zz.hiker', a.hiker) : localStorage.removeItem('zz.hiker'); a.phone ? localStorage.setItem('zz.phone', '1') : localStorage.removeItem('zz.phone'); }, { art: process.env.ART || 'traits', trait: process.env.TRAIT, hiker: process.env.HIKER, phone: process.env.PHONEZ });
+  await sleep(1200);
+  console.log('g', await click(p, '^Gallery'));
+  await sleep(2500);
+  console.log('art', await click(p, '^(Art|Posters|ART)'));
+  await sleep(2500);
+  console.log('tabs', JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('[role=tab],button')].map((b) => b.textContent.trim().slice(0, 20)).slice(0, 30))));
+  if (process.env.SCROLL) { await p.evaluate((y) => { const s = [...document.querySelectorAll('div')].find((d) => d.scrollHeight > d.clientHeight + 50 && getComputedStyle(d).overflowY !== 'visible' && d.querySelector('[data-trait],[data-hiker]')); if (s) s.scrollTop = +y; }, process.env.SCROLL); await sleep(1200); }
+  await sleep(2500);
+  await p.screenshot({ path: out + '.png' });
+};

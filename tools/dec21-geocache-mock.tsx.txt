@@ -1,0 +1,164 @@
+/**
+ * SCRATCH (Dec 21 mock-ups for spec 76): the Geocache. Never committed.
+ * #zz-dec21?view=button|pick|give|done&layout=pc|phone
+ */
+import type { CSSProperties } from 'react';
+import { asset } from './config/assets';
+import { Stage } from './ui/stage/Stage';
+import { EncounterButtons } from './ui/game/EncounterButtons';
+import type { Encounter } from './ui/game/encounters';
+import { Icon } from './ui/icons/Icon';
+import { ItemCard } from './ui/items/ItemCard';
+import { TYPE_ICON, TYPE_LOOK } from './ui/items/itemLook';
+
+const INK = '#2b2520';
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
+
+interface Hk { id: string; tag: string; name: string; color: string; bag: string }
+const HIKERS: Hk[] = [
+  { id: 'tk', tag: 'TK', name: 'Test Leader', color: '#e4673a', bag: '1/4' },
+  { id: 'sp', tag: 'SP', name: 'Test Support', color: '#5bb5a8', bag: '3/4' },
+  { id: 'sv', tag: 'SV', name: 'Test Scavenger', color: '#3f88d8', bag: '4/4' },
+  { id: 'pl', tag: 'PL', name: 'Test Plush', color: '#e58fbd', bag: '0/4' },
+];
+type CapType = 'tool' | 'clothes' | 'food' | 'trinket';
+interface Cap { type: CapType; tier: number; item: string; by?: string; to?: string }
+const CAPS: Cap[] = [
+  { type: 'food', tier: 1, item: 'trailMix' },
+  { type: 'tool', tier: 2, item: 'swissArmyKnife' },
+  { type: 'trinket', tier: 1, item: 'meritBadge' },
+];
+
+const Face = ({ h, size }: { h: Hk; size: number }) => (
+  <span style={{ display: 'grid', placeItems: 'center', width: size, height: size, borderRadius: '50%', background: h.color, border: `3px solid ${INK}`, font: `700 ${size * 0.38}px var(--font-body)`, color: '#1d2220' }}>{h.tag}</span>
+);
+
+/** A geocache capsule: a screw-top canister with a type sticker and a tier numeral. */
+function Capsule({ c, s, open, picked, glow }: { c: Cap; s: number; open?: boolean; picked?: Hk; glow?: boolean }) {
+  const look = TYPE_LOOK[c.type];
+  const w = 120 * s, h = 210 * s;
+  return (
+    <span style={{ position: 'relative', display: 'block', width: w, height: h }}>
+      {glow && <span style={{ position: 'absolute', left: '50%', top: '30%', width: w * 2.4, height: w * 2.4, transform: 'translate(-50%,-50%)', background: 'radial-gradient(circle, rgba(255,214,120,.75), rgba(255,214,120,0) 62%)' }} />}
+      {/* the body */}
+      <span style={{ position: 'absolute', left: 0, right: 0, top: 46 * s, bottom: 0, borderRadius: `${18 * s}px ${18 * s}px ${44 * s}px ${44 * s}px`, background: 'linear-gradient(90deg,#7d8a5a,#a4b07a 38%,#8e9a66 70%,#6c7850)', border: `${3 * s}px solid ${INK}`, boxShadow: `0 ${6 * s}px 0 rgba(0,0,0,.35)` }}>
+        {/* the sticker */}
+        <span style={{ position: 'absolute', left: 12 * s, right: 12 * s, top: 26 * s, height: 96 * s, display: 'grid', justifyItems: 'center', alignContent: 'center', gap: 4 * s, background: '#f4ead2', border: `${3 * s}px solid ${INK}`, borderRadius: 6 * s }}>
+          <span style={{ display: 'grid', placeItems: 'center', width: 46 * s, height: 46 * s, borderRadius: c.type === 'food' ? '50%' : 8 * s, background: look.accent, border: `${3 * s}px solid ${INK}` }}>
+            <Icon name={TYPE_ICON[c.type]} size={26 * s} strokeWidth={2.4} color={INK} />
+          </span>
+          <span style={{ font: `400 ${11 * s}px var(--font-lcd)`, letterSpacing: '0.12em', color: INK }}>{look.label.toUpperCase()}</span>
+        </span>
+        <span style={{ position: 'absolute', left: '50%', bottom: 12 * s, transform: 'translateX(-50%)', minWidth: 44 * s, height: 30 * s, padding: `0 ${8 * s}px`, display: 'grid', placeItems: 'center', background: INK, color: '#e9b44c', borderRadius: 6 * s, font: `400 ${18 * s}px var(--font-slab)` }}>{ROMAN[c.tier]}</span>
+      </span>
+      {/* the cap with its grip ridges */}
+      <span style={{ position: 'absolute', left: -6 * s, right: -6 * s, top: 0, height: 56 * s, borderRadius: `${22 * s}px ${22 * s}px ${8 * s}px ${8 * s}px`, background: `repeating-linear-gradient(90deg, ${look.accent} 0 ${8 * s}px, color-mix(in srgb, ${look.accent} 78%, #000) ${8 * s}px ${11 * s}px)`, border: `${3 * s}px solid ${INK}`, transformOrigin: '10% 100%', transform: open ? `translate(${-58 * s}px, ${-70 * s}px) rotate(-38deg)` : undefined, boxShadow: `inset 0 ${-8 * s}px 0 rgba(0,0,0,.18)` }} />
+      {picked && <span style={{ position: 'absolute', right: -16 * s, bottom: -14 * s }}><Face h={picked} size={46 * s} /></span>}
+    </span>
+  );
+}
+
+function GeoScreen({ view, phone }: { view: string; phone: boolean }) {
+  const s = phone ? 0.62 : 1;
+  const give = view === 'give';
+  const done = view === 'done';
+  const picker = done ? undefined : HIKERS[0];
+  const opened = give ? [1] : done ? [0, 1, 2] : [];
+  const H = HIKERS as [Hk, Hk, Hk, Hk];
+  const pickedBy: Partial<Record<number, Hk>> = done ? { 1: H[0], 0: H[1], 2: H[2] } : give ? { 1: H[0] } : {};
+  const sizeT = phone ? 34 : 56;
+  return (
+    <div style={{ position: 'absolute', inset: 0, color: '#f1eadb', fontFamily: 'var(--font-body)' }}>
+      <div style={{ position: 'absolute', inset: 0, background: 'rgba(12,14,13,.62)', backdropFilter: 'blur(6px)' }} />
+      <h2 style={{ position: 'absolute', left: 0, right: 0, top: phone ? 22 : 110, margin: 0, textAlign: 'center', color: '#e9b44c', font: `400 ${sizeT}px var(--font-pixel)`, letterSpacing: '0.04em', textShadow: '0 4px 0 rgba(0,0,0,.45)' }}>
+        GEOCACHE FOUND!
+      </h2>
+      <p hidden={phone && give} style={{ position: 'absolute', left: 0, right: 0, top: phone ? 66 : 186, margin: 0, textAlign: 'center', font: `400 ${phone ? 15 : 21}px var(--font-body)`, color: '#e4dccb' }}>
+        {done ? 'Three capsules, three finds.' : '3 capsules for 4 hikers here. Each one opens one. Fewer hikers, better finds.'}
+      </p>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: phone ? (give ? 66 : 96) : 236, display: 'flex', justifyContent: 'center', height: 52 * s }}>
+        {picker && (
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 12 * s, height: 52 * s, padding: `0 ${22 * s}px 0 ${6 * s}px`, borderRadius: 26 * s, background: 'rgba(29,34,32,.92)', boxShadow: `0 0 0 3px ${picker.color}`, font: `400 ${22 * s}px var(--font-pixel)`, letterSpacing: '0.05em' }}>
+            <Face h={picker} size={40 * s} />
+            {give ? 'SWISS ARMY KNIFE: WHO GETS IT?' : `${picker.name.toUpperCase()}: PICK A CAPSULE`}
+          </span>
+        )}
+      </div>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: phone ? (give ? 182 : done ? 214 : 170) : give || done ? 480 : 400, display: 'flex', justifyContent: 'center', gap: (phone ? 70 : 110) }}>
+        {CAPS.map((c, i) => {
+          const isOpen = opened.includes(i);
+          return (
+            <span key={i} style={{ position: 'relative', display: 'grid', justifyItems: 'center' }}>
+              {isOpen && (
+                <span style={{ position: 'absolute', left: '50%', bottom: '78%', transform: 'translateX(-50%)', zIndex: 3, display: 'grid', justifyItems: 'center', gap: 4 }}>
+                  <ItemCard itemId={c.item} width={(give ? 120 : 104) * s} />
+                </span>
+              )}
+              <span style={{ marginTop: isOpen ? 0 : 0, transform: !isOpen && !done && !give && i === 1 ? `translateY(${-10 * s}px)` : undefined, outline: !isOpen && !done && !give && i === 1 ? `3px solid ${H[0].color}` : undefined, outlineOffset: 10 * s, borderRadius: 24 * s }}>
+                <Capsule c={c} s={s} open={isOpen} picked={pickedBy[i]} glow={isOpen} />
+              </span>
+            </span>
+          );
+        })}
+      </div>
+      {give && (
+        <div style={{ position: 'absolute', left: '50%', bottom: phone ? 8 : 84, scale: phone ? '0.8' : undefined, transformOrigin: 'bottom center', transform: 'translateX(-50%)', display: 'grid', justifyItems: 'center', gap: 10 * s, padding: `${14 * s}px ${22 * s}px`, background: 'rgba(29,34,32,.92)', border: `3px solid #e9b44c`, borderRadius: 14 * s }}>
+          <span style={{ font: `400 ${14 * s + (phone ? 2 : 0)}px var(--font-pixel)`, letterSpacing: '0.08em', color: '#c9c2b2' }}>GIVE IT TO A HIKER ON THIS TILE</span>
+          <div style={{ display: 'flex', gap: 14 * s }}>
+            {HIKERS.map((h, k) => {
+              const full = h.bag === '4/4';
+              return (
+                <span key={h.id} style={{ display: 'grid', justifyItems: 'center', gap: 4 * s, width: 128 * s, padding: `${8 * s}px 0`, borderRadius: 10 * s, background: k === 0 ? 'rgba(233,180,76,.18)' : 'transparent', boxShadow: k === 0 ? `0 0 0 3px ${h.color}` : 'none', opacity: full ? 0.75 : 1 }}>
+                  <Face h={h} size={54 * s} />
+                  <b style={{ font: `400 ${15 * s + (phone ? 2 : 0)}px var(--font-pixel)` }}>{h.name.replace('Test ', '').toUpperCase()}</b>
+                  <span style={{ font: `400 ${13 * s + (phone ? 2 : 0)}px var(--font-body)`, color: full ? '#f0875a' : '#c9c2b2' }}>{full ? 'Bag full' : `Bag ${h.bag}`}</span>
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      {!give && (
+        <div style={{ position: 'absolute', left: '50%', bottom: phone ? 14 : 70, transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: 18 * s }}>
+          {HIKERS.map((h, k) => {
+            const state = done ? (k < 3 ? 'DONE' : 'NONE LEFT') : k === 0 ? 'PICKING' : k < 3 ? 'NEXT' : 'NONE LEFT';
+            return (
+              <span key={h.id} style={{ display: 'flex', alignItems: 'center', gap: 8 * s, opacity: state === 'NONE LEFT' ? 0.55 : 1 }}>
+                <Face h={h} size={34 * s} />
+                <span style={{ font: `400 ${13 * s + (phone ? 3 : 0)}px var(--font-pixel)`, letterSpacing: '0.06em', color: state === 'PICKING' ? '#e9b44c' : '#c9c2b2' }}>{state}</span>
+              </span>
+            );
+          })}
+          {done && (
+            <button type="button" style={{ marginLeft: 30 * s, height: 64 * s, padding: `0 ${34 * s}px`, border: `3px solid ${INK}`, borderRadius: 10 * s, background: '#e9b44c', color: INK, font: `400 ${24 * s + (phone ? 4 : 0)}px var(--font-pixel)`, boxShadow: `4px 4px 0 ${INK}` }}>CONTINUE</button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ZzDec21() {
+  const q = new URLSearchParams(location.hash.split('?')[1] ?? '');
+  const view = q.get('view') ?? 'button';
+  const phone = q.get('layout') === 'phone';
+  const backdrop = <div style={{ position: 'absolute', inset: 0, background: `url(${asset(phone ? '../zz/hike-ph.png' : '../zz/hike-pc.png')}) center / cover` }} />;
+  const enc = [{ kind: 'geoCache', label: 'OPEN THE GEOCACHE', icon: 'package' }] as unknown as Encounter[];
+  return (
+    <Stage layout={phone ? 'phone' : 'computer'} backdrop={backdrop}>
+      <div style={{ position: 'absolute', inset: 0 } as CSSProperties}>
+        {view === 'button' ? (
+          phone ? (
+            <div style={{ position: 'absolute', left: 300, right: 300, bottom: 12, display: 'flex' }}>
+              <EncounterButtons encounters={enc} at="t1" covered={false} raised={false} onPick={() => {}} phone />
+            </div>
+          ) : (
+            <EncounterButtons encounters={enc} at="t1" covered={false} raised={false} onPick={() => {}} />
+          )
+        ) : (
+          <GeoScreen view={view} phone={phone} />
+        )}
+      </div>
+    </Stage>
+  );
+}
