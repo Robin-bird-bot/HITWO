@@ -1,0 +1,105 @@
+{
+ "timeout": 400,
+ "steps": [
+  {
+   "do": "load",
+   "url": "http://localhost:4173/HITWO/?debug",
+   "wait": 12000
+  },
+  {
+   "do": "js",
+   "js": "const H = window.__hitwo; if (!H.passStore.getSnapshot().list.passes.length) H.passStore.make({ name: 'Wyatt', color: 'orange', favorite: 'gdog' }); localStorage.setItem('hike-in-the-woods/test-skip-packing', 'on'); return 'dpr=' + devicePixelRatio + ' ' + innerWidth + 'x' + innerHeight;",
+   "wait": 1500
+  },
+  {
+   "do": "reload",
+   "wait": 12000
+  },
+  {
+   "do": "js",
+   "js": "const b = [...document.querySelectorAll('button,[role=button]')].find((e) => /PHONE/i.test(e.textContent)); b && b.click(); window.webkit.messageHandlers.mark.postMessage('[audio ' + Math.round(window.__aud?.mb||0) + 'MB in ' + (window.__aud?.n||0) + ' buffers] ' + 'menu'); return 'phone ' + !!b;",
+   "wait": 7000
+  },
+  {
+   "do": "js",
+   "js": "const b = [...document.querySelectorAll('[role=button]')].find((e) => /TRAIL PASS/i.test(e.textContent)); b && b.click(); window.webkit.messageHandlers.mark.postMessage('[audio ' + Math.round(window.__aud?.mb||0) + 'MB in ' + (window.__aud?.n||0) + ' buffers] ' + 'who'); return 'pass ' + !!b;",
+   "wait": 7000
+  },
+  {
+   "do": "js",
+   "js": "const b = [...document.querySelectorAll('button')].find((e) => /^NEW HIKE WITH 4/i.test(e.textContent.trim())); b && b.click(); window.webkit.messageHandlers.mark.postMessage('[audio ' + Math.round(window.__aud?.mb||0) + 'MB in ' + (window.__aud?.n||0) + ' buffers] ' + 'start hike'); return 'hike ' + !!b;",
+   "wait": 18000
+  },
+  {
+   "do": "js",
+   "js": "const b=[...document.querySelectorAll('button')].find((e)=>/GOT IT/i.test(e.textContent)); b&&b.click(); const gl = document.createElement('canvas').getContext('webgl2'); return 'tip ' + !!b + ' webgl2 ' + !!gl + ' offscreen ' + (typeof OffscreenCanvas);",
+   "wait": 1000
+  },
+  {
+   "do": "js",
+   "js": "window.webkit.messageHandlers.mark.postMessage('[audio ' + Math.round(window.__aud?.mb||0) + 'MB in ' + (window.__aud?.n||0) + ' buffers] ' + 'meadow trail'); return 'x';",
+   "wait": 500
+  },
+  {
+   "do": "js",
+   "js": "const H = window.__hitwo; H.gameStore.dispatch({ type: 'debug', op: { kind: 'setRunBiome', slot: 0, biome: 'lavaLands' } }); window.webkit.messageHandlers.mark.postMessage('[audio ' + Math.round(window.__aud?.mb||0) + 'MB in ' + (window.__aud?.n||0) + ' buffers] ' + 'lava lands'); return 'lava';",
+   "wait": 10000
+  },
+  {
+   "do": "shot",
+   "path": "/tmp/wk/lava-1.png",
+   "wait": 1500
+  },
+  {
+   "do": "js",
+   "js": "for (let k = 0; k < 4; k++) { document.querySelector('[aria-label=\"Zoom out\"]')?.click(); await new Promise((r) => setTimeout(r, 400)); } window.webkit.messageHandlers.mark.postMessage('[audio ' + Math.round(window.__aud?.mb||0) + 'MB in ' + (window.__aud?.n||0) + ' buffers] ' + 'zoomed out'); return 'zoom';",
+   "wait": 5000
+  },
+  {
+   "do": "js",
+   "js": "for (const k of ['setPointerCapture','releasePointerCapture']) Element.prototype[k] = function () {}; Element.prototype.hasPointerCapture = () => true; const v = document.querySelector('[class*=viewport]'); const fire = (t, x, y) => v.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, buttons: t === 'pointerup' ? 0 : 1 })); const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); window.webkit.messageHandlers.mark.postMessage('[audio ' + Math.round(window.__aud?.mb||0) + 'MB in ' + (window.__aud?.n||0) + ' buffers] ' + 'flicking up'); for (let n = 0; n < 24; n++) { fire('pointerdown', 430, 60); for (let j = 1; j <= 10; j++) { fire('pointermove', 430, 60 + j * 30); await sleep(16); } fire('pointerup', 430, 360); await sleep(220); } window.webkit.messageHandlers.mark.postMessage('[audio ' + Math.round(window.__aud?.mb||0) + 'MB in ' + (window.__aud?.n||0) + ' buffers] ' + 'flicks done'); return 'flicked ' + !!v;",
+   "wait": 9000
+  },
+  {
+   "do": "js",
+   "js": "return 'x';",
+   "wait": 8000
+  },
+  {
+   "do": "js",
+   "js": "const H = window.__hitwo; H.gameStore.dispatch({ type: 'debug', op: { kind: 'setRunBiome', slot: 0, biome: 'oregonCoast' } }); return 'oregonCoast';",
+   "wait": 12000
+  },
+  {
+   "do": "js",
+   "js": "window.webkit.messageHandlers.mark.postMessage('[decoded so far ' + Math.round(window.__aud?.mb||0) + 'MB] ' + 'oregonCoast'); return 'm';",
+   "wait": 500
+  },
+  {
+   "do": "js",
+   "js": "const H = window.__hitwo; H.gameStore.dispatch({ type: 'debug', op: { kind: 'setRunBiome', slot: 0, biome: 'highDesert' } }); return 'highDesert';",
+   "wait": 12000
+  },
+  {
+   "do": "js",
+   "js": "window.webkit.messageHandlers.mark.postMessage('[decoded so far ' + Math.round(window.__aud?.mb||0) + 'MB] ' + 'highDesert'); return 'm';",
+   "wait": 500
+  },
+  {
+   "do": "js",
+   "js": "const H = window.__hitwo; H.gameStore.dispatch({ type: 'debug', op: { kind: 'setRunBiome', slot: 0, biome: 'borealForest' } }); return 'borealForest';",
+   "wait": 12000
+  },
+  {
+   "do": "js",
+   "js": "window.webkit.messageHandlers.mark.postMessage('[decoded so far ' + Math.round(window.__aud?.mb||0) + 'MB] ' + 'borealForest'); return 'm';",
+   "wait": 500
+  },
+  {
+   "do": "js",
+   "js": "window.webkit.messageHandlers.mark.postMessage('[decoded so far ' + Math.round(window.__aud?.mb||0) + 'MB] ' + 'end'); return 'end';",
+   "wait": 1000
+  }
+ ],
+ "prejs": "try { localStorage.setItem('hitwo.homeTip', JSON.stringify('never')); localStorage.setItem('hitwo.homeTip.v', 'never'); } catch (e) {}\n(() => { window.__aud = { mb: 0, n: 0, list: [] };\n  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;\n  const orig = AC.prototype.decodeAudioData;\n  AC.prototype.decodeAudioData = function (bytes, ...rest) {\n    const kb = Math.round((bytes.byteLength || 0) / 1024);\n    return orig.call(this, bytes, ...rest).then((b) => { const mb = b.length * b.numberOfChannels * 4 / 1e6; window.__aud.mb += mb; window.__aud.n++; window.__aud.list.push(Math.round(mb) + 'MB/' + Math.round(b.duration) + 's/' + kb + 'KB'); return b; });\n  };\n})();"
+}

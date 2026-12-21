@@ -18,3 +18,7 @@ coverage/
 
 # Claude Code local permissions
 .claude/settings.local.json
+
+# The WebKit memory tool's runs and its downloads (tools/webkit-memory/README.md)
+tools/webkit-memory/data/
+tools/webkit-memory/cache/
