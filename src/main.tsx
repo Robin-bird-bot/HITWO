@@ -15,11 +15,16 @@ import { App } from './App';
 import { audio } from './audio/engine';
 import { music } from './audio/musicPlayer';
 import { startAudio } from './audio/start';
+import { setDayOverride } from './store/dailyDay';
 import { gameStore, passStore } from './ui/app/gameStore';
 import { debugEnabled } from './ui/debug/debugEnabled';
 import { PassLooks } from './ui/hikers/PassLooks';
 
 startAudio();
+
+// Debug's `?day=YYYY-MM-DD` (76-daily-paths-geocache-and-gallery.md, section 1.5): the Daily's
+// day for the menu's row, the window, START and the try count.
+if (debugEnabled()) setDayOverride(new URLSearchParams(window.location.search).get('day'));
 
 /*
  * The WebKit memory tool's handle (75-phone-memory-for-real.md, section 7.1), only with

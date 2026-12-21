@@ -9,6 +9,13 @@ import type { HelperId, TwistId } from '../engine/custom';
 import type { ClassId, DailyRuleId, Family } from '../engine/types';
 import type { HouseholdId } from './roster';
 
+/**
+ * How a theme sets its hikers' paths (76-daily-paths-geocache-and-gallery.md,
+ * section 1.1): every hiker on their tree of one class, picked by the player
+ * in the window, rolled at random each try, or hidden (New Faces).
+ */
+export type DailyPath = { set: ClassId } | 'pick' | 'random' | 'surprise';
+
 /** A daily's level: its bonus and its dials (section 4.7). */
 export type DailyLevel = 'easy' | 'medium' | 'hard' | 'veryHard';
 
@@ -58,6 +65,8 @@ export interface DailyTheme {
   keep: boolean;
   /** Wild Card: the hikers roll again each try (New Faces). */
   newEachTry?: true;
+  /** The hikers' paths (76, section 1.1). */
+  path: DailyPath;
 }
 
 const twist = (id: TwistId, step?: 2): DailyRuleRef => (step ? { twist: id, step } : { twist: id });
@@ -75,6 +84,8 @@ export const DAILY_THEMES: readonly DailyTheme[] = [
     rules: [twist('speedHike')],
     level: 'medium',
     keep: true,
+
+    path: { set: 'leader' },
   },
   {
     id: 'scavengersAssemble',
@@ -86,6 +97,8 @@ export const DAILY_THEMES: readonly DailyTheme[] = [
     rules: [twist('burnedWoods')],
     level: 'medium',
     keep: true,
+
+    path: { set: 'scavenger' },
   },
   {
     id: 'dodgeDay',
@@ -96,6 +109,8 @@ export const DAILY_THEMES: readonly DailyTheme[] = [
     rules: [own('oneGame')],
     level: 'hard',
     keep: true,
+
+    path: { set: 'challenger' },
   },
   {
     id: 'dogsOut',
@@ -106,6 +121,9 @@ export const DAILY_THEMES: readonly DailyTheme[] = [
     rules: [twist('heavyPacks')],
     level: 'medium',
     keep: true,
+
+    // Claude's call (76, section 1.1): Wyatt's list didn't name it.
+    path: 'pick',
   },
   {
     id: 'plushParty',
@@ -116,6 +134,8 @@ export const DAILY_THEMES: readonly DailyTheme[] = [
     rules: [own('smallParty'), helper('extraHeart')],
     level: 'hard',
     keep: true,
+
+    path: 'pick',
   },
   {
     id: 'catastrophe',
@@ -126,6 +146,8 @@ export const DAILY_THEMES: readonly DailyTheme[] = [
     rules: [helper('noNightEvents'), twist('energyDrain')],
     level: 'medium',
     keep: true,
+
+    path: 'random',
   },
   {
     id: 'wildCard',
@@ -137,6 +159,8 @@ export const DAILY_THEMES: readonly DailyTheme[] = [
     level: 'veryHard',
     keep: true,
     newEachTry: true,
+
+    path: 'surprise',
   },
   {
     id: 'brainGames',
@@ -157,6 +181,8 @@ export const DAILY_THEMES: readonly DailyTheme[] = [
     rules: [helper('mapRevealed')],
     level: 'easy',
     keep: true,
+
+    path: { set: 'academic' },
   },
   {
     id: 'masterChef',
@@ -167,6 +193,8 @@ export const DAILY_THEMES: readonly DailyTheme[] = [
     rules: [twist('qualityControl')],
     level: 'medium',
     keep: true,
+
+    path: { set: 'chef' },
   },
   {
     id: 'commando',
@@ -177,6 +205,8 @@ export const DAILY_THEMES: readonly DailyTheme[] = [
     rules: [own('noShelters')],
     level: 'hard',
     keep: true,
+
+    path: { set: 'hardy' },
   },
   {
     id: 'greenHorns',
@@ -187,6 +217,8 @@ export const DAILY_THEMES: readonly DailyTheme[] = [
     rules: [own('stuckLevel1'), helper('betterCraftingLuck')],
     level: 'hard',
     keep: true,
+
+    path: 'pick',
   },
   {
     id: 'sneakPeek',
@@ -197,6 +229,8 @@ export const DAILY_THEMES: readonly DailyTheme[] = [
     rules: [helper('mapRevealed'), helper('extraHeart')],
     level: 'easy',
     keep: true,
+
+    path: 'random',
   },
   {
     id: 'garbageDay',
@@ -207,6 +241,9 @@ export const DAILY_THEMES: readonly DailyTheme[] = [
     rules: [twist('qualityControl', 2)],
     level: 'hard',
     keep: true,
+
+    // Ellie, the lead, has no Crafter path: she starts on her first (Chef), Wyatt's pick.
+    path: { set: 'crafter' },
   },
   {
     id: 'paperThin',
@@ -217,6 +254,8 @@ export const DAILY_THEMES: readonly DailyTheme[] = [
     rules: [twist('fragileGear', 2)],
     level: 'medium',
     keep: true,
+
+    path: { set: 'crafter' },
   },
   {
     id: 'lastHike',
@@ -227,6 +266,8 @@ export const DAILY_THEMES: readonly DailyTheme[] = [
     rules: [twist('oneLife')],
     level: 'hard',
     keep: true,
+
+    path: { set: 'support' },
   },
   {
     id: 'speedRun',
@@ -237,6 +278,8 @@ export const DAILY_THEMES: readonly DailyTheme[] = [
     rules: [twist('speedHike'), helper('mapRevealed')],
     level: 'medium',
     keep: true,
+
+    path: { set: 'trekker' },
   },
   {
     id: 'mixedBag',
@@ -247,6 +290,8 @@ export const DAILY_THEMES: readonly DailyTheme[] = [
     rules: [helper('betterCraftingLuck')],
     level: 'easy',
     keep: true,
+
+    path: 'pick',
   },
   {
     id: 'topTier',
@@ -257,6 +302,8 @@ export const DAILY_THEMES: readonly DailyTheme[] = [
     rules: [own('steepStart')],
     level: 'veryHard',
     keep: true,
+
+    path: 'random',
   },
   {
     id: 'moneyTalks',
@@ -268,6 +315,8 @@ export const DAILY_THEMES: readonly DailyTheme[] = [
     rules: [own('capToll')],
     level: 'medium',
     keep: true,
+
+    path: { set: 'moneymaker' },
   },
   {
     id: 'familyReunion',
@@ -278,6 +327,8 @@ export const DAILY_THEMES: readonly DailyTheme[] = [
     rules: [],
     level: 'easy',
     keep: true,
+
+    path: 'pick',
   },
   {
     id: 'stormChasers',
@@ -288,6 +339,8 @@ export const DAILY_THEMES: readonly DailyTheme[] = [
     rules: [own('stormy')],
     level: 'medium',
     keep: true,
+
+    path: { set: 'naturalist' },
   },
 ];
 

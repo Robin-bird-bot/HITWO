@@ -185,6 +185,8 @@ describe('the window (4.10)', () => {
         tries: 0,
         paid: false,
         bests: [{ passId: 'w', name: 'Wyatt', words: 'NOT YET', color: '#2F6FA8' }],
+        picks: {},
+        onPick: () => undefined,
         onStart: () => undefined,
         onContinue: () => undefined,
         onBack: () => undefined,

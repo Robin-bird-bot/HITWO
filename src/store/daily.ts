@@ -15,6 +15,7 @@ import {
   DAILY_THEME_BY_ID,
   HOUSEHOLD_PLURALS,
   type DailyLevel,
+  type DailyPath,
   type DailyTheme,
   type HikerRule,
 } from '../content/dailies';
@@ -22,6 +23,7 @@ import { bandOf } from '../content/difficultyBands';
 import { lockOf } from '../content/hikerLocks';
 import { OFFERED_ITEMS } from '../content/items';
 import { canJoin, ROSTER, type HouseholdId, type RosterHiker } from '../content/roster';
+import { TREES_BY_HIKER } from '../content/trails/trees';
 import {
   levelDials,
   NIGHTMARE_LANDS,
@@ -32,7 +34,7 @@ import {
   type TwistStep,
 } from '../engine/custom';
 import { hashText, pick, seedRng, shuffle, weightedPick } from '../engine/rng';
-import type { BiomeId, DailyRuleId, DailyState, RngState } from '../engine/types';
+import type { BiomeId, ClassId, DailyRuleId, DailyState, RngState } from '../engine/types';
 import { CUSTOM_GAME_TILES } from './customKept';
 import { addDays, bonusOf, daysBetween } from './dailyDay';
 
@@ -44,6 +46,8 @@ export {
   dateOfKey,
   dayKeyOf,
   daysBetween,
+  setDayOverride,
+  todayKey,
 } from './dailyDay';
 import type { GalleryTile } from '../minigames/galleryTiles';
 
@@ -58,7 +62,7 @@ const PARTY = 4;
 export const daySeed = (dayKey: string): number => hashText(`hitwo-daily:${dayKey}`) >>> 0;
 
 /** A stream of the day's seed, for one part of the daily. */
-const dayRng = (dayKey: string, part: string): RngState =>
+export const dayRng = (dayKey: string, part: string): RngState =>
   seedRng(hashText(`hitwo-daily:${dayKey}|${part}`) >>> 0);
 
 // ── The theme (4.1, 4.2) ───────────────────────────────────────────────────
@@ -373,6 +377,76 @@ export function rulesOf(theme: DailyTheme, dayKey: string): CustomRules {
   };
 }
 
+// ── The paths (76-daily-paths-geocache-and-gallery.md, section 1) ──────────
+
+/** A theme's kind of path: Set (one class), Pick, Random or Surprise. */
+export type DailyPathKind = 'set' | 'pick' | 'random' | 'surprise';
+
+export const pathKind = (path: DailyPath): DailyPathKind =>
+  typeof path === 'object' ? 'set' : path;
+
+/** A hiker's paths, as tree ids in their order (none for a hiker without paths). */
+export const treeIdsOf = (hikerId: string): string[] =>
+  (TREES_BY_HIKER.get(hikerId)?.trees ?? []).map((t) => t.id);
+
+/** A hiker's tree of a class, else their first (Ellie on Garbage Day: her Chef path). */
+export function treeOfClass(hikerId: string, cls: ClassId): string | undefined {
+  const trees = TREES_BY_HIKER.get(hikerId)?.trees ?? [];
+  return (trees.find((t) => t.cls === cls) ?? trees[0])?.id;
+}
+
+/**
+ * The path a hiker shows in the window and starts on, before Random's roll:
+ * Set, the class's; Pick, the pass's pick (else the first); Random and
+ * Surprise, the first. A pick that isn't one of the hiker's paths is ignored.
+ */
+export function chosenPath(
+  theme: Pick<DailyTheme, 'path'>,
+  hikerId: string,
+  picks: Readonly<Record<string, string>> = {},
+): string | undefined {
+  const path = theme.path;
+  if (typeof path === 'object') return treeOfClass(hikerId, path.set);
+  const trees = treeIdsOf(hikerId);
+  const picked = picks[hikerId];
+  if (path === 'pick' && picked && trees.includes(picked)) return picked;
+  return trees[0];
+}
+
+/**
+ * Random's paths for a try (1.1): one roll per hiker with paths, in party
+ * order, from the day's `paths|try<n>` stream. The same day and try always
+ * roll the same.
+ */
+export function rollPaths(
+  dayKey: string,
+  ids: readonly string[],
+  tryNo: number,
+): Record<string, string> {
+  const rng = dayRng(dayKey, `paths|try${tryNo}`);
+  const out: Record<string, string> = {};
+  for (const id of ids) {
+    const trees = treeIdsOf(id);
+    if (trees.length) out[id] = pick(rng, trees);
+  }
+  return out;
+}
+
+/** The paths a try starts on (1.4), by hiker id; hikers without paths are left out. */
+export function pathsFor(
+  daily: Pick<Daily, 'dayKey' | 'theme' | 'hikers'>,
+  picks: Readonly<Record<string, string>>,
+  tryNo: number,
+): Record<string, string> {
+  if (daily.theme.path === 'random') return rollPaths(daily.dayKey, daily.hikers.ids, tryNo);
+  const out: Record<string, string> = {};
+  for (const id of daily.hikers.ids) {
+    const tree = chosenPath(daily.theme, id, picks);
+    if (tree) out[id] = tree;
+  }
+  return out;
+}
+
 // ── The whole day ──────────────────────────────────────────────────────────
 
 /** Everything the window and the hike need for one pass's daily today. */
@@ -407,8 +481,12 @@ export function dailyFor(dayKey: string, pass: PassHikers, tryNo = 1): Daily {
   };
 }
 
-/** The hike's `state.daily` for a try. */
-export function dailyState(daily: Daily, tryNo: number): DailyState {
+/** The hike's `state.daily` for a try, with the paths it started on (76, section 1.4). */
+export function dailyState(
+  daily: Daily,
+  tryNo: number,
+  paths: Readonly<Record<string, string>> = {},
+): DailyState {
   return {
     dayKey: daily.dayKey,
     themeId: daily.theme.id,
@@ -417,5 +495,6 @@ export function dailyState(daily: Daily, tryNo: number): DailyState {
     ...(daily.games.one ? { oneGame: daily.games.one } : {}),
     trial: [...daily.hikers.trial],
     tryNo,
+    ...(Object.keys(paths).length ? { paths: { ...paths } } : {}),
   };
 }

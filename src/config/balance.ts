@@ -4298,6 +4298,19 @@ export const BALANCE = {
     bands: { medium: 0.5, hard: 1.5, veryHard: 2.1 },
     /** Very Hard's dials (Wyatt, Dec 20): Hard's, with challenge tiers +1 and an injury limit 1 lower. */
     veryHard: { tierOffset: 1, injuryLimit: -1 },
+    /**
+     * The hikers' paths (76-daily-paths-geocache-and-gallery.md, sections 1.2,
+     * 1.3 and 1.6). TODO(wyatt): the badge [38] px on the computer and [30]
+     * on the phone; the pop-up [380] wide on the computer and [640] on the
+     * phone; the tests' sample of [60] days.
+     */
+    paths: {
+      badgePx: { computer: 38, phone: 30 },
+      popupPx: { computer: 380, phone: 640 },
+      /** The computer's pop-up starts this far left of the badge's middle (Claude's call, from the mock-up). */
+      arrowFromLeft: 100,
+      sampleDays: 60,
+    },
   },
 
   /**
