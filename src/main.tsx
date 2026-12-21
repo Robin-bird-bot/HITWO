@@ -12,10 +12,32 @@ import '@fontsource/alfa-slab-one/latin-400.css';
 import './styles/tokens.css';
 import './styles/global.css';
 import { App } from './App';
+import { audio } from './audio/engine';
+import { music } from './audio/musicPlayer';
 import { startAudio } from './audio/start';
+import { gameStore, passStore } from './ui/app/gameStore';
+import { debugEnabled } from './ui/debug/debugEnabled';
 import { PassLooks } from './ui/hikers/PassLooks';
 
 startAudio();
+
+/*
+ * The WebKit memory tool's handle (75-phone-memory-for-real.md, section 7.1), only with
+ * `?debug` or on the dev server: the two stores, and the decoded audio its marks read
+ * (`tools/webkit-memory/`). Nothing in the game reads either.
+ */
+if (debugEnabled()) {
+  const w = window as unknown as { __hitwo?: unknown; __aud?: unknown };
+  w.__hitwo = { gameStore, passStore };
+  w.__aud = {
+    get mb() {
+      return music.memory().mb + audio.memory().mb;
+    },
+    get n() {
+      return music.memory().n + audio.memory().n;
+    },
+  };
+}
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
