@@ -2,7 +2,8 @@
  * The Gallery (48-hikers-games-and-gallery.md, section 10), from the menu's
  * Gallery button: a parchment window with its tabs along the top.
  *
- * - **Patches:** the pass's patches, earned ones sewn on.
+ * - **Stamps:** the pass's stamps in five tiers, their caps to collect, and
+ *   the 6 on the pass (74-stamps-daily-and-pass-and-play.md, section 3.8).
  * - **Art:** the poster wall (49-tutorial-gallery-and-rewards.md, section 1.2).
  *
  * The Minigames have their own mode since Dec 6 (`GalleryMode`,
@@ -18,7 +19,8 @@ import { Tri } from '../icons/Tri';
 import type { ArtPoster } from './art';
 import { ArtTab } from './ArtTab';
 import { GALLERY_TABS, type GalleryWindowTab } from './gallery';
-import { PatchesTab } from './PatchesTab';
+import { PassStrip, StampsTab } from '../stamps/StampsPage';
+import { slotTapped, useStampsPage } from '../stamps/stampsPageState';
 import styles from './Gallery.module.css';
 
 /** Where the window sits on the stage. */
@@ -27,7 +29,7 @@ const BOX = { left: 120, top: 40, width: 1360, height: 920 } as const;
 export function GalleryWindow({
   pass,
   dev,
-  initialTab = 'patches',
+  initialTab = 'stamps',
   onBack,
   onClose,
 }: {
@@ -45,6 +47,7 @@ export function GalleryWindow({
   const [shake, setShake] = useState(0);
   const [soon, setSoon] = useState<string | null>(null);
   const soonTimer = useRef(0);
+  const stamps = useStampsPage();
 
   const pickTab = (id: GalleryWindowTab) => {
     const t = GALLERY_TABS.find((x) => x.id === id);
@@ -102,8 +105,15 @@ export function GalleryWindow({
             {soon}
           </span>
         )}
+        {tab === 'stamps' && (
+          <PassStrip
+            pass={pass}
+            asking={stamps.asking}
+            onSlot={(id) => slotTapped(pass, stamps, id)}
+          />
+        )}
       </div>
-      {tab === 'patches' && <PatchesTab pass={pass} />}
+      {tab === 'stamps' && <StampsTab pass={pass} page={stamps} />}
       {tab === 'art' && <ArtTab pass={pass} dev={dev} open={poster} onOpen={setPoster} />}
     </ParchWindow>
   );

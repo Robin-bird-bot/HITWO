@@ -27,6 +27,8 @@ import { HowHardWindow } from '../levels/HowHardWindow';
 import { CustomHikeWindow } from '../custom/CustomHikeWindow';
 import { OPEN_LEVELS_SETTING, useOpenLevels } from '../levels/openLevels';
 import { GalleryWindow } from '../gallery/GalleryWindow';
+import { StampsPhonePage } from '../stamps/StampsPage';
+import { usePhoneLayout } from '../app/device';
 import { PastHikesWindow } from '../gallery/PastHikesWindow';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { PassSettings, SettingsWindow } from '../panels/TopBar';
@@ -147,7 +149,9 @@ export function MenuScreen({
   const openAll = useOpenLevels();
   // The Gallery's tab, picked in its chooser (49-tutorial-gallery-and-rewards.md, section 1.1).
   // Minigames leaves the menu for its own mode (50, section 1.1).
-  const [galleryTab, setGalleryTab] = useState<GalleryWindowTab>('patches');
+  const [galleryTab, setGalleryTab] = useState<GalleryWindowTab>('stamps');
+  // The phone layout (70, section 2): the Gallery's STAMPS is its own page there.
+  const phoneLayout = usePhoneLayout();
   const openGallery = (tab: GalleryTab) => {
     if (tab === 'minigames') {
       onMinigames?.();
@@ -379,6 +383,10 @@ export function MenuScreen({
                   <small className={styles.pix}>{line}</small>
                 </span>
                 {soon && <span className={`${styles.pix} ${styles.soonTag}`}>SOON</span>}
+                {/* Stamp caps waiting in the Gallery (74, section 3.7), like the shop's NEW. */}
+                {b.id === 'gallery' && pass.stamps.uncollected.length > 0 && (
+                  <span className={styles.dot} data-gallery-dot aria-label="Caps to collect" />
+                )}
               </button>
             );
           })}
@@ -618,9 +626,18 @@ export function MenuScreen({
         />
       )}
       {win === 'galleryPick' && (
-        <GalleryChooser passName={pass.name} onPick={openGallery} onClose={() => step('close')} />
+        <GalleryChooser
+          passName={pass.name}
+          dots={{ stamps: pass.stamps.uncollected.length > 0 }}
+          onPick={openGallery}
+          onClose={() => step('close')}
+        />
       )}
-      {win === 'gallery' && (
+      {/* On the phone stage, STAMPS is its own page (74, section 3.8). */}
+      {win === 'gallery' && phoneLayout && galleryTab === 'stamps' && (
+        <StampsPhonePage pass={pass} onBack={() => step('back')} />
+      )}
+      {win === 'gallery' && !(phoneLayout && galleryTab === 'stamps') && (
         <GalleryWindow
           key={galleryTab}
           pass={pass}

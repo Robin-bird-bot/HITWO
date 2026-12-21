@@ -1,0 +1,926 @@
+/*
+ * Stamps (74-stamps-daily-and-pass-and-play.md, section 3): the stamp, the
+ * Gallery's STAMPS page (computer and phone stage) and the New stamps!
+ * window. Stage pixels; mock-ups in docs/mockups/dec20/.
+ */
+.pix {
+  font-family: var(--font-lcd);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* ── The stamp ── */
+.stamp {
+  position: relative;
+  flex: none;
+  width: var(--s);
+  height: calc(var(--s) * 1.16);
+  filter: drop-shadow(0 3px 0 rgba(43, 37, 32, 0.35));
+}
+
+/* The paper edge: round bites all round (a radial-gradient mask). */
+.paper {
+  position: absolute;
+  inset: 0;
+  background: #fbf5e6;
+  --hole: max(3px, calc(var(--s) / 22));
+  -webkit-mask: radial-gradient(
+      circle var(--hole) at var(--hole) var(--hole),
+      transparent calc(var(--hole) - 0.5px),
+      #000 var(--hole)
+    )
+    calc(var(--hole) * -1) calc(var(--hole) * -1) / calc(var(--hole) * 3) calc(var(--hole) * 3);
+  mask: radial-gradient(
+      circle var(--hole) at var(--hole) var(--hole),
+      transparent calc(var(--hole) - 0.5px),
+      #000 var(--hole)
+    )
+    calc(var(--hole) * -1) calc(var(--hole) * -1) / calc(var(--hole) * 3) calc(var(--hole) * 3);
+}
+
+.stamp[data-locked] .paper {
+  background: #ddd3bd;
+}
+
+.frame {
+  position: absolute;
+  inset: calc(var(--s) * 0.09);
+  overflow: hidden;
+  padding: calc(var(--s) * 0.05);
+  background: var(--edge);
+}
+
+/* Not earned yet: a dashed grey frame. */
+.stamp[data-locked] .frame {
+  background: transparent;
+  border: max(2px, calc(var(--s) * 0.025)) dashed #b5aa93;
+  padding: calc(var(--s) * 0.03);
+}
+
+/* Tier V: the prismatic frame turns (by transform), only on screen and never under Lighter. */
+.sweep {
+  position: absolute;
+  inset: -50%;
+  background: conic-gradient(from 20deg, #ff9bd2, #ffe38a, #9bf2c0, #8fd3ff, #c6a2ff, #ff9bd2);
+  animation: stampSweep 6s linear infinite;
+  animation-play-state: paused;
+}
+
+.stamp[data-on] .sweep {
+  animation-play-state: running;
+}
+
+:global(html[data-lighter]) .sweep {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sweep {
+    animation: none;
+  }
+}
+
+@keyframes stampSweep {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.face {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  color: var(--ink);
+  background: var(--fill);
+}
+
+.stamp[data-locked] .face {
+  background: #e9e1cd;
+}
+
+.stamp[data-locked] .capIcon {
+  filter: grayscale(1) opacity(0.5);
+}
+
+.capIcon {
+  display: grid;
+}
+
+.badge {
+  position: absolute;
+  right: calc(var(--s) * -0.06);
+  bottom: calc(var(--s) * 0.02);
+  display: grid;
+  min-width: calc(var(--s) * 0.3);
+  height: calc(var(--s) * 0.3);
+  padding: 0 4px;
+  place-items: center;
+  font: 700 calc(var(--s) * 0.15) var(--font-lcd);
+  letter-spacing: 0.04em;
+  color: #fff;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+  background: var(--edge);
+  border: 2px solid #2b2520;
+  border-radius: 999px;
+}
+
+.stamp[data-prism] .badge,
+.tierCircle[data-tier='5'] {
+  background: conic-gradient(from 20deg, #ff9bd2, #ffe38a, #9bf2c0, #8fd3ff, #c6a2ff, #ff9bd2);
+}
+
+/* A tier's numeral in a circle (the detail's rows). */
+.tierCircle {
+  display: grid;
+  flex: none;
+  width: var(--d);
+  height: var(--d);
+  place-items: center;
+  font: 700 calc(var(--d) * 0.36) var(--font-lcd);
+  color: #fff;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+  background: var(--edge);
+  border: 3px solid #2b2520;
+  border-radius: 50%;
+}
+
+.tierCircle[data-tier='4'] {
+  color: #fffbe8;
+}
+
+/* ── The bar (a tile's, a row's, Also got closer's) ── */
+.bar {
+  position: relative;
+  display: block;
+  height: 12px;
+  overflow: hidden;
+  background: #efe6d0;
+  border: 2px solid #2b2520;
+  border-radius: 999px;
+}
+
+.bar > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--f) * 100%);
+  background: #2e7d6b;
+}
+
+.bar[data-toward] > i {
+  background: #c58a26;
+}
+
+.bar[data-top] > i {
+  background: linear-gradient(90deg, #a5b4ff, #ffe38a 50%, #ff9bd2);
+}
+
+/* ── The pass strip in the Gallery's tab bar ── */
+.strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.stripLabel {
+  margin-right: 6px;
+  font-size: 13px;
+  color: #6b5b49;
+}
+
+.slot {
+  display: grid;
+  width: 48px;
+  height: 52px;
+  padding: 0;
+  place-items: center;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.slot[data-empty] {
+  width: 40px;
+  height: 46px;
+  margin: 0 4px;
+  font: 700 18px var(--font-lcd);
+  color: #9c8f78;
+  border: 2px dashed #9c8f78;
+  cursor: default;
+}
+
+.slot[data-ask] {
+  animation: slotAsk 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes slotAsk {
+  to {
+    transform: translateY(-3px) rotate(-3deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slot[data-ask] {
+    animation: none;
+    outline: 3px solid #c1502e;
+  }
+}
+
+.stripCount {
+  margin-left: 4px;
+  font-size: 13px;
+  color: #6b5b49;
+}
+
+/* ── The page (computer) ── */
+.page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 18px 0 14px;
+}
+
+.filter {
+  height: 44px;
+  padding: 0 16px;
+  font: 400 17px var(--font-slab);
+  color: #2b2520;
+  background: #fbf5e6;
+  border: 3px solid #2b2520;
+  box-shadow: 0 3px 0 #2b2520;
+  cursor: pointer;
+}
+
+.filter[aria-pressed='true'] {
+  color: #fff6e4;
+  background: #2b2520;
+}
+
+.count {
+  margin-left: 8px;
+  font-size: 14px;
+  color: #6b5b49;
+}
+
+.collectAll {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  height: 52px;
+  margin-left: auto;
+  padding: 0 22px 0 14px;
+  font: 400 22px var(--font-slab);
+  color: #fff6e4;
+  background: #c1502e;
+  border: 3px solid #2b2520;
+  box-shadow: 0 4px 0 #2b2520;
+  cursor: pointer;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  gap: 30px;
+  min-height: 0;
+}
+
+.grid {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: max-content;
+  gap: 18px 12px;
+  min-width: 0;
+  padding: 10px 14px 20px 4px;
+  overflow-y: auto;
+  border-right: 3px solid #d8cbb0;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 8px 12px;
+  font: inherit;
+  color: #2b2520;
+  background: none;
+  border: 3px solid transparent;
+  cursor: pointer;
+}
+
+.tile:hover,
+.tile:focus-visible {
+  outline: none;
+  background: rgba(255, 250, 238, 0.7);
+}
+
+.tile[aria-pressed='true'] {
+  background: #fffaee;
+  border-color: #2b2520;
+}
+
+.tileName {
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  font: 400 22px/1.08 var(--font-slab);
+  text-align: center;
+}
+
+.tileBar {
+  width: 100%;
+}
+
+.tileFoot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 12px;
+  color: #6b5b49;
+}
+
+.passTag {
+  position: absolute;
+  top: 6px;
+  left: 18px;
+  z-index: 2;
+  padding: 3px 7px;
+  font-size: 12px;
+  color: #fff6e4;
+  background: #2f6fa8;
+  border: 2px solid #2b2520;
+}
+
+.plus {
+  position: absolute;
+  top: 2px;
+  right: 14px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px 2px 4px;
+  font: 700 15px var(--font-lcd);
+  color: #fff6e4;
+  background: #c1502e;
+  border: 2px solid #2b2520;
+  border-radius: 999px;
+}
+
+/* ── The detail ── */
+.detail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 560px;
+  min-height: 0;
+  padding: 10px 2px 10px 0;
+  overflow-y: auto;
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: 22px;
+}
+
+.headText {
+  flex: 1;
+  min-width: 0;
+}
+
+.kicker {
+  font-size: 13px;
+  color: #6b5b49;
+}
+
+.name {
+  margin: 4px 0 6px;
+  font: 400 34px/1.02 var(--font-slab);
+  color: #2b2520;
+}
+
+.line {
+  margin: 0;
+  font: 400 17px/1.35 var(--font-body);
+  color: #4a3f33;
+}
+
+.passBtn {
+  flex: none;
+  height: 48px;
+  padding: 0 16px;
+  font: 400 18px var(--font-slab);
+  color: #2b2520;
+  background: #fbf5e6;
+  border: 3px solid #2b2520;
+  box-shadow: 0 4px 0 #2b2520;
+  cursor: pointer;
+}
+
+.passBtn[data-on] {
+  color: #2e7d6b;
+}
+
+.passBtn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  font: 400 16px var(--font-body);
+  color: #2b2520;
+  background: #fff3d6;
+  border: 2px solid #c1502e;
+}
+
+.ask > span {
+  flex: 1 0 100%;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  background: #f3ead6;
+  border: 2px solid #d8cbb0;
+}
+
+.row[data-earned] {
+  background: #e7e8d3;
+}
+
+.row[data-current] {
+  background: #fffaee;
+  border-color: #2b2520;
+}
+
+.rowMid {
+  flex: 1;
+  min-width: 0;
+}
+
+.need {
+  margin-bottom: 8px;
+  font: 400 16px/1.2 var(--font-body);
+  color: #2b2520;
+}
+
+.rowBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rowBar > .bar {
+  flex: 1;
+}
+
+.rowCount {
+  min-width: 64px;
+  font-size: 12px;
+  color: #6b5b49;
+}
+
+.rowEnd {
+  display: inline-flex;
+  flex: none;
+  min-width: 120px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.earned {
+  color: #2e7d6b;
+}
+
+.waits {
+  color: #b0562f;
+}
+
+.reward {
+  font: 700 15px var(--font-lcd);
+  color: #6b5b49;
+}
+
+.collect {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 12px 0 6px;
+  font: 700 17px var(--font-lcd);
+  color: #fff6e4;
+  background: #c1502e;
+  border: 3px solid #2b2520;
+  box-shadow: 0 3px 0 #2b2520;
+  cursor: pointer;
+}
+
+.note {
+  margin: 16px 0 0;
+  font: 400 15px/1.4 var(--font-body);
+  color: #6b5b49;
+}
+
+/* ── The page on the phone stage (74, section 3.8; stamps-gallery-phone.png) ── */
+.phoneSheet {
+  position: absolute;
+  inset: 8px 0 10px;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 18px 10px;
+  background: #f6eedb;
+  border: 3px solid #2b2520;
+  box-shadow: 0 5px 0 #2b2520;
+}
+
+.phoneSheet[data-phone] .phoneTop {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+.phoneSheet[data-phone] .phoneBack {
+  height: 44px;
+  padding: 0 14px;
+  font: 400 20px var(--font-slab);
+  color: #2b2520;
+  background: #fbf5e6;
+  border: 3px solid #2b2520;
+  box-shadow: 0 3px 0 #2b2520;
+}
+
+.phoneSheet[data-phone] .phoneKicker {
+  font-size: 13px;
+  color: #2f6fa8;
+}
+
+.phoneSheet[data-phone] .phoneTitle {
+  margin: 0;
+  font: 400 30px/1 var(--font-slab);
+  color: #2b2520;
+}
+
+.phoneSheet[data-phone] .count {
+  font-size: 13px;
+}
+
+.phoneSheet[data-phone] .collectAll {
+  height: 44px;
+  font-size: 20px;
+}
+
+.phoneSheet[data-phone] .body {
+  gap: 14px;
+}
+
+.phoneSheet[data-phone] .grid {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px 6px;
+  padding: 4px 8px 12px 0;
+}
+
+.phoneSheet[data-phone] .tile {
+  gap: 4px;
+  padding: 6px 4px 8px;
+}
+
+.phoneSheet[data-phone] .tileName {
+  min-height: 40px;
+  font-size: 17px;
+}
+
+.phoneSheet[data-phone] .tileFoot,
+.phoneSheet[data-phone] .passTag,
+.phoneSheet[data-phone] .rowCount,
+.phoneSheet[data-phone] .kicker,
+.phoneSheet[data-phone] .rowEnd {
+  font-size: 13px;
+}
+
+.phoneSheet[data-phone] .plus {
+  font-size: 13px;
+}
+
+.phoneSheet[data-phone] .detail {
+  width: 430px;
+  padding-top: 2px;
+}
+
+.phoneSheet[data-phone] .head {
+  gap: 12px;
+}
+
+.phoneSheet[data-phone] .name {
+  margin: 2px 0;
+  font-size: 24px;
+}
+
+.phoneSheet[data-phone] .line {
+  font-size: 14px;
+}
+
+.phoneSheet[data-phone] .passBtn {
+  min-height: 44px;
+  font-size: 15px;
+}
+
+.phoneSheet[data-phone] .ask {
+  font-size: 14px;
+}
+
+.phoneSheet[data-phone] .rows {
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.phoneSheet[data-phone] .row {
+  gap: 10px;
+  padding: 6px 10px;
+}
+
+.phoneSheet[data-phone] .need {
+  margin-bottom: 4px;
+  font-size: 14px;
+}
+
+.phoneSheet[data-phone] .bar {
+  height: 9px;
+}
+
+.phoneSheet[data-phone] .rowEnd {
+  min-width: 64px;
+}
+
+.phoneSheet[data-phone] .collect {
+  min-height: 44px;
+  font-size: 15px;
+}
+
+.phoneSheet[data-phone] .reward {
+  font-size: 13px;
+}
+
+/* ── New stamps! (74, section 3.10) ── */
+.fresh {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+}
+
+.freshKicker {
+  font-size: 16px;
+  color: #2e7d6b;
+}
+
+.freshKicker[data-player] {
+  color: var(--pc);
+}
+
+.freshTitle {
+  margin: 6px 0 0;
+  font: 400 58px/1 var(--font-slab);
+  color: #2b2520;
+}
+
+/* The computer: the stamps, then Also got closer in two columns under them (stamps-earned-pc.png). */
+.freshBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 30px;
+  width: 100%;
+  min-height: 0;
+}
+
+.freshCards {
+  display: flex;
+  justify-content: center;
+  gap: 30px;
+}
+
+.freshCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 230px;
+  text-align: center;
+}
+
+.freshCard[data-arrive] {
+  animation: stampPress var(--press) ease-out both;
+  animation-delay: var(--delay);
+}
+
+@keyframes stampPress {
+  from {
+    opacity: 0;
+    transform: scale(1.15);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .freshCard[data-arrive] {
+    animation: none;
+  }
+}
+
+.freshTier {
+  margin-top: 10px;
+  font-size: 14px;
+  color: #6b5b49;
+}
+
+.freshName {
+  white-space: nowrap;
+  font: 400 30px/1.05 var(--font-slab);
+  color: #2b2520;
+}
+
+.freshWait {
+  display: inline-flex;
+  white-space: nowrap;
+  align-items: center;
+  gap: 8px;
+  font: 400 17px var(--font-body);
+  color: #4a3f33;
+}
+
+.freshWait b {
+  font: 700 18px var(--font-lcd);
+}
+
+.more {
+  align-self: center;
+  font-size: 16px;
+  color: #6b5b49;
+}
+
+.closer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 40px;
+  width: 100%;
+}
+
+.closerLabel {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  color: #6b5b49;
+}
+
+.closerRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.closerMid {
+  flex: 1;
+  min-width: 0;
+}
+
+.closerTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.closerName {
+  font: 400 19px var(--font-slab);
+  color: #2b2520;
+}
+
+.closerCount {
+  flex: none;
+  white-space: nowrap;
+  font-size: 12px;
+  color: #6b5b49;
+}
+
+.freshButtons {
+  display: flex;
+  gap: 20px;
+  margin-top: 12px;
+}
+
+.freshBtn {
+  height: 60px;
+  padding: 0 28px;
+  font: 400 24px var(--font-slab);
+  color: #2b2520;
+  background: #fbf5e6;
+  border: 3px solid #2b2520;
+  box-shadow: 0 5px 0 #2b2520;
+  cursor: pointer;
+}
+
+.freshBtn[data-go] {
+  color: #fff6e4;
+  background: #c1502e;
+}
+
+/* The window on the phone stage (stamps-earned-phone.png). */
+.fresh[data-phone] .freshKicker {
+  font-size: 13px;
+}
+
+.fresh[data-phone] .freshTitle {
+  font-size: 34px;
+}
+
+/* The phone: Also got closer at the right of the stamps. */
+.fresh[data-phone] .freshBody {
+  flex-direction: row;
+  gap: 18px;
+}
+
+.fresh[data-phone] .freshCards {
+  flex: 1;
+  gap: 18px;
+}
+
+.fresh[data-phone] .freshCard {
+  min-width: 0;
+}
+
+.fresh[data-phone] .freshTier,
+.fresh[data-phone] .closerLabel,
+.fresh[data-phone] .closerCount,
+.fresh[data-phone] .more {
+  font-size: 13px;
+}
+
+.fresh[data-phone] .freshName {
+  white-space: normal;
+  font-size: 20px;
+}
+
+.fresh[data-phone] .freshWait {
+  font-size: 14px;
+}
+
+.fresh[data-phone] .freshWait b {
+  font-size: 15px;
+}
+
+.fresh[data-phone] .closer {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  width: 270px;
+}
+
+.fresh[data-phone] .closerName {
+  font-size: 16px;
+}
+
+.fresh[data-phone] .freshButtons {
+  margin-top: 6px;
+}
+
+.fresh[data-phone] .freshBtn {
+  height: 48px;
+  font-size: 19px;
+}

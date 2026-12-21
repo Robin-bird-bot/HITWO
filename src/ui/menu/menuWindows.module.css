@@ -462,3 +462,15 @@
     animation: none;
   }
 }
+
+/* A choice's dot: stamp caps waiting in the Gallery (74, section 3.7). */
+.dot {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  width: 18px;
+  height: 18px;
+  background: #c1502e;
+  border: 3px solid #2b2520;
+  border-radius: 50%;
+}

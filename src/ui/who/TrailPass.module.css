@@ -193,29 +193,13 @@
   background: #e6dac0;
 }
 
-.patches {
+/* Stamps (74-stamps-daily-and-pass-and-play.md, section 3.9): up to 6, 48 × 56. */
+.stamps {
   display: flex;
-  gap: 10px;
+  gap: 6px;
   margin-top: 8px;
   min-height: 62px;
   align-items: center;
-}
-
-.patch {
-  width: 62px;
-  height: 62px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--pc);
-  color: #fff6e4;
-  box-shadow:
-    0 0 0 3px #fbf5e6,
-    0 0 0 5px #2b2520,
-    inset 0 0 0 4px rgba(255, 255, 255, 0.35);
-  outline: 2px dashed rgba(255, 255, 255, 0.55);
-  outline-offset: -8px;
-  --ib: var(--pc);
 }
 
 .none {

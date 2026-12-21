@@ -12,6 +12,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { summitReached, type GameState } from '../../engine';
 import { hikeScore } from '../../engine/score';
 import type { PastBlackDiamond } from '../../store/pastHikes';
+import type { TrailPass } from '../../store/passes';
+import { PLAYER_COLOR_BY_ID } from '../../content/playerColors';
+import { NewStampsWindow } from '../stamps/NewStampsWindow';
 import { busyGuard, recoveredIn } from '../app/busyMarker';
 import { gameStore, passStore, usePasses } from '../app/gameStore';
 import type { CapsOnBoard } from './CapsEarned';
@@ -98,6 +101,65 @@ function useGraph(state: GameState) {
   return useMemo(() => ({ history: state.history ?? [], ended }), [state, ended]);
 }
 
+/**
+ * The passes whose New stamps! window waits (74, section 3.10): this hike's,
+ * player 1's then player 2's in pass and play, each once it has new tiers
+ * from a hike it recorded. None in a sandbox.
+ */
+function useStampWindows(state: GameState) {
+  const { active, list } = usePasses();
+  const recorded = (p: TrailPass | null | undefined): p is TrailPass =>
+    !!p?.stamps.fresh?.length && p.record.pastHikes.some((h) => h.seed === state.seed);
+  const coop = state.coop;
+  const passes = coop
+    ? coop.players.map((pl) => ({
+        pass: list.passes.find((p) => p.id === pl.passId),
+        player: { name: pl.name, color: PLAYER_COLOR_BY_ID[pl.colorId]?.shade ?? '#2e7d6b' },
+      }))
+    : [{ pass: active, player: undefined }];
+  return passes.filter((w) => recorded(w.pass)) as {
+    pass: TrailPass;
+    player?: { name: string; color: string };
+  }[];
+}
+
+/**
+ * The end screen's NEW HIKE / TRY AGAIN / MAIN MENU: first each pass's New
+ * stamps! window, then where it was going (`going`, set when one is pressed).
+ * See stamps marks them all seen. GameScreen draws it beside the end screen,
+ * not in it, so on the phone stage it has its own phone layout while the end
+ * screen stays in its computer box.
+ */
+export function HikeEndStamps({
+  state,
+  going,
+  onSeeStamps,
+}: {
+  state: GameState;
+  going: (() => void) | null;
+  onSeeStamps?: (() => void) | undefined;
+}) {
+  const waiting = useStampWindows(state);
+  const first = waiting[0];
+  useEffect(() => {
+    if (going && !first) going();
+  }, [going, first]);
+  if (!going || !first) return null;
+  return (
+    <NewStampsWindow
+      key={first.pass.id}
+      pass={first.pass}
+      summit={summitReached(state)}
+      {...(first.player ? { player: first.player } : {})}
+      onContinue={() => passStore.seenFreshStamps(first.pass.id)}
+      onSee={() => {
+        for (const w of waiting) passStore.seenFreshStamps(w.pass.id);
+        (onSeeStamps ?? going)();
+      }}
+    />
+  );
+}
+
 function HikeEndScreen({ state, onNewHike, onTitle }: EndProps) {
   const score = useMemo(() => hikeScore(state), [state]);
   const record = useBlackDiamondRecord(state);
@@ -110,18 +172,20 @@ function HikeEndScreen({ state, onNewHike, onTitle }: EndProps) {
     () => !!recoveredIn(busyGuard.recovered(), ['summit'], gameStore.where()),
   );
   return (
-    <SummitScreen
-      guarded
-      pickedUp={pickedUp}
-      caps={caps}
-      view={view}
-      card={score}
-      abandoned={!summitReached(state)}
-      partial={score.partial}
-      {...(onNewHike ? { onNewHike } : {})}
-      onTitle={onTitle}
-      graph={graph}
-    />
+    <>
+      <SummitScreen
+        guarded
+        pickedUp={pickedUp}
+        caps={caps}
+        view={view}
+        card={score}
+        abandoned={!summitReached(state)}
+        partial={score.partial}
+        {...(onNewHike ? { onNewHike } : {})}
+        onTitle={onTitle}
+        graph={graph}
+      />
+    </>
   );
 }
 

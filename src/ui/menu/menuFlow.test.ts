@@ -154,7 +154,7 @@ describe('46 test 18: Singleplayer → Standard → Pick a Trail Slot (new) → 
     expect(html).toMatch(/aria-checked="true"[^>]*aria-label="Slot 2: empty"/);
   });
 
-  it('How Do You Hike? lists the five modes; Standard, the Tutorial and Custom play', () => {
+  it('How Do You Hike? lists the four modes; Standard, the Tutorial and Custom play', () => {
     const html = renderToStaticMarkup(
       createElement(ModesWindow, {
         passName: 'Wyatt',
@@ -171,7 +171,9 @@ describe('46 test 18: Singleplayer → Standard → Pick a Trail Slot (new) → 
     expect(triMarks(html)).toContain('PICK A LESSON ▶');
     expect(html).toContain('Ranger Finn shows you how to hike, one lesson at a time.');
     // 56, How Do You Hike?: Custom stops saying SOON.
-    expect(html.match(/>SOON</g)).toHaveLength(2);
+    // 74, section 2: Endless left (Black Diamond's stays); Challenges is still SOON.
+    expect(html.match(/>SOON</g)).toHaveLength(1);
+    expect(html).not.toContain('Endless');
     expect(html).toContain(
       'Change the rules: biomes, challenges, weather, minigames, items and more.',
     );

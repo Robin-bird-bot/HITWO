@@ -4,7 +4,7 @@
  * chooser, the Minigame Gallery's mode (Who's Playing?'s round portraits,
  * the window with no tabs, its sections and tiles, Dodge's one tile and its
  * CREATURE picker, a tile's page with its poster and MORE SETTINGS), the
- * patches, and the menu's Gallery button.
+ * stamps tab, and the menu's Gallery button.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -23,7 +23,6 @@ import { GalleryWindow } from './GalleryWindow';
 import { GamePage } from './GamePage';
 import { MinigameGrid } from './MinigameGrid';
 import { MinigamesWindow } from './MinigamesWindow';
-import { PatchesTab } from './PatchesTab';
 import { triMarks } from '../../test/tri';
 
 const NOW = '2026-12-05T15:00:00.000Z';
@@ -42,12 +41,15 @@ const count = (html: string, text: string) => html.split(text).length - 1;
 const noop = () => undefined;
 
 describe('the Gallery window', () => {
-  it('opens on PATCHES, with ART beside it, and no Minigames tab', () => {
+  it('opens on STAMPS, with ART beside it, and no Minigames tab', () => {
     const html = renderToStaticMarkup(
       createElement(GalleryWindow, { pass: pass(), dev: false, onClose: noop }),
     );
     expect(html).toContain('GALLERY · WYATT');
-    expect(html).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>PATCHES/);
+    expect(html).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>STAMPS/);
+    // The pass's six slots in the bar (74, section 3.8).
+    expect(html).toContain('ON YOUR PASS');
+    expect(html).toContain('0 OF 6');
     expect(html).toMatch(/role="tab"[^>]*aria-selected="false"[^>]*>ART</);
     expect(html).not.toContain('MINIGAMES');
     expect(html).not.toContain('coming soon');
@@ -74,7 +76,7 @@ describe('the Gallery window', () => {
 });
 
 describe('the chooser (49, section 1.1)', () => {
-  it('What Do You Want to See?, with Minigames, Patches, Art and Past Hikes', () => {
+  it('What Do You Want to See?, with Minigames, Stamps, Art and Past Hikes', () => {
     const html = renderToStaticMarkup(
       createElement(GalleryChooser, { passName: 'Wyatt', onPick: noop, onClose: noop }),
     );
@@ -86,13 +88,13 @@ describe('the chooser (49, section 1.1)', () => {
     }
     expect(GALLERY_CHOICES.map((c) => [c.name, c.color])).toEqual([
       ['Minigames', '#2E7D6B'],
-      ['Patches', '#7A5AA6'],
+      ['Stamps', '#7A5AA6'],
       ['Art', '#D99A2B'],
       ['Past Hikes', '#B5533C'],
     ]);
   });
 
-  it('Gallery opens the chooser; Patches or Art opens the Gallery; BACK returns', () => {
+  it('Gallery opens the chooser; Stamps or Art opens the Gallery; BACK returns', () => {
     expect(menuStep(null, 'gallery')).toBe('galleryPick');
     expect(menuStep('galleryPick', 'galleryTab')).toBe('gallery');
     expect(menuStep('gallery', 'back')).toBe('galleryPick');
@@ -416,16 +418,46 @@ describe('Dodge’s page (52, section 1.3)', () => {
   });
 });
 
-describe('the Patches tab', () => {
-  it('earned patches are sewn on; the rest say how to earn them', () => {
-    const html = renderToStaticMarkup(
-      createElement(PatchesTab, { pass: { patches: ['firstHike'] } }),
+describe('the Stamps tab (74, section 3.8)', () => {
+  it('shows all 26, the count and no collect button on a new pass', () => {
+    const html = triMarks(
+      renderToStaticMarkup(
+        createElement(GalleryWindow, { pass: pass(), dev: false, onClose: noop }),
+      ),
     );
-    expect(html).toContain('First Hike: earned');
-    expect(html).toContain('✓ EARNED');
-    expect(html).toContain('Reach a summit.');
-    expect(count(html, 'data-outline="true"')).toBe(3);
-    expect(html).toContain('1 OF 4 PATCHES EARNED');
+    expect(count(html, 'data-stamp-tile=')).toBe(26);
+    expect(html).toContain('0 OF 26 EARNED');
+    expect(html).not.toContain('COLLECT ALL');
+    expect(html).toContain('NOT EARNED YET');
+  });
+
+  it('earned tiers wait with a dot on the chooser and COLLECT ALL in the tab', () => {
+    const p = pass();
+    const earned: TrailPass = {
+      ...p,
+      stamps: {
+        ...p.stamps,
+        tier: { challenger: 2 },
+        counts: { challenger: 5 },
+        uncollected: ['challenger:1', 'challenger:2'],
+      },
+    };
+    const html = triMarks(
+      renderToStaticMarkup(
+        createElement(GalleryWindow, { pass: earned, dev: false, onClose: noop }),
+      ),
+    );
+    expect(html).toContain('1 OF 26 EARNED');
+    expect(html).toContain('COLLECT ALL · 2');
+    const chooser = renderToStaticMarkup(
+      createElement(GalleryChooser, {
+        passName: 'Wyatt',
+        dots: { stamps: true },
+        onPick: noop,
+        onClose: noop,
+      }),
+    );
+    expect(count(chooser, 'data-gallery-dot')).toBe(1);
   });
 });
 
