@@ -27,6 +27,7 @@ import {
   type PassList,
   type TrailPass,
 } from './passes';
+import { settleStamps } from './stamps';
 import { createPassStore } from './passStore';
 import { readPastHikes } from './pastHikes';
 import { memoryStorage } from './test/memoryStorage';
@@ -245,8 +246,8 @@ describe('55 §21: the pass’s version 2', () => {
     expect(read.broken).toBe(false);
     expect(read.list.passVersion).toBe(PASS_VERSION);
     // 3 since Black Diamond's new trail (56, section 17.2); 4 since the unlocks (58, section 23);
-    // 5 since cashing in and Black Diamond's areas (59, section 21).
-    expect(PASS_VERSION).toBe(5);
+    // 5 since cashing in and Black Diamond's areas (59, section 21); 6 since the stamps (74, 3.5).
+    expect(PASS_VERSION).toBe(6);
     const p = read.list.passes[0]!;
     expect(p.caps).toEqual({ gold: 0, prism: 0 });
     expect(p).toMatchObject({
@@ -265,7 +266,8 @@ describe('55 §21: the pass’s version 2', () => {
 
   it('round-trips with everything set', () => {
     const { pass } = newPass();
-    const full: TrailPass = {
+    // Its stamps already earned from its caps and cards (74, section 3.5).
+    const full: TrailPass = settleStamps({
       ...pass,
       caps: { gold: 140, prism: 6 },
       capsEarned: { gold: 612, prism: 9 },
@@ -296,7 +298,7 @@ describe('55 §21: the pass’s version 2', () => {
       repeats: { mom: 2, finn: 1 },
       packsOpened: 7,
       record: { ...pass.record, bestTier: { mom: 3, finn: 2 } },
-    };
+    });
     const list: PassList = { ...emptyPassList(), passes: [full], last: full.id };
     const storage = memoryStorage();
     expect(writePasses(storage, list)).toBe(true);

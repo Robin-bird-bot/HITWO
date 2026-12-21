@@ -372,6 +372,15 @@ function Screens({
     );
     toSelect(gameStore.where()?.slot ?? null, game ? selectionOf(game.hikers) : null);
   };
+  /** New stamps!'s See stamps (74, section 3.10): the menu, on the Gallery's STAMPS. */
+  const seeStamps = () =>
+    go(() => {
+      setMenuIntro(false);
+      setPacking(null);
+      setMenuStart('gallery');
+      setMenuSlot(null);
+      setScreen('menu');
+    });
   /** Back to the menu from a hike, hiker select, packing or the Minigame Gallery: already settled. */
   const toMenu = () =>
     go(() => {
@@ -452,6 +461,7 @@ function Screens({
           onQuit={toMenu}
           onNewHike={newHikeHere}
           onTryAgain={tryAgain}
+          onSeeStamps={seeStamps}
           entering={entering}
         />
         {debugEnabled() && (

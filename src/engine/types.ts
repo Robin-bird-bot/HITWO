@@ -1191,6 +1191,35 @@ export interface RunCounters {
    * win. A hike from before counts from when it was loaded.
    */
   tierVWins?: number;
+  /**
+   * What the pass's stamps need from this hike (74-stamps-daily-and-pass-
+   * and-play.md, section 3.4). Missing until the first count, so a hike
+   * from before counts from when it was loaded.
+   */
+  stamps?: StampCounts;
+}
+
+/** One player's share (or the whole hike's) of a hike's stamp counts. */
+export interface StampShare {
+  /** Challenges beaten by their shown tier, I..V: one a challenge, when it's first beaten. */
+  beatenByTier: [number, number, number, number, number];
+  /** Minigames beaten (a hiker passed; SKIP IT and Minigame Master don't count) or opportunity games played. */
+  gamesBeaten: string[];
+  /** Opportunities played, one each time a hiker plays one. */
+  opportunities: number;
+  /** Dodge challenges won with no life lost. */
+  dodgeClean: number;
+  /** Items crafted by type ('present' too), by item tier I..V, and the item ids. */
+  craftedByType: Partial<Record<string, number>>;
+  craftedByTier: [number, number, number, number, number];
+  craftedIds: string[];
+}
+
+export interface StampCounts extends StampShare {
+  /** The lowest Morale any hiker reached (it starts at the party's lowest). */
+  lowMorale: number;
+  /** Pass and play: each player's share, by the owner of the hikers who did it. */
+  byPlayer?: [StampShare, StampShare];
 }
 
 /** A tile a hiker landed on while a challenge was open: it opens next. */

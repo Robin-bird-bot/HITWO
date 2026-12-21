@@ -207,20 +207,22 @@ const ICONS = {
       <circle cx="14.6" cy="17.4" r="1.4" fill={IB} />
     </>
   ),
-  patches: (
+  // Stamps (74-stamps-daily-and-pass-and-play.md, section 3.8): a perforated stamp.
+  stamps: (
     <>
+      <rect x="4" y="2.6" width="16" height="18.8" fill="currentColor" />
       <path
-        d="M12 2.4 20 5.6v6.2c0 4.6-3.4 8.2-8 9.8-4.6-1.6-8-5.2-8-9.8V5.6z"
-        fill="currentColor"
-      />
-      <path
-        d="M12 4.8 17.8 7.2v4.6c0 3.4-2.4 6.1-5.8 7.4-3.4-1.3-5.8-4-5.8-7.4V7.2z"
+        d="M4 2.6h16v18.8H4z"
         fill="none"
         stroke={IB}
-        strokeWidth="1.1"
-        strokeDasharray="1.6 1.4"
+        strokeWidth="1.6"
+        strokeDasharray="1.4 1.6"
       />
-      <path d="M8.6 13.6 11 10.4l1.8 2.2 1.4-1.4 1.6 2.4z" fill={IB} />
+      <rect x="7" y="5.6" width="10" height="12.8" fill={IB} />
+      <path
+        d="M12 7.6l1.3 2.7 2.9.4-2.1 2 .5 2.9-2.6-1.4-2.6 1.4.5-2.9-2.1-2 2.9-.4z"
+        fill="currentColor"
+      />
     </>
   ),
   art: (

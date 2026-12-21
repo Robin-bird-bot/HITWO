@@ -12,6 +12,7 @@ import { BALANCE } from '../../config/balance';
 import { PRESENT_ID } from '../../content/items/presents';
 import { payEnergy, spendableEnergy } from '../conditions';
 import { countCrafted } from '../counters';
+import { countStampCraft } from '../stampCounts';
 import {
   fireAction,
   fireCraft,
@@ -99,6 +100,7 @@ export function applyWrap(state: GameState, action: WrapAction): void {
     paid: slots,
   });
   countCrafted(state, hiker.id, 'present');
+  countStampCraft(state, hiker.id, { type: 'present' });
   // Crafting XP, as for an item of this tier. TODO(wyatt): first guess.
   const xp = BALANCE.xp.craft[P.xpTier - 1] ?? 0;
   gainXp(state, hiker, xp, 'craft', 'Wrapped a Present');

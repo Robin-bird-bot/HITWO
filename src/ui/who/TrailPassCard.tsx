@@ -3,7 +3,8 @@
  * (46-menu-and-trail-passes.md, sections 2.3 and 2.4). 400 × 600 stage px.
  */
 import { useState, type CSSProperties, type Ref } from 'react';
-import { PATCH_BY_ID } from '../../content/patches';
+import { STAMP_BY_ID } from '../../content/stamps';
+import { shownStamps, tierOf } from '../../store/stamps';
 import { BALANCE } from '../../config/balance';
 import { press, useIsPhone } from '../app/device';
 import { readyHikerIds } from '../../content/hikerLocks';
@@ -17,7 +18,7 @@ import {
 } from '../../store/passes';
 import { Cap } from '../parchment/Cap';
 import parch from '../parchment/parchment.module.css';
-import { MenuIcon } from '../menu/menuIcons';
+import { StampArt } from '../stamps/StampArt';
 import { isAnimatedCover } from '../../content/passCovers';
 import { CoverArt } from '../cosmetics/CoverArt';
 import { coverBackground, coverOf } from '../cosmetics/coverLook';
@@ -32,8 +33,6 @@ import {
   sealColor,
 } from './passWords';
 import styles from './TrailPass.module.css';
-
-const PATCH_ICON = { boot: 'boot', peak: 'standard', compass: 'compass', map: 'map' } as const;
 
 const vars = (v: Record<string, string>) => v as CSSProperties;
 
@@ -113,23 +112,19 @@ export function TrailPassCard({
         </div>
       </div>
       <div className={`${styles.pix} ${styles.sec}`} style={{ top: 392 }}>
-        PATCHES
-        <div className={styles.patches}>
-          {pass.patches.length === 0 && <span className={styles.none}>NONE YET</span>}
-          {pass.patches.slice(0, 4).map((id) => {
-            const p = PATCH_BY_ID.get(id);
-            if (!p) return null;
-            return (
-              <span
-                key={id}
-                className={styles.patch}
-                style={vars({ '--pc': p.color })}
-                title={p.name}
-              >
-                <MenuIcon name={PATCH_ICON[p.icon]} size={28} />
-              </span>
-            );
-          })}
+        STAMPS
+        <div className={styles.stamps}>
+          {shownStamps(pass).length === 0 && <span className={styles.none}>NONE YET</span>}
+          {shownStamps(pass).map((id) => (
+            <span key={id} title={STAMP_BY_ID.get(id)!.name}>
+              <StampArt
+                def={STAMP_BY_ID.get(id)!}
+                tier={tierOf(pass, id)}
+                size={48}
+                badge={false}
+              />
+            </span>
+          ))}
         </div>
       </div>
       <div className={`${styles.pix} ${styles.last}`}>

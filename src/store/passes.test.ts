@@ -14,7 +14,6 @@ import { createGameStore } from './gameStore';
 import {
   brokenKey,
   deletePass,
-  earnPatches,
   editPass,
   emptyPassList,
   makePass,
@@ -251,22 +250,51 @@ describe('46 test 4: a hike’s end is recorded once', () => {
   });
 });
 
-describe('46 test 5: patches (placeholders)', () => {
-  it('are earned when their rule is met, once each', () => {
-    const pass = made(emptyPassList(), 'Wyatt').pass;
-    expect(earnPatches(pass).patches).toEqual([]);
-    const hiked = earnPatches({ ...pass, record: { ...pass.record, finished: 1 } });
-    expect(hiked.patches).toEqual(['firstHike']);
-    const summit = earnPatches({ ...hiked, record: { ...hiked.record, summits: 1 } });
-    expect(summit.patches).toEqual(['firstHike', 'firstSummit']);
-    const five = earnPatches({
-      ...summit,
-      record: { ...summit.record, biomes: BIOME_IDS.slice(0, 5) },
-    });
-    expect(five.patches).toEqual(['firstHike', 'firstSummit', 'fiveBiomes']);
-    const all = earnPatches({ ...five, record: { ...five.record, biomes: [...BIOME_IDS] } });
-    expect(all.patches).toEqual(['firstHike', 'firstSummit', 'fiveBiomes', 'allBiomes']);
-    expect(earnPatches(all)).toBe(all);
+describe('74 section 3: stamps on the pass (patches retired)', () => {
+  const pass0 = () => made(emptyPassList(), 'Wyatt').pass;
+
+  it('a new pass has no stamps and nothing waiting', () => {
+    const pass = pass0();
+    expect(pass).not.toHaveProperty('patches');
+    expect(pass.stamps).toMatchObject({ uncollected: [], tier: {} });
+  });
+
+  it('a version-5 pass loads: patches go, stamps are worked out once, and wait uncollected', () => {
+    const pass = pass0();
+    const old = JSON.parse(JSON.stringify(pass)) as Record<string, unknown>;
+    delete old.stamps;
+    old.patches = ['firstHike', 'fiveBiomes'];
+    old.record = { ...pass.record, biomes: BIOME_IDS.slice(0, 5) };
+    const raw = { passVersion: 5, passes: [old], last: pass.id };
+    const storage = memoryStorage({ [PASSES_KEY]: JSON.stringify(raw) });
+    const read = readPasses(storage, NOW).list.passes[0]!;
+    expect(read).not.toHaveProperty('patches');
+    expect(read.stamps.tier.biomePassport).toBe(2);
+    expect(read.stamps.uncollected).toEqual(['biomePassport:1', 'biomePassport:2']);
+    expect(read.stamps.fresh).toBeUndefined();
+    // Saved and read again: the same, not counted twice.
+    const again = readPasses(
+      memoryStorage({ [PASSES_KEY]: JSON.stringify({ ...raw, passVersion: 6, passes: [read] }) }),
+      NOW,
+    ).list.passes[0]!;
+    expect(again.stamps).toEqual(read.stamps);
+  });
+
+  it('a hike’s end earns its stamps for the window, once', () => {
+    const game = fixtureGame();
+    let pass = recordStart(pass0(), 0, game, NOW);
+    const ended = over(game, true);
+    pass = recordEnd(pass, 0, ended, NOW);
+    // A summit with no injuries on Medium: Not a Scratch I and II.
+    expect(pass.stamps.tier.notAScratch).toBe(2);
+    expect(pass.stamps.fresh).toEqual(
+      expect.arrayContaining([
+        { id: 'notAScratch', tier: 1 },
+        { id: 'notAScratch', tier: 2 },
+      ]),
+    );
+    expect(pass.record.pastHikes[0]?.stamps?.ladder).toEqual({ any: 1, medium: 1, hard: 0 });
+    expect(recordEnd(pass, 0, ended, NOW)).toBe(pass);
   });
 });
 
@@ -350,11 +378,15 @@ describe('46 test 7: a broken passes list', () => {
   it('a stored pass missing newer fields is filled in, not thrown away', () => {
     const { list } = made(emptyPassList(), 'Wyatt');
     const raw = JSON.parse(JSON.stringify(list)) as { passes: Record<string, unknown>[] };
-    delete raw.passes[0]!.patches;
+    delete raw.passes[0]!.stamps;
     delete raw.passes[0]!.record;
     const read = readPasses(memoryStorage({ [PASSES_KEY]: JSON.stringify(raw) }), NOW);
     expect(read.broken).toBe(false);
-    expect(read.list.passes[0]).toMatchObject({ name: 'Wyatt', patches: [], record: { hikes: 0 } });
+    expect(read.list.passes[0]).toMatchObject({
+      name: 'Wyatt',
+      stamps: { uncollected: [] },
+      record: { hikes: 0 },
+    });
   });
 
   it('74 section 1.1: a pass that last picked Chosen opens How Do You Take Turns? on Normal', () => {

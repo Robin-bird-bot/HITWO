@@ -40,6 +40,7 @@ import type {
 } from '../types';
 import { roll } from '../rng';
 import { countChallenge } from '../counters';
+import { countBeaten } from '../stampCounts';
 import { earnFreeMove } from '../items/freeMoves';
 import { durabilityLeft, qualityOf, usesLeftOf } from '../items/make';
 import { valueAt } from '../items/quality';
@@ -693,6 +694,8 @@ export function applyResolve(state: GameState, action: ResolveAction): void {
   };
   // Everyone here faced a challenge today (Thrill-Seeker's "no challenge the day before").
   if (card.kind === 'challenge') for (const h of here) h.lastChallengeDay = state.day;
+  // The score's challenges beaten so far: the stamps count this one if it's a first (74, section 3.4).
+  const beatenBefore = state.score?.beaten ?? 0;
   // Passes and fails, for Wonder goals (not Risk challenges or opportunities).
   if (card.kind === 'challenge' && !card.risk) {
     for (const s of action.sections) {
@@ -739,6 +742,7 @@ export function applyResolve(state: GameState, action: ResolveAction): void {
     // Soccer Player (58, section 2): hikers who beat it.
     const tier = open.shownTier ?? open.tier;
     fireChallengeBeaten(state, { hikerIds: passedIds, tier, tileId: open.tileId });
+    if ((state.score?.beaten ?? 0) > beatenBefore) countBeaten(state, tier, passedIds);
   }
   delete state.challenge;
   // A challenge space's crates come first; tiles landed on wait for them.

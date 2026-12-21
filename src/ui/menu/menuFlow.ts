@@ -58,7 +58,7 @@ export type MenuEvent =
  * The next window: Continue → Pick a Trail Slot (continue); Singleplayer →
  * How Do You Hike?; Standard → Pick a Trail Slot (new); Settings' Manage
  * passes → Manage Passes. Gallery → What Do You Want to See?, whose buttons
- * open the Gallery on Patches or Art, or Past Hikes (51-past-hikes-pop-up-
+ * open the Gallery on Stamps or Art, or Past Hikes (51-past-hikes-pop-up-
  * shops-and-trail-signs.md, section 1.3); their BACK returns to the chooser
  * (49-tutorial-gallery-and-rewards.md, section 1.1). Its Minigames
  * leave the menu for the Minigame Gallery's own mode (50, section 1.1), as
@@ -123,7 +123,8 @@ export const MENU_BUTTONS = [
     id: 'single',
     label: 'Singleplayer',
     color: '#2E7D6B',
-    line: 'STANDARD · ENDLESS · TUTORIAL · CUSTOM · CHALLENGES',
+    // Endless left (74-stamps-daily-and-pass-and-play.md, section 2): Black Diamond's stays.
+    line: 'STANDARD · TUTORIAL · CUSTOM · CHALLENGES',
   },
   // Pass and play (72-pass-and-play.md, section 1).
   { id: 'multi', label: 'Multiplayer', color: '#7A5AA6', line: 'PASS AND PLAY ON ONE DEVICE' },
@@ -174,13 +175,6 @@ export const MODES = [
     color: '#2E7D6B',
     // 54-game-text.md, "How Do You Hike?".
     line: 'Two or three biomes to the summit, as hard as you pick.',
-  },
-  {
-    id: 'endless',
-    name: 'Endless',
-    color: '#2F6FA8',
-    line: 'No checkpoints. Keep hiking for the highest score.',
-    soon: true,
   },
   {
     id: 'tutorial',
@@ -380,9 +374,9 @@ export const GALLERY_CHOICES = [
     color: '#2E7D6B',
   },
   {
-    id: 'patches',
-    name: 'Patches',
-    line: 'The patches on your pass, sewn on as you earn them.',
+    id: 'stamps',
+    name: 'Stamps',
+    line: 'Achievements in five tiers. Earn them, collect their caps, show them on your pass.',
     color: '#7A5AA6',
   },
   {

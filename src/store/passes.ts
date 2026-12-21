@@ -17,7 +17,6 @@ import {
   type HikeLength,
 } from '../config/difficulty';
 import { BIOME_IDS } from '../content/biomes';
-import { PATCHES, type PatchId } from '../content/patches';
 import { DEFAULT_PLAYER_COLORS, type PlayerColorId } from '../content/playerColors';
 import { openHikerIds } from '../content/hikerLocks';
 import { isPackId, RETIRED_CHOICE_PACKS, type PackId } from '../content/packs';
@@ -59,6 +58,15 @@ import {
   readPastHikes,
   type PastHike,
 } from './pastHikes';
+import {
+  backfillStamps,
+  earnStamps,
+  freshStamps,
+  readStamps,
+  settleStamps,
+  stampsFor,
+  type StampState,
+} from './stamps';
 import { ownsColor, readColors } from './playerColors';
 import { earnUnlocks } from './unlocks';
 
@@ -80,9 +88,9 @@ const S = BALANCE.score;
  * Black Diamond flags, and Past Hikes' areas (`area`; an older record works
  * its area out from rows climbed).
  */
-export const PASS_VERSION = 5;
+export const PASS_VERSION = 6;
 /** The versions `readPasses` can read: older ones are filled in. */
-const READABLE_VERSIONS: readonly number[] = [1, 2, 3, 4, 5];
+const READABLE_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6];
 export const PASSES_KEY = 'hike-in-the-woods/passes';
 
 export type PassColor = keyof typeof W.passColors;
@@ -92,8 +100,6 @@ export const passColorHex = (c: PassColor): string => W.passColors[c] ?? W.passC
 /** A pass's place for a hike: 0, 1 or 2 (shown as Slot 1–3). */
 export type SlotIndex = 0 | 1 | 2;
 export const SLOT_INDEXES: readonly SlotIndex[] = [0, 1, 2];
-
-export type { PatchId };
 
 export interface SlotInfo {
   /** Standard, or a Custom hike (56-custom-black-diamond-and-shop.md, section 8). */
@@ -343,7 +349,11 @@ export interface TrailPass {
    * repeats, not the welcome gift (YOUR HIKERS' "Golden caps earned", 10.3).
    */
   capsEarned: { gold: number; prism: number };
-  patches: PatchId[];
+  /**
+   * Stamps (74-stamps-daily-and-pass-and-play.md, section 3.5): the counts,
+   * the tiers earned, the caps waiting in the Gallery and the pass's row.
+   */
+  stamps: StampState;
   /** Golden and prismatic keys (55, section 12). */
   keys: { gold: number; prism: number };
   art: PassArt;
@@ -464,7 +474,6 @@ const isBiome = (v: unknown): v is BiomeId =>
   typeof v === 'string' && (BIOME_IDS as readonly string[]).includes(v);
 const isColor = (v: unknown): v is PassColor =>
   typeof v === 'string' && (PASS_COLORS as readonly string[]).includes(v);
-const PATCH_IDS = PATCHES.map((p) => p.id) as readonly string[];
 
 function slotInfoFrom(v: unknown): SlotInfo | null {
   if (!isRecord(v)) return null;
@@ -875,7 +884,17 @@ export function refundRings(cosmetics: readonly string[]): {
  */
 export function normalizePass(v: unknown, from: number = PASS_VERSION): TrailPass | null {
   const pass = readPass(v, from);
-  return pass && earnUnlocks(pass);
+  return pass && earnUnlocks(withStamps(pass, isRecord(v) ? v.stamps : undefined));
+}
+
+/**
+ * Its stamps (74, section 3.6): as kept, with any tier it now meets; a pass
+ * from before stamps works them out once from its record and Past Hikes.
+ */
+function withStamps(pass: TrailPass, v: unknown): TrailPass {
+  const kept = readStamps(v);
+  if (kept) return settleStamps({ ...pass, stamps: kept });
+  return backfillStamps(pass, pass.record.pastHikes, pass.record.tierVWins);
 }
 
 function readPass(v: unknown, from: number): TrailPass | null {
@@ -973,9 +992,8 @@ function readPass(v: unknown, from: number): TrailPass | null {
       tierVWins: from >= 4 ? Math.max(0, Math.round(num(r.tierVWins))) : 0,
     },
     caps: { gold: caps.gold + rings.gold + choice.gold, prism: caps.prism + rings.prism },
-    patches: Array.isArray(v.patches)
-      ? (v.patches.filter((p) => typeof p === 'string' && PATCH_IDS.includes(p)) as PatchId[])
-      : [],
+    // Read with the rest of the pass in `withStamps` (patches retired, 74 section 3.11).
+    stamps: freshStamps(),
     // Passes from before the Trading Post (version 1) start with none of these.
     capsEarned: readCaps(v.capsEarned),
     keys: readCaps(v.keys),
@@ -1166,7 +1184,7 @@ export function makePass(
     slots: [null, null, null],
     record: freshRecord(),
     caps: { gold: 0, prism: 0 },
-    patches: [],
+    stamps: freshStamps(),
     ...freshShop(),
     // A new pass opens Hiker Select with no groups (71, section 8).
     select: { ...NEW_PASS_SELECT, hidden: {} },
@@ -1345,13 +1363,11 @@ export function recordEnd(
 ): TrailPass {
   const info = pass.slots[slot];
   if (!info || info.recorded || !isHikeOver(state)) return pass;
-  const recorded = hikeRecorded(pass, state, now);
-  return earnPatches(
-    earnUnlocks({
-      ...recorded,
-      slots: withSlot(pass, slot, { ...info, over: true, recorded: true }),
-    }),
-  );
+  const recorded = hikeRecorded(pass, state, now, 0);
+  return earnUnlocks({
+    ...recorded,
+    slots: withSlot(pass, slot, { ...info, over: true, recorded: true }),
+  });
 }
 
 /**
@@ -1368,15 +1384,13 @@ export function recordCoopEnd(pass: TrailPass, state: GameState, now: string): T
   if (pass.record.pastHikes.some((h) => h.seed === state.seed && h.coopWith !== undefined)) {
     return pass;
   }
-  const recorded = hikeRecorded(pass, state, now);
+  const recorded = hikeRecorded(pass, state, now, 1);
   // It was played today: the pass's footer says so (LAST HIKED · its biome).
-  return earnPatches(
-    earnUnlocks({
-      ...recorded,
-      lastPlayed: now,
-      record: { ...recorded.record, hikes: recorded.record.hikes + 1 },
-    }),
-  );
+  return earnUnlocks({
+    ...recorded,
+    lastPlayed: now,
+    record: { ...recorded.record, hikes: recorded.record.hikes + 1 },
+  });
 }
 
 /** Pass and play (72, section 8): the other player's name, kept with this pass's Past Hike. */
@@ -1385,8 +1399,11 @@ const coopMark = (passId: string, state: GameState): { coopWith?: string } => {
   return other ? { coopWith: other.name } : {};
 };
 
-/** A hike's end on a pass, before its slot and unlocks: its caps, record and Past Hike. */
-function hikeRecorded(pass: TrailPass, state: GameState, now: string): TrailPass {
+/**
+ * A hike's end on a pass, before its slot and unlocks: its caps, record,
+ * Past Hike and stamps. `player` is this pass's player in pass and play.
+ */
+function hikeRecorded(pass: TrailPass, state: GameState, now: string, player: 0 | 1): TrailPass {
   const level = state.difficulty ?? 'medium';
   const r = pass.record;
   // Black Diamond keeps its own record and leaves the letter bests alone (54, section 7.4).
@@ -1431,8 +1448,9 @@ function hikeRecorded(pass: TrailPass, state: GameState, now: string): TrailPass
   const paid = earnCaps(pass, earned, 'hike');
   // Tier V wins (58, section 17): never from a Custom hike.
   const tierVWins = r.tierVWins + (custom ? 0 : (state.counters.tierVWins ?? 0));
-  // Its unlocks (58, section 13), then its patches, come after.
-  return {
+  // Its stamps (74, section 3.5), kept on its Past Hike too; its unlocks (58, section 13) come after.
+  const stamps = stampsFor(state, state.coop ? { player } : {});
+  const ended: TrailPass = {
     ...paid,
     record: {
       ...pass.record,
@@ -1443,12 +1461,14 @@ function hikeRecorded(pass: TrailPass, state: GameState, now: string): TrailPass
       summitsBy,
       biomes,
       lastBiome: state.section.biome,
-      pastHikes: addPastHike(r.pastHikes, { ...hike, earned }),
+      pastHikes: addPastHike(r.pastHikes, { ...hike, earned, ...(stamps ? { stamps } : {}) }),
       bestTier: bestTierWith(r.bestTier, hike.party),
       tierVWins,
       ...blackDiamond,
     },
   };
+  // "Also got closer" reads the pass before this hike's caps and biomes.
+  return earnStamps(ended, stamps, pass);
 }
 
 /**
@@ -1492,12 +1512,6 @@ export function seeCards(pass: TrailPass, keys: readonly string[]): TrailPass {
   const fresh = [...new Set(keys)].filter((k) => !pass.record.seenCards.includes(k));
   if (!fresh.length) return pass;
   return { ...pass, record: { ...pass.record, seenCards: [...pass.record.seenCards, ...fresh] } };
-}
-
-/** Sews on any patch whose rule the record now meets (placeholders, section 3.7). */
-export function earnPatches(pass: TrailPass): TrailPass {
-  const fresh = PATCHES.filter((p) => !pass.patches.includes(p.id) && p.earned(pass.record));
-  return fresh.length ? { ...pass, patches: [...pass.patches, ...fresh.map((p) => p.id)] } : pass;
 }
 
 // ---------------------------------------------------------- the counts

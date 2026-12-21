@@ -28,6 +28,7 @@ import { gainCaps } from '../effects';
 import { resourceCount, resourceLimit } from '../inventory';
 import { cardSource } from '../injuries';
 import { pushEvent } from '../log';
+import { countGameBeaten, countOpportunity } from '../stampCounts';
 import { changeStat } from '../stats';
 import { gainXp } from '../xp';
 import type { GameState, Hiker, HikerId, OpenChallenge, ResourceId } from '../types';
@@ -252,7 +253,14 @@ export function applyResolveOpportunity(state: GameState, action: ResolveOpportu
   for (const h of played) {
     const win = action.wins[h.id];
     if (win) giveWin(state, card, open, h, win);
+    countOpportunity(state, h.id);
   }
+  // The stamps (74, section 3.4): an opportunity's game counts as a minigame beaten.
+  countGameBeaten(
+    state,
+    card.minigame!.game,
+    played.map((h) => h.id),
+  );
   // Everyone on the tile took part, won or not.
   closeOpportunity(
     state,
@@ -377,6 +385,8 @@ export function applySoak(state: GameState, action: SoakAction): void {
     spring.card.reward ?? [],
   );
   spendAction(state, h);
+  // A soak is an opportunity played (the stamps, 74, section 3.4).
+  countOpportunity(state, h.id);
   pushEvent(state, { kind: 'soaked', hikerId: h.id, cardId: spring.card.id });
   const left = spring.soaks - 1;
   if (open) {

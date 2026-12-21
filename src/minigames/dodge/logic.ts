@@ -1001,7 +1001,16 @@ export function step(s0: DodgeState, dt: number, input: Point): DodgeState {
 const showingNow = (s: DodgeState, rounds: readonly Round[]): Attacker[] =>
   rounds.length ? [...new Set(rounds.map((r) => r.attacker))] : s.showing;
 
-/** A hiker with lives left passes, with their hits; a hiker who ran out fails. */
+/**
+ * A hiker with lives left passes, with their hits; a hiker who ran out fails.
+ * Everyone through without a hit is `clean` (the Untouchable stamp).
+ */
 export function result(s: DodgeState): MinigameResult {
-  return { ...passFailResult(s.order, (id) => (s.lives[id] ?? 0) > 0), hits: { ...s.hits } };
+  const clean =
+    s.order.length > 0 && s.order.every((id) => (s.lives[id] ?? 0) > 0 && (s.hits[id] ?? 0) === 0);
+  return {
+    ...passFailResult(s.order, (id) => (s.lives[id] ?? 0) > 0),
+    hits: { ...s.hits },
+    ...(clean ? { clean: true as const } : {}),
+  };
 }

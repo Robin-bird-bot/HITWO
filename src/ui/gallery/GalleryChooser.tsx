@@ -15,10 +15,13 @@ import type { GalleryTab } from './gallery';
 
 export function GalleryChooser({
   passName,
+  dots = {},
   onPick,
   onClose,
 }: {
   passName: string;
+  /** A dot on a choice: stamp caps waiting (74, section 3.7). */
+  dots?: Partial<Record<GalleryTab, boolean>>;
   onPick(tab: GalleryTab): void;
   onClose(): void;
 }) {
@@ -48,6 +51,9 @@ export function GalleryChooser({
               <b>{c.name}</b>
               <small>{c.line}</small>
             </span>
+            {dots[c.id] && (
+              <span className={menu.dot} data-gallery-dot aria-label="Caps to collect" />
+            )}
             <span className={`${menu.pix} ${menu.side}`}>
               <Tri dir="right" />
             </span>

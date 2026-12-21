@@ -4160,6 +4160,121 @@ export const BALANCE = {
   },
 
   /**
+   * Stamps (74-stamps-daily-and-pass-and-play.md, section 3): each stamp's
+   * need for tiers I–V. "All" needs (every minigame, hiker and biome) are
+   * read from the content, not written here. Levels go easy < medium < hard
+   * < blackDiamond ("Medium or harder").
+   */
+  stamps: {
+    /** TODO(wyatt): the counts for tiers I–V (spec 74, section 3.1). */
+    challenger: [10, 25, 50, 75, 100] as readonly number[],
+    opportunist: [5, 10, 15, 25, 35] as readonly number[],
+    untouchable: [1, 3, 5, 10, 25] as readonly number[],
+    crafter: [5, 10, 25, 50, 100] as readonly number[],
+    /** Camp Cook, Toolmaker, Tailor and Builder. */
+    byType: [3, 5, 10, 25, 50] as readonly number[],
+    recipeBook: [5, 10, 20, 30, 50] as readonly number[],
+    capCollector: [25, 50, 75, 125, 250] as readonly number[],
+    goldenTouch: [10, 50, 150, 300, 600] as readonly number[],
+    oldFavorite: [3, 5, 10, 15, 20] as readonly number[],
+    noEndInSight: [5, 10, 25, 35, 50] as readonly number[],
+    /** Tiers I–IV; V is every minigame (challenges and opportunities, in the catalog). */
+    minigameMaster: [10, 25, 40, 55] as readonly number[],
+    /** Tiers I–IV; V is every biome. */
+    biomePassport: [3, 5, 8, 11] as readonly number[],
+    /** Tiers I–IV; V is every hiker who isn't WIP. */
+    manyFriends: [4, 10, 20, 30] as readonly number[],
+    /** Tiers I–IV; V is every hiker with paths. */
+    trailMaster: [1, 5, 10, 20] as readonly number[],
+    /** Party Animal: the party's level in one hike. */
+    partyAnimal: [5, 10, 12, 15, 20] as readonly number[],
+    /**
+     * Overcome: this many challenges beaten at this tier or higher (Wyatt,
+     * Dec 20: a Tier V win counts toward every lower tier's count too).
+     * TODO(wyatt): [10] II+, [10] III+, [10] IV+, [10] V, [25] V.
+     */
+    overcome: [
+      { count: 10, tier: 2 },
+      { count: 10, tier: 3 },
+      { count: 10, tier: 4 },
+      { count: 10, tier: 5 },
+      { count: 25, tier: 5 },
+    ] as readonly { count: number; tier: number }[],
+    /**
+     * Master Crafter: this many items of this item tier or higher (read like
+     * Overcome). TODO(wyatt): a Tier III, [5] III, [5] IV, [10] IV, a Tier V.
+     */
+    masterCrafter: [
+      { count: 1, tier: 3 },
+      { count: 5, tier: 3 },
+      { count: 5, tier: 4 },
+      { count: 10, tier: 4 },
+      { count: 1, tier: 5 },
+    ] as readonly { count: number; tier: number }[],
+    /**
+     * Quick Feet: a summit in at most this many days a biome (days ÷
+     * biomes), on this level or harder. Wyatt, Dec 20: 9 / 8 / 7 / 7 / 6.
+     */
+    quickFeet: [
+      { days: 9, level: 'easy' },
+      { days: 8, level: 'medium' },
+      { days: 7, level: 'medium' },
+      { days: 7, level: 'hard' },
+      { days: 6, level: 'hard' },
+    ] as readonly { days: number; level: DifficultyId }[],
+    /**
+     * Happy Campers: a summit where no hiker's Morale went this low or
+     * lower, on this level or harder. TODO(wyatt): never 0, [2], [3], [5], [7].
+     */
+    happyCampers: [
+      { never: 0, level: 'medium' },
+      { never: 2, level: 'medium' },
+      { never: 3, level: 'medium' },
+      { never: 5, level: 'hard' },
+      { never: 7, level: 'hard' },
+    ] as readonly { never: number; level: DifficultyId }[],
+    /**
+     * The feat ladder (Not a Scratch): summits needed on Medium or harder
+     * and on Hard or harder for each tier; tier I is once on any level.
+     * TODO(wyatt): I once, II once Medium+, III 3 Medium+, IV 1 Hard+ and 5
+     * Medium+, V 5 Hard+.
+     */
+    ladder: [
+      { any: 1, medium: 0, hard: 0 },
+      { any: 0, medium: 1, hard: 0 },
+      { any: 0, medium: 3, hard: 0 },
+      { any: 0, medium: 5, hard: 1 },
+      { any: 0, medium: 0, hard: 5 },
+    ] as readonly { any: number; medium: number; hard: number }[],
+    /** Dog Pack and Mixed Bag: the level for each tier, and full length from tier IV. */
+    party: [
+      { level: 'easy', full: false },
+      { level: 'medium', full: false },
+      { level: 'hard', full: false },
+      { level: 'hard', full: true },
+      { level: 'blackDiamond', full: false },
+    ] as readonly { level: DifficultyId; full: boolean }[],
+    /**
+     * What each tier's caps are, collected in the Gallery (section 3.7).
+     * TODO(wyatt): [1], [2], [3], [5] golden; [10] golden and [3] prismatic at V.
+     */
+    rewards: [
+      { gold: 1, prism: 0 },
+      { gold: 2, prism: 0 },
+      { gold: 3, prism: 0 },
+      { gold: 5, prism: 0 },
+      { gold: 10, prism: 3 },
+    ] as readonly { gold: number; prism: number }[],
+    /** Stamps on the pass (section 3.9). */
+    onPass: 6,
+    /** The end-of-hike window: new stamps shown (on the phone stage too), then AND n MORE; Also got closer rows. */
+    window: { shown: 3, phoneShown: 2, closer: 4 },
+    /** A new stamp's press: ms between stamps (TODO(wyatt): [250]) and the press's length. */
+    arriveGapMs: 250,
+    pressMs: 160,
+  },
+
+  /**
    * The Storm (54-difficulty-storm-and-food.md, section 6): which biomes have
    * it is the hike's own rule (`state.rules.storm`), saved when it's made.
    */

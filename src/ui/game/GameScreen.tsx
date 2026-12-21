@@ -166,7 +166,7 @@ import { blackDiamondScore } from '../../engine/score';
 import { beforeFirstAction } from '../../engine/trails';
 import { startLevelNote } from '../levels/howHard';
 import { WeatherScreen } from '../weather/WeatherScreen';
-import { HikeEnd, PreviewEnd } from '../summit/HikeEnd';
+import { HikeEnd, HikeEndStamps, PreviewEnd } from '../summit/HikeEnd';
 import { summitPreview, useSummitPreview } from '../summit/summitPreview';
 import { useRunClock } from '../runClock/useRunClock';
 import { emitTut } from '../tutorial/bus';
@@ -395,6 +395,7 @@ export function GameScreen({
   onQuit,
   onNewHike,
   onTryAgain,
+  onSeeStamps,
   entering = false,
   sandbox = false,
 }: {
@@ -404,6 +405,8 @@ export function GameScreen({
   onNewHike?(): void;
   /** Hike Abandoned's TRY AGAIN: a new hike with the same party (43-phase-12f.md, section 13). */
   onTryAgain?(): void;
+  /** New stamps!'s See stamps: the menu's Gallery on STAMPS (74, section 3.10). */
+  onSeeStamps?(): void;
   /** Just in from the title or packing: it opens on the loading screen (36-phase-12b.md, section 2). */
   entering?: boolean;
   /** The tutorial's hike (49, section 9.3): the run clock stays off (it would replace a real hike's). */
@@ -717,6 +720,9 @@ export function GameScreen({
   // The Wonder pop-up: opened when a Wonder is found or a hiker arrives at it,
   // and from its map icon.
   const [wonderOpen, setWonderOpen] = useWonderOpener(state);
+  // Where the end screen's button was going, once New stamps! (74, section 3.10) is seen.
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const endNext = (next: (() => void) | undefined) => next && (() => setLeaving(() => next));
   // The weather change screen, when the weather changes (including back to Clear).
   const [weatherShown, setWeatherShown] = useWeatherChange(state);
   // The night event window, when something hit the party at camp.
@@ -3249,10 +3255,15 @@ export function GameScreen({
                   <HikeEnd
                     state={state}
                     levelOpened={blackDiamondOpened}
-                    onTitle={onQuit}
-                    onNewHike={summitReached(state) ? onNewHike : (onTryAgain ?? onNewHike)}
+                    onTitle={() => setLeaving(() => onQuit)}
+                    onNewHike={endNext(
+                      summitReached(state) ? onNewHike : (onTryAgain ?? onNewHike),
+                    )}
                   />
                 </ComputerBox>
+              )}
+              {view === 'over' && isHikeOver(state) && (
+                <HikeEndStamps state={state} going={leaving} onSeeStamps={onSeeStamps} />
               )}
               {preview && (
                 <ComputerBox z="var(--layer-overlays)">

@@ -44,7 +44,7 @@ import {
 } from '../../minigames/types';
 
 /** The chooser's choices (49, section 1.1; Past Hikes: 51, section 1.3). */
-export type GalleryTab = 'minigames' | 'patches' | 'art' | 'past';
+export type GalleryTab = 'minigames' | 'stamps' | 'art' | 'past';
 /** The Gallery window's tabs: the Minigames have their own mode (50, section 1), Past Hikes its own window. */
 export type GalleryWindowTab = Exclude<GalleryTab, 'minigames' | 'past'>;
 
@@ -54,10 +54,10 @@ export const TIER_MODE_START: Tier = 1;
 /**
  * The Gallery window's tabs (10.1). The Minigames have their own mode since
  * Dec 6 (50-gallery-mode-fixes-and-new-looks.md, section 1), so the window
- * keeps Patches and the Art wall (49, section 1.2).
+ * keeps Stamps (74, section 3.8; Patches before Dec 20) and the Art wall (49, section 1.2).
  */
 export const GALLERY_TABS: readonly { id: GalleryWindowTab; label: string; soon?: true }[] = [
-  { id: 'patches', label: 'PATCHES' },
+  { id: 'stamps', label: 'STAMPS' },
   { id: 'art', label: 'ART' },
 ];
 

@@ -62,8 +62,8 @@ const flat = (
 ) => gridSections(chip, record, dev).flatMap((s) => s.tiles);
 
 describe('the Gallery', () => {
-  it('has PATCHES and ART along the top: the Minigames are their own mode (50, section 1)', () => {
-    expect(GALLERY_TABS.map((t) => t.label)).toEqual(['PATCHES', 'ART']);
+  it('has STAMPS and ART along the top: the Minigames are their own mode (50, section 1)', () => {
+    expect(GALLERY_TABS.map((t) => t.label)).toEqual(['STAMPS', 'ART']);
     expect(GALLERY_TABS.some((t) => t.soon)).toBe(false);
   });
 

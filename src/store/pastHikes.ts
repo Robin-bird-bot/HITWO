@@ -39,6 +39,7 @@ import {
 import { freshTotals } from '../engine/totals';
 import { tierReached } from '../engine/trails';
 import { readCaps, readHow, type Earned } from './goldenCaps';
+import { readStampAdds, type StampAdds } from './stamps';
 import {
   PHASES,
   type Family,
@@ -171,6 +172,12 @@ export interface PastHike {
    */
   coopWith?: string;
   coop?: CoopColumn[];
+  /**
+   * What it added to this pass's stamps (74-stamps-daily-and-pass-and-
+   * play.md, section 3.6), so nothing has to be read from its rows again.
+   * Hikes from before Dec 20 have none.
+   */
+  stamps?: StampAdds;
 }
 
 /** A Custom hike's mark in Past Hikes. */
@@ -483,7 +490,14 @@ function hikeFrom(v: unknown): PastHike | null {
       ? { minigameFails: Math.max(0, Math.round(v.minigameFails)) }
       : {}),
     ...coopFrom(v),
+    ...stampsField(v.stamps),
   };
+}
+
+/** Its stamps' counts, read leniently. */
+function stampsField(v: unknown): Pick<PastHike, 'stamps'> {
+  const stamps = readStampAdds(v);
+  return stamps ? { stamps } : {};
 }
 
 /** A kept pass and play mark and its columns, read leniently: none unless both columns read. */
