@@ -4,6 +4,8 @@
  */
 import { setTraitWarnings, useTraitWarnings, type TraitWarnings } from '../app/traitWarnings';
 import { useRef, useState, type ReactNode } from 'react';
+import { sfx } from '../../audio/engine';
+import { CODE_LINES, type CodeSaid } from '../../store/codes';
 import { WEATHERS } from '../../content/weather';
 import { PHASES, type GameState, type Phase } from '../../engine';
 import { StormChip } from '../storm/StormChip';
@@ -598,8 +600,8 @@ export function PassSettings({
   onCopy(): void;
   onDownload(): void;
   onManage(): void;
-  /** A code typed in (store/codes.ts): false when it isn't one. */
-  onCode?(text: string): boolean;
+  /** A code typed in (store/codes.ts): what to say about it. */
+  onCode?(text: string): CodeSaid;
 }) {
   return (
     <>
@@ -623,19 +625,23 @@ export function PassSettings({
   );
 }
 
-/** Settings → ENTER A CODE: a box and ENTER, with a line saying whether it worked. */
-function CodeSetting({ onCode }: { onCode(text: string): boolean }) {
+/**
+ * Settings → ENTER A CODE: a box and ENTER, with a line saying whether it
+ * worked. Caps from a code ring as caps do (76, section 10).
+ */
+function CodeSetting({ onCode }: { onCode(text: string): CodeSaid }) {
   const [text, setText] = useState('');
-  const [said, setSaid] = useState<'ok' | 'no' | null>(null);
+  const [said, setSaid] = useState<CodeSaid | null>(null);
   return (
     <form
       className={styles.setting}
       onSubmit={(e) => {
         e.preventDefault();
         if (!text.trim()) return;
-        const ok = onCode(text);
-        setSaid(ok ? 'ok' : 'no');
-        if (ok) setText('');
+        const next = onCode(text);
+        setSaid(next);
+        if (next === 'caps') sfx('res.caps');
+        if (next !== 'no') setText('');
       }}
     >
       <label className={styles.settingName} htmlFor="settings-code">
@@ -660,10 +666,12 @@ function CodeSetting({ onCode }: { onCode(text: string): boolean }) {
         </button>
       </div>
       {said && (
-        <span className={styles.small} role="status" data-ok={said === 'ok' || undefined}>
-          {said === 'ok'
-            ? 'Code accepted. Everything on this pass is unlocked.'
-            : 'That code doesn’t work.'}
+        <span
+          className={styles.small}
+          role="status"
+          data-ok={said === 'unlocked' || said === 'caps' || undefined}
+        >
+          {CODE_LINES[said]}
         </span>
       )}
     </form>

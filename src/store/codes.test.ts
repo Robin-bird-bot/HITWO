@@ -1,6 +1,7 @@
 /**
  * Codes typed into Settings on the menu: DEV unlocks everything on the pass
- * (every Locked hiker, every Gallery game, every poster).
+ * (every Locked hiker, every Gallery game, every poster); SYLLABUS gives
+ * golden caps once a pass (76-daily-paths-geocache-and-gallery.md, section 10).
  */
 import { describe, expect, it } from 'vitest';
 import { lockOf } from '../content/hikerLocks';
@@ -8,7 +9,8 @@ import { POSTER_KEYS } from '../content/posters';
 import { ROSTER } from '../content/roster';
 import { MINIGAMES_BY_CATEGORY } from '../minigames/catalog';
 import { CARD_TILE_KEYS } from '../minigames/galleryTiles';
-import { applyCode, codeOf, unlockEverything } from './codes';
+import { BALANCE } from '../config/balance';
+import { applyCode, CODE_LINES, CODES, codeOf, unlockEverything } from './codes';
 import { createPassStore } from './passStore';
 import { memoryStorage } from './test/memoryStorage';
 
@@ -55,19 +57,56 @@ describe('codes', () => {
   it('typing it twice changes nothing more, and keeps what the pass had', () => {
     const { a } = twoPasses();
     const had = { ...a, record: { ...a.record, metGames: ['bee-attack'] } };
-    const once = applyCode(had, 'DEV')!;
-    const twice = applyCode(once, 'DEV')!;
+    const once = applyCode(had, 'DEV').pass;
+    const twice = applyCode(once, 'DEV').pass;
     expect(twice.record).toEqual(once.record);
     expect(new Set(once.record.metGames).size).toBe(once.record.metGames.length);
   });
 
   it('through the store: saved on the pass it was typed on, and no other', () => {
     const { passes, a, b, record } = twoPasses();
-    expect(passes.enterCode(a.id, 'nope')).toBe(false);
+    expect(passes.enterCode(a.id, 'nope')).toBe('no');
     expect(record(a.id).unlocked).toEqual([]);
-    expect(passes.enterCode(a.id, 'dev')).toBe(true);
+    expect(passes.enterCode(a.id, 'dev')).toBe('unlocked');
     expect(record(a.id).unlocked.length).toBeGreaterThan(0);
     expect(record(b.id).unlocked).toEqual([]);
     expect(record(b.id).metGames).toEqual([]);
+  });
+
+  it('SYLLABUS: the codes are DEV and SYLLABUS; 20 golden caps, once a pass', () => {
+    expect(CODES).toEqual(['DEV', 'SYLLABUS']);
+    expect(codeOf(' syllabus ')).toBe('SYLLABUS');
+    expect(BALANCE.codes.syllabus).toBe(20);
+    const { a } = twoPasses();
+    const first = applyCode(a, 'SYLLABUS');
+    expect(first.said).toBe('caps');
+    expect(first.pass.caps.gold).toBe(a.caps.gold + 20);
+    expect(first.pass.codesUsed).toEqual(['SYLLABUS']);
+    // Not caps earned by playing (Claude's call).
+    expect(first.pass.capsEarned).toEqual(a.capsEarned);
+    const again = applyCode(first.pass, 'syllabus');
+    expect(again).toEqual({ pass: first.pass, said: 'used' });
+    expect(applyCode(a, 'nope')).toEqual({ pass: a, said: 'no' });
+  });
+
+  it('Settings’ four lines (76-game-text.md)', () => {
+    expect(CODE_LINES).toEqual({
+      unlocked: 'Code accepted. Everything on this pass is unlocked.',
+      caps: 'Code accepted. +20 golden caps.',
+      used: 'That code was already used on this pass.',
+      no: 'That code doesn’t work.',
+    });
+  });
+
+  it('SYLLABUS through the store: the menu’s caps go up once, on that pass only', () => {
+    const { passes, a, b } = twoPasses();
+    const caps = (id: string) => passes.getSnapshot().list.passes.find((p) => p.id === id)!.caps;
+    const had = caps(a.id).gold;
+    expect(passes.enterCode(a.id, 'SYLLABUS')).toBe('caps');
+    expect(caps(a.id).gold).toBe(had + 20);
+    expect(passes.enterCode(a.id, 'SYLLABUS')).toBe('used');
+    expect(caps(a.id).gold).toBe(had + 20);
+    expect(caps(b.id).gold).toBe(had);
+    expect(passes.enterCode(b.id, 'SYLLABUS')).toBe('caps');
   });
 });

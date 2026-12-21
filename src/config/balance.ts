@@ -447,6 +447,12 @@ export const BALANCE = {
   },
 
   /**
+   * Codes from Settings (76-daily-paths-geocache-and-gallery.md, section 10):
+   * SYLLABUS's golden caps, once a pass. Wyatt's number.
+   */
+  codes: { syllabus: 20 },
+
+  /**
    * Cosmetics (55-medium-fixes-caps-and-the-shop.md, sections 16–19): each
    * look's price, by id, in golden or prismatic caps. Owned ones (the
    * defaults) have none. Each category's branch keeps its own numbers here.
