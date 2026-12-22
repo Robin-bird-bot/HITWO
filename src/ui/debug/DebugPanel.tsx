@@ -359,6 +359,9 @@ export function DebugPanel({ state, onQuit, onNewGame, onNewTestHike }: DebugPan
           <a className={styles.button} href="#debug-challenges">
             Every challenge and Trial
           </a>
+          <a className={styles.button} href="#debug-booklet">
+            The booklet’s pages
+          </a>
         </div>
       </section>
 

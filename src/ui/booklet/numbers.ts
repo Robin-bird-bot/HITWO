@@ -9,12 +9,19 @@
  */
 import { BALANCE } from '../../config/balance';
 import { DIFFICULTY } from '../../config/difficulty';
+import { moraleLuck } from '../../engine';
 import { QUALITIES } from '../../engine/items/quality';
 import { SLOT_INDEXES } from '../../store/passes';
 import { nth } from '../app/ordinal';
 import { levelFacts } from '../levels/howHard';
 
 const B = BALANCE;
+
+/** The Morale that gives no Luck either way: the engine's own `moraleLuck`, tried at each point. */
+function evenMorale(): number {
+  for (let m = B.stats.min; m <= B.stats.max; m += 1) if (moraleLuck(m) === 0) return m;
+  return Math.round(B.stats.max / 2);
+}
 
 export const BOOK_NUMBERS: Readonly<Record<string, number>> = {
   'slots.count': SLOT_INDEXES.length,
@@ -78,6 +85,13 @@ export const BOOK_NUMBERS: Readonly<Record<string, number>> = {
   'bd.startPoints': DIFFICULTY.blackDiamond.startPoints,
   'lucky.luck': B.conditions.luck,
   'happy.extra': B.conditions.happyExtra,
+  // Morale's Luck (81, section 5.2): at 0, at 10, and the Morale where it's even.
+  'luck.atZero': B.luck.fromMorale.atZero,
+  'luck.atTen': B.luck.fromMorale.atTen,
+  'luck.evenAt': evenMorale(),
+  'hungry.luck': B.thresholdEffects.hungry.luck,
+  'night.lowMorale': Math.max(...B.nightEvents.chance.lowMorale.map((m) => m.atMost)),
+  'night.veryLowMorale': Math.min(...B.nightEvents.chance.lowMorale.map((m) => m.atMost)),
   'wet.morale': B.conditions.moraleLoss,
   'burning.injuryAt': B.conditions.burning.injuryAt,
   'shivering.frozenAt': B.conditions.shivering.frozenAt,
@@ -96,6 +110,10 @@ export const BOOK_NUMBERS: Readonly<Record<string, number>> = {
   'trails.tierThree': B.trails.cost.tier3,
   'trails.tierFour': B.trails.cost.tier4,
   'trails.openTree': B.trails.cost.openTree,
+  'trails.levelUpOne': B.trails.cost.levelByTier[1],
+  'trails.levelUpTwo': B.trails.cost.levelByTier[2],
+  'trails.levelUpThree': B.trails.cost.levelByTier[3],
+  'trails.levelUpFour': B.trails.cost.levelByTier[4],
   'trails.levelTierTwo': B.trails.unlockLevel[2],
   'trails.levelTierThree': B.trails.unlockLevel[3],
   'trails.levelTierFour': B.trails.unlockLevel[4],
@@ -123,5 +141,6 @@ export const fillNumbers = (text: string): string =>
       if (strict()) throw new Error(`The booklet has no number "${key}".`);
       return all;
     }
-    return format === 'nth' ? nth(n) : String(n);
+    // A real minus sign, as the game writes one.
+    return format === 'nth' ? nth(n) : n < 0 ? `−${-n}` : String(n);
   });

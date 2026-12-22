@@ -1,14 +1,14 @@
 /**
- * The booklet’s 34 pages (78-the-booklet.md, section 5.1), in order: the
+ * The booklet’s 35 pages (78-the-booklet.md, section 5.1), in order: the
  * contents, Gameplay, Hikers, Getting Started, Advanced and the back cover.
  *
- * The words are docs/design/78-booklet-text.md’s, copied word for word (a
+ * The words are docs/design/81-booklet-text.md’s, copied word for word (a
  * test reads that file and checks every page still matches). When Wyatt
  * changes the words, only that file and this one change.
  *
- * `art` is where each page’s cut-outs go (Claude’s call, section 10.1): heights
- * in stage px, at a corner or side of the page (src/ui/booklet/layout.ts
- * places them; the contents' cover has its own spots there).
+ * `art` is each page’s cut-outs (81-booklet-second-edition.md, section 4.4),
+ * and `layout` how its words and demo share the page (section 5.1).
+ * src/ui/booklet/layout.ts places them.
  */
 import type { BookPage } from './sections';
 
@@ -19,12 +19,13 @@ export const BOOK_PAGES: readonly BookPage[] = [
     part: null,
     title: 'Contents',
     kicker: 'YOUR WILDERNESS GUIDE',
+    layout: 'cover',
     text: `Welcome to a hike in the woods! This booklet is your guide to the trail. Read it front to back, or tap a tab to jump to what you need.
 
 Turn the page with the arrows. **CONTENTS** brings you back here from any page.`,
     art: [
-      { art: 'wordmark', at: 'left', size: 600 },
-      { art: 'signpost', at: 'bottomLeft', size: 280, label: 'A game made for Mom' },
+      { art: 'wordmark', at: 'on', size: 470, x: 176, y: 540 },
+      { art: 'signpost', at: 'on', size: 330, x: 300, y: 748, label: 'A game made for Mom' },
     ],
   },
   {
@@ -33,21 +34,22 @@ Turn the page with the arrows. **CONTENTS** brings you back here from any page.`
     part: 'How to Play & Movement',
     title: 'How to Play',
     text: `#### The hike
-You lead a party of up to {party.size} hikers from the trailhead to the summit. The trail crosses a few biomes, and each one ends at a checkpoint with a [[stations|Ranger Station]].
+You lead a party of up to {party.size} hikers from the trailhead to the summit. The trail crosses a few different biomes, and each one ends at a checkpoint with a [[stations|Ranger Station]].
 
 #### A day on the trail
-Each day has three phases: **Morning**, **Afternoon** and **Night**. In each phase, every hiker takes **one action**: move, scavenge, craft, rest and more.
+Each day has three phases: **Morning**, **Afternoon** and **Night**. In each phase, every hiker can take **one action**: move, scavenge, craft, rest and more.
 
-When everyone has acted, the gold button shows. Press it to end the phase.
+You may end the phase at any time by pressing the button in the bottom right, or by pressing the big button that appears when all hikers have acted.
 
 #### Three bars
-Every hiker has three bars, each up to {stats.max}:
-- **Energy** pays for work.
-- **Appetite** pays for moving.
-- **Morale** rises and falls with the hike. The higher it is, the luckier the hiker.
+Every hiker has three bars to represent their condition. Each ranges from 0-{stats.max}.
+- **Energy** is used for most actions, like scavenging and crafting.
+- **Appetite** is used to move or move others.
+- **Morale** rises and falls depending on the condition a hiker is in, and their preferences. Higher or lower [[morale|morale]] affects your luck.
 
-Keep them up. Low bars slow a hiker down, and empty ones hurt. See [[bars|Bars and Injuries]].`,
-    art: [{ art: 'bear', at: 'bottomRight', size: 170 }],
+Try to keep conditions high. Low statuses can hinder or slow a hiker down, and running out of appetite or energy causes an injury. See [[bars|Bars and Injuries]].`,
+    art: [{ art: 'bear', at: 'bottomRight', size: 240 }],
+    demo: 'day',
   },
   {
     id: 'bars',
@@ -59,9 +61,9 @@ Keep them up. Low bars slow a hiker down, and empty ones hurt. See [[bars|Bars a
 - Appetite {thresholds.hungry} or less: **Hungry**. {thresholds.famished} or less: **Famished**, and the hiker can't move or scavenge.
 
 #### Injuries
-When Energy or Appetite runs out, the hiker gains an injury: a diamond by their name. Each new injury lifts any bar below {injuries.raiseTo} back up to it.
+When Energy or Appetite reaches 0, the hiker gains an injury: displayed as an X diamond by their name. Each new injury lifts bars back up to {injuries.raiseTo} so you're not stuck.
 
-Too many, and the hiker passes out: the {passOut.easy|nth} injury on Easy, the {passOut.medium|nth} on Medium, the {passOut.hard|nth} on Hard. Another hiker can carry them, or stay with them. Left alone for {passOut.nights} nights, they leave the hike.
+Receiving too many injuries causes a hiker to pass out. The number they can receive varies based on the difficulty: {passOut.easy|nth} injury on Easy, {passOut.medium|nth} on Medium, {passOut.hard|nth} on Hard. Another hiker can carry them, or stay with them. Left alone for {passOut.nights} nights, they leave the hike.
 
 Bandages and a Medkit each heal one injury.
 
@@ -69,14 +71,53 @@ Bandages and a Medkit each heal one injury.
 Conditions are the dots on a hiker's portrait. Open their frame with ▾ to see each one and how long it lasts.
 - **Good:** Energized, Motivated, Lucky, Happy and Inspired.
 - **Bad:** Wet, Sluggish, Bleeding, Burning and Shivering.`,
-    art: [{ art: 'water-bottle', at: 'right', size: 230 }],
+    art: [
+      {
+        art: 'water-bottle',
+        at: 'edge',
+        size: 260,
+        side: 'right',
+        along: 190,
+        flip: true,
+        rotate: 20,
+        motion: 'bob',
+      },
+      { art: 'injured-kid', at: 'left', size: 190, shift: 340 },
+    ],
     demo: 'bars',
+  },
+  {
+    id: 'morale',
+    section: 'gameplay',
+    part: 'How to Play & Movement',
+    title: 'Morale',
+    text: `Morale is how a hiker feels about the hike, from 0 to {stats.max}. Running out of it never causes an injury, but it changes their luck.
+
+#### Morale and Luck
+Morale sets a hiker's **Luck**: {luck.atZero} at 0, none at {luck.evenAt}, and +{luck.atTen} at {stats.max}. Luck finds rarer resources and turns up fewer **Empty** cards when they [[scavenge-tend|scavenge]], and it raises the Quality of what they [[crafting|craft]].
+
+Other things change Luck too, like being **Hungry** (−{hungry.luck}) and some traits.
+
+#### Low Morale
+At {night.lowMorale} Morale or less, a [[day-night|night event]] is likelier to find that hiker, and likelier still at {night.veryLowMorale} or less.
+
+#### What changes it
+- Each hiker's **morale type** checks at the end of every phase: +1, −1 or nothing. An Extrovert gains with company and loses when alone. See [[meet-hikers|Meet the Hikers]].
+- [[rest|Sitting by the Fire]] with company gives +{fire.morale}.
+- A **Rough** line costs {move.roughMorale} Morale to walk.
+- Some abilities, items, conditions and night events raise or lower it.`,
+    art: [
+      { art: 'smug-dog', at: 'topRight', size: 180, motion: 'sway' },
+      { art: 'grumpy-dog', at: 'left', size: 190, shift: 340 },
+    ],
+    demo: 'morale',
   },
   {
     id: 'movement',
     section: 'gameplay',
     part: 'How to Play & Movement',
     title: 'Movement',
+    layout: 'wide',
     text: `#### Three ways to move
 First, pick a hiker: tap their token on the map, or their frame. Then:
 1. Drag the token onto a tile next to it, or
@@ -84,7 +125,7 @@ First, pick a hiker: tap their token on the map, or their frame. Then:
 3. Press **Move** on the action wheel, then tap a tile.
 
 #### What a step costs
-Most lines cost {move.appetite} Appetite. A line's look tells you more:
+Most lines cost {move.appetite} Appetite. Some lines are special, however, and have an additional cost:
 - **Paved:** free.
 - **Steep:** +{move.steepEnergy} Energy.
 - **Muddy:** +{move.muddyAppetite} Appetite.
@@ -93,10 +134,10 @@ Most lines cost {move.appetite} Appetite. A line's look tells you more:
 At [[day-night|night]], every step costs {move.nightAppetite} more Appetite.
 
 #### Move All
-**Move All** brings everyone on the tile along. The mover pays their own step, plus {moveAll.perHiker} Appetite for each hiker they bring.`,
+**Move All** brings everyone on the tile along. The mover pays their own step, plus {moveAll.perHiker} Appetite for each hiker they bring. Moving other hikers does still take their turn.`,
     art: [
-      { art: 'boots', at: 'bottomLeft', size: 160 },
-      { art: 'map-bright', at: 'topLeft', size: 140 },
+      { art: 'boots', at: 'left', size: 170, shift: 345 },
+      { art: 'map-bright', at: 'topLeft', size: 175, rotate: -7, motion: 'sway' },
     ],
     demo: 'move',
   },
@@ -119,8 +160,8 @@ At [[day-night|night]], every step costs {move.nightAppetite} more Appetite.
 
 Beside the trail you may meet the **Merchant**, who sells items for caps, and the **Traveling Trader**, who swaps an item for one of yours.`,
     art: [
-      { art: 'fire-tower', at: 'left', size: 250, shift: 40 },
-      { art: 'map-compass', at: 'topRight', size: 140 },
+      { art: 'fire-tower', at: 'left', size: 340 },
+      { art: 'map-compass', at: 'topRight', size: 165, motion: 'bob' },
     ],
     demo: 'tiles',
   },
@@ -135,12 +176,12 @@ Nodes are the places you find resources. Each tile has a few:
 - A **Cap node** makes acorn caps likelier when you scavenge.
 
 #### Abundance
-The Abundance bar shows how much the biome has left, up to {abundance.max}. Every resource you take lowers it, and the lower it gets, the more cards come up **Empty**.
+The Abundance bar shows how bountiful the current biome is, up to {abundance.max}. Every resource you take from scavenging lowers it, and the lower it gets, the more cards come up **Empty**.
 
-Abundance rises {abundance.night} each night. [[scavenge-tend|Tending]] raises it {tend.abundance}. Drag a resource onto the map to give it back to nature for {abundance.return} Abundance.`,
+Abundance rises naturally by {abundance.night} each night. [[scavenge-tend|Tending]] raises it by {tend.abundance}. Additionally, dragging a resource onto the map returns it to nature for {abundance.return} Abundance.`,
     art: [
-      { art: 'pines', at: 'bottomLeft', size: 180 },
-      { art: 'rock', at: 'bottomLeft', size: 100, shift: 150 },
+      { art: 'pines', at: 'bottomLeft', size: 250 },
+      { art: 'rock', at: 'bottomLeft', size: 125, shift: 200 },
     ],
     demo: 'abundance',
   },
@@ -149,6 +190,7 @@ Abundance rises {abundance.night} each night. [[scavenge-tend|Tending]] raises i
     section: 'gameplay',
     part: 'Actions',
     title: 'The Action Wheel',
+    layout: 'wide',
     text: `Tap a hiker to open their action wheel. Each button is an action, and its badge shows what it costs.
 
 - **By day:** Move, Scavenge, Craft, Tend, Abilities, Sit by the Fire and Move All.
@@ -159,7 +201,7 @@ A faded, striped button can't be used right now. Point at it, or press and hold 
 Eating, drinking and using items don't take your action. Do them any time on your turn.
 
 Prefer buttons in a row? Switch **Actions** to **Side grid** in [[settings|Settings]].`,
-    art: [{ art: 'hiker-woman', at: 'left', size: 270 }],
+    art: [{ art: 'hiker-woman', at: 'bottomRight', size: 340, shift: -64 }],
     demo: 'wheel',
   },
   {
@@ -174,7 +216,10 @@ Each hiker carries up to {resources.max} resources.
 
 #### Tend
 Costs {tend.energy} Energy. The biome's Abundance goes up {tend.abundance}. Tend only works by day, on a tile with nodes.`,
-    art: [{ art: 'backpack', at: 'bottomLeft', size: 165 }],
+    art: [
+      { art: 'forager', at: 'on', size: 250, x: 470, y: 690 },
+      { art: 'produce-bag', at: 'bottomLeft', size: 165, motion: 'bob' },
+    ],
     demo: 'scavenge',
   },
   {
@@ -182,6 +227,7 @@ Costs {tend.energy} Energy. The biome's Abundance goes up {tend.abundance}. Tend
     section: 'gameplay',
     part: 'Actions',
     title: 'Crafting',
+    layout: 'wide',
     text: `Crafting turns resources into an item. It costs {craft.energy} Energy.
 1. Press **Craft** and pick a recipe in the book.
 2. Pay its resources to fill the bench, then press **CRAFT**.
@@ -191,8 +237,12 @@ Costs {tend.energy} Energy. The biome's Abundance goes up {tend.abundance}. Tend
 Every item has a Quality from {quality.min} to {quality.max}. The higher it is, the better the item's numbers.
 
 #### Blueprints
-A blueprint makes one exact item, every time. [[stations|Ranger Stations]] sell them, and a hiker can teach one to another hiker on the same tile.`,
-    art: [{ art: 'camp-stove-green', at: 'bottomRight', size: 135 }],
+A blueprint makes one exact item. They're learned after crafting an item for the first time, or [[stations|Ranger Stations]] can sell them, and a hiker can teach one to another hiker on the same tile for a morale cost.`,
+    art: [
+      { art: 'woodworker', at: 'left', size: 230, shift: 330 },
+      { art: 'seamstress', at: 'topRight', size: 190 },
+      { art: 'camp-stove-green', at: 'bottomRight', size: 150 },
+    ],
     demo: 'craft',
   },
   {
@@ -200,36 +250,44 @@ A blueprint makes one exact item, every time. [[stations|Ranger Stations]] sell 
     section: 'gameplay',
     part: 'Actions',
     title: 'Rest and the Fire',
-    text: `#### Sleep
-At night, Sleep tops the wheel. Sleeping in the open gives no Energy, but it saves you the {night.noSleepEnergy} Energy a sleepless night costs. A shelter or a campsite gives Energy back.
+    layout: 'words',
+    text: `#### {wheel:sleep} Sleep
+Sleep is important. At night, hikers who don't sleep lose {night.noSleepEnergy} Energy. Sleeping without shelter prevents this, but does not give additional Energy. Sleeping with shelter can recover some of the energy hikers have lost, with the energy gain dependent on the kind and quality of the shelter.
 
-**SLEEP ALL** puts everyone who hasn't acted to bed at once.
+The **SLEEP ALL** button puts everyone who hasn't acted to bed at once.
 
-#### Keep Watch
+#### {wheel:watch} Keep Watch
 The hiker stays up, and everyone on their tile is safe from the [[day-night|night event]].
 
-#### Sit by the Fire
+#### {wheel:fire} Sit by the Fire
 With {fire.company} or more hikers by the fire, each gains {fire.morale} Morale.
 
-#### Abilities
+#### {wheel:abilities} Abilities
 Some traits are abilities you use from the wheel. Ellie's **Singer**: once a day, for {singer.energy} Energy, everyone on her tile gains {singer.morale} Morale.`,
     art: [
-      { art: 'campfire', at: 'bottomRight', size: 175 },
-      { art: 'cat-lying', at: 'topLeft', size: 105 },
+      { art: 'sleeping-woman', at: 'on', size: 230, x: 960, y: 330, motion: 'breathe' },
+      { art: 'campfire-friends', at: 'on', size: 290, x: 930, y: 690 },
+      { art: 'campfire', at: 'bottomRight', size: 190, motion: 'breathe' },
+      { art: 'cat-lying', at: 'topLeft', size: 125 },
     ],
+    demo: 'rest',
   },
   {
     id: 'items',
     section: 'gameplay',
     part: 'Items & Types',
     title: 'Your Pack',
+    layout: 'wide',
     text: `Each hiker has {bag.slots} bag slots and {equip.slots} worn slots: **Body**, **Feet** and **Gear**.
 - **Use:** tap an item in the bag. Tap clothes to put them on.
 - **Give:** drag it onto another hiker's frame. You can only give to someone on your tile.
 - **Drop:** drag it onto the map, then press **DROP**.
 
 Items come from [[crafting|crafting]], scavenging, [[challenges|challenge crates]], [[stations|Ranger Stations]] and the [[resource-slots|Resource Slots]] before a hike.`,
-    art: [{ art: 'walkie-hand', at: 'right', size: 210 }],
+    art: [
+      { art: 'backpack', at: 'bottomLeft', size: 220 },
+      { art: 'walkie-hand', at: 'right', size: 270 },
+    ],
     demo: 'bag',
   },
   {
@@ -237,15 +295,15 @@ Items come from [[crafting|crafting]], scavenging, [[challenges|challenge crates
     section: 'gameplay',
     part: 'Items & Types',
     title: 'Item Types',
-    text: `- **Tools** have uses. The lights on the card count what's left.
-- **Clothes** go on Body, Feet or Gear. They wear down as they work.
+    text: `- **Tools** are usable items. They can do things like scout tiles ahead, treat injuries, or help scavenge.
+- **Clothes** can be worn, and give their effect as long as they're on. They wear down as they're worn.
 - **Food** fills Appetite, and **drinks** give Energy. Each has a few bites, and each tap eats one.
-- **Shelters** set up on your tile. Everyone there sleeps inside, safe from the night event.
-- **Trinkets** have no Quality. **Keep** trinkets work while you carry them. **Use** trinkets are gone once used.
-- **Presents** are wrapped gifts with an item inside.`,
+- **Shelters** set up on your tile. Everyone there sleeps inside, recovering energy and staying safe from night events.
+- **Trinkets** are unique: they affect XP and skills. Some are usable, and some give an effect to the hiker carrying them.`,
     art: [
-      { art: 'thermos', at: 'left', size: 210 },
-      { art: 'tent', at: 'bottomLeft', size: 140 },
+      { art: 'thermos', at: 'left', size: 270 },
+      { art: 'tent', at: 'bottomLeft', size: 190 },
+      { art: 'chef', at: 'topRight', size: 200 },
     ],
     demo: 'items',
   },
@@ -261,12 +319,12 @@ Hikers work and move. Tending only works by day.
 You can still work and move, but it costs more: each step takes {move.nightAppetite} more Appetite, and scavenging takes {night.scavengeEnergy} more Energy. A hiker who doesn't [[rest|sleep]] loses {night.noSleepEnergy} Energy.
 
 #### Night events
-When the night ends, something may wander into camp. Hikers are safe on a tile with a shelter, or where someone keeps watch. The trailcam shows what came and who it found.
+When the night ends, something may wander into camp. Hikers are safe on a tile with a shelter, or where someone keeps watch. At the start of the next day, a trailcam will show what came, and who it affected.
 
 Night is also when the party [[leveling|levels up]].`,
     art: [
-      { art: 'moon', at: 'topRight', size: 135 },
-      { art: 'raccoon', at: 'bottomLeft', size: 130 },
+      { art: 'moon', at: 'topRight', size: 175, motion: 'bob' },
+      { art: 'raccoon', at: 'bottomLeft', size: 175 },
     ],
     demo: 'phases',
   },
@@ -287,9 +345,10 @@ Each row gets a grade, from F up to A+, or P for perfect. The hike gets one too.
 
 If every hiker leaves the hike, it ends early with an F.`,
     art: [
-      { art: 'summit-climber', at: 'topLeft', size: 150 },
-      { art: 'trophy', at: 'bottomRight', size: 190 },
+      { art: 'summit-climber', at: 'topLeft', size: 195 },
+      { art: 'trophy', at: 'bottomRight', size: 240, motion: 'sway' },
     ],
+    demo: 'score',
   },
   {
     id: 'stations',
@@ -305,16 +364,17 @@ The shelf sells items, resource bundles and blueprints. Tap something to buy it.
 #### On the trail
 The **Merchant** sells items for caps. The **Traveling Trader** swaps their item for one of yours.`,
     art: [
-      { art: 'ranger-hat', at: 'right', size: 260 },
-      { art: 'acorn-cap', at: 'topLeft', size: 95 },
+      { art: 'ranger-hat', at: 'right', size: 330 },
+      { art: 'acorn-cap', at: 'topLeft', size: 125, motion: 'spin' },
     ],
+    demo: 'station',
   },
   {
     id: 'challenges',
     section: 'gameplay',
     part: 'Challenges & Opportunities',
     title: 'Challenges',
-    text: `Step onto a face-down card and it turns over. A **challenge** is a minigame to pass. Its tier, I to V, says how hard it is, and the tiers climb as the hike goes on.
+    text: `Each tile has a chance to contain a challenge on it, which is revealed when a hiker travels to that tile. A **challenge** is a minigame all hikers who traveled there must pass, or face its consequences. Its tier, I to V, says how hard it is, and the tiers climb as the hike goes on.
 
 Tap the card to open it:
 - **HOW TO PLAY** says what to do.
@@ -327,8 +387,8 @@ Everyone on the tile plays, one at a time. Each hiker who passes gains {xp.passP
 #### Reward crates
 Pass one on a Challenge or Extreme space, and the party opens crates: {crates.base}, plus {crates.perHiker} for each other hiker who passed, and {crates.extreme} more on an Extreme space.`,
     art: [
-      { art: 'osprey', at: 'topRight', size: 145 },
-      { art: 'cat-thumbs-down', at: 'left', size: 200, shift: 30 },
+      { art: 'osprey', at: 'topRight', size: 195, motion: 'bob' },
+      { art: 'cat-thumbs-down', at: 'left', size: 260 },
     ],
     demo: 'challenge',
   },
@@ -337,12 +397,13 @@ Pass one on a Challenge or Extreme space, and the party opens crates: {crates.ba
     section: 'gameplay',
     part: 'Challenges & Opportunities',
     title: 'Opportunities',
-    text: `An **opportunity** is a game for prizes. Nobody fails one: each hiker keeps what they win, and each can play an opportunity once.
+    text: `An **opportunity** is a game for prizes. Nobody can fail one: instead, each hiker keeps what they win, and each can play an opportunity once.
 
-At Line up, a hiker can **SIT OUT**. Some opportunities are just a button: press it for each hiker, then **DONE**.`,
+At Line up, a hiker can **SIT OUT**. Unlike challenges, not all opportunities are minigames. Some opportunities are just a button: press it for each hiker, then **DONE**.`,
     art: [
-      { art: 'dice', at: 'bottomLeft', size: 120 },
-      { art: 'cards', at: 'bottomLeft', size: 125, shift: 150 },
+      { art: 'cat-thumbs-up', at: 'left', size: 260 },
+      { art: 'dice', at: 'bottomLeft', size: 150, motion: 'sway' },
+      { art: 'cards', at: 'bottomLeft', size: 165, shift: 180 },
     ],
     demo: 'opportunity',
   },
@@ -362,10 +423,10 @@ Weather changes what you find when you scavenge:
 
 Some items change the weather, like the Weather App.`,
     art: [
-      { art: 'rain-cloud', at: 'topLeft', size: 120 },
-      { art: 'wind-cloud', at: 'topRight', size: 110 },
-      { art: 'snowflake', at: 'left', size: 130, shift: 60 },
-      { art: 'sun', at: 'right', size: 140, shift: 40 },
+      { art: 'rain-cloud', at: 'topLeft', size: 160, motion: 'drift' },
+      { art: 'wind-cloud', at: 'topRight', size: 150, motion: 'drift' },
+      { art: 'snowflake', at: 'left', size: 170, motion: 'spin' },
+      { art: 'sun', at: 'right', size: 190, motion: 'spin' },
     ],
     demo: 'weather',
   },
@@ -382,8 +443,8 @@ Some items change the weather, like the Weather App.`,
 
 Each biome has its own look, challenges and resources. At the trailhead, **READ THE INFOBOARD** shows the biome's challenges.`,
     art: [
-      { art: 'moose', at: 'bottomLeft', size: 170 },
-      { art: 'peak-flag', at: 'topRight', size: 145 },
+      { art: 'moose', at: 'bottomLeft', size: 230 },
+      { art: 'peak-flag', at: 'topRight', size: 185 },
     ],
     demo: 'biomes',
   },
@@ -392,20 +453,20 @@ Each biome has its own look, challenges and resources. At the trailhead, **READ 
     section: 'hikers',
     part: 'The Hikers',
     title: 'Meet the Hikers',
-    text: `Every hiker has their own strengths and quirks. Their card shows who they are.
+    text: `Every hiker has their own strengths, quirks, and abilities, shown on their hiker card.
 
 #### Families
-- **Humans** play by the usual rules.
+- **Humans** have no changes.
 - **Dogs** get one more card to choose from when they scavenge, but craft lower Quality items.
 - **Cats** move for no Appetite, but have one less bag slot.
-- **Plush** hikers have one bar, **Stuffing**, for both Energy and Appetite. They can't move on their own: someone has to bring them.
+- **Plush** hikers have one bar, **Stuffing**, for both Energy and Appetite. But they can't move on their own: someone has to bring them.
 
 #### Morale types
 Each hiker gains Morale from one thing and loses it from another. An **Extrovert** loves company and hates being alone, and an **Introvert** is the other way round. The others are Ambivert, Foody, Energetic, Wanderlust and Homebody.`,
     art: [
-      { art: 'samoyed-standing', at: 'bottomRight', size: 210 },
-      { art: 'cat-tabby', at: 'bottomLeft', size: 175 },
-      { art: 'teddy-bear', at: 'bottomLeft', size: 130, shift: 170 },
+      { art: 'samoyed-standing', at: 'bottomRight', size: 280 },
+      { art: 'cat-tabby', at: 'bottomLeft', size: 230 },
+      { art: 'teddy-bear', at: 'bottomLeft', size: 175, shift: 230 },
     ],
     demo: 'card',
   },
@@ -421,7 +482,7 @@ Most traits just work. Some are **switches**, like Finn's Leash Puller: turn the
 An **ability** is a trait you use, from **Abilities** on the [[action-wheel|wheel]].
 
 Tap any trait, anywhere in the game, to read what it does.`,
-    art: [{ art: 'coyote', at: 'left', size: 230, shift: 20 }],
+    art: [{ art: 'coyote', at: 'left', size: 300 }],
     demo: 'traits',
   },
   {
@@ -477,8 +538,8 @@ Crafting, scavenging and the fire only count on a hiker's first day on a row of 
 #### New levels
 The first level takes {xp.firstLevel} XP, and each one after takes more. The party levels up at night. Then a reel spins: it lands on points to spend, or on Bonus XP or a free trinket and another spin.`,
     art: [
-      { art: 'climber', at: 'right', size: 270 },
-      { art: 'ribbon', at: 'topLeft', size: 125 },
+      { art: 'climber', at: 'right', size: 350 },
+      { art: 'ribbon', at: 'topLeft', size: 165, motion: 'sway' },
     ],
     demo: 'levelup',
   },
@@ -487,15 +548,17 @@ The first level takes {xp.firstLevel} XP, and each one after takes more. The par
     section: 'hikers',
     part: 'Leveling Up',
     title: 'Skill Trails',
+    layout: 'wide',
     text: `Each hiker has three paths, one for each of their [[classes|classes]]. A path's steps go up in tiers, and each step is a new trait or a better one. Every hiker starts with one step learned.
 
 - **Tier II:** {trails.tierTwo} points, from party level {trails.levelTierTwo}.
 - **Tier III:** {trails.tierThree} points, from level {trails.levelTierThree}.
 - **Tier IV:** {trails.tierFour} points, from level {trails.levelTierFour}.
 - **Another path's first step:** {trails.openTree} points.
+- **Leveling up a step you've learned:** the same as its tier: {trails.levelUpOne} for Tier I, {trails.levelUpTwo} for Tier II, {trails.levelUpThree} for Tier III and {trails.levelUpFour} for Tier IV.
 
 Learn steps at night or at a [[stations|Ranger Station]]: press **PARTY LV**, pick a hiker, then tap a step that's ready.`,
-    art: [{ art: 'peak-small-flag', at: 'topRight', size: 140 }],
+    art: [{ art: 'peak-small-flag', at: 'topRight', size: 185 }],
     demo: 'trails',
   },
   {
@@ -519,8 +582,9 @@ In [[hiker-select|Hiker Select]], press **KEYS**, tap a Locked hiker, then press
 
 A **WIP** hiker isn't finished yet, so you can't pick them.`,
     art: [
-      { art: 'key-unlock', at: 'topLeft', size: 110 },
-      { art: 'padlock', at: 'left', size: 170, shift: 60 },
+      { art: 'key-unlock', at: 'topLeft', size: 145, motion: 'sway' },
+      { art: 'padlock', at: 'left', size: 215 },
+      { art: 'cat-in-box', at: 'bottomLeft', size: 210 },
     ],
     demo: 'unlock',
   },
@@ -532,7 +596,7 @@ A **WIP** hiker isn't finished yet, so you can't pick them.`,
     text: `#### Your trail pass
 Each player has their own trail pass. It keeps your hikes and everything you unlock. Tap it on the menu to switch passes.
 
-Your pass has {slots.count} trail slots, and each holds one hike. **CONTINUE** picks up your last one.
+Your pass has {slots.count} trail slots, and each holds one hike. **CONTINUE** lets you pick which one to pick up, your last one first.
 
 #### Setting out
 1. Pick a mode: **Standard**, or one of the [[special-modes|special modes]].
@@ -541,9 +605,10 @@ Your pass has {slots.count} trail slots, and each holds one hike. **CONTINUE** p
 4. Pack at the [[resource-slots|Resource Slots]].
 5. Hit the trail!`,
     art: [
-      { art: 'map-topo', at: 'topLeft', size: 140 },
-      { art: 'compass', at: 'bottomRight', size: 190 },
+      { art: 'map-topo', at: 'topLeft', size: 170, rotate: -6 },
+      { art: 'compass', at: 'bottomRight', size: 200, motion: 'sway' },
     ],
+    demo: 'pass',
   },
   {
     id: 'difficulties',
@@ -563,7 +628,10 @@ Your pass has {slots.count} trail slots, and each holds one hike. **CONTINUE** p
 *"For only the most dedicated. How far can you get?"* It opens once you reach a Hard summit. See [[black-diamond|Black Diamond]].
 
 On Easy and Medium, you also pick the hike's length: **Normal** (2 biomes) or **Full** (3).`,
-    art: [{ art: 'cat-man', at: 'bottomRight', size: 190 }],
+    art: [
+      { art: 'cat-man', at: 'bottomRight', size: 210 },
+      { art: 'doge-shades', at: 'bottomLeft', size: 210 },
+    ],
     demo: 'levels',
   },
   {
@@ -571,6 +639,7 @@ On Easy and Medium, you also pick the hike's length: **Normal** (2 biomes) or **
     section: 'start',
     part: 'Hiker Select',
     title: 'Hiker Select',
+    layout: 'wide',
     text: `#### Picking your party
 - Drag a card onto a spot, or tap it and press **ADD TO PARTY**.
 - **×** on a spot takes that hiker out. **RANDOM** fills the empty spots.
@@ -585,7 +654,7 @@ Tap a card to lift it, then tap its side to turn it over. The back shows the hik
 
 Want the game to pick for you? Try the [[team-builder|Team Builder]].`,
     art: [
-      { art: 'hiker-poles', at: 'left', size: 230, shift: 20 },
+      { art: 'hiker-poles', at: 'left', size: 270 },
       { art: 'samoyed-sitting', at: 'bottomLeft', size: 175 },
     ],
     demo: 'select',
@@ -607,7 +676,7 @@ Then each hiker takes {pack.bundles} resource bundles from three reels, with {pa
 Matching reels side by side pay a free respin, and better items or bigger bundles. When all three resource reels show caps, the party gets {caps.bonus} caps.
 
 Rather keep it simple? Set **Packing machine** in [[settings|Settings]] to TrailMate's simple reels.`,
-    art: [{ art: 'slot-777', at: 'bottomRight', size: 190 }],
+    art: [{ art: 'slot-777', at: 'bottomRight', size: 250 }],
     demo: 'slots',
   },
   {
@@ -615,6 +684,7 @@ Rather keep it simple? Set **Packing machine** in [[settings|Settings]] to Trail
     section: 'start',
     part: 'Black Diamond',
     title: 'Black Diamond',
+    layout: 'words',
     text: `Black Diamond is one long biome, the **Nightmare Lands**, in three areas: **The Ashes**, **The Embers** and **The Blaze**, at Tiers III, IV and V. Every tile is a challenge.
 
 The party starts at Level {bd.startLevel} with {bd.startPoints} points to spend. Then it gets hard:
@@ -623,9 +693,10 @@ The party starts at Level {bd.startLevel} with {bd.startPoints} points to spend.
 
 Reach the summit, and you can keep going: **Endless**.`,
     art: [
-      { art: 'black-diamond-sign', at: 'topLeft', size: 140 },
-      { art: 'wolf', at: 'bottomRight', size: 190 },
-      { art: 'cat-shocked', at: 'left', size: 170, shift: 70 },
+      { art: 'moon', at: 'topLeft', size: 115, shift: 90 },
+      { art: 'black-diamond-sign', at: 'bottomLeft', size: 190, shift: -113 },
+      { art: 'cat-shocked', at: 'on', size: 175, x: 900, y: 330, rotate: -6 },
+      { art: 'wolf', at: 'bottomRight', size: 215 },
     ],
   },
   {
@@ -633,21 +704,23 @@ Reach the summit, and you can keep going: **Endless**.`,
     section: 'start',
     part: 'Special Modes',
     title: 'Special Modes',
-    text: `#### Daily Challenge
+    layout: 'words',
+    text: `#### {mode:daily} Daily Challenge
 A new themed hike every day, with its own biomes, hikers and extra rules. It's the same hike for every try that day, and your try is kept in its own Daily slot.
 
-#### Custom
+#### {mode:custom} Custom
 Change the rules: biomes, challenges, weather, minigames, items and more. Save the rules you like as a preset.
 
-#### Pass and Play
+#### {mode:multi} Pass and Play
 Two players take turns on one device, each with their own hikers. Pick it under **MULTIPLAYER**.
 
-#### Endless
+#### {mode:endless} Endless
 After a [[black-diamond|Black Diamond]] summit, keep going as far as you can.`,
     art: [
-      { art: 'walkie-orange', at: 'right', size: 230 },
-      { art: 'walkie-hand', at: 'bottomLeft', size: 165 },
+      { art: 'walkie-orange', at: 'right', size: 300, motion: 'sway' },
+      { art: 'walkie-hand', at: 'bottomLeft', size: 215 },
     ],
+    demo: 'modes',
   },
   {
     id: 'team-builder',
@@ -662,9 +735,9 @@ After a [[black-diamond|Black Diamond]] summit, keep going as far as you can.`,
 
 Press **PICK MY TEAM**. Open hikers who fit fill your party, each starting on that class's path. A spot nobody can fill stays empty, and says so.`,
     art: [
-      { art: 'ranger-1', at: 'bottomLeft', size: 230 },
-      { art: 'ranger-2', at: 'bottomLeft', size: 230, shift: 70 },
-      { art: 'ranger-3', at: 'bottomLeft', size: 230, shift: 140 },
+      { art: 'ranger-1', at: 'bottomLeft', size: 300 },
+      { art: 'ranger-2', at: 'bottomLeft', size: 300, shift: 80 },
+      { art: 'ranger-3', at: 'bottomLeft', size: 300, shift: 160 },
     ],
     demo: 'builder',
   },
@@ -683,7 +756,7 @@ Press **PICK MY TEAM**. Open hikers who fit fill your party, each starting on th
 - **ENTER A CODE:** some codes hold a gift.
 
 > SECRET: Psst, hiker: every good class starts with the **syllabus**.`,
-    art: [{ art: 'lantern', at: 'bottomRight', size: 175 }],
+    art: [{ art: 'lantern', at: 'bottomRight', size: 220, motion: 'sway' }],
     demo: 'settings',
   },
   {
@@ -695,10 +768,11 @@ Press **PICK MY TEAM**. Open hikers who fit fill your party, each starting on th
 
 See you at the summit!`,
     art: [
-      { art: 'signpost', at: 'bottomLeft', size: 250, label: 'Made by Wyatt' },
-      { art: 'campfire', at: 'bottomLeft', size: 140, shift: 290 },
-      { art: 'bear', at: 'bottomRight', size: 150, shift: 250 },
+      { art: 'signpost', at: 'bottomLeft', size: 270, label: 'Made by Wyatt' },
+      { art: 'campfire', at: 'bottomLeft', size: 150, shift: 300 },
+      { art: 'bear', at: 'bottomRight', size: 165, shift: 260 },
       { art: 'moose', at: 'bottomRight', size: 200 },
+      { art: 'cat-shades', at: 'topRight', size: 190 },
     ],
   },
 ];

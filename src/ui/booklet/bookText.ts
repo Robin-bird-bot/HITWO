@@ -2,7 +2,9 @@
  * The booklet's words to blocks (78-the-booklet.md, section 5.3). The words
  * use a small, fixed markup and nothing else:
  *
- * - `#### Words`: a small heading;
+ * - `#### Words`: a small heading, which may start with an icon (81, section
+ *   5.3): `{wheel:sleep}` is the action wheel's own button, `{mode:daily}` the
+ *   menu's own icon;
  * - `- ` at the start: a bullet (lines in a row make one list);
  * - `1. ` at the start: a numbered step;
  * - `> SECRET: words`: the secret line (section 7);
@@ -15,6 +17,8 @@
  * `parseBook` is pure. `BookText` draws the blocks as React elements, never
  * as HTML strings.
  */
+import { DOES, type WheelId } from '../game/wheel';
+import { isMenuIcon, type MenuIconName } from '../menu/menuIconNames';
 import { fillNumbers } from './numbers';
 
 export type Inline =
@@ -27,8 +31,23 @@ export type Inline =
 export const LIVE_LISTS = ['blackDiamond'] as const;
 export type LiveList = (typeof LIVE_LISTS)[number];
 
+/** A heading's icon (81, section 5.3). */
+export type HeadingIcon = { kind: 'wheel'; id: WheelId } | { kind: 'mode'; id: MenuIconName };
+
+const isWheelId = (id: string): id is WheelId => Object.hasOwn(DOES, id);
+
+/** `{wheel:sleep} Sleep` to its icon and words; null for an icon the game doesn't have. */
+function headingIcon(words: string): { icon?: HeadingIcon; words: string } | null {
+  const m = /^\{([a-z]+):([a-zA-Z]+)\} (.+)$/.exec(words);
+  if (!m) return words.startsWith('{') ? null : { words };
+  const [, kind, id, rest] = m as unknown as [string, string, string, string];
+  if (kind === 'wheel' && isWheelId(id)) return { icon: { kind, id }, words: rest };
+  if (kind === 'mode' && isMenuIcon(id)) return { icon: { kind, id }, words: rest };
+  return null;
+}
+
 export type Block =
-  | { kind: 'heading'; inline: Inline[] }
+  | { kind: 'heading'; inline: Inline[]; icon?: HeadingIcon }
   | { kind: 'para'; inline: Inline[] }
   | { kind: 'list'; items: Inline[][] }
   | { kind: 'steps'; items: Inline[][] }
@@ -98,7 +117,7 @@ export function parseBook(source: string): Block[] {
     const parsed = parseInline(s);
     return parsed && !parsed.some((p) => p.t === 'text' && LEFTOVER.test(p.s)) ? parsed : null;
   };
-  const push = (kind: 'heading' | 'para' | 'note' | 'secret', words: string, line: string) => {
+  const push = (kind: 'para' | 'note' | 'secret', words: string, line: string) => {
     const parsed = inline(words);
     blocks.push(parsed ? { kind, inline: parsed } : { kind: 'unknown', line });
   };
@@ -135,8 +154,17 @@ export function parseBook(source: string): Block[] {
     const live = /^\{list:([a-zA-Z]+)\}$/.exec(line);
     if (heading || secret || live || /^\(.*\)$/.test(line) || /^[#>{]/.test(line)) {
       endPara();
-      if (heading) push('heading', heading[1]!, line);
-      else if (secret) push('secret', secret[1]!, line);
+      if (heading) {
+        const read = headingIcon(heading[1]!);
+        const parsed = read && inline(read.words);
+        if (!parsed) blocks.push({ kind: 'unknown', line });
+        else
+          blocks.push({
+            kind: 'heading',
+            inline: parsed,
+            ...(read.icon ? { icon: read.icon } : {}),
+          });
+      } else if (secret) push('secret', secret[1]!, line);
       else if (live && (LIVE_LISTS as readonly string[]).includes(live[1]!)) {
         blocks.push({ kind: 'live', list: live[1] as LiveList });
       } else if (/^\(.*\)$/.test(line)) push('note', line, line);
@@ -148,6 +176,22 @@ export function parseBook(source: string): Block[] {
   endList();
   endPara();
   return blocks;
+}
+
+/**
+ * The page's blocks in parts: a heading that starts with a mode's icon and
+ * everything under it is one part, so a tap on the icon can light it (81,
+ * section 5.3). Everything else is a part of its own.
+ */
+export function partsOf(blocks: readonly Block[]): { lights: boolean; blocks: Block[] }[] {
+  const parts: { lights: boolean; blocks: Block[] }[] = [];
+  let open = false;
+  for (const b of blocks) {
+    if (b.kind === 'heading') open = b.icon?.kind === 'mode';
+    if (open && b.kind !== 'heading') parts[parts.length - 1]!.blocks.push(b);
+    else parts.push({ lights: open, blocks: [b] });
+  }
+  return parts;
 }
 
 /** Every link a page's words make: the page ids they go to. */

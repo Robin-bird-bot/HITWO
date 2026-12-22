@@ -1,11 +1,13 @@
 /**
- * One page of the booklet (78-the-booklet.md, sections 4.3 to 4.4 and 7):
- * the section and part tabs, the title, the words in Wyatt's small markup
- * (`bookText.ts`), the demo on the right when there is one (section 6), and
- * the page's cut-outs. The contents and the back cover have their own looks
+ * One page of the booklet (78-the-booklet.md, sections 4.3 to 4.4 and 7;
+ * 81-booklet-second-edition.md, sections 4 and 5): the section and part tabs,
+ * the title, the words in Wyatt's small markup (`bookText.ts`), the demo on
+ * the right when there is one, and the page's cut-outs: on it, behind it and
+ * around it. The contents and the back cover have their own looks
  * (`ContentsPage.tsx`, `BackCover` below).
  */
 import {
+  Fragment,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -16,18 +18,31 @@ import {
 import { BALANCE } from '../../config/balance';
 import { bookArt } from '../../content/booklet/art';
 import { BOOK_PAGES } from '../../content/booklet/pages';
-import { BOOK_SECTION_BY_ID, type ArtPlace, type BookPage } from '../../content/booklet/sections';
+import {
+  BOOK_SECTION_BY_ID,
+  type ArtMotion,
+  type ArtPlace,
+  type BookPage,
+} from '../../content/booklet/sections';
 import { asset } from '../../config/assets';
 import { sfx } from '../../audio/engine';
 import { addedChallenges } from '../levels/howHard';
 import { pageColor } from './bookPages';
-import { parseBook, type Block, type Inline } from './bookText';
+import { DOES } from '../game/wheel';
+import { parseBook, partsOf, type Block, type Inline } from './bookText';
 import { BOOK_DEMOS } from './demos';
-import { artBox, columns, panelBox, reserveFor, type Box } from './layout';
+import { HeadingIcon } from './HeadingIcons';
+import {
+  artBox,
+  columns,
+  cornerIn,
+  onBox,
+  panelBox,
+  reserveFor,
+  WORDS_SHARE,
+  type Box,
+} from './layout';
 import styles from './Booklet.module.css';
-
-/** Long lists on a page without a demo go in two columns (Claude's call, 4.3). */
-const LONG_LIST = 7;
 
 const boxStyle = (b: Box): CSSProperties => ({
   left: b.left,
@@ -80,91 +95,140 @@ function InlineWords({
 /** The acorn's picture (the title's pixel cursor, section 7). */
 const ACORN = asset('title/title-cursor-acorn.png');
 
+/** A heading's words without their marks, for a screen reader. */
+const plain = (pieces: readonly Inline[]): string =>
+  pieces.map((p) => (p.t === 'text' ? p.s : p.t === 'link' ? p.words : plain(p.children))).join('');
+
 /** The blocks as React elements. The secret line shows only once its acorn is tapped. */
 export function BookText({
   blocks,
   onLink,
-  full,
   secretOpen,
   onSecret,
 }: {
   blocks: readonly Block[];
   onLink(page: string): void;
-  /** Words across the whole page (no demo): long lists in two columns. */
-  full: boolean;
   secretOpen: boolean;
   onSecret(): void;
 }) {
-  return blocks.map((b, i) => {
-    switch (b.kind) {
-      case 'heading':
-        return (
-          <h3 key={i}>
-            <InlineWords pieces={b.inline} onLink={onLink} />
-          </h3>
-        );
-      case 'para':
-        return (
-          <p key={i}>
-            <InlineWords pieces={b.inline} onLink={onLink} />
-          </p>
-        );
-      case 'note':
-        return (
-          <p key={i} className={styles.note}>
-            <InlineWords pieces={b.inline} onLink={onLink} />
-          </p>
-        );
-      case 'list':
-        return (
-          <ul key={i} data-long={(full && b.items.length >= LONG_LIST) || undefined}>
-            {b.items.map((item, j) => (
-              <li key={j}>
-                <InlineWords pieces={item} onLink={onLink} />
-              </li>
-            ))}
-          </ul>
-        );
-      case 'steps':
-        return (
-          <ol key={i}>
-            {b.items.map((item, j) => (
-              <li key={j}>
-                <InlineWords pieces={item} onLink={onLink} />
-              </li>
-            ))}
-          </ol>
-        );
-      case 'live': {
-        const items = addedChallenges('blackDiamond');
-        return (
-          <ul key={i} data-long={(full && items.length >= LONG_LIST) || undefined}>
-            {items.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        );
-      }
-      case 'secret':
-        return secretOpen ? (
-          <div key={i} className={styles.secret} data-secret="">
-            <button
-              type="button"
-              className={styles.secretAcorn}
-              aria-label="Fold the secret away"
-              onClick={onSecret}
-            >
-              <img src={ACORN} alt="" draggable={false} />
-            </button>
-            <span>
-              <InlineWords pieces={b.inline} onLink={onLink} />
-            </span>
-          </div>
-        ) : null;
-      case 'unknown':
-        return null;
-    }
+  // The heading whose icon was tapped: its line shows, or its part is lit.
+  const [tapped, setTapped] = useState<number | null>(null);
+  return partsOf(blocks).map((part, i) => {
+    const on = tapped === i;
+    const words = part.blocks.map((b, j) => (
+      <BlockView
+        key={j}
+        block={b}
+        onLink={onLink}
+        secretOpen={secretOpen}
+        onSecret={onSecret}
+        on={on}
+        onIcon={() => setTapped(on ? null : i)}
+      />
+    ));
+    return part.lights ? (
+      <div key={i} className={styles.modePart} data-lit={on || undefined}>
+        {words}
+      </div>
+    ) : (
+      <Fragment key={i}>{words}</Fragment>
+    );
   });
+}
+
+function BlockView({
+  block: b,
+  onLink,
+  secretOpen,
+  onSecret,
+  on,
+  onIcon,
+}: {
+  block: Block;
+  onLink(page: string): void;
+  secretOpen: boolean;
+  onSecret(): void;
+  /** Its heading's icon was tapped. */
+  on: boolean;
+  onIcon(): void;
+}) {
+  switch (b.kind) {
+    case 'heading': {
+      const words = <InlineWords pieces={b.inline} onLink={onLink} />;
+      if (!b.icon) return <h3>{words}</h3>;
+      return (
+        <>
+          <h3 data-icon={b.icon.kind}>
+            <HeadingIcon icon={b.icon} words={plain(b.inline)} on={on} onTap={onIcon} />
+            <span>{words}</span>
+          </h3>
+          {b.icon.kind === 'wheel' && on && (
+            <p className={styles.does} aria-live="polite">
+              {DOES[b.icon.id]}
+            </p>
+          )}
+        </>
+      );
+    }
+    case 'para':
+      return (
+        <p>
+          <InlineWords pieces={b.inline} onLink={onLink} />
+        </p>
+      );
+    case 'note':
+      return (
+        <p className={styles.note}>
+          <InlineWords pieces={b.inline} onLink={onLink} />
+        </p>
+      );
+    case 'list':
+      return (
+        <ul>
+          {b.items.map((item, j) => (
+            <li key={j}>
+              <InlineWords pieces={item} onLink={onLink} />
+            </li>
+          ))}
+        </ul>
+      );
+    case 'steps':
+      return (
+        <ol>
+          {b.items.map((item, j) => (
+            <li key={j}>
+              <InlineWords pieces={item} onLink={onLink} />
+            </li>
+          ))}
+        </ol>
+      );
+    case 'live':
+      return (
+        <ul>
+          {addedChallenges('blackDiamond').map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      );
+    case 'secret':
+      return secretOpen ? (
+        <div className={styles.secret} data-secret="">
+          <button
+            type="button"
+            className={styles.secretAcorn}
+            aria-label="Fold the secret away"
+            onClick={onSecret}
+          >
+            <img src={ACORN} alt="" draggable={false} />
+          </button>
+          <span>
+            <InlineWords pieces={b.inline} onLink={onLink} />
+          </span>
+        </div>
+      ) : null;
+    case 'unknown':
+      return null;
+  }
 }
 
 // ------------------------------------------------------------ the cut-outs
@@ -176,29 +240,75 @@ export function BookText({
  */
 const DOUBLED: ReadonlySet<string> = new Set(['wordmark']);
 
-/** One cut-out, with the words on its board (the signpost). */
+/** One loop of each motion, in ms (81, section 4.3; the same times as Booklet.module.css). */
+const LOOP_MS: Record<ArtMotion, number> = {
+  bob: 4500,
+  sway: 6000,
+  spin: 60000,
+  drift: 9000,
+  breathe: 4000,
+};
+
+/** Where in its loop a cut-out starts, from its name, so no two move in step. */
+const loopStart = (art: string, motion: ArtMotion): number =>
+  [...art].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7) % LOOP_MS[motion];
+
+/** One cut-out, turned, mirrored and moving as its place says, with the words on its board (the signpost). */
 export function ArtPiece({ place, box }: { place: ArtPlace; box: Box }) {
   const src = bookArt(place.art);
+  const turned = [
+    place.rotate ? `rotate(${place.rotate}deg)` : '',
+    // Mirrored before it's turned: CSS works from the right.
+    place.flip ? 'scaleX(-1)' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
   return (
-    <div className={styles.art} style={boxStyle(box)} data-art={place.art}>
-      <img src={src} alt="" draggable={false} decoding="async" />
-      {DOUBLED.has(place.art) && (
-        <img className={styles.artTwice} src={src} alt="" draggable={false} decoding="async" />
-      )}
-      {place.label && (
-        <span className={styles.artLabel} style={{ fontSize: Math.round(box.height * 0.095) }}>
-          {place.label}
-        </span>
-      )}
+    <div className={styles.art} style={boxStyle(box)} data-art={place.art} data-at={place.at}>
+      <div
+        className={styles.artMove}
+        data-motion={place.motion}
+        style={
+          place.motion ? { animationDelay: `-${loopStart(place.art, place.motion)}ms` } : undefined
+        }
+      >
+        <div className={styles.artTurn} style={turned ? { transform: turned } : undefined}>
+          <img src={src} alt="" draggable={false} decoding="async" />
+          {DOUBLED.has(place.art) && (
+            <img className={styles.artTwice} src={src} alt="" draggable={false} decoding="async" />
+          )}
+          {place.label && (
+            <span className={styles.artLabel} style={{ fontSize: Math.round(box.height * 0.095) }}>
+              {place.label}
+            </span>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
 
-/** A page's cut-outs on the computer stage (hidden on a phone, 4.4). */
+const key = (page: BookPage, place: ArtPlace) => `${page.id}:${place.art}`;
+
+/** A page's cut-outs around it, over its edges, on the computer stage (hidden on a phone, 4.4). */
 export function PageArt({ page }: { page: BookPage }) {
-  return page.art.map((place) => (
-    <ArtPiece key={`${page.id}:${place.art}`} place={place} box={artBox(place)} />
-  ));
+  return page.art
+    .filter((a) => a.at !== 'on' && a.at !== 'edge')
+    .map((place) => <ArtPiece key={key(page, place)} place={place} box={artBox(place)} />);
+}
+
+/** Its cut-outs out from behind its edges (81, section 4.2): drawn under the page. */
+export function EdgeArt({ page }: { page: BookPage }) {
+  return page.art
+    .filter((a) => a.at === 'edge')
+    .map((place) => <ArtPiece key={key(page, place)} place={place} box={artBox(place)} />);
+}
+
+/** Its cut-outs on the page itself: over the cream, under the words and the demo. */
+export function OnArt({ page }: { page: BookPage }) {
+  return page.art
+    .filter((a) => a.at === 'on')
+    .map((place) => <ArtPiece key={key(page, place)} place={place} box={onBox(place)} />);
 }
 
 // ------------------------------------------------------------ a page
@@ -252,11 +362,14 @@ export interface PageProps {
 export function SectionPage({ page, index, phone, stage, live, onLink, tabButtons }: PageProps) {
   const section = BOOK_SECTION_BY_ID.get(page.section!)!;
   const blocks = useMemo(() => parseBook(page.text), [page.text]);
-  const demo = page.demo ? BOOK_DEMOS[page.demo] : undefined;
-  const panel = panelBox(page, phone, stage);
+  const layout = page.layout ?? 'split';
+  // A `words` page has no TRY IT box: its headings' icons are its demo (81, section 5.1).
+  const demo = page.demo && layout !== 'words' ? BOOK_DEMOS[page.demo] : undefined;
+  const panel = panelBox(phone, stage);
   const cols = columns(page, !!demo);
   const wordsReserve = phone ? 0 : reserveFor(cols.words, page.art);
-  const demoReserve = phone || !cols.demo ? 0 : reserveFor(cols.demo, page.art);
+  const corner = phone || !cols.demo ? 0 : cornerIn(cols.demo, page.art);
+  const demoReserve = demo?.keepClear && !phone ? reserveFor(cols.demo!, page.art) : 0;
   const wordsRef = useRef<HTMLDivElement>(null);
   const scrolls = useFitCheck(wordsRef, page, live, phone);
   const [secretOpen, setSecretOpen] = useState(false);
@@ -290,14 +403,20 @@ export function SectionPage({ page, index, phone, stage, live, onLink, tabButton
           </span>
         )}
       </div>
+      {!phone && <OnArt page={page} />}
       <div className={styles.body} data-full={!demo || undefined}>
-        <div className={styles.wordsWrap} style={{ marginBottom: wordsReserve }}>
+        <div
+          className={styles.wordsWrap}
+          style={{
+            marginBottom: wordsReserve,
+            flex: `0 0 ${phone ? (demo ? `${WORDS_SHARE.phone.split * 100}%` : '100%') : `${cols.words.width}px`}`,
+          }}
+        >
           <div ref={wordsRef} className={styles.words} data-scrolls={scrolls || undefined}>
             <h2 className={styles.title}>{page.title}</h2>
             <BookText
               blocks={blocks}
               onLink={onLink}
-              full={!demo}
               secretOpen={secretOpen}
               onSecret={toggleSecret}
             />
@@ -321,7 +440,15 @@ export function SectionPage({ page, index, phone, stage, live, onLink, tabButton
           )}
         </div>
         {demo && (
-          <div className={styles.demo} style={{ marginBottom: demoReserve }}>
+          <div
+            className={styles.demo}
+            style={
+              {
+                marginBottom: demoReserve,
+                '--corner': `${demoReserve ? 0 : corner}px`,
+              } as CSSProperties
+            }
+          >
             <span className={styles.tryIt}>TRY IT</span>
             <p className={styles.prompt}>{demo.prompt}</p>
             <div className={styles.demoStage} data-demo={page.demo}>
@@ -344,7 +471,7 @@ export function BackCover({
   tabButtons,
 }: PageProps & { onContents(): void; onClose(): void }) {
   const blocks = useMemo(() => parseBook(page.text), [page.text]);
-  const panel = panelBox(page, phone, stage);
+  const panel = panelBox(phone, stage);
   return (
     <section
       className={styles.panel}
@@ -357,7 +484,7 @@ export function BackCover({
         {phone && <span className={styles.tabButtons}>{tabButtons}</span>}
       </div>
       <div className={styles.backBody}>
-        <BookText blocks={blocks} onLink={() => {}} full secretOpen={false} onSecret={() => {}} />
+        <BookText blocks={blocks} onLink={() => {}} secretOpen={false} onSecret={() => {}} />
         <div className={styles.backButtons}>
           <button type="button" className={styles.btn} data-main="" onClick={onContents}>
             BACK TO CONTENTS

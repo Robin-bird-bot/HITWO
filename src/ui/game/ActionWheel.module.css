@@ -75,6 +75,18 @@
   background: #fff6dc;
 }
 
+/* One button off the ring (the booklet's headings), in the line it's put in. */
+.button[data-alone] {
+  position: relative;
+  flex: none;
+}
+
+/* A long badge ("No Energy lost") runs on to the right, under the heading's words. */
+.button[data-alone] .cost {
+  left: 0;
+  transform: none;
+}
+
 /* Sit by the Fire while someone here sits there already: orange, joining pays (Phase 12c). */
 .button[data-lit] {
   background: #f0875a;
