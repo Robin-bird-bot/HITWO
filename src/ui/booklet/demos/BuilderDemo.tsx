@@ -70,9 +70,9 @@ export function BuilderDemo({ phone }: DemoProps) {
     setPicked(pickTeam(lineup, (id) => lockOf(id, unlocked, dev) === 'open', Math.random));
 
   return (
-    <DemoColumn phone={phone}>
-      <div className={styles.builderBoard} {...off.props()}>
-        <Board width={660} height={470}>
+    <DemoColumn phone={phone} side>
+      <div className={`${styles.builderBoard} ${styles.sideMain}`} {...off.props()}>
+        <Board width={660} height={phone ? 545 : 470}>
           <div className={team.yours}>
             <span className={`${parch.pix} ${team.label}`}>YOUR TEAM</span>
             <div className={team.bigSpots}>

@@ -790,7 +790,7 @@ function Front({
           )}
           <Portrait data={data} foil={look?.foil} art={art} />
         </div>
-        <span className={styles.sp} title={data.family}>
+        <span className={styles.sp} title={data.family} data-family="">
           <FamilyMark icon={data.baseFamily} className={styles.spMark} />
         </span>
         <div className={styles.band}>

@@ -1,7 +1,13 @@
 /** Small words and numbers the booklet demos share (81-booklet-second-edition.md, section 7). */
 import { BALANCE } from '../../../config/balance';
+import type { DifficultyId, HikeLength } from '../../../config/difficulty';
+import { ITEMS } from '../../../content/items';
+import { RESOURCE_BY_ID } from '../../../content/resources';
 import { emptyChance, type GameState } from '../../../engine';
+import { slotsFor } from '../../../engine/run';
 import { isExhausted, isFamished, isFatigued, isHungry } from '../../../engine/thresholds';
+import { bundleParts, type BundleSymbol, type ReelSymbol } from '../../../packing/logic';
+import { levelFacts } from '../../levels/howHard';
 import { demoHiker } from './demoState';
 
 /** "+0.8", "−1.2" or "0", with a real minus sign. */
@@ -64,3 +70,30 @@ export const nightPoints = (morale: number): number =>
   Math.round(
     (BALANCE.nightEvents.chance.lowMorale.find((l) => morale <= l.atMost)?.add ?? 0) * 100,
   );
+
+/** How long a hike at this level is: "2 biomes of 7 tiles.", or Black Diamond's one long biome. */
+export function hikeWords(level: DifficultyId, length: HikeLength): string {
+  const { tiles, areas } = levelFacts(level);
+  return areas
+    ? `1 long biome of ${tiles} tiles, in ${areas.count} areas.`
+    : `${slotsFor(length).length} biomes of ${tiles} tiles.`;
+}
+
+/** What a bundle holds: "2 Wood", "1 Stone", "1 cap". */
+function bundleWords(b: BundleSymbol): string[] {
+  const counts = new Map<string, number>();
+  for (const p of bundleParts(b)) {
+    const name = p === 'cap' ? 'cap' : (RESOURCE_BY_ID.get(p)?.name ?? p);
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return [...counts].map(([name, n]) => `${n} ${name}${name === 'cap' && n > 1 ? 's' : ''}`);
+}
+
+/** What the Resource Slots' reels landed on (`slots`): "You got Crutches, 1 Salt and 1 Grass." */
+export function gotWords(landed: readonly ReelSymbol[]): string {
+  const words = landed.flatMap((v) =>
+    v.kind === 'bundle' ? bundleWords(v) : [ITEMS[v.itemId]?.name ?? ''],
+  );
+  const last = words.pop() ?? '';
+  return `You got ${words.length ? `${words.join(', ')} and ` : ''}${last}.`;
+}

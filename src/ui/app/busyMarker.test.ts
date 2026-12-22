@@ -132,7 +132,10 @@ describe('68 §5: the marker is set and cleared around each moment', () => {
     source('reveal', revealSource, /useBusy\('reveal', !resumed \|\| lifting\)/);
     source('minigame', flowSource, /useBusy\('minigame', !testMode, \{ again: stage \}\)/);
     source('pack', packSource, /useBusy\('pack', !!first, \{ finishes: true \}\)/);
-    source('reel', reelSource, /useBusy\('levelReel', true, \{ finishes: true \}\)/);
+    // Every reel but the booklet's demo of it (81, section 7), which the night never asks for.
+    source('reel', reelSource, /useBusy\('levelReel', !demo, \{ finishes: true \}\)/);
+    expect(campSource).toMatch(/<LevelReel\s/);
+    expect(campSource.split('<LevelReel')[1]!.split('/>')[0]).not.toMatch(/\bdemo\b/);
     source('summit', summitSource, /useBusy\('summit', guarded, \{ finishes: true \}\)/);
     // The summit from a hike's own end, not a Past Hike's replay.
     expect(hikeEndSource).toMatch(/<SummitScreen\s+guarded\s+pickedUp=\{pickedUp\}/);

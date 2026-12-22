@@ -52,7 +52,7 @@ export function WheelDemo({ phone, onLink }: DemoProps) {
   };
 
   return (
-    <DemoColumn phone={phone}>
+    <DemoColumn phone={phone} side>
       <BookBoard state={state} hikers={[wyatt]} selectedId="wyatt" view={VIEW}>
         {(map) => (
           <BookWheel

@@ -4,6 +4,9 @@
  */
 const keys = (n: number) => `${n} golden key${n === 1 ? '' : 's'}`;
 
+/** The unlock: the padlock pops and falls, and the card flips over to the hiker (~600 ms). */
+export const UNLOCK_MS = 600;
+
 export const UNLOCK = 'UNLOCK';
 export const USE_PRISM_KEY = 'USE A PRISMATIC KEY';
 export const GO_TO_SHOP = 'GO TO THE SHOP';

@@ -260,6 +260,11 @@
   font-family: var(--font-pixel);
 }
 
+/* The booklet's narrower reel: its odds on two rows. */
+.box[data-narrow] .odds {
+  flex-wrap: wrap;
+}
+
 .odds span {
   display: flex;
   gap: 6px;

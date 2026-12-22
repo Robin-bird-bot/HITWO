@@ -1,7 +1,8 @@
 /**
  * Pieces Hiker Select's two layouts share (the 1600 × 1000 stage and the
- * phone stage, 71-phone-select-and-audit.md, section 10): the key's glyph, a category's glyph, a tag in a player color and a spot's
- * color tag with its picker.
+ * phone stage, 71-phone-select-and-audit.md, section 10): the key's glyph, a
+ * Locked card's padlock, a category's glyph, a tag in a player color and a
+ * spot's color tag with its picker.
  */
 import {
   useEffect,
@@ -25,6 +26,34 @@ export function KeyIcon({ size = 16 }: { size?: number }) {
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="7" cy="12" r="4.5" fill="none" stroke="currentColor" strokeWidth="2.5" />
       <path d="M11 12h11M18 12v4M21 12v3" stroke="currentColor" strokeWidth="2.5" fill="none" />
+    </svg>
+  );
+}
+
+/** A padlock: its shackle opens when the hiker is unlocked. */
+export function Padlock() {
+  return (
+    <svg viewBox="0 0 40 48" aria-hidden="true">
+      <path
+        data-shackle
+        d="M11 22v-8a9 9 0 0 1 18 0v8"
+        fill="none"
+        stroke="#e9b44c"
+        strokeWidth="5"
+        strokeLinecap="round"
+      />
+      <rect
+        x="4"
+        y="21"
+        width="32"
+        height="25"
+        rx="5"
+        fill="#e9b44c"
+        stroke="#1d2220"
+        strokeWidth="2.5"
+      />
+      <circle cx="20" cy="31" r="3.5" fill="#1d2220" />
+      <rect x="18.5" y="32" width="3" height="7" rx="1.5" fill="#1d2220" />
     </svg>
   );
 }

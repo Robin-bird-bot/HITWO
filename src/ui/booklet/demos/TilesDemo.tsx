@@ -65,7 +65,7 @@ export function TilesDemo({ phone }: DemoProps) {
   const [picked, setPicked] = useState<SpecialSpace | SideFeature | null>(null);
   const pickedLook = picked ? tipOf(picked) : null;
   return (
-    <DemoColumn phone={phone}>
+    <DemoColumn phone={phone} side>
       <Board width={BOARD.w} height={BOARD.h} className={styles.map}>
         <div className={styles.world}>
           {tiles.map((tile, i) => {

@@ -4,7 +4,7 @@
  * cards, turning and choosing, and taking. `scene.ts` moves it all; this
  * draws it, says the words and keeps the pass (`passStore.ripPack` when it
  * tears, `passStore.collectRepeat` as each repeat turns, `passStore.keepHikers`
- * on TAKE or COLLECT).
+ * on TAKE or COLLECT; the booklet's pack has its own `keeper`).
  *
  * Repeats pay a little as they turn (56-custom-black-diamond-and-shop.md,
  * section 23; 59-injuries-slots-and-black-diamond.md, section 11): the card
@@ -31,7 +31,14 @@ import {
 import { sfx } from '../../../audio/engine';
 import { BALANCE } from '../../../config/balance';
 import { PACKS, RARITY_COLORS, type PackId } from '../../../content/packs';
-import { drawnCards, type KeptPack, type PackCard, type Reward } from '../../../store/packOpening';
+import {
+  drawnCards,
+  type Collected,
+  type KeptPack,
+  type PackCard,
+  type Reward,
+  type Ripped,
+} from '../../../store/packOpening';
 import { passStore } from '../../app/gameStore';
 import { deviceLine, lighter, useIsPhone } from '../../app/device';
 import { useReducedMotion } from '../../app/useReducedMotion';
@@ -89,6 +96,16 @@ import {
 
 const O = BALANCE.ui.shop.opening;
 
+/**
+ * What keeps the pass as a pack opens: the pass store, or a made-up pass's
+ * (the booklet's pack, 81-booklet-second-edition.md, section 7).
+ */
+export interface PackKeeper {
+  ripPack(passId: string, index: number, inner?: number): Ripped | null;
+  collectRepeat(passId: string, index: number, id: string): Collected | null;
+  keepHikers(passId: string, index: number, chosen: readonly string[]): KeptPack | null;
+}
+
 interface Drawn {
   pack: PackId;
   type?: string;
@@ -118,6 +135,8 @@ export function PackRip({
   pack,
   inBundle,
   forceLighter = false,
+  keeper = passStore,
+  closeLabel = BACK_TO_SHOP,
   onStage,
   onBack,
   onClose,
@@ -132,6 +151,10 @@ export function PackRip({
   inBundle: boolean;
   /** The crash guard: Lighter whatever the setting (68-hike-lag-and-crashes.md, section 5). */
   forceLighter?: boolean;
+  /** Who keeps what it gives (the pass store). */
+  keeper?: PackKeeper;
+  /** The button at the end, for a pack on its own. */
+  closeLabel?: string;
   onStage(s: RipStage): void;
   /** BACK TO THE PACKS (a bundle's pack is done). */
   onBack(kept: KeptPack | null): void;
@@ -191,7 +214,7 @@ export function PackRip({
    */
   const collect = (i: number) => {
     const id = ids.current[i];
-    const out = id ? passStore.collectRepeat(passId, index, id) : null;
+    const out = id ? keeper.collectRepeat(passId, index, id) : null;
     if (!out) return;
     setDrawn((d) =>
       d ? { ...d, cards: d.cards.map((c, k) => (k === i ? { ...out.card, paid: true } : c)) } : d,
@@ -241,7 +264,7 @@ export function PackRip({
       },
       {
         rip: () => {
-          const r = passStore.ripPack(passId, index, inner);
+          const r = keeper.ripPack(passId, index, inner);
           if (!r) {
             live.current.onClose();
             return null;
@@ -325,7 +348,7 @@ export function PackRip({
     drawn.cards.forEach((c, i) => {
       if (c.have && c.step && !c.paid) collect(i);
     });
-    const out = passStore.keepHikers(
+    const out = keeper.keepHikers(
       passId,
       index,
       picked.filter((i) => mini || choosable.includes(i)).map((i) => drawn.cards[i]!.id),
@@ -562,7 +585,7 @@ export function PackRip({
               onClick={() => (inBundle ? onBack(kept) : onClose())}
               data={inBundle ? 'back-to-packs' : 'back-to-shop'}
             >
-              {inBundle ? BACK_TO_PACKS : BACK_TO_SHOP}
+              {inBundle ? BACK_TO_PACKS : closeLabel}
             </Btn>
           )}
         </div>

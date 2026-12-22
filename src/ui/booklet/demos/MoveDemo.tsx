@@ -196,7 +196,7 @@ export function MoveDemo({ phone }: DemoProps) {
   };
 
   return (
-    <DemoColumn phone={phone} innerRef={boardRef}>
+    <DemoColumn phone={phone} side innerRef={boardRef}>
       <BookBoard
         state={state}
         hikers={shown}

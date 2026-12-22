@@ -33,20 +33,15 @@ import {
   type CampStep,
 } from './campRecap';
 import { LevelReel } from './LevelReel';
+import { PartyBar } from './PartyBar';
+import { scatter } from './scatter';
 import styles from './NightCamp.module.css';
 
 const C = BALANCE.ui.overhaul.camp;
 const waitingRolls = (state: GameState) => partyOf(state).rolls ?? [];
 const ROMAN = ['', 'I', 'II', 'III'];
-const CONFETTI = ['#E9B44C', '#9466C4', '#fff3c4', '#E2683C', '#4A8FD4'];
 /** The strip's nights, each this wide (stage px). */
 const NIGHT_W = 333;
-
-/** A steady scatter (the same each time), 0–1. */
-const scatter = (i: number, k: number) => {
-  const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
-  return x - Math.floor(x);
-};
 
 export function NightCamp({
   state,
@@ -380,30 +375,16 @@ export function NightCamp({
           {Math.abs(plan.total)} XP TODAY
         </p>
 
-        <div className={styles.xp}>
-          <div className={styles.level} key={`lv-${shownLevel}`} data-pop={leveled ?? undefined}>
-            <span>PARTY LV</span>
-            <b>{shownLevel}</b>
-            {stamped !== undefined && !reduced && <Confetti />}
-          </div>
-          <div
-            className={styles.bar}
-            data-flash={stamped ?? undefined}
-            data-bonus={(reelUp && reelBonus > 0) || undefined}
-          >
-            <i style={{ width: `${width * 100}%` }}>
-              <s />
-            </i>
-          </div>
-          <span className={styles.num}>
-            {Math.max(0, Math.round(into))} / {ofSize} XP
-          </span>
-          {stamped !== undefined && (
-            <div key={`stamp-${stamped}`} className={styles.stamp} role="status">
-              PARTY LEVEL {stamped}!
-            </div>
-          )}
-        </div>
+        <PartyBar
+          level={shownLevel}
+          pop={leveled !== undefined}
+          share={width}
+          into={into}
+          of={ofSize}
+          stamped={stamped}
+          bonus={reelUp && reelBonus > 0}
+          reduced={reduced}
+        />
 
         {reelUp && rolling !== null && (
           <LevelReel
@@ -481,40 +462,5 @@ function Moon({ k }: { k: number }) {
       <circle r="24" fill="#fff3c4" mask={`url(#${id})`} />
       <circle r="24" fill="none" stroke="#fff3c4" strokeOpacity="0.35" strokeWidth="1.5" />
     </svg>
-  );
-}
-
-/** A burst of confetti from the level badge. */
-function Confetti() {
-  const bits = useMemo(
-    () =>
-      Array.from({ length: 46 }, (_, i) => {
-        const angle = scatter(i, 7) * Math.PI * 2;
-        const far = 90 + scatter(i, 8) * 160;
-        return {
-          dx: Math.cos(angle) * far,
-          dy: Math.sin(angle) * far - 60,
-          spin: (scatter(i, 9) - 0.5) * 720,
-          color: CONFETTI[i % CONFETTI.length]!,
-        };
-      }),
-    [],
-  );
-  return (
-    <span className={styles.confetti} aria-hidden="true">
-      {bits.map((b, i) => (
-        <i
-          key={i}
-          style={
-            {
-              background: b.color,
-              '--dx': `${b.dx}px`,
-              '--dy': `${b.dy}px`,
-              '--spin': `${b.spin}deg`,
-            } as CSSProperties
-          }
-        />
-      ))}
-    </span>
   );
 }

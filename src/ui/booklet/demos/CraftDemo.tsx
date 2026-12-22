@@ -18,6 +18,7 @@ import { partImages } from '../../craft/partImages';
 import { partWords, rowFor } from '../../craft/recipeRows';
 import { TYPE_LOOK } from '../../items/itemLook';
 import { Bag } from '../../panels/TurnPanel';
+import { ComputerBox } from '../../stage/ComputerBox';
 import { DemoButton, DemoButtons, DemoColumn, DemoLine, DemoWindow } from './DemoParts';
 import { craftGame, craftReady, demoHiker } from './demoState';
 import type { DemoProps } from './index';
@@ -104,20 +105,22 @@ export function CraftDemo({ phone }: DemoProps) {
       </DemoButtons>
       {open && (
         <DemoWindow>
-          <CraftWindow
-            state={state}
-            hikerId="wyatt"
-            tab="craft"
-            simple={false}
-            only={{ key: basicKey(open, 1), type: open }}
-            onTab={() => undefined}
-            onDispatch={(action) => {
-              if (validateAction(state, action)) return false;
-              game.dispatch(action);
-              return true;
-            }}
-            onClose={() => setOpen(null)}
-          />
+          <ComputerBox z="1">
+            <CraftWindow
+              state={state}
+              hikerId="wyatt"
+              tab="craft"
+              simple={false}
+              only={{ key: basicKey(open, 1), type: open }}
+              onTab={() => undefined}
+              onDispatch={(action) => {
+                if (validateAction(state, action)) return false;
+                game.dispatch(action);
+                return true;
+              }}
+              onClose={() => setOpen(null)}
+            />
+          </ComputerBox>
         </DemoWindow>
       )}
     </DemoColumn>

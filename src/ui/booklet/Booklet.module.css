@@ -9,6 +9,7 @@
   position: fixed;
   inset: 0;
   z-index: 1000;
+  overflow: clip;
 }
 
 .letterbox {
@@ -32,6 +33,11 @@
   font-family: var(--words);
   user-select: none;
   -webkit-user-select: none;
+}
+
+/* On a phone the backdrop and the demos' windows reach the screen's edges, past the safe area. */
+.book[data-phone] {
+  overflow: visible;
 }
 
 /* ------------------------------------------------------------ the backdrop (4.1) */
@@ -587,6 +593,14 @@
   padding: 24px 30px 30px 38px;
 }
 
+/* What a demo draws over the whole page: Meet the Hikers' callout lines (81, section 7). */
+.pageLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
 /* Its width is the layout's (layout.ts, `columns`). */
 .wordsWrap {
   position: relative;
@@ -648,6 +662,15 @@
 
 .words li::marker {
   color: var(--color);
+}
+
+/* The step a demo lit (Starting a Hike). */
+.words li[data-lit] {
+  border-radius: 8px;
+  background: #fdf6ec;
+  box-shadow:
+    0 0 0 4px #fdf6ec,
+    0 0 0 6.5px var(--light);
 }
 
 /* A page whose words are a little too long: its lines closer, instead of scrolling. */
@@ -795,6 +818,7 @@
 .windowLayer {
   position: absolute;
   inset: 0;
+  z-index: 20;
   pointer-events: none;
 }
 
