@@ -93,6 +93,25 @@ export const POSTER_KEYS: readonly string[] = [
   'snagged-pack',
   'logjam',
   'fossil-dig',
+  // Dec 21 (77-new-hikers-citro-tub-and-sounds.md, section 8), in the spec's
+  // order. Raccoon Shuffle, the opportunity, keeps the id `roccos-shell-game`
+  // (section 7), and Bountiful Ranger Station has its own now (it used the
+  // Abandoned one's). Trail Blocked! gets one per version, by its `version`.
+  'leaf-search',
+  'beach-glass',
+  'trail-blazes',
+  'mosquito-swatter',
+  'wrong-turn',
+  'ember-watch',
+  'roccos-shell-game',
+  'bountiful-ranger-station',
+  'cocoa-counter',
+  'raccoon-cards',
+  'trail-blocked--chop',
+  'trail-blocked--rockslide',
+  'trail-blocked--river',
+  'trail-blocked--animals',
+  'sketchy-bridge',
 ];
 
 const HAS_POSTER = new Set(POSTER_KEYS);

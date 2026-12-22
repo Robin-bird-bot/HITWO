@@ -15,8 +15,9 @@ const card = (id: string) => CARDS[id] as ChallengeDef;
 
 describe('49 section 8.1: the posters', () => {
   it('lists every file in posters/, and only those', () => {
-    // 55 on Dec 5 (49), 15 more on Dec 6 (50, section 11), 10 more on Dec 11 (62, section 1).
-    expect(onDisk).toHaveLength(80);
+    // 55 on Dec 5 (49), 15 more on Dec 6 (50, section 11), 10 more on Dec 11 (62, section 1),
+    // 15 more on Dec 21 (77, section 8).
+    expect(onDisk).toHaveLength(95);
     expect([...POSTER_KEYS].sort()).toEqual(onDisk);
   });
 
@@ -38,7 +39,7 @@ describe('49 section 8.1: the posters', () => {
     }
   });
 
-  it('has the version posters of Stay on the Trail, Crossing and Eagle Attack!', () => {
+  it('has the version posters of Stay on the Trail, Crossing, Eagle Attack! and Trail Blocked!', () => {
     const versions = POSTER_KEYS.filter((k) => k.includes('--')).sort();
     expect(versions).toEqual(
       [
@@ -52,6 +53,10 @@ describe('49 section 8.1: the posters', () => {
         'stay-on-the-trail--ridgeline',
         'stay-on-the-trail--riverbank',
         'stay-on-the-trail--switchbacks',
+        'trail-blocked--animals',
+        'trail-blocked--chop',
+        'trail-blocked--river',
+        'trail-blocked--rockslide',
       ].sort(),
     );
   });
@@ -70,7 +75,8 @@ describe('49 section 8.1: the posters', () => {
     expect(posterKeyOf(card('honey-beekout'))).toBe('honey-beekout');
     // Bear Attack! has versions but one poster for all of them.
     expect(posterKeyOf(card('bear-attack'), 1)).toBe('bear-attack');
-    expect(posterKeyOf(card('ember-watch'))).toBeUndefined();
+    // Still none (77, section 8): Blisters shows POSTER COMING SOON.
+    expect(posterKeyOf(card('blisters'))).toBeUndefined();
   });
 });
 
@@ -88,8 +94,8 @@ describe('62 section 1: the ten Dec 11 posters', () => {
     'fossil-dig',
   ];
 
-  it('are listed last, in the spec’s order, each with its file', () => {
-    expect(POSTER_KEYS.slice(-10)).toEqual(DEC11);
+  it('come before Dec 21’s, in the spec’s order, each with its file', () => {
+    expect(POSTER_KEYS.slice(-25, -15)).toEqual(DEC11);
     for (const key of DEC11) expect(onDisk, key).toContain(key);
   });
 
@@ -107,5 +113,45 @@ describe('62 section 1: the ten Dec 11 posters', () => {
 
   it('Pile Dive’s poster is pile-jump, its kept id', () => {
     expect(posterKeyOf(card('pile-jump'))).toBe('pile-jump');
+  });
+});
+
+describe('77 section 8: the fifteen Dec 21 posters', () => {
+  const DEC21 = [
+    'leaf-search',
+    'beach-glass',
+    'trail-blazes',
+    'mosquito-swatter',
+    'wrong-turn',
+    'ember-watch',
+    'roccos-shell-game',
+    'bountiful-ranger-station',
+    'cocoa-counter',
+    'raccoon-cards',
+    'trail-blocked--chop',
+    'trail-blocked--rockslide',
+    'trail-blocked--river',
+    'trail-blocked--animals',
+    'sketchy-bridge',
+  ];
+
+  it('are listed last, in the spec’s order, each with its file', () => {
+    expect(POSTER_KEYS.slice(-15)).toEqual(DEC21);
+    for (const key of DEC21) expect(onDisk, key).toContain(key);
+  });
+
+  it('each shows on its own card, and Trail Blocked! has one per version', () => {
+    for (const key of DEC21.filter((k) => !k.includes('--'))) {
+      expect(posterKeyOf(card(key)), key).toBe(key);
+    }
+    expect([0, 1, 2, 3].map((v) => posterKeyOf(card('trail-blocked'), v))).toEqual([
+      'trail-blocked--chop',
+      'trail-blocked--rockslide',
+      'trail-blocked--river',
+      'trail-blocked--animals',
+    ]);
+    // Bountiful keeps its artFile for anything that reads it; its poster is its own.
+    expect(card('bountiful-ranger-station').artFile).toBe('abandoned-ranger-station');
+    expect(posterKeyOf(card('bountiful-ranger-station'))).toBe('bountiful-ranger-station');
   });
 });

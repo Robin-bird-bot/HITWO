@@ -32,14 +32,15 @@ describe('49 section 8.1: a real poster always wins', () => {
       (c): c is ChallengeDef => c.kind === 'challenge' && c.art && !c.minigame,
     )!;
     expect(posterFor(artOnly)).toBe(cardArt(artOnly));
-    // No poster, no art: its own path, which falls back to the placeholder.
-    expect(card('ember-watch').art).toBe(false);
-    expect(posterFor(card('ember-watch'))).toBe(ownPoster('ember-watch'));
+    // No poster, no art: its own path, which falls back to the placeholder
+    // (Ember Watch got its poster on Dec 21; Blisters still has none).
+    expect(card('blisters').art).toBe(false);
+    expect(posterFor(card('blisters'))).toBe(ownPoster('blisters'));
   });
 
   it('shows posters in the wide frames too, before old art', () => {
     expect(cardPicture(card('bear-attack'))).toMatch(/posters\/bear-attack\.webp$/);
-    expect(cardPicture(card('ember-watch'))).toBeUndefined();
+    expect(cardPicture(card('blisters'))).toBeUndefined();
   });
 
   it('gives Gun Bear Attack! its rifle poster instead of Bear Country', () => {

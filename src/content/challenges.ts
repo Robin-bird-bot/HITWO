@@ -102,7 +102,6 @@ const OPPORTUNITIES: ChallengeDef[] = [
   opGame({
     name: 'Rocco’s Shell Game',
     game: 'roccoShellGame',
-    art: false,
     text: 'Raccoons in Rocco’s bins hold up prizes, then the bins shuffle. Follow the one you want and pick its bin to win it.',
   }),
   opGame({
@@ -159,13 +158,11 @@ const OPPORTUNITIES: ChallengeDef[] = [
   opGame({
     name: 'Raccoon Cards',
     game: 'raccoonCards',
-    art: false,
     text: 'Higher or lower? Each right guess grows the pot. Take it any time.',
   }),
   opGame({
     name: 'Cocoa Counter',
     game: 'cocoaCounter',
-    art: false,
     biomes: ['alpine', 'glacierFields'],
     // Rebuilt Dec 6: the words are 50-game-text.md's (card:cocoa-counter:text).
     text: 'Warm up the cold: brew the right cocoa and slide it down the counters.',
