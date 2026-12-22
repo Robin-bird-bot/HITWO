@@ -54,6 +54,7 @@ import { useDemoBot, useDemoMode } from '../demo';
 import { useCoopTeamOwners } from '../coopPlay';
 import type { PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
+import { wentUp } from '../wentUp';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { HikerFigure } from '../shell/HikerFigure';
@@ -209,33 +210,41 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
     if (a !== 'drop') demoWay.current = a;
   });
 
+  // Counts sound only when they go up, never in a still (76, section 6).
   const pickedNow = Object.values(game.picked).reduce((a, b) => a + b, 0);
+  const pickedHeard = useRef(pickedNow);
   useEffect(() => {
-    if (pickedNow > 0) mgSfx('mg.point', { volume: 0.35 });
-  }, [pickedNow]);
+    if (wentUp(pickedHeard.current, pickedNow, still)) mgSfx('mg.point', { volume: 0.35 });
+    pickedHeard.current = pickedNow;
+  }, [pickedNow, still]);
   // A pass (theirs, or from someone else's picking) chimes in the bottom bar as the row turns PASSED.
   const passedCount = game.passed.length;
   const outOfTime = timeUp(game);
   useEffect(() => {
-    if (outOfTime) mgSfx('mg.timeUp');
-  }, [outOfTime]);
+    if (outOfTime && !still) mgSfx('mg.timeUp');
+  }, [outOfTime, still]);
   const carrying = game.carrying >= 0;
   useEffect(() => {
-    if (carrying) mgSfx('mg.heartGained');
-  }, [carrying]);
+    if (carrying && !still) mgSfx('mg.heartGained');
+  }, [carrying, still]);
   const lures = game.lures.length;
   const lureCount = useRef(lures);
   useEffect(() => {
     if (lures > lureCount.current) mgSfx('berryPatch.honeyDrop');
     lureCount.current = lures;
   }, [lures]);
+  const noms = game.noms;
+  const nomsHeard = useRef(noms);
   useEffect(() => {
-    if (game.noms > 0) mgSfx('berryPatch.nom', { volume: 0.7 });
-  }, [game.noms]);
+    if (wentUp(nomsHeard.current, noms, still)) mgSfx('berryPatch.nom', { volume: 0.7 });
+    nomsHeard.current = noms;
+  }, [noms, still]);
   const caught = game.caught.length;
+  const caughtHeard = useRef(caught);
   useEffect(() => {
-    if (caught > 0) mgSfx('bear.roar');
-  }, [caught]);
+    if (wentUp(caughtHeard.current, caught, still)) mgSfx('bear.roar');
+    caughtHeard.current = caught;
+  }, [caught, still]);
   // After a go ends (caught or a full basket) the next hiker starts over: a way still held keeps walking.
   const goes = caught + passedCount;
   useEffect(() => {

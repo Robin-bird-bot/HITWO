@@ -1,0 +1,418 @@
+/**
+ * SCRATCH (Dec 21 mock-ups for spec 76): the Art tab's sections. Never committed.
+ * localStorage zz.art = posters|hikers|items|rangers|traits|biomes; zz.trait = a trait id (its big view);
+ * zz.hiker = a hiker id (big view); zz.phone = 1 for the phone sizes.
+ */
+import type { CSSProperties, ReactNode } from 'react';
+import { asset } from './config/assets';
+import { CLASS_COLORS, CLASS_NAMES } from './content/classes';
+import { ROSTER } from './content/roster';
+import { TREES_BY_HIKER } from './content/trails/trees';
+import { atLevel, levelCount, type TrailStep, type Tree } from './content/trails/treeKit';
+import { ITEMS } from './content';
+import { BIOMES, BIOME_IDS } from './content/biomes';
+import { STATION_THEMES } from './content/stations';
+import { passHikerIds, type TrailPass } from './store/passes';
+import { HikerPortrait } from './ui/hikers/HikerPortrait';
+import { Icon } from './ui/icons/Icon';
+import { ItemCard } from './ui/items/ItemCard';
+import { TYPE_LOOK } from './ui/items/itemLook';
+import { TrailBadgeIcon } from './ui/trails/SkillTrails';
+import { stepLook } from './ui/trails/stepLook';
+import { Glyph } from './ui/trails/classGlyphs';
+import { CLASS_GLYPHS } from './ui/trails/glyphPaths';
+import type { ClassId } from './engine';
+
+const INK = '#2b2520';
+const PAPER2 = '#fff6e4';
+const MUTED = '#6b5b49';
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
+const phone = () => localStorage.getItem('zz.phone') === '1';
+
+export type ZzSection = 'posters' | 'hikers' | 'items' | 'rangers' | 'traits' | 'biomes';
+export const ZZ_SECTIONS: readonly { id: ZzSection; label: string; icon: Parameters<typeof Icon>[0]['name'] }[] = [
+  { id: 'posters', label: 'POSTERS', icon: 'flag' },
+  { id: 'hikers', label: 'HIKERS', icon: 'user' },
+  { id: 'items', label: 'ITEMS', icon: 'backpack' },
+  { id: 'rangers', label: 'RANGERS', icon: 'tent' },
+  { id: 'traits', label: 'TRAITS', icon: 'sparkles' },
+  { id: 'biomes', label: 'BIOMES', icon: 'sprout' },
+];
+
+const Pix = ({ children, size = 12, color = MUTED, style }: { children: ReactNode; size?: number; color?: string; style?: CSSProperties }) => (
+  <span style={{ font: `700 ${size}px var(--font-lcd)`, letterSpacing: '0.14em', color, ...style }}>{children}</span>
+);
+
+// ------------------------------------------------------------ traits
+
+interface TraitRow {
+  id: string;
+  base: TrailStep;
+  chain: TrailStep[];
+  cls: ClassId;
+  owners: { hikerId: string; tree: Tree }[];
+}
+
+function traitRows(): TraitRow[] {
+  const all: { s: TrailStep; tree: Tree; hikerId: string }[] = [];
+  for (const h of TREES_BY_HIKER.values()) for (const tree of h.trees) for (const s of tree.steps) all.push({ s, tree, hikerId: h.hikerId });
+  const rows = new Map<string, TraitRow>();
+  for (const { s, tree, hikerId } of all) {
+    if (s.step !== 'new') continue;
+    const row = rows.get(s.id) ?? { id: s.id, base: s, chain: [s], cls: tree.cls, owners: [] };
+    if (!row.owners.some((o) => o.hikerId === hikerId)) row.owners.push({ hikerId, tree });
+    rows.set(s.id, row);
+  }
+  for (const row of rows.values()) {
+    let at = row.base.id;
+    for (;;) {
+      const up = all.find((x) => x.s.upgrades === at);
+      if (!up) break;
+      row.chain.push(up.s);
+      at = up.s.id;
+    }
+  }
+  const order = Object.keys(CLASS_NAMES);
+  return [...rows.values()].sort((a, b) => order.indexOf(a.cls) - order.indexOf(b.cls) || a.base.name.localeCompare(b.base.name));
+}
+
+const openSet = (pass: TrailPass) => new Set(passHikerIds(pass));
+
+export function ZzTraits({ pass }: { pass: TrailPass }) {
+  const rows = traitRows();
+  const open = openSet(pass);
+  const ph = phone();
+  const groups = new Map<ClassId, TraitRow[]>();
+  for (const r of rows) groups.set(r.cls, [...(groups.get(r.cls) ?? []), r]);
+  const seen = rows.filter((r) => r.owners.some((o) => open.has(o.hikerId))).length;
+  const pick = localStorage.getItem('zz.trait');
+  const cols = ph ? 6 : 8;
+  return (
+    <>
+      <ZzCount seen={seen} total={rows.length} what="TRAITS" />
+      <div style={{ display: 'grid', gap: ph ? 14 : 22, paddingBottom: 30 }}>
+        {[...groups].map(([cls, list]) => (
+          <div key={cls} style={{ display: 'grid', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, borderBottom: `3px solid ${CLASS_COLORS[cls]}`, paddingBottom: 4 }}>
+              <span style={{ display: 'grid', placeItems: 'center', width: 26, height: 26, borderRadius: '50%', background: CLASS_COLORS[cls], border: `2px solid ${INK}` }}>
+                <Glyph path={CLASS_GLYPHS[cls]} size={15} color={PAPER2} strokeWidth={2.4} />
+              </span>
+              <span style={{ font: '400 20px var(--font-slab)', color: INK }}>{CLASS_NAMES[cls]}</span>
+              <Pix size={11}>{list.filter((r) => r.owners.some((o) => open.has(o.hikerId))).length} / {list.length}</Pix>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, 1fr)`, gap: ph ? 8 : 12 }}>
+              {list.map((r) => {
+                const known = r.owners.some((o) => open.has(o.hikerId));
+                const look = stepLook(r.id);
+                return (
+                  <div key={r.id} data-trait={r.id} style={{ display: 'grid', justifyItems: 'center', gap: 4, padding: '10px 6px 8px', background: known ? PAPER2 : '#d9cfbd', border: `2px solid ${known ? INK : '#b6a990'}`, borderTop: `6px solid ${known ? CLASS_COLORS[r.cls] : '#8d8270'}`, boxShadow: known ? `0 3px 0 ${INK}` : 'none', outline: r.id === pick ? `3px solid #e9b44c` : undefined, outlineOffset: 3 }}>
+                    {known && look ? (
+                      <TrailBadgeIcon look={look} size={ph ? 44 : 58} />
+                    ) : (
+                      <span style={{ display: 'grid', placeItems: 'center', width: ph ? 44 : 58, height: ph ? 44 : 58, borderRadius: 12, background: '#3a332c', color: '#b6a990', font: '400 20px var(--font-slab)', transform: 'rotate(45deg) scale(.78)' }}>
+                        <span style={{ transform: 'rotate(-45deg)' }}>?</span>
+                      </span>
+                    )}
+                    <span style={{ font: `400 ${ph ? 12 : 14}px/1.1 var(--font-slab)`, textAlign: 'center', color: known ? INK : '#8d8270', minHeight: ph ? 26 : 30, display: 'grid', alignItems: 'center' }}>{known ? r.base.name : '???'}</span>
+                    <Pix size={ph ? 9 : 10} color={known ? MUTED : '#9a8e7a'}>{known ? 'LEVEL 1' : 'LOCKED'}</Pix>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function ZzTraitBig({ row, open }: { row: TraitRow; open: Set<string> }) {
+  const ph = phone();
+  const look = stepLook(row.id);
+  const kindWords = row.base.kind === 'usable' ? `USABLE${row.base.uses ? ' · ' + row.base.uses.toUpperCase() : ''}` : row.base.kind === 'toggle' ? 'ON / OFF' : 'ALWAYS ON';
+  const blocks = row.chain.flatMap((s) =>
+    Array.from({ length: levelCount(s) }, (_, i) => {
+      const n = i + 1;
+      const w = atLevel(s, n, (id) => (id === s.id ? n : 1));
+      return { key: `${s.id}:${n}`, tier: s.tier as number, name: s.name, n, text: w.text ?? [w.on && `On: ${w.on}`, w.off && `Off: ${w.off}`].filter(Boolean).join(' ') };
+    }),
+  );
+  return (
+    <div style={{ position: 'absolute', inset: 0, zIndex: 5, display: 'grid', placeItems: 'center', background: 'rgba(29, 34, 32, 0.94)' }}>
+      <div style={{ position: 'relative', width: ph ? 760 : 1120, height: ph ? 330 : 640, display: 'grid', gridTemplateColumns: ph ? '230px 1fr' : '330px 1fr', background: '#f6eedb', border: `3px solid ${INK}`, boxShadow: `0 6px 0 ${INK}` }}>
+        <span style={{ position: 'absolute', right: 10, top: 10, display: 'grid', placeItems: 'center', width: 38, height: 38, border: `3px solid ${INK}`, background: PAPER2 }}><Icon name="x" size={18} /></span>
+        <div style={{ display: 'grid', alignContent: 'start', justifyItems: 'center', gap: ph ? 6 : 12, padding: ph ? '16px 12px' : '34px 22px', background: CLASS_COLORS[row.cls], borderRight: `3px solid ${INK}`, color: PAPER2 }}>
+          <span style={{ padding: ph ? 8 : 14, background: PAPER2, border: `3px solid ${INK}`, borderRadius: 18 }}>{look && <TrailBadgeIcon look={look} size={ph ? 76 : 130} />}</span>
+          <span style={{ font: `400 ${ph ? 24 : 34}px/1.05 var(--font-slab)`, textAlign: 'center', textShadow: `0 2px 0 ${INK}` }}>{row.base.name}</span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '3px 10px', background: INK, borderRadius: 99 }}>
+            <Glyph path={CLASS_GLYPHS[row.cls]} size={14} color={PAPER2} strokeWidth={2.4} />
+            <Pix size={ph ? 10 : 12} color={PAPER2}>{CLASS_NAMES[row.cls].toUpperCase()} TRAIT</Pix>
+          </span>
+          <Pix size={ph ? 10 : 12} color={PAPER2}>{kindWords}</Pix>
+          <div style={{ display: 'grid', gap: 6, justifyItems: 'center', marginTop: ph ? 4 : 14 }}>
+            <Pix size={ph ? 10 : 12} color={PAPER2}>WHO HAS IT</Pix>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+              {row.owners.map((o) => {
+                const isOpen = open.has(o.hikerId);
+                return (
+                  <span key={o.hikerId} style={{ display: 'grid', justifyItems: 'center', gap: 3 }}>
+                    <span style={{ position: 'relative', width: ph ? 46 : 70, height: ph ? 46 : 70, border: `3px solid ${INK}`, background: '#e8e2d6', overflow: 'hidden', filter: isOpen ? undefined : 'brightness(0)' }}>
+                      <HikerPortrait hikerId={o.hikerId} view="face" art="list" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }} />
+                    </span>
+                    <span style={{ font: `400 ${ph ? 12 : 15}px var(--font-slab)` }}>{isOpen ? ROSTER.find((r) => r.id === o.hikerId)?.name : '???'}</span>
+                    <Pix size={9} color={PAPER2}>{isOpen ? o.tree.name.toUpperCase() : 'LOCKED'}</Pix>
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+        <div style={{ overflow: 'hidden', padding: ph ? '14px 16px' : '30px 34px', display: 'grid', alignContent: 'start', gap: ph ? 6 : 10 }}>
+          <Pix size={ph ? 10 : 12}>EVERY LEVEL</Pix>
+          {blocks.map((b, i) => (
+            <div key={b.key} style={{ display: 'grid', gridTemplateColumns: ph ? '74px 1fr' : '108px 1fr', gap: ph ? 8 : 14, alignItems: 'start', padding: ph ? '6px 8px' : '10px 12px', background: i === 0 ? '#fff' : PAPER2, border: `2px solid ${i === 0 ? INK : '#cbbfa8'}` }}>
+              <span style={{ display: 'grid', gap: 2 }}>
+                <Pix size={ph ? 9 : 11} color={INK}>TIER {ROMAN[b.tier]}</Pix>
+                <Pix size={ph ? 9 : 11} color={CLASS_COLORS[row.cls]}>LEVEL {b.n}</Pix>
+              </span>
+              <span style={{ font: `400 ${ph ? 12 : 16}px/1.3 var(--font-body)`, color: INK }}>
+                {b.n === 1 && b.tier > 1 && <b style={{ font: `400 ${ph ? 13 : 17}px var(--font-slab)` }}>{b.name}. </b>}
+                {b.text}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ZzCount({ seen, total, what }: { seen: number; total: number; what: string }) {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'flex-end', margin: '-4px 0 10px' }}>
+      <Pix size={12} color={INK}>{what} {seen} / {total}</Pix>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------ hikers
+
+export function ZzHikers({ pass }: { pass: TrailPass }) {
+  const open = openSet(pass);
+  const ph = phone();
+  const list = ROSTER.filter((r) => !r.variantOf && !r.wip);
+  const cols = ph ? 6 : 8;
+  return (
+    <>
+      <ZzCount seen={list.filter((r) => open.has(r.id)).length} total={list.length} what="HIKERS" />
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, 1fr)`, gap: ph ? 10 : 16, paddingBottom: 30 }}>
+        {list.map((r) => {
+          const known = open.has(r.id);
+          const trees = TREES_BY_HIKER.get(r.id)?.trees ?? [];
+          return (
+            <div key={r.id} data-hiker={r.id} style={{ display: 'grid', gap: 5 }}>
+              <span style={{ position: 'relative', aspectRatio: '3 / 4', border: `3px solid ${INK}`, background: known ? '#e8e2d6' : '#2f2924', overflow: 'hidden', boxShadow: `0 3px 0 ${INK}` }}>
+                <span style={{ position: 'absolute', inset: 0, filter: known ? undefined : 'brightness(0) opacity(.75)' }}>
+                  <HikerPortrait hikerId={r.id} view="strip" aspect={3 / 4} art="list" foil={null} backdrop style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }} />
+                </span>
+                {!known && <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', font: '400 22px var(--font-slab)', color: '#b6a990' }}>???</span>}
+                {known && (
+                  <span style={{ position: 'absolute', left: 4, bottom: 4, display: 'flex', gap: 3 }}>
+                    {trees.map((t) => (
+                      <span key={t.id} style={{ display: 'grid', placeItems: 'center', width: ph ? 18 : 22, height: ph ? 18 : 22, borderRadius: '50%', background: CLASS_COLORS[t.cls], border: `2px solid ${INK}` }}>
+                        <Glyph path={CLASS_GLYPHS[t.cls]} size={ph ? 10 : 12} color={PAPER2} strokeWidth={2.6} />
+                      </span>
+                    ))}
+                  </span>
+                )}
+              </span>
+              <span style={{ font: `400 ${ph ? 13 : 16}px var(--font-slab)`, textAlign: 'center', color: known ? INK : '#8d8270' }}>{known ? r.name : '???'}</span>
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+function ZzHikerBig({ id }: { id: string }) {
+  const ph = phone();
+  const r = ROSTER.find((x) => x.id === id)!;
+  const trees = TREES_BY_HIKER.get(id)?.trees ?? [];
+  return (
+    <div style={{ position: 'absolute', inset: 0, zIndex: 5, display: 'grid', placeItems: 'center', background: 'rgba(29, 34, 32, 0.94)' }}>
+      <div style={{ position: 'relative', width: ph ? 760 : 1040, height: ph ? 330 : 620, display: 'grid', gridTemplateColumns: ph ? '230px 1fr' : '400px 1fr', background: '#f6eedb', border: `3px solid ${INK}`, boxShadow: `0 6px 0 ${INK}` }}>
+        <span style={{ position: 'absolute', right: 10, top: 10, display: 'grid', placeItems: 'center', width: 38, height: 38, border: `3px solid ${INK}`, background: PAPER2, zIndex: 2 }}><Icon name="x" size={18} /></span>
+        <span style={{ position: 'relative', borderRight: `3px solid ${INK}`, background: '#e8e2d6', overflow: 'hidden' }}>
+          <HikerPortrait hikerId={id} view="strip" aspect={ph ? 230 / 330 : 400 / 620} art="full" backdrop style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }} />
+        </span>
+        <div style={{ padding: ph ? '14px 18px' : '34px 38px', display: 'grid', alignContent: 'start', gap: ph ? 6 : 12 }}>
+          <Pix size={ph ? 10 : 12}>{r.households.join(' · ').toUpperCase() || 'HIKER'}</Pix>
+          <span style={{ font: `400 ${ph ? 30 : 48}px/1 var(--font-slab)` }}>{r.name}</span>
+          {r.title && <Pix size={ph ? 11 : 13} color={INK}>“{r.title.toUpperCase()}”</Pix>}
+          <Pix size={ph ? 10 : 12} style={{ marginTop: ph ? 4 : 10 }}>PATHS</Pix>
+          <div style={{ display: 'grid', gap: ph ? 5 : 8 }}>
+            {trees.map((t) => (
+              <span key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: ph ? '4px 8px' : '8px 12px', background: PAPER2, border: `2px solid ${INK}`, borderLeft: `8px solid ${CLASS_COLORS[t.cls]}` }}>
+                <Glyph path={CLASS_GLYPHS[t.cls]} size={ph ? 14 : 18} color={CLASS_COLORS[t.cls]} strokeWidth={2.4} />
+                <b style={{ font: `400 ${ph ? 14 : 18}px var(--font-slab)` }}>{t.name}</b>
+                <span style={{ marginLeft: 'auto', font: `400 ${ph ? 11 : 14}px var(--font-body)`, color: MUTED }}>{t.steps.filter((s) => s.step === 'new').map((s) => s.name).join(', ')}</span>
+              </span>
+            ))}
+          </div>
+          <Pix size={ph ? 9 : 11} style={{ marginTop: ph ? 2 : 8 }}>ON THIS PASS: 7 HIKES · 3 SUMMITS</Pix>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------ items
+
+export function ZzItems() {
+  const ph = phone();
+  const types = ['tool', 'clothes', 'food', 'shelter', 'trinket'] as const;
+  const all = Object.entries(ITEMS).filter(([, d]) => (types as readonly string[]).includes(d.type));
+  const cols = ph ? 7 : 9;
+  let n = 0;
+  return (
+    <>
+      <ZzCount seen={Math.round(all.length * 0.42)} total={all.length} what="ITEMS" />
+      <div style={{ display: 'grid', gap: ph ? 14 : 22, paddingBottom: 30 }}>
+        {types.map((t) => {
+          const list = all.filter(([, d]) => d.type === t).sort((a, b) => (a[1].tier ?? 0) - (b[1].tier ?? 0));
+          return (
+            <div key={t} style={{ display: 'grid', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, borderBottom: `3px solid ${TYPE_LOOK[t].accent}`, paddingBottom: 4 }}>
+                <span style={{ font: '400 20px var(--font-slab)', color: INK }}>{TYPE_LOOK[t].label}</span>
+                <Pix size={11}>{list.length}</Pix>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, 1fr)`, gap: ph ? 8 : 12 }}>
+                {list.slice(0, cols * 2).map(([id, d]) => {
+                  const known = n++ % 5 < 3;
+                  return (
+                    <div key={id} style={{ display: 'grid', justifyItems: 'center', gap: 4 }}>
+                      <span style={{ filter: known ? undefined : 'brightness(0) opacity(.7)' }}>
+                        <ItemCard itemId={id} width={ph ? 70 : 112} />
+                      </span>
+                      <span style={{ font: `400 ${ph ? 11 : 13}px/1.1 var(--font-slab)`, textAlign: 'center', color: known ? INK : '#8d8270' }}>{known ? d.name : '???'}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+// ------------------------------------------------------------ rangers and biomes
+
+export function ZzRangers() {
+  const ph = phone();
+  const met = new Set(['finn', 'wink', 'ellie']);
+  return (
+    <>
+      <ZzCount seen={met.size} total={STATION_THEMES.length} what="RANGERS MET" />
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${ph ? 4 : 4}, 1fr)`, gap: ph ? 12 : 18 }}>
+        {STATION_THEMES.map((s) => {
+          const known = met.has(s.id);
+          return (
+            <div key={s.id} style={{ display: 'grid', gap: 6, padding: ph ? 8 : 12, background: known ? PAPER2 : '#d9cfbd', border: `3px solid ${known ? INK : '#b6a990'}`, boxShadow: known ? `0 4px 0 ${INK}` : 'none' }}>
+              <span style={{ position: 'relative', height: ph ? 110 : 220, background: known ? '#cfe0d2' : '#bfb39b', overflow: 'hidden' }}>
+                <img src={asset(`shopkeepers/${s.shopkeeper.portrait}.png`)} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', objectPosition: 'center bottom', filter: known ? undefined : 'brightness(0) opacity(.8)' }} />
+              </span>
+              <span style={{ font: `400 ${ph ? 16 : 22}px var(--font-slab)`, color: known ? INK : '#8d8270' }}>{known ? s.shopkeeper.name : '???'}</span>
+              <Pix size={ph ? 9 : 11}>{known ? s.name.toUpperCase() : 'NOT MET YET'}</Pix>
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+const STILLS = new Set(['alpine', 'autumnHardwoods', 'borealForest', 'glacierFields', 'highDesert', 'marshland', 'meadow']);
+export function ZzBiomes() {
+  const ph = phone();
+  const reached = new Set(['meadow', 'autumnHardwoods', 'borealForest', 'marshland', 'alpine']);
+  return (
+    <>
+      <ZzCount seen={reached.size} total={BIOME_IDS.length} what="BIOMES REACHED" />
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${ph ? 3 : 4}, 1fr)`, gap: ph ? 10 : 16, paddingBottom: 30 }}>
+        {BIOME_IDS.map((id) => {
+          const b = BIOMES[id];
+          const known = reached.has(id);
+          return (
+            <div key={id} style={{ position: 'relative', height: ph ? 92 : 170, border: `3px solid ${INK}`, overflow: 'hidden', background: known ? b.passColor : '#2f2924', boxShadow: `0 4px 0 ${INK}` }}>
+              {known && STILLS.has(id) && <img src={asset(`menu/maps/${id}.webp`)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', filter: known ? undefined : 'brightness(0)' }} />}
+              <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'end', padding: ph ? '4px 8px' : '6px 12px', background: 'rgba(43,37,32,.82)', color: PAPER2 }}>
+                <b style={{ font: `400 ${ph ? 15 : 22}px var(--font-slab)` }}>{known ? b.name : '???'}</b>
+                <Pix size={ph ? 8 : 10} color="#e9dcc0">{known ? `BIOME ${b.slot + 1}` : 'NOT REACHED'}</Pix>
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+/** The big view, over the whole window like the poster's. */
+export function ZzBig({ pass, section }: { pass: TrailPass; section: ZzSection }) {
+  if (section === 'traits') {
+    const row = traitRows().find((r) => r.id === localStorage.getItem('zz.trait'));
+    return row ? <ZzTraitBig row={row} open={openSet(pass)} /> : null;
+  }
+  if (section === 'hikers') {
+    const id = localStorage.getItem('zz.hiker');
+    return id ? <ZzHikerBig id={id} /> : null;
+  }
+  return null;
+}
+diff --git a/src/ui/gallery/ArtTab.tsx b/src/ui/gallery/ArtTab.tsx
+index c3574340..944aac1f 100644
+--- a/src/ui/gallery/ArtTab.tsx
++++ b/src/ui/gallery/ArtTab.tsx
+@@ -13,6 +13,8 @@ import { ART_CHIPS, artChipCount, artWall, tierWords, type ArtChip, type ArtPost
+ import styles from './Gallery.module.css';
+ import { ART_FADE, imgFadeRef } from '../loading/fade';
+ import art from './Art.module.css';
++import { ZZ_SECTIONS, ZzBig, ZzTraits, ZzHikers, ZzItems, ZzRangers, ZzBiomes, type ZzSection } from '../../zzArt';
++import { Icon } from '../icons/Icon';
+ 
+ /** The grid's width inside the window, less its scrollbar. */
+ const GRID_PX = 1260;
+@@ -62,8 +64,30 @@ export function ArtTab({
+     return () => window.removeEventListener('keydown', onKey, true);
+   }, [open]);
+ 
++  const zz = (localStorage.getItem('zz.art') ?? 'posters') as ZzSection;
++  const zzRow = (
++    <div style={{ display: 'flex', gap: 8, marginBottom: 12, paddingBottom: 12, borderBottom: '3px solid #2b2520' }}>
++      {ZZ_SECTIONS.map((x) => (
++        <button key={x.id} type="button" className={`${styles.pix} ${styles.chip}`} aria-pressed={zz === x.id} style={{ height: localStorage.getItem('zz.phone') === '1' ? 34 : 44, padding: '0 16px', fontSize: localStorage.getItem('zz.phone') === '1' ? 12 : 15 }}>
++          <Icon name={x.icon} size={16} /> {x.label}
++        </button>
++      ))}
++    </div>
++  );
++  if (zz !== 'posters') {
++    return (
++      <>
++        {zzRow}
++        <div className={styles.scroll} style={{ paddingRight: 10 }}>
++          {zz === 'traits' ? <ZzTraits pass={pass} /> : zz === 'hikers' ? <ZzHikers pass={pass} /> : zz === 'items' ? <ZzItems /> : zz === 'rangers' ? <ZzRangers /> : <ZzBiomes />}
++        </div>
++        <ZzBig pass={pass} section={zz} />
++      </>
++    );
++  }
+   return (
+     <>
++      {zzRow}
+       <div className={styles.chips} role="group" aria-label="Kinds">
+         {ART_CHIPS.map((c) => (
+           <button

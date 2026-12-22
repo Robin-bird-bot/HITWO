@@ -31,11 +31,7 @@ const MOVING: readonly AttackId[] = [
 
 /** One attack, played at Level 3 (Tier IV, so nothing overlaps). */
 const only = (animal: AnimalId, attack: AttackId, seed = 5) =>
-  newDodge(
-    { animal, tier: 4, level: 3, attack, lives: 99, lengthSec: 20, ideas: true },
-    FOUR,
-    seed,
-  );
+  newDodge({ animal, tier: 4, level: 3, attack, lives: 99, lengthSec: 20 }, FOUR, seed);
 
 /** Plays a game for a while, handing each frame to `each`. */
 function play(s0: DodgeState, sec: number, each: (s: DodgeState) => void) {
@@ -116,7 +112,7 @@ describe('arrows on attacks that move across the box', () => {
 
   it('nothing else has arrows', () => {
     for (const animal of ANIMAL_IDS) {
-      const attacks = new Set(pool(animal, 3, true).map((e) => e.attack));
+      const attacks = new Set(pool(animal, 3).map((e) => e.attack));
       for (const attack of attacks) {
         if (MOVING.includes(attack)) continue;
         play(only(animal, attack, 2), 4, (s) => {

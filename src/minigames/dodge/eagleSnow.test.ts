@@ -18,7 +18,7 @@ const RIGHT = { x: 1, y: 0 };
 const STILL = { x: 0, y: 0 };
 
 const game = (animal: AnimalId, extra: Partial<DodgeOptions> = {}, seed = 3) =>
-  newDodge({ animal, tier: 4, lives: 99, lengthSec: 30, ideas: true, ...extra }, FOUR, seed);
+  newDodge({ animal, tier: 4, lives: 99, lengthSec: 30, ...extra }, FOUR, seed);
 
 /** Steps the game, steering with `input`, for `sec` seconds. */
 function run(s0: DodgeState, sec: number, input: (t: number) => { x: number; y: number }) {

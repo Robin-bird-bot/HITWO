@@ -575,7 +575,7 @@ describe('58 §23: the pass’s version 4', () => {
     const read = readPasses(storage, NOW);
     expect(read.broken).toBe(false);
     expect(read.list.passVersion).toBe(PASS_VERSION);
-    expect(PASS_VERSION).toBe(6);
+    expect(PASS_VERSION).toBe(7);
     const p = read.list.passes[0]!;
     expect(p.record.tierVWins).toBe(0);
     expect(p.unlocks).toEqual(['goldenFlag', 'diamondFlag', cardUnlockId('gold', 'duke')]);

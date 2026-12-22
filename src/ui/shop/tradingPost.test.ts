@@ -99,7 +99,7 @@ describe('55 §10.3: the layout', () => {
     expect(SHOP_TABS.map((t) => [t.name, t.line, t.color])).toEqual([
       ['Packs & Keys', 'PACKS, BOXES AND KEYS', '#7A35C9'],
       ['Card Art', 'GOLDEN AND PRISMATIC CARDS', '#B8860B'],
-      ['Cosmetics', 'HATS, FLAGS, TABLES AND MORE', '#2E7D6B'],
+      ['Cosmetics', 'FLAGS, TABLES AND MORE', '#2E7D6B'],
     ]);
     for (const t of SHOP_TABS) {
       expect(html).toContain(t.line);
@@ -294,12 +294,11 @@ describe('55 §10.2: the background', () => {
 });
 
 describe('the panes and their looks', () => {
-  it('Cosmetics has its six category chips, HATS first', () => {
+  it('Cosmetics has its five category chips, FLAGS first (hats are gone: 76, section 2)', () => {
     const html = renderToStaticMarkup(
       createElement(TradingPost, { pass: newPass(), onExit: noop, start: 'cosmetics' }),
     );
     expect(COSMETIC_CATEGORIES.map((c) => c.label)).toEqual([
-      'HATS',
       'FLAGS',
       'TABLE SKINS',
       'PLAYER COLORS',
@@ -307,8 +306,9 @@ describe('the panes and their looks', () => {
       'PASS COVERS',
     ]);
     for (const c of COSMETIC_CATEGORIES) expect(html).toContain(`data-cosmetic-chip="${c.id}"`);
-    expect(html).toMatch(/aria-selected="true" data-on="true" data-cosmetic-chip="hats"/);
-    expect(html).toContain('data-category="hats"');
+    expect(html).toMatch(/aria-selected="true" data-on="true" data-cosmetic-chip="flags"/);
+    expect(html).toContain('data-category="flags"');
+    expect(html).not.toContain('HATS');
   });
 
   it('a price shows its cap and number, greyed when short, never NEED (59 §10)', () => {
@@ -343,9 +343,9 @@ describe('the panes and their looks', () => {
 
   it('owning a look, and a card’s art: owned once, dated, and shown only when owned', () => {
     const pass = newPass();
-    const hat = ownLook(pass, 'hat:pirate');
-    expect(owns(hat, 'hat:pirate')).toBe(true);
-    expect(ownLook(hat, 'hat:pirate')).toBe(hat);
+    const flag = ownLook(pass, 'flag:jollyRoger');
+    expect(owns(flag, 'flag:jollyRoger')).toBe(true);
+    expect(ownLook(flag, 'flag:jollyRoger')).toBe(flag);
     expect(showArt(pass, 'finn', 'gold')).toBe(pass);
     const gold = ownArt(pass, 'finn', 'gold', NOW);
     expect(gold.art.owned.finn).toEqual(['gold']);

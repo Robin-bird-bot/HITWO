@@ -26,7 +26,7 @@ const DT = 1 / 60;
 const STILL = { x: 0, y: 0 };
 
 const game = (animal: DodgeOptions['animal'], tier: Tier, extra: Partial<DodgeOptions> = {}) =>
-  newDodge({ animal, tier, lives: 9, lengthSec: 30, ideas: true, ...extra }, FOUR, 5);
+  newDodge({ animal, tier, lives: 9, lengthSec: 30, ...extra }, FOUR, 5);
 
 /** An attack's context from a fresh game (no other attacks running). */
 function ctxOf(s: DodgeState, seed = 1): AttackCtx {
@@ -106,9 +106,9 @@ describe('Bear with a Gun', () => {
 
   it('Bullet Ring never plays below Tier IV (the pool, the Attack picker and real games)', () => {
     for (const tier of TIERS) {
-      const inPool = pool('gunBear', 3, true, 'all', tier).some((e) => e.attack === 'bulletRing');
+      const inPool = pool('gunBear', 3, 'all', tier).some((e) => e.attack === 'bulletRing');
       expect(inPool).toBe(tier >= 4);
-      const choice = attackChoices('gunBear', 3, true, tier).find((c) => c.id === 'bulletRing')!;
+      const choice = attackChoices('gunBear', 3, tier).find((c) => c.id === 'bulletRing')!;
       expect(choice.unlocked).toBe(tier >= 4);
       if (tier < 4) expect(choice.where).toBe('from Tier IV');
     }
@@ -148,7 +148,7 @@ describe('Ants', () => {
   it('Easy (Tier I) plays only Marching Lines and Ant Mill', () => {
     const s = game('ants', 1);
     expect(s.easy).toBe(true);
-    expect([...new Set(pool('ants', 0, true).map((e) => e.attack))].sort()).toEqual([
+    expect([...new Set(pool('ants', 0).map((e) => e.attack))].sort()).toEqual([
       'antMill',
       'marching',
     ]);

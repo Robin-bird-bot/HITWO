@@ -1,0 +1,176 @@
+diff --git a/src/ui/daily/Daily.module.css b/src/ui/daily/Daily.module.css
+index 222f70fc..67ebb574 100644
+--- a/src/ui/daily/Daily.module.css
++++ b/src/ui/daily/Daily.module.css
+@@ -633,3 +633,40 @@
+   height: 40px;
+   font-size: 16px;
+ }
++
++/* SCRATCH (Dec 21 mock-ups): path badges and their pop-up. */
++.hikers { position: relative; }
++.zzBadge { position: absolute; right: -11px; bottom: -11px; z-index: 2; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 3px solid #2b2520; border-radius: 50%; box-shadow: 0 3px 0 #2b2520; cursor: pointer; }
++.zzBadge[data-mode='random'] { background: #6b5f52 !important; border-style: dashed; }
++.zzQ { font: 400 20px/1 var(--font-slab); color: #fff6e4; }
++.zzMark { position: absolute; left: -8px; top: -8px; display: grid; place-items: center; width: 20px; height: 20px; border: 2px solid #2b2520; border-radius: 50%; background: #fff6e4; color: #2b2520; }
++.zzPop { position: absolute; left: var(--zz-left, 0px); top: calc(100% + 14px); z-index: 5; width: 380px; padding: 0 0 12px; box-shadow: 0 6px 0 #2b2520, 0 16px 30px rgba(0,0,0,.35); }
++.zzPop::before { content: ''; position: absolute; left: var(--zz-x, 300px); top: -12px; width: 20px; height: 20px; background: inherit; border-left: 3px solid #2b2520; border-top: 3px solid #2b2520; transform: rotate(45deg); }
++.zzPopHead { display: flex; align-items: center; gap: 10px; padding: 10px 14px; color: #fff6e4; border-bottom: 3px solid #2b2520; }
++.zzPopHead > span { display: grid; gap: 2px; }
++.zzPopHead .pix, .zzPopHead span > span { font: 400 11px var(--font-lcd); letter-spacing: .1em; opacity: .9; }
++.zzPopHead b { font: 400 22px/1.05 var(--font-slab); }
++.zzQbig { display: grid; place-items: center; width: 30px; height: 30px; border: 2px dashed #fff6e4; border-radius: 50%; font: 400 18px/1 var(--font-slab) !important; }
++.zzOptions { display: grid; gap: 6px; padding: 10px 14px 0; }
++.zzOption { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border: 2px solid #c9bda6; font: 400 15px var(--font-slab); background: #fff6e4; }
++.zzOption[data-on] { border-color: #2b2520; box-shadow: 0 3px 0 #2b2520; }
++.zzOption svg:last-child { margin-left: auto; }
++.zzDot { display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid #2b2520; border-radius: 50%; }
++.zzSteps { display: grid; gap: 6px; margin: 0; padding: 10px 14px 0; list-style: none; }
++.zzSteps li { display: grid; grid-template-columns: 26px 32px 1fr; align-items: center; gap: 8px; font: 400 15px/1.15 var(--font-body); }
++.zzSteps img { width: 32px; height: 32px; object-fit: contain; }
++.zzNoIcon { width: 28px; height: 28px; border: 2px solid #2b2520; border-radius: 6px; }
++.zzTier { display: grid; place-items: center; height: 22px; border: 2px solid #2b2520; font: 400 11px var(--font-lcd); background: #fff6e4; }
++.zzView { margin: 12px 14px 0; height: 42px; font-size: 16px; display: inline-flex; align-items: center; gap: 8px; }
++.zzPop[data-phone] { position: fixed; left: 50% !important; top: 50%; transform: translate(-50%, -50%); width: 640px; display: grid; grid-template-columns: 1fr 1fr; align-content: start; box-shadow: 0 6px 0 #2b2520, 0 0 0 100vmax rgba(20, 16, 12, 0.55); }
++.zzPop[data-phone]::before { display: none; }
++.zzPop[data-phone] .zzPopHead { grid-column: 1 / -1; }
++.zzPop[data-phone] .zzOptions { grid-column: 1; }
++.zzPop[data-phone] .zzSteps { grid-column: 2; grid-row: 2 / span 2; }
++.zzPop[data-phone][data-mode='set'] .zzSteps, .zzPop[data-phone][data-mode='random'] .zzOptions { grid-column: 1 / -1; grid-row: auto; }
++.zzPop[data-phone] .zzView { grid-column: 1; justify-self: start; align-self: end; }
++.zzPop[data-phone][data-mode='set'] .zzView, .zzPop[data-phone][data-mode='random'] .zzView { grid-column: 1 / -1; }
++.zzPop[data-phone] .zzSteps li { font-size: 14px; }
++.zzPop[data-phone] .zzClose { display: grid; }
++.zzClose { display: none; position: absolute; right: 8px; top: 8px; place-items: center; width: 34px; height: 34px; border: 3px solid #2b2520; background: #fff6e4; color: #2b2520; }
++.phoneHikers .zzBadge, [data-phone] .zzBadge { width: 30px; height: 30px; right: -8px; bottom: -8px; }
+diff --git a/src/ui/daily/DailyWindow.tsx b/src/ui/daily/DailyWindow.tsx
+index 10ae548c..f7abb554 100644
+--- a/src/ui/daily/DailyWindow.tsx
++++ b/src/ui/daily/DailyWindow.tsx
+@@ -36,6 +36,99 @@ import {
+   type DailyTry,
+ } from './dailyWords';
+ import styles from './Daily.module.css';
++// SCRATCH (Dec 21 mock-ups): the path badges and their pop-up.
++import { TREES_BY_HIKER } from '../../content/trails/trees';
++import { CLASS_COLORS, CLASS_NAMES } from '../../content/classes';
++import { CLASS_GLYPHS } from '../trails/glyphPaths';
++import { Glyph } from '../trails/classGlyphs';
++import { Icon } from '../icons/Icon';
++import { TrailBadgeIcon } from '../trails/SkillTrails';
++import { stepLook } from '../trails/stepLook';
++import type { Tree } from '../../content/trails/treeKit';
++
++type PathMode = 'set' | 'pick' | 'random';
++const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
++function pathPlan(daily: Daily, id: string): { mode: PathMode; options: readonly Tree[]; chosen: Tree | undefined } {
++  const trees = TREES_BY_HIKER.get(id)?.trees ?? [];
++  const r = daily.theme.hikers as Record<string, unknown>;
++  const cls = (r.class as string | undefined) ?? (r.reason === 'CHALLENGER' ? 'challenger' : r.reason === 'ACADEMIC' ? 'academic' : undefined);
++  if (cls) {
++    const t = trees.find((x) => x.cls === cls) ?? trees[0];
++    return { mode: 'set', options: t ? [t] : [], chosen: t };
++  }
++  const random = 'notUnlocked' in r || (Array.isArray(r.band) && (r.band as string[]).includes('HARD')) || r.family === 'cat';
++  const pickIx = Number(localStorage.getItem('zz.pick.' + id) ?? 0);
++  return random ? { mode: 'random', options: trees, chosen: undefined } : { mode: 'pick', options: trees, chosen: trees[pickIx] ?? trees[0] };
++}
++
++function PathBadge({ daily, id, onOpen }: { daily: Daily; id: string; onOpen(): void }) {
++  const plan = pathPlan(daily, id);
++  const t = plan.chosen;
++  if (!plan.options.length) return null;
++  const color = t ? CLASS_COLORS[t.cls] : '#6b5f52';
++  return (
++    <button type="button" className={styles.zzBadge} data-mode={plan.mode} style={{ background: color }} onClick={onOpen} aria-label="Path">
++      {t ? <Glyph path={CLASS_GLYPHS[t.cls]} size={20} color="#fff6e4" strokeWidth={2.2} /> : <b className={styles.zzQ}>?</b>}
++      {plan.mode === 'pick' && <span className={styles.zzMark}><Icon name="swap" size={11} /></span>}
++      {plan.mode === 'random' && <span className={styles.zzMark}><Icon name="dice" size={11} /></span>}
++    </button>
++  );
++}
++
++function PathPop({ daily, id, phone }: { daily: Daily; id: string; phone: boolean }) {
++  const plan = pathPlan(daily, id);
++  const shown = plan.chosen ?? plan.options[0];
++  const name = ROSTER_BY_ID.get(id)?.name ?? id;
++  const line =
++    plan.mode === 'set'
++      ? `SET BY TODAY'S THEME`
++      : plan.mode === 'pick'
++        ? 'PICK A PATH'
++        : 'PICKED AT RANDOM WHEN YOU START';
++  return (
++    <div className={`${parch.parch} ${styles.zzPop}`} data-phone={phone || undefined} data-mode={plan.mode}>
++      <span className={styles.zzClose}><Icon name="x" size={16} /></span>
++      <div className={styles.zzPopHead} style={{ background: plan.mode === 'random' || !shown ? '#5d5246' : CLASS_COLORS[shown.cls] }}>
++        {plan.mode === 'random' ? <b className={styles.zzQbig}>?</b> : shown && <Glyph path={CLASS_GLYPHS[shown.cls]} size={22} color="#fff6e4" strokeWidth={2.2} />}
++        <span>
++          <span className={parch.pix}>{name.toUpperCase()} · {line}</span>
++          <b>{plan.mode === 'random' ? 'One of these paths' : shown?.name}</b>
++        </span>
++      </div>
++      {plan.mode !== 'set' && (
++        <div className={styles.zzOptions}>
++          {plan.options.map((t) => (
++            <span key={t.id} className={styles.zzOption} data-on={plan.mode === 'pick' && t.id === shown?.id ? true : undefined}>
++              <span className={styles.zzDot} style={{ background: CLASS_COLORS[t.cls] }}>
++                <Glyph path={CLASS_GLYPHS[t.cls]} size={14} color="#fff6e4" strokeWidth={2.4} />
++              </span>
++              {CLASS_NAMES[t.cls]}
++              {plan.mode === 'pick' && t.id === shown?.id && <Icon name="check" size={14} />}
++            </span>
++          ))}
++        </div>
++      )}
++      {plan.mode !== 'random' && shown && (
++        <ol className={styles.zzSteps}>
++          {shown.steps.map((st) => {
++            const look = stepLook(st.id);
++            return (
++              <li key={st.id}>
++                <span className={styles.zzTier}>{ROMAN[st.tier as number] ?? st.tier}</span>
++                {look ? <TrailBadgeIcon look={look} size={30} /> : <span className={styles.zzNoIcon} style={{ background: CLASS_COLORS[shown.cls] }} />}
++                <span>{st.name}</span>
++              </li>
++            );
++          })}
++        </ol>
++      )}
++      <button type="button" className={`${parch.btn} ${styles.zzView}`}>
++        <Icon name="road" size={16} /> {plan.mode === 'random' ? 'VIEW THE TREES' : 'VIEW WHOLE TREE'}
++      </button>
++    </div>
++  );
++}
++
+ 
+ /** The posters' tier: their usual art (as the Custom window shows them). */
+ const POSTER_TIER = 3;
+@@ -142,7 +235,7 @@ function Hikers({ daily, phone }: { daily: Daily; phone: boolean }) {
+     );
+   }
+   return (
+-    <div className={styles.hikers}>
++    <div className={styles.hikers} data-phone={phone || undefined}>
+       {daily.hikers.ids.map((id) => (
+         <div key={id} className={styles.hiker} data-hiker={id}>
+           <span className={styles.face}>
+@@ -158,6 +251,7 @@ function Hikers({ daily, phone }: { daily: Daily; phone: boolean }) {
+             {daily.hikers.trial.includes(id) && (
+               <span className={`${parch.pix} ${styles.trial}`}>TRIAL</span>
+             )}
++            <PathBadge daily={daily} id={id} onOpen={() => {}} />
+           </span>
+           <b className={styles.name}>{ROSTER_BY_ID.get(id)?.name ?? id}</b>
+           {!phone && (
+@@ -167,6 +261,9 @@ function Hikers({ daily, phone }: { daily: Daily; phone: boolean }) {
+           )}
+         </div>
+       ))}
++      {localStorage.getItem('zz.open') && daily.hikers.ids.includes(localStorage.getItem('zz.open')!) && (
++        <PathPop daily={daily} id={localStorage.getItem('zz.open')!} phone={phone} />
++      )}
+     </div>
+   );
+ }

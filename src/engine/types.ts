@@ -118,6 +118,8 @@ export interface Tile {
   special: SpecialSpace | null;
   /** Narrow Path only: how many hikers it holds at once. */
   narrowCapacity?: number;
+  /** A Geocache space that's been opened (76, section 3.2): its button never comes back. */
+  geoCacheOpened?: true;
   feature?: SideFeature;
   /** A side feature's wares, rolled the first time someone stands here (Phase 9). */
   shop?: TrailShop;
@@ -1272,6 +1274,35 @@ export interface CrateOffer {
   pickers: HikerId[];
   /** Each picker's crate, by its index in `crates`. */
   picks: Record<HikerId, number>;
+}
+
+/** The item types a Geocache capsule can hold (76, section 3.2: no shelters). */
+export type GeoCacheType = 'tool' | 'clothes' | 'food' | 'trinket';
+
+/** One Geocache capsule: rolled when the cache opens, shown when its opener opens it. */
+export interface GeoCacheCapsule {
+  type: GeoCacheType;
+  /** Its tier (I to the crates' item cap). */
+  tier: number;
+  itemId: ItemId;
+  quality: 1 | 2 | 3 | 4 | 5;
+  /** The hiker who opened it. */
+  openedBy?: HikerId;
+  /** Who got its item, or `'lost'` when every bag on the tile was full. */
+  givenTo?: HikerId | 'lost';
+}
+
+/**
+ * An opened Geocache (76, section 3): 1 to 4 capsules for the hikers on the
+ * tile, one each in party order. Everything else waits until it closes.
+ */
+export interface GeoCacheOffer {
+  /** The log's next event id when it opened: tells one offer from the next. */
+  id: number;
+  tileId: TileId;
+  capsules: GeoCacheCapsule[];
+  /** The active hikers on the tile when it opened, in party order. */
+  openers: HikerId[];
 }
 
 /** One thing handed in toward a challenge cost, into requirement `req` of the option. */
@@ -2511,6 +2542,11 @@ export interface DailyState {
   trial: string[];
   /** This try's number today, from 1. */
   tryNo: number;
+  /**
+   * Each hiker's path this try (76, section 1.4): their starting tree, by
+   * hiker id. Kept so a reloaded try shows the same paths.
+   */
+  paths?: Record<string, string>;
 }
 
 export interface GameState {
@@ -2675,6 +2711,8 @@ export interface GameState {
   presentPick?: PresentPick;
   /** Reward crates after a passed challenge space (49, section 6). Everything else waits for them. */
   crates?: CrateOffer;
+  /** An open Geocache's capsules (76, section 3). */
+  geoCache?: GeoCacheOffer;
   /** The last day anyone in the party opened a Present (Holiday Spirit). */
   lastPresentDay?: number;
   /** The trinket recipe's random different resources, longest first; a new set after each trinket. */

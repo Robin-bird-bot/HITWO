@@ -1,10 +1,10 @@
 /**
- * Drawing Claude's ideas (docs/design/12-minigames-dodge.md, section 6;
+ * Drawing the more attacks (docs/design/12-minigames-dodge.md, section 6;
  * mockups 5, 9, 10, 11 and 13): the shout's waves, the bear hug's arrows,
  * honey drops and puddles, the X slash, the thrown sword (its path, its
  * spin and the bear's paw), the bouncing zigzag dash, pinecones, the wall
  * scurry and its nuts, and the herd of moose. Cut one by removing it here
- * and from minigames/dodge/attacks/claudesIdeas.ts.
+ * and from minigames/dodge/attacks/moreAttacks.ts.
  */
 import { BALANCE } from '../../../../config/balance';
 import {
@@ -19,7 +19,7 @@ import {
   thrownAt,
   thrownBackAt,
   waveRadius,
-} from '../../../../minigames/dodge/attacks/claudesIdeas';
+} from '../../../../minigames/dodge/attacks/moreAttacks';
 import styles from '../Dodge.module.css';
 import { Arrow, Bang, Paw, Spinning, Sprite } from './Bits';
 import { arcPath, deg, LIGHT, MID, pathOf, type DrawTable } from './drawTypes';
@@ -29,7 +29,7 @@ const D = BALANCE.minigames.dodge;
 /** Bear with a Sword's paw beside his head (only when he's the one head above the box). */
 const PAW = { left: { x: 140, y: 52 }, right: { x: 179, y: 52 } } as const;
 
-export const CLAUDES_DRAW: DrawTable<
+export const MORE_DRAW: DrawTable<
   | 'shout'
   | 'hug'
   | 'drop'

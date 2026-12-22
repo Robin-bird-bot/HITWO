@@ -137,7 +137,7 @@ export interface Pay {
 
 /**
  * One setting on the testing tab and the Minigame Gallery's MORE SETTINGS.
- * `dev`: a developer switch (hitboxes, Claude's ideas, tuning helpers), shown
+ * `dev`: a developer switch (hitboxes, tuning helpers), shown
  * only in dev mode (50-gallery-mode-fixes-and-new-looks.md, section 1.3).
  */
 export type MinigameSetting = MinigameSettingKind & { dev?: true };
@@ -192,7 +192,7 @@ type MinigameSettingKind =
       menu?: boolean;
       /**
        * The options right now, when they follow other settings (Dodge's Attack
-       * follows the Animal, the Tier and Claude's ideas). A disabled one is
+       * follows the Animal and the Tier). A disabled one is
        * shown greyed out; a value not open right now plays and shows as the default.
        */
       optionsFor?(settings: MinigameSettings): readonly PickOption[];

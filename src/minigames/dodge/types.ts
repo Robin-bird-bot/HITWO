@@ -19,7 +19,7 @@ import type { CoopRun } from '../coop';
 import type { AntPart } from './attacks/ants';
 import type { EaglePart } from './attacks/eagle';
 import type { SnowPart } from './attacks/snow';
-import type { ClaudePart } from './attacks/claudesIdeas';
+import type { MorePart } from './attacks/moreAttacks';
 import type { GunPart } from './attacks/gunBear';
 import type { MonsterPart } from './attacks/monster';
 import type { Box, Side } from './geometry';
@@ -75,7 +75,7 @@ export type AttackId =
   | 'acorns'
   | 'bombs'
   | 'fire'
-  // Claude's ideas
+  // More attacks (moreAttacks.ts)
   | 'shout'
   | 'hug'
   | 'honey'
@@ -342,7 +342,7 @@ export type Part =
   | CrumbsPart
   | WavePart
   | StalkPart
-  | ClaudePart
+  | MorePart
   | MonsterPart
   | GunPart
   | AntPart
@@ -439,8 +439,6 @@ export interface AttackDef {
   /** Shown in the testing tab. */
   name: string;
   kind: AttackKind;
-  /** Marked Claude's idea in the design: Wyatt keeps or cuts it after playing. */
-  claudesIdea?: true;
   /** Only in the Woods Monster's second half (Darkness). */
   secondHalf?: true;
   /** Only from this tier (Bullet Ring: Tier IV), whatever the level. */
@@ -532,8 +530,6 @@ export interface DodgeState {
   maxAtOnce: number;
   /** The testing tab's Attack picker: all, or only this one. */
   only: AttackId | 'all';
-  /** Whether Claude's ideas are in. */
-  ideas: boolean;
   order: string[];
   lives: Record<string, number>;
   hits: Record<string, number>;

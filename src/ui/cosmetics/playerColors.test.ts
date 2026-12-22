@@ -457,7 +457,7 @@ describe('56 §19.2 Token rings are gone: their caps come back, once', () => {
     const p = newPass({ caps: { gold: 5, prism: 1 } });
     return {
       ...JSON.parse(JSON.stringify(p)),
-      cosmetics: ['ring:trailRope', 'hat:pirate', 'ring:aurora'],
+      cosmetics: ['ring:trailRope', 'flag:jollyRoger', 'ring:aurora'],
       style: { ...p.style, ring: 'ring:aurora' },
     };
   };
@@ -465,7 +465,7 @@ describe('56 §19.2 Token rings are gone: their caps come back, once', () => {
   it('Trail Rope and Aurora: 40 golden and 5 prismatic back, no style.ring, and a notice', () => {
     const p = normalizePass(ringed())!;
     expect(p.caps).toEqual({ gold: 45, prism: 6 });
-    expect(p.cosmetics).toEqual(['hat:pirate']);
+    expect(p.cosmetics).toEqual(['flag:jollyRoger']);
     expect(p.style).not.toHaveProperty('ring');
     expect(p.notices).toEqual([{ kind: 'rings', gold: 40, prism: 5 }]);
     // Again (a reload): nothing more.

@@ -16,18 +16,15 @@
  *   sprite: 1 heart and slowed.
  * - **Rapid Fire** (missile): a cone flashes from one spot, then a spray of
  *   bullets flies out within it.
- * - **Ricochet** (Claude's idea, Level 2 and up; missile): fast shots
+ * - **Ricochet** (Level 2 and up; missile): fast shots
  *   whose whole bouncing paths show first, all at once; the bullets follow
  *   them exactly, a moment apart. More shots by tier (section 3.2).
  * - **Bullet Ring** (Tier IV and up; missile, section 3.3): a "!" over the
  *   portrait and a muzzle flash at the middle of the box's top, then rings
  *   of pellets fly out from there, each ring turned from the last so the
  *   gaps move.
- * - **Quick Draw** (Claude's idea, Level 3; area): a "!" over the portrait,
+ * - **Quick Draw** (Level 3; area): a "!" over the portrait,
  *   then a band across the sprite's row, then one down its column.
- *
- * Its two ideas are here with the rest of its attacks (not in
- * claudesIdeas.ts), marked `claudesIdea` so the switch still removes them.
  */
 import { BALANCE } from '../../../config/balance';
 import { nextFloat } from '../../../engine/rng';
@@ -493,7 +490,7 @@ const BULLET_RULES: PartRules<BulletPart> = {
     !nearBox(w.box, bulletAt(p, w.time), 6),
 };
 
-// ── Ricochet (Claude's idea) ───────────────────────────────────────────────
+// ── Ricochet ───────────────────────────────────────────────────────────────
 
 const RI = G.ricochet;
 
@@ -543,7 +540,6 @@ export const RICOCHET: AttackDef = {
   id: 'ricochet',
   name: 'Ricochet',
   kind: 'missile',
-  claudesIdea: true,
   start(ctx) {
     // Every path shows at once; then the shots fire a moment apart, each from its own spot.
     const fireAt = ctx.time + warnFor(ctx, RI.warnSec);
@@ -620,7 +616,7 @@ const BULLET_RING_RULES: PartRules<BulletRingPart> = {
   done: (p, w) => w.time > p.activeAt + (Math.hypot(w.box.w, w.box.h) + 8) / p.speed,
 };
 
-// ── Quick Draw (Claude's idea) ─────────────────────────────────────────────
+// ── Quick Draw ─────────────────────────────────────────────────────────────
 
 const Q = G.quickDraw;
 
@@ -659,7 +655,6 @@ export const QUICK_DRAW: AttackDef = {
   id: 'quickDraw',
   name: 'Quick Draw',
   kind: 'area',
-  claudesIdea: true,
   start(ctx) {
     const activeAt = ctx.time + warnFor(ctx, Q.warnSec);
     return {

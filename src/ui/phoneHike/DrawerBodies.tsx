@@ -51,7 +51,7 @@ export function BagHeader({ state, hiker }: { state: GameState; hiker: Hiker }) 
   return (
     <>
       <span className={styles.headPic} style={{ '--c': hikerColor(hiker) } as CSSProperties}>
-        <HikerPortrait art="list" hikerId={hiker.id} className={styles.headFace} hats />
+        <HikerPortrait art="list" hikerId={hiker.id} className={styles.headFace} />
       </span>
       <b className={styles.headTitle}>{hiker.name.toUpperCase()}’S TURN</b>
       <small className={styles.headSmall}>{PHASE_NAME[state.phase]}</small>
@@ -189,7 +189,7 @@ export function DetailsBody({
     <>
       <div className={styles.statsRow}>
         <span className={styles.bigPic} style={{ '--c': hikerColor(h) } as CSSProperties}>
-          <HikerPortrait hikerId={h.id} className={styles.bigFace} hats />
+          <HikerPortrait hikerId={h.id} className={styles.bigFace} />
         </span>
         <div className={styles.stats}>
           {bars.map((b) => {

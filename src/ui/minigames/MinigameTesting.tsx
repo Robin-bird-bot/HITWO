@@ -168,7 +168,7 @@ export function MinigameTesting({ onBack }: { onBack(): void }) {
               <>
                 <span className={styles.label}>PREVIEW</span>
                 <div className={styles.previewRow}>
-                  <Preview info={active} settings={settings} />
+                  <Preview info={active} settings={settings} playing={testing} />
                   <div className={styles.testBox}>
                     <p className={styles.testNote}>
                       Opens the {challenge.name} pop-up, then the game. Nothing is saved.
@@ -461,14 +461,27 @@ export function HikerToggles({
 /** How wide the preview is drawn (4:3). */
 const PREVIEW_WIDTH = 296;
 
-/** A small picture of the game: a still frame of it. */
-function Preview({ info, settings }: { info: MinigameInfo; settings: MinigameSettings }) {
+/**
+ * A small picture of the game: a still frame of it. It's muted while up, so
+ * it comes down while TEST IT plays the game (76, section 6).
+ */
+function Preview({
+  info,
+  settings,
+  playing,
+}: {
+  info: MinigameInfo;
+  settings: MinigameSettings;
+  playing: boolean;
+}) {
   const ids = picked(settings, 'hikers');
   const Still = PREVIEWS[info.id];
   return (
     <div className={styles.preview} aria-label={`${info.name} preview`} role="img">
       <ScaledScreen width={PREVIEW_WIDTH}>
-        {Still && <Still settings={settings} hikers={ids.map((id, i) => spotHiker(id, i))} />}
+        {Still && !playing && (
+          <Still settings={settings} hikers={ids.map((id, i) => spotHiker(id, i))} />
+        )}
       </ScaledScreen>
     </div>
   );

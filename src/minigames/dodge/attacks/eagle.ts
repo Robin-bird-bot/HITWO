@@ -6,16 +6,16 @@
  *   - **Swoop** (Wyatt; missile): a dotted path across the box and "!" at its
  *     entry, then he flies along it. More in a row by level; from Level 2
  *     the last is aimed at the sprite.
- *   - **Feather Fall** (Claude's idea; missile): feathers drift down from the
+ *   - **Feather Fall** (missile): feathers drift down from the
  *     top, swaying.
- *   - **Talon Drop** (Claude's idea, Level 1 and up; missile): a shadow
+ *   - **Talon Drop** (Level 1 and up; missile): a shadow
  *     follows the sprite, stops, and the talons strike there.
- *   - **Wing Gust** (Claude's idea, Level 2 and up; changer): feathers stream
+ *   - **Wing Gust** (Level 2 and up; changer): feathers stream
  *     across, then the sprite is pushed sideways for a while.
  * - **Toupeeagle** adds:
  *   - **Hair Toss** (Wyatt; missile): curly red hairs spin along curved arcs
  *     toward the sprite.
- *   - **Comb-Over** (Claude's idea; area): a wall of hair sweeps across the
+ *   - **Comb-Over** (area): a wall of hair sweeps across the
  *     box from one side, with one gap.
  * - **Freeagle** adds Bear with a Gun's Aimed Shot and Rapid Fire (Wyatt:
  *   "a gun"), and **Oil Barrels** (Wyatt; changer): barrels land on their
@@ -194,7 +194,6 @@ export const FEATHER_FALL: AttackDef = {
   id: 'featherFall',
   name: 'Feather Fall',
   kind: 'missile',
-  claudesIdea: true,
   start(ctx) {
     const e = edges(ctx.box);
     const n = E.feather.count[rankOf(ctx)];
@@ -228,7 +227,6 @@ export const TALON_DROP: AttackDef = {
   id: 'talonDrop',
   name: 'Talon Drop',
   kind: 'missile',
-  claudesIdea: true,
   start(ctx) {
     const stopAt = ctx.time + E.talon.followSec;
     const part: TalonPart = {
@@ -258,7 +256,6 @@ export const WING_GUST: AttackDef = {
   id: 'wingGust',
   name: 'Wing Gust',
   kind: 'changer',
-  claudesIdea: true,
   movesAcross: true,
   start(ctx) {
     const activeAt = ctx.time + warnFor(ctx, E.gust.warnSec);
@@ -366,7 +363,6 @@ export const COMB_OVER: AttackDef = {
   id: 'combOver',
   name: 'Comb-Over',
   kind: 'area',
-  claudesIdea: true,
   movesAcross: true,
   start(ctx) {
     const e = edges(ctx.box);

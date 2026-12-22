@@ -1,7 +1,7 @@
 /**
  * The snow animals (docs/design/23-minigames-final.md, sections 9.2 and
- * 9.3). Their whole box is ice (logic.ts). Every attack here is Claude's
- * idea; the Snow Leopard also has the shared Claws.
+ * 9.3). Their whole box is ice (logic.ts). The Snow Leopard also has the
+ * shared Claws.
  *
  * - **The Snow Leopard:**
  *   - **Pounce** (missile): he crouches at the edge nearest the sprite; a red
@@ -197,7 +197,6 @@ export const LEOPARD_POUNCE: AttackDef = {
   id: 'leopardPounce',
   name: 'Pounce',
   kind: 'missile',
-  claudesIdea: true,
   start(ctx) {
     const first = pounceFrom(ctx, ctx.time, ctx.pos);
     const parts = [first];
@@ -213,7 +212,6 @@ export const PROWL: AttackDef = {
   id: 'prowl',
   name: 'Prowl',
   kind: 'missile',
-  claudesIdea: true,
   start(ctx) {
     const side = oneOf(ctx.rng, SIDES);
     const len = side === 'left' || side === 'right' ? ctx.box.h : ctx.box.w;
@@ -268,7 +266,6 @@ export const TAIL_SWEEP: AttackDef = {
   id: 'tailSweep',
   name: 'Tail Sweep',
   kind: 'area',
-  claudesIdea: true,
   movesAcross: true,
   start(ctx) {
     const part: TailPart = {
@@ -304,7 +301,6 @@ export const SNOW_KICK: AttackDef = {
   id: 'snowKick',
   name: 'Snow Kick',
   kind: 'missile',
-  claudesIdea: true,
   start(ctx) {
     const side = oneOf(ctx.rng, SIDES);
     const from = onSide(ctx.box, side, between(ctx.rng, 0.25, 0.75), 6);
@@ -352,7 +348,6 @@ export const SNOWBALLS: AttackDef = {
   id: 'snowballs',
   name: 'Snowballs',
   kind: 'missile',
-  claudesIdea: true,
   start(ctx) {
     const e = edges(ctx.box);
     const n = S.snowballs.count[ctx.level];
@@ -414,7 +409,6 @@ export const ICICLES: AttackDef = {
   id: 'icicles',
   name: 'Icicles',
   kind: 'missile',
-  claudesIdea: true,
   start(ctx) {
     const e = edges(ctx.box);
     const n = Math.round(between(ctx.rng, S.icicles.count[0], S.icicles.count[1] + 0.99) - 0.49);
@@ -462,7 +456,6 @@ export const ANTLER_CHARGE: AttackDef = {
   id: 'antlerCharge',
   name: 'Antler Charge',
   kind: 'area',
-  claudesIdea: true,
   movesAcross: true,
   start(ctx) {
     const e = edges(ctx.box);
@@ -523,7 +516,6 @@ export const SHAKE_OFF: AttackDef = {
   id: 'shakeOff',
   name: 'Shake Off',
   kind: 'missile',
-  claudesIdea: true,
   start(ctx) {
     const from = { x: ctx.box.cx, y: ctx.box.cy };
     const a0 = nextFloat(ctx.rng) * 2 * Math.PI;
@@ -600,7 +592,6 @@ export const AVALANCHE: AttackDef = {
   id: 'avalanche',
   name: 'Avalanche',
   kind: 'area',
-  claudesIdea: true,
   movesAcross: true,
   start(ctx) {
     const part: AvalanchePart = {

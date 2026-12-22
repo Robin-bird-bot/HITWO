@@ -14,7 +14,7 @@ import type { ClassId } from '../engine/types';
 import type { KeyKind } from '../content/packs';
 import type { StorageLike } from './autosave';
 import type { GameStoreHooks, SlotRef } from './gameStore';
-import { applyCode } from './codes';
+import { applyCode, type CodeSaid } from './codes';
 import type { CapsAmount } from './goldenCaps';
 import { openSeen, playedGame, revealedKeys, type OpenSeen } from './metGames';
 import {
@@ -152,8 +152,8 @@ export interface PassStore {
   setLastCustom(passId: string, rules: CustomRules): void;
   /** A tutorial lesson was finished (49, section 9.1). */
   finishLesson(passId: string, lessonId: string): void;
-  /** A code typed into Settings (codes.ts). False when it isn't a code. */
-  enterCode(passId: string, text: string): boolean;
+  /** A code typed into Settings (codes.ts): what to say about it. */
+  enterCode(passId: string, text: string): CodeSaid;
   /** The menu said the welcome gift. */
   welcomed(): void;
   /**
@@ -181,7 +181,7 @@ export interface PassStore {
    * 59, section 11).
    */
   keepHikers(passId: string, index: number, chosen: readonly string[]): KeptPack | null;
-  /** Changes the looks a pass has on (55, sections 16 to 19): hats, flag, table, device, cover. */
+  /** Changes the looks a pass has on (55, sections 16 to 19): flag, table, device, cover. */
   setStyle(passId: string, change: (style: PassStyle) => PassStyle): void;
   /**
    * Puts an owned player color on a spot (56, section 19.3); the spot that
@@ -408,10 +408,11 @@ export function createPassStore({
     },
     enterCode(passId, text) {
       const p = passOf(passId);
-      const next = p && applyCode(p, text);
-      if (!next) return false;
-      commit(putPass(list, next));
-      return true;
+      if (!p) return 'no';
+      const { said } = applyCode(p, text);
+      // Through `update`, so the caps and unlocks settle as any other change does.
+      if (said === 'unlocked' || said === 'caps') update(passId, (q) => applyCode(q, text).pass);
+      return said;
     },
     peekSlot(passId, slot) {
       const text = readSlotText(storage, passId, slot);

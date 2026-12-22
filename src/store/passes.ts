@@ -94,11 +94,16 @@ const S = BALANCE.score;
  * ripped pack's cashed-in repeats (`draw.cashed`; an older one paid every
  * repeat in full), the Nightmare card's step (`nightmareSteps`), the two new
  * Black Diamond flags, and Past Hikes' areas (`area`; an older record works
- * its area out from rows climbed).
+ * its area out from rows climbed). 6 (74-stamps-daily-and-pass-and-play.md):
+ * stamps and the Daily Challenge. 7 (76-daily-paths-geocache-and-gallery.md,
+ * section 11): hats are gone (`style.hats` and every `hat:` cosmetic are
+ * dropped, with no refund); the Art gallery's `record.seenItems` and
+ * `record.metRangers` (empty on an older pass); the daily's path picks
+ * (`daily.paths`) and the codes used (`codesUsed`).
  */
-export const PASS_VERSION = 6;
+export const PASS_VERSION = 7;
 /** The versions `readPasses` can read: older ones are filled in. */
-const READABLE_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6];
+const READABLE_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7];
 export const PASSES_KEY = 'hike-in-the-woods/passes';
 
 export type PassColor = keyof typeof W.passColors;
@@ -200,6 +205,18 @@ export interface PassRecord {
    */
   seenCards: string[];
   /**
+   * Every item a hiker on this pass has held, by item id (76-daily-paths-
+   * geocache-and-gallery.md, section 5.6: the Art gallery's ITEMS). Passes
+   * from before start with none.
+   */
+  seenItems: string[];
+  /**
+   * The rangers met on this pass (76, section 5.6: RANGERS): station themes
+   * (`themeId`), and `'trader'` for the Traveling Trader. Passes from before
+   * start with none.
+   */
+  metRangers: string[];
+  /**
    * The Locked hikers this pass has opened with a key (49-tutorial-gallery-
    * and-rewards.md, section 3.1). The six open from the start aren't listed.
    */
@@ -273,7 +290,6 @@ export interface PassArt {
 
 /** The looks a pass has on (55, sections 16 to 19). */
 export interface PassStyle {
-  hats: Record<string, { head?: string; face?: string }>;
   flag?: string;
   /** Flags drop onto beaten challenges' tiles (on unless switched off). */
   plantFlags: boolean;
@@ -358,6 +374,11 @@ export interface PassDaily {
   tries?: { day: string; n: number };
   /** The daily slot's hike. */
   slot?: SlotInfo;
+  /**
+   * The paths picked in a Pick theme's window (76, section 1.4): each hiker's
+   * tree by hiker id, for one day. A new day's window ignores them.
+   */
+  paths?: { day: string; picks: Record<string, string> };
 }
 
 export interface TrailPass {
@@ -393,7 +414,7 @@ export interface TrailPass {
   /** Golden and prismatic keys (55, section 12). */
   keys: { gold: number; prism: number };
   art: PassArt;
-  /** Every cosmetic owned, by id: hats, flags, table skins, player colors, device colors, covers. */
+  /** Every cosmetic owned, by id: flags, table skins, player colors, device colors, covers. */
   cosmetics: string[];
   style: PassStyle;
   /** Notes the Trading Post shows once and clears (none: nothing to say). */
@@ -406,6 +427,8 @@ export interface TrailPass {
   unlocks: UnlockId[];
   /** Of those, the ones not looked at in the shop yet: their `NEW` tag. */
   unlocksNew: UnlockId[];
+  /** Codes from Settings that work once a pass, once used (76, section 10: SYLLABUS). */
+  codesUsed?: string[];
   /**
    * Each hiker's Nightmare card step (59-injuries-slots-and-black-diamond.md,
    * section 12), by roster id: the furthest a Black Diamond hike with them
@@ -569,9 +592,24 @@ function readDaily(v: unknown): { daily?: PassDaily } {
       ? { tries: { day: day(t.day)!, n: Math.max(0, Math.round(num(t.n))) } }
       : {}),
     ...(slot?.mode === 'daily' ? { slot } : {}),
+    ...(readPathPicks(v.paths, day) ? { paths: readPathPicks(v.paths, day)! } : {}),
   };
   return Object.keys(out).length ? { daily: out } : {};
 }
+
+/** A daily's path picks (76, section 1.4), or null when they don't read. */
+function readPathPicks(v: unknown, day: (x: unknown) => string | null): PassDaily['paths'] | null {
+  if (!isRecord(v) || !day(v.day) || !isRecord(v.picks)) return null;
+  const picks: Record<string, string> = {};
+  for (const [hikerId, treeId] of Object.entries(v.picks)) {
+    if (typeof treeId === 'string' && treeId) picks[hikerId] = treeId;
+  }
+  return { day: day(v.day)!, picks };
+}
+
+/** A list of strings, read leniently: anything else is left out, and none twice. */
+const uniqueStrs = (v: unknown): string[] =>
+  Array.isArray(v) ? [...new Set(v.filter((g): g is string => typeof g === 'string'))] : [];
 
 const LENGTHS: readonly HikeLength[] = ['normal', 'full'];
 
@@ -714,18 +752,10 @@ const STYLE_PICKS = ['flag', 'table', 'device', 'cover'] as const;
  */
 function readStyle(v: unknown, cosmetics: readonly string[]): PassStyle {
   const o = isRecord(v) ? v : {};
-  const hats: PassStyle['hats'] = {};
-  if (isRecord(o.hats)) {
-    for (const [id, h] of Object.entries(o.hats)) {
-      if (!isRecord(h)) continue;
-      const head = str(h.head);
-      const face = str(h.face);
-      if (head || face) hats[id] = { ...(head ? { head } : {}), ...(face ? { face } : {}) };
-    }
-  }
+  // Hats are gone (76, section 2): a pass's `hats` is left behind.
   const has = { cosmetics: [...cosmetics] };
   const colors = readColors(o.colors, (id) => ownsColor(has, id));
-  const style: PassStyle = { hats, plantFlags: o.plantFlags !== false, colors };
+  const style: PassStyle = { plantFlags: o.plantFlags !== false, colors };
   for (const k of STYLE_PICKS) {
     const pick = str(o[k]);
     if (pick) style[k] = pick;
@@ -876,7 +906,7 @@ const freshShop = (): Pick<
   keys: { gold: 0, prism: 0 },
   art: { owned: {}, shown: {}, bought: {} },
   cosmetics: [],
-  style: { hats: {}, plantFlags: true, colors: [...DEFAULT_PLAYER_COLORS] },
+  style: { plantFlags: true, colors: [...DEFAULT_PLAYER_COLORS] },
   unopened: [],
   repeats: {},
   packsOpened: 0,
@@ -979,6 +1009,8 @@ function readPass(v: unknown, from: number): TrailPass | null {
   const slots = Array.isArray(v.slots) ? v.slots : [];
   const pastHikes = readPastHikes(r.pastHikes);
   const rings = refundRings(strs(v.cosmetics));
+  // Hats are gone, with no refund (76, section 2).
+  const cosmetics = rings.cosmetics.filter((c) => !c.startsWith('hat:'));
   const choice = retireChoicePacks(v.unopened);
   const caps = readCaps(v.caps);
   const notices = [
@@ -1018,6 +1050,9 @@ function readPass(v: unknown, from: number): TrailPass | null {
       seenCards: Array.isArray(r.seenCards)
         ? [...new Set(r.seenCards.filter((g): g is string => typeof g === 'string'))]
         : [],
+      // Passes from before the Art gallery's sections have seen and met none (76, section 5.6).
+      seenItems: uniqueStrs(r.seenItems),
+      metRangers: uniqueStrs(r.metRangers),
       // Passes from before Character Keys have opened none.
       unlocked: Array.isArray(r.unlocked)
         ? [...new Set(r.unlocked.filter((g): g is string => typeof g === 'string'))]
@@ -1072,14 +1107,16 @@ function readPass(v: unknown, from: number): TrailPass | null {
     capsEarned: readCaps(v.capsEarned),
     keys: readCaps(v.keys),
     art: readArt(v.art),
-    cosmetics: rings.cosmetics,
-    style: readStyle(v.style, rings.cosmetics),
+    cosmetics,
+    style: readStyle(v.style, cosmetics),
     ...(notices.length ? { notices } : {}),
     unopened: readUnopened(choice.unopened, from),
     repeats: readCounts(v.repeats),
     packsOpened: Math.max(0, Math.round(num(v.packsOpened))),
     // Passes from before the unlocks have none yet: they earn theirs below.
     ...readUnlockLists(v),
+    // Passes from before the codes that work once have used none (76, section 10).
+    ...(uniqueStrs(v.codesUsed).length ? { codesUsed: uniqueStrs(v.codesUsed) } : {}),
     // Passes from before (or an unreadable one): none, so Hiker Select gives the device's (71, section 8).
     ...(readSelect(v.select) ? { select: readSelect(v.select)! } : {}),
   };
@@ -1214,6 +1251,8 @@ const freshRecord = (): PassRecord => ({
   lastBiome: null,
   metGames: [],
   seenCards: [],
+  seenItems: [],
+  metRangers: [],
   unlocked: [],
   teamBuilds: readTeamBuilds(undefined),
   tutorials: [],

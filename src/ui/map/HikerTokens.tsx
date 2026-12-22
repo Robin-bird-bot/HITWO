@@ -187,7 +187,6 @@ export function HikerTokens({
             className={styles.tokenFace}
             style={passedOut ? { transform: 'rotate(80deg)' } : undefined}
             small={size < BALANCE.cardArt.portrait.minPx}
-            hats
           />
           {stuck && (
             <span className={styles.tokenFrozen} aria-hidden="true">
@@ -358,7 +357,6 @@ function TokenGhost({ hiker }: { hiker: Hiker }) {
       art="list"
       className={styles.tokenGhost}
       style={{ boxShadow: `0 0 0 3px ${hikerColor(hiker)}` }}
-      hats
     />
   );
 }

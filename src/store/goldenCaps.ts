@@ -153,9 +153,10 @@ export function earnInputOf(
 /**
  * Where caps come from. The tutorial and the Minigame Gallery never pay
  * (section 9.1); `repeat` is a pack's repeat reward (13.4), and `refund` a
- * pack's price back when it has no one left to give (14).
+ * pack's price back when it has no one left to give (14). `code` is a code
+ * from Settings (76-daily-paths-geocache-and-gallery.md, section 10: SYLLABUS).
  */
-export type EarnSource = 'hike' | 'welcome' | 'repeat' | 'refund' | 'tutorial' | 'gallery';
+export type EarnSource = 'hike' | 'welcome' | 'repeat' | 'refund' | 'tutorial' | 'gallery' | 'code';
 
 const PAYS: Readonly<Record<EarnSource, boolean>> = {
   hike: true,
@@ -164,9 +165,13 @@ const PAYS: Readonly<Record<EarnSource, boolean>> = {
   refund: true,
   tutorial: false,
   gallery: false,
+  code: true,
 };
 
-/** What counts as earned by playing (YOUR HIKERS' "Golden caps earned"): not the welcome gift or a refund. */
+/**
+ * What counts as earned by playing (YOUR HIKERS' "Golden caps earned"): not
+ * the welcome gift, a refund or a code (Claude's call, 76 section 10).
+ */
 const PLAYED: Readonly<Record<EarnSource, boolean>> = {
   hike: true,
   welcome: false,
@@ -174,6 +179,7 @@ const PLAYED: Readonly<Record<EarnSource, boolean>> = {
   refund: false,
   tutorial: false,
   gallery: false,
+  code: false,
 };
 
 const plus = (a: CapsAmount, gold: number, prism: number): CapsAmount => ({

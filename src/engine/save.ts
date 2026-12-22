@@ -49,7 +49,7 @@ import {
 } from '../config/difficulty';
 import { readCustomRules } from './custom';
 
-export const SAVE_VERSION = 69;
+export const SAVE_VERSION = 70;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -371,6 +371,10 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // order is gone. A Chosen hike loads as Normal, on the turn of the player
   // whose hiker was up.
   68: (save) => chosenToNormal(save),
+  // Dec 21 (76-daily-paths-geocache-and-gallery.md, section 11): the Geocache's
+  // window (`geoCache`), `Tile.geoCacheOpened` and a daily try's `paths` are
+  // new and optional, so an older save loads as it is.
+  69: (save) => save,
 };
 
 /**

@@ -283,7 +283,6 @@ describe('a tile’s page', () => {
   it('MORE SETTINGS for everyone: no developer switches, no tile setting, no tier or hikers', () => {
     const bees = moreSettings(tile('bee-attack'), false).map((s) => s.id);
     expect(bees).not.toContain('hitboxes');
-    expect(bees).not.toContain('ideas');
     expect(bees).not.toContain('animal');
     expect(bees).not.toContain('tier');
     expect(bees).not.toContain('hikers');
@@ -301,7 +300,8 @@ describe('a tile’s page', () => {
 
   it('dev mode adds the switches and the tile’s own setting (Woods Monster is a click away)', () => {
     const bees = moreSettings(tile('bee-attack'), true).map((s) => s.id);
-    expect(bees).toEqual(expect.arrayContaining(['hitboxes', 'ideas', 'animal']));
+    expect(bees).toEqual(expect.arrayContaining(['hitboxes', 'animal']));
+    expect(bees).not.toContain('ideas');
     expect(bees).not.toContain('tier');
     expect(bees).not.toContain('hikers');
   });

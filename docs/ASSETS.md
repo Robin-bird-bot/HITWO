@@ -241,7 +241,7 @@ The sky is a CSS gradient that changes with the phase (see "UI patterns" in the 
 
 ## Dec 7, part 3: hats
 
-- **The hats** (`public/assets/hats/`, `55-medium-fixes-caps-and-the-shop.md`, section 17), Wyatt's pictures from `art/hats/`, trimmed to their edges: `pirate-hat.png` (600 × 562), `sunglasses.png` (656 × 227) and `crown.png` (594 × 436). Where each sits on a portrait is in `public/assets/portraits/portraits.json` as `hat` (`head`: a list of `[x, y, width, tilt]`, `eyes`: one), for the 32 portraits that can wear hats; the variants have none. The seed values came from `art/hats/hat-anchors.json`; the hat sheet kit (`docs/art/hat-sheet-kit/`) and the Hat Fitter (`#debug-hats`) fix them. `src/ui/hats/HatLayer.tsx` draws them.
+- **The hats** were removed on Dec 21 (`76-daily-paths-geocache-and-gallery.md`, section 2): `public/assets/hats/`, their `hat` anchors in `portraits.json`, the Hat Fitter and `src/ui/hats/` are gone. Wyatt's pictures are still in `art/hats/`, and the hat sheet kit in `docs/art/hat-sheet-kit/`.
 
 ## Dec 8: the Nightmare Lands' map
 

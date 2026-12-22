@@ -7,7 +7,7 @@
  * - **Comb-Over:** [4] arrows in front of the hair wall, pointing the way it
  *   sweeps (none across the gap).
  * - **Avalanche:** a down arrow under each falling column (none over the gap).
- * - **Antler Charge, Swoop, Wing Gust and Tail Sweep** (Claude's idea):
+ * - **Antler Charge, Swoop, Wing Gust and Tail Sweep:**
  *   arrows along the path, pointing the way it goes.
  *
  * Every attack with `movesAcross` has arrows here; nothing else does.

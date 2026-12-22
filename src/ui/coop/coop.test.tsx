@@ -164,9 +164,7 @@ describe('Hiker Select (section 2)', () => {
 
   it('no two players share a color', () => {
     const pass = (colors: string[]) =>
-      ({ style: { hats: {}, plantFlags: true, colors } }) as unknown as Parameters<
-        typeof firstColors
-      >[0];
+      ({ style: { plantFlags: true, colors } }) as unknown as Parameters<typeof firstColors>[0];
     expect(firstColors(pass(['orange', 'blue']), pass(['green', 'red']))).toEqual([
       'orange',
       'green',
@@ -233,7 +231,7 @@ describe('Hiker Select (section 2)', () => {
       [0, 0, 1, 1],
     );
     expect(hikers.map((h) => h.player)).toEqual([0, 1]);
-    const style = { hats: {}, plantFlags: true, colors: ['orange', 'blue'] };
+    const style = { plantFlags: true, colors: ['orange', 'blue'] };
     const start = coopStart(
       { id: 'p1', name: 'Ana', style } as never,
       { p2: 'p2', order: 'serpentine' },
