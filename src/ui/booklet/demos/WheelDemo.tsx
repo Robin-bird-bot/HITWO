@@ -1,29 +1,25 @@
 /**
- * The Action Wheel (78-the-booklet.md, section 6.1, `wheel`): Wyatt on a tile
- * with the real ActionWheel open, badges and all. DAY and NIGHT switch its
- * ring. A tap shows the button's line, its cost and a link to its page; it
- * doesn't do the action.
+ * The Action Wheel (78-the-booklet.md, section 6.1, and 81, section 7,
+ * `wheel`): Wyatt on the booklet's trail with the real ActionWheel open,
+ * badges and all. DAY and NIGHT switch its ring. A tap shows the button's
+ * line, its cost and a link to its page; it doesn't do the action.
  */
-import { useState, type CSSProperties } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { BOOK_PAGES } from '../../../content/booklet/pages';
-import { hikerColor } from '../../../content/characters';
-import { ActionWheel } from '../../game/ActionWheel';
 import { costWords, wheelActions, type WheelAction } from '../../game/wheel';
-import { HikerTokens } from '../../map/HikerTokens';
-import { tileLook } from '../../map/looks';
-import { lastRowOf, tileCenter } from '../../map/mapLayout';
-import { MapTile } from '../../map/MapTile';
 import book from '../Booklet.module.css';
 import { pageColor } from '../bookPages';
-import { Board, DemoButton, DemoButtons, DemoColumn, DemoLine } from './DemoParts';
-import { demoHiker, workingGame } from './demoState';
+import { BookBoard, type BookView } from './BookBoard';
+import { BookWheel } from './BookWheel';
+import { DemoButton, DemoButtons, DemoColumn, DemoLine } from './DemoParts';
+import { demoHiker, trailGameAt } from './demoState';
 import type { DemoProps } from './index';
 import { useDemoGame } from './kit';
-import styles from './Demos.module.css';
 
-const BOARD = { w: 560, h: 540 };
-/** Wyatt's tile: the wheel's middle, under the bubble's room. */
-const AT = { x: BOARD.w / 2, y: 300 };
+/** Wyatt on the fork's left tile, a little below the board's middle: the wheel's bubble goes over it. */
+const TILE = 't-a';
+const VIEW: BookView = { zoom: 0.8, tile: TILE, dy: -48 };
+const wheelGame = () => trailGameAt(TILE);
 
 /** Each button's page (section 6.1). */
 const PAGE_OF: Record<string, string> = {
@@ -39,13 +35,12 @@ const PAGE_OF: Record<string, string> = {
 };
 
 export function WheelDemo({ phone, onLink }: DemoProps) {
-  const game = useDemoGame(workingGame);
+  const game = useDemoGame(wheelGame);
   const { state } = game;
   const wyatt = demoHiker(state, 'wyatt');
   const night = state.phase === 'night';
   const [picked, setPicked] = useState<WheelAction | null>(null);
-  const tile = state.section.tiles[wyatt.tileId]!;
-  const c = tileCenter(tile, lastRowOf(state.section));
+  const actions = useMemo(() => wheelActions(state, demoHiker(state, 'wyatt')), [state]);
   const page = picked ? BOOK_PAGES.find((p) => p.id === PAGE_OF[picked.id]) : undefined;
 
   const switchTo = (toNight: boolean) => {
@@ -58,35 +53,19 @@ export function WheelDemo({ phone, onLink }: DemoProps) {
 
   return (
     <DemoColumn phone={phone}>
-      <Board width={BOARD.w} height={BOARD.h} className={styles.map}>
-        <div className={styles.moveBoard} data-night={night || undefined}>
-          {/* The trail's own placing, moved so Wyatt's tile is the wheel's middle. */}
-          <div className={styles.world} style={{ left: AT.x - c.x, top: AT.y - c.y }}>
-            <MapTile
-              tile={tile}
-              at={c}
-              look={tileLook(state.section, tile, wyatt.tileId)}
-              currentColor={hikerColor(wyatt)}
-            />
-            <HikerTokens
-              section={state.section}
-              hikers={[wyatt]}
-              selectedId="wyatt"
-              onSelect={() => undefined}
-              night={night}
-            />
-          </div>
-          <ActionWheel
+      <BookBoard state={state} hikers={[wyatt]} selectedId="wyatt" view={VIEW}>
+        {(map) => (
+          <BookWheel
             key={state.phase}
-            actions={wheelActions(state, wyatt)}
-            at={AT}
+            actions={actions}
+            at={map.at(wyatt.tileId)}
             title={`${wyatt.name.toUpperCase()}’S TURN`}
             night={night}
             onPick={setPicked}
             onClose={() => undefined}
           />
-        </div>
-      </Board>
+        )}
+      </BookBoard>
       <DemoLine>
         {picked ? (
           <>

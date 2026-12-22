@@ -30,7 +30,7 @@ import { NIGHT_CREATURE_BY_ID } from '../../content/nightEvents';
 import { runNightEvent } from '../night/nightEvents';
 import { enterTile } from './common';
 import { passOut, wakeUp } from '../health';
-import { addInjury } from '../stats';
+import { addInjury, changeStat } from '../stats';
 import { resourceCount, resourceLimit } from '../inventory';
 import { pushEvent } from '../log';
 import { adjacentTileIds } from '../map';
@@ -70,6 +70,18 @@ export function applyDebug(state: GameState, op: DebugOp): void {
         room -= add;
       }
       pushEvent(state, { kind: 'debug', note: `Gave ${hiker.name} resources` });
+      break;
+    }
+    case 'changeStat': {
+      const hiker = state.hikers.find((h) => h.id === op.hikerId);
+      if (hiker) changeStat(state, hiker, op.stat, op.delta, 'debug');
+      break;
+    }
+    case 'act': {
+      const hiker = state.hikers.find((h) => h.id === op.hikerId);
+      if (!hiker || hiker.status !== 'active') return;
+      hiker.acted = true;
+      pushEvent(state, { kind: 'debug', note: `${hiker.name} acted` });
       break;
     }
     case 'setStats': {

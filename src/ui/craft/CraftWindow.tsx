@@ -13,7 +13,7 @@
 import { useOpenSound } from '../../audio/uiSounds';
 import { sfx } from '../../audio/engine';
 import { useCraftingLook } from '../app/lookSettings';
-import { CraftBench } from './CraftBench';
+import { CraftBench, type Target } from './CraftBench';
 import { colorOfHiker } from '../app/hikerLook';
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { ASSETS } from '../../config/assets';
@@ -80,6 +80,12 @@ interface CraftWindowProps {
    * it made, always centered, and crafting there is free.
    */
   atStation?: boolean;
+  /**
+   * Cut down to one recipe (81-booklet-second-edition.md, section 7, `craft`):
+   * its bench already filled, no tabs, no tray and no book. The deal, the
+   * flips and the keep are as in a hike.
+   */
+  only?: Target;
 }
 
 const TYPE_ICON: Record<ItemTypeName, 'hammer' | 'shirt' | 'utensils' | 'tent' | 'sparkles'> = {
@@ -94,7 +100,7 @@ const NUMERAL = ['', 'I', 'II', 'III', 'IV', 'V'];
 
 export function CraftWindow(props: CraftWindowProps) {
   useOpenSound();
-  const { state, hikerId, tab, simple, onTab, onClose, atStation } = props;
+  const { state, hikerId, tab, simple, onTab, onClose, atStation, only } = props;
   const hiker = state.hikers.find((h) => h.id === hikerId);
   const pending = state.crafting?.hikerId === hikerId ? state.crafting : undefined;
   const type: ItemTypeName = pending?.type ?? 'tool';
@@ -147,6 +153,7 @@ export function CraftWindow(props: CraftWindowProps) {
         data-edge-window="Craft"
         style={{ '--accent': TYPE_LOOK[type].accent, translate } as CSSProperties}
         data-look={look}
+        data-only={only ? (pending ? 'deal' : 'bench') : undefined}
         role="dialog"
         aria-modal="true"
         aria-label={teaching ? 'Teach a blueprint' : 'Craft'}
@@ -155,7 +162,7 @@ export function CraftWindow(props: CraftWindowProps) {
       >
         <header className={styles.head} data-drag-handle>
           <h2 className={styles.windowTitle}>{teaching ? 'TEACH' : 'CRAFT'}</h2>
-          {!pending && !made && (
+          {!pending && !made && !only && (
             <div className={styles.tabs} role="tablist">
               <button
                 type="button"
@@ -231,6 +238,7 @@ export function CraftWindow(props: CraftWindowProps) {
             hiker={hiker}
             onCraft={dispatch}
             onDispatch={props.onDispatch}
+            only={only}
           />
         )}
       </section>

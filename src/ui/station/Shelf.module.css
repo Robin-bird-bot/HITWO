@@ -571,3 +571,32 @@
 :global([data-station-light]) .blueprintMask {
   display: block;
 }
+
+/*
+ * The booklet's example counter (81-booklet-second-edition.md, section 7,
+ * `station`): the sell box, two goods across and the caps jar, in 640 × 400.
+ */
+:global([data-small]) > .sellBox {
+  left: 12px;
+  top: 18px;
+  width: 132px;
+  height: 352px;
+}
+
+:global([data-small]) > .scroller {
+  left: 154px;
+  top: 18px;
+  width: 338px;
+  height: 352px;
+}
+
+:global([data-small]) > .caps {
+  right: 10px;
+  top: 18px;
+  width: 124px;
+  height: 352px;
+}
+
+:global([data-small]) > .caps .jar {
+  width: 92px;
+}

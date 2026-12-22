@@ -179,6 +179,52 @@ export const PartyFrames = memo(function PartyFrames(props: PartyFramesProps) {
   );
 });
 
+/**
+ * One hiker's frame on its own, off the map's column (81-booklet-second-
+ * edition.md, section 7: the booklet's demos): it opens and closes itself.
+ */
+export function PartyFrame({
+  state,
+  hikerId,
+  selected = false,
+  startOpen = false,
+  onSelect,
+}: {
+  state: GameState;
+  hikerId: HikerId;
+  selected?: boolean;
+  /** Opened (▾) from the start. */
+  startOpen?: boolean;
+  onSelect?(id: HikerId): void;
+}) {
+  const [open, setOpen] = useState(startOpen);
+  const drops = useItemDrops();
+  const portrait = useDrop('hiker', drops.portrait ?? NO_DROP);
+  const hiker = state.hikers.find((h) => h.id === hikerId);
+  if (!hiker) return null;
+  return (
+    <div className={styles.alone}>
+      <Frame
+        state={state}
+        selectedId={selected ? hikerId : null}
+        onSelect={() => undefined}
+        top={0}
+        hiker={hiker}
+        selected={selected}
+        open={open}
+        turn={undefined}
+        drop={portrait.props(hikerId)}
+        note={drops.notes?.find((n) => n.hikerId === hikerId)}
+        onPress={() => onSelect?.(hikerId)}
+        onToggle={() => {
+          sfx(open ? 'ui.frameClose' : 'ui.frameOpen');
+          setOpen(!open);
+        }}
+      />
+    </div>
+  );
+}
+
 function Frame({
   state,
   hiker: h,

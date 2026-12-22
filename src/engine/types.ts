@@ -1725,6 +1725,13 @@ export type DebugOp =
   | { kind: 'hurt'; hikerId: HikerId; cause: string; source: InjurySource }
   /** Every hiker on the trail at once, as one action (the flash stacks their strips). */
   | { kind: 'hurtAll'; cause: string; source: InjurySource }
+  /**
+   * Raises or lowers a stat by the engine's own rule: thresholds, and an
+   * injury at 0 (81-booklet-second-edition.md, section 7: the booklet's bars).
+   */
+  | { kind: 'changeStat'; hikerId: HikerId; stat: StatName; delta: number }
+  /** Marks a hiker acted, as any action does (the booklet's How to Play). */
+  | { kind: 'act'; hikerId: HikerId }
   /** Sets the Abundance bar directly. */
   | { kind: 'setAbundance'; abundance: number }
   /** Puts a trait (or nothing) in one of a hiker's slots, whatever the slot type, with its setting. */

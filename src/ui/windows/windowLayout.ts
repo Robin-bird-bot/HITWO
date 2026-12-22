@@ -154,7 +154,8 @@ function subscribe(listener: () => void) {
 export function useWindowOffset(
   id: WindowId | undefined,
 ): [Offset, (o: Offset) => void, () => void] {
-  const offset = useSyncExternalStore(subscribe, () => (id ? current()[id] : undefined)) ?? ZERO;
+  const at = () => (id ? current()[id] : undefined);
+  const offset = useSyncExternalStore(subscribe, at, at) ?? ZERO;
   const set = useCallback(
     (o: Offset) => {
       if (!id) return;

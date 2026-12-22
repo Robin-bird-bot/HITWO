@@ -107,49 +107,14 @@ export function SafeBoard({
       <p className={styles.note}>{SAFE_NOTE}</p>
       {bd && <SafeBlackDiamond bd={bd} abandoned={abandoned} boardRef={boardRef} />}
       {card && !bd && (
-        <div ref={boardRef} className={styles.board} data-coop={coop ? '' : undefined}>
-          {coop && <CoopHead cols={coop} />}
-          {card.rows.map((row) => (
-            <div key={row.id} className={styles.row} data-row={row.id}>
-              <div className={styles.name}>{row.name.toUpperCase()}</div>
-              <div className={styles.value} data-penalty={row.penalty || undefined}>
-                {row.shown}
-              </div>
-              <div
-                className={styles.grade}
-                data-grade
-                data-on=""
-                data-letter={gradeKey(row.letter)}
-                aria-label={row.letter ? `${row.shown}, ${row.letter}` : row.shown}
-              >
-                {row.letter ?? ''}
-              </div>
-              {coop && <CoopCells cols={coop} row={row.id} />}
-            </div>
-          ))}
-          {card.bonus ? (
-            <div className={styles.bonus} style={{ opacity: 1 }}>
-              FULL LENGTH +{Math.round(card.bonus)}
-            </div>
-          ) : null}
-          <div className={styles.overall}>
-            <div className={styles.overallLabel}>
-              {abandoned ? 'FINAL GRADE' : 'OVERALL'}
-              <small>ON {difficulty}</small>
-            </div>
-            <div
-              className={`${styles.grade} ${styles.big}`}
-              data-grade
-              data-on=""
-              data-letter={gradeKey(abandoned ? 'F' : card.overall)}
-              aria-label={`Overall: ${card.overall}`}
-            >
-              {card.overall}
-            </div>
-          </div>
-          {partial && <p className={styles.partial}>Counted from when scoring arrived</p>}
-          {coop && <p className={styles.coopNote}>{BOARD_NOTE}</p>}
-        </div>
+        <ScoreBoard
+          card={card}
+          abandoned={abandoned}
+          difficulty={difficulty}
+          partial={partial}
+          boardRef={boardRef}
+          coop={coop}
+        />
       )}
       {caps && <CapsStrip earned={caps.earned} daily={caps.daily} stripRef={stripRef} still />}
       <div ref={buttonsRef} className={styles.buttons}>
@@ -197,6 +162,69 @@ export function SafeBoard({
           onClose={() => setGraphOpen(false)}
         />
       )}
+    </div>
+  );
+}
+
+/** The board itself, still: the seven rows with their letters, and the overall. */
+export function ScoreBoard({
+  card,
+  abandoned = false,
+  difficulty,
+  partial = false,
+  boardRef,
+  coop,
+}: {
+  card: ScoreCard;
+  abandoned?: boolean;
+  difficulty: string;
+  partial?: boolean;
+  boardRef?: RefObject<HTMLDivElement>;
+  coop?: readonly CoopColumn[] | undefined;
+}) {
+  return (
+    <div ref={boardRef} className={styles.board} data-coop={coop ? '' : undefined}>
+      {coop && <CoopHead cols={coop} />}
+      {card.rows.map((row) => (
+        <div key={row.id} className={styles.row} data-row={row.id}>
+          <div className={styles.name}>{row.name.toUpperCase()}</div>
+          <div className={styles.value} data-penalty={row.penalty || undefined}>
+            {row.shown}
+          </div>
+          <div
+            className={styles.grade}
+            data-grade
+            data-on=""
+            data-letter={gradeKey(row.letter)}
+            aria-label={row.letter ? `${row.shown}, ${row.letter}` : row.shown}
+          >
+            {row.letter ?? ''}
+          </div>
+          {coop && <CoopCells cols={coop} row={row.id} />}
+        </div>
+      ))}
+      {card.bonus ? (
+        <div className={styles.bonus} style={{ opacity: 1 }}>
+          FULL LENGTH +{Math.round(card.bonus)}
+        </div>
+      ) : null}
+      <div className={styles.overall}>
+        <div className={styles.overallLabel}>
+          {abandoned ? 'FINAL GRADE' : 'OVERALL'}
+          <small>ON {difficulty}</small>
+        </div>
+        <div
+          className={`${styles.grade} ${styles.big}`}
+          data-grade
+          data-on=""
+          data-letter={gradeKey(abandoned ? 'F' : card.overall)}
+          aria-label={`Overall: ${card.overall}`}
+        >
+          {card.overall}
+        </div>
+      </div>
+      {partial && <p className={styles.partial}>Counted from when scoring arrived</p>}
+      {coop && <p className={styles.coopNote}>{BOARD_NOTE}</p>}
     </div>
   );
 }

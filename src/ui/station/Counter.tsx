@@ -51,6 +51,7 @@ export function Counter({
   onPick,
   sellDrop,
   ahead = false,
+  small = false,
 }: {
   state: GameState;
   /** The offer that was just bought face-down: it turns over. */
@@ -60,6 +61,8 @@ export function Counter({
   sellDrop: DropTarget;
   /** What's ahead: the corkboard instead of the shelf. */
   ahead?: boolean;
+  /** The booklet's example counter (81, section 7): two goods across, no tabs. */
+  small?: boolean;
 }) {
   const station = state.station;
   const scroller = useRef<HTMLDivElement>(null);
@@ -80,7 +83,8 @@ export function Counter({
   if (!station) return null;
   const caps = state.caps;
   const counts = tabCounts(goods);
-  const below = goodsBelow(shown.length, SH.across, SH.high, firstRow);
+  const across = small ? 2 : SH.across;
+  const below = goodsBelow(shown.length, across, SH.high, firstRow);
   const pickTab = (t: ShelfTab) => {
     setTab(t);
     setFirstRow(0);
@@ -88,33 +92,35 @@ export function Counter({
   };
 
   return (
-    <div className={styles.counter}>
+    <div className={styles.counter} data-small={small || undefined}>
       <SellSlot target={sellDrop} />
       {ahead ? (
         <Corkboard state={state} />
       ) : (
         <>
-          <div className={shelf.tabs} role="tablist" aria-label="What's for sale">
-            {SHELF_TABS.map((t) => (
-              <button
-                key={t}
-                type="button"
-                role="tab"
-                aria-selected={tab === t}
-                className={shelf.tab}
-                data-sound="select.sort"
-                onClick={() => pickTab(t)}
-              >
-                {TAB_NAME[t]}
-                <small>{counts[t]}</small>
-              </button>
-            ))}
-          </div>
+          {!small && (
+            <div className={shelf.tabs} role="tablist" aria-label="What's for sale">
+              {SHELF_TABS.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === t}
+                  className={shelf.tab}
+                  data-sound="select.sort"
+                  onClick={() => pickTab(t)}
+                >
+                  {TAB_NAME[t]}
+                  <small>{counts[t]}</small>
+                </button>
+              ))}
+            </div>
+          )}
           <div ref={scroller} id="station-shelf" className={shelf.scroller} onScroll={follow}>
             <ul
               className={shelf.goods}
               aria-label="For sale"
-              style={{ gridTemplateColumns: `repeat(${SH.across}, ${SH.columnPx}px)` }}
+              style={{ gridTemplateColumns: `repeat(${across}, ${SH.columnPx}px)` }}
             >
               {shown.map((g, slot) => (
                 <GoodSlot

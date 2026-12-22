@@ -313,28 +313,44 @@ export function OnArt({ page }: { page: BookPage }) {
 
 // ------------------------------------------------------------ a page
 
+/** How a page's words fit: as they are, with their lines a little closer, or scrolling. */
+type Fit = 'fits' | 'tight' | 'scrolls';
+
 /**
- * Whether a page's words scroll: the dev-only fit check (section 12) warns
- * in the console on the computer stage, so a page can be cut down.
+ * Whether a page's words fit. On the computer, words a little too long first
+ * get their lines closer together (81, Claude's call); only then do they
+ * scroll, and the dev-only check (section 12) warns in the console, so the
+ * page can be cut down.
  */
 function useFitCheck(
   ref: React.RefObject<HTMLDivElement | null>,
   page: BookPage,
   live: boolean,
   phone: boolean,
-): boolean {
-  const [scrolls, setScrolls] = useState(false);
+): Fit {
+  const [fit, setFit] = useState<Fit>('fits');
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || !live) return;
     let gone = false;
     const check = () => {
       if (gone) return;
-      const over = el.scrollHeight - el.clientHeight;
-      setScrolls(over > 1);
-      if (over > 1 && !phone && import.meta.env.DEV) {
-        console.warn(`[booklet] Page "${page.id}"'s words scroll by ${over}px on the computer.`);
+      const over = () => el.scrollHeight - el.clientHeight;
+      delete el.dataset.tight;
+      let next: Fit = over() > 1 ? 'scrolls' : 'fits';
+      if (next === 'scrolls' && !phone) {
+        el.dataset.tight = '';
+        if (over() <= 1) next = 'tight';
+        else {
+          delete el.dataset.tight;
+          if (import.meta.env.DEV) {
+            console.warn(
+              `[booklet] Page "${page.id}"'s words scroll by ${over()}px on the computer.`,
+            );
+          }
+        }
       }
+      setFit(next);
     };
     check();
     void document.fonts?.ready.then(check);
@@ -342,7 +358,7 @@ function useFitCheck(
       gone = true;
     };
   }, [ref, page, live, phone]);
-  return scrolls;
+  return fit;
 }
 
 export interface PageProps {
@@ -371,7 +387,7 @@ export function SectionPage({ page, index, phone, stage, live, onLink, tabButton
   const corner = phone || !cols.demo ? 0 : cornerIn(cols.demo, page.art);
   const demoReserve = demo?.keepClear && !phone ? reserveFor(cols.demo!, page.art) : 0;
   const wordsRef = useRef<HTMLDivElement>(null);
-  const scrolls = useFitCheck(wordsRef, page, live, phone);
+  const fit = useFitCheck(wordsRef, page, live, phone);
   const [secretOpen, setSecretOpen] = useState(false);
   const hasSecret = blocks.some((b) => b.kind === 'secret');
   const toggleSecret = () => {
@@ -412,7 +428,12 @@ export function SectionPage({ page, index, phone, stage, live, onLink, tabButton
             flex: `0 0 ${phone ? (demo ? `${WORDS_SHARE.phone.split * 100}%` : '100%') : `${cols.words.width}px`}`,
           }}
         >
-          <div ref={wordsRef} className={styles.words} data-scrolls={scrolls || undefined}>
+          <div
+            ref={wordsRef}
+            className={styles.words}
+            data-tight={fit === 'tight' ? '' : undefined}
+            data-scrolls={fit === 'scrolls' || undefined}
+          >
             <h2 className={styles.title}>{page.title}</h2>
             <BookText
               blocks={blocks}
@@ -420,6 +441,7 @@ export function SectionPage({ page, index, phone, stage, live, onLink, tabButton
               secretOpen={secretOpen}
               onSecret={toggleSecret}
             />
+            {demo?.Words && <demo.Words />}
           </div>
           {hasSecret && !secretOpen && (
             <button

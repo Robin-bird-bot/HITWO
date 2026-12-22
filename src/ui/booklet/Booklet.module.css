@@ -650,6 +650,21 @@
   color: var(--color);
 }
 
+/* A page whose words are a little too long: its lines closer, instead of scrolling. */
+.words[data-tight] {
+  line-height: 1.37;
+}
+
+.words[data-tight] h3 {
+  margin-top: 11px;
+}
+
+.words[data-tight] p,
+.words[data-tight] ul,
+.words[data-tight] ol {
+  margin-bottom: 7px;
+}
+
 /* A heading that starts with an icon (81, section 5.3): the wheel's button, or the menu's icon. */
 .words h3[data-icon] {
   display: flex;

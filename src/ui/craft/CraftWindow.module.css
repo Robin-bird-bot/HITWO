@@ -36,6 +36,18 @@
   animation: winIn 0.35s cubic-bezier(0.25, 1.3, 0.5, 1);
 }
 
+/*
+ * One recipe in the booklet (81-booklet-second-edition.md, section 7): in the
+ * middle, as tall as what's in it.
+ */
+.window[data-only] {
+  top: 0;
+  bottom: 0;
+  height: fit-content;
+  max-height: 100%;
+  margin: auto 0;
+}
+
 @keyframes winIn {
   from {
     opacity: 0;

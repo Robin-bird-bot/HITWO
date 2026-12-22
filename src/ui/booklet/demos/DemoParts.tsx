@@ -15,27 +15,39 @@ import {
   useState,
   type CSSProperties,
   type ReactNode,
+  type Ref,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { Icon } from '../../icons/Icon';
+import type { IconName } from '../../icons/paths';
 import { DemoWindowLayer } from './kit';
 import styles from './Demos.module.css';
+
+/** A board's size in its own px. */
+export interface BoardSize {
+  w: number;
+  h: number;
+}
 
 /**
  * A board drawn at `width` × `height` and scaled to fit the space it's given,
  * centered (section 6: "It scales its board to fit"). Never larger than
- * `maxScale`.
+ * `maxScale`. With `fill`, the board grows one way to fill the space (a map
+ * has no edges to show), and its children are told its size.
  */
 export function Board({
   width,
   height,
   maxScale = 1,
+  fill = false,
   children,
   className,
 }: {
   width: number;
   height: number;
   maxScale?: number;
-  children: ReactNode;
+  fill?: boolean;
+  children: ReactNode | ((size: BoardSize) => ReactNode);
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -52,20 +64,24 @@ export function Board({
     return () => ro.disconnect();
   }, []);
   const scale = room ? Math.min(maxScale, room.w / width, room.h / height) : 0;
+  const size =
+    fill && room && scale
+      ? { w: Math.round(room.w / scale), h: Math.round(room.h / scale) }
+      : { w: width, h: height };
   return (
     <div ref={ref} className={`${styles.board} ${className ?? ''}`}>
       {room && (
         <div
           className={styles.boardInner}
           style={{
-            width,
-            height,
-            left: (room.w - width * scale) / 2,
-            top: (room.h - height * scale) / 2,
+            width: size.w,
+            height: size.h,
+            left: fill ? 0 : (room.w - width * scale) / 2,
+            top: fill ? 0 : (room.h - height * scale) / 2,
             transform: `scale(${scale})`,
           }}
         >
-          {children}
+          {typeof children === 'function' ? children(size) : children}
         </div>
       )}
     </div>
@@ -120,12 +136,150 @@ export function DemoLine({ children, style }: { children: ReactNode; style?: CSS
 }
 
 /** The demos' column: the board on top, then the line, then the buttons. */
-export function DemoColumn({ children, phone }: { children: ReactNode; phone?: boolean }) {
+export function DemoColumn({
+  children,
+  phone,
+  scroll = false,
+  innerRef,
+}: {
+  children: ReactNode;
+  phone?: boolean;
+  /** Cards and words, not a board: on a phone it scrolls when it's taller than the box. */
+  scroll?: boolean;
+  innerRef?: Ref<HTMLDivElement>;
+}) {
   return (
-    <div className={styles.column} data-phone={phone || undefined}>
+    <div
+      ref={innerRef}
+      className={styles.column}
+      data-phone={phone || undefined}
+      data-scroll={scroll || undefined}
+    >
       {children}
     </div>
   );
+}
+
+/**
+ * A real piece of the game at its own size (`width` × `height`), drawn
+ * smaller or larger in the page's flow. `still`: nothing in it can be
+ * pressed, by the keyboard either (its buttons may change the app's own settings). `open`: it may grow past `height` (a frame that opens).
+ */
+export function Scaled({
+  width,
+  height,
+  scale,
+  still = false,
+  open = false,
+  className,
+  children,
+}: {
+  width: number;
+  height: number;
+  scale: number;
+  still?: boolean;
+  open?: boolean;
+  className?: string | undefined;
+  children: ReactNode;
+}) {
+  const inner = useRef<HTMLDivElement>(null);
+  const [tall, setTall] = useState(height);
+  useLayoutEffect(() => {
+    const el = inner.current;
+    if (!open || !el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setTall(Math.max(height, el.offsetHeight)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [open, height]);
+  return (
+    <div
+      className={`${styles.scaled} ${className ?? ''}`}
+      data-still={still || undefined}
+      {...(still ? { inert: '' } : {})}
+      style={{ width: width * scale, height: (open ? tall : height) * scale }}
+    >
+      <div ref={inner} style={{ width, transform: `scale(${scale})`, transformOrigin: '0 0' }}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** − and + for a bar, with its icon between them: one point a tap. */
+export function Stepper({
+  name,
+  icon,
+  color,
+  onStep,
+  canLess = true,
+  canMore = true,
+}: {
+  /** What it changes ("Energy"), for the buttons' labels. */
+  name: string;
+  icon?: IconName;
+  color?: string;
+  onStep(delta: 1 | -1): void;
+  canLess?: boolean;
+  canMore?: boolean;
+}) {
+  return (
+    <div className={styles.stepper} role="group" aria-label={name}>
+      <button
+        type="button"
+        aria-label={`${name}: 1 less`}
+        disabled={!canLess}
+        onClick={() => onStep(-1)}
+      >
+        −
+      </button>
+      {icon && <Icon name={icon} size={18} strokeWidth={2.5} {...(color ? { color } : {})} />}
+      <button
+        type="button"
+        aria-label={`${name}: 1 more`}
+        disabled={!canMore}
+        onClick={() => onStep(1)}
+      >
+        +
+      </button>
+    </div>
+  );
+}
+
+/** A paper card with a line or two, its left edge in a color. */
+export function DemoFact({
+  head,
+  color,
+  children,
+}: {
+  head?: string;
+  color?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={styles.fact}
+      data-edge={color ? '' : undefined}
+      style={color ? { borderLeftColor: color } : undefined}
+      aria-live="polite"
+    >
+      {head && <span className={styles.factHead}>{head}</span>}
+      {children}
+    </div>
+  );
+}
+
+/** Fact cards side by side. */
+export function DemoFacts({ children }: { children: ReactNode }) {
+  return <div className={styles.factRow}>{children}</div>;
+}
+
+/**
+ * Something of the game's that plays over the whole booklet and takes no
+ * clicks (the injury flash). The booklet keeps its keys.
+ */
+export function DemoOverlay({ children }: { children: ReactNode }) {
+  const layer = useContext(DemoWindowLayer);
+  return layer ? createPortal(<div className={styles.overlay}>{children}</div>, layer) : null;
 }
 
 /**
