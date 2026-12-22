@@ -12,8 +12,7 @@
  *   encounter buttons in its place, or above it); END.
  * - **Drawers**, one at a time (drawers.ts): the bag, a hiker's details, the
  *   trail log and the menu. A tap on the map, or a window opening over the
- *   trail, closes the open one. A tutorial step pointing inside the bag
- *   drawer opens it for the step (section 12).
+ *   trail, closes the open one.
  * - **While the wheel is open** (section 8) the map tools, the next step and
  *   the encounter buttons hide (the wheel's bottom labels are where they sit),
  *   and so does pass and play's turn chip (under the wheel's top button; the
@@ -22,9 +21,6 @@
 import { TurnChip } from '../coop/TurnChip';
 import { useEffect, useRef, useState } from 'react';
 import { TrialChips } from '../challenge/TrialChips';
-import { fromScreenBox } from '../app/fromScreen';
-import { useStepTargets } from '../tutorial/stepTargets';
-import { useStage } from '../stage/StageContext';
 import { BALANCE } from '../../config/balance';
 import { hikerColor } from '../../content/characters';
 import type { HikerId } from '../../engine';
@@ -50,14 +46,7 @@ import {
   LogHeader,
   MenuHeader,
 } from './DrawerBodies';
-import {
-  drawerStep,
-  inBagDrawer,
-  NO_DRAWER,
-  tutorialDrawer,
-  type DrawerEvent,
-  type DrawerState,
-} from './drawers';
+import { drawerStep, NO_DRAWER, type DrawerEvent, type DrawerState } from './drawers';
 import { bottomRow, extraChipsShow, stripGlideTarget } from './layout';
 import { PartyStrip } from './PartyStrip';
 import type { PhoneHikeProps } from './props';
@@ -92,35 +81,10 @@ export function PhoneHike(props: PhoneHikeProps) {
     endlessBest,
   } = props;
   const reduced = useReducedMotion();
-  const fit = useStage();
   const [drawer, setDrawer] = useState<DrawerState>(NO_DRAWER);
   const send = (e: DrawerEvent) => setDrawer((d) => drawerStep(d, e));
   const selectedId = selected?.id ?? null;
-  // A tutorial step pointing inside the bag drawer opens it for the step (section 12); after
-  // it, the drawers are as they were.
-  const grid = !turn.wheel;
-  const stepTargets = useStepTargets();
-  const tutorialBag = !!selected && tutorialDrawer(stepTargets, grid) === 'bag';
-  const open = tutorialBag ? 'bag' : drawer.open;
-  const tutorialTarget = tutorialBag ? stepTargets.find((id) => inBagDrawer(id, grid)) : undefined;
-  // And its target scrolled into view in the drawer's body.
-  useEffect(() => {
-    if (!tutorialTarget) return;
-    const frame = requestAnimationFrame(() => {
-      const el = document.querySelector(
-        `[data-phone-drawer] [data-tut~="${CSS.escape(tutorialTarget)}"]`,
-      );
-      const body = el?.closest('[data-phone-drawer]')?.parentElement;
-      if (!el || !body) return;
-      const k = fit.scale > 0 ? fit.scale : 1;
-      const by =
-        (fromScreenBox(el.getBoundingClientRect()).top -
-          fromScreenBox(body.getBoundingClientRect()).top) /
-        k;
-      body.scrollTop += by - BALANCE.phone.layout.edgePx;
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [tutorialTarget, fit.scale]);
+  const open = drawer.open;
 
   // A tap on the map, or a window opening over the trail: the open drawer closes.
   const [seenTap, setSeenTap] = useState(mapTap);

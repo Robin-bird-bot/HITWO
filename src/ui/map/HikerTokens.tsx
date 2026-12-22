@@ -145,7 +145,6 @@ export function HikerTokens({
           hiker={h}
           buttonRef={walkRef(h.id)}
           data-token={h.id}
-          data-tut={`token-${h.id}`}
           data-color={h.colorId}
           data-moving-color={animated || undefined}
           draggable={!riding && !!canDrag?.(h)}

@@ -669,7 +669,6 @@ export function MapView({
     <div
       ref={viewportRef}
       className={styles.viewport}
-      data-tut="map"
       // Tiles and tokens make no click or hover sound (picking a hiker has its own).
       data-sound="none"
       data-dragging={dragged ? 'hiker' : undefined}

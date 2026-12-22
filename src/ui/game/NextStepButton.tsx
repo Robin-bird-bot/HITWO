@@ -68,7 +68,6 @@ export function NextStepButton({
     <button
       type="button"
       className={styles.next}
-      data-tut="next-step"
       data-sound="none"
       data-auto={autoNow || undefined}
       data-phone={phone || undefined}

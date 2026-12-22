@@ -93,7 +93,6 @@ export function SkillTrails({
       )}
       <div
         className={styles.window}
-        data-tut="skill-trails"
         data-full={full || undefined}
         role="dialog"
         aria-label={`Skill Trails: ${hiker.name}`}

@@ -1,9 +1,8 @@
 /**
  * The stage on screen now (70-phone-hike.md, sections 2 and 12): each
  * `Stage` publishes its fit and layout here while it's mounted, and the last
- * one mounted is the live one. For what sits outside every Stage (the
- * tutorial's overlay) or above it (the game screen, which lays out the
- * camera for the phone stage it renders).
+ * one mounted is the live one. For what sits above a Stage (the game
+ * screen, which lays out the camera for the phone stage it renders).
  */
 import { useSyncExternalStore } from 'react';
 import type { StageFit } from './fitStage';

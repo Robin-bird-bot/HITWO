@@ -90,7 +90,6 @@ export function LiftPanel({
   return (
     <section
       className={styles.panel}
-      data-tut="lifted-card"
       data-lift-panel=""
       role="dialog"
       aria-label={data.name}
@@ -243,7 +242,7 @@ export function BottomRow({
 }) {
   if (ask) {
     return (
-      <div className={styles.ask} data-tut="unlock-ask">
+      <div className={styles.ask}>
         <p className={styles.askLine}>
           {ask.title}
           {ask.line && <small>{ask.line}</small>}

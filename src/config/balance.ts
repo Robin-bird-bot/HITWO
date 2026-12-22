@@ -4401,6 +4401,20 @@ export const BALANCE = {
   },
 
   /** The Daily Challenge (74-stamps-daily-and-pass-and-play.md, section 4). */
+  /**
+   * The booklet (78-the-booklet.md): the page flip's speed and depth, the
+   * crossfade with reduced motion, and the secret line's acorn.
+   */
+  booklet: {
+    /** TODO(wyatt): a page turns in [520] ms on a computer and [380] ms on a phone (section 3). */
+    flipMs: { computer: 520, phone: 380 },
+    /** TODO(wyatt): the flip's perspective, [4200] px. */
+    perspective: 4200,
+    /** TODO(wyatt): with reduced motion, a [150] ms crossfade in place of the flip. */
+    fadeMs: 150,
+    /** TODO(wyatt): the secret's acorn, [22] px at [35]% opacity (section 7). */
+    acorn: { size: 22, opacity: 0.35 },
+  },
   daily: {
     /** TODO(wyatt): each kept theme's weight [1], and no theme twice in [7] days. */
     themeWeight: 1,

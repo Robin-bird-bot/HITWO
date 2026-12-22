@@ -290,7 +290,7 @@ export function Abilities({
   }, [focused, focus?.at]);
 
   return (
-    <div className={styles.block} data-tut="abilities">
+    <div className={styles.block}>
       <span className={panel.label}>ABILITIES</span>
       {badges.length === 0 && <span className={styles.muted}>No usable traits.</span>}
       {badges.map((badge) => {
@@ -873,7 +873,7 @@ export function Equipped({ hiker, compact, onPick, cardPx }: { hiker: Hiker } & 
   const drops = useItemDrops();
   const slotDrop = useDrop('slot', drops.slot ?? NO_DROP);
   return (
-    <div className={styles.block} data-tut="equipped">
+    <div className={styles.block}>
       <div className={styles.blockHead}>
         <span className={panel.label}>EQUIPPED</span>
         {compact && (
@@ -1022,7 +1022,7 @@ export function Bag({
     ),
   ];
   return (
-    <div className={styles.block} data-pack-of={hiker.id} data-pack="bag" data-tut="bag">
+    <div className={styles.block} data-pack-of={hiker.id} data-pack="bag">
       <div className={styles.blockHead}>
         <span className={panel.label}>BAG</span>
         <span className={styles.count}>
@@ -1084,12 +1084,7 @@ export function Resources({
   const phone = useIsPhone();
   const dragFrom = useItemDrops().packs && hiker.status === 'active' ? hiker.id : undefined;
   return (
-    <div
-      className={styles.block}
-      data-pack-of={hiker.id}
-      data-pack="resources"
-      data-tut="resources"
-    >
+    <div className={styles.block} data-pack-of={hiker.id} data-pack="resources">
       <div className={styles.blockHead}>
         <span className={panel.label}>RESOURCES</span>
         <span className={styles.count}>
@@ -1197,7 +1192,6 @@ export function SleepAllButton({
       className={styles.sleepAll}
       onClick={() => onDispatch({ type: 'sleepAll' })}
       data-sound="none"
-      data-tut="sleep-all"
     >
       <Icon name="moon" size={18} />
       <span className={styles.sleepAllLabel}>SLEEP ALL</span>
@@ -1226,7 +1220,6 @@ export function EndButton({
       <button
         type="button"
         className={styles.end}
-        data-tut="end-phase"
         data-done={done ? '' : undefined}
         onClick={onEndPhase}
         data-sound="ui.endPhase"

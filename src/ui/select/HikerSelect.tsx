@@ -104,7 +104,6 @@ import {
 import { PartyButton } from './PartyButton';
 import { SelectGhost } from './SelectGhost';
 import { PathsWindow } from './PathsWindow';
-import { emitTut } from '../tutorial/bus';
 import { EMPTY_BUILDS, noneFit, pickTeam, type Lineup, type TeamBuilds } from './teamBuilder';
 import { TeamBuilderWindow } from './TeamBuilderWindow';
 import { useCoverBackground } from './background/cover';
@@ -319,7 +318,6 @@ function UnlockAsk({
         title={unlockFree(name)}
         confirmLabel={UNLOCK}
         cancelLabel={CANCEL}
-        tut="unlock-ask"
         confirmColor="#2E7D6B"
         onConfirm={() => onUnlock(null)}
         onCancel={onCancel}
@@ -336,7 +334,6 @@ function UnlockAsk({
       {...(short > 0 ? { message: needKeys(short) } : {})}
       confirmLabel={short > 0 ? GO_TO_SHOP : UNLOCK}
       cancelLabel={CANCEL}
-      tut="unlock-ask"
       confirmColor={short > 0 ? '#B8860B' : '#2E7D6B'}
       {...(prism ? { more: prism } : {})}
       onConfirm={() => (short > 0 ? (onShop ?? onCancel)() : onUnlock('gold'))}
@@ -453,13 +450,6 @@ function SelectScreen({
     else setOwnColors((c) => swapColor(c, spot, id));
   };
   const colorShop = colors?.onShop;
-  // The tutorial waits for a hiker put in a spot (49, section 9.6, 1.3).
-  const filled = party.filter(Boolean).length;
-  const filledBefore = useRef(filled);
-  useEffect(() => {
-    if (filled > filledBefore.current) emitTut('placeHiker');
-    filledBefore.current = filled;
-  }, [filled]);
   /** A card from BY STARTING TRAIT brings its start along. */
   const withStart = useCallback((hikerId: string, start?: string) => {
     if (start) setStarts((s) => ({ ...s, [hikerId]: start }));
@@ -526,7 +516,6 @@ function SelectScreen({
     const pick = pickTeam(lineup, isOpen, Math.random, fits);
     setParty(pick.party);
     setStarts(pick.starts);
-    emitTut('pickTeam');
     const lines = [...new Set(pick.missing.map((m) => noneFit(m.cls)))];
     if (lines.length) setTeamNote((t) => ({ lines, n: (t?.n ?? 0) + 1 }));
   };
@@ -559,7 +548,6 @@ function SelectScreen({
     sfx('ui.unlock');
     const done = () => {
       onUnlock(id, key);
-      emitTut('unlock', id);
       setUnlocking(null);
       setJoined((j) => ({ text: `${nameOf(id)} has joined your hikers!`, n: (j?.n ?? 0) + 1 }));
     };
@@ -866,10 +854,7 @@ function SelectScreen({
     setParty(next);
     setStarts((s) => randomStarts(next, s, Math.random));
   };
-  const openTeam = () => {
-    setTeamOpen(true);
-    emitTut('teamOpen');
-  };
+  const openTeam = () => setTeamOpen(true);
   // Pass and play (74, section 1.3): who has each hiker, for the cards' chips.
   const whoHas = useMemo(
     () =>
@@ -1058,7 +1043,6 @@ function SelectScreen({
                   data-layout="phone"
                   // The near watcher's screen: the phone's own list (71, sections 4.3 and 10.3).
                   data-near-root=""
-                  data-tut="hiker-list"
                   data-removing={removing || undefined}
                   data-grouped={grouped || undefined}
                   style={
@@ -1119,7 +1103,6 @@ function SelectScreen({
                   <button
                     type="button"
                     className={styles.random}
-                    data-tut="random-button"
                     disabled={!party.includes(null)}
                     onClick={fillEmpty}
                   >
@@ -1130,7 +1113,6 @@ function SelectScreen({
                       type="button"
                       className={styles.random}
                       data-team-builder
-                      data-tut="team-button"
                       onClick={openTeam}
                     >
                       TEAM BUILDER
@@ -1141,7 +1123,6 @@ function SelectScreen({
                       aria-pressed={keyMode}
                       aria-label={keysLabel(dev ? null : wallet)}
                       data-keys
-                      data-tut="keys-button"
                       onClick={() => setKeyMode((k) => !k)}
                     >
                       <KeyIcon />
@@ -1217,11 +1198,7 @@ function SelectScreen({
                   ))}
                 </div>
 
-                <div
-                  className={styles.listBar}
-                  data-tut="list-bar"
-                  data-grouped={grouped || undefined}
-                >
+                <div className={styles.listBar} data-grouped={grouped || undefined}>
                   <h2 className={styles.listTitle}>
                     HIKERS <small>· {pickCount(ROSTER, showLocked, lock)}</small>
                   </h2>
@@ -1272,12 +1249,11 @@ function SelectScreen({
                   className={styles.list}
                   // The near watcher's screen: the list that scrolls (71, section 4.3).
                   data-near-root=""
-                  data-tut="hiker-list"
                   data-removing={removing || undefined}
                   data-grouped={grouped || undefined}
                 >
                   {grouped && (
-                    <div ref={stripRef} className={styles.strip} data-tut="category-strip">
+                    <div ref={stripRef} className={styles.strip}>
                       {categories.map((c) => (
                         <CategoryChip
                           key={c.key}
@@ -2268,7 +2244,6 @@ function LiftedCard({
 
   const turnBy = (d: -1 | 1) => {
     sfx('select.flip');
-    emitTut('flipCard', lifted.hikerId);
     setTurn((t) => t + d * 180);
   };
   const sideOf = (
@@ -2312,7 +2287,6 @@ function LiftedCard({
       <div
         ref={boxRef}
         className={styles.liftBox}
-        data-tut="lifted-card"
         // Lighter effects hold loops still, but not the lifted card's (68, section 3).
         data-keep-moving=""
         data-side={(!leaving && side) || undefined}
@@ -2366,7 +2340,6 @@ function LiftedCard({
         <div
           ref={rowRef}
           className={styles.turnButtons}
-          data-tut="lifted-card"
           style={
             {
               top: middle.y + CARD_H * (middle.w / CARD_W) + 16,

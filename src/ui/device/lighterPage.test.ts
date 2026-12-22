@@ -83,7 +83,7 @@ describe('68 §3: html[data-lighter]', () => {
   });
 
   it('the app marks the page with the Trading Post as its exception', () => {
-    expect(appSource).toMatch(/useLighterPage\(shown === 'shop'\)/);
+    expect(appSource).toMatch(/useLighterPage\(screen === 'shop'\)/);
   });
 
   it('Hiker Select’s chosen spots and lifted card are marked to keep moving', () => {

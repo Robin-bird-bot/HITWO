@@ -84,13 +84,12 @@ export function MapToolButtons({
     const k = i - first;
     return lefts[k] ?? B.toolsLeft + k * B.toolsStep;
   };
-  // The toolbar is the tools' own box (the tutorial's `map-tools` highlight); they sit in it.
+  // The toolbar is the tools' own box; they sit in it.
   const origin = left(first);
   const at = (i: number) => left(i) - origin;
   return (
     <div
       className={styles.tools}
-      data-tut="map-tools"
       role="toolbar"
       aria-label="Map tools"
       style={{ left: origin, top: B.rowTop, width: left(2) + B.toolWidth - origin }}
@@ -99,7 +98,6 @@ export function MapToolButtons({
         <button
           type="button"
           className={`${styles.paper} ${styles.tool}`}
-          data-tut="legend"
           data-on={showLegend || undefined}
           aria-pressed={showLegend}
           style={{ left: at(0) }}

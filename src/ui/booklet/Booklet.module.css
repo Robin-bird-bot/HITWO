@@ -1,0 +1,1042 @@
+/*
+ * The booklet (78-the-booklet.md, sections 2 to 4): Wyatt's pamphlet. Cream
+ * pages with colored tabs on a pale backdrop of sunburst rays, halftone dots
+ * and misty pines, with his cut-outs over the pages' edges. Poppins for the
+ * words, Archivo Black for headings, tabs and buttons (section 4.5).
+ */
+@font-face {
+  font-family: 'Booklet Poppins';
+  src: url('/assets/fonts/poppins-400.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Booklet Poppins';
+  src: url('/assets/fonts/poppins-400i.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Booklet Poppins';
+  src: url('/assets/fonts/poppins-500.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Booklet Poppins';
+  src: url('/assets/fonts/poppins-700.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Booklet Archivo';
+  src: url('/assets/fonts/archivo-black.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Over everything: the menu, a hike, its windows and toasts (section 2). */
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
+
+.letterbox {
+  position: absolute;
+  inset: 0;
+  background: #e4e7e1;
+}
+
+.book {
+  --ink: #2b2420;
+  --cream: #fbead3;
+  --tab-ink: #fff7ea;
+  --words: 'Booklet Poppins', 'DM Sans', system-ui, sans-serif;
+  --heads: 'Booklet Archivo', 'Alfa Slab One', 'DM Sans', sans-serif;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  /* Not scrollable even by focus (the backdrop reaches past the edges). */
+  overflow: clip;
+  color: var(--ink);
+  font-family: var(--words);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ------------------------------------------------------------ the backdrop (4.1) */
+
+.backdrop {
+  position: absolute;
+  inset: -240px;
+  background: #e4e7e1;
+  pointer-events: none;
+}
+
+.rays {
+  position: absolute;
+  width: 2400px;
+  height: 2400px;
+  margin: -1200px 0 0 -1200px;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 255, 255, 0.55) 0deg 6deg,
+    transparent 6deg 14deg
+  );
+  mask-image: radial-gradient(circle, transparent 0, #000 8%, #000 38%, transparent 62%);
+  -webkit-mask-image: radial-gradient(circle, transparent 0, #000 8%, #000 38%, transparent 62%);
+}
+
+.dots {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(40, 50, 45, 0.13) 1.3px, transparent 1.6px);
+  background-size: 9px 9px;
+  mask-image: radial-gradient(ellipse at center, transparent 35%, #000 85%);
+  -webkit-mask-image: radial-gradient(ellipse at center, transparent 35%, #000 85%);
+}
+
+/* Two copies of the misty pines, the right one mirrored: they meet at the middle without a seam. */
+.pines {
+  position: absolute;
+  left: 0;
+  right: 50%;
+  bottom: 0;
+  height: 62%;
+  background-size: cover;
+  background-position: right top;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 22%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%);
+}
+
+.pines[data-half] {
+  left: 50%;
+  right: 0;
+  transform: scaleX(-1);
+}
+
+/* ------------------------------------------------------------ the cut-outs */
+
+.art {
+  position: absolute;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.18));
+  z-index: 3;
+  /* backwards: nothing held once it has faded in. */
+  animation: artIn 260ms ease-out backwards;
+}
+
+.art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.art .artTwice {
+  position: absolute;
+  inset: 0;
+}
+
+/* Words lettered on the signpost's board, in Archivo Black, tilted (2.4). */
+.artLabel {
+  position: absolute;
+  left: 6%;
+  right: 16%;
+  top: 15%;
+  height: 24%;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  font-family: var(--heads);
+  color: #4a2a12;
+  line-height: 0.95;
+  transform: rotate(-2deg);
+  text-shadow: 0 1px 0 rgba(255, 230, 180, 0.5);
+}
+
+@keyframes artIn {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ------------------------------------------------------------ the buttons */
+
+.topButtons {
+  position: absolute;
+  top: 18px;
+  right: 20px;
+  display: flex;
+  gap: 12px;
+  z-index: 8;
+}
+
+.round,
+.pill,
+.arrow,
+.btn {
+  font-family: var(--heads);
+  color: var(--ink);
+  background: #fbf1e2;
+  border: 3px solid #2b2420;
+  box-shadow: 0 5px 0 #2b2420;
+  cursor: pointer;
+  display: inline-grid;
+  place-items: center;
+  transition:
+    transform 90ms ease-out,
+    box-shadow 90ms ease-out;
+}
+
+.round:active,
+.pill:active,
+.arrow:active,
+.btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #2b2420;
+}
+
+.round:focus-visible,
+.pill:focus-visible,
+.arrow:focus-visible,
+.btn:focus-visible,
+.link:focus-visible,
+.dot:focus-visible,
+.part:focus-visible,
+.boxHead:focus-visible,
+.acorn:focus-visible,
+.chip:focus-visible {
+  outline: 3px solid #e9b44c;
+  outline-offset: 3px;
+}
+
+.round {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.pill {
+  height: 46px;
+  padding: 0 20px;
+  border-radius: 23px;
+  font-size: 15px;
+  letter-spacing: 0.08em;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.arrow {
+  position: absolute;
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  border-radius: 50%;
+  font-size: 30px;
+  z-index: 8;
+}
+
+.btn {
+  height: 54px;
+  padding: 0 28px;
+  border-radius: 27px;
+  font-size: 17px;
+  letter-spacing: 0.08em;
+}
+
+.btn[data-main] {
+  background: #4f7a4e;
+  color: #fff7ea;
+}
+
+/* The page dots (2.2): one per page in its section's color; the current one a wide pill. */
+.dotRow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12px;
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  z-index: 8;
+}
+
+.dot {
+  width: 11px;
+  height: 11px;
+  padding: 0;
+  border-radius: 6px;
+  border: 2px solid rgba(43, 36, 32, 0.25);
+  background: var(--c);
+  opacity: 0.75;
+  cursor: pointer;
+  transition: width 160ms ease-out;
+}
+
+.dot[aria-current='page'] {
+  width: 30px;
+  opacity: 1;
+  border-color: #2b2420;
+}
+
+/* ‹ BACK TO MOVEMENT (2.3). */
+.chip {
+  position: absolute;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 19px;
+  border: 2px solid #2b2420;
+  background: #fbf1e2;
+  font-family: var(--heads);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  cursor: pointer;
+  z-index: 9;
+  box-shadow: 0 3px 0 rgba(43, 36, 32, 0.6);
+}
+
+/* ------------------------------------------------------------ the pages and the flip (3) */
+
+.pages {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+.pageLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pageLayer > * {
+  pointer-events: auto;
+}
+
+.sheet {
+  position: absolute;
+  transform-style: preserve-3d;
+  will-change: transform;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.face,
+.backFace {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* The turning sheet's back: plain cream, with the halftone. */
+.backFace {
+  transform: rotateY(180deg);
+  border-radius: 30px;
+  background:
+    radial-gradient(rgba(40, 50, 45, 0.1) 1.2px, transparent 1.5px) 0 0 / 9px 9px,
+    var(--cream);
+  box-shadow: 0 18px 40px rgba(20, 30, 25, 0.18);
+}
+
+/* The sheet's shadow: darker toward its free edge, strongest at 90°. */
+.sheetShade {
+  position: absolute;
+  inset: 0;
+  border-radius: 30px;
+  background: linear-gradient(to right, transparent 20%, rgba(20, 15, 10, 0.32));
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sheet[data-dir='forward'] {
+  animation: turnForward var(--flip-ms) cubic-bezier(0.3, 0.1, 0.2, 1) both;
+}
+
+.sheet[data-dir='back'] {
+  animation: turnBack var(--flip-ms) cubic-bezier(0.3, 0.1, 0.2, 1) both;
+}
+
+.sheet .sheetShade {
+  animation: shade var(--flip-ms) cubic-bezier(0.3, 0.1, 0.2, 1) both;
+}
+
+/* With reduced motion, a crossfade (section 3). */
+.sheet[data-dir='fade'] {
+  animation: fadeOut var(--flip-ms) linear both;
+}
+
+.underShade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  background: linear-gradient(to left, rgba(20, 15, 10, 0.2), transparent 45%);
+  animation: sweep var(--flip-ms) cubic-bezier(0.3, 0.1, 0.2, 1) both;
+}
+
+.underShade[data-dir='back'] {
+  background: linear-gradient(to right, rgba(20, 15, 10, 0.2), transparent 45%);
+  animation-name: sweepBack;
+}
+
+@keyframes turnForward {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(-180deg);
+  }
+}
+
+@keyframes turnBack {
+  from {
+    transform: rotateY(-180deg);
+  }
+  to {
+    transform: rotateY(0deg);
+  }
+}
+
+@keyframes shade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes fadeOut {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes sweep {
+  from {
+    transform: translateX(0);
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 1;
+  }
+  to {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+}
+
+@keyframes sweepBack {
+  from {
+    transform: translateX(0);
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 1;
+  }
+  to {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+
+/* ------------------------------------------------------------ a page (4.3) */
+
+.panel {
+  position: absolute;
+  background: var(--cream);
+  border-radius: 30px;
+  box-shadow:
+    0 10px 0 rgba(0, 0, 0, 0.08),
+    0 18px 40px rgba(20, 30, 25, 0.18);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  overflow: clip;
+}
+
+.tabs {
+  flex: 0 0 58px;
+  display: flex;
+  align-items: stretch;
+  background: var(--light);
+}
+
+.sectionTab {
+  display: flex;
+  align-items: center;
+  padding: 0 26px;
+  background: var(--color);
+  color: var(--tab-ink);
+  font-family: var(--heads);
+  font-size: 25px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.partTab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding: 0 26px;
+  color: var(--tab-ink);
+  font-family: var(--heads);
+  font-size: 18px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.pageNum {
+  display: flex;
+  align-items: center;
+  padding: 0 26px;
+  color: var(--tab-ink);
+  font-weight: 700;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 38px;
+  padding: 24px 30px 30px 38px;
+}
+
+.wordsWrap {
+  position: relative;
+  flex: 0 0 52%;
+  min-width: 0;
+  display: flex;
+}
+
+.body[data-full] .wordsWrap {
+  flex: 1;
+}
+
+.words {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 6px;
+  font-size: 16.5px;
+  line-height: 1.45;
+  user-select: text;
+  -webkit-user-select: text;
+  scrollbar-width: thin;
+}
+
+.words[data-scrolls] {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 30px), transparent);
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 30px), transparent);
+}
+
+.title {
+  margin: 0 0 10px;
+  font-family: var(--heads);
+  font-weight: 400;
+  font-size: 34px;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+.words h3 {
+  margin: 16px 0 3px;
+  font-family: var(--heads);
+  font-weight: 400;
+  font-size: 17px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.words p {
+  margin: 0 0 9px;
+}
+
+.words ul,
+.words ol {
+  margin: 0 0 9px;
+  padding-left: 22px;
+}
+
+.words li {
+  margin: 0 0 3px;
+}
+
+.words li::marker {
+  color: var(--color);
+}
+
+/* A page without a demo sets its long lists in two columns (Claude's call, 4.3). */
+.body[data-full] .words ul[data-long] {
+  columns: 2;
+  column-gap: 40px;
+}
+
+.body[data-full] .words ul[data-long] li {
+  break-inside: avoid;
+}
+
+.note {
+  font-style: italic;
+  font-size: 0.9em;
+  color: #6b5d52;
+}
+
+.words b,
+.words strong {
+  font-weight: 700;
+}
+
+/* A link (2.3): bold, in the color of the section it goes to, a dotted underline and a ›. */
+.link {
+  font: inherit;
+  font-weight: 700;
+  color: var(--to);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.link::after {
+  content: '›';
+  display: inline-block;
+  margin-left: 2px;
+  font-size: 0.8em;
+  text-decoration: none;
+}
+
+/* The demo side (4.3). */
+.demo {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 14px 16px;
+  border: 2.5px dashed rgba(43, 36, 32, 0.35);
+  border-radius: 22px;
+  background: #f4dcbe;
+}
+
+.tryIt {
+  align-self: flex-start;
+  padding: 3px 14px;
+  border-radius: 13px;
+  background: var(--color);
+  color: var(--tab-ink);
+  font-family: var(--heads);
+  font-size: 13px;
+  letter-spacing: 0.1em;
+}
+
+.prompt {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.35;
+}
+
+.demoStage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+/* ------------------------------------------------------------ the secret line (7) */
+
+.acorn {
+  position: absolute;
+  right: 4px;
+  bottom: 0;
+  width: var(--acorn);
+  height: var(--acorn);
+  padding: 0;
+  border: 0;
+  background: none;
+  opacity: var(--acorn-opacity);
+  cursor: pointer;
+  transition: opacity 160ms ease-out;
+}
+
+.acorn:hover {
+  opacity: 1;
+}
+
+.acorn img,
+.secretAcorn img {
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.secret {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 6px;
+  padding: 10px 14px;
+  border: 1.5px dashed rgba(43, 36, 32, 0.35);
+  border-radius: 12px;
+  background: #fdf6ec;
+  font-style: italic;
+  font-size: 0.92em;
+  color: #5a4c42;
+  animation: unfold 260ms ease-out backwards;
+  transform-origin: top;
+}
+
+.secretAcorn {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: scaleY(0.4);
+  }
+}
+
+/* ------------------------------------------------------------ the contents (2.4) */
+
+.contentsHead {
+  flex: 0 0 62px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 28px;
+  background: #2f3b35;
+  color: var(--tab-ink);
+}
+
+.contentsHead h2 {
+  margin: 0;
+  font-family: var(--heads);
+  font-weight: 400;
+  font-size: 30px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.contentsHead span {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.contentsBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 22px 26px 26px 28px;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.contentsBody > p {
+  margin: 0 0 10px;
+}
+
+.boxes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin-top: 18px;
+}
+
+.box {
+  border-radius: 16px;
+  background: #fdf4e8;
+  box-shadow: 0 3px 10px rgba(43, 36, 32, 0.12);
+  overflow: hidden;
+  min-height: 210px;
+}
+
+.boxHead {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 42px;
+  padding: 0 16px;
+  border: 0;
+  background: var(--color);
+  color: var(--tab-ink);
+  font-family: var(--heads);
+  font-size: 19px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.boxHead small {
+  font-family: var(--words);
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.parts {
+  list-style: none;
+  margin: 0;
+  padding: 10px 14px 12px;
+}
+
+.part {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 2px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.part::before {
+  content: '';
+  flex: 0 0 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color);
+}
+
+.part b {
+  margin-left: auto;
+  color: var(--color);
+}
+
+.part:hover span {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+/* ------------------------------------------------------------ the back cover (2.5) */
+
+.backBody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 30px 60px 40px;
+  text-align: center;
+  font-size: 22px;
+  line-height: 1.45;
+}
+
+.backBody p {
+  margin: 0;
+}
+
+.backButtons {
+  display: flex;
+  gap: 18px;
+  margin-top: 20px;
+}
+
+/* ------------------------------------------------------------ the phone (4.4) */
+
+/* The phone's text: 13 px at least, the phone stage's floor (70, section 2), where 78's 4.4 says 12.5. */
+.book[data-phone] .tabs {
+  flex-basis: 38px;
+}
+
+.book[data-phone] .sectionTab {
+  font-size: 15px;
+  padding: 0 14px;
+}
+
+.book[data-phone] .partTab {
+  font-size: 13px;
+  padding: 0 12px;
+}
+
+.book[data-phone] .tabButtons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 6px;
+}
+
+.book[data-phone] .tabButtons .pill {
+  height: 30px;
+  padding: 0 11px;
+  font-size: 13px;
+  border-width: 2px;
+  box-shadow: 0 3px 0 #2b2420;
+}
+
+.book[data-phone] .tabButtons .round {
+  width: 30px;
+  height: 30px;
+  font-size: 15px;
+  border-width: 2px;
+  box-shadow: 0 3px 0 #2b2420;
+}
+
+.book[data-phone] .panel {
+  border-radius: 16px;
+}
+
+.book[data-phone] .backFace,
+.book[data-phone] .sheetShade {
+  border-radius: 16px;
+}
+
+.book[data-phone] .body {
+  gap: 14px;
+  padding: 10px 12px 54px 16px;
+}
+
+.book[data-phone] .wordsWrap {
+  flex-basis: 55%;
+}
+
+.book[data-phone] .words {
+  font-size: 13px;
+}
+
+.book[data-phone] .title {
+  font-size: 20px;
+  margin-bottom: 4px;
+}
+
+.book[data-phone] .words h3 {
+  font-size: 13px;
+  margin-top: 10px;
+}
+
+.book[data-phone] .words ul,
+.book[data-phone] .words ol {
+  padding-left: 18px;
+}
+
+.book[data-phone] .demo {
+  padding: 8px 8px 10px;
+  border-radius: 14px;
+}
+
+.book[data-phone] .tryIt {
+  font-size: 13px;
+}
+
+.book[data-phone] .prompt {
+  font-size: 13px;
+}
+
+/* The phone's bottom bar: a cream fade, ‹, 7 / 34 · GAMEPLAY and ›. */
+.phoneBar {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 10px 8px;
+  background: linear-gradient(to bottom, rgba(251, 234, 211, 0), var(--cream) 45%);
+  z-index: 7;
+  border-radius: 0 0 16px 16px;
+}
+
+.phoneBar .arrow {
+  position: static;
+  margin: 0;
+  width: 42px;
+  height: 42px;
+  font-size: 20px;
+  border-width: 2px;
+  box-shadow: 0 3px 0 #2b2420;
+}
+
+.phoneBar span {
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+}
+
+.book[data-phone] .contentsHead {
+  flex-basis: 44px;
+  padding: 0 8px 0 16px;
+}
+
+.book[data-phone] .contentsHead h2 {
+  font-size: 18px;
+}
+
+.book[data-phone] .contentsBody {
+  padding: 10px 14px 14px;
+  font-size: 13px;
+}
+
+.book[data-phone] .boxes {
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.book[data-phone] .box {
+  min-height: 0;
+}
+
+.book[data-phone] .boxHead {
+  height: 32px;
+  font-size: 14px;
+}
+
+.book[data-phone] .part {
+  font-size: 13px;
+}
+
+.book[data-phone] .backBody {
+  font-size: 15px;
+  padding: 14px 20px 18px;
+  gap: 8px;
+}
+
+.book[data-phone] .backButtons .btn {
+  height: 40px;
+  font-size: 13px;
+  padding: 0 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .art,
+  .secret {
+    animation: none;
+  }
+}

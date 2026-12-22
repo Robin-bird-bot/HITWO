@@ -333,7 +333,6 @@ export function NightCamp({
 
       <section
         className={styles.wrap}
-        data-tut="night-camp"
         role="dialog"
         aria-label="Tonight at camp"
         data-reel={reelUp || undefined}

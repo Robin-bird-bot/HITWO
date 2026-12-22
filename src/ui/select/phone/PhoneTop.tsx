@@ -55,7 +55,6 @@ export function PhoneTop({
         type="button"
         className={styles.button}
         style={{ width: TOP.random }}
-        data-tut="random-button"
         disabled={random.disabled}
         onClick={random.onClick}
       >
@@ -67,7 +66,6 @@ export function PhoneTop({
         className={styles.button}
         style={{ width: TOP.team }}
         data-team-builder
-        data-tut="team-button"
         onClick={onTeam}
       >
         TEAM BUILDER
@@ -79,7 +77,6 @@ export function PhoneTop({
         aria-pressed={keys.on}
         aria-label={keys.label}
         data-keys
-        data-tut="keys-button"
         onClick={keys.onClick}
       >
         <KeyIcon size={20} />
@@ -139,8 +136,7 @@ export function SortGlyph({ size = 20 }: { size?: number }) {
 
 /**
  * The list bar: HIKERS, today's count line (`37 to pick from, 7 locked`) and
- * the SORT button on its right. The tutorial's steps for the category strip
- * and the ORDER and GROUP BY selects point at SORT here (10.6).
+ * the SORT button on its right (10.6).
  */
 export function ListBar({
   width,
@@ -165,7 +161,6 @@ export function ListBar({
       <button
         type="button"
         className={styles.sort}
-        data-tut="list-bar category-strip"
         data-sort-button=""
         aria-haspopup="dialog"
         onClick={onSort}

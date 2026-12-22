@@ -168,17 +168,16 @@ describe('the party strip (section 4)', () => {
   const strip = (state: GameState, selectedId: string | null = null) =>
     html(<PartyStrip state={state} selectedId={selectedId} onTap={noop} onHold={noop} />);
 
-  it('a tile per hiker, each a drop target with the tutorial’s names', () => {
+  it('a tile per hiker, each a drop target with its three bars', () => {
     const state = fixtureGame();
     const out = strip(state, 'ash');
     for (const h of state.hikers) {
       expect(out).toContain(`data-frame="${h.id}"`);
-      expect(out).toContain(`data-tut="frame-${h.id}"`);
-      expect(out).toContain(`data-tut="energy-${h.id}"`);
-      expect(out).toContain(`data-tut="appetite-${h.id}"`);
-      expect(out).toContain(`data-tut="morale-${h.id}"`);
     }
-    expect(out).toContain('data-tut="party-frames"');
+    for (const stat of ['energy', 'appetite', 'morale']) {
+      expect(out.match(new RegExp(`data-stat="${stat}"`, 'g'))).toHaveLength(state.hikers.length);
+    }
+    expect(out).toContain('aria-label="Party"');
     expect(out).toContain('data-drop-id="hiker"');
     expect(out.match(/data-selected/g)?.length).toBe(1);
     // Up to 4: 68 tall, the portrait 56, no scrolling.
@@ -219,12 +218,11 @@ describe('the party strip (section 4)', () => {
 });
 
 describe('the top row (section 3)', () => {
-  it('the party chip: `PARTY`, `{n} OF {m} ACTED`, the tutorial’s party-level', () => {
+  it('the party chip: `PARTY`, `{n} OF {m} ACTED`', () => {
     const state = fixtureGame();
     const out = html(<PartyChip state={state} onOpen={noop} />);
     expect(out).toContain('PARTY');
     expect(out).toContain('0 OF 4 ACTED');
-    expect(out).toContain('data-tut="party-level"');
   });
 
   it('the trail log’s book: `Trail log, {n} new`, with the count on its badge', () => {
@@ -236,15 +234,14 @@ describe('the top row (section 3)', () => {
     );
   });
 
-  it('☰: `Menu`, the tutorial’s menu-button', () => {
+  it('☰: `Menu`', () => {
     const out = html(<MenuSquare open={false} onOpen={noop} />);
     expect(out).toContain('aria-label="Menu"');
-    expect(out).toContain('data-tut="menu-button"');
   });
 });
 
 describe('the map tools (section 3)', () => {
-  it('the toolbar is the tools’ own box, so the tutorial’s map-tools highlight fits them', () => {
+  it('the toolbar is the tools’ own box', () => {
     const lefts = bottomRow(868).tools;
     const tools = {
       store: createCameraStore({ x: 0, y: 0, zoom: 1 }),
@@ -259,7 +256,7 @@ describe('the map tools (section 3)', () => {
     const first = lefts[0]!;
     const width = lefts[2]! + B.toolWidth - first;
     expect(out).toContain(
-      `data-tut="map-tools" role="toolbar" aria-label="Map tools" style="left:${first}px;top:${B.rowTop}px;width:${width}px"`,
+      `role="toolbar" aria-label="Map tools" style="left:${first}px;top:${B.rowTop}px;width:${width}px"`,
     );
     // The tools sit in it from its left.
     expect(out).toContain('style="left:0"');

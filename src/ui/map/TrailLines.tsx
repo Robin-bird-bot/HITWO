@@ -70,7 +70,6 @@ export const TrailLines = memo(function TrailLines({
             return (
               <g
                 key={line.id}
-                data-tut={`line-${line.id}`}
                 data-walked={walker0 ? line.walkedBy : undefined}
                 opacity={routes && !walker0 ? MAP_STYLE.routes.unwalked : undefined}
               >
@@ -107,7 +106,6 @@ export const TrailLines = memo(function TrailLines({
           return (
             <g
               key={line.id}
-              data-tut={`line-${line.id}`}
               data-walked={walker ? line.walkedBy : undefined}
               opacity={routes && !walker ? MAP_STYLE.routes.unwalked : undefined}
             >

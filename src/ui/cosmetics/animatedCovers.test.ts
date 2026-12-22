@@ -259,7 +259,7 @@ describe('62 §4.2 Where: the trail pass and the menu’s pass chip', () => {
       }),
     );
   const chip = (html: string) => {
-    const at = html.indexOf('data-tut="pass-chip"');
+    const at = html.indexOf(': switch pass"');
     return html.slice(html.lastIndexOf('<button', at), html.indexOf('</button>', at));
   };
 

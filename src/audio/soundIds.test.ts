@@ -28,6 +28,8 @@ describe('the sounds the code plays', () => {
   const found = new Map<string, string>();
   for (const [file, text] of Object.entries(SOURCES)) {
     if (file.includes('/config/') || file.endsWith('testManifest.ts')) continue;
+    // The booklet's number keys (`'pack.items'`) aren't sounds.
+    if (file.endsWith('/booklet/numbers.ts')) continue;
     for (const m of text.matchAll(/['"]([a-z][a-zA-Z]*)\.([a-zA-Z0-9.]+)['"]/g)) {
       const rest = m[2]!;
       // File names (`bear.png`) aren't sounds.

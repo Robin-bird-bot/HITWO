@@ -31,7 +31,6 @@ export type MenuWindow =
   | 'galleryPick'
   | 'gallery'
   | 'pastHikes'
-  | 'tutorials'
   | 'multi'
   | 'coopTurns'
   | 'daily'
@@ -43,7 +42,6 @@ export type MenuEvent =
   | 'howHard'
   | 'customMode'
   | 'customHike'
-  | 'tutorial'
   | 'settings'
   | 'manage'
   | 'gallery'
@@ -65,8 +63,8 @@ export type MenuEvent =
  * (49-tutorial-gallery-and-rewards.md, section 1.1). Its Minigames
  * leave the menu for the Minigame Gallery's own mode (50, section 1.1), as
  * does the dev-only Minigame testing link. Back from a new hike's slots
- * returns to the modes. How Do You Hike?'s Tutorial opens the Tutorials
- * window, whose Back returns to the modes (49, section 9.1). A new hike's
+ * returns to the modes. How Do You Hike?'s Tutorial opens the booklet over
+ * the menu, leaving the window as it is (78-the-booklet.md, section 8). A new hike's
  * slot opens How Hard?, whose Back returns to the slots (54-difficulty-
  * storm-and-food.md, section 5.1). Custom opens Pick a Trail Slot too, and
  * its slot opens the Custom Hike window in How Hard?'s place, whose Back
@@ -93,8 +91,6 @@ export function menuStep(win: MenuWindow, event: MenuEvent): MenuWindow {
       return win === 'slotsNew' ? 'howHard' : win;
     case 'customHike':
       return win === 'slotsNew' ? 'custom' : win;
-    case 'tutorial':
-      return win === 'modes' ? 'tutorials' : win;
     // The Daily Challenge (74, section 4.1): its window, whose Back returns to the modes.
     case 'daily':
       return win === 'modes' ? 'daily' : win;
@@ -111,7 +107,7 @@ export function menuStep(win: MenuWindow, event: MenuEvent): MenuWindow {
     case 'back':
       return win === 'howHard' || win === 'custom'
         ? 'slotsNew'
-        : win === 'slotsNew' || win === 'tutorials' || win === 'daily'
+        : win === 'slotsNew' || win === 'daily'
           ? 'modes'
           : win === 'gallery' || win === 'pastHikes'
             ? 'galleryPick'
@@ -188,7 +184,8 @@ export const MODES = [
     id: 'tutorial',
     name: 'Tutorial',
     color: '#D99A2B',
-    line: 'Ranger Finn shows you how to hike, one lesson at a time.',
+    // 78-the-booklet.md, section 8.
+    line: 'Your wilderness guide: the whole game, one page at a time.',
   },
   {
     id: 'custom',

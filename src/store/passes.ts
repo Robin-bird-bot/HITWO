@@ -244,8 +244,9 @@ export interface PassRecord {
    */
   teamBuilds: (ClassId | null)[][];
   /**
-   * The tutorial lessons this pass has finished, by id (49, section 9.1): the
-   * only thing a tutorial changes on a pass.
+   * The tutorial lessons this pass finished, by id (49, section 9.1). The
+   * booklet replaced the tutorial (78, section 9): old passes keep theirs,
+   * and nothing adds to it now.
    */
   tutorials: string[];
   /**
@@ -1945,12 +1946,6 @@ export function deleteCustomPreset(pass: TrailPass, index: number): TrailPass {
 /** A Custom hike's START: the pass remembers the setup, and the window opens on it next time. */
 export function setLastCustom(pass: TrailPass, rules: CustomRules): TrailPass {
   return { ...pass, record: { ...pass.record, lastCustom: rules } };
-}
-
-/** A tutorial lesson was finished on this pass (49, section 9.1). The same pass when it had been. */
-export function finishLesson(pass: TrailPass, lessonId: string): TrailPass {
-  if (pass.record.tutorials.includes(lessonId)) return pass;
-  return { ...pass, record: { ...pass.record, tutorials: [...pass.record.tutorials, lessonId] } };
 }
 
 /** How many of the pass's slots hold a hike. */

@@ -24,12 +24,7 @@ export function TraitButtons({
   const badges = buttonBadges(state, hiker);
   if (!badges.length) return null;
   return (
-    <div
-      className={styles.row}
-      role="group"
-      aria-label="Traits to switch or use"
-      data-tut="trait-buttons"
-    >
+    <div className={styles.row} role="group" aria-label="Traits to switch or use">
       {badges.map((b) => {
         const toggle = b.toggle;
         const can = toggle

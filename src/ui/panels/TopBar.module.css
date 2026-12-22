@@ -282,6 +282,29 @@
   text-align: center;
 }
 
+/* THE BOOKLET, at the top of Settings (78-the-booklet.md, section 8): the Tutorial row's color. */
+.booklet {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 52px;
+  border: none;
+  border-radius: 10px;
+  background: #d99a2b;
+  color: #2b2420;
+  font-family: var(--font-pixel);
+  font-size: 18px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+}
+
+.booklet:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
 .setting {
   display: flex;
   flex-direction: column;

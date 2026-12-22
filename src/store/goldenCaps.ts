@@ -151,19 +151,17 @@ export function earnInputOf(
 }
 
 /**
- * Where caps come from. The tutorial and the Minigame Gallery never pay
- * (section 9.1); `repeat` is a pack's repeat reward (13.4), and `refund` a
+ * Where caps come from. The Minigame Gallery never pays (section 9.1); `repeat` is a pack's repeat reward (13.4), and `refund` a
  * pack's price back when it has no one left to give (14). `code` is a code
  * from Settings (76-daily-paths-geocache-and-gallery.md, section 10: SYLLABUS).
  */
-export type EarnSource = 'hike' | 'welcome' | 'repeat' | 'refund' | 'tutorial' | 'gallery' | 'code';
+export type EarnSource = 'hike' | 'welcome' | 'repeat' | 'refund' | 'gallery' | 'code';
 
 const PAYS: Readonly<Record<EarnSource, boolean>> = {
   hike: true,
   welcome: true,
   repeat: true,
   refund: true,
-  tutorial: false,
   gallery: false,
   code: true,
 };
@@ -177,7 +175,6 @@ const PLAYED: Readonly<Record<EarnSource, boolean>> = {
   welcome: false,
   repeat: true,
   refund: false,
-  tutorial: false,
   gallery: false,
   code: false,
 };

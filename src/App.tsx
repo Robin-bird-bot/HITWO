@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import { audio, sfx } from './audio/engine';
 import { music } from './audio/musicPlayer';
 import { useAmbience } from './audio/useAmbience';
@@ -24,8 +24,6 @@ import { menuReady, preloadMenu } from './ui/menu/menuMaps';
 import type { LevelPick } from './ui/levels/howHard';
 import { MenuScreen } from './ui/menu/MenuScreen';
 import type { MenuWindow } from './ui/menu/menuFlow';
-import { TutorialApp } from './ui/tutorial/TutorialApp';
-import { startTutorial, type Tutorial } from './ui/tutorial/controller';
 import { WhosHiking } from './ui/who/WhosHiking';
 import { coopStart, coopUnlocks, firstColors } from './ui/coop/coopSetup';
 import { switchAt } from './ui/who/whoTimeline';
@@ -77,7 +75,6 @@ import { crumbs } from './ui/app/crumbs';
 import { musicHold } from './ui/app/musicHoldApp';
 
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
-const noSubscribe = () => () => undefined;
 
 /** The song while switching passes from the menu: 8 dB down (46, section 2.9). */
 const SWITCH_DUCK = Math.pow(10, BALANCE.ui.who.duckWhenSwitching / 20);
@@ -178,36 +175,26 @@ function Screens({
   const packingLook = usePackingLook();
   /** Just in from the title or packing: the hike opens on its loading screen. */
   const [entering, setEntering] = useState(false);
-  /**
-   * The tutorial (49, section 9): a single lesson or Full Tutorial, the
-   * screen it shows, and the menu's window when it's left (the Tutorials
-   * window, Pick a Trail Slot or none).
-   */
-  const [tutorial, setTutorial] = useState<Tutorial | null>(null);
+  /** The menu's window when it opens (once: the next visit opens on none). */
   const [menuStart, setMenuStart] = useState<MenuWindow>(null);
-  const tutScreen = useSyncExternalStore(
-    tutorial?.subscribe ?? noSubscribe,
-    () => tutorial?.get().setup.screen ?? null,
-  );
-  const shown = tutScreen ?? screen;
   // Lighter effects hold the page's loops still (68-hike-lag-and-crashes.md, section 3), but not
   // in the Trading Post, where players look at animated colors and covers before buying.
-  useLighterPage(shown === 'shop');
+  useLighterPage(screen === 'shop');
   // The menu sets its biome's ambience, and the game screen its own; Who's Hiking has none (46, section 7).
-  useAmbience(shown === 'menu' || (shown === 'game' && game) ? null : { place: 'none' });
+  useAmbience(screen === 'menu' || (screen === 'game' && game) ? null : { place: 'none' });
 
   // The screen's music (32-audio-system.md, section 5); the hike and minigames set their own.
   // The menu plays its song (45-biome-songs.md); Who's Hiking at launch plays none, and from
   // the menu keeps the song, 8 dB down (46, sections 2.9 and 7).
-  const switching = screen === 'who' && !whoFadeIn && !tutorial;
+  const switching = screen === 'who' && !whoFadeIn;
   useMusic(
-    shown === 'menu' || switching
+    screen === 'menu' || switching
       ? { place: 'title' }
-      : shown === 'select'
+      : screen === 'select'
         ? { place: 'select' }
-        : shown === 'pack'
+        : screen === 'pack'
           ? { place: 'packing', look: packingLook }
-          : shown === 'shop'
+          : screen === 'shop'
             ? { place: 'shop' }
             : null,
   );
@@ -483,29 +470,9 @@ function Screens({
       setMenuStart(null);
       setScreen('who');
     });
-  /** The Tutorials window's FULL TUTORIAL or a lesson: the tutorial takes over the screens. */
-  const openTutorial = (only: number | null) =>
-    go(() => {
-      if (!active) return;
-      setMenuStart(null);
-      setTutorial(startTutorial(active.id, only));
-    });
-  /** Out of the tutorial, to the menu with this window open (once: the next visit opens on none). */
-  const leaveTutorial = (window: MenuWindow) =>
-    go(() => {
-      tutorial?.stop();
-      setTutorial(null);
-      setMenuStart(window);
-      setMenuIntro(false);
-      setScreen('menu');
-    });
   /** Dev only: a hike with test hikers (Phase 10a). */
   const testHikers = (ids: string[]) =>
     ids.flatMap((id) => TEST_HIKERS.find((h) => h.id === id) ?? []);
-
-  if (tutorial && active) {
-    return <TutorialApp tutorial={tutorial} pass={active} onExit={leaveTutorial} />;
-  }
 
   if (screen === 'game' && game) {
     return (
@@ -741,7 +708,6 @@ function Screens({
         }
         startWindow={menuStart}
         startSlot={menuSlot}
-        onTutorial={openTutorial}
         onDaily={startDaily}
         onMinigames={() =>
           go(() => {

@@ -132,7 +132,6 @@ export function StationScreen({
       ref={screen}
       tabIndex={-1}
       className={styles.screen}
-      data-tut="station"
       data-station-light={light || undefined}
       aria-label={`${theme.name}, a ranger station`}
     >

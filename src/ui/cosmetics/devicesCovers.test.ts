@@ -173,7 +173,7 @@ describe('55 §16.1 Pass covers: the trail pass on Who’s Hiking? and the menu�
     );
   /** The menu's pass chip, from its button to the end of its tag. */
   const chip = (html: string) => {
-    const at = html.indexOf('data-tut="pass-chip"');
+    const at = html.indexOf(': switch pass"');
     return html.slice(html.lastIndexOf('<button', at), html.indexOf('</button>', at));
   };
 

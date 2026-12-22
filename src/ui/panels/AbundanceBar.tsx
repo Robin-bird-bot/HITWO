@@ -29,7 +29,6 @@ export function AbundanceBar({
     <span
       className={styles.bar}
       data-burned={burned || undefined}
-      data-tut="abundance"
       role="meter"
       tabIndex={0}
       aria-label="Abundance"

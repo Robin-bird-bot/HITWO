@@ -11,7 +11,6 @@ import { TREES_BY_HIKER } from '../content/trails/trees';
 import { createGame, type GameState } from '../engine';
 import { trailLength } from '../engine/score';
 import { fixtureGame, trailGame } from '../engine/test/fixtures';
-import { createGameStore } from './gameStore';
 import { capsEarned, earnCaps, earnInputOf, readHow, type EarnInput } from './goldenCaps';
 import {
   bestTierOf,
@@ -28,7 +27,6 @@ import {
   type TrailPass,
 } from './passes';
 import { settleStamps } from './stamps';
-import { createPassStore } from './passStore';
 import { readPastHikes } from './pastHikes';
 import { memoryStorage } from './test/memoryStorage';
 
@@ -122,13 +120,12 @@ describe('55 §9.1: Black Diamond pays by rows, and prismatic caps', () => {
 });
 
 describe('55 §9: paying a pass', () => {
-  it('every cap goes through earnCaps, and the tutorial and the Gallery never pay', () => {
+  it('every cap goes through earnCaps, and the Gallery never pays', () => {
     const { pass } = newPass();
     expect(earnCaps(pass, { gold: 5, prism: 1 }, 'hike').caps).toEqual({
       gold: pass.caps.gold + 5,
       prism: 1,
     });
-    expect(earnCaps(pass, { gold: 5 }, 'tutorial')).toBe(pass);
     expect(earnCaps(pass, { gold: 5 }, 'gallery')).toBe(pass);
     expect(earnCaps(pass, { gold: 0, prism: 0 }, 'hike')).toBe(pass);
   });
@@ -178,19 +175,6 @@ describe('55 §9: paying a pass', () => {
       prism: Math.floor(rows / B.prismEvery) + B.summit + B.newBest,
     });
     expect(pass.caps.prism).toBe(Math.floor(rows / B.prismEvery) + B.summit + B.newBest);
-  });
-
-  it('the tutorial’s sandbox never tells the pass, so it never pays', () => {
-    const storage = memoryStorage();
-    const passes = createPassStore({ storage, now: () => NOW, rand });
-    const game = createGameStore({ storage, hooks: passes.gameHooks });
-    const made = passes.make({ name: 'Wyatt', color: 'blue', favorite: 'finn' });
-    if (!made.ok) throw new Error('no pass');
-    const ended = fixtureGame();
-    ended.summit = true;
-    game.play(ended);
-    expect(passes.getSnapshot().list.passes[0]?.caps).toEqual({ gold: 60, prism: 0 });
-    expect(passes.getSnapshot().list.passes[0]?.record.pastHikes).toEqual([]);
   });
 
   it('a hike’s tiers go in the pass’s best tiers (1 before any)', () => {

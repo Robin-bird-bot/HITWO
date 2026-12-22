@@ -50,7 +50,7 @@ export function TurnCard({
   useFit(name, hiker?.name ?? '', { mode: 'width', base: T.namePx, min: T.nameMinPx });
   if (!hiker) {
     return (
-      <div className={`${styles.paper} ${styles.turnCard}`} data-tut="panel-turn" data-empty>
+      <div className={`${styles.paper} ${styles.turnCard}`} data-empty>
         <span className={styles.turnEmpty}>TAP A HIKER</span>
       </div>
     );
@@ -64,7 +64,6 @@ export function TurnCard({
     <button
       type="button"
       className={`${styles.paper} ${styles.turnCard}`}
-      data-tut="panel-turn"
       data-out={out || undefined}
       aria-label={`Open ${hiker.name}’s bag`}
       aria-expanded={bagOpen}

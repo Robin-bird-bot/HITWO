@@ -352,8 +352,7 @@ button.paper:focus-visible {
 
 /*
  * LEGEND, ROUTES and CENTRE: an icon over the word, 64 × 52, at top 380. The
- * toolbar is their own box (left, top and width from BottomRow), so the
- * tutorial's highlight fits them.
+ * toolbar is their own box (left, top and width from BottomRow).
  */
 .tools {
   position: absolute;

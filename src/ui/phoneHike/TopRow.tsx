@@ -23,7 +23,6 @@ export function PartyChip({ state, onOpen }: { state: GameState; onOpen(): void 
     <button
       type="button"
       className={`${styles.paper} ${styles.partyChip}`}
-      data-tut="party-level"
       data-ready={points > 0 || rolls > 0 || undefined}
       onClick={onOpen}
       aria-label={`Party level ${level}.${rolls ? ' A roll for skill points is waiting.' : points ? ` ${pointsWords(points)}.` : ''} ${acted} of ${of} acted. Open the skill trails.`}
@@ -61,7 +60,6 @@ export function LogButton({
     <button
       type="button"
       className={`${styles.paper} ${styles.square} ${styles.logButton}`}
-      data-tut="panel-log"
       aria-label={`Trail log, ${unread} new`}
       aria-expanded={open}
       onClick={onOpen}
@@ -82,7 +80,6 @@ export function MenuSquare({ open, onOpen }: { open: boolean; onOpen(): void }) 
     <button
       type="button"
       className={`${styles.paper} ${styles.square} ${styles.menuSquare}`}
-      data-tut="menu-button"
       aria-label="Menu"
       aria-expanded={open}
       data-sound={open ? 'ui.click' : 'ui.settings'}
