@@ -55,7 +55,7 @@ describe('the Skill Trails view', () => {
     let sight = trailsView(s, hiker(s, 'wyatt'))[2]!.steps[0]!;
     // Game Sight has 2 levels since Dec 9 (58, section 7).
     expect(sight).toMatchObject({ state: 'learned', level: 1, levels: 2 });
-    expect(sight.next?.cost).toBe(BALANCE.trails.cost.level);
+    expect(sight.next?.cost).toBe(BALANCE.trails.cost.levelByTier[1]);
     expect(sight.next?.step.text).toContain('50%');
     expect(sight.reason).toBeUndefined();
     hiker(s, 'wyatt').trails!.levels = { 'wyatt-scout-t1': 2 };
@@ -163,8 +163,9 @@ describe('every level in the sidebar (42-phase-12e.md, section 11)', () => {
     const cards = levelCards(view);
     expect(cards.map((c) => [c.n, c.chip, c.state])).toEqual([
       [1, '✓ LEARNED', 'learned'],
-      [2, 'NEXT · 1 POINT', 'next'],
-      [3, '1 POINT', 'later'],
+      // Tier III: 3 points a level (80, section 3).
+      [2, 'NEXT · 3 POINTS', 'next'],
+      [3, '3 POINTS', 'later'],
     ]);
     // The first level marks everything Furrager II adds; later ones what changed.
     expect(cards[0]?.words.changed).toEqual([
@@ -197,7 +198,7 @@ describe('47 section 15.2: the level boxes’ three looks', () => {
     expect(levelCards(view).map((c) => [c.state, c.chip])).toEqual([
       ['learned', '✓ LEARNED'],
       ['learned', '✓ LEARNED'],
-      ['next', 'NEXT · 1 POINT'],
+      ['next', 'NEXT · 3 POINTS'],
     ]);
   });
 

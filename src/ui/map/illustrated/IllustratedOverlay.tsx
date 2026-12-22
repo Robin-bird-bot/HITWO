@@ -268,7 +268,7 @@ export function Legend({
         return (
           <div key={space} className={`${styles.legendRow} ${styles.legendSpace}`}>
             <span className={styles.legendIcon} style={{ background: look.bg, color: look.fg }}>
-              <Icon name={look.icon} size={14} strokeWidth={2.5} />
+              <Icon name={look.icon} size={14} strokeWidth={2.5} halo={look.bg} />
             </span>
             <p>{look.tip}</p>
           </div>

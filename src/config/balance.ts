@@ -1069,21 +1069,20 @@ export const BALANCE = {
      * then one tier higher this often (37-item-tiers.md, section 2). TODO(wyatt): [10%].
      */
     findHigher: 0.1,
-    /** The highest tier a find can be: a V comes only from an Alpine find one tier up (37, section 2). */
-    maxFoundTier: 5,
+    /** The highest tier a find can be: item tiers stop at IV (80, section 4). */
+    maxFoundTier: 4,
     /** Equipped clothes lose this much durability at each camp step. */
     campWear: 1,
     /**
-     * Clothing durability in days, by tier I–V, at Quality 1–5 (37-item-tiers.md,
+     * Clothing durability in days, by tier I–IV, at Quality 1–5 (37-item-tiers.md,
      * section 2). TODO(wyatt): I [4/5/5/5/6], II [5/7/7/7/9], III [7/8/8/8/10],
-     * IV [8/10/10/10/12], V [10/12/12/12/14].
+     * IV [8/10/10/10/12].
      */
     durability: {
       1: [4, 5, 5, 5, 6],
       2: [5, 7, 7, 7, 9],
       3: [7, 8, 8, 8, 10],
       4: [8, 10, 10, 10, 12],
-      5: [10, 12, 12, 12, 14],
     } as Record<number, readonly [number, number, number, number, number]>,
     /**
      * Mana (37-item-tiers.md, section 5): days a trinket that works while
@@ -1170,7 +1169,7 @@ export const BALANCE = {
       energy: 1,
       /** Every hiker crafts only Tier I until a workbench or a Skill Trail step raises it (Wyatt). */
       startTier: 1,
-      /** Crafting never makes a Tier V (37-item-tiers.md, section 2). */
+      /** Crafting stops at Tier IV, as item tiers do (37-item-tiers.md, section 2). */
       maxTier: 4,
       /**
        * A general recipe's deal (37-item-tiers.md, section 4): this many cards
@@ -1546,7 +1545,7 @@ export const BALANCE = {
     packChance: 0.5,
     /**
      * An item's price: its tier's price × its Quality's multiplier, to the
-     * nearest cap. Tier V isn't sold. TODO(wyatt): [4 / 6 / 9 / 14].
+     * nearest cap. TODO(wyatt): [4 / 6 / 9 / 14].
      */
     tierPrice: { 1: 4, 2: 6, 3: 9, 4: 14 } as Record<number, number>,
     /** TODO(wyatt): Quality 1–5 (shelters and trinkets too, since Phase 12c). */
@@ -1994,7 +1993,7 @@ export const BALANCE = {
       /** An item's Quality: one of these, evenly (Wyatt: 4 or 5); from an extreme space, `extreme`. */
       itemQuality: [4, 5] as const,
       extremeQuality: 5 as const,
-      /** No item above this tier. TODO(wyatt): until Tier V items are real. */
+      /** No item above this tier: item tiers stop at IV (80, section 4). */
       itemTierCap: 4,
     },
     /**
@@ -2081,8 +2080,7 @@ export const BALANCE = {
     },
     /**
      * An item of the card's tier (Hiker Dice's, 49-tutorial-gallery-and-rewards.md,
-     * section 5.3) is Tier IV at most while Tier V items are placeholders.
-     * TODO(wyatt): [4].
+     * section 5.3) is Tier IV at most: item tiers stop there (80, section 4).
      */
     itemTierMax: 4,
   },
@@ -2317,13 +2315,20 @@ export const BALANCE = {
     },
     /**
      * What a step costs, unless the step sets its own: Tier 2, Tier 3, and
-     * another tree's Tier 1. `level`: pressing a learned step again for its
-     * next level (26-fixes-and-wyatt-trees.md, section 5.1). Tier II and III
-     * cost more since Phase 12g (44-phase-12g.md, section 14.2). Tier 4
+     * another tree's Tier 1. `levelByTier`: pressing a learned step again for
+     * its next level (26-fixes-and-wyatt-trees.md, section 5.1) costs its
+     * step's tier since Dec 21 (80, section 3; Wyatt's numbers). Tier II and
+     * III cost more since Phase 12g (44-phase-12g.md, section 14.2). Tier 4
      * since Dec 5 (48-hikers-games-and-gallery.md, section 2).
-     * TODO(wyatt): [2], [3], [4], [2] and [1].
+     * TODO(wyatt): [2], [3], [4] and [2]; a level [1/2/3/4].
      */
-    cost: { tier2: 2, tier3: 3, tier4: 4, openTree: 2, level: 1 },
+    cost: {
+      tier2: 2,
+      tier3: 3,
+      tier4: 4,
+      openTree: 2,
+      levelByTier: { 1: 1, 2: 2, 3: 3, 4: 4 },
+    },
     /**
      * The party level each tier needs (Tier 1: any). Tier 4 at level 6:
      * Wyatt's answer, Dec 5 (he first said 4, which Tier 3 already needs).
@@ -4328,14 +4333,15 @@ export const BALANCE = {
     ] as readonly { count: number; tier: number }[],
     /**
      * Master Crafter: this many items of this item tier or higher (read like
-     * Overcome). TODO(wyatt): a Tier III, [5] III, [5] IV, [10] IV, a Tier V.
+     * Overcome). TODO(wyatt): a Tier III, [5] III, [5] IV, [10] IV, [25] IV (a
+     * Tier V until Dec 21, when those items went; 80, section 4).
      */
     masterCrafter: [
       { count: 1, tier: 3 },
       { count: 5, tier: 3 },
       { count: 5, tier: 4 },
       { count: 10, tier: 4 },
-      { count: 1, tier: 5 },
+      { count: 25, tier: 4 },
     ] as readonly { count: number; tier: number }[],
     /**
      * Quick Feet: a summit in at most this many days a biome (days ÷
@@ -4737,15 +4743,15 @@ export const BALANCE = {
     /**
      * Which tier is inside, by grade, in percent (the biome's tier doesn't
      * limit it; 37-item-tiers.md, section 2). TODO(wyatt): plain I [40] II [30]
-     * III [20] IV [10]; the 3-resource wish list III [70] IV [30]; the
-     * 5-resource wish list IV [95] V [5].
+     * III [20] IV [10]; the 3-resource wish list III [70] IV [30]. The
+     * 5-resource wish list is always IV (80, section 4).
      */
     tierOdds: {
       plain: { 1: 40, 2: 30, 3: 20, 4: 10 },
       tier2plus: { 3: 70, 4: 30 },
-      tier3: { 4: 95, 5: 5 },
+      tier3: { 4: 100 },
     } as Readonly<
-      Record<'plain' | 'tier2plus' | 'tier3', Readonly<Partial<Record<1 | 2 | 3 | 4 | 5, number>>>>
+      Record<'plain' | 'tier2plus' | 'tier3', Readonly<Partial<Record<1 | 2 | 3 | 4, number>>>>
     >,
     /** Stations buy Presents. TODO(wyatt): [first guess] they won't. */
     sellable: false,

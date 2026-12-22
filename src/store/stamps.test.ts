@@ -62,23 +62,36 @@ function summitGame(level: GameState['difficulty'] = 'medium'): GameState {
 
 describe('the order rule (section 3.2)', () => {
   it('tiers are earned in order; a met tier above an unmet one waits', () => {
-    // A Tier V item and 5 Tier III ones: I and II, and V waits on III and IV.
-    const p = withStamps(newPass(), { craftedByTier: [0, 0, 5, 0, 1] });
-    const progress = progressOf('masterCrafter', p);
+    // A Mixed Bag summit on Black Diamond (V) and one on Medium: I and II, and V waits on III and IV.
+    const met = (mixedBag: boolean[]) => ({ met: { ...newPass().stamps.met, mixedBag } });
+    const p = withStamps(newPass(), met([true, true, false, false, true]));
+    const progress = progressOf('mixedBag', p);
     expect(progress.map((t) => t.have >= t.of)).toEqual([true, true, false, false, true]);
     expect(tierFrom(progress)).toBe(2);
     expect(waits(progress, 2, 4)).toBe(true);
-    expect(settleStamps(p).stamps.tier.masterCrafter).toBe(2);
-    // Nine Tier IV items later: III, IV and V at once (10 at IV or higher with the V).
-    const more = settleStamps(withStamps(p, { craftedByTier: [0, 0, 5, 9, 1] }));
-    expect(more.stamps.tier.masterCrafter).toBe(5);
-    expect(more.stamps.uncollected.filter((k) => k.startsWith('masterCrafter'))).toEqual([
-      'masterCrafter:1',
-      'masterCrafter:2',
-      'masterCrafter:3',
-      'masterCrafter:4',
-      'masterCrafter:5',
+    expect(settleStamps(p).stamps.tier.mixedBag).toBe(2);
+    // III and IV later: III, IV and V at once.
+    const more = settleStamps(withStamps(p, met([true, true, true, true, true])));
+    expect(more.stamps.tier.mixedBag).toBe(5);
+    expect(more.stamps.uncollected.filter((k) => k.startsWith('mixedBag'))).toEqual([
+      'mixedBag:1',
+      'mixedBag:2',
+      'mixedBag:3',
+      'mixedBag:4',
+      'mixedBag:5',
     ]);
+  });
+
+  it('Master Crafter ends at 25 Tier IV items; a tier V earned before Dec 21 is kept (80, section 4)', () => {
+    const at = (iv: number) =>
+      settleStamps(withStamps(newPass(), { craftedByTier: [0, 0, 5, iv, 0] })).stamps.tier
+        .masterCrafter;
+    expect([4, 5, 10, 24, 25].map(at)).toEqual([2, 3, 4, 4, 5]);
+    const had = withStamps(newPass(), {
+      craftedByTier: [0, 0, 5, 9, 1],
+      tier: { masterCrafter: 5 },
+    });
+    expect(settleStamps(had).stamps.tier.masterCrafter).toBe(5);
   });
 
   it('a tier is never taken back', () => {

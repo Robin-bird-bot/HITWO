@@ -487,7 +487,7 @@ function withItemQuality(card: ScavengeCard, input: DealInput): ScavengeCard {
 /**
  * A found item's tier (37-item-tiers.md, section 2): rolled on the biome's
  * weights (or a set tier), and now and then one higher (BALANCE.items.findHigher).
- * Only an Alpine find one tier up reaches Tier V.
+ * Never above Tier IV, where item tiers stop (80, section 4).
  */
 export function foundTier(
   rng: RngState,

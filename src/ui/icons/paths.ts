@@ -44,6 +44,11 @@ export const ICON_PATHS = {
   /** Phase 12c (39, #3): clearer tile icons. */
   swords:
     'M14.5 17.5 3 6V3h3l11.5 11.5 M13 19l6-6 M16 16l4 4 M19 21l2-2 M14.5 6.5 18 3h3v3l-3.5 3.5 M5 14l4 4 M7 17l-3 3 M3 19l2 2',
+  /** The Extreme Challenge's three swords (80, section 2): the crossed pair, a little lower… */
+  swordsTripleBack:
+    'M14.5 19 3 7.5V4.5h3l11.5 11.5 M13 20.5l6-6 M16 17.5l4 4 M19 22.5l2-2 M14.5 8 18 4.5h3v3l-3.5 3.5 M5 15.5l4 4 M7 18.5l-3 3 M3 20.5l2 2',
+  /** …and the upright sword in front of them. */
+  swordsTripleFront: 'M12 1.2l1.7 2.3v10.5h-3.4V3.5z M8.6 14h6.8 M12 14v5 M10.6 21.6h2.8',
   campfire:
     'M12 2c1 3 2.5 3.5 3.5 4.5A5 5 0 0 1 17 10a5 5 0 1 1-10 0c0-.3 0-.6.1-.9a2 2 0 1 0 3.3-2C8 4.5 11 2 12 2z M5 22l14-4 M5 18l14 4',
   binoculars:
@@ -103,4 +108,14 @@ export const ICON_PATHS = {
   share: 'M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8 M16 6l-4-4-4 4 M12 2v13',
 } as const;
 
-export type IconName = keyof typeof ICON_PATHS;
+/**
+ * Icons drawn in two layers (80, section 2): `front` sits over `back`, with a
+ * halo in the color behind the icon, so its lines don't tangle with the ones
+ * under them.
+ */
+export const ICON_LAYERS = {
+  swordsTriple: { back: 'swordsTripleBack', front: 'swordsTripleFront' },
+} as const satisfies Record<string, { back: PathName; front: PathName }>;
+
+type PathName = keyof typeof ICON_PATHS;
+export type IconName = PathName | keyof typeof ICON_LAYERS;

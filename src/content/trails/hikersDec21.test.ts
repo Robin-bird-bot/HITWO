@@ -602,7 +602,8 @@ describe('77 §11: SAVE_VERSION 71', () => {
     expect(loaded.ok).toBe(true);
     if (!loaded.ok) return;
     const s = loaded.state;
-    const C = BALANCE.trails.cost;
+    // A level cost 1 when these were paid for (80, section 3), so 1 comes back.
+    const C = { ...BALANCE.trails.cost, level: 1 };
     const h = hiker(s, 'hershal');
     expect(h.trails?.learned).toEqual(['hershal-support-t1', 'hershal-support-t2']);
     expect(stepLevelOf(h, 'hershal-support-t1')).toBe(3);

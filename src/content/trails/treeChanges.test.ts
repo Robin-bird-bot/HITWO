@@ -29,6 +29,8 @@ const T = BALANCE.trails;
 const WY = T.wywee;
 const M = T.madeline;
 const C = T.cost;
+/** What a level cost when these older saves paid for it (80, section 3). */
+const PAID = 1;
 
 /** Learns each step once (a second time raises its level). */
 function learn(s: GameState, hikerId: string, ...stepIds: string[]): GameState {
@@ -551,22 +553,22 @@ describe('an older hike’s save (58, section 23)', () => {
     // Packer's start becomes Architect's Tier I, free; the rest went.
     expect(wink.trails?.learned).toEqual(['wink-architect-t1', 'wink-leader-t1']);
     expect(wink.classes).toEqual(['leader', 'smith', 'architect']);
-    const winkBack = 2 * C.level + (C.tier2 + 4 * C.level) + (C.tier3 + C.level);
+    const winkBack = 2 * PAID + (C.tier2 + 4 * PAID) + (C.tier3 + PAID);
     const erin = hiker(s, 'erin');
     // Her free start keeps its id (Recycler now) at level 1; Chatter II went; Instructor stays.
     expect(erin.trails?.learned).toEqual(['erin-support-t1', 'erin-support-t3']);
     expect(erin.trails?.levels).toEqual({ 'erin-support-t3': 2 });
-    const erinBack = 2 * C.level + (C.tier2 + C.level);
+    const erinBack = 2 * PAID + (C.tier2 + PAID);
     const wyatt = hiker(s, 'wyatt');
     expect(wyatt.trails?.learned).toEqual(['wyatt-scout-t1', 'wyatt-scout-t2']);
     expect(wyatt.trails?.levels).toEqual({ 'wyatt-scout-t1': 2 });
-    const wyattBack = 2 * C.level + (C.tier3 + C.level);
+    const wyattBack = 2 * PAID + (C.tier3 + PAID);
     const madeline = hiker(s, 'madeline');
     expect(madeline.trails?.learned).toEqual(['madeline-support-t1', 'madeline-support-t2']);
     expect(madeline.trails?.levels).toEqual({ 'madeline-support-t1': 3, 'madeline-support-t2': 4 });
     expect(s.party?.points).toBe(1 + winkBack + erinBack + wyattBack);
     // What they kept is what they paid for now.
-    expect(pointsSpentOn(wyatt)).toBe(C.tier2 + C.level);
+    expect(pointsSpentOn(wyatt)).toBe(C.tier2 + C.levelByTier[1]);
     // A line for each hiker whose steps changed.
     const lines = s.log.filter((e) => e.kind === 'trait' && e.trait === 'Skill Trails');
     expect(lines.map((e) => (e.kind === 'trait' ? e.hikerId : ''))).toEqual([

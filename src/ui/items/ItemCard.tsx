@@ -217,7 +217,7 @@ export function ItemCard({
   if (compact) {
     const m = W / 48;
     // More than 6 shrink so 9 fit (31, section 6); Tier III clothes have up to 12 (smaller still).
-    // Past 12 (Tier V clothes, Phase 12c): smaller still.
+    // Past 12 (a raised durability): smaller still.
     const led =
       max > 12 ? [2, 1, 4] : max > 9 ? [2.5, 1, 4] : max > 6 ? [3.5, 1.5, 3.5] : [5, 2, 3];
     const artSize = 34 * m;

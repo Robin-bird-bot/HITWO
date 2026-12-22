@@ -204,7 +204,7 @@ From the Stamps tab, with Wyatt's Keep? column.
 | `toolmaker` | Toolmaker | package | Tools crafted | [3] | [5] | [10] | [25] | [50] | New |
 | `tailor` | Tailor | shirt | Clothes crafted | [3] | [5] | [10] | [25] | [50] | New |
 | `builder` | Builder | tent | Shelters crafted | [3] | [5] | [10] | [25] | [50] | New |
-| `masterCrafter` | Master Crafter | star | Crafting by item tier | a Tier III item | [5] Tier III | [5] Tier IV | [10] Tier IV | a Tier V item | New |
+| `masterCrafter` | Master Crafter | star | Crafting by item tier | a Tier III item | [5] Tier III | [5] Tier IV | [10] Tier IV | [25] Tier IV (a Tier V item until spec 80, section 4) | New |
 | `recipeBook` | Recipe Book | book | Different items crafted | [5] | [10] | [20] | [30] | [50] | New |
 
 **Caps:**

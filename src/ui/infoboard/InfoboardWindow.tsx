@@ -760,6 +760,7 @@ function PrintedMap({ state, biome }: { state: GameState; biome: string }) {
                   size={9}
                   color={look.fg}
                   strokeWidth={3}
+                  halo={look.bg}
                   x={x - 4.5}
                   y={y - 4.5}
                 />

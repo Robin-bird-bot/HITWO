@@ -43,15 +43,14 @@ export const TYPE_ICON: Record<ItemType, IconName> = {
 };
 
 /**
- * Tier numerals: Tier I shows none; II silver, III gold, IV prismatic, and V
- * (Phase 12c, chance only) a bright Mythic cyan (Claude's pick).
+ * Tier numerals: Tier I shows none; II silver, III gold, IV prismatic. Item
+ * tiers stop there (80, section 4).
  */
 export const TIER_LOOK: Record<number, { numeral: string; fill: string } | null> = {
   1: null,
   2: { numeral: 'II', fill: 'linear-gradient(160deg, #F1F5F8, #9AA8B4)' },
   3: { numeral: 'III', fill: 'linear-gradient(160deg, #FFE08A, #D79A1E)' },
   4: { numeral: 'IV', fill: 'linear-gradient(160deg, #7FD3E6, #CDA6EE, #F0875A)' },
-  5: { numeral: 'V', fill: 'linear-gradient(160deg, #FFFFFF, #7FD3E6 45%, #2E8FA8)' },
 };
 
 export const SLOT_NAME = { gear: 'Gear', body: 'Body', feet: 'Feet' } as const;

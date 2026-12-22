@@ -143,6 +143,7 @@ Keep the old ids so saves load; change the names. Art files follow the name (`ar
 | `energyDrink` | Energy Drink | Kirkland Energy Drink |
 
 - **Removed:** `forestPack`, `riverPack`, `wildlifePack`, `mountainPack` (merged into `resourcePack`).
+- **Tier V items removed** (Wyatt, Dec 21, spec 80). Tiers stop at IV.
 - **New:**
   - Tools: `fireKindling`, `superFertilizer`, `karaokeMachine`, `weatherTotem`.
   - Clothes: `substituteFriend`, gear slot.

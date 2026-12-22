@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createGame } from '../../engine';
 import { STARTING_PARTY } from '../../content/characters';
-import { LINE_LOOK, tileLook, walkedStrokes } from './looks';
+import { LINE_LOOK, SPECIAL_LOOK, tileLook, walkedStrokes } from './looks';
 
 describe('tile looks', () => {
   const game = createGame({ seed: 5, hikers: STARTING_PARTY });
@@ -45,5 +45,12 @@ describe('walked lines in Classic (Phase 10.5)', () => {
       { color: '#ECE5D6', width: 10 },
       { color: '#EBC04A', width: 3 },
     ]);
+  });
+});
+
+describe('the challenge spaces’ icons (80, section 2)', () => {
+  it('Challenge has crossed swords, Extreme three', () => {
+    expect(SPECIAL_LOOK.challenge.icon).toBe('swords');
+    expect(SPECIAL_LOOK.extreme.icon).toBe('swordsTriple');
   });
 });
