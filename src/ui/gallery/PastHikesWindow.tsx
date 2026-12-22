@@ -27,6 +27,10 @@ import { Cap } from '../parchment/Cap';
 import { ParchWindow } from '../parchment/ParchWindow';
 import { Tri } from '../icons/Tri';
 import { pastEarned } from '../summit/capsWords';
+import { recapOfPast } from '../recap/recapAbout';
+import { RecapBoundary } from '../recap/RecapBoundary';
+import { hasRecap, RECAP_BUTTON } from '../recap/recapPlan';
+import { TrailRecap } from '../recap/TrailRecap';
 import { SafeBoard } from '../summit/SafeBoard';
 import { SummitBoundary } from '../summit/SummitBoundary';
 import { TrailLine } from '../levels/TrailLine';
@@ -87,12 +91,15 @@ export function PastHikesWindow({
   const [watching, setWatching] = useState<PastHike | null>(null);
   /** The hike whose graph is open (54, section 9.2). */
   const [graphOf, setGraphOf] = useState<PastHike | null>(null);
+  /** The hike whose trail recap is playing (80, section 1.2). */
+  const [recapOf, setRecapOf] = useState<PastHike | null>(null);
+  const recap = useMemo(() => recapOf && recapOfPast(recapOf), [recapOf]);
   const list = useRef<HTMLDivElement>(null);
   const picked = all[Math.min(at, all.length - 1)];
 
   // ↑ ↓ pick a row (not while the end screen plays or the graph is open).
   useEffect(() => {
-    if (watching || graphOf) return;
+    if (watching || graphOf || recapOf) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
       e.preventDefault();
@@ -100,7 +107,7 @@ export function PastHikesWindow({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [watching, graphOf, all.length]);
+  }, [watching, graphOf, recapOf, all.length]);
   // The picked row scrolls into view.
   useEffect(() => {
     list.current?.querySelector('[data-on]')?.scrollIntoView?.({ block: 'nearest' });
@@ -193,7 +200,7 @@ export function PastHikesWindow({
         kickerColor="#B5533C"
         title="Past Hikes"
         box={BOX}
-        holdEscape={!!watching || !!graphOf}
+        holdEscape={!!watching || !!graphOf || !!recapOf}
         onEscape={onBack}
         onClose={onClose}
       >
@@ -217,11 +224,17 @@ export function PastHikesWindow({
                 hike={picked}
                 onWatch={() => setWatching(picked)}
                 onGraph={() => setGraphOf(picked)}
+                onRecap={() => setRecapOf(picked)}
               />
             )}
           </div>
         )}
       </ParchWindow>
+      {recap && (
+        <RecapBoundary onFail={() => setRecapOf(null)}>
+          <TrailRecap {...recap} again onDone={() => setRecapOf(null)} />
+        </RecapBoundary>
+      )}
       {watching && <Replay hike={watching} onBack={() => setWatching(null)} />}
       {graphOf?.history?.length ? (
         <HikeGraphWindow
@@ -320,11 +333,14 @@ function Board({
   hike,
   onWatch,
   onGraph,
+  onRecap,
 }: {
   hike: PastHike;
   onWatch(): void;
   /** How the Hike Went: only for a hike that kept its history. */
   onGraph(): void;
+  /** The trail recap: only for a hike that kept its record. */
+  onRecap(): void;
 }) {
   const bd = summitViewOfHike(hike).blackDiamond;
   return (
@@ -338,6 +354,11 @@ function Board({
           {!!hike.history?.length && (
             <button type="button" className={styles.watch} data-graph-button="" onClick={onGraph}>
               {GRAPH_WORDS.button}
+            </button>
+          )}
+          {hasRecap(hike.route) && (
+            <button type="button" className={styles.watch} data-recap-button="" onClick={onRecap}>
+              {RECAP_BUTTON}
             </button>
           )}
           {canWatch(hike) && (

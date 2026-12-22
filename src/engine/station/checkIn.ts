@@ -21,6 +21,7 @@ import type { GameState, Hiker, HikerId, TileId } from '../types';
 import { freeItemAtShop } from './prices';
 import { lastSectionIndex } from '../run';
 import { endlessOpen, finishLoop } from '../endless';
+import { closeSection } from '../trailRecord';
 
 export const isCheckpoint = (state: GameState, tileId: TileId): boolean =>
   state.section.tiles[tileId]?.kind === 'checkpoint';
@@ -74,6 +75,8 @@ export function readyToLeave(state: GameState): boolean {
 /** Everyone is in: whoever is still out passed out is left behind; the station opens, or the summit. */
 export function finishSection(state: GameState): void {
   for (const h of state.hikers) if (h.status === 'passedOut') abandonHike(state, h, 'leftBehind');
+  // The trail record: who walked this section's lines (80, section 1.1).
+  closeSection(state);
   // Endless (56, section 15.2): a loop's end, and another loop in the morning.
   if (state.endless) {
     finishLoop(state);

@@ -43,6 +43,7 @@ import { firstAreaRows, oneBiome } from '../areas';
 import { generateSection } from '../trail/generate';
 import { redrawForecast } from '../weather';
 import { checkpointRow, startStorm, stormInSection } from '../storm';
+import { recordSection } from '../trailRecord';
 
 /** Dev tools for the debug panel. They bypass the rules on purpose, and say so in the log. */
 export function applyDebug(state: GameState, op: DebugOp): void {
@@ -733,6 +734,7 @@ function remakeSection(state: GameState, biome: BiomeId): void {
   redrawForecast(state, biome);
   // A storm here starts again behind the trailhead.
   startStorm(state, false);
+  recordSection(state);
 }
 
 /** Debug: the storm as the hike's rule now gives it here (a storm already here keeps its row). */

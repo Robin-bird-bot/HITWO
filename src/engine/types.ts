@@ -295,6 +295,73 @@ export interface PopupState {
   freeRefreshes?: number;
 }
 
+// ── The trail record (80, section 1.1) ─────────────────────────────────────
+
+/** A tile of a recorded map: what drawing it again needs, and nothing else. */
+export interface TrailTile {
+  id: TileId;
+  row: number;
+  col: number;
+  kind: TileKind;
+  special?: SpecialSpace;
+  /** Narrow Path only: the number its icon shows. */
+  narrowCapacity?: number;
+  feature?: SideFeature;
+  /** Its nodes' kinds, as the section started (the land is drawn from those). */
+  nodes?: NodeKind[];
+}
+
+/** A section's map as it started, trimmed to what the recap draws. */
+export interface TrailMap {
+  tiles: TrailTile[];
+  lines: Pick<Line, 'id' | 'a' | 'b' | 'kind'>[];
+  trailheadId: TileId;
+  checkpointId: TileId;
+}
+
+/** A band of the Illustrated map's land, from a row up (Black Diamond's areas). */
+export interface TrailBand {
+  fromRow: number;
+  palette: import('../content/areas').AreaDef['palette'];
+}
+
+export interface TrailSection {
+  /** Its sectionIndex (an Endless loop has its own). */
+  index: number;
+  biome: BiomeId;
+  /** The day it started. */
+  day: number;
+  /** Black Diamond's area bands, as the map used them. */
+  bands?: TrailBand[];
+  map: TrailMap;
+  /** Filled in when the section ends: who first walked each line, and the tiles visited. */
+  walked?: Record<LineId, HikerId>;
+  visited?: TileId[];
+}
+
+export interface TrailMove {
+  /** The section's index. */
+  s: number;
+  day: number;
+  phase: Phase;
+  /** Who moved: the one who led. */
+  by: HikerId;
+  from: TileId;
+  to: TileId;
+  /** Hikers brought along (Move All) or carried. */
+  with?: HikerId[];
+  /** A move more than one line long (Shifty II): the real lines on the way. */
+  via?: LineId[];
+}
+
+/** The hike's trail so far: each section's map and every move (80, section 1.1). */
+export interface TrailRecord {
+  /** Each section the party has hiked, oldest first: the newest BALANCE.ui.recap.keepSections. */
+  sections: TrailSection[];
+  /** Every move, in order. A move whose section is no longer kept goes with it. */
+  moves: TrailMove[];
+}
+
 // ── Night events ───────────────────────────────────────────────────────────
 
 /** One hiker a night event hit: what happened, as a sentence and a short chip. */
@@ -2591,6 +2658,8 @@ export interface GameState {
    * (43-phase-12f.md, section 4). Shown nowhere until its section starts.
    */
   runBiomes: BiomeId[];
+  /** The hike's trail so far, for the end-of-hike recap (80, section 1). */
+  trail?: TrailRecord;
   /**
    * The last biome's challenge pool (44-phase-12g.md, section 10): its cards
    * are picked last for the next one's. Set when the party leaves a station.

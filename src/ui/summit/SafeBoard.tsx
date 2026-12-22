@@ -25,6 +25,7 @@ import { BOARD_NOTE } from '../coop/coopWords';
 import { CapsStrip, type CapsOnBoard } from './CapsEarned';
 import { CoopCells, CoopHead } from './CoopBoard';
 import { placeUnder } from './capsFlight';
+import { RECAP_BUTTON } from '../recap/recapPlan';
 import styles from './SummitScreen.module.css';
 
 export const SAFE_NOTE =
@@ -43,6 +44,7 @@ export function SafeBoard({
   onClose,
   closeLabel = 'BACK TO THE HIKE',
   graph,
+  onRecap,
   party = [],
   caps,
   coop,
@@ -63,6 +65,8 @@ export function SafeBoard({
   closeLabel?: string;
   /** The hike graph (54, section 9.2): its button shows when there's a history. */
   graph?: HikeGraph | undefined;
+  /** TRAIL RECAP (80, section 1.2), when the hike has a trail record. */
+  onRecap?: (() => void) | undefined;
   /** The party, for the graph's legend. */
   party?: readonly PastHiker[] | undefined;
   /** The golden and prismatic caps the hike paid (55, section 9.2): the strip, still. */
@@ -157,6 +161,16 @@ export function SafeBoard({
             onClick={() => setGraphOpen(true)}
           >
             {GRAPH_WORDS.button}
+          </button>
+        )}
+        {onRecap && (
+          <button
+            type="button"
+            className={`${styles.alt} ${styles.graph}`}
+            data-recap-button=""
+            onClick={onRecap}
+          >
+            {RECAP_BUTTON}
           </button>
         )}
         {onNewHike && (

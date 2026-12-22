@@ -14,14 +14,14 @@
  *   biome's place in the hike (`biomeStage`): what's found and crafted, the
  *   challenge pool and tier tables, the music, the backdrop and smog.
  */
-import { AREAS } from '../content/areas';
+import { AREAS, areaDef } from '../content/areas';
 import { BALANCE } from '../config/balance';
 import { difficultyOf } from '../config/difficulty';
 import { onLoop } from './endless';
 import { healPartyInjury } from './injuries';
 import { pushEvent } from './log';
 import { runBiomes } from './run';
-import type { GameState, Tile } from './types';
+import type { GameState, Tile, TrailBand } from './types';
 
 type TrailView = Pick<GameState, 'runBiomes' | 'sectionRows' | 'sectionIndex'>;
 
@@ -134,6 +134,20 @@ export const biomeStage = (
  */
 export const hasAreaLooks = (state: GameState): boolean =>
   difficultyOf(state).areaLooks && oneBiome(state);
+
+/**
+ * The Illustrated map's land by area (56, section 11.4): The Ashes' palette
+ * from the trailhead, then each area's from its line. None without area looks.
+ */
+export function landBands(state: GameState): TrailBand[] | undefined {
+  if (!hasAreaLooks(state)) return undefined;
+  // Endless's loops are all The Blaze (56, section 15.2).
+  if (onLoop(state)) return [{ fromRow: 0, palette: areaDef(biomeStage(state)).palette }];
+  return [
+    { fromRow: 0, palette: areaDef(0).palette },
+    ...areaLines(state).map((l) => ({ fromRow: l.row, palette: areaDef(l.area).palette })),
+  ];
+}
 
 /** The tier the banner and signs name for an area: the fixed tier there, or the section's. */
 export function areaTier(state: GameState, area: number): number {

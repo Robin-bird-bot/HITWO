@@ -9,11 +9,15 @@
  * the same score, and the hike is still kept.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { summitReached, type GameState } from '../../engine';
+import { useMusic } from '../../audio/useMusic';
+import { closeSection, summitReached, type GameState } from '../../engine';
 import { hikeScore } from '../../engine/score';
 import type { PastBlackDiamond } from '../../store/pastHikes';
 import type { TrailPass } from '../../store/passes';
 import { PLAYER_COLOR_BY_ID } from '../../content/playerColors';
+import { recapOfHike } from '../recap/recapAbout';
+import { RecapBoundary } from '../recap/RecapBoundary';
+import { TrailRecap } from '../recap/TrailRecap';
 import { NewStampsWindow } from '../stamps/NewStampsWindow';
 import { busyGuard, recoveredIn } from '../app/busyMarker';
 import { gameStore, passStore, usePasses } from '../app/gameStore';
@@ -38,7 +42,56 @@ interface EndProps {
   onTitle(): void;
 }
 
+/**
+ * The trail recap first (80, section 1.2), then the score. TRAIL RECAP on the
+ * score plays it again, over it. A hike with no record, or one whose end
+ * closed the game last time, goes straight to the score.
+ */
 export function HikeEnd({ levelOpened = false, ...props }: EndProps & { levelOpened?: boolean }) {
+  const { state } = props;
+  const about = useMemo(() => recapOfHike(state), [state]);
+  const [recap, setRecap] = useState<'first' | 'again' | null>(() =>
+    about && !summitClosedIt() ? 'first' : null,
+  );
+  // The hike is kept on the device as it ends, whatever plays first.
+  useEffect(() => {
+    try {
+      recordHike(state, hikeScore(state));
+    } catch {
+      // The score's own screens deal with a score that can't be worked out.
+    }
+  }, [state]);
+  const over = !!about && recap !== null && (
+    <RecapBoundary onFail={() => setRecap(null)}>
+      <EndMusic abandoned={!summitReached(state)} />
+      <TrailRecap
+        {...about}
+        again={recap === 'again'}
+        guarded={recap === 'first'}
+        onDone={() => setRecap(null)}
+      />
+    </RecapBoundary>
+  );
+  if (recap === 'first') return over;
+  return (
+    <>
+      <HikeScore
+        {...props}
+        levelOpened={levelOpened}
+        onRecap={about ? () => setRecap('again') : undefined}
+      />
+      {over}
+    </>
+  );
+}
+
+type ScoreProps = EndProps & { onRecap?: (() => void) | undefined };
+
+/** The score: the summit screen, or the safe board if it can't be drawn. */
+export function HikeScore({
+  levelOpened = false,
+  ...props
+}: ScoreProps & { levelOpened?: boolean }) {
   const toast = levelOpened && <LevelOpenedToast />;
   return (
     <SummitBoundary
@@ -53,6 +106,16 @@ export function HikeEnd({ levelOpened = false, ...props }: EndProps & { levelOpe
       {toast}
     </SummitBoundary>
   );
+}
+
+/** The crash guard (68-hike-lag-and-crashes.md, section 5): this hike's end closed the game last time. */
+const summitClosedIt = (): boolean =>
+  !!recoveredIn(busyGuard.recovered(), ['summit'], gameStore.where());
+
+/** The end's music plays from the recap on, as it does under the score. */
+function EndMusic({ abandoned }: { abandoned: boolean }) {
+  useMusic(abandoned ? { place: 'over' } : { place: 'summit' });
+  return null;
 }
 
 /** After the first summit on Hard (54-game-text.md): Black Diamond is open. */
@@ -164,17 +227,14 @@ export function HikeEndStamps({
   );
 }
 
-function HikeEndScreen({ state, onNewHike, onTitle }: EndProps) {
+function HikeEndScreen({ state, onNewHike, onTitle, onRecap }: ScoreProps) {
   const score = useMemo(() => hikeScore(state), [state]);
   const record = useBlackDiamondRecord(state);
   const view = useMemo(() => summitViewOf(state, state.day, record), [state, record]);
   const graph = useGraph(state);
   const caps = useCaps(state);
   useEffect(() => recordHike(state, score), [state, score]);
-  // The crash guard (68-hike-lag-and-crashes.md, section 5): this end closed the game last time.
-  const [pickedUp] = useState(
-    () => !!recoveredIn(busyGuard.recovered(), ['summit'], gameStore.where()),
-  );
+  const [pickedUp] = useState(summitClosedIt);
   return (
     <>
       <SummitScreen
@@ -188,13 +248,14 @@ function HikeEndScreen({ state, onNewHike, onTitle }: EndProps) {
         {...(onNewHike ? { onNewHike } : {})}
         onTitle={onTitle}
         graph={graph}
+        onRecap={onRecap}
       />
     </>
   );
 }
 
 /** The safe board for a finished hike: still scored, and still kept. */
-function SafeHikeEnd({ state, onNewHike, onTitle }: EndProps) {
+function SafeHikeEnd({ state, onNewHike, onTitle, onRecap }: ScoreProps) {
   const abandoned = !summitReached(state);
   const score = useMemo(() => {
     try {
@@ -224,10 +285,18 @@ function SafeHikeEnd({ state, onNewHike, onTitle }: EndProps) {
       onNewHike={onNewHike}
       onTitle={onTitle}
       graph={graph}
+      onRecap={onRecap}
       party={view.party}
       coop={view.blackDiamond ? undefined : view.coop}
     />
   );
+}
+
+/** A hike as if it ended now: its trail record filled in (debug). */
+function closedCopy(state: GameState): GameState {
+  const copy = { ...state, ...(state.trail ? { trail: structuredClone(state.trail) } : {}) };
+  closeSection(copy);
+  return copy;
 }
 
 /** Debug: the panel's end screens over the hike, with the same safe board. */
@@ -256,6 +325,17 @@ export function PreviewEnd({
     () => ({ earned: previewEarned(state, preview), before }),
     [state, preview, before],
   );
+  // The recap of the hike so far, with its section filled in as the end would.
+  const about = useMemo(() => recapOfHike(closedCopy(state)), [state]);
+  const [recap, setRecap] = useState(false);
+  const onRecap = about ? () => setRecap(true) : undefined;
+  if (recap && about) {
+    return (
+      <RecapBoundary onFail={() => setRecap(false)}>
+        <TrailRecap {...about} again onDone={() => setRecap(false)} />
+      </RecapBoundary>
+    );
+  }
   return (
     <SummitBoundary
       fallback={
@@ -268,6 +348,7 @@ export function PreviewEnd({
           onTitle={onClose}
           onClose={onClose}
           graph={graph}
+          onRecap={onRecap}
           party={view.party}
           caps={caps}
           coop={view.coop}
@@ -282,6 +363,7 @@ export function PreviewEnd({
         onTitle={onClose}
         onClose={onClose}
         graph={graph}
+        onRecap={onRecap}
       />
     </SummitBoundary>
   );

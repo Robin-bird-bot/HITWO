@@ -8,6 +8,7 @@ import { freeMoveFor, spendFreeMove } from '../items/freeMoves';
 import { pushEvent } from '../log';
 import { checkInArrivals } from '../station/checkIn';
 import { routeBetween } from '../offTrail';
+import { noteMove } from '../trailRecord';
 import type { Action, GameState, Hiker, TileId } from '../types';
 import { bringCarried, carryMoveReason } from './carry';
 import {
@@ -139,6 +140,7 @@ function stepTo(
     ...(revealed.length ? { revealed } : {}),
   });
   if (how.by === 'action' || how.pay) payCost(state, hiker, cost, 'Move');
+  noteMove(state, hiker.id, from, hiker.tileId, carried, line);
   fireMove(state, hiker, {
     from,
     to: hiker.tileId,

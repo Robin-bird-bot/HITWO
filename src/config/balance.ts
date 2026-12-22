@@ -11860,8 +11860,38 @@ export const BALANCE = {
     /**
      * Past Hikes (51-past-hikes-pop-up-shops-and-trail-signs.md, section 1.2):
      * each pass keeps its newest finished hikes. TODO(wyatt): [50].
+     * `keepTrails` (80, section 1.6): only this many of the newest keep their
+     * trail record, for TRAIL RECAP. TODO(wyatt): [5].
      */
-    pastHikes: { max: 50 },
+    pastHikes: { max: 50, keepTrails: 5 },
+    /**
+     * The trail recap at a hike's end (80-trail-recap-icon-costs-and-tier-v.md,
+     * section 1). Every number is TODO(wyatt).
+     * - `keepSections`: sections kept in the hike's trail record (only Endless gets near it).
+     * - `zoomOutSeconds`: from where the hike ended out to every biome.
+     * - `replaySeconds`: about how long the moves take together; each one gets
+     *   its share, kept inside `stepSeconds`.
+     * - `glideSeconds`: the camera from one section's end to the next's trailhead.
+     * - `easeSeconds` and `holdSeconds`: into the replay and back out of it, and
+     *   how long the whole trail holds still before each (Claude's calls).
+     * - `sectionGap`: between two sections' maps, in world px.
+     * - `sectionZoom`: how much of the screen's height one section fills.
+     * - `fastForward`: how much faster holding the screen (or Space) plays.
+     * - `landScale`: the maps' resolution, as a share of the hike's own.
+     */
+    recap: {
+      keepSections: 8,
+      zoomOutSeconds: 2.5,
+      replaySeconds: 20,
+      stepSeconds: { min: 0.12, max: 0.45 },
+      glideSeconds: 0.8,
+      easeSeconds: 1.1,
+      holdSeconds: 0.7,
+      sectionGap: 160,
+      sectionZoom: 0.8,
+      fastForward: 3,
+      landScale: 0.5,
+    },
     /**
      * The Trail Sign on the map (51, section 6.2): the banner stays this long
      * before it folds into its tag, the pops come this far apart (as the

@@ -1,0 +1,450 @@
+/*
+ * The trail recap (80-trail-recap-icon-costs-and-tier-v.md, section 1.3; the
+ * mock-ups recap-*.png): the hike's maps as cards on a dark wood table, in
+ * the booklet's fonts. Stage pixels; `--s` makes its words bigger on a phone.
+ */
+.recap {
+  --ink: #2b2420;
+  --cream: #fbead3;
+  --words: 'Booklet Poppins', 'DM Sans', system-ui, sans-serif;
+  --heads: 'Booklet Archivo', 'Alfa Slab One', 'DM Sans', sans-serif;
+  --s: 1;
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-overlays);
+  color: var(--cream);
+  font-family: var(--words);
+  outline: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.recap[data-phone] {
+  --s: 1.75;
+}
+
+.wood {
+  position: absolute;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.05) 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.16) 0 2px, transparent 2px 141px),
+    radial-gradient(ellipse at 50% 42%, #644430 0%, #4b3123 48%, #35221a 100%);
+}
+
+.view {
+  position: absolute;
+  overflow: hidden;
+  /* The maps' own tooltips and clicks are for the hike. */
+  pointer-events: none;
+}
+
+.world {
+  --w: 1px;
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+.between {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  z-index: 1;
+}
+
+.between path {
+  fill: none;
+  stroke: var(--cream);
+  stroke-width: clamp(8px, calc(var(--w) * 4), 20px);
+  stroke-linecap: round;
+  stroke-dasharray: 0.1 44;
+}
+
+.card {
+  position: absolute;
+  border-radius: 40px;
+  box-shadow: 0 24px 60px rgba(20, 10, 6, 0.55);
+  overflow: hidden;
+}
+
+.origin {
+  position: absolute;
+}
+
+/* Each tile's own soft shadow is a filter: not worth redrawing on every frame here. */
+.card [data-tip-kind='tile'] {
+  filter: none;
+}
+
+/* `--w`: 1 px on screen, in the maps' own px (the recap sets it as it zooms). */
+.routes {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+}
+
+.routes path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.edge path {
+  stroke: #fff6e4;
+  stroke-width: clamp(20px, calc(var(--w) * 8.5), 42px);
+}
+
+.line path {
+  stroke-width: clamp(13px, calc(var(--w) * 5.5), 28px);
+}
+
+/* ── Over the maps, always the same size on screen ── */
+.over {
+  position: absolute;
+  inset: 0;
+}
+
+.label,
+.station,
+.token {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  white-space: nowrap;
+  text-shadow: 0 2px 4px rgba(20, 10, 6, 0.7);
+}
+
+/* A long name in two lines there, beside the map and not on it. */
+.recap[data-phone] .label {
+  width: max-content;
+  max-width: 560px;
+  white-space: normal;
+}
+
+.recap[data-phone] .label b {
+  text-wrap: balance;
+}
+
+.label b {
+  font: 400 calc(16px * var(--s)) var(--heads);
+  letter-spacing: 0.05em;
+}
+
+.label small {
+  font-size: calc(13px * var(--s));
+}
+
+.station {
+  display: grid;
+  place-items: center;
+  width: 74px;
+  height: 74px;
+  border: 4px solid var(--ink);
+  border-radius: 50%;
+  background: var(--cream);
+}
+
+.station img {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+}
+
+.token {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: #1d2220;
+  box-shadow:
+    0 0 0 7px var(--c),
+    0 9px 12px 4px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+}
+
+.face {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+/* ── Words and buttons ── */
+.title {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 20px;
+  text-align: center;
+  pointer-events: none;
+  transition:
+    opacity 0.4s,
+    transform 0.6s;
+}
+
+.title h1 {
+  margin: 0;
+  font: 400 calc(46px * (0.6 + 0.4 * var(--s))) var(--heads);
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  text-shadow: 0 4px 0 rgba(30, 16, 10, 0.55);
+}
+
+.title p {
+  margin: 6px 0 0;
+  font-size: calc(18px * var(--s));
+}
+
+/* The title fades in over the zoom-out, and makes way for the day while the moves play. */
+.recap[data-recap='out'] .title {
+  animation: arrive 1s 1.2s ease-out both;
+}
+
+.recap[data-recap='in'] .title,
+.recap[data-recap='replay'] .title {
+  opacity: 0;
+}
+
+.title[data-at='end'] {
+  transform: translateX(-160px);
+}
+
+/* A phone keeps the height for the maps: its title is in the corner. */
+.recap[data-phone] .title {
+  left: var(--left);
+  right: auto;
+  text-align: left;
+  transform: none;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+.chip {
+  position: absolute;
+  left: 50%;
+  top: 24px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: calc(10px * var(--s));
+  padding: calc(8px * var(--s)) calc(20px * var(--s));
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--ink);
+  font: 400 calc(18px * var(--s)) var(--heads);
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  box-shadow: 0 4px 0 var(--ink);
+  pointer-events: none;
+}
+
+.chip svg {
+  color: #d08a1e;
+}
+
+.hint {
+  position: absolute;
+  right: var(--right, 34px);
+  bottom: 22px;
+  margin: 0;
+  font-size: calc(15px * var(--s));
+  pointer-events: none;
+}
+
+.skip,
+.buttons button {
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--ink);
+  font: 400 calc(15px * var(--s)) var(--heads);
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  box-shadow: 0 4px 0 var(--ink);
+  cursor: pointer;
+}
+
+.skip {
+  position: absolute;
+  right: var(--right, 30px);
+  top: 18px;
+  padding: calc(9px * var(--s)) calc(20px * var(--s));
+}
+
+.buttons button {
+  flex: 1;
+  padding: calc(12px * var(--s)) calc(14px * var(--s));
+}
+
+.buttons button.go {
+  background: #e9b44c;
+}
+
+.skip:hover,
+.buttons button:hover {
+  filter: brightness(1.06);
+}
+
+.skip:active,
+.buttons button:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+.skip:focus-visible,
+.buttons button:focus-visible {
+  outline: 3px solid #ffd35a;
+  outline-offset: 4px;
+}
+
+/* ── Who led: beside the maps, or along the bottom on a phone ── */
+.key {
+  position: absolute;
+  right: 40px;
+  top: 50%;
+  width: 360px;
+  transform: translateY(-50%);
+  padding: 14px 18px 20px;
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  background: var(--cream);
+  color: var(--ink);
+  box-shadow: 0 6px 0 var(--ink);
+  animation: key 0.35s ease-out both;
+}
+
+@keyframes key {
+  from {
+    opacity: 0;
+  }
+}
+
+.key h2 {
+  margin: 0 0 8px;
+  font: 400 18px var(--heads);
+  letter-spacing: 0.05em;
+}
+
+.key ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.key li {
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 0;
+  border-top: 1px dashed rgba(43, 36, 32, 0.3);
+}
+
+.key li b {
+  font-weight: 700;
+  font-size: 17px;
+}
+
+.key li > span:last-child {
+  font-weight: 500;
+  font-size: 15px;
+}
+
+.keyFace {
+  width: 44px;
+  height: 44px;
+  border: 4px solid var(--c);
+  border-radius: 50%;
+  background: #1d2220;
+}
+
+.buttons {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.recap[data-phone] .key {
+  left: 20px;
+  right: 20px;
+  top: auto;
+  bottom: 14px;
+  width: auto;
+  transform: none;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 14px 20px 18px;
+}
+
+.recap[data-phone] .key h2 {
+  display: none;
+}
+
+.recap[data-phone] .key ul {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.recap[data-phone] .key li {
+  grid-template-columns: 78px 1fr;
+  grid-template-rows: auto auto;
+  gap: 0 12px;
+  padding: 0;
+  border: 0;
+  align-content: center;
+}
+
+.recap[data-phone] .keyFace {
+  grid-row: 1 / 3;
+  width: 74px;
+  height: 74px;
+  border-width: 6px;
+}
+
+.recap[data-phone] .key li b {
+  align-self: end;
+  font-size: 27px;
+  line-height: 1.1;
+}
+
+.recap[data-phone] .key li > span:last-child {
+  align-self: start;
+  font-size: 24px;
+}
+
+.recap[data-phone] .buttons {
+  flex-direction: column;
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .title,
+  .key {
+    animation: none;
+    transition: none;
+  }
+}

@@ -33,6 +33,11 @@
   pointer-events: none;
 }
 
+/* A screen that fills the whole window (the trail recap: 80, section 1.3) covers the bars. */
+.content:has([data-full-window]) {
+  overflow: visible;
+}
+
 /* The screen itself takes taps as it always has (`:where`: its own rule wins). */
 :where(.content > *) {
   pointer-events: auto;
