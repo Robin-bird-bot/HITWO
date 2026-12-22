@@ -249,6 +249,44 @@ export function ActionWheel({
   );
 }
 
+/**
+ * One of the wheel's buttons on its own, off the ring: its icon and its cost
+ * badge, no name (81-booklet-second-edition.md, section 5.3: the booklet's
+ * headings). What a press does is the caller's.
+ */
+export function WheelButton({
+  action,
+  size = 40,
+  pressed,
+  onPress,
+}: {
+  action: Pick<WheelAction, 'label' | 'icon' | 'cost'>;
+  size?: number;
+  pressed?: boolean;
+  onPress(): void;
+}) {
+  return (
+    <button
+      type="button"
+      className={styles.button}
+      data-ready=""
+      data-alone=""
+      aria-label={action.label}
+      aria-pressed={pressed}
+      style={{ width: size, height: size }}
+      onClick={onPress}
+    >
+      <Icon name={action.icon} size={Math.round(size / 2)} strokeWidth={2.2} />
+      {action.cost && (
+        <span className={styles.cost}>
+          {action.cost.text}
+          {action.cost.icon && <Icon name={action.cost.icon} size={10} strokeWidth={3} />}
+        </span>
+      )}
+    </button>
+  );
+}
+
 /** The icon's size in each size of button. */
 const ICON: Record<WheelAction['size'], number> = { big: 28, normal: 22, small: 18 };
 

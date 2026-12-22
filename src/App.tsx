@@ -30,6 +30,7 @@ import { switchAt } from './ui/who/whoTimeline';
 import { useHash } from './ui/app/useHash';
 import { DebugItems } from './ui/debug/DebugItems';
 import { GreenSheet } from './ui/debug/GreenSheet';
+import { DebugBooklet } from './ui/debug/DebugBooklet';
 import { DebugCards } from './ui/debug/DebugCards';
 import { DebugChallenges } from './ui/debug/DebugChallenges';
 import { ConditionsMockup } from './ui/mockup/ConditionsMockup';
@@ -241,6 +242,7 @@ function Screens({
   if (hash.startsWith('#debug-map')) return <DebugMap hash={hash} />;
   if (hash.startsWith('#debug-cards') && debugEnabled()) return <DebugCards />;
   if (hash.startsWith('#debug-items') && debugEnabled()) return <DebugItems />;
+  if (hash.startsWith('#debug-booklet') && debugEnabled()) return <DebugBooklet hash={hash} />;
   if (hash.startsWith('#debug-green-sheet') && debugEnabled()) return <GreenSheet />;
   if (hash.startsWith('#debug-challenges') && debugEnabled()) return <DebugChallenges />;
   if (hash.startsWith('#debug-minigame') && debugEnabled()) return <DebugMinigame hash={hash} />;

@@ -9,6 +9,7 @@
  * on both of the button's states.
  */
 import type { ReactNode } from 'react';
+import type { MenuIconName } from './menuIconNames';
 
 const IB = 'var(--ib, #fff)';
 
@@ -31,7 +32,7 @@ const capPoints = Array.from({ length: 28 }, (_, i) => {
 
 const round = { strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
-const ICONS = {
+const ICONS: Readonly<Record<MenuIconName, ReactNode>> = {
   continue: (
     <>
       <circle cx="12" cy="12" r="9.3" fill="none" stroke="currentColor" strokeWidth="2.4" />
@@ -278,9 +279,7 @@ const ICONS = {
       <path d="M6 17h4M14 17h3" />
     </g>
   ),
-} satisfies Record<string, ReactNode>;
-
-export type MenuIconName = keyof typeof ICONS;
+};
 
 export function MenuIcon({ name, size = 26 }: { name: MenuIconName; size?: number }) {
   return (

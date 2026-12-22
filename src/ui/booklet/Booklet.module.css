@@ -66,23 +66,34 @@
   -webkit-mask-image: radial-gradient(ellipse at center, transparent 35%, #000 85%);
 }
 
-/* Two copies of the misty pines, the right one mirrored: they meet at the middle without a seam. */
+/*
+ * The misty pines (81, section 8): one picture across the window's bottom,
+ * and a mirrored copy over its right side, faded at both ends so no seam
+ * shows. The component places them, from the window's own edges.
+ */
 .pines {
   position: absolute;
-  left: 0;
-  right: 50%;
-  bottom: 0;
-  height: 62%;
-  background-size: cover;
-  background-position: right top;
+  opacity: 0.85;
   mask-image: linear-gradient(to bottom, transparent 0, #000 22%);
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%);
 }
 
-.pines[data-half] {
-  left: 50%;
-  right: 0;
+.pines > div {
+  position: absolute;
+  inset: 0;
+  background-position: center bottom;
+  background-size: cover;
+}
+
+.pines[data-mirror] {
+  opacity: 0.7;
+}
+
+.pines[data-mirror] > div {
   transform: scaleX(-1);
+  /* Mirrored with it: its right end here is its left end on screen. */
+  mask-image: linear-gradient(to left, transparent 0, #000 25%, #000 60%, transparent);
+  -webkit-mask-image: linear-gradient(to left, transparent 0, #000 25%, #000 60%, transparent);
 }
 
 /* ------------------------------------------------------------ the cut-outs */
@@ -90,21 +101,112 @@
 .art {
   position: absolute;
   pointer-events: none;
-  filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.18));
   z-index: 3;
   /* backwards: nothing held once it has faded in. */
   animation: artIn 260ms ease-out backwards;
+}
+
+/* On the page itself: over the cream, under the words and the demo (81, section 4.2). */
+.art[data-at='on'] {
+  z-index: 0;
+  animation: none;
+}
+
+/* Out from behind the page's edge: under every page (81, section 4.2). */
+.behind {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.artMove,
+.artTurn {
+  position: absolute;
+  inset: 0;
 }
 
 .art img {
   display: block;
   width: 100%;
   height: 100%;
+  /* On the still picture, so a moving one never draws its shadow again. */
+  filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.18));
 }
 
 .art .artTwice {
   position: absolute;
   inset: 0;
+}
+
+/* The slow loops (81, section 4.3). Only transforms, so nothing is drawn again. */
+.artMove[data-motion] {
+  will-change: transform;
+}
+
+.artMove[data-motion='bob'] {
+  animation: bob 4.5s ease-in-out infinite;
+}
+
+.artMove[data-motion='sway'] {
+  transform-origin: 50% 100%;
+  animation: sway 6s ease-in-out infinite;
+}
+
+.artMove[data-motion='spin'] {
+  animation: spin 60s linear infinite;
+}
+
+.artMove[data-motion='drift'] {
+  animation: drift 9s ease-in-out infinite;
+}
+
+.artMove[data-motion='breathe'] {
+  transform-origin: 50% 100%;
+  animation: breathe 4s ease-in-out infinite;
+}
+
+/* The contact sheet draws every page at once, holding still (81, section 10). */
+.book[data-still] * {
+  animation: none !important;
+}
+
+@keyframes bob {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes sway {
+  from,
+  to {
+    transform: rotate(-2.5deg);
+  }
+  50% {
+    transform: rotate(2.5deg);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes drift {
+  from,
+  to {
+    transform: translateX(-12px);
+  }
+  50% {
+    transform: translateX(12px);
+  }
+}
+
+@keyframes breathe {
+  50% {
+    transform: scale(1.03);
+  }
 }
 
 /* Words lettered on the signpost's board, in Archivo Black, tilted (2.4). */
@@ -476,6 +578,8 @@
 }
 
 .body {
+  position: relative;
+  z-index: 1;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -483,22 +587,20 @@
   padding: 24px 30px 30px 38px;
 }
 
+/* Its width is the layout's (layout.ts, `columns`). */
 .wordsWrap {
   position: relative;
-  flex: 0 0 52%;
   min-width: 0;
   display: flex;
-}
-
-.body[data-full] .wordsWrap {
-  flex: 1;
 }
 
 .words {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding-right: 6px;
+  /* Room on the left for a lit part's edge (81, section 5.3), without moving the words. */
+  margin-left: -12px;
+  padding: 0 6px 0 12px;
   font-size: 16.5px;
   line-height: 1.45;
   user-select: text;
@@ -548,14 +650,60 @@
   color: var(--color);
 }
 
-/* A page without a demo sets its long lists in two columns (Claude's call, 4.3). */
-.body[data-full] .words ul[data-long] {
-  columns: 2;
-  column-gap: 40px;
+/* A heading that starts with an icon (81, section 5.3): the wheel's button, or the menu's icon. */
+.words h3[data-icon] {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 20px 0 12px;
 }
 
-.body[data-full] .words ul[data-long] li {
-  break-inside: avoid;
+.words h3[data-icon='mode'] {
+  gap: 12px;
+  margin: 0 0 6px;
+}
+
+/* What a tapped wheel button does. */
+.does {
+  padding: 6px 12px;
+  border-left: 4px solid var(--color);
+  border-radius: 8px;
+  background: #fdf6ec;
+  font-weight: 500;
+  animation: unfold 200ms ease-out backwards;
+  transform-origin: top;
+}
+
+.modeIcon {
+  --ib: var(--cream);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 2.5px solid #2b2420;
+  border-radius: 12px;
+  background: var(--color);
+  color: var(--tab-ink);
+  cursor: pointer;
+}
+
+.modeIcon:focus-visible {
+  outline: 3px solid #e9b44c;
+  outline-offset: 3px;
+}
+
+/* A mode's part of the page, lit by a tap on its icon. */
+.modePart {
+  margin: 0 0 8px -12px;
+  padding: 8px 12px 4px;
+  border-radius: 16px;
+  transition: background 160ms ease-out;
+}
+
+.modePart[data-lit] {
+  background: #fdf6ec;
+  box-shadow: inset 0 0 0 2.5px var(--light);
 }
 
 .note {
@@ -702,7 +850,9 @@
 /* ------------------------------------------------------------ the contents (2.4) */
 
 .contentsHead {
-  flex: 0 0 62px;
+  position: relative;
+  z-index: 1;
+  flex: 0 0 58px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -715,7 +865,7 @@
   margin: 0;
   font-family: var(--heads);
   font-weight: 400;
-  font-size: 30px;
+  font-size: 26px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -726,11 +876,35 @@
   letter-spacing: 0.04em;
 }
 
+/* The cover, on the page's left (81, section 3): its sunburst is clipped to it. */
+.cover {
+  position: absolute;
+  overflow: hidden;
+  overflow: clip;
+  border-right: 2px dashed rgba(43, 36, 32, 0.22);
+}
+
+.coverRays {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  width: 1400px;
+  height: 1400px;
+  margin: -700px 0 0 -700px;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 255, 255, 0.42) 0deg 6deg,
+    transparent 6deg 14deg
+  );
+}
+
 .contentsBody {
+  position: relative;
+  z-index: 1;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 22px 26px 26px 28px;
+  padding: 32px 28px 26px;
   font-size: 16px;
   line-height: 1.45;
 }
@@ -742,8 +916,8 @@
 .boxes {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 18px;
-  margin-top: 18px;
+  gap: 14px;
+  margin-top: 16px;
 }
 
 .box {
@@ -751,7 +925,6 @@
   background: #fdf4e8;
   box-shadow: 0 3px 10px rgba(43, 36, 32, 0.12);
   overflow: hidden;
-  min-height: 210px;
 }
 
 .boxHead {
@@ -897,10 +1070,6 @@
   padding: 10px 12px 54px 16px;
 }
 
-.book[data-phone] .wordsWrap {
-  flex-basis: 55%;
-}
-
 .book[data-phone] .words {
   font-size: 13px;
 }
@@ -970,8 +1139,24 @@
   font-size: 18px;
 }
 
+.book[data-phone] .words h3[data-icon='mode'] {
+  margin: 0 0 3px;
+}
+
+.book[data-phone] .modeIcon {
+  width: 36px;
+  height: 36px;
+  border-width: 2px;
+}
+
+.book[data-phone] .modePart {
+  margin-bottom: 2px;
+  padding-top: 5px;
+}
+
 .book[data-phone] .contentsBody {
-  padding: 10px 14px 14px;
+  /* The last box scrolls clear of the bottom bar. */
+  padding: 10px 14px 60px;
   font-size: 13px;
 }
 
@@ -1007,6 +1192,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .art,
+  .artMove[data-motion],
+  .does,
   .secret {
     animation: none;
   }

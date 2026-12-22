@@ -1,0 +1,58 @@
+/* The booklet's contact sheet (81-booklet-second-edition.md, section 10): dev only. */
+.switch {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.switch button {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 2px solid #e9b44c;
+  border-radius: 6px;
+  background: none;
+  color: #f1eadb;
+  font-family: var(--font-pixel);
+  cursor: pointer;
+}
+
+.switch button[aria-pressed='true'] {
+  background: #e9b44c;
+  color: #1d2220;
+}
+
+.sheet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.cell {
+  margin: 0;
+}
+
+.cell figcaption {
+  padding: 0 0 4px;
+  font-size: 14px;
+  color: #f1eadb;
+}
+
+.frame {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  background: #e4e7e1;
+}
+
+.page {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  /* A click on a page opens it; its own buttons are for the booklet itself. */
+  pointer-events: none;
+}
+
+.page * {
+  pointer-events: none !important;
+}

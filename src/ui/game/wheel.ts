@@ -58,8 +58,8 @@ export interface WheelAction {
   bonus?: string;
 }
 
-/** What each action does, in a few plain words. */
-const DOES: Record<WheelId, string> = {
+/** What each action does, in a few plain words (the booklet's heading icons say them too). */
+export const DOES: Readonly<Record<WheelId, string>> = {
   move: 'Walk to a connected tile.',
   moveAll: 'Bring the hikers on this tile along.',
   scavenge: 'Draw cards from this tile and keep 1.',

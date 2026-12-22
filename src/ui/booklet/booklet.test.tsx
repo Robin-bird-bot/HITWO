@@ -8,11 +8,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
 import { BOOK_PAGES } from '../../content/booklet/pages';
+import { moraleLuck } from '../../engine';
 import { withoutComments } from '../../test/sourceText';
 import { nth } from '../app/ordinal';
 import { BackCover, SectionPage } from './BookPage';
 import { contentsList, pageColor, pageIndex } from './bookPages';
-import { linksIn, parseBook, parseInline, type Block } from './bookText';
+import { linksIn, parseBook, parseInline, partsOf, type Block } from './bookText';
 import {
   bookletView,
   closeBooklet,
@@ -23,6 +24,8 @@ import {
 } from './bookletStore';
 import { ContentsPage } from './ContentsPage';
 import { bookKey, flipAt, flipMs, navAt, navStep, settle, sheetDir, turnTo } from './flip';
+import { nightAction } from './nightAction';
+import { artBox, columns, cornerIn, onBox, PANEL, panelBox, reserveFor } from './layout';
 import { BOOK_NUMBERS, fillNumbers, tokensIn } from './numbers';
 
 const SOURCES = import.meta.glob<string>('/src/**/*.{ts,tsx}', {
@@ -59,6 +62,23 @@ describe('the booklet’s words (78, section 5)', () => {
 
   it('throw on a number the game doesn’t have, in tests', () => {
     expect(() => fillNumbers('{no.such.number}')).toThrow(/no number "no.such.number"/);
+  });
+
+  it('have the Morale page’s numbers, from the game’s settings (81, section 5.2)', () => {
+    expect(BOOK_NUMBERS['luck.atZero']).toBe(BALANCE.luck.fromMorale.atZero);
+    expect(BOOK_NUMBERS['luck.atTen']).toBe(BALANCE.luck.fromMorale.atTen);
+    expect(moraleLuck(BOOK_NUMBERS['luck.evenAt']!)).toBe(0);
+    expect(fillNumbers('{luck.atZero}, {luck.evenAt}, {luck.atTen}')).toBe('−2, 5, 2');
+    expect(BOOK_NUMBERS['hungry.luck']).toBe(BALANCE.thresholdEffects.hungry.luck);
+    const low = BALANCE.nightEvents.chance.lowMorale.map((m) => m.atMost).sort((a, b) => a - b);
+    expect([BOOK_NUMBERS['night.veryLowMorale'], BOOK_NUMBERS['night.lowMorale']]).toEqual(low);
+    const { levelByTier } = BALANCE.trails.cost;
+    expect(['One', 'Two', 'Three', 'Four'].map((n) => BOOK_NUMBERS[`trails.levelUp${n}`])).toEqual([
+      levelByTier[1],
+      levelByTier[2],
+      levelByTier[3],
+      levelByTier[4],
+    ]);
   });
 
   it('write |nth as an ordinal', () => {
@@ -135,6 +155,134 @@ describe('the booklet’s words (78, section 5)', () => {
       const unknown = parseBook(p.text).filter((b) => b.kind === 'unknown');
       expect(unknown, p.id).toEqual([]);
     }
+  });
+});
+
+describe('the headings’ icons (81, section 5.3)', () => {
+  it('are the wheel’s buttons on Rest and the menu’s icons on Special Modes', () => {
+    const icons = (id: string) =>
+      parseBook(page(id).text).flatMap((b) =>
+        b.kind === 'heading' && b.icon ? [`${b.icon.kind}:${b.icon.id}`] : [],
+      );
+    expect(icons('rest')).toEqual(['wheel:sleep', 'wheel:watch', 'wheel:fire', 'wheel:abilities']);
+    expect(icons('special-modes')).toEqual([
+      'mode:daily',
+      'mode:custom',
+      'mode:multi',
+      'mode:endless',
+    ]);
+  });
+
+  it('come off the heading’s words; one the game doesn’t have is unknown, not a blank', () => {
+    expect(parseBook('#### {wheel:sleep} Sleep')).toEqual([
+      {
+        kind: 'heading',
+        inline: [{ t: 'text', s: 'Sleep' }],
+        icon: { kind: 'wheel', id: 'sleep' },
+      },
+    ]);
+    for (const bad of [
+      '{wheel:nap} Nap',
+      '{mode:toString} Odd',
+      '{badge:sleep} Sleep',
+      '{wheel:sleep}',
+    ])
+      expect(parseBook(`#### ${bad}`)[0]!.kind, bad).toBe('unknown');
+  });
+
+  it('show the wheel’s own button, as a hiker has it at night', () => {
+    expect(nightAction('sleep').icon).toBeDefined();
+    expect(nightAction('abilities').id).toBe('abilities');
+    const html = renderToStaticMarkup(
+      createElement(SectionPage, {
+        page: page('rest'),
+        index: pageIndex('rest'),
+        phone: false,
+        stage: STAGE,
+        live: true,
+        onLink: () => {},
+      }),
+    );
+    expect(html).toContain('aria-label="Sleep"');
+    // No TRY IT box: the icons are the demo.
+    expect(html).not.toContain('TRY IT');
+  });
+
+  it('light a mode’s own part of the page: its heading and all under it', () => {
+    const parts = partsOf(parseBook(page('special-modes').text)).filter((p) => p.lights);
+    expect(parts).toHaveLength(4);
+    for (const p of parts) {
+      expect(p.blocks[0]!.kind).toBe('heading');
+      expect(p.blocks.length).toBeGreaterThan(1);
+    }
+    // Other pages have no parts to light.
+    expect(partsOf(parseBook(page('rest').text)).some((p) => p.lights)).toBe(false);
+  });
+});
+
+describe('where the booklet’s pieces sit (81, sections 3 to 5)', () => {
+  it('every page has the same panel, the contents too', () => {
+    expect(panelBox(false, STAGE)).toEqual(PANEL);
+    const html = renderToStaticMarkup(
+      createElement(ContentsPage, {
+        page: page('contents'),
+        index: 0,
+        phone: false,
+        stage: STAGE,
+        live: false,
+        onLink: () => {},
+        onJump: () => {},
+      }),
+    );
+    expect(html).toContain(
+      `left:${PANEL.left}px;top:${PANEL.top}px;width:${PANEL.width}px;height:${PANEL.height}px`,
+    );
+  });
+
+  it('no cut-out covers the words, and `on` art stands clear of the words and the demo', () => {
+    for (const p of BOOK_PAGES) {
+      if (p.section === null) continue;
+      const { words, demo } = columns(p, !!p.demo);
+      for (const a of p.art) {
+        const box = artBox(a);
+        const where = `${p.id}: ${a.art}`;
+        if (a.at === 'left') expect(box.left + box.width, where).toBeLessThanOrEqual(words.left);
+        if (a.at === 'right') {
+          expect(box.left, where).toBeGreaterThanOrEqual(PANEL.left + PANEL.width - 30);
+        }
+        if (a.at === 'on') {
+          if (demo) expect(box.left + box.width, where).toBeLessThanOrEqual(demo.left);
+          expect(box.top + box.height, where).toBeLessThanOrEqual(PANEL.top + PANEL.height);
+        }
+      }
+    }
+  });
+
+  it('`on` art stands on its feet at x and y, and an edge’s is a third under the page', () => {
+    const place = { art: 'forager', at: 'on', size: 250, x: 470, y: 690 } as const;
+    const box = onBox(place);
+    expect(box.top + box.height).toBe(690);
+    expect(Math.abs(box.left + box.width / 2 - 470)).toBeLessThanOrEqual(1);
+    const hand = page('bars').art.find((a) => a.at === 'edge')!;
+    const edge = artBox(hand);
+    const under = PANEL.left + PANEL.width - edge.left;
+    expect(under / edge.width).toBeCloseTo(1 / 3, 2);
+    expect(edge.top + edge.height / 2).toBe(PANEL.top + hand.along!);
+  });
+
+  it('a demo’s bottom row stops short of a corner’s cut-out; the words keep room under them', () => {
+    const p = page('meet-hikers');
+    const { words, demo } = columns(p, true);
+    expect(cornerIn(demo!, p.art)).toBeGreaterThan(100);
+    expect(reserveFor(words, p.art)).toBeGreaterThan(50);
+    // Art on the page takes no room from the words: it stands where they aren't.
+    const s = page('scavenge-tend');
+    expect(
+      reserveFor(
+        columns(s, true).words,
+        s.art.filter((a) => a.at === 'on'),
+      ),
+    ).toBe(0);
   });
 });
 
@@ -269,7 +417,7 @@ describe('the booklet’s pages on screen (78, sections 2 and 7)', () => {
     // Capitals by CSS.
     expect(html).toContain('>Gameplay</span>');
     expect(html).toContain('>How to Play &amp; Movement</span>');
-    expect(html).toContain('aria-label="Movement, page 4 of 34"');
+    expect(html).toContain('aria-label="Movement, page 5 of 35"');
     expect(html).toContain(`${pageIndex('movement') + 1} / ${BOOK_PAGES.length}`);
   });
 

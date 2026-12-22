@@ -31,13 +31,13 @@ import { usePhoneLayout } from '../app/device';
 import { DragLayer } from '../drag/DragLayer';
 import { fromScreen } from '../app/fromScreen';
 import { inertRef } from '../gallery/inert';
-import { backgroundFile } from '../hikers/cardData';
-import { Stage, StageBleed } from '../stage/Stage';
+import { Stage } from '../stage/Stage';
 import { useStageSize } from '../stage/StageContext';
-import { BackCover, PageArt, ArtPiece, SectionPage, type PageProps } from './BookPage';
+import { ArtPiece, BackCover, EdgeArt, PageArt, SectionPage, type PageProps } from './BookPage';
+import { Backdrop } from './Backdrop';
 import { pageIndex } from './bookPages';
 import { closeBooklet, setBookletPage, useBooklet } from './bookletStore';
-import { ContentsCover, ContentsPage } from './ContentsPage';
+import { ContentsPage } from './ContentsPage';
 import { DemoWindowLayer } from './demos/kit';
 import {
   bookKey,
@@ -54,8 +54,9 @@ import styles from './Booklet.module.css';
 
 const LAST = BOOK_PAGES.length - 1;
 
-/** How far the backdrop reaches past the stage's edges (Booklet.module.css, `.backdrop`). */
-const BACKDROP_PAD = 240;
+/** The arrows' middles on the computer, out in the margins, clear of the art under them (81's mock-ups). */
+const ARROWS = { back: 78, next: 1522, top: 497 };
+
 /** A page's dot and phone-bar color: its section's tab, or the contents' green. */
 const dotColor = (p: BookPage): string =>
   p.section ? BOOK_SECTION_BY_ID.get(p.section)!.color : CONTENTS_COLOR;
@@ -271,9 +272,8 @@ export function BookletWindow({
     return <SectionPage {...props} />;
   };
 
-  const panelOf = (index: number): Box => panelBox(BOOK_PAGES[index]!, phone, stage);
-  const raysAt = raysCenter(page, phone, stage);
-  const pines = backgroundFile('backgrounds/239-forest-misty.webp', phone ? 'list' : 'lift');
+  // Every page's panel is the same, the contents' too (81, section 3), so every flip is.
+  const panel = panelBox(phone, stage);
 
   return (
     <DemoWindowLayer.Provider value={windowLayer}>
@@ -286,22 +286,14 @@ export function BookletWindow({
         onPointerUp={onPointerUp}
         onPointerCancel={() => (swipe.current = null)}
       >
-        {/* The backdrop reaches the whole window, past the stage's edges (as the menu's map does). */}
-        <StageBleed>
-          <div className={styles.backdrop} aria-hidden="true">
-            <div
-              className={styles.rays}
-              style={{ left: raysAt.x + BACKDROP_PAD, top: raysAt.y + BACKDROP_PAD }}
-            />
-            <div className={styles.dots} />
-            <div className={styles.pines} style={{ backgroundImage: `url(${pines})` }} />
-            <div
-              className={styles.pines}
-              data-half=""
-              style={{ backgroundImage: `url(${pines})` }}
-            />
+        <Backdrop phone={phone} stage={stage} />
+
+        {/* The cut-outs behind the page's edges, out once it's done turning (81, section 4.2). */}
+        {!turning && !phone && (
+          <div className={styles.behind} aria-hidden="true" key={`edge-${page.id}`}>
+            <EdgeArt page={page} />
           </div>
-        </StageBleed>
+        )}
 
         <div
           className={styles.pages}
@@ -309,7 +301,7 @@ export function BookletWindow({
             {
               '--flip-ms': `${ms}ms`,
               perspective: `${BALANCE.booklet.perspective}px`,
-              perspectiveOrigin: `${panelOf(sheetIndex ?? underIndex).left}px 50%`,
+              perspectiveOrigin: `${panel.left}px 50%`,
             } as CSSProperties
           }
         >
@@ -320,17 +312,10 @@ export function BookletWindow({
             ref={(el) => el?.toggleAttribute('inert', turning)}
           >
             {pageAt(underIndex, !turning)}
-            {turning && dir !== 'fade' && (
-              <UnderShade box={panelOf(underIndex)} dir={dir} key={flip.n} />
-            )}
+            {turning && dir !== 'fade' && <UnderShade box={panel} dir={dir} key={flip.n} />}
           </div>
           {sheetIndex !== null && (
-            <Sheet
-              key={flip.n}
-              dir={dir}
-              box={panelOf(sheetIndex)}
-              onEnd={() => settleFlip(flip.n)}
-            >
+            <Sheet key={flip.n} dir={dir} box={panel} onEnd={() => settleFlip(flip.n)}>
               {pageAt(sheetIndex, false)}
             </Sheet>
           )}
@@ -339,11 +324,9 @@ export function BookletWindow({
         {/* The page's cut-outs over its edges, fading in once it's done turning. */}
         {!turning && (
           <div className={styles.pageLayer} aria-hidden="true" key={`art-${page.id}`}>
-            {page.id === 'contents' ? (
-              <ContentsCover page={page} phone={phone} stage={stage} />
-            ) : phone ? (
-              page.section === null &&
-              phoneBackArt(page.art, panelOf(flip.page)).map(({ place, box }) => (
+            {phone ? (
+              page.id === 'happy-trails' &&
+              phoneBackArt(page.art, panel).map(({ place, box }) => (
                 <ArtPiece key={place.art} place={place} box={box} />
               ))
             ) : (
@@ -356,7 +339,7 @@ export function BookletWindow({
           <button
             type="button"
             className={styles.chip}
-            style={chipSpot(panelOf(flip.page), phone)}
+            style={chipSpot(panel, phone)}
             onClick={() => move({ kind: 'back' })}
           >
             ‹ BACK TO {BOOK_PAGES[back]!.title.toUpperCase()}
@@ -364,7 +347,7 @@ export function BookletWindow({
         )}
 
         {phone ? (
-          <PhoneBar box={panelOf(flip.page)} index={flip.page} onPrev={prev} onNext={next} />
+          <PhoneBar box={panel} index={flip.page} onPrev={prev} onNext={next} />
         ) : (
           <>
             <div className={styles.topButtons}>
@@ -375,7 +358,7 @@ export function BookletWindow({
               <button
                 type="button"
                 className={styles.arrow}
-                style={{ left: 156, top: 520 }}
+                style={{ left: ARROWS.back, top: ARROWS.top }}
                 aria-label="Back a page"
                 onClick={prev}
               >
@@ -386,7 +369,7 @@ export function BookletWindow({
               <button
                 type="button"
                 className={styles.arrow}
-                style={flip.page === 0 ? { left: 1546, top: 500 } : { left: 1444, top: 520 }}
+                style={{ left: ARROWS.next, top: ARROWS.top }}
                 aria-label="Next page"
                 onClick={next}
               >
@@ -521,18 +504,4 @@ function chipSpot(panel: Box, phone: boolean): CSSProperties {
     };
   }
   return { left: panel.left, top: panel.top - 50 };
-}
-
-/** The sunburst's middle: behind the cover on the contents, else behind the page's left third (4.1). */
-function raysCenter(
-  page: BookPage,
-  phone: boolean,
-  stage: { width: number; height: number },
-): { x: number; y: number } {
-  if (phone) {
-    return page.id === 'contents'
-      ? { x: stage.width * 0.11, y: stage.height / 2 }
-      : { x: stage.width / 3, y: stage.height / 2 };
-  }
-  return page.id === 'contents' ? { x: 335, y: 470 } : { x: 210 + 1180 / 3, y: 520 };
 }

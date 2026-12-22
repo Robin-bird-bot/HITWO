@@ -263,7 +263,7 @@ The sky is a CSS gradient that changes with the phase (see "UI patterns" in the 
 
 ## Dec 21: the booklet
 
-- **The cut-outs** (`78-the-booklet.md`, section 10), all Wyatt's: three sheets (`assets/booklet/art-sheet-1.png`, `-2.png`, `-3.png`, 3200 × 2000 on transparent) cut into 62 pieces. The full-size, trimmed originals are in `assets/booklet/cutouts/`; the game's copies, at most 640 px on the long side, are `public/assets/booklet/*.webp`. `src/content/booklet/art.ts` lists them, and `pages.ts` places them. Spares on no page yet: `golden-key`, `slot-hearts`, `trophy-watercolor`, `stump`, `camp-stove-red`.
+- **The cut-outs** (`78-the-booklet.md`, section 10; `81-booklet-second-edition.md`, section 4.5), all Wyatt's: four sheets (`assets/booklet/art-sheet-1.png` to `-4.png`, 3200 × 2000 on transparent) cut into 76 pieces. The full-size, trimmed originals are in `assets/booklet/cutouts/`; the game's copies, at most 640 px on the long side, are `public/assets/booklet/*.webp`. `src/content/booklet/art.ts` lists them, and `pages.ts` places them. Spares on no page yet: `golden-key`, `slot-hearts`, `trophy-watercolor`, `stump`, `camp-stove-red`.
 - **The pamphlet** (`assets/booklet/pamphlet-page-175.png`, `-176.png`): two pages of the card game's pamphlet, the booklet's look.
 - **Also used:** `backgrounds/239-forest-misty.webp` (the backdrop's pines) and `title/title-cursor-acorn.png` (the secret line's acorn).
 

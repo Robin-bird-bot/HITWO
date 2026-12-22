@@ -1,5 +1,7 @@
 # 78: The Booklet's text (Dec 21)
 
+Replaced by 81-booklet-text.md (Dec 21).
+
 Every word in the tutorial booklet, page by page, in reading order. Spec 78 says how it's built. This file is the source for `src/content/booklet/pages.ts`: copy it over word for word.
 
 ## How to read this file

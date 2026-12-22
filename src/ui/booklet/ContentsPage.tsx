@@ -1,17 +1,18 @@
 /**
- * The contents and the cover (78-the-booklet.md, section 2.4): Wyatt's 3D
- * wordmark on the sunburst, the signpost lettered `A game made for Mom`, and
- * the contents' panel: its header, its two short paragraphs and a box per
- * section listing its parts with their first pages. The list is made from
- * BOOK_PAGES, so it never goes out of date. On a phone the cover is a strip
- * with the wordmark only, and the boxes stack in one scrolling column.
+ * The contents (78-the-booklet.md, section 2.4; 81-booklet-second-edition.md,
+ * section 3): a page the size of every other. Its left part is the cover:
+ * Wyatt's 3D wordmark on a sunburst, and the signpost lettered `A game made
+ * for Mom`, its post running off the page's bottom edge (on a phone, the
+ * wordmark alone). The rest is its two short paragraphs and a box per section
+ * listing its parts with their first pages, made from BOOK_PAGES, so it never
+ * goes out of date.
  */
 import { useMemo, type CSSProperties } from 'react';
-import { BOOK_SECTIONS, type BookPage } from '../../content/booklet/sections';
-import { ArtPiece, BookText, type PageProps } from './BookPage';
+import { BOOK_SECTIONS } from '../../content/booklet/sections';
+import { ArtPiece, BookText, OnArt, type PageProps } from './BookPage';
 import { contentsList } from './bookPages';
 import { parseBook } from './bookText';
-import { COVER, panelBox, phoneWordmark } from './layout';
+import { coverBox, panelBox, phoneWordmark } from './layout';
 import styles from './Booklet.module.css';
 
 export function ContentsPage({
@@ -26,7 +27,9 @@ export function ContentsPage({
 }) {
   const blocks = useMemo(() => parseBook(page.text), [page.text]);
   const list = useMemo(() => contentsList(), []);
-  const panel = panelBox(page, phone, stage);
+  const panel = panelBox(phone, stage);
+  const cover = coverBox(panel, phone);
+  const wordmark = page.art.find((a) => a.art === 'wordmark');
   return (
     <section
       className={styles.panel}
@@ -47,8 +50,13 @@ export function ContentsPage({
           page.kicker && <span>{page.kicker}</span>
         )}
       </div>
-      <div className={styles.contentsBody}>
-        <BookText blocks={blocks} onLink={() => {}} full secretOpen={false} onSecret={() => {}} />
+      <div className={styles.cover} style={cover} aria-hidden="true">
+        <div className={styles.coverRays} />
+        {phone && wordmark && <ArtPiece place={wordmark} box={phoneWordmark(cover)} />}
+      </div>
+      {!phone && <OnArt page={page} />}
+      <div className={styles.contentsBody} style={{ marginLeft: cover.width }}>
+        <BookText blocks={blocks} onLink={() => {}} secretOpen={false} onSecret={() => {}} />
         <div className={styles.boxes}>
           {list.map((s) => {
             const section = BOOK_SECTIONS.find((x) => x.id === s.id)!;
@@ -89,29 +97,5 @@ export function ContentsPage({
         </div>
       </div>
     </section>
-  );
-}
-
-/**
- * The cover beside the contents: the wordmark and the lettered signpost (on
- * a phone, the wordmark alone in its strip). It stays put while the page turns.
- */
-export function ContentsCover({
-  page,
-  phone,
-  stage,
-}: {
-  page: BookPage;
-  phone: boolean;
-  stage: { width: number; height: number };
-}) {
-  const wordmark = page.art.find((a) => a.art === 'wordmark');
-  const signpost = page.art.find((a) => a.art === 'signpost');
-  if (phone) return wordmark ? <ArtPiece place={wordmark} box={phoneWordmark(stage)} /> : null;
-  return (
-    <>
-      {wordmark && <ArtPiece place={wordmark} box={COVER.wordmark} />}
-      {signpost && <ArtPiece place={signpost} box={COVER.signpost} />}
-    </>
   );
 }

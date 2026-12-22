@@ -1,12 +1,13 @@
 /**
- * The booklet's pages as content (78-the-booklet.md, section 12): the ids,
- * the order of the sections and parts, the art and demos they name, the class
- * lines, the one secret, and the words matching 78-booklet-text.md exactly.
+ * The booklet's pages as content (78-the-booklet.md, section 12;
+ * 81-booklet-second-edition.md, section 11): the ids, the order of the
+ * sections and parts, the art, layouts and demos they name, the class lines,
+ * the one secret, and the words matching 81-booklet-text.md exactly.
  * (The links, tokens and markup are checked in src/ui/booklet, where the
  * numbers live.)
  */
 import { describe, expect, it } from 'vitest';
-import bookText from '../../../docs/design/78-booklet-text.md?raw';
+import bookText from '../../../docs/design/81-booklet-text.md?raw';
 import { CLASS_NAMES } from '../classes';
 import { BOOK_ART_IDS, BOOK_ART_SIZES, SPARE_ART } from './art';
 import { BOOK_PAGES } from './pages';
@@ -30,7 +31,7 @@ interface DocPage {
 }
 
 /**
- * 78-booklet-text.md read the way pages.ts was made from it: a page starts
+ * 81-booklet-text.md read the way pages.ts was made from it: a page starts
  * at `## Page N · \`id\` · Title`, its notes are the `- **` bullets under it,
  * and its words run to the next `---`. The lines only for Wyatt (the kicker,
  * the contents' tab note, the live list's example, the demo lines) come out.
@@ -86,13 +87,33 @@ function readDoc(md: string): DocPage[] {
 const DOC = readDoc(bookText);
 
 describe('the booklet’s pages (78, section 5.1)', () => {
-  it('are 34, each with its own id, the contents first and the back cover last', () => {
-    expect(BOOK_PAGES).toHaveLength(34);
-    expect(new Set(BOOK_PAGES.map((p) => p.id)).size).toBe(34);
+  it('are 35, each with its own id, the contents first and the back cover last', () => {
+    expect(BOOK_PAGES).toHaveLength(35);
+    expect(new Set(BOOK_PAGES.map((p) => p.id)).size).toBe(35);
     expect(BOOK_PAGES[0]!.id).toBe('contents');
-    expect(BOOK_PAGES[33]!.id).toBe('happy-trails');
+    expect(BOOK_PAGES[34]!.id).toBe('happy-trails');
     expect(BOOK_PAGES[0]!.section).toBeNull();
-    expect(BOOK_PAGES[33]!.section).toBeNull();
+    expect(BOOK_PAGES[34]!.section).toBeNull();
+  });
+
+  it('have Morale fourth, after the bars (81, section 2)', () => {
+    expect(BOOK_PAGES[3]!.id).toBe('morale');
+    expect(BOOK_PAGES[3]!.part).toBe(BOOK_PAGES[2]!.part);
+  });
+
+  it('are laid out as 81’s section 5.1 says', () => {
+    const laid = (layout: string) =>
+      BOOK_PAGES.filter((p) => (p.layout ?? 'split') === layout).map((p) => p.id);
+    expect(laid('cover')).toEqual(['contents']);
+    expect(laid('words')).toEqual(['rest', 'black-diamond', 'special-modes']);
+    expect(laid('wide')).toEqual([
+      'movement',
+      'action-wheel',
+      'crafting',
+      'items',
+      'skill-trails',
+      'hiker-select',
+    ]);
   });
 
   it('come in Wyatt’s sections, in order, with no section split up', () => {
@@ -139,7 +160,7 @@ describe('the booklet’s pages (78, section 5.1)', () => {
     }
   });
 
-  it('match 78-booklet-text.md word for word', () => {
+  it('match 81-booklet-text.md word for word', () => {
     expect(DOC.map((d) => d.num)).toEqual(BOOK_PAGES.map((_, i) => i + 1));
     BOOK_PAGES.forEach((page, i) => {
       const doc = DOC[i]!;
@@ -186,7 +207,7 @@ describe('the booklet’s pages (78, section 5.1)', () => {
 describe('the booklet’s cut-outs (78, section 10)', () => {
   it('are the files in public/assets/booklet/, no more and no fewer', () => {
     expect([...ON_DISK].sort()).toEqual([...BOOK_ART_IDS].sort());
-    expect(BOOK_ART_IDS).toHaveLength(62);
+    expect(BOOK_ART_IDS).toHaveLength(76);
   });
 
   it('are each placed on a page or kept as a spare, never both', () => {
@@ -206,5 +227,50 @@ describe('the booklet’s cut-outs (78, section 10)', () => {
         expect(a.size).toBeLessThanOrEqual(700);
       }
     }
+  });
+
+  it('say where they stand: `on` its x and y, `edge` its side and how far along (81, section 4.2)', () => {
+    for (const p of BOOK_PAGES) {
+      for (const a of p.art) {
+        const where = `${p.id}: ${a.art}`;
+        if (a.at === 'on') {
+          expect(a.x, where).toBeTypeOf('number');
+          expect(a.y, where).toBeTypeOf('number');
+        } else if (a.at === 'edge') {
+          expect(a.side, where).toBeDefined();
+          expect(a.along, where).toBeTypeOf('number');
+        } else {
+          expect([a.x, a.y, a.side, a.along], where).toEqual([
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+          ]);
+        }
+      }
+    }
+    // The hand with the water bottle is the first from behind the page.
+    expect(BOOK_PAGES[2]!.art[0]).toMatchObject({ art: 'water-bottle', at: 'edge', side: 'right' });
+  });
+
+  it('use every piece of Wyatt’s fourth sheet (81, section 4.5)', () => {
+    const placed = new Set(BOOK_PAGES.flatMap((p) => p.art.map((a) => a.art)));
+    for (const id of [
+      'injured-kid',
+      'smug-dog',
+      'grumpy-dog',
+      'forager',
+      'produce-bag',
+      'woodworker',
+      'seamstress',
+      'chef',
+      'sleeping-woman',
+      'campfire-friends',
+      'cat-thumbs-up',
+      'cat-in-box',
+      'doge-shades',
+      'cat-shades',
+    ] as const)
+      expect(placed.has(id), id).toBe(true);
   });
 });
