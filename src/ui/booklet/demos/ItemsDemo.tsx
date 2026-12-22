@@ -1,16 +1,19 @@
 /**
- * Item Types (78-the-booklet.md, section 6.1, `items`): one real ItemCard of
- * each type, a tap turning it to its back (ItemBack) and back again.
+ * Item Types (78-the-booklet.md, section 6.1, `items`; 81, section 7): one
+ * real ItemCard of each type, a tap turning it to its back (ItemBack) and
+ * back again. Pointing at one, or holding it on a phone, opens the game's
+ * big preview (the booklet sits inside its `PreviewLayer`).
  */
 import { useState } from 'react';
 import { ITEMS } from '../../../content';
 import { ItemCard } from '../../items/ItemCard';
+import { Previewable } from '../../preview/Previewable';
 import { ItemBack } from '../../scavenge/ItemBack';
 import { Board, DemoColumn, DemoLine } from './DemoParts';
 import type { DemoProps } from './index';
 import styles from './Demos.module.css';
 
-/** A Tier I card of each type: a tool, clothes, food, a drink, a shelter, a trinket and a present. */
+/** A Tier I card of each type: a tool, clothes, food, a drink, a shelter and a trinket. */
 const TYPE_CARDS = [
   { id: 'binoculars', kind: 'Tool' },
   { id: 'plainShirt', kind: 'Clothes' },
@@ -18,11 +21,10 @@ const TYPE_CARDS = [
   { id: 'waterBottle', kind: 'Drink' },
   { id: 'tent', kind: 'Shelter' },
   { id: 'fieldNotebook', kind: 'Trinket' },
-  { id: 'present', kind: 'Present' },
 ] as const;
 
 const W = 150;
-const COLS = 4;
+const COLS = 3;
 const GAP = 14;
 /** The card's height at its width (the TrailMate card is 220 × 308), and the name under it. */
 const H = Math.round(W * 1.4) + 22;
@@ -42,7 +44,7 @@ export function ItemsDemo({ phone }: DemoProps) {
   const lastDef = last ? ITEMS[last] : undefined;
   return (
     <DemoColumn phone={phone}>
-      <Board width={COLS * W + (COLS - 1) * GAP} height={2 * H + GAP} maxScale={1.2}>
+      <Board width={COLS * W + (COLS - 1) * GAP} height={2 * H + GAP} maxScale={1.3}>
         <div className={styles.cards}>
           {TYPE_CARDS.map(({ id, kind }) => {
             const def = ITEMS[id]!;
@@ -56,10 +58,12 @@ export function ItemsDemo({ phone }: DemoProps) {
                 aria-pressed={turned}
                 onClick={() => turn(id)}
               >
-                <span className={styles.cardTurn} data-back={turned || undefined}>
-                  <ItemCard itemId={id} width={W} />
-                  <ItemBack type={def.type} {...(def.drink ? { drink: true } : {})} width={W} />
-                </span>
+                <Previewable content={turned ? null : { kind: 'item', itemId: id }}>
+                  <span className={styles.cardTurn} data-back={turned || undefined}>
+                    <ItemCard itemId={id} width={W} />
+                    <ItemBack type={def.type} {...(def.drink ? { drink: true } : {})} width={W} />
+                  </span>
+                </Previewable>
                 <span className={styles.cardName}>{kind.toUpperCase()}</span>
               </button>
             );

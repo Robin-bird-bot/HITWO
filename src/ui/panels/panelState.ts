@@ -4,8 +4,9 @@
  * blocked site data), so every read and write is wrapped in try/catch and the
  * game works the same without it.
  */
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useContext, useSyncExternalStore } from 'react';
 import type { StorageLike } from '../../store/autosave';
+import { WindowMemory } from '../windows/windowMemory';
 
 export const PANEL_KEY = 'hike-in-the-woods/panels';
 
@@ -66,18 +67,21 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-/** Whether a panel is shrunk, and a toggle that remembers the choice. */
+/** Whether a panel is shrunk, and a toggle that remembers the choice (not in the booklet: `WindowMemory`). */
 export function usePanelCollapsed(id: PanelId): [boolean, () => void] {
-  const isCollapsed = useSyncExternalStore(subscribe, () => current().has(id));
+  const has = () => current().has(id);
+  const shrunk = useSyncExternalStore(subscribe, has, has);
+  const memory = useContext(WindowMemory);
   const toggle = useCallback(() => {
+    if (!memory) return;
     const next = new Set(current());
     if (next.has(id)) next.delete(id);
     else next.add(id);
     collapsed = next;
     writeCollapsed(browserStorage(), next);
     for (const l of listeners) l();
-  }, [id]);
-  return [isCollapsed, toggle];
+  }, [id, memory]);
+  return [shrunk && memory, toggle];
 }
 
 /** Shrinks or opens a panel from code (Simple mode starts the trail log shrunk). */

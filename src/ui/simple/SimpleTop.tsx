@@ -14,10 +14,11 @@ import { AbundanceBar } from '../panels/AbundanceBar';
 import { burnedHere } from '../panels/abundanceLook';
 import type { IconName } from '../icons/paths';
 import { Popout } from '../panels/Popout';
-import { WEATHER_COLOR, WEATHER_ICON, weatherNote } from '../weather/weatherLook';
+import { Forecast } from '../weather/Forecast';
+import { WEATHER_COLOR, WEATHER_ICON } from '../weather/weatherLook';
 import { WEATHERS } from '../../content/weather';
 import styles from './Simple.module.css';
-import { smogHere, smogIn } from '../../engine/smog';
+import { smogIn } from '../../engine/smog';
 import { SmogBadge } from '../weather/SmogBadge';
 import smogStyles from '../weather/SmogBadge.module.css';
 import { dayWords } from '../perfection/dayWords';
@@ -95,27 +96,7 @@ export function DayPill({ state, phone = false }: { state: GameState; phone?: bo
           ignore={[buttonRef]}
           onClose={() => setWeatherOpen(false)}
         >
-          <span className={styles.infoTitle} data-drag-handle>
-            {today.title.toUpperCase()}
-          </span>
-          <span className={styles.info}>{weatherNote(state)}.</span>
-          {[today].map(
-            (e) =>
-              e.node && (
-                <span key={e.name} className={styles.info}>
-                  {e.line}
-                </span>
-              ),
-          )}
-          <div className={styles.forecast} aria-label="The next 3 days">
-            {state.weather.ahead.slice(0, 3).map((w, i) => (
-              <div key={i} className={styles.forecastDay} title={WEATHERS[w].title}>
-                <Icon name={WEATHER_ICON[w]} size={16} color={WEATHER_COLOR[w]} />
-                <span>D{state.day + i + 1}</span>
-                {smogHere(state) && <SmogBadge />}
-              </div>
-            ))}
-          </div>
+          <Forecast state={state} />
         </Popout>
       )}
     </>

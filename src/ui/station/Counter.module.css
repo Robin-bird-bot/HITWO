@@ -19,6 +19,15 @@
   z-index: 2;
 }
 
+/* The booklet's example (81, section 7): its own size, where it's put. */
+.counter[data-small] {
+  position: relative;
+  left: 0;
+  top: 0;
+  width: 640px;
+  height: 400px;
+}
+
 /* Both rows scroll together, with one wooden bar along the bottom. */
 .scroller {
   position: absolute;

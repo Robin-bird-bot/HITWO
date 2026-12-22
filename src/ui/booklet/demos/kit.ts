@@ -15,6 +15,8 @@ export interface DemoGame {
   dispatchAll(actions: readonly Action[]): void;
   /** Starts it over (RESET). */
   reset(): void;
+  /** Another game in its place (the scavenge demo's other nodes). */
+  start(state: GameState): void;
 }
 
 /** The demo's own game: `init` builds it, the engine changes it. */
@@ -30,7 +32,7 @@ export function useDemoGame(init: () => GameState): DemoGame {
     [],
   );
   const reset = useCallback(() => setState(initRef.current()), []);
-  return { state, dispatch, dispatchAll, reset };
+  return { state, dispatch, dispatchAll, reset, start: setState };
 }
 
 /** Where a demo's windows go: the booklet's window layer, on its stage. */

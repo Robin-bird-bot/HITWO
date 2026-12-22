@@ -1,21 +1,23 @@
 /**
- * Scavenge and Tend (78-the-booklet.md, section 6.1, `scavenge`): OPEN THE
- * SCAVENGE WINDOW opens the real ScavengeWindow for Wyatt on a tile with
- * Forest and River nodes, over the booklet. Flip, then take. Afterwards the
- * line says what he kept, and AGAIN opens it once more. It follows Settings'
- * Scavenge reveal (the window reads it itself).
+ * Scavenge and Tend (81-booklet-second-edition.md, section 7, `scavenge`):
+ * pick the nodes on Wyatt's tile, then OPEN THE SCAVENGE WINDOW opens the
+ * real ScavengeWindow on them, over the booklet. Flip, then take. Afterwards
+ * the line says what he kept, and AGAIN deals other cards. It follows
+ * Settings' Scavenge reveal (the window reads it itself).
  */
 import { useEffect, useState } from 'react';
 import { BALANCE } from '../../../config/balance';
+import { ASSETS } from '../../../config/assets';
 import { ITEMS } from '../../../content';
-import { resourceCount, resourceLimit, type GameState, type ResourceId } from '../../../engine';
+import type { GameState, ResourceId } from '../../../engine';
+import type { NodeKind } from '../../../engine/types';
 import { useUiMode } from '../../app/uiMode';
 import { HikerPortrait } from '../../hikers/HikerPortrait';
 import { NODE_IMAGE, NODE_NAME } from '../../map/looks';
 import { resourceName } from '../../scavenge/cardLook';
 import { ScavengeWindow } from '../../scavenge/ScavengeWindow';
-import { DemoButton, DemoButtons, DemoColumn, DemoLine, DemoWindow } from './DemoParts';
-import { demoHiker, scavengeGame } from './demoState';
+import { DemoColumn, DemoLine, DemoWindow } from './DemoParts';
+import { SCAVENGE_NODES, scavengeGameWith } from './demoState';
 import type { DemoProps } from './index';
 import { useDemoGame } from './kit';
 import styles from './Demos.module.css';
@@ -40,10 +42,13 @@ function keptLine(state: GameState): string | null {
   return words ? `Wyatt kept ${words}.` : 'Wyatt’s pack had no room.';
 }
 
+const START: readonly NodeKind[] = ['forest', 'river'];
+
 export function ScavengeDemo({ phone }: DemoProps) {
-  const game = useDemoGame(scavengeGame);
+  const game = useDemoGame(() => scavengeGameWith(START));
   const { state } = game;
   const simple = useUiMode() === 'simple';
+  const [nodes, setNodes] = useState(START);
   const [took, setTook] = useState(0);
   // The window stays a moment as the cards left over fall away (as in the game).
   const [leaving, setLeaving] = useState<GameState['scavenge'] | null>(null);
@@ -52,52 +57,66 @@ export function ScavengeDemo({ phone }: DemoProps) {
     const t = window.setTimeout(() => setLeaving(null), BALANCE.ui.overhaul.deal.leaveMs);
     return () => window.clearTimeout(t);
   }, [leaving]);
-  const wyatt = demoHiker(state, 'wyatt');
-  const tile = state.section.tiles[wyatt.tileId]!;
 
+  const pick = (n: NodeKind) => {
+    const next = nodes.includes(n)
+      ? nodes.filter((x) => x !== n)
+      : SCAVENGE_NODES.filter((x) => x === n || nodes.includes(x));
+    // At least one stays on.
+    if (!next.length) return;
+    setNodes(next);
+    game.start(scavengeGameWith(next, took));
+    setTook(0);
+  };
   const open = () => {
     setLeaving(null);
-    // Ready to act again; a nearly full pack starts over.
-    if (resourceLimit(state, wyatt) - resourceCount(wyatt) < 3) game.reset();
-    game.dispatchAll([
-      { type: 'debug', op: { kind: 'skipToPhase', phase: 'morning' } },
-      { type: 'scavenge', hikerId: 'wyatt' },
-    ]);
+    // Each deal on a fresh tile: his pack never fills, and the cards are new ones.
+    game.start(scavengeGameWith(nodes, took));
+    game.dispatch({ type: 'scavenge', hikerId: 'wyatt' });
   };
 
   return (
-    <DemoColumn phone={phone}>
+    <DemoColumn phone={phone} scroll>
       <div className={styles.scavTile}>
-        <HikerPortrait
-          hikerId="wyatt"
-          view="face"
-          aspect={1}
-          art="list"
-          foil={null}
-          style={{ width: 84, height: 84, borderRadius: 12 }}
-        />
-        <div>
+        <div className={styles.scavWho}>
+          <HikerPortrait
+            hikerId="wyatt"
+            view="face"
+            aspect={1}
+            art="list"
+            small
+            foil={null}
+            style={{ width: phone ? 36 : 64, height: phone ? 36 : 64, borderRadius: 10 }}
+          />
           <b>WYATT’S TILE</b>
-          <div className={styles.scavNodes}>
-            {tile.nodes.map((n, i) =>
-              n.type === 'caps' ? null : (
-                <span key={i} className={styles.scavNode}>
-                  <img src={NODE_IMAGE[n.type]} alt="" width={34} height={34} />
-                  {NODE_NAME[n.type]}
-                </span>
-              ),
-            )}
-          </div>
+        </div>
+        <div className={styles.nodes} role="group" aria-label="Nodes on the tile">
+          {SCAVENGE_NODES.map((n) => (
+            <button
+              key={n}
+              type="button"
+              className={styles.node}
+              data-dark=""
+              data-on={nodes.includes(n) || undefined}
+              aria-pressed={nodes.includes(n)}
+              onClick={() => pick(n)}
+            >
+              <img
+                src={n === 'caps' ? ASSETS.icons.acornCaps : NODE_IMAGE[n]}
+                alt=""
+                draggable={false}
+              />
+              <span>{NODE_NAME[n]}</span>
+            </button>
+          ))}
         </div>
       </div>
+      <button type="button" className={styles.bigButton} onClick={open}>
+        {took ? 'AGAIN' : 'OPEN THE SCAVENGE WINDOW'}
+      </button>
       <DemoLine>
         {took ? keptLine(state) : 'Scavenging draws cards from the tile’s nodes. You keep one.'}
       </DemoLine>
-      <DemoButtons>
-        <DemoButton main onClick={open}>
-          {took ? 'AGAIN' : 'OPEN THE SCAVENGE WINDOW'}
-        </DemoButton>
-      </DemoButtons>
       {(state.scavenge || leaving) && (
         <DemoWindow>
           <ScavengeWindow

@@ -252,6 +252,11 @@ export const MAP_STYLE = {
    * section 1.5). At most this many are held at once. TODO(wyatt): [4].
    */
   sideLand: { keep: 4 },
+  /**
+   * The booklet's trail (81-booklet-second-edition.md, section 6): its land's
+   * scale, times the device's own. TODO(wyatt): [0.6].
+   */
+  booklet: { landScale: 0.6 },
 
   /** Night and weather grades on the land (section 9). TODO(wyatt): the bracketed numbers. */
   grade: {

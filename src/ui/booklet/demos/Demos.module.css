@@ -217,7 +217,7 @@
 
 .cards {
   display: grid;
-  grid-template-columns: repeat(4, auto);
+  grid-template-columns: repeat(3, auto);
   gap: 14px;
   justify-content: center;
 }
@@ -366,17 +366,7 @@
   grid-template-columns: repeat(5, 118px);
 }
 
-/* ------------------------------------------------------------ movement */
-
-.moveBoard {
-  position: absolute;
-  inset: 0;
-}
-
-/* Night: the board darker, as the map's own night. */
-.moveBoard[data-night] {
-  background: rgba(8, 12, 30, 0.45);
-}
+/* ------------------------------------------------------------ the trail board (81, section 6) */
 
 /* The world's (0, 0): the map's own pieces place themselves around it. */
 .world {
@@ -385,27 +375,77 @@
   height: 0;
 }
 
-.moveFrame {
+.bookWorld {
   position: absolute;
-  left: 14px;
-  bottom: 14px;
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  padding: 10px 12px;
-  border-radius: 14px;
-  border: 3px solid var(--c);
-  background: rgba(29, 34, 32, 0.92);
-  color: #f1eadb;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
 }
 
-.moveBars {
-  width: 150px;
-  display: grid;
-  gap: 6px;
-  font-family: var(--heads);
-  font-size: 18px;
-  letter-spacing: 0.06em;
+/* The wheel over a board, a little smaller than in the hike. */
+.bookWheel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+
+/* ------------------------------------------------------------ movement */
+
+/*
+ * The booklet's hint (81, section 7): a small gold arrow on each line Wyatt
+ * can take, pointing the way, with a slow bob along it.
+ */
+.arrow {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.arrow svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 2px 2px rgba(20, 24, 22, 0.45));
+  animation: arrowBob 1.6s ease-in-out infinite;
+}
+
+.arrow:focus-visible {
+  outline: 3px solid #e9b44c;
+  border-radius: 50%;
+}
+
+@keyframes arrowBob {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arrow svg {
+    animation: none;
+  }
+}
+
+:global(html[data-lighter]) .arrow svg {
+  animation-play-state: paused;
+}
+
+/* A hiker's own frame, in a board's corner or on the page. */
+.frameSpot {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  transform-origin: 0 0;
 }
 
 .popLayer {
@@ -420,36 +460,899 @@
   pointer-events: auto;
 }
 
-/* ------------------------------------------------------------ scavenge */
+/* ------------------------------------------------------------ shared: cards, steppers, real pieces */
+
+/* A column of cards and words: on a phone it scrolls when it's taller than its box. */
+.column[data-phone][data-scroll] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.column[data-scroll] > .buttons:not(:first-child) {
+  margin-top: auto;
+}
+
+/* A real piece of the game, at its own size and scaled in place. */
+.scaled {
+  position: relative;
+  flex: none;
+}
+
+.scaled[data-still] {
+  pointer-events: none;
+}
+
+.stepper {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.stepper button {
+  width: 34px;
+  height: 30px;
+  padding: 0;
+  border: 2.5px solid #2b2420;
+  border-radius: 9px;
+  background: #fffaf0;
+  color: #2b2420;
+  font-family: var(--heads);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.stepper button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.stepper button:focus-visible,
+.node:focus-visible,
+.weather:focus-visible,
+.biome:focus-visible,
+.bigButton:focus-visible {
+  outline: 3px solid #e9b44c;
+  outline-offset: 2px;
+}
+
+/* A paper card with its words, its left edge in a color. */
+.fact {
+  padding: 9px 13px;
+  border-radius: 12px;
+  background: #fffaf0;
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+
+.fact[data-edge] {
+  border-left: 6px solid;
+}
+
+.fact p {
+  margin: 0;
+}
+
+.factRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.fact .factHead {
+  color: #6b5d52;
+}
+
+.small {
+  font-size: 13px;
+  color: #6b5d52;
+}
+
+.big {
+  font-family: var(--heads);
+  font-size: 26px;
+  line-height: 1.1;
+  color: #2b2420;
+}
+
+.column[data-phone] .fact {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+/* The game's text in what plays over the booklet, as in its windows. */
+.overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+/* One big button across the box. */
+.bigButton {
+  flex: none;
+  width: 100%;
+  min-height: 64px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--color);
+  color: #fff7ea;
+  font-family: var(--heads);
+  font-size: 18px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.bigButton:hover {
+  filter: brightness(1.06);
+}
+
+.column[data-phone] .bigButton {
+  min-height: 50px;
+  font-size: 14px;
+}
+
+/* ------------------------------------------------------------ how to play */
+
+/* The bar's own place is the top of a hike (470, 16): here it starts its box. */
+.dayBarAt {
+  position: absolute;
+  left: -470px;
+  top: -16px;
+  color: var(--text);
+  font-family: var(--font-body);
+}
+
+.dayParty {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+}
+
+.dayHiker {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.dayMain {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+}
+
+/* The turn panel's End button fills its row there; here it stops above the bear. */
+.endSpot {
+  align-self: flex-end;
+  display: flex;
+  width: 142px;
+  margin-bottom: 62px;
+  font-family: var(--font-body);
+}
+
+/* The big gold button's own place is 96 px up a hike's map. */
+.nextSpot {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  color: var(--text);
+  font-family: var(--font-body);
+}
+
+.column[data-phone] .nextSpot {
+  bottom: 62px;
+  height: auto;
+}
+
+.column[data-phone] .dayHiker {
+  gap: 8px;
+}
+
+.column[data-phone] .endSpot {
+  width: 104px;
+  margin-bottom: 0;
+}
+
+/* ------------------------------------------------------------ bars and morale */
+
+.barsRow {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+}
+
+.steppers {
+  display: grid;
+  gap: 6px;
+  padding: 4px 0;
+}
+
+.barsSide {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.column[data-phone] .barsRow {
+  gap: 10px;
+}
+
+.moraleCard {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #fffaf0;
+}
+
+.moraleBar {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The game's bars are drawn for its dark panels. */
+.darkBar {
+  margin-top: 4px;
+  padding: 5px 9px;
+  border-radius: 9px;
+  background: #26302a;
+  color: var(--text);
+}
+
+.luckRow {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 30px;
+}
+
+.toneChip {
+  padding: 4px 12px;
+  border-radius: 13px;
+  background: #3f9063;
+  color: #fff7ea;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.toneChip[data-low] {
+  background: #b7332f;
+}
+
+.odds {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.odd {
+  display: grid;
+  gap: 3px;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.oddRoom {
+  height: 52px;
+  display: flex;
+  align-items: flex-end;
+}
+
+.oddBar {
+  width: 100%;
+  border-radius: 5px 5px 0 0;
+  transition: height 0.25s ease;
+}
+
+.moraleType {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+
+.typeChip {
+  flex: none;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 14px;
+  background: #4a5aa8;
+  color: #fff7ea;
+  font-family: var(--heads);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+.column[data-phone] .oddRoom {
+  height: 30px;
+}
+
+.column[data-phone] .odd,
+.column[data-phone] .small,
+.column[data-phone] .moraleType,
+.column[data-phone] .typeChip {
+  font-size: 13px;
+}
+
+/* ------------------------------------------------------------ nodes, Abundance, scavenge */
+
+.nodes {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+.node {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 9px 2px 7px;
+  border: 2.5px solid transparent;
+  border-radius: 14px;
+  background: #fffaf0;
+  color: #2b2420;
+  font-family: var(--heads);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+.node img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+
+.node[data-on] {
+  border-color: var(--color);
+}
+
+/* On a dark tile: what's off is only faint. */
+.node[data-dark] {
+  background: rgba(255, 250, 240, 0.1);
+  color: #f1eadb;
+  opacity: 0.55;
+}
+
+.node[data-dark][data-on] {
+  border-color: #e9b44c;
+  background: rgba(255, 250, 240, 0.2);
+  opacity: 1;
+}
+
+.gives {
+  min-height: 84px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  align-items: center;
+  padding: 8px;
+  border-radius: 14px;
+  background: #fffaf0;
+  text-align: center;
+  font-size: 14px;
+}
+
+.gives p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.give {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  font-weight: 600;
+  font-size: 13.5px;
+}
+
+.give img {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+}
+
+.abundance {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+
+.abundanceBar {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #26302a;
+}
+
+.abundanceBar .big {
+  min-width: 1.4em;
+  color: #f1eadb;
+  text-align: right;
+}
+
+.bigBar {
+  position: relative;
+  flex: 1;
+  color: var(--text);
+}
+
+/* The bar twice as tall as in a hike. */
+.bigBar > :first-child {
+  transform: scaleY(1.8);
+}
+
+.dragBar {
+  position: absolute;
+  inset: -14px 0;
+  cursor: ew-resize;
+  touch-action: none;
+}
 
 .scavTile {
   flex: 1;
   display: flex;
-  gap: 16px;
-  align-items: center;
+  flex-direction: column;
+  gap: 14px;
   justify-content: center;
+  padding: 16px;
   border-radius: 14px;
   background: #26302a;
   border: 3px solid #2b2420;
   color: #f1eadb;
+}
+
+.scavWho {
+  display: flex;
+  gap: 14px;
+  align-items: center;
   font-family: var(--heads);
   font-size: 16px;
   letter-spacing: 0.06em;
 }
 
-.scavNodes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  margin-top: 8px;
+.column[data-phone] .node {
+  padding: 5px 0 4px;
+  font-size: 13px;
+  letter-spacing: 0;
 }
 
-.scavNode {
-  display: flex;
+.column[data-phone] .node img,
+.column[data-phone] .give img {
+  width: 30px;
+  height: 30px;
+}
+
+.column[data-phone] .gives {
+  min-height: 0;
+  padding: 5px;
+}
+
+.column[data-phone] .scavTile {
+  gap: 8px;
+  padding: 8px;
+}
+
+.column[data-phone] .scavWho {
+  font-size: 13px;
+}
+
+/* ------------------------------------------------------------ weather and biomes */
+
+.weathers {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
+}
+
+.weather {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
   align-items: center;
+  padding: 10px 3px;
+  /* A cloud drifts in from the side as the icon plays. */
+  overflow: hidden;
+  border: 2.5px solid transparent;
+  border-radius: 14px;
+  /* The weather screen's night-blue ground: the icons are drawn for it. */
+  background: #33434f;
+  color: #f1eadb;
+  font-family: var(--words);
+  font-size: 12.5px;
+  line-height: 1.3;
+  text-align: center;
+  cursor: pointer;
+}
+
+.weather b {
+  font-family: var(--heads);
+  font-weight: 400;
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+.weather[data-on] {
+  border-color: #e9b44c;
+}
+
+.forecast.forecast {
+  position: relative;
+  align-self: center;
+  width: 260px;
+  margin-top: 14px;
+  color: var(--text);
+}
+
+.column[data-phone] .weather {
+  padding: 5px 1px;
+  font-size: 13px;
+}
+
+.column[data-phone] .forecast {
+  margin-top: 4px;
+}
+
+.biomes {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.biome {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: stretch;
+  padding: 8px;
+  border: 2.5px solid #2b2420;
+  border-radius: 14px;
+  background: #fffaf0;
+  color: #2b2420;
+  text-align: center;
+  cursor: pointer;
+}
+
+.biome b {
+  font-family: var(--heads);
+  font-weight: 400;
   font-size: 14px;
+  letter-spacing: 0.06em;
+}
+
+.biome img {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: cover;
+  border-radius: 9px;
+  animation: biomeIn 0.25s ease-out;
+}
+
+.biome span {
+  min-height: 2.5em;
+  display: grid;
+  place-content: center;
+  font-family: var(--heads);
+  font-size: 14px;
+  line-height: 1.2;
+}
+
+@keyframes biomeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+.column[data-phone] .biome {
+  gap: 3px;
+  padding: 5px;
+}
+
+.column[data-phone] .biome b,
+.column[data-phone] .biome span {
+  font-size: 13px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oddBar {
+    transition: none;
+  }
+
+  .biome img {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------ crafting and the pack */
+
+/* The turn panel's paper colors, for its own bag and worn slots (Panel.module.css). */
+.paper {
+  --text: var(--ink);
+  --text-muted: var(--ink-2);
+  --text-faint: var(--ink-3);
+  --fill: rgba(43, 37, 32, 0.07);
+  --line: rgba(43, 37, 32, 0.32);
+  padding: 10px 14px 12px;
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+}
+
+.recipes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.recipe {
+  display: grid;
+  gap: 5px;
+  align-content: start;
+  padding: 9px 9px 8px;
+  border: 2.5px solid #d9cbb8;
+  border-radius: 12px;
+  background: #fffaf0;
+  color: #2b2420;
+  font-family: var(--words);
+  text-align: left;
+  cursor: pointer;
+}
+
+.recipe:hover {
+  border-color: #2b2420;
+}
+
+.recipe:focus-visible,
+.blueprint:focus-visible,
+.camShot:focus-visible {
+  outline: 3px solid #e9b44c;
+  outline-offset: 2px;
+}
+
+.recipeHead {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+
+.recipeHead i {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  background: var(--tc);
+}
+
+.recipeHead b {
+  font-family: var(--heads);
+  font-weight: 400;
+  font-size: 14px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.recipeHead small {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 700;
+  color: #6b5d52;
+}
+
+.parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 7px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.parts > span,
+.parts > span > span {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+}
+
+.parts img {
+  width: 25px;
+  height: 25px;
+  object-fit: contain;
+}
+
+.blueprints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* The shop's blueprint card (Shelf.module.css), with its name. */
+.blueprint {
+  width: 132px;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 9px 4px 7px;
+  border: 2.5px solid #1f4468;
+  border-radius: 12px;
+  background:
+    repeating-linear-gradient(0deg, rgba(234, 242, 250, 0.16) 0 1px, transparent 1px 11px),
+    repeating-linear-gradient(90deg, rgba(234, 242, 250, 0.16) 0 1px, transparent 1px 11px), #2f5f92;
+  color: #ffffff;
+  font-family: var(--words);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.blueprint[aria-pressed='true'] {
+  border-color: #e9b44c;
+}
+
+/* The item in white: its picture as a mask, with no filter (75, section 4). */
+.blueprint i {
+  width: 42px;
+  height: 42px;
+  background: rgba(255, 255, 255, 0.92);
+  -webkit-mask: var(--art) center / contain no-repeat;
+  mask: var(--art) center / contain no-repeat;
+}
+
+.blueprint small {
+  font-size: 10.5px;
+  font-weight: 700;
   letter-spacing: 0.04em;
+  opacity: 0.85;
+}
+
+.blueprintRecipe {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.packFrames {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+}
+
+.packRow {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+}
+
+/* The ground they're on: the drop spot. */
+.packGround {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-height: 118px;
+  overflow: hidden;
+  border: 3px solid #2b2420;
+  border-radius: 14px;
+  background: #55714f;
+  color: #fff7ea;
+  font-size: 13px;
+}
+
+.packGround[data-drop='ok'],
+.packGround[data-drop='hover'] {
+  border-color: #e9b44c;
+}
+
+.packGround > span {
+  position: absolute;
+  left: 8px;
+  bottom: 7px;
+  padding: 2px 9px;
+  border-radius: 10px;
+  background: rgba(29, 34, 32, 0.82);
+}
+
+/* ------------------------------------------------------------ day and night, the summit, the station */
+
+.trailcam {
+  /* Short of the cut-out in the page's bottom corner (layout.ts, `cornerIn`). */
+  margin-right: var(--corner, 0);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.camShot {
+  position: relative;
+  height: 84px;
+  padding: 0;
+  overflow: hidden;
+  border: 2.5px solid #2b2420;
+  border-radius: 10px;
+  background: #14181a;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.camShot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.camShot span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 2px 8px 3px;
+  background: rgba(20, 24, 26, 0.72);
+  font-family: var(--heads);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-align: left;
+}
+
+.column[data-phone] .camShot {
+  height: 50px;
+}
+
+.column[data-phone] .camShot span {
+  font-size: 13px;
+}
+
+/* The summit's board on its own night (SummitScreen.module.css places it on the stage). */
+.scoreBoard {
+  position: relative;
+  inset: auto;
+  height: 612px;
+  border-radius: 20px;
+  cursor: default;
+}
+
+.scoreBoard.scoreBoard[data-safe] > div {
+  left: 8px;
+  top: 8px;
+}
+
+.gameText {
+  color: var(--text);
+  font-family: var(--font-body);
+}
+
+/* The packs' own place is the foot of the station's stage. */
+.packSpot {
+  color: var(--text);
+  font-family: var(--font-body);
+}
+
+.packSpot ul {
+  left: 0;
+  top: 0;
+  width: 368px;
 }
 
 /* ------------------------------------------------------------ challenge */

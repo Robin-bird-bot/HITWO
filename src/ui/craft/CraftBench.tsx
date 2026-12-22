@@ -16,7 +16,7 @@
  *   blueprint's card comes out (CraftWindow's Made), a basic recipe deals its
  *   cards (the pick step, as before).
  */
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { sfx } from '../../audio/engine';
 import { ASSETS } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
@@ -60,7 +60,7 @@ import { fromScreenBox } from '../app/fromScreen';
 const C = BALANCE.ui.overhaul.craft;
 const NODES: readonly NodeType[] = ['forest', 'river', 'wildlife', 'mountain'];
 
-interface Target {
+export interface Target {
   key: string;
   type: ItemTypeName;
   blueprint?: string;
@@ -88,6 +88,7 @@ export function CraftBench({
   hiker,
   onCraft,
   onDispatch,
+  only,
 }: {
   state: GameState;
   hiker: Hiker;
@@ -95,6 +96,11 @@ export function CraftBench({
   onCraft(action: Action): void;
   /** Stars (saved with the hike). */
   onDispatch(action: Action): void;
+  /**
+   * Just this recipe, already on the bench (81-booklet-second-edition.md,
+   * section 7, `craft`): no tray, no book, and nothing to take back.
+   */
+  only?: Target | undefined;
 }) {
   const reduced = useReducedMotion();
   const phone = useIsPhone();
@@ -225,6 +231,17 @@ export function CraftBench({
     }
   };
 
+  // The one recipe fills the bench as the window opens.
+  const fillRef = useRef(fill);
+  useLayoutEffect(() => {
+    fillRef.current = fill;
+  });
+  const onlyKey = only?.key;
+  const onlyType = only?.type;
+  useEffect(() => {
+    if (onlyKey && onlyType) void fillRef.current({ key: onlyKey, type: onlyType });
+  }, [onlyKey, onlyType]);
+
   /** Click a resource: into the first ghost it fits, or onto the end. */
   const add = (from: string, id: ResourceId) => {
     if (busy || left(from, id) <= 0) {
@@ -348,10 +365,12 @@ export function CraftBench({
                 data-ghost={ghost || undefined}
                 data-full={(inBench && !!s) || undefined}
                 data-sound="none"
-                disabled={!inBench || !s || !!busy}
+                disabled={!inBench || !s || !!busy || !!only}
                 aria-label={
                   inBench && s
-                    ? `${resourceName(s.resource)} ${deviceLine('(click to take it back)', phone)}`
+                    ? only
+                      ? resourceName(s.resource)
+                      : `${resourceName(s.resource)} ${deviceLine('(click to take it back)', phone)}`
                     : ghost
                       ? `Missing: ${
                           ghostPart?.ids?.length
@@ -409,15 +428,17 @@ export function CraftBench({
           >
             {match ? 'CRAFT' : ghosts ? `MISSING ${ghosts}` : 'CRAFT'}
           </button>
-          <button
-            type="button"
-            className={styles.clear}
-            disabled={!bench.length || !!busy}
-            data-sound="none"
-            onClick={clear}
-          >
-            Clear
-          </button>
+          {!only && (
+            <button
+              type="button"
+              className={styles.clear}
+              disabled={!bench.length || !!busy}
+              data-sound="none"
+              onClick={clear}
+            >
+              Clear
+            </button>
+          )}
           <small className={styles.cost}>
             {energy ? `−${energy} Energy` : 'No Energy'} · {crafter}’s action
           </small>
@@ -436,6 +457,8 @@ export function CraftBench({
             </>
           ) : ghosts && target ? (
             <>Missing {ghosts}: find them, or someone here can chip in.</>
+          ) : only ? (
+            ''
           ) : bench.length ? (
             'No recipe matches yet. Keep adding, or pick a recipe below.'
           ) : (
@@ -464,17 +487,21 @@ export function CraftBench({
         )}
       </div>
 
-      <Tray state={state} hiker={hiker} left={left} onAdd={add} onDispatch={onDispatch} />
+      {!only && (
+        <>
+          <Tray state={state} hiker={hiker} left={left} onAdd={add} onDispatch={onDispatch} />
 
-      <div className={styles.bookWrap}>
-        <RecipeBook
-          state={state}
-          hiker={hiker}
-          picked={target?.key ?? null}
-          onPick={(row) => void fill(row)}
-          onDispatch={onDispatch}
-        />
-      </div>
+          <div className={styles.bookWrap}>
+            <RecipeBook
+              state={state}
+              hiker={hiker}
+              picked={target?.key ?? null}
+              onPick={(row) => void fill(row)}
+              onDispatch={onDispatch}
+            />
+          </div>
+        </>
+      )}
     </div>
   );
 }

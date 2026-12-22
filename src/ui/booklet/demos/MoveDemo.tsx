@@ -1,42 +1,43 @@
 /**
- * Movement (78-the-booklet.md, section 6.1, `move`): a little trail of 6
- * tiles with one line of each kind and a fork, drawn with the map's real
- * tiles, lines and tokens. Drag Wyatt (or tap a gold tile) and the game's
- * own move pop-up shows what it costs; GO moves him through the real move
- * rules. NIGHT switches the phase (every move +1 Appetite); RESET starts over.
+ * Movement (81-booklet-second-edition.md, section 7, `move`): Wyatt on the
+ * booklet's trail, drawn as the hike draws it. A gold arrow on each line he
+ * can take; a tap on one (or on its tile) opens the real action wheel around
+ * him with only Move in it, its badge the step's real cost. Dragging him onto
+ * a tile opens the game's own move pop-up. MOVE ALL puts the others on his
+ * tile, and the wheel then has Move All too. NIGHT adds the night's Appetite.
  * The demo's game is its own: nothing here touches the app's game.
  */
-import { useContext, useRef, useState, type CSSProperties } from 'react';
+import { useContext, useMemo, useRef, useState } from 'react';
 import { BALANCE } from '../../../config/balance';
-import { moveCost, type LineKind, type StatAmounts } from '../../../engine';
+import {
+  moveAllCost,
+  moveCost,
+  type HikerId,
+  type LineKind,
+  type StatAmounts,
+  type TileId,
+} from '../../../engine';
 import { boxOf } from '../../app/fromScreen';
 import { useDrop } from '../../drag/drag';
-import { HikerPortrait } from '../../hikers/HikerPortrait';
-import { hikerColor } from '../../../content/characters';
-import { tileLook } from '../../map/looks';
-import { HEX } from '../../map/mapLayout';
-import { HikerTokens } from '../../map/HikerTokens';
-import { MapTile } from '../../map/MapTile';
-import { LineBadges, TrailLines } from '../../map/TrailLines';
 import { MovePopover } from '../../game/MovePopover';
 import { moveTargets, movePreview } from '../../game/movePlan';
-import { StatBar } from '../../panels/StatBar';
+import { wheelActions, type WheelAction, type WheelCost } from '../../game/wheel';
+import { PartyFrame } from '../../panels/PartyFrames';
 import { useStageSize } from '../../stage/StageContext';
-import { Board, DemoButton, DemoButtons, DemoColumn, DemoLine, DemoWindow } from './DemoParts';
-import { demoHiker, MOVE_TILES, moveGame } from './demoState';
+import { BookBoard, type BookView } from './BookBoard';
+import { BookWheel } from './BookWheel';
+import { DemoButton, DemoButtons, DemoColumn, DemoLine, DemoWindow } from './DemoParts';
+import { DEMO_PARTY, demoHiker, trailGame } from './demoState';
 import type { DemoProps } from './index';
 import { DemoWindowLayer, useDemoGame } from './kit';
 import styles from './Demos.module.css';
 
-/**
- * The board: the trail, and Wyatt's frame in the free corner beside the
- * trailhead. The pop-up opens over the booklet at its full size, pointing at
- * the tile (the board itself is scaled down, a lot on a phone).
- */
-const BOARD = { w: 700, h: 500 };
-/** Where the world's (0, 0) sits on the board: the top row's centre. */
-const ORIGIN = { x: BOARD.w / 2, y: 100 };
-const WORLD = { minX: -400, maxX: 400, minY: -100, maxY: 420 };
+/** The map a little smaller than in a hike, on the fork: every line shows, and the frame has its corner. */
+const VIEW: BookView = { zoom: 0.8, tile: 't-d', dy: 95 };
+const FRAME_SCALE = 0.62;
+
+/** The others, who come along with MOVE ALL. */
+const OTHERS: readonly HikerId[] = DEMO_PARTY.filter((id) => id !== 'wyatt');
 
 interface Point {
   x: number;
@@ -58,69 +59,108 @@ const LINE_NAME: Record<LineKind, string> = {
   rough: 'Rough',
 };
 
+const COSTS = [
+  { stat: 'appetite', icon: 'utensils' },
+  { stat: 'energy', icon: 'zap' },
+  { stat: 'morale', icon: 'heart' },
+] as const;
+
 /** "−1 Appetite, −1 Energy", or "nothing". */
 function paidText(cost: StatAmounts | undefined): string {
-  const parts = (['appetite', 'energy', 'morale'] as const)
-    .filter((stat) => (cost?.[stat] ?? 0) > 0)
-    .map((stat) => `−${cost![stat]} ${stat[0]!.toUpperCase()}${stat.slice(1)}`);
+  const parts = COSTS.filter(({ stat }) => (cost?.[stat] ?? 0) > 0).map(
+    ({ stat }) => `−${cost![stat]} ${stat[0]!.toUpperCase()}${stat.slice(1)}`,
+  );
   return parts.length ? parts.join(', ') : 'nothing';
 }
 
+/** The step's cost as the wheel's badge: "−1" with its icon, another beside it, or "Free". */
+function badgeOf(cost: StatAmounts | undefined): WheelCost {
+  const [first, ...also] = COSTS.filter(({ stat }) => (cost?.[stat] ?? 0) > 0).map(
+    ({ stat, icon }) => ({ text: `−${cost![stat]}`, icon }),
+  );
+  return first ? { ...first, ...(also.length ? { also } : {}) } : { text: 'Free' };
+}
+
+/** The booklet's arrow: gold, with an ink edge, pointing up. */
+function Arrow() {
+  return (
+    <svg viewBox="0 0 44 44" aria-hidden="true">
+      <path
+        d="M22 5 L37 22 H28.5 V38 H15.5 V22 H7 Z"
+        fill="#E9B44C"
+        stroke="#2B2420"
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function MoveDemo({ phone }: DemoProps) {
-  const game = useDemoGame(moveGame);
+  const game = useDemoGame(trailGame);
   const { state } = game;
   const wyatt = demoHiker(state, 'wyatt');
-  const [pending, setPendingId] = useState<string | null>(null);
-  const [anchor, setAnchor] = useState<Anchor | null>(null);
+  /** MOVE ALL: the others stand with Wyatt. */
+  const [all, setAll] = useState(false);
+  /** The step the wheel is open for. */
+  const [aim, setAim] = useState<TileId | null>(null);
+  /** The step a dropped token is asking about, and where its pop-up points. */
+  const [dropped, setDropped] = useState<{ tile: TileId; anchor: Anchor } | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const layer = useContext(DemoWindowLayer);
-  const [said, setSaid] = useState<string | null>(null);
   const stage = useStageSize();
   const night = state.phase === 'night';
 
-  const targets = moveTargets(state, wyatt, { kind: 'move' });
-  const reachOf = (id: string) => {
-    const t = targets.find((x) => x.tileId === id);
-    return t ? (t.reason === null ? 'ok' : 'blocked') : undefined;
-  };
-  const reachable = targets.filter((t) => t.reason === null).map((t) => t.tileId);
+  const { reach, reachable } = useMemo(() => {
+    const targets = moveTargets(state, demoHiker(state, 'wyatt'), { kind: 'move' });
+    const ok = targets.filter((t) => t.reason === null).map((t) => t.tileId);
+    return {
+      reach: new Map(targets.map((t) => [t.tileId, t.reason === null ? 'ok' : 'blocked'] as const)),
+      reachable: ok,
+    };
+  }, [state]);
+  const lineTo = (id: TileId) =>
+    state.section.lines.find(
+      (l) => (l.a === wyatt.tileId && l.b === id) || (l.b === wyatt.tileId && l.a === id),
+    );
 
-  function setPending(id: string | null) {
-    setPendingId(id);
+  const close = () => {
+    setAim(null);
+    setDropped(null);
+  };
+
+  /** Where a tile is in the window layer's px, for the pop-up. */
+  function anchorAt(id: TileId): Anchor | null {
     // The window layer is hidden while it's empty; it fills its parent exactly.
     const frame = layer?.parentElement ?? null;
-    const board = boxOf(boardRef.current);
+    const tile = boxOf(boardRef.current?.querySelector(`[data-drop-arg="${id}"]`) ?? null);
     const room = boxOf(frame);
-    if (!id || !board || !room || !frame || !room.width) {
-      setAnchor(null);
-      return;
-    }
-    // Board units → the screen → the window layer's own (stage) px.
+    if (!tile || !room || !frame || !room.width) return null;
+    // The screen → the window layer's own (stage) px.
     const k = frame.offsetWidth / room.width;
-    const s = board.width / BOARD.w;
-    const at = (x: number, y: number) => ({
-      x: (board.left + x * s - room.left) * k,
-      y: (board.top + y * s - room.top) * k,
-    });
-    const c = center(id);
-    setAnchor({
-      above: at(c.x, c.y - HEX.h / 2),
-      below: at(c.x, c.y + HEX.h / 2),
+    const x = (tile.left + tile.width / 2 - room.left) * k;
+    return {
+      above: { x, y: (tile.top - room.top) * k },
+      below: { x, y: (tile.top + tile.height - room.top) * k },
       view: { x: 0, y: 0, w: frame.offsetWidth, h: frame.offsetHeight },
-    });
+    };
   }
 
-  const go = (tileId: string) => {
-    const line = state.section.lines.find(
-      (l) => (l.a === wyatt.tileId && l.b === tileId) || (l.b === wyatt.tileId && l.a === tileId),
-    );
-    const cost = moveCost(state, 'wyatt', tileId);
+  const go = (tileId: TileId, together: boolean) => {
+    const line = lineTo(tileId);
+    const cost = together
+      ? moveAllCost(state, 'wyatt', tileId, [...OTHERS])?.find((c) => c.hikerId === 'wyatt')?.cost
+      : moveCost(state, 'wyatt', tileId);
     // Moved, then ready to move again in the same phase.
     game.dispatchAll([
-      { type: 'move', hikerId: 'wyatt', toTileId: tileId },
+      together
+        ? { type: 'moveAll', hikerId: 'wyatt', toTileId: tileId, bring: [...OTHERS] }
+        : { type: 'move', hikerId: 'wyatt', toTileId: tileId },
       { type: 'debug', op: { kind: 'skipToPhase', phase: state.phase } },
     ]);
-    setPending(null);
+    close();
+    if (!together) setAll(false);
     setSaid(
       `${line ? LINE_NAME[line.kind] : 'Moved'}${night ? ' at night' : ''}: Wyatt paid ${paidText(cost)}.`,
     );
@@ -129,86 +169,97 @@ export function MoveDemo({ phone }: DemoProps) {
   const tileDrop = useDrop('bookMoveTile', {
     accepts: (p, arg) => p.kind === 'hiker' && !!arg && reachable.includes(arg),
     onDrop: (p, arg) => {
-      if (p.kind === 'hiker' && arg) setPending(arg);
+      if (p.kind !== 'hiker' || !arg) return;
+      setAim(null);
+      const anchor = anchorAt(arg);
+      setDropped(anchor && { tile: arg, anchor });
     },
   });
 
-  const pendingTile = pending ? state.section.tiles[pending] : undefined;
-  const center = (id: string) => {
-    const t = state.section.tiles[id]!;
-    // The grid's own placing (mapLayout's tileCenter), with the top row at 0.
-    return { x: ORIGIN.x + t.col * 128, y: ORIGIN.y + (2 - t.row) * 152 };
+  /** The wheel's own buttons, with this step's cost on Move and Move All. */
+  const actions = useMemo((): WheelAction[] => {
+    if (!aim) return [];
+    return wheelActions(state, demoHiker(state, 'wyatt')).map((a) => {
+      if (a.id === 'move') return { ...a, cost: badgeOf(moveCost(state, 'wyatt', aim)) };
+      if (a.id !== 'moveAll' || !a.ready) return a;
+      const mine = moveAllCost(state, 'wyatt', aim, [...OTHERS])?.find(
+        (c) => c.hikerId === 'wyatt',
+      );
+      return { ...a, cost: badgeOf(mine?.cost) };
+    });
+  }, [state, aim]);
+
+  const shown = all ? state.hikers : [wyatt];
+  const pick = (id: TileId) => {
+    setDropped(null);
+    setAim(id);
   };
 
   return (
-    <DemoColumn phone={phone}>
-      <Board width={BOARD.w} height={BOARD.h} className={styles.map}>
-        <div ref={boardRef} className={styles.moveBoard} data-night={night || undefined}>
-          <div className={styles.world} style={{ left: ORIGIN.x, top: ORIGIN.y }}>
-            <TrailLines
-              section={state.section}
-              bounds={WORLD}
-              from={wyatt.tileId}
-              reachable={reachable}
-            />
-            {MOVE_TILES.map((id) => {
-              const tile = state.section.tiles[id]!;
-              const reach = reachOf(id);
-              return (
-                <MapTile
-                  key={id}
-                  tile={tile}
-                  at={{ x: tile.col * 128, y: (2 - tile.row) * 152 }}
-                  look={tileLook(state.section, tile, wyatt.tileId)}
-                  currentColor={hikerColor(wyatt)}
-                  reach={reach}
-                  onClick={reach === 'ok' ? setPending : undefined}
-                  drop={tileDrop.props(id)}
-                />
-              );
-            })}
-            <LineBadges section={state.section} />
-            <HikerTokens
-              section={state.section}
-              hikers={[wyatt]}
-              selectedId="wyatt"
-              onSelect={() => setPending(null)}
-              canDrag={() => true}
-              night={night}
-            />
-          </div>
-          <div className={styles.moveFrame} style={{ '--c': hikerColor(wyatt) } as CSSProperties}>
-            <HikerPortrait
-              hikerId="wyatt"
-              view="face"
-              aspect={1}
-              art="list"
-              foil={null}
-              style={{ width: 72, height: 72, borderRadius: 10 }}
-            />
-            <div className={styles.moveBars}>
-              <b>{wyatt.name.toUpperCase()}</b>
-              <StatBar stat="appetite" value={wyatt.stats.appetite} showNumber size="regular" />
-              <StatBar stat="energy" value={wyatt.stats.energy} showNumber size="regular" />
-              <StatBar stat="morale" value={wyatt.stats.morale} showNumber size="regular" />
+    <DemoColumn phone={phone} innerRef={boardRef}>
+      <BookBoard
+        state={state}
+        hikers={shown}
+        selectedId="wyatt"
+        view={VIEW}
+        reach={reach}
+        onTile={pick}
+        drop={(id) => tileDrop.props(id)}
+        onToken={close}
+        canDrag={(h) => h.id === 'wyatt'}
+      >
+        {(map) => (
+          <>
+            {!aim &&
+              reachable.map((id) => {
+                const line = lineTo(id);
+                if (!line) return null;
+                const at = map.line(line.id, wyatt.tileId);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className={styles.arrow}
+                    style={{ left: at.x, top: at.y, rotate: `${at.turn}deg` }}
+                    aria-label={`Move along the ${LINE_NAME[line.kind].toLowerCase()} line`}
+                    onClick={() => pick(id)}
+                  >
+                    <Arrow />
+                  </button>
+                );
+              })}
+            {aim && (
+              <BookWheel
+                key={`${aim}-${state.phase}-${all}`}
+                actions={actions}
+                at={map.at(wyatt.tileId)}
+                scale={0.75}
+                night={night}
+                only={all ? ['move', 'moveAll'] : ['move']}
+                onPick={(a) => go(aim, a.id === 'moveAll')}
+                onClose={close}
+              />
+            )}
+            <div className={styles.frameSpot} style={{ transform: `scale(${FRAME_SCALE})` }}>
+              <PartyFrame state={state} hikerId="wyatt" />
             </div>
-          </div>
-        </div>
-      </Board>
-      {pending && pendingTile && anchor && (
-        <DemoWindow clear onBackdrop={() => setPending(null)}>
+          </>
+        )}
+      </BookBoard>
+      {dropped && (
+        <DemoWindow clear onBackdrop={close}>
           {/* The pop-up places itself on a stage-tall box (MovePopover's own maths). */}
           <div className={styles.popLayer} style={{ height: stage.height }}>
             <MovePopover
-              key={pending}
+              key={dropped.tile}
               hiker={wyatt}
               choices={[]}
-              previewFor={() => movePreview(state, wyatt, { kind: 'move' }, pending)}
-              above={anchor.above}
-              below={anchor.below}
-              view={anchor.view}
-              onGo={() => go(pending)}
-              onCancel={() => setPending(null)}
+              previewFor={() => movePreview(state, wyatt, { kind: 'move' }, dropped.tile)}
+              above={dropped.anchor.above}
+              below={dropped.anchor.below}
+              view={dropped.anchor.view}
+              onGo={() => go(dropped.tile, false)}
+              onCancel={close}
             />
           </div>
         </DemoWindow>
@@ -216,14 +267,14 @@ export function MoveDemo({ phone }: DemoProps) {
       <DemoLine>
         {said ??
           (night
-            ? `Night: every move costs ${BALANCE.night.moveExtraAppetite} more Appetite.`
-            : ' ')}
+            ? `Night: every step costs ${BALANCE.night.moveExtraAppetite} more Appetite.`
+            : '')}
       </DemoLine>
       <DemoButtons>
         <DemoButton
           on={night}
           onClick={() => {
-            setPending(null);
+            close();
             setSaid(null);
             game.dispatch({
               type: 'debug',
@@ -234,9 +285,22 @@ export function MoveDemo({ phone }: DemoProps) {
           {night ? 'DAY' : 'NIGHT'}
         </DemoButton>
         <DemoButton
+          on={all}
           onClick={() => {
-            setPending(null);
+            close();
+            if (!all) {
+              game.dispatch({ type: 'debug', op: { kind: 'gatherAt', tileId: wyatt.tileId } });
+            }
+            setAll(!all);
+          }}
+        >
+          {all ? 'ALONE' : 'MOVE ALL'}
+        </DemoButton>
+        <DemoButton
+          onClick={() => {
+            close();
             setSaid(null);
+            setAll(false);
             game.reset();
           }}
         >

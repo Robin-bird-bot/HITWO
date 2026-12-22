@@ -39,12 +39,19 @@ import { lastCall } from '../panels/actionLists';
 
 export type WheelId = ActionId | 'abilities';
 
+export interface WheelCost {
+  text: string;
+  icon?: 'zap' | 'utensils' | 'heart';
+  /** A second cost beside it: a steep line's Energy (the booklet's Movement page, 81, section 7). */
+  also?: readonly { text: string; icon: 'zap' | 'utensils' | 'heart' }[];
+}
+
 export interface WheelAction {
   id: WheelId;
   label: string;
   icon: IconName;
   /** The cost badge: "−1" with a stat icon, or a few words ("1 ready"). Null when blocked. */
-  cost: { text: string; icon?: 'zap' | 'utensils' } | null;
+  cost: WheelCost | null;
   ready: boolean;
   /** What it does (ready), or why it can't be done now (blocked). */
   text: string;
@@ -180,9 +187,13 @@ export function extraActionFrom(state: GameState, hiker: Hiker): string | undefi
   return undefined;
 }
 
+const COST_STAT = { zap: 'Energy', utensils: 'Appetite', heart: 'Morale' } as const;
+
 /** A button's cost in words: "−1 Energy", "−1 each Appetite", "Free". */
-export const costWords = (c: NonNullable<WheelAction['cost']>): string =>
-  c.icon ? `${c.text} ${c.icon === 'zap' ? 'Energy' : 'Appetite'}` : c.text;
+export const costWords = (c: WheelCost): string =>
+  [c, ...(c.also ?? [])]
+    .map((x) => (x.icon ? `${x.text} ${COST_STAT[x.icon]}` : x.text))
+    .join(', ');
 
 /** The wheel's buttons for this hiker (and their group), clockwise from the top: number keys press them. */
 export function wheelActions(

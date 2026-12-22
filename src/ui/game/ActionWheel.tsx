@@ -14,7 +14,7 @@
  * token as the map pans or zooms: the screen places it from the camera every
  * render, and scrolls the map so the ring fits when it opens.
  */
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { sfx } from '../../audio/engine';
 import { BALANCE } from '../../config/balance';
 import { useIsPhone } from '../app/device';
@@ -51,6 +51,12 @@ interface ActionWheelProps {
    * glide will land it), when that isn't `at`.
    */
   sidesAt?: { x: number; y: number };
+  /**
+   * Only these buttons show, each in its usual place on the ring, and there's
+   * no title above it (81-booklet-second-edition.md, section 7: the Movement
+   * page's wheel has just Move).
+   */
+  only?: readonly string[];
   onPick(action: WheelAction): void;
   onClose(): void;
 }
@@ -62,6 +68,7 @@ export function ActionWheel({
   night,
   extra,
   sidesAt,
+  only,
   onPick,
   onClose,
 }: ActionWheelProps) {
@@ -104,9 +111,10 @@ export function ActionWheel({
   };
 
   // Keys 1 to 8 press the buttons, clockwise from the top; Esc closes.
-  const latest = useRef({ actions, press, onClose });
+  const shows = (a: WheelAction) => !only || only.includes(a.id);
+  const latest = useRef({ actions, press, onClose, shows });
   useEffect(() => {
-    latest.current = { actions, press, onClose };
+    latest.current = { actions, press, onClose, shows };
   });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -117,7 +125,7 @@ export function ActionWheel({
         return;
       }
       const a = actionForKey(latest.current.actions, e.key);
-      if (!a) return;
+      if (!a || !latest.current.shows(a)) return;
       e.preventDefault();
       latest.current.press(a);
     };
@@ -142,7 +150,7 @@ export function ActionWheel({
 
   const n = actions.length;
   // On the phone stage the bubble has no title: it shows for a hint or an extra action only.
-  const bubble = !phoneStage || !!hint || !!extra;
+  const bubble = (!phoneStage && !only) || !!hint || !!extra;
   return (
     <div
       className={styles.wheel}
@@ -188,6 +196,7 @@ export function ActionWheel({
         </Bubble>
       )}
       {actions.map((a, i) => {
+        if (!shows(a)) return null;
         const { dx, dy } = ringPlace(i, n, night, radius);
         const size = sizes[a.size];
         return (
@@ -239,6 +248,12 @@ export function ActionWheel({
                 {a.cost.icon && (
                   <Icon name={a.cost.icon} size={phoneStage ? 12 : 10} strokeWidth={3} />
                 )}
+                {a.cost.also?.map((c) => (
+                  <Fragment key={c.icon}>
+                    {` ${c.text}`}
+                    <Icon name={c.icon} size={phoneStage ? 12 : 10} strokeWidth={3} />
+                  </Fragment>
+                ))}
               </span>
             )}
             <span className={styles.name}>{a.label}</span>

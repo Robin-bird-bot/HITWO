@@ -9,13 +9,20 @@
  * - In Phone mode windows don't move (60-phone-controls.md, section 10):
  *   no title-bar dragging, and each sits where the layout puts it.
  */
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { useIsPhone } from '../app/device';
 import type { StageFit } from '../stage/fitStage';
 import { useStage } from '../stage/StageContext';
 import { windowOffset } from '../touch/touch';
 import { placeWindow, useWindowOffset, type Box, type Offset, type WindowId } from './windowLayout';
 import { fromScreen, fromScreenBox } from '../app/fromScreen';
+import { WindowMemory } from './windowMemory';
 
 interface DragState {
   pointerId: number;
@@ -51,8 +58,9 @@ export interface DragOptions {
 
 export function useDraggable<T extends HTMLElement>(
   windowId: WindowId | undefined,
-  { keepOnStage, remember = true }: DragOptions = {},
+  { keepOnStage, remember: remembers = true }: DragOptions = {},
 ) {
+  const remember = useContext(WindowMemory) && remembers;
   const phone = useIsPhone();
   const id = phone ? undefined : windowId;
   const ref = useRef<T>(null);

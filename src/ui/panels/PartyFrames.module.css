@@ -41,6 +41,11 @@
   display: none;
 }
 
+/* One frame off the column (the booklet's demos): as wide as in it. */
+.alone {
+  width: 306px;
+}
+
 .strip {
   align-self: flex-start;
   display: flex;
