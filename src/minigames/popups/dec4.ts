@@ -239,24 +239,24 @@ const CTB = MG.goneFishin;
 export const GONE_FISHIN_POPUP: GamePopup = {
   howToPlay: () =>
     phrases(
-      'Slide the hook along the top and drop it. **The first thing it touches is hooked:** a Citro bottle, or a chest on the bottom with an item in it. Each bottle’s tag shows what’s inside. Then hold and let go to keep the line in the green.',
+      'Slide the hook along the top and drop it. **The first thing it touches is hooked:** a Citro bottle, or a chest on the bottom with an item in it. Each bottle’s tag shows what’s inside. Then hold and let go to keep the catch in the green.',
     ),
   rules: () =>
     rulesOf(
       line('Deeper bottles take longer to reel in, and hold more. Chests take longest.'),
-      line('The tension bar waits a moment before it moves.'),
-      line('Hold too long and the line snaps; let go too long and it slips off.'),
+      line('In the green it comes up. Out of it, it sinks.'),
+      line('Out of the green too long and the line snaps.'),
     ),
   controls: [
     { action: 'SLIDE THE HOOK', inputs: [mouse('Point'), OR, ...key('←', '→')] },
-    { action: 'DROP, REEL', inputs: [mouse('Hold'), OR, ...key('SPACE')] },
-    { action: 'EASE OFF', inputs: [mouse('Let go')] },
+    { action: 'DROP, RAISE', inputs: [mouse('Hold'), OR, ...key('SPACE')] },
+    { action: 'LOWER', inputs: [mouse('Let go')] },
   ],
-  // Phone mode (60-phone-controls.md, sections 8 and 8.9; words from 59-60-game-text.md).
+  // Phone mode (60-phone-controls.md, sections 8 and 8.9; 82, section 2).
   phoneControls: [
     { action: 'SLIDE THE HOOK', inputs: [{ finger: 'Drag' }] },
-    { action: 'DROP, REEL', inputs: [{ finger: 'Hold' }] },
-    { action: 'EASE OFF', inputs: [{ finger: 'Let go' }] },
+    { action: 'DROP', inputs: [{ finger: 'Let go' }] },
+    { action: 'RAISE THE GREEN', inputs: [{ finger: 'Hold' }] },
   ],
   chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN'],
   ifFail: KEEP_WINNINGS,

@@ -2,7 +2,12 @@
  * Citro Tub's demo bot (77-new-hikers-citro-tub-and-sounds.md, section 6.3):
  * it fishes for a chest [25]% of the time, and otherwise for the deepest
  * bottle it can reach before anything shallower gets on its line. It slides
- * the hook there and drops it, then reels toward the green.
+ * the hook there and drops it.
+ *
+ * Reeling (82-woods-monster-citro-tub-and-fixes.md, section 2) it holds when
+ * the catch is above the zone's middle (allowing for where the zone is
+ * heading) and lets go when it's below, but late, and now and then it holds
+ * or lets go a while too long. It catches about [70]% at Tier III.
  */
 import { BALANCE } from '../../config/balance';
 import { nextFloat } from '../../engine/rng';
@@ -11,6 +16,13 @@ import { playing } from '../quick/turns';
 import { HOOK_REACH, HOOK_X, reelWaiting, type Bottle, type GoneFishinState } from './logic';
 
 const GF = BALANCE.minigames.goneFishin;
+
+/** How late it acts on what it sees (seconds). */
+const LATE = 0.18;
+/** How far ahead (seconds) it judges the zone's movement. */
+const LEAD = 0.35;
+/** Now and then (this often each time it changes its mind) it's slow to: this long, from–to. */
+const SLIP = { chance: 0.12, sec: [0.3, 0.9] } as const;
 
 export type GoneFishinMove = { aim: number } | 'press' | 'release';
 
@@ -67,10 +79,18 @@ export function goneFishinBot(
       return s.holding ? 'release' : null;
     case 'reel': {
       if (reelWaiting(s)) return s.holding ? 'release' : null;
-      const want = s.zone + (nextFloat(rng) - 0.5) * s.zoneSize * 0.4;
-      if (s.marker < want && !s.holding) return 'press';
-      if (s.marker > want && s.holding) return 'release';
-      return null;
+      // What it wants now, remembered, so it acts on what it saw a moment ago.
+      const seen = (mem.seen as { at: number; want: boolean }[] | undefined) ?? [];
+      seen.push({ at: time, want: s.iconY > s.zoneY + s.zoneH / 2 + s.zoneV * LEAD });
+      while (seen.length > 1 && seen[1]!.at <= time - LATE) seen.shift();
+      mem.seen = seen;
+      if (time < ((mem.slowUntil as number | undefined) ?? 0)) return null;
+      if (seen[0]!.want === s.holding) return null;
+      if (nextFloat(rng) < SLIP.chance) {
+        mem.slowUntil = time + SLIP.sec[0] + nextFloat(rng) * (SLIP.sec[1] - SLIP.sec[0]);
+        return null;
+      }
+      return s.holding ? 'release' : 'press';
     }
     default:
       return s.holding ? 'release' : null;

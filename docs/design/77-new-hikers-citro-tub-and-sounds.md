@@ -267,6 +267,8 @@ Points come back from the `learned` log entries' `cost`, the way `dec9Trees` ref
 
 ## 6. Citro Tub: Gone Fishin's game, in the tub
 
+The reel changed in spec 82, section 2.
+
 Wyatt:
 > Get rid of the Citro Tub Opportunity, and instead convert Gone Fishin' into Citro Tub. Instead of just resources floating around, it's bottles with an indicator for either resources or condition. Higher bottles should be faster to catch, while lower ones should take longer, but the lower ones should contain more resources or condition with an indicator that shows that. The chests at the bottom should take the longest and be the hardest to catch.
 

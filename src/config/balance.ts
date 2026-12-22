@@ -10084,21 +10084,25 @@ export const BALANCE = {
      * section 6.12, in the tub: 77-new-hikers-citro-tub-and-sounds.md,
      * section 6): the arcade hook game. Arrows move the hook along the top,
      * Space drops it; Citro bottles drift left to right in three lanes,
-     * chests lie on the bottom, and the first thing hooked is reeled in with
-     * the tension bar, which waits `reelWaitSec` before it starts to move.
+     * chests lie on the bottom, and the first thing hooked is reeled in, like
+     * Stardew Valley's fishing (82-woods-monster-citro-tub-and-fixes.md,
+     * section 2): the catch moves up and down the REEL bar by itself, and you
+     * keep it in the green zone (Sketchy Bridge's bar and its physics).
      * By tier: casts, how long the catch bar takes to fill, the green zone's
-     * size and speed, how fast things float by (units a second, each one
-     * ±25%) and how often a new one comes into each lane (seconds, from–to).
+     * height on the bar (of [150]), how fast the catch moves on it (units a
+     * second), how fast things float by (units a second, each one ±25%) and
+     * how often a new one comes into each lane (seconds, from–to).
      * Scene units (320 × 240), y down. TODO(wyatt): every number but the
-     * casts and the 1 s wait.
+     * casts and the 1 s wait; the reel's zones [56, 52, 48, 44, 40] and
+     * speeds [40, 48, 56, 64, 72].
      */
     goneFishin: {
       tiers: {
-        1: { casts: 3, fillSec: 2.5, zone: 0.34, zoneSpeed: 0.22, drift: 22, spawnSec: [2.2, 3.6] },
-        2: { casts: 3, fillSec: 2.7, zone: 0.3, zoneSpeed: 0.26, drift: 28, spawnSec: [2, 3.3] },
-        3: { casts: 4, fillSec: 2.9, zone: 0.27, zoneSpeed: 0.3, drift: 34, spawnSec: [1.8, 3] },
-        4: { casts: 4, fillSec: 3.1, zone: 0.24, zoneSpeed: 0.34, drift: 40, spawnSec: [1.6, 2.7] },
-        5: { casts: 5, fillSec: 3.3, zone: 0.22, zoneSpeed: 0.38, drift: 46, spawnSec: [1.4, 2.4] },
+        1: { casts: 3, fillSec: 2.5, zone: 56, iconSpeed: 40, drift: 22, spawnSec: [2.2, 3.6] },
+        2: { casts: 3, fillSec: 2.7, zone: 52, iconSpeed: 48, drift: 28, spawnSec: [2, 3.3] },
+        3: { casts: 4, fillSec: 2.9, zone: 48, iconSpeed: 56, drift: 34, spawnSec: [1.8, 3] },
+        4: { casts: 4, fillSec: 3.1, zone: 44, iconSpeed: 64, drift: 40, spawnSec: [1.6, 2.7] },
+        5: { casts: 5, fillSec: 3.3, zone: 40, iconSpeed: 72, drift: 46, spawnSec: [1.4, 2.4] },
       } as Readonly<
         Record<
           MgTier,
@@ -10106,7 +10110,7 @@ export const BALANCE = {
             casts: number;
             fillSec: number;
             zone: number;
-            zoneSpeed: number;
+            iconSpeed: number;
             drift: number;
             spawnSec: readonly [number, number];
           }
@@ -10123,27 +10127,26 @@ export const BALANCE = {
       bottom: 174,
       /** Chests on the bottom for each hiker. Each holds an item. */
       chests: 2,
-      /** The tension bar holds still this long after a bite (Wyatt: [1 s]). */
+      /** The reel holds still this long after a bite (Wyatt: [1 s]). */
       reelWaitSec: 1,
-      /** The tension marker: how fast it rises while held and falls when let go (share a second). */
-      rise: 0.9,
-      fall: 0.75,
-      /** Too high this long and the line snaps; too low this long and it slips off. */
-      highSec: 0.6,
-      lowSec: 0.8,
+      /** Out of the zone, the catch bar drains at this share of how fast it fills. TODO(wyatt): [0.6]. */
+      drain: 0.6,
       /** The catch (or the empty hook) coming up, before the next cast. */
       afterSec: 1.4,
       /**
-       * Each depth's reel, as a share of the tier's (77, section 6.3): the
-       * catch bar's time, the green zone's size and how fast it drifts. The
-       * lanes are top, middle and deep; a chest is on the bottom.
-       * TODO(wyatt): the [0.7]/[1.2], [1.35]/[0.85] and [1.7]/[0.7]/[1.3].
+       * Each depth's reel, as a share of the tier's (77, section 6.3; 82,
+       * section 2): the catch bar's time, the green zone's height, and how
+       * fast (and far) the catch moves; whether it darts; and how long out of
+       * the zone in a row snaps the line. The lanes are top, middle and deep;
+       * a chest is on the bottom.
+       * TODO(wyatt): the [0.7]/[1.35]/[1.7], [1.2]/[0.9]/[0.8],
+       * [0.8]/[1.15]/[1.3] and [2, 1.7, 1.4, 1.2] s.
        */
       depths: {
-        top: { fill: 0.7, zone: 1.2, zoneSpeed: 1 },
-        middle: { fill: 1, zone: 1, zoneSpeed: 1 },
-        deep: { fill: 1.35, zone: 0.85, zoneSpeed: 1 },
-        chest: { fill: 1.7, zone: 0.7, zoneSpeed: 1.3 },
+        top: { fill: 0.7, zone: 1.2, icon: 0.8, darts: false, snapSec: 2 },
+        middle: { fill: 1, zone: 1, icon: 1, darts: false, snapSec: 1.7 },
+        deep: { fill: 1.35, zone: 0.9, icon: 1.15, darts: true, snapSec: 1.4 },
+        chest: { fill: 1.7, zone: 0.8, icon: 1.3, darts: true, snapSec: 1.2 },
       },
       /**
        * What a bottle holds, rolled when it's made (weights; 77, section

@@ -4,11 +4,15 @@
  */
 import type { PhoneScheme } from '../phone/scheme';
 
-/** Phone mode (60-phone-controls.md, sections 8 and 8.9; words from 59-60-game-text.md): as now. */
+/**
+ * Phone mode (60-phone-controls.md, sections 8 and 8.9; 82, section 2): a finger
+ * slides the hook and lifting drops it; then a hold anywhere, the strips too.
+ */
 export const PHONE: PhoneScheme = {
   game: 'goneFishin',
   onGame: [
-    { gesture: 'drag', does: 'the hook follows your finger left and right' },
-    { gesture: 'hold', does: 'drop and reel; let go to ease off' },
+    { gesture: 'drag', does: 'the hook follows your finger left and right; lift to drop it' },
+    { gesture: 'hold', does: 'raise the green; let go to lower it' },
   ],
+  screen: true,
 };

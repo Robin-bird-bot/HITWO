@@ -5,9 +5,12 @@
  * bobbing at the surface, Citro bottles drifting by left to right with a tag
  * showing what's inside, and chests on the bottom. ← → (or the pointer)
  * slide the hook, Space (or a click) drops it; the first thing it touches is
- * hooked. Then hold and let go to keep the tension marker in the drifting
- * green zone while the catch bar fills; the bar waits a second before it
- * moves. Deeper bottles take longer and hold more.
+ * hooked. Then hold and let go to keep the catch in your green zone while the
+ * catch bar fills (`Reel.tsx`; 82, section 2); the reel waits a second before
+ * it moves. Deeper bottles take longer and hold more.
+ *
+ * On a phone a finger slides the hook, and lifting it drops it; then holding
+ * anywhere on the screen, the strips too, raises the green.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
@@ -40,11 +43,12 @@ import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { HikerFigure } from '../shell/HikerFigure';
 import { PHONE } from './phoneGoneFishin';
+import { usePlayerTouch } from '../phone/playTouch';
 import { usePhoneInput } from '../phone/usePhoneInput';
+import { Reel } from './Reel';
 
 const GF = BALANCE.minigames.goneFishin;
 const RAIL_Y = 32;
-const BAR = { x: 302, top: 60, bottom: 168, w: 10 };
 /** The tub's staves: how wide each side is, and where its top is. */
 const STAVES = { w: 8, top: 26 };
 /** The two hoops' heights down the staves. */
@@ -62,7 +66,6 @@ const CONDITION_PATH: Readonly<Record<BottleCondition, string>> = {
 const ENDINGS: Readonly<Record<string, string>> = {
   empty: 'NOTHING ON THE HOOK',
   snapped: 'THE LINE SNAPPED!',
-  slipped: 'IT SLIPPED OFF THE HOOK',
 };
 
 /** A green icon image, square, at (x, y). */
@@ -169,7 +172,7 @@ function Staves({ x }: { x: number }) {
 }
 
 export function GoneFishin({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
-  usePhoneInput(PHONE);
+  const phone = usePhoneInput(PHONE);
   const tier = tierOf(settings);
   const [game, setGame] = useState(() =>
     newGoneFishin(
@@ -208,6 +211,29 @@ export function GoneFishin({ settings, hikers, seed, onDone, still = false }: Pu
 
   const down = () => setGame((s) => press(s));
   const up = () => setGame((s) => release(s));
+  // Phone mode: a finger down while aiming slides the hook with it, and lifting it drops the hook.
+  // After that, any finger down anywhere is the hold.
+  const aiming = useRef(false);
+  const touch = usePlayerTouch(
+    sceneRef,
+    phone,
+    running,
+    {
+      onDown: (at) => {
+        aiming.current = game.stage === 'aim';
+        if (aiming.current) setGame((s) => aimAt(s, at.x));
+        else down();
+      },
+      onDrag: (_, at) => aiming.current && setGame((s) => aimAt(s, at.x)),
+      onUp: () => {
+        if (aiming.current) down();
+        aiming.current = false;
+        up();
+      },
+    },
+    4,
+    true,
+  );
   const onMove = (e: ReactPointerEvent) => {
     if (!running || demo) return;
     const p = toScene(sceneRef.current, e.clientX, e.clientY);
@@ -244,12 +270,11 @@ export function GoneFishin({ settings, hikers, seed, onDone, still = false }: Pu
           : game.stage === 'reel'
             ? waiting
               ? 'GET READY…'
-              : 'KEEP IT IN THE GREEN'
+              : 'KEEP THE CATCH IN THE GREEN'
             : game.ending === 'caught' && game.won
               ? caughtLine(game.won)
               : (ENDINGS[game.ending ?? ''] ?? '');
   const name = who ? byId(who).name.toUpperCase() : '';
-  const barY = (v: number) => BAR.bottom - v * (BAR.bottom - BAR.top);
   const hiker = who ? byId(who) : hikers[0];
   // What hangs on the hook: the catch while reeling, and coming up if it was caught.
   const onHook =
@@ -271,7 +296,7 @@ export function GoneFishin({ settings, hikers, seed, onDone, still = false }: Pu
               value: (game.casts - game.castsLeft) / game.casts,
             }
       }
-      hint="SLIDE THE HOOK AND DROP IT. HOLD AND LET GO TO KEEP THE LINE IN THE GREEN."
+      hint="SLIDE THE HOOK AND DROP IT. HOLD AND LET GO TO KEEP THE CATCH IN THE GREEN."
       banner={!game.over && who && !playing(game.turns) ? `${name}, YOUR TURN` : null}
       hikers={hikers}
       word={(id) => (turnWord(game.turns, id) === 'PASSED' ? 'DONE' : turnWord(game.turns, id))}
@@ -281,14 +306,18 @@ export function GoneFishin({ settings, hikers, seed, onDone, still = false }: Pu
           <Squares total={game.casts} lit={game.castsLeft} label="casts left" />
         ) : null
       }
-      onPointerDown={(e) => {
-        if (!running || demo) return;
-        e.preventDefault();
-        onMove(e);
-        down();
-      }}
-      onPointerMove={onMove}
-      onPointerUp={() => running && !demo && up()}
+      {...(phone.on
+        ? touch
+        : {
+            onPointerDown: (e: ReactPointerEvent) => {
+              if (!running || demo) return;
+              e.preventDefault();
+              onMove(e);
+              down();
+            },
+            onPointerMove: onMove,
+            onPointerUp: () => running && !demo && up(),
+          })}
     >
       <Scene>
         {/* The sky, the water in the tub and its floor. */}
@@ -353,50 +382,13 @@ export function GoneFishin({ settings, hikers, seed, onDone, still = false }: Pu
           ) : (
             <Bottle holds={onHook.holds} x={game.hookX} y={hookY + 10} />
           ))}
-        {/* The tension bar while reeling. */}
-        {game.stage === 'reel' && (
-          <>
-            <rect
-              x={BAR.x - BAR.w / 2}
-              y={BAR.top}
-              width={BAR.w}
-              height={BAR.bottom - BAR.top}
-              fill={g(8)}
-              stroke={g(1)}
-              strokeWidth={0.75}
-            />
-            <rect
-              x={BAR.x - BAR.w / 2}
-              y={barY(game.zone + game.zoneSize / 2)}
-              width={BAR.w}
-              height={game.zoneSize * (BAR.bottom - BAR.top)}
-              fill={waiting ? g(5) : g(3)}
-            />
-            <rect
-              x={BAR.x - BAR.w / 2 - 3}
-              y={barY(game.marker) - 1.5}
-              width={BAR.w + 6}
-              height={3}
-              fill={game.high > 0 || game.low > 0 ? RED : g(0)}
-            />
-            <text
-              x={BAR.x}
-              y={BAR.top - 4}
-              fontSize={4}
-              textAnchor="middle"
-              fill={g(1)}
-              fontFamily="var(--font-pixel)"
-            >
-              TENSION
-            </text>
-          </>
-        )}
+        {game.stage === 'reel' && <Reel game={game} waiting={waiting} />}
         <text
           x={160}
           y={GF.surface + 13}
           fontSize={6}
           textAnchor="middle"
-          fill={game.ending === 'snapped' || game.ending === 'slipped' ? RED : g(1)}
+          fill={game.ending === 'snapped' ? RED : g(1)}
           fontFamily="var(--font-pixel)"
         >
           {line}
