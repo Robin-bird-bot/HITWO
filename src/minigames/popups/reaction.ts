@@ -711,7 +711,7 @@ export const FLY_BLOCK_POPUP: GamePopup = {
     rulesOf(
       // The swat (76-daily-paths-geocache-and-gallery.md, section 8; 76-game-text).
       line(
-        `Swat: your swatter shoots out along its row and knocks out the flies there. Then it needs ${FLB.swat.cooldownSec} seconds.`,
+        `Swat: your swatter shoots out along its row and knocks out the flies there. Then it needs ${FLB.swat.cooldownSec === 1 ? 'a second' : `${FLB.swat.cooldownSec} seconds`}.`,
       ),
       flyBees(s) && line("Don't swat a bee."),
       tierIn(s) >= FLB.fast.from && line('Some flies are fast.', fromTier(2)),

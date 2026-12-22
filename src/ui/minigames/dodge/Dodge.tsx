@@ -412,6 +412,8 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
           motion={motion && !reduced}
           time={game.time}
           seed={seed}
+          tier={game.hudTier}
+          box={box}
           glaring={game.parts.some((p) => p.kind === 'glare' && game.time < p.activeAt)}
         />
 

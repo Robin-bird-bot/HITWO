@@ -7220,10 +7220,11 @@ export const BALANCE = {
      * hitting what's within reach; then it cools down this long. A press while
      * cooling sounds no more often than `errorSec`. The bot swats when this
      * many flies are within reach in its lane, or a fast fly within `fastReach`.
-     * TODO(wyatt): [40] of the lane's 110, [0.18] s, [2] s, [0.3] s; the bot's [2] flies, [25].
+     * TODO(wyatt): [65] of the lane's 110 and [1] s (82, section 3), [0.18] s, [0.3] s;
+     * the bot's [2] flies, [25].
      */
     flyBlock: {
-      swat: { reach: 40, sec: 0.18, cooldownSec: 2, errorSec: 0.3 },
+      swat: { reach: 65, sec: 0.18, cooldownSec: 1, errorSec: 0.3 },
       botSwat: { flies: 2, fastReach: 25 },
       tiers: {
         1: { panels: 8, speed: 30, flies: 12, everySec: 1.1 },
@@ -7395,12 +7396,13 @@ export const BALANCE = {
        * one, and the most attacks at once. Wyatt's call: no overlaps below
        * Tier V.
        */
+      // TODO(wyatt): Tier V's overlapChance is spec 82's [0.5] (it was 0.6).
       tiers: {
         1: { lengthSec: 20, overlapChance: 0, maxAtOnce: 1 },
         2: { lengthSec: 25, overlapChance: 0, maxAtOnce: 1 },
         3: { lengthSec: 30, overlapChance: 0, maxAtOnce: 1 },
         4: { lengthSec: 30, overlapChance: 0, maxAtOnce: 1 },
-        5: { lengthSec: 35, overlapChance: 0.6, maxAtOnce: 3 },
+        5: { lengthSec: 35, overlapChance: 0.5, maxAtOnce: 3 },
       } as Readonly<
         Record<MgTier, { lengthSec: number; overlapChance: number; maxAtOnce: number }>
       >,
@@ -7499,8 +7501,15 @@ export const BALANCE = {
           gunBear: 20,
         },
       } as Readonly<Record<MgTier, Readonly<Partial<Record<string, number>>>>>,
-      /** An overlapping attack starts this far into the current one (from, to). */
-      overlapAfterSec: [0.3, 0.8] as const,
+      /** An overlapping attack starts this far into the current one (from, to), by tier. */
+      // TODO(wyatt): Tier V's [0.5, 1.1] is spec 82, section 4 (it was 0.3 to 0.8, as below it).
+      overlapAfterSec: {
+        1: [0.3, 0.8],
+        2: [0.3, 0.8],
+        3: [0.3, 0.8],
+        4: [0.3, 0.8],
+        5: [0.5, 1.1],
+      } as Readonly<Record<MgTier, readonly [number, number]>>,
       /** The box keeps at least this far from both HUDs, so warnings fit outside it. */
       hudGap: 12,
       /** Lives per hiker; the active hiker switches this often; the colors blink this long first. */
@@ -7601,15 +7610,17 @@ export const BALANCE = {
        */
       stampede: { extraSec: 10, maxSameAnimal: 2 },
       /**
-       * The Woods Monster (boss, Nov 25): always Level 3. At Tier V he
-       * overlaps attacks and gets his boss boost: this much speed, these
-       * overlap-chance points and one more attack at once. He lasts this
-       * long by default. His second half always comes, shrinking the box to
-       * this over this long.
+       * The Woods Monster (boss, Nov 25): always Level 3, his attacks this
+       * fast by tier (I to V; 82, section 1.6). At Tier V he overlaps attacks
+       * and gets his boss boost: these overlap-chance points and one more
+       * attack at once. He lasts this long by default. His second half always
+       * comes, shrinking the box to this over this long.
        */
+      // TODO(wyatt): speedByTier and the boost's overlapChance [0.15] are spec 82's bracketed numbers.
       monster: {
         lengthSec: 40,
-        boost: { speed: 1.2, overlapChance: 0.2, maxAtOnce: 1 },
+        speedByTier: [1, 1, 1.1, 1.1, 1.2] as const,
+        boost: { overlapChance: 0.15, maxAtOnce: 1 },
         shrunk: [140, 90] as const,
         shrinkSec: 1,
       },
@@ -7953,37 +7964,62 @@ export const BALANCE = {
        * Fire (76-daily-paths-geocache-and-gallery.md, section 9.1): the box
        * split into this many columns (Tiers I–II, then III–V), each flame
        * filling this much of its column and reaching the far wall, full width
-       * for this share of its length, then narrowing to its tip. Two waves
-       * from opposite sides, the second this long after the first by tier
-       * (I to V); this many columns never burn by tier, and one is always
-       * within this reach of the sprite. Rise, flicker and sink as before.
+       * for this share of its length, then narrowing to its tip. Two waves,
+       * from the ceiling and then from the floor (82, section 1.5), the second
+       * rising this long after the first has sunk by tier (I to V); this many
+       * columns never burn by tier, and one is always within this reach of the
+       * sprite. Rise, flicker and sink as before.
        */
-      // TODO(wyatt): the columns, width, fullFor, safe, waveGapSec and reachToSafe are spec 76's bracketed numbers.
+      // TODO(wyatt): the columns, width, fullFor, safe and reachToSafe are spec 76's bracketed numbers, waveGapSec spec 82's.
       fire: {
         columns: { low: [10, 12] as const, high: [12, 14] as const },
         width: 0.85,
         fullFor: 0.75,
         safe: [3, 2, 2, 1, 1] as const,
-        waveGapSec: [1.0, 0.9, 0.8, 0.7, 0.6] as const,
+        waveGapSec: [0.45, 0.4, 0.35, 0.3, 0.25] as const,
         reachToSafe: 70,
+        /** The demo bot won't cross a column that rises this soon. */
+        botSoonSec: 0.8,
         riseSec: 0.2,
         flickerSec: 1.2,
         sinkSec: 0.2,
         frameSec: 0.12,
       },
       /**
-       * Grasping hands: a chain of this many, this far apart in time, each
-       * where the sprite is when its crack shows this long before; they grab
-       * this long. They rise this fast (my guess).
+       * Grasping hands: a chain of this many by tier (I to V), this far apart
+       * in time, each where the sprite is when its crack shows this long
+       * before; they grab this long. They rise this fast (my guess).
        */
-      hands: { count: [4, 6] as const, everySec: 0.35, crackSec: 0.4, grabSec: 0.3, riseSec: 0.1 },
+      // TODO(wyatt): the hands', wisps' and rune beams' counts by tier are spec 82, section 1.6.
+      hands: {
+        count: [
+          [4, 6],
+          [4, 6],
+          [5, 7],
+          [5, 7],
+          [5, 8],
+        ] as readonly (readonly [number, number])[],
+        everySec: 0.35,
+        crackSec: 0.4,
+        grabSec: 0.3,
+        riseSec: 0.1,
+      },
       /**
-       * Candle wisps: this many from the cultists' candles, this far apart in
-       * time (my guess), drifting at this speed and turning at most this fast
-       * (my guess), gone after this long. Hit radius: my guess.
+       * Candle wisps: this many from the cultists' candles by tier (I to V),
+       * this far apart in time (my guess), drifting at this speed and turning
+       * at most this fast (my guess), gone after this long. Hit radius: my
+       * guess. From this tier two more cultists stand by the box's bottom, so
+       * the wisps come from four candles (82, section 1.7).
        */
       wisps: {
-        count: [3, 5] as const,
+        count: [
+          [3, 5],
+          [3, 5],
+          [4, 6],
+          [5, 8],
+          [6, 9],
+        ] as readonly (readonly [number, number])[],
+        fourFrom: 4,
         everySec: 0.3,
         speed: 35,
         turnDegPerSec: 90,
@@ -7991,11 +8027,18 @@ export const BALANCE = {
         lifeSec: 3,
       },
       /**
-       * Rune beams: this many lines flash for the warning, then burn this
-       * long, this thick (my guess). Tier III: sometimes a 5-line star.
+       * Rune beams: this many lines by tier (I to V) flash for the warning,
+       * then burn this long, this thick (my guess). Level 3: sometimes a
+       * 5-line star.
        */
       runes: {
-        lines: [2, 3] as const,
+        lines: [
+          [2, 3],
+          [2, 3],
+          [3, 3],
+          [3, 3],
+          [3, 4],
+        ] as readonly (readonly [number, number])[],
         burnSec: 0.4,
         thickness: 4,
         starFrom: 3,
@@ -8004,14 +8047,19 @@ export const BALANCE = {
       /**
        * Rune circles (76, section 9.2): runes draw a ring this big by tier
        * (I to V) over this long; when it closes it takes a color by the
-       * tier's weights. Tiers IV and V make this many at once, at least
+       * tier's weights. From Tier III it makes this many at once, at least
        * `apart` units apart edge to edge. Purple stays and grows, slowing
-       * the sprite inside; red hurts inside; yellow throws rings of stars
-       * (this big: my guess) and speeds up a sprite that steps in; blue
-       * waits, shows a "!", then fire comes in from the walls and only its
-       * inside is safe. The ritual's weight in the pool by tier.
+       * the sprite inside and pulling it in (this fast inside, and this fast
+       * from anywhere from its tier up); red hurts inside; yellow throws
+       * rings of stars (this big: my guess) and speeds up a sprite that
+       * steps in; orange draws rings of stars in, from this many times its
+       * radius (inside the box), each glowing this long where it starts (my
+       * guess); blue waits, shows a "!", then fire comes in from the walls
+       * and only its inside is safe. The ritual's weight in the pool by tier.
+       * A closed circle shows its sign up to this tier, this see-through;
+       * purple's makes a quarter turn this often (82, section 1.4).
        */
-      // TODO(wyatt): every ritual number but drawSec and runes is spec 76's bracketed guess; starRadius is mine.
+      // TODO(wyatt): every ritual number but drawSec and runes is spec 76's or 82's bracketed guess; starRadius and showSec are mine.
       ritual: {
         radius: [20, 22, 24, 26, 28] as const,
         drawSec: 1.2,
@@ -8019,16 +8067,19 @@ export const BALANCE = {
         colors: {
           1: { purple: 1 },
           2: { purple: 60, red: 40 },
-          3: { purple: 35, red: 25, blue: 20, yellow: 20 },
-          4: { purple: 35, red: 25, blue: 20, yellow: 20 },
-          5: { purple: 35, red: 25, blue: 20, yellow: 20 },
+          3: { purple: 30, red: 20, blue: 20, yellow: 15, orange: 15 },
+          4: { purple: 30, red: 20, blue: 20, yellow: 15, orange: 15 },
+          5: { purple: 30, red: 20, blue: 20, yellow: 15, orange: 15 },
         } as Readonly<
-          Record<1 | 2 | 3 | 4 | 5, Partial<Record<'purple' | 'red' | 'yellow' | 'blue', number>>>
+          Record<
+            1 | 2 | 3 | 4 | 5,
+            Partial<Record<'purple' | 'red' | 'yellow' | 'orange' | 'blue', number>>
+          >
         >,
-        count: { 4: [1, 2], 5: [2, 3] } as Readonly<
+        count: { 3: [1, 2], 4: [1, 2], 5: [2, 3] } as Readonly<
           Partial<Record<1 | 2 | 3 | 4 | 5, readonly [number, number]>>
         >,
-        purple: { sec: 4, grow: 1.5, slow: 0.5 },
+        purple: { sec: 4, grow: 1.5, slow: 0.5, pull: 30, pullFar: 12, pullFarFrom: 2 },
         red: { sec: 3 },
         yellow: {
           sec: 4,
@@ -8040,6 +8091,18 @@ export const BALANCE = {
           boostSec: 2,
           starRadius: 2,
         },
+        orange: {
+          sec: 4,
+          everySec: 0.7,
+          stars: 6,
+          turnDeg: 20,
+          speed: 55,
+          from: 3,
+          showSec: 0.25,
+        },
+        sign: { upToTier: 4, opacity: 0.8, turnSec: 0.5 },
+        /** How much the demo bot minds standing in a purple circle, or in an orange one's middle. */
+        botAvoid: 0.6,
         blue: { sec: [2, 4] as const, warnSec: 1, inSec: 0.4, burnSec: 0.6 },
         apart: 8,
         poolWeight: [1, 1, 1.5, 2, 2.5] as const,

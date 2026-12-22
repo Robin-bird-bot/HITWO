@@ -4,9 +4,11 @@
  * beside the box, and he's meant to be really hard.
  *
  * - **Fire** (Wyatt's idea; area; 76-daily-paths-geocache-and-gallery.md,
- *   section 9.1): flames reach the far wall in columns, in two waves from
- *   opposite sides, each burning column warned by a "!" at its end. A few
- *   columns never burn and have no "!" (fewer at higher tiers).
+ *   section 9.1): flames reach the far wall in columns, in two waves, each
+ *   burning column warned by a "!" at its end: first from the ceiling, and
+ *   once those have sunk, from the floor
+ *   (82-woods-monster-citro-tub-and-fixes.md, section 1.5). A few columns
+ *   never burn and have no "!" (fewer at higher tiers).
  * - **Long arms** (Wyatt's idea; missile): two long arms reach out from
  *   behind his head, taking turns. One winds up beside him, aiming at the
  *   sprite (a dotted line and a "!"), then thrusts down along the line,
@@ -19,14 +21,17 @@
  * - **Grasping hands** (missile): a chain of hands bursts up where the
  *   sprite is, each warned by a crack a moment before.
  * - **Candle wisps** (missile): wisps drift from the cultists' candles
- *   toward the sprite, turning slowly, and fade after a while.
+ *   toward the sprite, turning slowly, and fade after a while. From Tier IV
+ *   two more cultists stand by the box's bottom (82, section 1.7).
  * - **Rune beams** (area): lines flash, then burn. Tier III: sometimes a
  *   5-line star through the middle.
- * - **Rune circles** (area; 76, section 9.2): runes draw a ring around the
- *   sprite; when it closes it takes a color by tier: purple slows, red
- *   hurts, yellow throws stars but speeds the sprite up, and blue's inside
- *   is the only safe spot when its fire comes. Tiers IV and V make more
- *   than one.
+ * - **Rune circles** (area; 76, section 9.2; 82, sections 1.1 to 1.4): runes
+ *   draw a ring around the sprite; when it closes it takes a color by tier,
+ *   and the next attack can come while it lasts. Purple slows and pulls the
+ *   sprite in, red hurts, yellow throws stars out but speeds the sprite up,
+ *   orange draws stars in to its middle, and blue's inside is the only safe
+ *   spot when its fire comes. From Tier III there can be more than one, but
+ *   never two attacks' circles at once.
  * - **Darkness** (changer, Tier III second half): the box goes dark but for
  *   a light around the sprite; other attacks and their warnings go on.
  */
@@ -56,13 +61,26 @@ import { base, from, warnFor } from './common';
 const D = BALANCE.minigames.dodge;
 
 /**
- * The cultists' candles (where wisps come from): the tips of `candle.png`
- * beside the box, as in mockup 14. The heads above the box draw them here.
+ * The cultists' candles (where wisps come from): the tips of `candle.png`,
+ * as in mockup 14. The first two are beside the top of the box; from Tier
+ * IV two more stand by its bottom (82, section 1.7), `up` units above its
+ * bottom edge and moving with it. The portraits draw them here.
  */
-export const CANDLES: readonly Point[] = [
+export const CANDLES: readonly { x: number; y?: number; up?: number }[] = [
   { x: 55, y: 78 },
   { x: 265, y: 78 },
+  { x: 55, up: 3 },
+  { x: 265, up: 3 },
 ];
+
+/** How many candles are lit at a tier. */
+export const candlesAt = (tier: Tier): number => (tier >= D.wisps.fourFrom ? 4 : 2);
+
+/** Where a candle's flame is, by the box as it is now. */
+export function candleAt(k: number, box: Box): Point {
+  const c = CANDLES[k] ?? CANDLES[0]!;
+  return { x: c.x, y: c.y ?? edges(box).bottom - (c.up ?? 0) };
+}
 
 // ── Parts ──────────────────────────────────────────────────────────────────
 
@@ -78,7 +96,7 @@ export interface FlamePart extends PartBase {
   ceiling?: true;
   /** The share of its length at full width; the rest narrows to its tip. */
   fullFor: number;
-  /** Its wave, and when its "!" turns bright (wave 2's waits for wave 1 to rise). */
+  /** Its wave, and when its "!" turns bright (wave 2's waits for wave 1 to start sinking). */
   wave: 1 | 2;
   brightAt: number;
   riseSec: number;
@@ -121,9 +139,9 @@ export interface BeamPart extends PartBase {
   endAt: number;
 }
 
-/** A rune circle's colors (76, section 9.2). */
-export type RuneColor = 'purple' | 'red' | 'yellow' | 'blue';
-export const RUNE_COLORS: readonly RuneColor[] = ['purple', 'red', 'yellow', 'blue'];
+/** A rune circle's colors (76, section 9.2; orange: 82, section 1.3). */
+export type RuneColor = 'purple' | 'red' | 'yellow' | 'orange' | 'blue';
+export const RUNE_COLORS: readonly RuneColor[] = ['purple', 'red', 'yellow', 'orange', 'blue'];
 
 /**
  * A rune circle drawing itself around a spot; when it closes (`activeAt`)
@@ -141,7 +159,11 @@ export interface RitualPart extends PartBase {
   /** Blue: when its "!" shows, and when its fire starts coming in from the walls. */
   bangAt?: number;
   flamesAt?: number;
-  /** Yellow: the next ring of stars and its turn (radians). */
+  /** Whether it shows its color's sign (82, section 1.4: not at Tier V). */
+  sign?: true;
+  /** Purple: it pulls from anywhere in the box, not only from inside it. */
+  pullsFar?: true;
+  /** Yellow and orange: the next ring of stars and its turn (radians). */
   nextStarAt?: number;
   starTurn?: number;
   /** Yellow: whether the sprite was inside last step, and its speed-up. */
@@ -149,10 +171,15 @@ export interface RitualPart extends PartBase {
   boostUntil?: number;
 }
 
-/** One of a yellow rune circle's stars, flying out from its middle. */
+/**
+ * One of a yellow rune circle's stars, flying out from its middle, or one of
+ * an orange circle's, flying in to it (82, section 1.3).
+ */
 export interface RuneStarPart extends PartBase {
   kind: 'runeStar';
   child: true;
+  /** Orange's: how far it flies before it reaches the middle and goes. */
+  inTo?: number;
   x0: number;
   y0: number;
   /** Its way (a unit vector), speed and size. */
@@ -300,6 +327,8 @@ export const FIRE: AttackDef = {
   id: 'fire',
   name: 'Fire tongues',
   kind: 'area',
+  // Not under a blue rune circle: its columns could burn the only safe spot (my call).
+  waits: (s) => ritualsOn(s.parts, s.time).some((p) => p.color === 'blue'),
   start(ctx) {
     const tier = ctx.state.hudTier;
     const box = ctx.box;
@@ -312,19 +341,19 @@ export const FIRE: AttackDef = {
       (c) => Math.abs(mid(c) - ctx.pos.x) <= F.reachToSafe,
     );
     const plan = planFire(ctx.rng, n, F.safe[tier - 1]!, here, near);
+    // Wave 1 from the ceiling; wave 2 from the floor, once wave 1 has gone (82, section 1.5).
     const first = ctx.time + warnFor(ctx);
-    const second = first + F.waveGapSec[tier - 1]!;
-    // Wave 1 from the floor or the ceiling (a coin flip), wave 2 from the other side.
-    const floorFirst = coin(ctx.rng);
+    const sinking = first + F.riseSec + F.flickerSec;
+    const second = sinking + F.sinkSec + F.waveGapSec[tier - 1]!;
     const flame = (c: number, wave: 1 | 2): FlamePart => ({
       kind: 'flame',
       ...base(ctx, ctx.time, wave === 1 ? first : second),
       u: (c + 0.5) / n,
       uw: F.width / n,
-      ...((wave === 1) !== floorFirst ? { ceiling: true as const } : {}),
+      ...(wave === 1 ? { ceiling: true as const } : {}),
       fullFor: F.fullFor,
       wave,
-      brightAt: wave === 1 ? ctx.time : first,
+      brightAt: wave === 1 ? ctx.time : sinking,
       riseSec: F.riseSec,
       flickerSec: F.flickerSec,
       sinkSec: F.sinkSec,
@@ -363,9 +392,8 @@ export function flameShapes(p: FlamePart, box: Box, time: number): Shape[] {
 
 const FLAME_RULES: PartRules<FlamePart> = {
   shapes: (p, w) => flameShapes(p, w.box, w.time),
-  // Dangerous from its "!" on: the bot and "Show hitboxes" see it at full length while it warns.
-  outline: (p, w) =>
-    flameShapes(p, w.box, Math.max(w.time, p.activeAt + p.riseSec * (w.time < p.activeAt ? 1 : 0))),
+  // Dangerous from its "!" on: the bot and "Show hitboxes" see it at full length while it warns and rises.
+  outline: (p, w) => flameShapes(p, w.box, Math.max(w.time, p.activeAt + p.riseSec)),
   done: (p, w) => w.time > p.activeAt + p.riseSec + p.flickerSec + p.sinkSec,
 };
 
@@ -391,7 +419,7 @@ export const HANDS: AttackDef = {
   name: 'Grasping hands',
   kind: 'missile',
   start(ctx) {
-    const n = count(ctx.rng, HA.count);
+    const n = count(ctx.rng, HA.count[ctx.state.hudTier - 1]!);
     const parts = Array.from({ length: n }, (_, k): HandPart => {
       const warnAt = ctx.time + k * HA.everySec;
       return {
@@ -434,18 +462,22 @@ export const WISPS: AttackDef = {
   name: 'Candle wisps',
   kind: 'missile',
   start(ctx) {
-    const n = count(ctx.rng, WI.count);
-    const first = coin(ctx.rng) ? 0 : 1;
+    const tier = ctx.state.hudTier;
+    const n = count(ctx.rng, WI.count[tier - 1]!);
+    // From the lit candles in turn, a random one first.
+    const lit = candlesAt(tier);
+    const first = int(ctx.rng, 0, lit - 1);
     const parts = Array.from({ length: n }, (_, k): WispPart => {
       const warnAt = ctx.time + k * WI.everySec;
       const activeAt = warnAt + warnFor(ctx);
-      const candle = (first + k) % CANDLES.length;
+      const candle = (first + k) % lit;
+      const at = candleAt(candle, ctx.box);
       return {
         kind: 'wisp',
         ...base(ctx, warnAt, activeAt),
         candle,
-        x: CANDLES[candle]!.x,
-        y: CANDLES[candle]!.y,
+        x: at.x,
+        y: at.y,
         vx: 0,
         vy: 0,
         speed: WI.speed * ctx.speed,
@@ -459,7 +491,11 @@ export const WISPS: AttackDef = {
 
 const WISP_RULES: PartRules<WispPart> = {
   update(p, w) {
-    if (w.time < p.activeAt) return { part: p };
+    if (w.time < p.activeAt) {
+      // Still on its candle, which may be moving with the box.
+      const at = candleAt(p.candle, w.box);
+      return { part: at.x === p.x && at.y === p.y ? p : { ...p, x: at.x, y: at.y } };
+    }
     const want = unit({ x: w.pos.x - p.x, y: w.pos.y - p.y });
     let dir: Point;
     if (!p.vx && !p.vy) {
@@ -525,7 +561,7 @@ export const RUNES: AttackDef = {
       }));
       lines = v.map((a, i) => clipToBox(box, a, v[(i + 2) % 5]!));
     } else {
-      lines = Array.from({ length: count(ctx.rng, RB.lines) }, () => {
+      lines = Array.from({ length: count(ctx.rng, RB.lines[ctx.state.hudTier - 1]!) }, () => {
         const s1 = oneOf(ctx.rng, SIDES);
         const s2 = oneOf(
           ctx.rng,
@@ -591,16 +627,23 @@ export function runeWeights(tier: Tier): { item: RuneColor; weight: number }[] {
 /**
  * The colors for this many circles at once: each different, never blue with
  * red (red in blue's only safe spot), so never two blues. Fewer if the
- * tier's colors run out.
+ * tier's colors run out. The same goes for circles still on the board
+ * (`on`; 82, section 1.1): no red while a blue is on, nor blue while a red is.
  */
-export function rollRuneColors(rng: RngState, tier: Tier, n: number): RuneColor[] {
+export function rollRuneColors(
+  rng: RngState,
+  tier: Tier,
+  n: number,
+  on: readonly RuneColor[] = [],
+): RuneColor[] {
   const out: RuneColor[] = [];
+  const has = (c: RuneColor) => out.includes(c) || on.includes(c);
   for (let k = 0; k < n; k++) {
     const left = runeWeights(tier).filter(
       (w) =>
         !out.includes(w.item) &&
-        !(w.item === 'red' && out.includes('blue')) &&
-        !(w.item === 'blue' && out.includes('red')),
+        !(w.item === 'red' && has('blue')) &&
+        !(w.item === 'blue' && has('red')),
     );
     if (!left.length) break;
     out.push(weightedPick(rng, left));
@@ -608,7 +651,13 @@ export function rollRuneColors(rng: RngState, tier: Tier, n: number): RuneColor[
   return out;
 }
 
-/** How many circles at once: 1 below Tier IV; [1–2] at IV and [2–3] at V. */
+/** Rune circles still on the board: drawing, or closed and not yet gone. */
+export const ritualsOn = (parts: readonly PartBase[], time: number): RitualPart[] =>
+  (parts as readonly (PartBase & { kind?: string })[]).filter(
+    (p): p is RitualPart => p.kind === 'ritual' && time < (p as RitualPart).endAt,
+  );
+
+/** How many circles at once: 1 below Tier III; [1–2] at III and IV, and [2–3] at V. */
 export const runeCount = (rng: RngState, tier: Tier): number => {
   const range = RI.count[tier];
   return range ? count(rng, range) : 1;
@@ -646,16 +695,27 @@ export const RITUAL: AttackDef = {
   id: 'ritual',
   name: 'Rune circle',
   kind: 'area',
+  // One at a time, or the circles would pile up (82, section 1.1).
+  waits: (s) => ritualsOn(s.parts, s.time).length > 0,
   start(ctx) {
     const tier = ctx.state.hudTier;
     const r = RI.radius[tier - 1]!;
-    const colors = rollRuneColors(ctx.rng, tier, runeCount(ctx.rng, tier));
+    const on = ritualsOn(ctx.state.parts, ctx.time).map((p) => p.color);
+    const colors = rollRuneColors(ctx.rng, tier, runeCount(ctx.rng, tier), on);
     const spots = placeRunes(ctx.rng, ctx.box, ctx.pos, r, colors.length);
     const closeAt = ctx.time + warnFor(ctx, RI.drawSec);
     const parts = spots.map((at, k): RitualPart => {
       const color = colors[k]!;
       const own = { kind: 'ritual' as const, ...base(ctx, ctx.time, closeAt) };
-      const circle = { cx: at.x, cy: at.y, r, runes: RI.runes, color };
+      const circle = {
+        cx: at.x,
+        cy: at.y,
+        r,
+        runes: RI.runes,
+        color,
+        ...(tier <= RI.sign.upToTier ? { sign: true as const } : {}),
+        ...(color === 'purple' && tier >= RI.purple.pullFarFrom ? { pullsFar: true as const } : {}),
+      };
       if (color === 'blue') {
         const bangAt = closeAt + between(ctx.rng, RI.blue.sec[0], RI.blue.sec[1]);
         const flamesAt = bangAt + RI.blue.warnSec;
@@ -667,18 +727,19 @@ export const RITUAL: AttackDef = {
           endAt: flamesAt + RI.blue.inSec + RI.blue.burnSec,
         };
       }
-      if (color === 'yellow') {
+      if (color === 'yellow' || color === 'orange') {
         return {
           ...own,
           ...circle,
-          endAt: closeAt + RI.yellow.sec,
-          nextStarAt: closeAt + RI.yellow.everySec,
+          endAt: closeAt + RI[color].sec,
+          nextStarAt: closeAt + RI[color].everySec,
           starTurn: between(ctx.rng, 0, 2 * Math.PI),
         };
       }
       return { ...own, ...circle, endAt: closeAt + RI[color].sec };
     });
-    return { parts, endsAt: 'parts' };
+    // Over once they close (82, section 1.1): the next attack comes while they last, like Freeagle's oil.
+    return { parts, endsAt: closeAt };
   },
 };
 
@@ -703,39 +764,73 @@ export const blueShape = (p: RitualPart, box: Box, share: number): Shape => ({
   in: share,
 });
 
+/** How far a ray from a point inside the box goes, along a unit vector, before the box's wall. */
+function toWall(box: Box, at: Point, d: Point): number {
+  const e = edges(box);
+  const x = d.x > 1e-9 ? (e.right - at.x) / d.x : d.x < -1e-9 ? (e.left - at.x) / d.x : Infinity;
+  const y = d.y > 1e-9 ? (e.bottom - at.y) / d.y : d.y < -1e-9 ? (e.top - at.y) / d.y : Infinity;
+  return Math.max(0, Math.min(x, y));
+}
+
+/**
+ * One star of a ring at `at`, on the ray at angle `a`: yellow's fly out from
+ * the middle; orange's start `from` radiuses out (or at the box's wall) and
+ * fly in to it, glowing there a moment first so none lands on the sprite
+ * without a warning (82, section 1.3).
+ */
+function ringStar(p: RitualPart, at: number, a: number, box: Box, id: number): RuneStarPart {
+  const way = { x: Math.cos(a), y: Math.sin(a) };
+  const star = { kind: 'runeStar' as const, id, round: p.round, warnAt: at, child: true as const };
+  if (p.color === 'orange') {
+    const O = RI.orange;
+    const middle = { x: p.cx, y: p.cy };
+    const far = Math.min(O.from * p.r, toWall(box, middle, way));
+    return {
+      ...star,
+      activeAt: at + O.showSec,
+      x0: p.cx + way.x * far,
+      y0: p.cy + way.y * far,
+      dx: -way.x,
+      dy: -way.y,
+      speed: O.speed,
+      r: RI.yellow.starRadius,
+      inTo: far,
+    };
+  }
+  return {
+    ...star,
+    activeAt: at,
+    x0: p.cx,
+    y0: p.cy,
+    dx: way.x,
+    dy: way.y,
+    speed: RI.yellow.speed,
+    r: RI.yellow.starRadius,
+  };
+}
+
 const RITUAL_RULES: PartRules<RitualPart> = {
   update(p, w) {
-    if (!ritualOn(p, w.time) || p.color !== 'yellow') return { part: p };
+    if (!ritualOn(p, w.time) || (p.color !== 'yellow' && p.color !== 'orange')) return { part: p };
     const part: RitualPart = { ...p };
-    // Stepping in (or being inside when it closes) speeds the sprite up.
-    const inside = inRitual(p, w.pos, w.time);
-    if (inside && !p.inside) part.boostUntil = w.time + RI.yellow.boostSec;
-    if (inside) part.inside = true;
-    else delete part.inside;
-    // A ring of stars from its middle, turning a little each time.
+    if (p.color === 'yellow') {
+      // Stepping in (or being inside when it closes) speeds the sprite up.
+      const inside = inRitual(p, w.pos, w.time);
+      if (inside && !p.inside) part.boostUntil = w.time + RI.yellow.boostSec;
+      if (inside) part.inside = true;
+      else delete part.inside;
+    }
+    // A ring of stars, turning a little each time: out from its middle (yellow), or in to it (orange).
+    const S = RI[p.color];
     const spawn: RuneStarPart[] = [];
     let next = p.nextStarAt ?? Infinity;
     let turn = p.starTurn ?? 0;
     while (w.time >= next && next < p.endAt) {
-      for (let k = 0; k < RI.yellow.stars; k++) {
-        const a = turn + (k * 2 * Math.PI) / RI.yellow.stars;
-        spawn.push({
-          kind: 'runeStar',
-          id: w.nextId(),
-          round: p.round,
-          warnAt: next,
-          activeAt: next,
-          child: true,
-          x0: p.cx,
-          y0: p.cy,
-          dx: Math.cos(a),
-          dy: Math.sin(a),
-          speed: RI.yellow.speed,
-          r: RI.yellow.starRadius,
-        });
+      for (let k = 0; k < S.stars; k++) {
+        spawn.push(ringStar(p, next, turn + (k * 2 * Math.PI) / S.stars, w.box, w.nextId()));
       }
-      next += RI.yellow.everySec;
-      turn += RI.yellow.turnDeg * DEG;
+      next += S.everySec;
+      turn += S.turnDeg * DEG;
     }
     part.nextStarAt = next;
     part.starTurn = turn;
@@ -766,6 +861,17 @@ const RITUAL_RULES: PartRules<RitualPart> = {
     }
     return 1;
   },
+  push(p, w) {
+    // Purple pulls toward its middle (82, section 1.2): hard inside, a little from anywhere.
+    if (p.color !== 'purple' || !ritualOn(p, w.time)) return null;
+    const to = { x: p.cx - w.pos.x, y: p.cy - w.pos.y };
+    const d = Math.hypot(to.x, to.y);
+    const pull = inRitual(p, w.pos, w.time) ? RI.purple.pull : p.pullsFar ? RI.purple.pullFar : 0;
+    if (!pull || d < 1e-6) return null;
+    // Easing off right at the middle, so it settles there instead of shaking.
+    const k = (pull * Math.min(1, d / 2)) / d;
+    return { x: to.x * k, y: to.y * k };
+  },
   // A yellow circle's speed-up lasts after it's gone.
   done: (p, w) => w.time > p.endAt + 0.2 && w.time >= (p.boostUntil ?? -1),
 };
@@ -782,8 +888,9 @@ const STAR_RULES: PartRules<RuneStarPart> = {
     const at = starAt(p, w.time);
     return [{ kind: 'circle', x: at.x, y: at.y, r: p.r }];
   },
-  // Gone once it's out of the box.
+  // Gone once it's out of the box (yellow's), or at the circle's middle (orange's).
   done(p, w) {
+    if (p.inTo !== undefined) return (w.time - p.activeAt) * p.speed >= p.inTo;
     const at = starAt(p, w.time);
     const e = edges(w.box);
     return at.x < e.left - 4 || at.x > e.right + 4 || at.y < e.top - 4 || at.y > e.bottom + 4;

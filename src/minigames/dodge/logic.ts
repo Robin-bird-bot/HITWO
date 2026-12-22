@@ -331,7 +331,11 @@ export function newDodge(
     easy: rank === 0,
     hudTier,
     boost,
-    speed: D.levels[rank].speed * (boost ? B.speed : 1) * (1 - (options.slower ?? 0)),
+    // The Woods Monster's attacks speed up by tier (82, section 1.6).
+    speed:
+      D.levels[rank].speed *
+      (animal === 'monster' ? D.monster.speedByTier[hudTier - 1]! : 1) *
+      (1 - (options.slower ?? 0)),
     pace: 1 - (options.slower ?? 0),
     fewerBees: Math.max(0, Math.round(options.fewerBees ?? 0)),
     warnExtra: Math.max(0, options.warnExtra ?? 0),
@@ -537,13 +541,20 @@ export const rainSlick = (s: DodgeState): boolean => s.weather === 'rain' && !on
  * wind's part.
  */
 function pushNow(s: DodgeState, top: number): Point {
+  const parts = partsPush(s);
+  const wind = windPush(s, top);
+  return { x: parts.x + wind.x, y: parts.y + wind.y };
+}
+
+/** What the parts push the sprite now (Wing Gust, a purple rune circle's pull), in units a second. */
+export function partsPush(s: DodgeState): Point {
   const w = worldOf(s, 0, [...s.rng] as RngState, { next: s.nextId });
   return s.parts.reduce(
     (acc, p) => {
       const v = rulesFor(p).push?.(p, w);
       return v ? { x: acc.x + v.x, y: acc.y + v.y } : acc;
     },
-    windPush(s, top),
+    { x: 0, y: 0 },
   );
 }
 
@@ -585,6 +596,7 @@ function fits(s: DodgeState, e: PoolEntry): boolean {
   const def = ATTACKS[e.attack];
   if (s.rounds.filter((r) => holdsUp(s, r)).length >= s.maxAtOnce) return false;
   if (def.secondHalf && !s.secondHalf) return false;
+  if (def.waits?.(s)) return false;
   if (def.kind === 'area' && s.rounds.some((r) => r.kind === 'area')) return false;
   if (def.kind === 'changer' && changerOn(s)) return false;
   return true;
@@ -725,9 +737,7 @@ function schedule(s0: DodgeState, rng: RngState): DodgeState {
   const overlap = running < s.maxAtOnce && nextFloat(rng) < s.overlapChance;
   return {
     ...s,
-    nextAttackAt: overlap
-      ? s.time + between(rng, D.overlapAfterSec[0], D.overlapAfterSec[1])
-      : null,
+    nextAttackAt: overlap ? s.time + between(rng, ...D.overlapAfterSec[s.hudTier]) : null,
   };
 }
 

@@ -450,6 +450,11 @@ export interface AttackDef {
   /** Only from this tier (Bullet Ring: Tier IV), whatever the level. */
   fromTier?: Tier;
   /**
+   * Whether it can't be picked now for what's still on the board (a Rune
+   * circle while one's on; 82-woods-monster-citro-tub-and-fixes.md, section 1.1).
+   */
+  waits?(s: DodgeState): boolean;
+  /**
    * It sweeps or charges across the box, so red arrows show which way during
    * its warning (26-fixes-and-wyatt-trees.md, section 3.1).
    */

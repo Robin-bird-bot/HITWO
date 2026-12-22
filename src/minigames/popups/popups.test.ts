@@ -178,17 +178,19 @@ describe('rule lines show only when they apply', () => {
     const d = POPUPS.dodge!;
     const lines = (tier: number, floor = 'none') =>
       d.rules({ animal: 'monster', tier, level: 'auto', floor }).map((r) => text(r.text));
-    const fire = 'Fire reaches the far wall. Find a column with no "!" at either end.';
+    // The words as of 82 (the top wave first, the pull and the orange circle).
+    const fire =
+      'Fire comes from the top, then the bottom. Find a column with no "!" at either end.';
     expect(lines(1)).toEqual([
       'A hiker who loses every heart is out. The others keep going.',
       fire,
-      'Rune circles slow you inside.',
+      'Rune circles pull you in and slow you.',
       'At half time the box shrinks, and the lights can go out.',
     ]);
-    expect(lines(2)).toContain('Rune circles: purple slows you, red hurts.');
+    expect(lines(2)).toContain('Rune circles: purple pulls you in and slows you, red hurts.');
     for (const tier of [3, 4, 5]) {
       expect(lines(tier)).toContain(
-        'Rune circles: purple slows you, red hurts, yellow throws stars but speeds you up, blue means get inside.',
+        'Rune circles: purple pulls you in, red hurts, yellow throws stars out but speeds you up, orange draws stars in, blue means get inside.',
       );
     }
     // With a floor line too, the four-line cap keeps the fire and the circles.
