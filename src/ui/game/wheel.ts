@@ -180,6 +180,10 @@ export function extraActionFrom(state: GameState, hiker: Hiker): string | undefi
   return undefined;
 }
 
+/** A button's cost in words: "−1 Energy", "−1 each Appetite", "Free". */
+export const costWords = (c: NonNullable<WheelAction['cost']>): string =>
+  c.icon ? `${c.text} ${c.icon === 'zap' ? 'Energy' : 'Appetite'}` : c.text;
+
 /** The wheel's buttons for this hiker (and their group), clockwise from the top: number keys press them. */
 export function wheelActions(
   state: GameState,

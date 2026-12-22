@@ -325,7 +325,7 @@ export function SectionPage({ page, index, phone, stage, live, onLink, tabButton
             <span className={styles.tryIt}>TRY IT</span>
             <p className={styles.prompt}>{demo.prompt}</p>
             <div className={styles.demoStage} data-demo={page.demo}>
-              {live && <demo.Demo phone={phone} />}
+              {live && <demo.Demo phone={phone} onLink={onLink} />}
             </div>
           </div>
         )}

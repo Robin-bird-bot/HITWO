@@ -59,7 +59,7 @@ import { PlantFlagsSetting } from '../cosmetics/PlantFlagsSetting';
 import { dayWords } from '../perfection/dayWords';
 import { MemoryLine } from '../debug/memoryStats';
 import { SuddenEnding } from '../debug/SuddenEnding';
-import { openBooklet } from '../booklet/bookletStore';
+import { openBooklet, useBooklet } from '../booklet/bookletStore';
 import { preloadBookletFonts } from '../booklet/fonts';
 import { MenuIcon } from '../menu/menuIcons';
 
@@ -325,18 +325,24 @@ export function SettingsBody({
   const simpleReels = useDeviceSetting(SIMPLE_REELS_SETTING);
   const skipCraftReveal = useSkipCraftReveal();
   const moveOn = useMoveOn();
+  const inBooklet = useBooklet().open;
   useEffect(preloadBookletFonts, []);
   return (
     <>
-      {/* The booklet, anywhere (78-the-booklet.md, section 8): from a hike, on its contents. */}
-      <button
-        type="button"
-        className={styles.booklet}
-        onClick={() => openBooklet(menu ? undefined : 'contents')}
-      >
-        <MenuIcon name="tutorial" size={34} />
-        THE BOOKLET
-      </button>
+      {/*
+       * The booklet, anywhere (78-the-booklet.md, section 8): from a hike, on
+       * its contents. Not in the booklet's own Settings demo (section 6.1).
+       */}
+      {!inBooklet && (
+        <button
+          type="button"
+          className={styles.booklet}
+          onClick={() => openBooklet(menu ? undefined : 'contents')}
+        >
+          <MenuIcon name="tutorial" size={34} />
+          THE BOOKLET
+        </button>
+      )}
       <SoundSettings />
       {/* Phone mode's switches (60-phone-controls.md, section 2), in both lists. */}
       <ControlsSettings />

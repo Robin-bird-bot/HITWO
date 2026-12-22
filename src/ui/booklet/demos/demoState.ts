@@ -13,6 +13,9 @@ import {
   type DebugOp,
   type GameState,
   type HikerSetup,
+  type Line,
+  type LineKind,
+  type Tile,
   type TileId,
 } from '../../../engine';
 import { adjacentTileIds } from '../../../engine/map';
@@ -88,3 +91,74 @@ export const atNight = (state: GameState): GameState =>
 export const DEMO_GAME = 'trail-blazes';
 /** The opportunity demo's: Hiker Dice. */
 export const DEMO_OPPORTUNITY = 'hiker-dice';
+
+/**
+ * The movement demo's trail (78, section 6.1, `move`): the trailhead, a fork
+ * (A and B), and three tiles past it, with one line of each kind:
+ *
+ *       C   D   E
+ *        \ /     \
+ *         A       B
+ *          \     /
+ *        trailhead
+ *
+ * T–A normal, T–B paved, A–C steep, A–D muddy, B–E rough. The tiles are the
+ * demo trail's own, moved and made quiet; its checkpoint stays in the section
+ * (the engine wants one) but joins nothing and isn't drawn.
+ */
+export const MOVE_TILES = ['m-head', 'm-a', 'm-b', 'm-c', 'm-d', 'm-e'] as const;
+export const MOVE_LINES: readonly { a: string; b: string; kind: LineKind }[] = [
+  { a: 'm-head', b: 'm-a', kind: 'normal' },
+  { a: 'm-head', b: 'm-b', kind: 'paved' },
+  { a: 'm-a', b: 'm-c', kind: 'steep' },
+  { a: 'm-a', b: 'm-d', kind: 'muddy' },
+  { a: 'm-b', b: 'm-e', kind: 'rough' },
+];
+/** Where each tile sits: its row (0 at the bottom) and column (two a hex). */
+const MOVE_SPOTS: Record<(typeof MOVE_TILES)[number], { row: number; col: number }> = {
+  'm-head': { row: 0, col: 0 },
+  'm-a': { row: 1, col: -1 },
+  'm-b': { row: 1, col: 1 },
+  'm-c': { row: 2, col: -2 },
+  'm-d': { row: 2, col: 0 },
+  'm-e': { row: 2, col: 2 },
+};
+
+/** The movement demo's game: the little trail, everyone on its trailhead, Day 1 Morning. */
+export function moveGame(): GameState {
+  const s = quietTrail(demoGame());
+  const sec = s.section;
+  const head = sec.tiles[sec.trailheadId]!;
+  const goal = sec.tiles[sec.checkpointId]!;
+  // Plain tiles with nodes, for the five past the trailhead.
+  const plain = Object.values(sec.tiles).filter((t) => t.kind === 'normal' && t.nodes.length);
+  const tiles: Record<TileId, Tile> = {};
+  MOVE_TILES.forEach((id, i) => {
+    const from = i === 0 ? head : plain[(i - 1) % plain.length]!;
+    tiles[id] = { ...structuredClone(from), id, ...MOVE_SPOTS[id] };
+  });
+  // Out of the way, on the bottom row: never joined, never drawn.
+  tiles[goal.id] = { ...goal, row: 0, col: 12 };
+  const lines: Line[] = MOVE_LINES.map((l, i) => ({ id: `m-line-${i}`, ...l }));
+  s.section = { ...sec, tiles, lines, trailheadId: 'm-head' };
+  delete s.section.pool;
+  delete s.section.infoboard;
+  for (const h of s.hikers) h.tileId = 'm-head';
+  return s;
+}
+
+/**
+ * The scavenge demo's game (78, section 6.1, `scavenge`): a quiet trail with
+ * everyone on a tile with Forest and River nodes (or, failing that, the
+ * first tile with nodes next to the trailhead).
+ */
+export function scavengeGame(): GameState {
+  const s = quietTrail(demoGame());
+  const both = Object.values(s.section.tiles).find(
+    (t) =>
+      t.kind === 'normal' &&
+      t.nodes.some((n) => n.type === 'forest') &&
+      t.nodes.some((n) => n.type === 'river'),
+  );
+  return debugOp(s, { kind: 'gatherAt', tileId: both?.id ?? workTile(s) });
+}
