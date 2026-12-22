@@ -10,7 +10,6 @@
  */
 import type { TraitDef } from '../../engine/effects';
 import { CLASS_AREA } from '../classes';
-import { kebabName } from '../traits/icons';
 import { STEP_EFFECTS } from './effects';
 import { STEP_EFFECTS_DEC5_A } from './effectsDec5a';
 import { STEP_EFFECTS_DEC5_B } from './effectsDec5b';
@@ -52,39 +51,15 @@ const ICONS: Readonly<Record<string, string>> = {
   'wyatt-daredevil-t1': 'rule-changer',
 };
 
-/**
- * Trait names whose file is spelled another way
- * (76-daily-paths-geocache-and-gallery.md, section 5.4).
- */
-const SPELLINGS: Readonly<Record<string, string>> = {
-  archeologist: 'archaeologist',
-  traveller: 'traveler',
-};
-
-/** "Wise III" → `wise`: the file a trait's name would have, without its II, III or IV. */
-export function nameIcon(name: string): string {
-  const file = kebabName(name.replace(/ (II|III|IV)$/, ''));
-  return SPELLINGS[file] ?? file;
-}
-
-/**
- * A step's icon: its own, or the one its chain started with. A chain with
- * none listed takes the file named after its first step (section 5.4): the
- * UI shows it when that file is on disk (`traitIconUrl`), else the class
- * glyph.
- */
+/** A step's icon: its own, or the one its chain started with. */
 export function stepIcon(stepId: string): string | undefined {
   let id: string | undefined = stepId;
-  let first: string | undefined;
   for (let guard = 0; id && guard < 5; guard++) {
     const own = ICONS[id];
     if (own) return own;
-    const found = STEPS.get(id);
-    if (!found) break;
-    first = found.step.name;
-    id = found.step.upgrades;
+    id = STEPS.get(id)?.step.upgrades;
   }
-  return first === undefined ? undefined : nameIcon(first);
+  return undefined;
 }
 
 /** "On: … Off: …" for a toggle, else its text (words already read with a hiker's levels: `atLevel`). */

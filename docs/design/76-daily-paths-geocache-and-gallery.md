@@ -445,6 +445,8 @@ These are the same chip style as the kind chips, with an icon each:
   - an upgrade's first row starts with its name in bold (`Lead the Way II.`);
   - Level 1 of Tier I is outlined.
 
+**Dropped (spec 77, section 10):** Wyatt kept the trait icons as they are, so the fallback below isn't built. Every trait shows the icon it showed before.
+
 **Icons found on the way:** the trees use their own icon for only 11 traits today. `stepIcon` in `src/content/trails/traits.ts` reads a short table. **26 more traits already have a file named after them** in `public/assets/traits/` that nothing uses:
 - Alpha Dog, Tank Butt, Trespasser, Day Napper, Wanderer, Pirate;
 - Wise, Fluff Armor, Artisan Architect, Artist, Nugget Puker;

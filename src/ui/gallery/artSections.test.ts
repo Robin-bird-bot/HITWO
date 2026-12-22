@@ -1,7 +1,8 @@
 /**
  * The Art gallery's sections (76-daily-paths-geocache-and-gallery.md,
  * section 5; tests in 5.7): each section's count, traits by unlocked owners,
- * shared traits, the icon name fallback, and unseen tiles that shake.
+ * shared traits, and unseen tiles that shake. Spec 77, section 10 dropped
+ * section 5.4's icon name fallback: trait icons stay as they are.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -9,9 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { ART_ITEMS, ART_RANGERS } from '../../content/artGallery';
 import { BIOME_IDS } from '../../content/biomes';
 import { readyHikerIds } from '../../content/hikerLocks';
-import { nameIcon, stepIcon } from '../../content/trails/traits';
 import { emptyPassList, makePass, unlockHiker, type TrailPass } from '../../store/passes';
-import { traitIconUrl } from '../traits/traitIcons';
 import { ArtBig } from './ArtBig';
 import { ArtSectionView } from './ArtSections';
 import {
@@ -172,23 +171,6 @@ describe('TRAITS (5.4)', () => {
     expect(kinds).toContain('ALWAYS ON');
     expect(kinds).toContain('ON / OFF');
     expect([...kinds].some((k) => k.startsWith('USABLE'))).toBe(true);
-  });
-});
-
-describe('the icon name fallback (5.4)', () => {
-  it('finds alpha-dog for Cody’s Alpha Dog, and its upgrade uses it too', () => {
-    expect(stepIcon('cody-leader-t1')).toBe('alpha-dog');
-    expect(traitIconUrl('cody-leader-t1')).toMatch(/traits\/alpha-dog\.png$/);
-  });
-
-  it('drops II, III and IV, and knows the two spellings', () => {
-    expect(nameIcon('Wise III')).toBe('wise');
-    expect(nameIcon('Archeologist')).toBe('archaeologist');
-    expect(nameIcon('Traveller II')).toBe('traveler');
-  });
-
-  it('the listed icons still win', () => {
-    expect(stepIcon('mom-support-t1')).toBe('dog-mom');
   });
 });
 
