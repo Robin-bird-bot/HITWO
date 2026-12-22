@@ -155,7 +155,7 @@ describe('the art sizes (66, section 4)', () => {
 
   it('every portrait has a list copy 400 px wide (or its own width), the same shape within 1%', () => {
     const full = Object.keys(PORTRAITS);
-    expect(full.length).toBeGreaterThanOrEqual(45);
+    expect(full.length).toBeGreaterThanOrEqual(44);
     for (const path of full) {
       const f = nameOf(path);
       const big = sizeOf(PORTRAITS[path], path);

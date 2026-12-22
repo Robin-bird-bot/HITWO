@@ -115,11 +115,12 @@ describe('dropping on the spots', () => {
 describe('no cloning', () => {
   it('a variant can’t join with its base hiker or another of their variants (and they’re locked)', () => {
     const withFinn = party('finn');
-    expect(blocker(withFinn, 'followerFinn')).toBe('finn');
-    expect(canPlace(withFinn, 'followerFinn', 1)).toBe(false);
-    expect(add(withFinn, 'followerFinn')).toBe(withFinn);
-    expect(blocker(party('agilityFinn'), 'followerFinn')).toBe('agilityFinn');
-    expect(blocker(party('followerFinn'), 'finn')).toBe('followerFinn');
+    expect(blocker(withFinn, 'agilityFinn')).toBe('finn');
+    expect(canPlace(withFinn, 'agilityFinn', 1)).toBe(false);
+    expect(add(withFinn, 'agilityFinn')).toBe(withFinn);
+    expect(blocker(party('agilityFinn'), 'finn')).toBe('agilityFinn');
+    // Two versions of the same hiker: Gdog's.
+    expect(blocker(party('grammyClause'), 'showqueenGdog')).toBe('grammyClause');
   });
 
   it('RANDOM fills the empty spots, keeps the picks, and never clones', () => {

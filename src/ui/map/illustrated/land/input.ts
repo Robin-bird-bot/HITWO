@@ -124,7 +124,10 @@ export function sectionLandInput(
   },
 ): LandInput {
   const bands = (opts.paletteBands ?? []).map((b) => `${b.fromRow}${b.palette}`).join(',');
-  const id = `${opts.runSeed}:${opts.sectionIndex}:${opts.cellUnits}:${section.trailheadId}:${Object.keys(section.tiles).length}:${bands}`;
+  // The biome and the tiles' ids too: the debug panel can remake a section in place in another
+  // biome, with the same trailhead id and as many tiles (79, section 3).
+  const tiles = Object.keys(section.tiles).join(',');
+  const id = `${opts.runSeed}:${opts.sectionIndex}:${opts.cellUnits}:${section.biome}:${section.trailheadId}:${tiles}:${bands}`;
   const hit = pinned.get(id);
   if (hit) return hit;
   const input = landInput(section, geo, opts);

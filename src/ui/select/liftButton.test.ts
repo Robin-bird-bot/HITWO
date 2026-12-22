@@ -122,7 +122,7 @@ describe('ADD TO PARTY (69, section 2)', () => {
   });
 
   it('a variant kept out by no cloning dims it with the list card’s own words', () => {
-    const b = liftButtonFor(party('finn'), 'followerFinn', 'open', open);
+    const b = liftButtonFor(party('finn'), 'agilityFinn', 'open', open);
     expect(b).toEqual({ kind: 'blocked', by: 'finn' });
     const html = button({ button: b, minWidth: B.minWidthPx, onAdd: noop, onTakeOut: noop });
     expect(html).toContain(inWayWords(ROSTER_BY_ID.get('finn')!.name));

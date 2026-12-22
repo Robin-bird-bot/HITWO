@@ -12274,15 +12274,41 @@ export const BALANCE = {
      * Stage px and seconds.
      */
     menu: {
-      /** The map stills, in order, looping (`public/assets/menu/maps/`). */
+      /**
+       * Every biome with a map picture (`public/assets/menu/maps/`), in
+       * `BIOME_IDS` order: Custom, the Daily and the Art gallery show these (79,
+       * section 2.2).
+       */
+      stills: [
+        'meadow',
+        'oregonCoast',
+        'highDesert',
+        'lakeCountry',
+        'borealForest',
+        'marshland',
+        'paintedHills',
+        'autumnHardwoods',
+        'alpine',
+        'lavaLands',
+        'glacierFields',
+        'nightmareLands',
+      ] as const,
+      /**
+       * The title's loop, in order, taking turns by slot. The Nightmare Lands stay
+       * out: they're Black Diamond's surprise (79, section 2.2).
+       */
       maps: [
         'meadow',
         'borealForest',
         'alpine',
         'highDesert',
         'marshland',
+        'lavaLands',
+        'oregonCoast',
         'autumnHardwoods',
         'glacierFields',
+        'lakeCountry',
+        'paintedHills',
       ] as const,
       /** The map is this wide on the stage. */
       mapWidth: 2100,

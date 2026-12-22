@@ -16,7 +16,7 @@ The roster: each character's classes, trait slots and starting traits, plus new 
 | Dogs | Ellie, Finn, Cody, Pearl, Brutus | Duke, Scarlet, Sinjon, Hershal, Kai, Boss & Gracie (Duo) |
 | Cats |  | Loki, Coco, Muffin |
 | Plush |  | Pepper, Goldie |
-| Variants |  | Follower Finn, Agility Finn, Ellie the Devourer, Nosework Ellie, Prepared Wink, Graduate Mom, Showqueen Gdog, Wywee, Grammy Clause, Lelf, Grinch, Redolf |
+| Variants |  | Follower Finn (removed Dec 21, spec 79), Agility Finn, Ellie the Devourer (removed Dec 21, spec 79), Nosework Ellie, Prepared Wink, Graduate Mom, Showqueen Gdog, Wywee, Grammy Clause, Lelf, Grinch, Redolf |
 
 ## Classes
 
@@ -109,7 +109,7 @@ A bossy Samoyed who doesn't say much, but when she does, she's loud. Loves eatin
 | T/U | Fluffy | Existing, special | When crafting with Fur, get 1 Fur back. |
 | M | Bossy | New, open to all | +1 Morale each time she moves the group. −1 Morale each time someone else moves her with the group. |
 
-**Variants:** Ellie the Devourer and Nosework Ellie (see Variants). More ideas for later:
+**Variants:** Ellie the Devourer (removed Dec 21, spec 79) and Nosework Ellie (see Variants). More ideas for later:
 
 - **Chef Ellie** (Crafter): Garbage Chef. Food she crafts can use any resources for its broad part, but always comes out Quality 1 or 2, and her Quality 1 food never gives Food Poisoning.
 - **Fluff Ellie** (Tank): Fluff Armor, like Sinjon's.
@@ -514,16 +514,16 @@ Variants are costumes or alternate versions of a hiker with a different focus.
 
 | Variant | Based on | Class | Slots | Traits |
 | --- | --- | --- | --- | --- |
-| Follower Finn | The Tagalong | Scavenger | T, U, U, M | Follower, Copydog (the Dog version of Copier), Forager, Extrinsic |
+| Follower Finn (removed Dec 21, spec 79) | The Tagalong | Scavenger | T, U, U, M | Follower, Copydog (the Dog version of Copier), Forager, Extrinsic |
 | Agility Finn |  | Scout | T, T, T, M | Fast, Scout, Backtracker, Extrovert |
-| Ellie the Devourer | The Iron Stomach | Hardy | T, U, U, M | Glutton, Lead Stomach, Garbage Gut (*new*), Foody |
+| Ellie the Devourer (removed Dec 21, spec 79) | The Iron Stomach | Hardy | T, U, U, M | Glutton, Lead Stomach, Garbage Gut (*new*), Foody |
 | Nosework Ellie |  | Scavenger | U, U, M | Nosework, Fetch, Bossy |
 | Prepared Wink | The Planner | Scout | T, T, M | Prepared, Scout, Traveler |
 | Graduate Mom | The Bargain Hunter | Moneymaker | U, U, U, M | MBA, Non-Non-Profit, Frugal, Wanderlust |
 | Showqueen Gdog | Part of the Mood Ring | Entertainer | U, U, M, M | Singer, Liberal, Show Girl, Caring |
 | Wywee | Wyatt | Tank and Support | T, T, M | Easy Mode (new), Supportive, Rain Lover |
 
-- **Garbage Gut** (*new*, special, Utility): Quality 1 food never gives her a bad condition.
+- **Garbage Gut** (*new*, special, Utility): Quality 1 food never gives her a bad condition. (removed Dec 21, spec 79)
 - **Nosework** is the old Niche Hunter, renamed: each morning a random node type is picked, and on a tile with that node she gets +3 Luck when scavenging and crafting.
 - **Showqueen Gdog:** Show Girl gives every Human on her tile +1 from each Morale gain, and Caring sets her own Morale to the lowest on her tile. Together she lifts everyone else while sharing their mood.
 
@@ -647,8 +647,8 @@ Starting builds made from traits no character used yet. Each is 2 traits plus a 
 | The Trail Boss | Tank | Leader, Stoic, Bossy | Loki |
 | The Pack Mule | Tank | Mule, Manager, Extrinsic | Not yet |
 | The Specialist | Scavenger | \[Node\] Finder, matching Thumb, Location | Not yet |
-| The Tagalong | Scavenger | Copier, Forager, Extrinsic | Follower Finn |
-| The Iron Stomach | Hardy | Glutton, Lead Stomach, Foody | Ellie the Devourer |
+| The Tagalong | Scavenger | Copier, Forager, Extrinsic | Follower Finn (removed Dec 21, spec 79) |
+| The Iron Stomach | Hardy | Glutton, Lead Stomach, Foody | Ellie the Devourer (removed Dec 21, spec 79) |
 | The Daredevil | Hardy | Thrill Seeker, Shrug Off, Thrill-Seeker (Morale) | Ben |
 | The Planner | Scout | Prepared, Scout, Traveler | Prepared Wink |
 | The Lone Crafter | Crafter | Focused, Savvy, Zen | Muffin |
@@ -668,7 +668,7 @@ Each hiker has a difficulty rating from 1 to 10: how complicated they are to pla
 | Wywee | 2 | Easy | Helps others with no upkeep |
 | Ben | 3 | Easy | Daredevil, rewards facing challenges |
 | Brutus | 3 | Easy | Random but harmless; open slot |
-| Follower Finn | 3 | Easy | Tags along and copies |
+| Follower Finn (removed Dec 21, spec 79) | 3 | Easy | Tags along and copies |
 | Hershal | 3 | Easy | Passive XP help |
 | Jackson | 3 | Easy | Forest focus, easy to follow |
 | Mom | 3 | Easy | Wants Dogs nearby, otherwise simple |
@@ -679,7 +679,7 @@ Each hiker has a difficulty rating from 1 to 10: how complicated they are to pla
 | Catie | 4 | Medium | Funny drawback, crafting focus |
 | Coco | 4 | Medium | Night-focused, avoids Dogs |
 | Cody | 4 | Medium | Takes hits for the group on purpose |
-| Ellie the Devourer | 4 | Medium | Food juggling |
+| Ellie the Devourer (removed Dec 21, spec 79) | 4 | Medium | Food juggling |
 | Erin | 4 | Medium | Wants company when crafting |
 | Gdog | 4 | Medium | Food crafter; Misophonia needs care |
 | Kai | 4 | Medium | Has to stay near Pearl to shine |

@@ -45,8 +45,8 @@ import styles from './Daily.module.css';
 
 /** The posters' tier: their usual art (as the Custom window shows them). */
 const POSTER_TIER = 3;
-/** The menu stills a biome card can show; the rest show their name on their color. */
-const STILLS: ReadonlySet<string> = new Set(BALANCE.ui.menu.maps);
+/** The biomes with a map still (all twelve); any without one shows its name on its color. */
+const STILLS: ReadonlySet<string> = new Set(BALANCE.ui.menu.stills);
 
 export interface DailyWindowProps {
   passName: string;
@@ -121,7 +121,7 @@ function Biomes({ daily }: { daily: Daily }) {
           {STILLS.has(id) ? (
             <img src={asset(`menu/maps/${id}.webp`)} alt="" draggable={false} />
           ) : (
-            // No menu still yet: the biome's own color, as the Custom window shows it.
+            // No map still: the biome's own color, as the Custom window shows it.
             <span className={styles.biomeColor} style={{ background: biome(id).passColor }} />
           )}
           <span className={styles.biomeBand}>

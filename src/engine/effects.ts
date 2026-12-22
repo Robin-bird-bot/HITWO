@@ -1042,8 +1042,6 @@ export interface Hooks {
   easesChallenges?(ctx: QueryContext): number;
   /** Leading the group onto a challenge, this hiker takes its harm instead of the others (Alpha Dog). */
   takesGroupHarm?(ctx: QueryContext): boolean;
-  /** Quality 1 food gives this hiker no bad condition (Garbage Gut). */
-  ignoresBadFood?(ctx: QueryContext): boolean;
   /** The hiker put on clothes (Stylish). */
   onEquip?(e: { item: ItemInstance }, ctx: EffectContext): void;
   /** The hiker gave something to someone this many lines away (Gracie's day). */
@@ -2773,13 +2771,7 @@ export function fireTileSleep(state: GameState, sleeper: Hiker): void {
 export function hikerHas(
   state: GameState,
   hiker: Hiker,
-  hook:
-    | 'bringsActed'
-    | 'broughtActed'
-    | 'takesGroupHarm'
-    | 'ignoresBadFood'
-    | 'skipsRevealed'
-    | 'extraToolUse',
+  hook: 'bringsActed' | 'broughtActed' | 'takesGroupHarm' | 'skipsRevealed' | 'extraToolUse',
 ): boolean {
   const ctx = queryContext(state, hiker);
   return effectSourcesFor(state, hiker).some((s) => s.hooks[hook]?.(ctx));

@@ -1,0 +1,53 @@
+const puppeteer = require('puppeteer-core'); const chromium = require('@sparticuz/chromium');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// node comp.js "STEP|STEP" outprefix  — computer layout, mouse clicks. PROBE=module runs after.
+(async () => {
+  const steps = (process.argv[2] || '').split('|').filter(Boolean);
+  const out = process.argv[3] || '/tmp/comp/c';
+  const b = await puppeteer.launch({ headless: true, args: chromium.args, executablePath: await chromium.executablePath() });
+  const p = await b.newPage();
+  await p.setViewport({ width: +(process.env.W || 1600), height: +(process.env.H || 1000), deviceScaleFactor: +(process.env.DPR || 2) });
+  p.on('pageerror', (e) => console.log('ERR', e.message));
+  await p.goto('http://localhost:5199/HITWO/', { waitUntil: 'networkidle2', timeout: 120000 });
+  await sleep(8000);
+  for (let k = 0; k < 12; k++) {
+    try { await p.evaluate(async (two) => { const m = await import('/HITWO/src/ui/app/gameStore.ts'); const have = m.passStore.getSnapshot().list.passes.map((x) => x.name); if (!have.includes('Wyatt')) m.passStore.make({ name: 'Wyatt', color: 'orange', favorite: 'gdog' }); if (two && !have.includes('Mom')) m.passStore.make({ name: 'Mom', color: 'blue', favorite: 'mom' }, { activate: false }); }, !!process.env.TWO); break; }
+    catch (e) { console.log('retry', e.message.slice(0, 80)); await sleep(4000); }
+  }
+  await p.evaluate((kv) => { for (const [k, v] of Object.entries(JSON.parse(kv))) localStorage.setItem(k, v); }, process.env.LS || '{"hike-in-the-woods/test-skip-packing":"on"}');
+  await p.reload({ waitUntil: 'networkidle2' });
+  await sleep(+(process.env.FIRST || 6000));
+  let i = 0;
+  for (const st of steps) {
+    if (st.startsWith('?')) {
+      let ok = false; for (let tries = 0; tries < 5 && !ok; tries++) { if (tries) await sleep(1500); ok = await p.evaluate((txt) => { const e = [...document.querySelectorAll('[role=button]')].find((b) => b.textContent.toUpperCase().includes(txt)); if (e) e.click(); return !!e; }, st.slice(1)); }
+      console.log('roleclick', st, ok);
+    } else if (st.startsWith('!')) {
+      let ok = false; for (let tries = 0; tries < 5 && !ok; tries++) { if (tries) await sleep(1500); ok = await p.evaluate((txt) => { const e = [...document.querySelectorAll('button')].find((b) => b.textContent.trim().toUpperCase().startsWith(txt)); if (e) e.click(); return !!e; }, st.slice(1)); }
+      console.log('jsclick', st, ok);
+    } else if (st.startsWith('@')) { const [x, y] = st.slice(1).split(',').map(Number); await p.mouse.click(x, y); }
+    else {
+      let box = null;
+      for (let tries = 0; tries < 5 && !box; tries++) {
+      if (tries) await sleep(1500);
+      box = await p.evaluate((txt) => {
+        const els = [...document.querySelectorAll('button, [role=button], a, div, span')].filter((e) => e.children.length < 6 && (e.textContent.trim().toUpperCase().startsWith(txt) || (e.getAttribute('aria-label') || '').toUpperCase().startsWith(txt)));
+        const e = els[els.length - 1];
+        if (!e) return null;
+        const r = e.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }, st);
+      }
+      console.log('click', st, box);
+      if (box) await p.mouse.click(box.x, box.y);
+    }
+    await sleep(+(process.env.WAIT || 2500));
+    if (process.env.EACH) await p.screenshot({ path: `${out}-${i}.png` });
+    i++;
+  }
+  if (process.env.PROBE) await require(process.env.PROBE)(p, out);
+  else await p.screenshot({ path: `${out}-end.png` });
+  const texts = await p.evaluate(() => [...document.querySelectorAll('button')].map((e) => e.textContent.trim()).filter(Boolean).slice(0, 40));
+  console.log(JSON.stringify(texts));
+  await b.close();
+})();

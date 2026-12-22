@@ -4,9 +4,9 @@
  * box to the next biome the game can pick there (`BALANCE.run.slots`).
  * Holding BLACK DIAMOND shows the Nightmare Lands in all three.
  *
- * The pictures are small ones made for this page (public/assets/booklet/
- * biomes/): the menu's stills, smaller, and the game's own map for the biomes
- * the menu has no still of.
+ * The pictures are the biomes' map stills (public/assets/menu/maps/), cropped
+ * to the trail and made small for this page (public/assets/booklet/biomes/):
+ * three full-size stills at once would be about 75 MB decoded on a phone.
  */
 import { useState } from 'react';
 import { asset } from '../../../config/assets';

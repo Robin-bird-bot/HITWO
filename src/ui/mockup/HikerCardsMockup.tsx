@@ -97,7 +97,7 @@ function LikeTheMockup() {
       <section className={styles.panel} style={{ left: 830, top: 724, width: 730, height: 256 }}>
         <span className={styles.label}>OPEN SLOT · LONG NAMES · VARIANTS · NO PORTRAIT YET</span>
         <div className={styles.small}>
-          {['brutus', 'grandpaSherman', 'followerFinn', 'ben', 'ellieDevourer'].map((id) => (
+          {['brutus', 'grandpaSherman', 'scarlet', 'ben', 'nathan'].map((id) => (
             <HikerCard key={id} hikerId={id} scale={0.4} />
           ))}
         </div>

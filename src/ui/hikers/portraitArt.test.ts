@@ -16,6 +16,9 @@ import {
 const files = (glob: Record<string, unknown>) =>
   Object.keys(glob).map((p) => p.slice(p.lastIndexOf('/') + 1, -'.png'.length));
 const PORTRAIT_FILES = files(import.meta.glob('/public/assets/portraits/*.png'));
+const LIST_FILES = Object.keys(import.meta.glob('/public/assets/portraits/list/*.webp')).map((p) =>
+  p.slice(p.lastIndexOf('/') + 1, -'.webp'.length),
+);
 const FAMILY_FILES = files(import.meta.glob('/public/assets/cards/family/*.png'));
 
 describe('portrait files', () => {
@@ -35,8 +38,16 @@ describe('portrait files', () => {
       expect(used.has(file), file).toBe(true);
     }
     // 31 from Phase 10b, then 7 variants and 4 holiday hikers (holiday-hikers-2),
-    // then Ben and Mindy (Dec 6, 50 section 11), then Modern Art Erin (Dec 21, 77 section 2).
-    expect(Object.keys(FACE_Y)).toHaveLength(45);
+    // then Ben and Mindy (Dec 6, 50 section 11), then Modern Art Erin (Dec 21, 77 section 2),
+    // less Follower Finn and Ellie the Devourer (Dec 21, 79 section 1).
+    expect(Object.keys(FACE_Y)).toHaveLength(43);
+  });
+
+  it('every portrait on disk, and every list copy, belongs to a hiker (79, section 5)', () => {
+    // The placeholder is the old test party's picture, not a hiker's.
+    const used = [...new Set(ROSTER.flatMap((h) => h.portrait ?? [])), 'placeholder'].sort();
+    expect([...PORTRAIT_FILES].sort()).toEqual(used);
+    expect([...LIST_FILES].sort()).toEqual(used);
   });
 
   it('every family has an icon file, the star included', () => {
@@ -73,7 +84,7 @@ describe("a hiker's picture", () => {
 
   it('every variant has its real portrait now, with a faceY (holiday-hikers-2)', () => {
     const variants = ROSTER.filter((h) => h.variantOf);
-    expect(variants).toHaveLength(13);
+    expect(variants).toHaveLength(11);
     for (const v of variants) {
       const art = portraitArt(v.id);
       expect(art.kind, v.id).toBe('portrait');
