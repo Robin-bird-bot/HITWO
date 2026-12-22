@@ -11,7 +11,6 @@
  * - **Levels** (26-fixes-and-wyatt-trees.md, section 5.1): a learned step
  *   with levels shows pips (●○○) and can be pressed again for the next one.
  */
-import { BALANCE } from '../../config/balance';
 import { CLASS_COLORS } from '../../content/classes';
 import { rolledNote } from '../../content/trails/treeKit';
 import {
@@ -39,6 +38,7 @@ import {
   type GameState,
   type Hiker,
 } from '../../engine';
+import { levelUpCost } from '../../engine/trails';
 import { stepLook, type StepLook } from './stepLook';
 
 export type StepState = 'learned' | 'open' | 'notYet';
@@ -207,7 +207,7 @@ export function levelCards(view: StepView, lookOnly = false): LevelCard[] {
   const { base, level, levels } = view;
   return Array.from({ length: levels }, (_, i): LevelCard => {
     const n = i + 1;
-    const cost = n === 1 ? view.cost : (base.levels?.[n - 2]?.cost ?? BALANCE.trails.cost.level);
+    const cost = n === 1 ? view.cost : levelUpCost(base, n - 1);
     const state: LevelState = n <= level ? 'learned' : n === level + 1 ? 'next' : 'later';
     const chip = lookOnly
       ? undefined

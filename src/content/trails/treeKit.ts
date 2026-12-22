@@ -85,7 +85,7 @@ export interface StepLevel {
   off?: Words;
   /** Parts of this level's text that changed from the level before. */
   changed?: readonly Words[];
-  /** Its own cost in points, when it isn't BALANCE.trails.cost.level. */
+  /** Its own cost in points, when it isn't its step's tier (BALANCE.trails.cost.levelByTier). */
   cost?: number;
 }
 

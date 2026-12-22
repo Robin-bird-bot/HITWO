@@ -30,11 +30,11 @@ function pass(stamps: Partial<TrailPass['stamps']> = {}): TrailPass {
 describe('the tier rows (section 3.8)', () => {
   it('earned, waiting caps, waiting on a lower tier, and what’s left', () => {
     const p = pass({
-      tier: { masterCrafter: 2 },
-      craftedByTier: [0, 0, 5, 0, 1],
-      uncollected: ['masterCrafter:2'],
+      tier: { mixedBag: 2 },
+      met: { ...pass({}).stamps.met, mixedBag: [true, true, false, false, true] },
+      uncollected: ['mixedBag:2'],
     });
-    const ends = tierRows(p, 'masterCrafter').map((r) => r.end.kind);
+    const ends = tierRows(p, 'mixedBag').map((r) => r.end.kind);
     expect(ends).toEqual(['earned', 'collect', 'reward', 'reward', 'waits']);
     expect(tierKicker(3)).toBe('SILVER · TIER III');
   });

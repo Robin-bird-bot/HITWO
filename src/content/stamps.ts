@@ -238,7 +238,7 @@ export const STAMPS: readonly StampDef[] = [
       '5 Tier III items',
       '5 Tier IV items',
       '10 Tier IV items',
-      'A Tier V item',
+      '25 Tier IV items',
     ),
   },
   {

@@ -1593,7 +1593,7 @@ export interface ItemUse {
 }
 
 /** Item tiers I–V (37-item-tiers.md). */
-export type ItemTier = 1 | 2 | 3 | 4 | 5;
+export type ItemTier = 1 | 2 | 3 | 4;
 
 export interface ItemDef {
   id: string;

@@ -17,14 +17,14 @@ const at = (id: string, q: Quality) => itemText(def(id), q);
 describe('the item list (37-item-tiers.md)', () => {
   it('has every row of the tables, and no Suggested items', () => {
     const count = (type: string) => TABLE_ITEMS.filter((i) => i.type === type).length;
-    // 49 + the Tier V placeholder; the 4 node packs merged into the Resource Pack;
+    // 49; the 4 node packs merged into the Resource Pack;
     // + the 6 new phone apps (48, section 5).
     expect(count('tool')).toBe(56);
     expect(count('clothes')).toBe(37);
     // The 33 listed, Puked Nuggets and the 9 still switched off.
     expect(count('food')).toBe(43);
     expect(count('shelter')).toBe(10);
-    // 15 listed (and Lucky Charm at V) plus the 4 retired Photo and Manual trinkets,
+    // 15 listed plus the 4 retired Photo and Manual trinkets,
     // Phase 12e's 4 catalogues, and Dec 7's Magic Dust and Magic Hammer.
     expect(count('trinket')).toBe(26);
     for (const id of ['forestPack', 'riverPack', 'wildlifePack', 'mountainPack']) {
@@ -35,16 +35,12 @@ describe('the item list (37-item-tiers.md)', () => {
     }
   });
 
-  it('every offered item has a tier from I to V; only the placeholders are V', () => {
+  it('every item has a tier from I to IV (80, section 4)', () => {
     for (const i of Object.values(ITEMS)) {
       expect(i.tier, i.id).toBeGreaterThanOrEqual(1);
-      expect(i.tier, i.id).toBeLessThanOrEqual(5);
+      expect(i.tier, i.id).toBeLessThanOrEqual(4);
     }
-    const fives = Object.values(ITEMS)
-      .filter((i) => i.tier === 5)
-      .map((i) => i.id)
-      .sort();
-    expect(fives).toEqual(['tier3Clothes', 'tier3Tool', 'tier3Trinket']);
+    expect(ITEMS.tier3Tool).toBeUndefined();
   });
 
   it('the renames keep their ids', () => {

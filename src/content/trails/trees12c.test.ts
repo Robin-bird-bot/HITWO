@@ -97,12 +97,12 @@ describe('every tree (38-hiker-trees.md)', () => {
 });
 
 describe('levels (rules 1 to 3)', () => {
-  it('a level press costs 1 point and raises one step; Tier 1 levels need no party level', () => {
+  it('a Tier I level press costs 1 point and raises one step; Tier 1 levels need no party level', () => {
     let s = toNight(trailGame([['finn', 'finn-leader']]));
     givePoints(s, 0, 3);
     s = run(s, { type: 'learnStep', hikerId: 'finn', stepId: 'finn-leader-t1' });
     expect(stepLevelOf(hiker(s, 'finn'), 'finn-leader-t1')).toBe(2);
-    expect(s.party?.points).toBe(3 - B.cost.level);
+    expect(s.party?.points).toBe(3 - B.cost.levelByTier[1]);
   });
 
   it('an upgrade keeps the earlier step’s level, and that step can still be pressed', () => {

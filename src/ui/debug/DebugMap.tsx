@@ -269,7 +269,14 @@ function TrailTile({
               {tile.narrowCapacity}
             </text>
           ) : (
-            <Icon name={special.icon} size={18} color={special.fg} x={at.x - 9} y={at.y - 31} />
+            <Icon
+              name={special.icon}
+              size={18}
+              color={special.fg}
+              halo={special.bg}
+              x={at.x - 9}
+              y={at.y - 31}
+            />
           )}
           <text x={at.x} y={at.y + 9} className={styles.tileText}>
             {special.name.toUpperCase()}

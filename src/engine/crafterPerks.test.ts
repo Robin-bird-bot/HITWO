@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { BALANCE } from '../config/balance';
 import { levelCount, STEPS } from '../content/trails/trees';
 import { deserialize, serialize } from './save';
 import { trailGame } from './test/fixtures';
@@ -26,7 +25,7 @@ describe('the crafter perks, back to Wyatt’s trees (36-phase-12b.md, section 1
     if (!back.ok) return;
     // Levels 2–3 of one and 2–4 of the other: 2 + 3 points back. (Phase 12c then resets
     // every Skill Trail, so no levels are left.)
-    expect(back.state.party?.points).toBe(1 + 5 * BALANCE.trails.cost.level);
+    expect(back.state.party?.points).toBe(1 + 5);
     const levels = (id: string) => back.state.hikers.find((h) => h.id === id)?.trails?.levels;
     expect(levels('ellie')).toBeUndefined();
     expect(levels('gdog')).toBeUndefined();

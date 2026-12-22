@@ -1,7 +1,7 @@
 /**
- * Items that aren't in 03-items.md's tables yet: the ones "still to place",
- * and the Tier III stand-ins for the Wonder and Snake Slots rewards. They do
- * nothing, and scavenging and crafting never give them.
+ * Items that aren't in 03-items.md's tables yet: the ones "still to place".
+ * They do nothing, and scavenging and crafting never give them. (The three
+ * Tier V placeholders went on Dec 21: item tiers stop at IV; 80, section 4.)
  */
 import type { ItemDef } from '../../engine/effects';
 import { item } from './build';
@@ -52,19 +52,3 @@ export const TO_PLACE: readonly ItemDef[] = [
   toPlace('magnifyingGlass', 'Magnifying Glass', 'tool', 'More Choice cards when scavenging.'),
   toPlace('phone', 'Phone', 'tool', 'Several uses: Uber Eats (a food), Call, Maps (reveal tiles).'),
 ];
-
-/**
- * The Tier V placeholders (37-item-tiers.md, section 8; they were the old
- * Tier III stand-ins). Tier V comes only by chance: an Alpine find one tier
- * up, or a big wish-list Present. None are designed yet, so they do nothing.
- */
-export const TIER_3_STAND_INS: readonly ItemDef[] = [
-  toPlace('tier3Tool', 'Tier V Tool', 'tool', 'Not designed yet.'),
-  toPlace('tier3Clothes', 'Tier V Clothes', 'clothes', 'Not designed yet.', 'body'),
-  toPlace('tier3Trinket', 'Lucky Charm', 'trinket', 'Not designed yet.'),
-].map((d): ItemDef => {
-  // Found (Tier V finds) but never crafted or sold.
-  const rest: ItemDef = { ...d, tier: 5, notSold: true };
-  delete rest.notFound;
-  return rest;
-});

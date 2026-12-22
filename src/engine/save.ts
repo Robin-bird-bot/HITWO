@@ -17,7 +17,9 @@ import { PARTY_COLORS } from '../content/partyColors';
 import { TEST_HIKERS } from '../content/testHikers';
 import { levelCount, STEPS, TREES_BY_HIKER } from '../content/trails/trees';
 import { syncTrailSlots } from './trails';
-import { ITEMS, RENAMED_ITEMS } from '../content/items';
+import { findableItems, ITEMS, RENAMED_ITEMS, type ItemsView } from '../content/items';
+import type { ItemType } from './effects';
+import { hashText, pick, seedRng } from './rng';
 import { fullMana, hasMana, withDefaults } from './items/make';
 import { shelterDeployments } from './items/shelters';
 import {
@@ -383,9 +385,49 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   70: (save) => renameCards(dec21Trees(save), { 'gone-fishin': 'citro-tub' }),
   // Dec 21, part 5 (80-trail-recap-icon-costs-and-tier-v.md, section 1.1): the
   // hike keeps a trail record for its recap. One in progress starts its record
-  // at the section it's on, with no moves (Claude's call).
-  71: (save) => trailFromHere(save),
+  // at the section it's on, with no moves (Claude's call). Item tiers stop at
+  // IV: a Tier V placeholder becomes a Tier IV item of its type (section 4).
+  71: (save) => trailFromHere(tierFourItems(save)),
 };
+
+/** The Tier V placeholders that went (80, section 4). The clothes were a Body one. */
+const TIER_FIVE_ITEMS: Readonly<Record<string, { type: ItemType; slot?: 'body' }>> = {
+  tier3Tool: { type: 'tool' },
+  tier3Clothes: { type: 'clothes', slot: 'body' },
+  tier3Trinket: { type: 'trinket' },
+};
+
+/**
+ * Each Tier V placeholder a save holds (a bag, worn, a shop, the map, a
+ * capsule) becomes a Tier IV item of its type at the same Quality, full. The
+ * save's own seed picks which, so it's the same at every load, and the trail
+ * log names it too. Clothes stay in their slot, so worn ones stay on.
+ */
+function tierFourItems(save: SaveData): SaveData {
+  const rng = seedRng(hashText(`tier-four-items-${String(save.seed)}`));
+  const swap: Record<string, string> = {};
+  for (const [id, { type, slot }] of Object.entries(TIER_FIVE_ITEMS)) {
+    const ofType = (state?: ItemsView) =>
+      findableItems(type, 4, state).filter((d) => !slot || d.slot === slot);
+    // A Custom hike with every one of them switched off still needs an item.
+    const pool = ofType(save as ItemsView);
+    swap[id] = pick(rng, pool.length ? pool : ofType()).id;
+  }
+  const walk = (v: unknown): unknown => {
+    if (isString(v)) return swap[v] ?? v;
+    if (Array.isArray(v)) return v.map(walk);
+    if (!isRecord(v)) return v;
+    const out: SaveData = Object.fromEntries(
+      Object.entries(v).map(([k, x]) => [swap[k] ?? k, walk(x)]),
+    );
+    if (!isString(v.uid) || !isString(v.itemId) || !swap[v.itemId]) return out;
+    // An item, not just its name: the old one's counters go, and it starts full.
+    const { uid, itemId, quality } = out as unknown as ItemInstance;
+    return withDefaults({ uid, itemId, ...(quality ? { quality } : {}) });
+  };
+  const { rng: own, ...rest } = save;
+  return { ...(walk(rest) as SaveData), ...(own !== undefined ? { rng: own } : {}) };
+}
 
 /** A trail record from the section the hike is on now (80, section 1.1). A save it can't read keeps none. */
 function trailFromHere(save: SaveData): SaveData {
@@ -901,6 +943,12 @@ function phase12cItems(save: SaveData): SaveData {
   return { ...out, ...(rng !== undefined ? { rng } : {}) };
 }
 
+/**
+ * What every level past the first cost before save 72 (80, section 3: now its
+ * step's tier). Refunds for steps that went before then give this back.
+ */
+const OLD_LEVEL_COST = 1;
+
 /** The four crafting steps that had levels for crafting with no Energy (Nov 27 to 28). */
 const FREE_CRAFT_STEPS = ['ellie-chef-t1', 'gdog-chef-t1', 'gdog-tailor-t1', 'wink-architect-t1'];
 
@@ -915,7 +963,7 @@ function refundFreeCraftLevels(save: SaveData): SaveData {
     for (const id of FREE_CRAFT_STEPS) {
       const level = kept[id];
       if (typeof level !== 'number') continue;
-      refund += Math.max(0, level - 1) * BALANCE.trails.cost.level;
+      refund += Math.max(0, level - 1) * OLD_LEVEL_COST;
       delete kept[id];
     }
     return { ...h, trails: { ...trails, levels: kept } };
@@ -1412,7 +1460,7 @@ function tierCostOf(id: string): number {
  */
 function dec9Trees(save: SaveData): SaveData {
   const state = save as unknown as GameState;
-  const levelCost = BALANCE.trails.cost.level;
+  const levelCost = OLD_LEVEL_COST;
   let total = 0;
   for (const h of state.hikers ?? []) {
     const trees = h.characterId ? TREES_BY_HIKER.get(h.characterId) : undefined;
@@ -1497,7 +1545,7 @@ const REWORKED_DEC21: ReadonlySet<string> = new Set([
  */
 function dec21Trees(save: SaveData): SaveData {
   const state = save as unknown as GameState;
-  const levelCost = BALANCE.trails.cost.level;
+  const levelCost = OLD_LEVEL_COST;
   let total = 0;
   for (const h of state.hikers ?? []) {
     const trees = h.characterId ? TREES_BY_HIKER.get(h.characterId) : undefined;

@@ -292,10 +292,10 @@ describe('opening a Present', () => {
     expect([...tiers('plain')].sort()).toEqual([1, 2, 3, 4]);
   });
 
-  it('the 3-resource wish list holds III or IV; the 5-resource one IV, or now and then a V', () => {
+  it('the 3-resource wish list holds III or IV; the 5-resource one always IV (80, section 4)', () => {
     expect([...tiers('tier2plus')].sort()).toEqual([3, 4]);
-    expect([...tiers('tier3')].every((t) => t === 4 || t === 5)).toBe(true);
-    expect(BALANCE.presents.tierOdds.tier3).toEqual({ 4: 95, 5: 5 });
+    expect([...tiers('tier3')]).toEqual([4]);
+    expect(BALANCE.presents.tierOdds.tier3).toEqual({ 4: 100 });
   });
 
   it('its item’s Quality rolls on the plain curve, like a found item', () => {

@@ -96,10 +96,10 @@ export const SPECIAL_LOOK: Record<SpecialSpace, SpecialLook> = {
     fg: '#F7F1E4',
     tip: 'Challenge space: a tier harder, with a bonus for passing.',
   },
-  // 49-tutorial-gallery-and-rewards.md, section 7: dark crimson, two chevrons.
+  // 49-tutorial-gallery-and-rewards.md, section 7: dark crimson; three swords (80, section 2).
   extreme: {
     name: 'Extreme Challenge',
-    icon: 'chevronsUp',
+    icon: 'swordsTriple',
     bg: BALANCE.extreme.color,
     fg: '#F7F1E4',
     tip: 'Extreme challenge space: a challenge 2 or more tiers higher, with better rewards.',

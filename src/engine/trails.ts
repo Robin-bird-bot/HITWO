@@ -116,12 +116,22 @@ export function stepCost(step: TrailStep): number {
   return B.cost.openTree;
 }
 
+/**
+ * What going up from this level of a step costs: the level's own cost
+ * (Goldie's crafter steps: 1, 2, 3), or its step's tier (Wyatt, Dec 21; 80,
+ * section 3). Another path's Tier I costs 2 to
+ * open, but 1 a level, like any Tier I.
+ */
+export function levelUpCost(step: Pick<TrailStep, 'tier' | 'levels'>, level: number): number {
+  return step.levels?.[level - 1]?.cost ?? B.cost.levelByTier[step.tier];
+}
+
 /** What a learned step's next level costs, or undefined when it's at its last level. */
 export function levelCost(h: Hiker, stepId: string): number | undefined {
   const step = STEPS.get(stepId)?.step;
   const level = stepLevelOf(h, stepId);
   if (!step || level < 1 || level >= levelCount(step)) return undefined;
-  return step.levels?.[level - 1]?.cost ?? B.cost.level;
+  return levelUpCost(step, level);
 }
 
 /** The party level a step needs (Tier 1: any). */
@@ -269,7 +279,7 @@ export function pointsSpentOn(h: Hiker): number {
     if (!place) continue;
     if (i > 0) spent += stepCost(place.step);
     const level = h.trails?.levels?.[id] ?? 1;
-    for (let l = 1; l < level; l++) spent += place.step.levels?.[l - 1]?.cost ?? B.cost.level;
+    for (let l = 1; l < level; l++) spent += levelUpCost(place.step, l);
   }
   return spent;
 }

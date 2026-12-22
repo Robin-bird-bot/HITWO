@@ -167,13 +167,13 @@ export function presentPool(tier: number, state?: ItemsView) {
 
 /**
  * The tier inside a Present of this grade (the biome's tier doesn't limit it;
- * 37-item-tiers.md, section 2: the 5-resource wish list can hold a Tier V).
+ * 37-item-tiers.md, section 2). Item tiers stop at IV (80, section 4).
  */
 export function rollPresentTier(state: GameState, grade: PresentGrade): ItemTier {
   const odds = P.tierOdds[grade];
   return weightedPick(
     state.rng,
-    ([1, 2, 3, 4, 5] as const).map((t) => ({ item: t, weight: odds[t] ?? 0 })),
+    ([1, 2, 3, 4] as const).map((t) => ({ item: t, weight: odds[t] ?? 0 })),
   );
 }
 

@@ -447,11 +447,11 @@ describe('Levels within a step (26-fixes-and-wyatt-trees.md, section 5.1)', () =
   };
   const learnIt = (stepId: string): Action => ({ type: 'learnStep', hikerId: 'wyatt', stepId });
 
-  it('a learned step is pressed again for its next level: [1] point, no party level', () => {
+  it('a learned step is pressed again for its next level: a Tier I level is [1] point, with no party level', () => {
     let s = night();
     s = run(s, learnIt('wyatt-scout-t1'));
     expect(hiker(s, 'wyatt').trails?.levels?.['wyatt-scout-t1']).toBe(2);
-    expect(s.party?.points).toBe(3 - B.cost.level);
+    expect(s.party?.points).toBe(3 - B.cost.levelByTier[1]);
     expect(s.log.at(-1)).toMatchObject({ kind: 'learned', stepId: 'wyatt-scout-t1', level: 2 });
   });
 

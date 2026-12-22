@@ -30,10 +30,11 @@ describe('finds (37-item-tiers.md, section 2)', () => {
     const n = 4000;
     for (let i = 0; i < n; i++) if (foundTier(rng, 1) === 2) higher += 1;
     expect(higher / n).toBeCloseTo(BALANCE.items.findHigher, 1);
-    expect(foundTier(seedRng(1), 5)).toBe(5); // never above Tier V
+    // Never above Tier IV (80, section 4), whatever the roll.
+    for (let seed = 1; seed <= 200; seed++) expect(foundTier(seedRng(seed), 4)).toBe(4);
   });
 
-  it('roll the biome’s shop weights; only the Alpine reaches a V (about 2.5%)', () => {
+  it('roll the biome’s shop weights; a IV stays a IV (80, section 4)', () => {
     const n = 8000;
     const share = (biome: number) => {
       const rng = seedRng(7 + biome);
@@ -51,8 +52,9 @@ describe('finds (37-item-tiers.md, section 2)', () => {
     expect(meadow(5)).toBe(0);
     const alpine = share(2);
     expect(alpine(2)).toBe(0);
-    expect(alpine(5)).toBeGreaterThan(0.015);
-    expect(alpine(5)).toBeLessThan(0.035);
+    // A quarter at IV, and one in ten of the IIIs.
+    expect(alpine(4)).toBeCloseTo(0.25 + 0.75 * BALANCE.items.findHigher, 1);
+    expect(alpine(5)).toBe(0);
   });
 
   it('shops sell by the same weights: Meadow I and II, Rainforest II and III, Alpine III and IV', () => {
@@ -190,13 +192,13 @@ describe('debug and saves', () => {
     const hikers = v7.hikers as { inventory: Record<string, unknown> }[];
     hikers[0]!.inventory = {
       bag: [{ uid: 'a', itemId: 'phone', usesLost: 1 }],
-      equipped: { body: { uid: 'b', itemId: 'tier3Clothes', wear: 2 } },
+      equipped: { body: { uid: 'b', itemId: 'harness', wear: 2 } },
       resources: {},
     };
     const loaded = deserialize(JSON.stringify({ ...v7, saveVersion: 7 }));
     if (!loaded.ok) throw new Error('not loaded');
-    // Tier V clothes last 12 days at Quality 3 now; 2 days of wear came off.
-    expect(loaded.state.hikers[0]!.inventory.equipped.body).toMatchObject({ durability: 10 });
+    // Tier IV clothes last 10 days at Quality 3; 2 days of wear came off.
+    expect(loaded.state.hikers[0]!.inventory.equipped.body).toMatchObject({ durability: 8 });
     expect(loaded.state.hikers[0]!.inventory.equipped.body).not.toHaveProperty('wear');
   });
 });

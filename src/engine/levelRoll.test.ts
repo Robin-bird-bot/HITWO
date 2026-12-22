@@ -226,8 +226,14 @@ describe('44 test 15: a level gives a roll', () => {
     expect(peekLevelRoll(fixtureGame())).toBeNull();
   });
 
-  it('Tier II costs 2 and Tier III 3', () => {
-    expect(BALANCE.trails.cost).toMatchObject({ tier2: 2, tier3: 3, openTree: 2, level: 1 });
+  it('Tier II costs 2, Tier III 3 and Tier IV 4; a level costs its tier (80, section 3)', () => {
+    expect(BALANCE.trails.cost).toEqual({
+      tier2: 2,
+      tier3: 3,
+      tier4: 4,
+      openTree: 2,
+      levelByTier: { 1: 1, 2: 2, 3: 3, 4: 4 },
+    });
   });
 
   it('an old save loads with its points and no rolls', () => {

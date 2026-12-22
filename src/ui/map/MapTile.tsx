@@ -311,7 +311,11 @@ export const MapTile = memo(function MapTile({
                 {tile.special === 'narrowPath' ? (
                   <span className={styles.capacity}>{tile.narrowCapacity}</span>
                 ) : (
-                  <Icon name={special.icon} size={small ? 17 : 22} />
+                  <Icon
+                    name={special.icon}
+                    size={small ? 17 : 22}
+                    halo={pencil ? '#EEE5CB' : special.bg}
+                  />
                 )}
               </div>
             )}
@@ -347,7 +351,7 @@ export const MapTile = memo(function MapTile({
           {tile.special === 'narrowPath' ? (
             <span className={styles.cornerNumber}>{tile.narrowCapacity}</span>
           ) : (
-            <Icon name={special.icon} size={14} strokeWidth={2.5} />
+            <Icon name={special.icon} size={14} strokeWidth={2.5} halo={special.bg} />
           )}
         </div>
       )}
