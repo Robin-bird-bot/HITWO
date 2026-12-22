@@ -39,7 +39,7 @@ import { LevelMark } from '../levels/LevelMark';
 import { portraitSrc } from '../who/passWords';
 import { possessive } from '../who/passActions';
 import { FADE_IN, fadeStyle } from '../loading/fade';
-import { loadPicture, MENU_STILLS, pictureReady } from './menuMaps';
+import { loadPicture, MAP_STILLS, pictureReady } from './menuMaps';
 import {
   canPick,
   continuePlace,
@@ -206,7 +206,7 @@ export function SlotsWindow({
                 mode={mode}
                 selected={sel === v.slot}
                 slotW={open ? SLOT_W_FOUR : SLOT_W}
-                meta={metas.get(slotArtBiome(v, MENU_STILLS))}
+                meta={metas.get(slotArtBiome(v, MAP_STILLS))}
                 onPick={() => canPick(v, mode) && setSel(v.slot)}
                 onGo={() => mode === 'continue' && canPick(v, mode) && go(v)}
               />
@@ -366,7 +366,7 @@ function DailyTile({
   const s = daily.state;
   const card = dailyCard(daily);
   const level = s.daily?.level ?? 'medium';
-  const art = slotArtBiome({ slot: 0, state: s }, MENU_STILLS);
+  const art = slotArtBiome({ slot: 0, state: s }, MAP_STILLS);
   return (
     <button
       type="button"
@@ -427,7 +427,7 @@ export function SlotTile({
   onGo(): void;
 }) {
   const pickable = canPick(view, mode);
-  const art = slotArtBiome(view, MENU_STILLS);
+  const art = slotArtBiome(view, MAP_STILLS);
   const card = slotCard(view);
   const s = view.state;
   const level = readDifficulty(view.info?.difficulty ?? s?.difficulty);

@@ -9,8 +9,10 @@ import { asset } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
 import type { MapMeta } from './menuPlan';
 
-/** The title's loop. Which biomes have a picture at all is `BALANCE.ui.menu.stills`. */
+/** The title's loop: every picture but the Nightmare Lands'. */
 export const MENU_STILLS: readonly string[] = BALANCE.ui.menu.maps;
+/** Every biome with a picture: a hike slot shows its own, the Nightmare Lands' too. */
+export const MAP_STILLS: readonly string[] = BALANCE.ui.menu.stills;
 
 const metas = new Map<string, Promise<MapMeta | null>>();
 const pictures = new Map<string, Promise<string | null>>();
@@ -28,9 +30,9 @@ export function loadMeta(id: string): Promise<MapMeta | null> {
   return p;
 }
 
-/** Every still's tile centers, in the menu's order (missing ones left out). */
-export async function loadAllMetas(): Promise<MapMeta[]> {
-  const all = await Promise.all(MENU_STILLS.map(loadMeta));
+/** These stills' tile centers, in order: the title's loop, unless told (missing ones left out). */
+export async function loadAllMetas(ids: readonly string[] = MENU_STILLS): Promise<MapMeta[]> {
+  const all = await Promise.all(ids.map(loadMeta));
   return all.filter((m): m is MapMeta => !!m);
 }
 

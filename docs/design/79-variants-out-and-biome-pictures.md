@@ -87,12 +87,12 @@ Today one list does two jobs. `BALANCE.ui.menu.maps` is both the menu's loop and
 
   `meadow, borealForest, alpine, highDesert, marshland, lavaLands, oregonCoast, autumnHardwoods, glacierFields, lakeCountry, paintedHills`
 
-- **The Nightmare Lands stay out of the loop (Claude's call):** they're Black Diamond's surprise, so the title screen doesn't show them. Their picture shows in Custom, the Daily and the gallery.
+- **The Nightmare Lands stay out of the loop (Claude's call):** they're Black Diamond's surprise, so the title screen doesn't show them. Their picture shows in Custom, the Daily and the gallery, and on a Black Diamond hike's own slot (Wyatt, Dec 22).
 
 **Readers:**
 - `src/ui/custom/CustomParts.tsx` and `src/ui/daily/DailyWindow.tsx` build their `STILLS` from `BALANCE.ui.menu.stills`.
 - `src/ui/gallery/ArtSections.tsx` does too, instead of `MENU_STILLS`.
-- `MENU_STILLS` stays the loop.
+- `MENU_STILLS` stays the loop. The hike slots read `MAP_STILLS` (`BALANCE.ui.menu.stills`) instead, so a hike in the Nightmare Lands shows them, not the Boreal Forest (added Dec 22).
 - **Fallbacks:** each one's color-and-name fallback stays, for safety. No biome uses it now.
 - **The booklet:** its `biomes` demo, when built, uses the stills the same way.
 
