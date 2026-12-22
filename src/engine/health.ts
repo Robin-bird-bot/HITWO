@@ -2,7 +2,7 @@
  * Passing out, waking and abandoning (01-design-doc.md, "Passing out,
  * abandoning, rejoining"):
  *
- * - The 3rd injury passes a hiker out. They can't act, and a countdown starts.
+ * - The level's injury (`injuryLimit`) passes a hiker out. They can't act, and a countdown starts.
  * - It drops at each camp step where no active hiker shares their tile. At 0
  *   the hiker abandons the hike and leaves the party, taking what they carry.
  * - Curing an injury below 3 wakes them (a medical item, a card's cure).

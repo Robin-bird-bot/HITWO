@@ -109,7 +109,7 @@ describe('Custom: the rules as data', () => {
     expect(r.gamesOff).toEqual([]);
     expect(r.itemsOff).toEqual([]);
     expect(r.dials.challengeShare).toBe(0.5);
-    expect(r.dials.injuryLimit).toBe(3);
+    expect(r.dials.injuryLimit).toBe(2);
     expect(r.dials).not.toHaveProperty('woodsMonsterMultiplier');
     for (const rule of CUSTOM_RULES) expect(ruleDiffers(rule, r)).toBe(false);
   });
@@ -148,15 +148,17 @@ describe('Custom: the rules as data', () => {
 
 describe('Custom: hardness (section 4)', () => {
   it("scores the four levels' own numbers on their own scale", () => {
+    // Easy and Medium pass out an injury sooner than the marks were set for
+    // (82, section 7), so each scores 0.13 more.
     expect(customHardness(levelRules('easy'))).toBeCloseTo(0, 0);
-    expect(Math.abs(customHardness(levelRules('easy')) - 0)).toBeLessThanOrEqual(0.15);
-    expect(Math.abs(customHardness(levelRules('medium')) - 1)).toBeLessThanOrEqual(0.15);
+    expect(Math.abs(customHardness(levelRules('easy')) - 0)).toBeLessThanOrEqual(0.2);
+    expect(Math.abs(customHardness(levelRules('medium')) - 1)).toBeLessThanOrEqual(0.2);
     expect(Math.abs(customHardness(levelRules('hard')) - 2)).toBeLessThanOrEqual(0.15);
     expect(customHardness(levelRules('blackDiamond'))).toBeGreaterThanOrEqual(3);
-    // The spec's own figures: about 0.05, 1.03, 1.92 and 3.4. Black Diamond's
+    // About 0.18, 1.17, 1.92 and 3.4 (the spec's 0.05 and 1.03, and the sooner limits). Black Diamond's
     // Appetite is once a day now (59, section 18): a third of a phase's 0.4.
-    expect(customHardness(levelRules('easy'))).toBeCloseTo(0.05, 2);
-    expect(customHardness(levelRules('medium'))).toBeCloseTo(1.03, 2);
+    expect(customHardness(levelRules('easy'))).toBeCloseTo(0.18, 2);
+    expect(customHardness(levelRules('medium'))).toBeCloseTo(1.17, 2);
     expect(customHardness(levelRules('hard'))).toBeCloseTo(1.92, 2);
     expect(customHardness(levelRules('blackDiamond'))).toBeCloseTo(3.4 - (0.4 * 2) / 3, 2);
     expect(customHardness(customReset())).toBeCloseTo(customHardness(levelRules('medium')), 9);
@@ -228,20 +230,16 @@ describe('Custom: hardness (section 4)', () => {
 });
 
 describe('Custom: golden caps (sections 2.6 and 5)', () => {
-  it("pays 20 for a B, 25 for an A and 35 for a P on Medium's numbers", () => {
+  it("pays 21 for a B, 27 for an A and 37 for a P on Medium's numbers (82, section 7)", () => {
     const r = customReset();
-    expect(customSummitCaps(r, G.B!)).toBe(20);
-    expect(customSummitCaps(r, G.A!)).toBe(25);
-    expect(customSummitCaps(r, G.P!)).toBe(35);
+    expect([G.B!, G.A!, G.P!].map((g) => customSummitCaps(r, g))).toEqual([21, 27, 37]);
   });
 
-  it('is ×1.18 with Random Mode, Smog, Quality Control and the Perfection Tracker: 24, 30, 41', () => {
+  it('is ×1.18 with Random Mode, Smog, Quality Control and the Perfection Tracker: 25, 32, 44', () => {
     expect(twistsMultiplier(EXAMPLE).toFixed(2)).toBe('1.39');
     expect(helpersMultiplier(EXAMPLE).toFixed(2)).toBe('0.85');
     expect(capsMultiplier(EXAMPLE).toFixed(2)).toBe('1.18');
-    expect(customSummitCaps(EXAMPLE, G.B!)).toBe(24);
-    expect(customSummitCaps(EXAMPLE, G.A!)).toBe(30);
-    expect(customSummitCaps(EXAMPLE, G.P!)).toBe(41);
+    expect([G.B!, G.A!, G.P!].map((g) => customSummitCaps(EXAMPLE, g))).toEqual([25, 32, 44]);
   });
 
   it('multiplies what is on, a pair at its step, kept within its limits', () => {

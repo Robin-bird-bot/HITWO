@@ -143,6 +143,7 @@ export const rangeWords = ({ min, max }: { min: number; max: number }) =>
  */
 export function itemRangeText(def: ItemDef, node?: ItemNode): string {
   if (!hasQuality(def) || def.fixedQuality) return itemText(def, def.fixedQuality, node);
+  if (def.rangeText) return def.rangeText;
   const raw = (key: string) => def.values?.[key];
   const text = withNode(def.text, node);
   // Optional parts: kept at the Qualities where none of their values is 0.

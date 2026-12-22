@@ -90,7 +90,11 @@ export interface DifficultySettings {
    * section 2.2). Off: the old random roll decides, and it still moves.
    */
   merchantEachBiome: boolean;
-  /** The injury that passes a hiker out (section 4): the 4th, 3rd, 2nd or 1st. */
+  /**
+   * The injury that passes a hiker out (section 4): the 3rd, 2nd, 2nd or 1st
+   * (Wyatt, Dec 22: Easy and Medium one sooner; 82-woods-monster-citro-tub-and-
+   * fixes.md, section 7).
+   */
   injuryLimit: number;
   /**
    * Black Diamond's party injuries (59-injuries-slots-and-black-diamond.md,
@@ -147,7 +151,7 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
     woodsMonsterMultiplier: 0.5,
     shopPriceMultiplier: 0.9,
     merchantEachBiome: true,
-    injuryLimit: 4,
+    injuryLimit: 3,
     partyInjuries: null,
     storm: 'off',
     stormFastLastThird: false,
@@ -178,7 +182,7 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
     woodsMonsterMultiplier: 1,
     shopPriceMultiplier: 1,
     merchantEachBiome: true,
-    injuryLimit: 3,
+    injuryLimit: 2,
     partyInjuries: null,
     storm: 'off',
     stormFastLastThird: false,

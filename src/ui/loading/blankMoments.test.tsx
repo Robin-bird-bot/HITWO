@@ -111,7 +111,7 @@ describe('1. the station’s pictures load ahead', () => {
 describe('3. the slots’ maps', () => {
   it('load as the window opens; one that wasn’t in fades in', () => {
     expect(slotsWindow).toMatch(/loadPicture\(art\)\.then/);
-    expect(slotsWindow).toMatch(/\{artIn && \(/);
+    expect(slotsWindow).toMatch(/if \(!artIn\) return null;/);
     expect(slotsWindow).toMatch(/late \? `\$\{styles\.art\} \$\{FADE_IN\}`/);
   });
 });

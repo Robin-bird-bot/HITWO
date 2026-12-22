@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { injuryLimit } from '../../config/difficulty';
 import { BALANCE } from '../../config/balance';
 import { validateAction } from '../applyAction';
 import { addCondition } from '../conditions';
@@ -50,7 +51,11 @@ describe('checking in', () => {
     let s = nearby();
     knockOut(s, 'birch');
     s = run(s, { type: 'pickUp', carrierId: 'ash', hikerId: 'birch' }, move('ash', 'C'));
-    expect(hiker(s, 'birch')).toMatchObject({ status: 'checkedIn', tileId: 'C', injuries: 3 });
+    expect(hiker(s, 'birch')).toMatchObject({
+      status: 'checkedIn',
+      tileId: 'C',
+      injuries: injuryLimit(s),
+    });
     expect(hiker(s, 'ash').carrying).toBeUndefined();
     expect(s.arrivals?.find((a) => a.hikerId === 'birch')).toMatchObject({ carried: true });
   });

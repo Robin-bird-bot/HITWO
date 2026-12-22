@@ -15,7 +15,7 @@ import { rollQuality } from '../items/make';
 import { hasQuality } from '../items/quality';
 import { RESOURCES } from '../../content/resources';
 import { int, pick, roll, shuffle, weightedPick } from '../rng';
-import type { ItemType } from '../effects';
+import type { GuaranteedCard, ItemType } from '../effects';
 import { NODE_TYPES } from '../types';
 import type {
   NodeType,
@@ -27,7 +27,7 @@ import type {
   TileNode,
   WeatherId,
 } from '../types';
-import { rollRarity, stepDown } from './rarity';
+import { rarityOdds, rollRarity, stepDown } from './rarity';
 
 export interface DealInput {
   /** The tile's node spots (a double node is two spots). */
@@ -59,6 +59,13 @@ export interface DealInput {
   resourceWeight?: Partial<Record<ResourceId, number>>;
   /** Cards dealt on top of `count`, of a set type and node (a Supply Map's Choice card). */
   extraCards?: readonly { type: ScavengeCardType; node: NodeType }[];
+  /**
+   * Cards the deal is sure to have (82-woods-monster-citro-tub-and-fixes.md,
+   * section 6: a Pickaxe and its cousins): each one's node, which the tile may
+   * not have, and the types it can be, by their usual odds. They take the first
+   * cards' places, so the deal's size doesn't change, and they're never Empty.
+   */
+  guaranteed?: readonly GuaranteedCard[];
   /**
    * The weather (Phase 10.6): each resource card has this chance to be the
    * weather's node's resources instead, even on a tile without that node.
@@ -111,8 +118,13 @@ export function canDeal(input: Pick<DealInput, 'nodes' | 'nodeWeight'>): boolean
 }
 
 export function dealCards(rng: RngState, input: DealInput): ScavengeCard[] {
-  const cards: ScavengeCard[] = [];
-  for (let i = 0; i < input.count; i++) cards.push(dealCard(rng, input, input.forceTypes?.[i]));
+  const cards = (input.guaranteed ?? [])
+    .slice(0, input.count)
+    .map((sure) => guaranteedCard(rng, input, sure));
+  const first = cards.length;
+  for (let i = first; i < input.count; i++) {
+    cards.push(dealCard(rng, input, input.forceTypes?.[i - first]));
+  }
   for (const extra of input.extraCards ?? []) {
     const spots = scavengeSpots(input).filter((s) => s.node === extra.node);
     const others = [...new Set(scavengeSpots(input).map((s) => s.node))].filter(
@@ -132,6 +144,48 @@ export function dealCards(rng: RngState, input: DealInput): ScavengeCard[] {
     cards.push(maybeEmpty(rng, card, input));
   }
   return cards;
+}
+
+/**
+ * A card the deal is sure to have (82, section 6): this node's, whether or not
+ * the tile has it. Its type is rolled as the usual draw would, among `types`
+ * only: each rarity's odds at this Luck, shared by its types' weights. The
+ * weather and Furrager can't turn it into another node's, and it's never Empty.
+ */
+function guaranteedCard(
+  rng: RngState,
+  input: DealInput,
+  { node, types }: GuaranteedCard,
+): ScavengeCard {
+  const here = scavengeSpots({ nodes: input.nodes }).filter((s) => s.node === node);
+  const bounty = here.some((s) => s.bounty);
+  const odds = rarityOdds(input.luck, input.rarityMultiplier);
+  const weightOf = (def: ScavengeCardDef) =>
+    typeWeight(def, input, bounty, false) * (input.nodeTypeWeight?.[node]?.[def.id] ?? 1);
+  const share = (rarity: Rarity) =>
+    Object.values(SCAVENGE_CARDS)
+      .filter((d) => d.rarity === rarity)
+      .reduce((sum, d) => sum + weightOf(d), 0);
+  const weights = types.map((t) => {
+    const def = SCAVENGE_CARDS[t];
+    const all = share(def.rarity);
+    return { item: def, weight: all > 0 ? (odds[def.rarity] * weightOf(def)) / all : 0 };
+  });
+  // Every type's weight at 0 (something rules them all out): any of them.
+  const any = weights.every((w) => w.weight <= 0);
+  const def = weightedPick(rng, any ? weights.map((w) => ({ ...w, weight: 1 })) : weights);
+  const card = contents(
+    rng,
+    def,
+    node,
+    bounty,
+    [],
+    input.itemTier,
+    input.resourceWeight,
+    input.itemsOff,
+    input.findHigher,
+  );
+  return multiplied(rng, card, input.multiply);
 }
 
 /** Caps cards and item cards are never Empty; every other card is a resource card. */

@@ -171,7 +171,7 @@ Keep the old ids so saves load; change the names. Art files follow the name (`ar
 | I | Crutches | 1 | Remove 1 injury for [2–4] days; then it comes back. | 1 |
 | I | Fertilizer | 1 | **Merged with Industrial Fertilizer (Wyatt).** Gain [1–5] Abundance on this tile. | 1/1/1/2/2 |
 | I | Fire Kindling | new | **New (Wyatt).** This phase, every hiker who gains Morale sitting by the fire on this tile gains [+1–3] more. | 1/1/2/2/3 |
-| I | Fishing Rod | 1 | When scavenging this phase on a tile with a River node, River resources are ×[2–4] as likely. | 2/3/3/3/4 |
+| I | Fishing Rod | 1 | When scavenging this phase, one card is sure to be River resources, a pair or better, even on a tile without a River node. At Quality 4 and 5, a Choice ×2 (spec 82, section 6). | 2/3/3/3/4 |
 | I | Pickaxe | 1 | The same for Mountain. | 2/3/3/3/4 |
 | I | Resource Pack | 1 | **The 5 packs in one (Wyatt).** Takes 2 slots in the Tier I deals. When you get it, it rolls a node (Forest, River, Wildlife or Mountain), or every node [10%]. Gives [3–5] random resources of it. | 1 |
 | I | Sack | 1 | When scavenging this phase, keep [1–2] extra cards. | 1/2/2/2/3 |

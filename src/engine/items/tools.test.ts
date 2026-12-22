@@ -4,6 +4,8 @@ import { addCondition, hasCondition } from '../conditions';
 import { makeItem, fullDurability } from './make';
 import type { Quality } from './quality';
 import { safeFrom } from '../night/nightEvents';
+import { seedRng } from '../rng';
+import { dealCards } from '../scavenge/deal';
 import { scavengeSetup } from '../scavenge/setup';
 import { addInjury, changeStat } from '../stats';
 import { ITEMS } from '../../content/items';
@@ -314,14 +316,87 @@ describe('scavenging tools', () => {
     expect(scavengeSetup(s, hiker(s, 'cedar')).count).toBe(3);
   });
 
-  it('Woodcutting Axe needs a Forest node, and makes Forest cards likelier', () => {
-    let s = fixtureGame(); // on the trailhead: no nodes
-    expect(validateAction(s, use('ash', tool(s, 'ash', 'woodcuttingAxe')))).toBe(
-      'This tile has no Forest node.',
+  // 82-woods-monster-citro-tub-and-fixes.md, section 6.
+  it('Woodcutting Axe: one card is sure to be a Forest pair or better, even without the node', () => {
+    const none = fixtureGame(); // on the trailhead: no nodes
+    expect(validateAction(none, use('ash', tool(none, 'ash', 'woodcuttingAxe')))).toBe(
+      'This tile has no nodes to scavenge.',
     );
-    s = onM();
-    s = run(s, use('ash', tool(s, 'ash', 'woodcuttingAxe')));
-    expect(scavengeSetup(s, hiker(s, 'ash')).nodeWeight).toEqual({ forest: 3 });
+    for (let seed = 1; seed <= 40; seed++) {
+      let s = onM();
+      s.rng = seedRng(seed);
+      // Bare land, and a tile with no Forest node.
+      s.abundance = 0;
+      s.section.tiles[hiker(s, 'ash').tileId]!.nodes = [{ type: 'river', revealed: true }];
+      const size = scavengeSetup(s, hiker(s, 'ash')).count;
+      s = run(s, use('ash', tool(s, 'ash', 'woodcuttingAxe', 3)), SCAVENGE('ash'));
+      const cards = s.scavenge!.cards;
+      expect(cards).toHaveLength(size);
+      expect(cards[0]!.node).toBe('forest');
+      expect(['pair', 'x2', 'trio', 'x3']).toContain(cards[0]!.type);
+      expect(cards[0]!.empty).toBeUndefined();
+      expect(cards.slice(1).every((c) => c.node !== 'forest')).toBe(true);
+    }
+  });
+
+  it('at Quality 4 and 5 it’s a Choice ×2 of that node, and two tools give a card each', () => {
+    for (const quality of [4, 5] as const) {
+      let s = onM();
+      s.section.tiles[hiker(s, 'ash').tileId]!.nodes = [{ type: 'river', revealed: true }];
+      s = run(
+        s,
+        use('ash', tool(s, 'ash', 'pickaxe', quality)),
+        use('ash', tool(s, 'ash', 'shears', 2)),
+        SCAVENGE('ash'),
+      );
+      const cards = s.scavenge!.cards;
+      expect(cards).toHaveLength(3);
+      expect(cards[0]).toMatchObject({
+        type: 'choiceX2',
+        node: 'mountain',
+        pick: { count: 1, from: 'mountain', each: 2 },
+      });
+      expect(cards[1]!.node).toBe('wildlife');
+    }
+  });
+
+  it('the sure card is only for this phase, and the weather can’t change it', () => {
+    let s = onM();
+    s.weather = { ...s.weather!, today: 'rain' };
+    s = run(s, use('ash', tool(s, 'ash', 'pickaxe')));
+    const setup = scavengeSetup(s, hiker(s, 'ash'));
+    expect(setup.guaranteed).toEqual([{ node: 'mountain', types: ['pair', 'x2', 'trio', 'x3'] }]);
+    const always = {
+      ...setup,
+      weatherSwap: { weather: 'rain' as const, node: 'river' as const, chance: 1 },
+    };
+    for (let seed = 1; seed <= 20; seed++) {
+      const [sure, ...rest] = dealCards(seedRng(seed), always);
+      expect(sure!.node).toBe('mountain');
+      expect(sure!.weather).toBeUndefined();
+      expect(rest.some((c) => c.node === 'mountain')).toBe(false);
+    }
+    s = run(s, END);
+    expect(scavengeSetup(s, hiker(s, 'ash')).guaranteed).toBeUndefined();
+  });
+
+  it('more Luck makes the sure card a rarer one more often', () => {
+    const rare = (luck: number) => {
+      let n = 0;
+      const rng = seedRng(7);
+      for (let i = 0; i < 600; i++) {
+        const [card] = dealCards(rng, {
+          nodes: [{ type: 'river', revealed: true }],
+          abundance: 0,
+          luck,
+          count: 1,
+          guaranteed: [{ node: 'forest', types: ['pair', 'x2', 'trio', 'x3'] }],
+        });
+        if (card!.rarity === 'rare') n += 1;
+      }
+      return n;
+    };
+    expect(rare(5)).toBeGreaterThan(rare(-5) * 1.2);
   });
 
   it('Swiss Army Knife favors the picked resource, which needs its node here', () => {

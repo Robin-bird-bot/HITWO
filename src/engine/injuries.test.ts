@@ -109,7 +109,8 @@ describe('every injury says where it came from (59, section 1)', () => {
   });
 
   it('a stat at 0, a chosen injury and a passing out carry theirs', () => {
-    const s = createGame({ seed: 3, hikers: STARTING_PARTY, difficulty: 'medium' });
+    // Easy: 3 injuries, one for each cause (82, section 7).
+    const s = createGame({ seed: 3, hikers: STARTING_PARTY, difficulty: 'easy' });
     const h = active(s)[0]!;
     changeStat(s, h, 'appetite', -99, 'test');
     expect(s.log.findLast((e) => e.kind === 'injury')).toMatchObject({

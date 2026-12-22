@@ -120,7 +120,7 @@ describe('Custom: the Items grid (3.2)', () => {
 });
 
 describe('Custom: the window', () => {
-  it('opens on Medium’s numbers the first time: CUSTOM · SLOT n, eight tabs, hardness 1.0', () => {
+  it('opens on Medium’s numbers the first time: CUSTOM · SLOT n, eight tabs, hardness 1.2 (82, section 7)', () => {
     const html = render();
     expect(html).toContain('CUSTOM · SLOT 2');
     expect(html).toContain('Custom Hike');
@@ -137,9 +137,9 @@ describe('Custom: the window', () => {
       expect(html).toContain(`<span>${name}</span>`);
     }
     expect(html).toContain('HARDNESS');
-    expect(html).toContain('>1.0<');
+    expect(html).toContain('>1.2<');
     expect(html).toContain('ABOUT MEDIUM');
-    expect(html).toContain('HALF GOLDEN CAPS · ABOUT <b>20</b> FOR A B, <b>25</b> FOR AN A');
+    expect(html).toContain('HALF GOLDEN CAPS · ABOUT <b>21</b> FOR A B, <b>27</b> FOR AN A');
     expect(html).not.toContain('MEDIUM: ');
   });
 
@@ -193,9 +193,9 @@ describe('Custom: the window', () => {
       twists: { randomMode: 1, smog: 1, qualityControl: 1 },
       helpers: ['perfectionTracker'],
     };
-    expect(capsLine(r)).toEqual({ kind: 'half', times: '×1.18', b: 24, a: 30 });
-    expect(capsLine(customReset())).toEqual({ kind: 'half', times: null, b: 20, a: 25 });
-    expect(hardnessView(r)).toEqual({ value: 1, words: 'ABOUT MEDIUM' });
+    expect(capsLine(r)).toEqual({ kind: 'half', times: '×1.18', b: 25, a: 32 });
+    expect(capsLine(customReset())).toEqual({ kind: 'half', times: null, b: 21, a: 27 });
+    expect(hardnessView(r)).toEqual({ value: 1.2, words: 'ABOUT MEDIUM' });
   });
 
   it('greys the tier under Random Mode, and the night events under No Night Events', () => {

@@ -243,6 +243,7 @@ describe('each shelter’s own effect', () => {
 
   it('Medic Tent: heals 1 injury the first time each hiker sleeps there in each biome', () => {
     let s = toNight(fixtureGame());
+    s.difficulty = 'easy'; // up with 2 injuries
     place(s, 'ash', 'L');
     addInjury(s, hiker(s, 'ash'), 'test', { source: { kind: 'other' } });
     addInjury(s, hiker(s, 'ash'), 'test', { source: { kind: 'other' } });

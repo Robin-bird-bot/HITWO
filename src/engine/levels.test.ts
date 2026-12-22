@@ -22,6 +22,7 @@ import { monsterChance } from './challenges/woodsMonster';
 import { hitChance, safeFrom } from './night/nightEvents';
 import { createGame } from './newGame';
 import { lastSectionIndex, pickRunBiomes } from './run';
+import { deserialize, serialize } from './save';
 import { rarityOdds } from './scavenge/rarity';
 import { fullLengthBonus, scoreHike, type ScoreInputs, type ScoreOptions } from './score';
 import { openStation } from './station/stock';
@@ -54,7 +55,7 @@ describe('levels: the hike’s saved shape (54, sections 2 and 3)', () => {
     expect(s.difficulty).toBeUndefined();
     expect(s).toMatchObject({ sectionRows: 5, length: 'full', rules: { storm: 'off' } });
     expect(s.runBiomes).toHaveLength(3);
-    expect(injuryLimit(s)).toBe(3);
+    expect(injuryLimit(s)).toBe(2);
   });
 
   it('biome counts: Easy and Medium 2 at normal, 3 at full; Hard always 3; Black Diamond 1', () => {
@@ -313,8 +314,8 @@ describe('levels: shop prices (54, section 2)', () => {
 
 describe('levels: injuries (54, section 4)', () => {
   it.each([
-    ['easy', 4],
-    ['medium', 3],
+    ['easy', 3],
+    ['medium', 2],
     ['hard', 2],
     ['blackDiamond', 1],
   ] as const)('%s: the injury that passes them out is number %i', (level, limit) => {
@@ -336,6 +337,37 @@ describe('levels: injuries (54, section 4)', () => {
     // Curing below the limit wakes them.
     cureInjuries(s, ash, 1, 'test');
     expect(ash.status).toBe('active');
+  });
+});
+
+// 82-woods-monster-citro-tub-and-fixes.md, section 7.
+describe('levels: a hike from before the limits came down', () => {
+  it('a Medium hiker passes out at the 2nd injury', () => {
+    const s = hike('medium');
+    const h = s.hikers[0]!;
+    addInjury(s, h, 'test', { source: { kind: 'other' } });
+    expect(h.status).toBe('active');
+    addInjury(s, h, 'test', { source: { kind: 'other' } });
+    expect(h.status).toBe('passedOut');
+  });
+
+  it('a hiker already at the limit is up when the hike loads, and goes at the next injury', () => {
+    const s = hike('medium');
+    s.hikers[0]!.injuries = 2;
+    const read = deserialize(serialize(s));
+    if (!read.ok) throw new Error(read.reason);
+    const h = read.state.hikers[0]!;
+    expect(h).toMatchObject({ status: 'active', injuries: 2 });
+    addInjury(read.state, h, 'test', { source: { kind: 'other' } });
+    expect(h).toMatchObject({ status: 'passedOut', injuries: 2 });
+  });
+
+  it('a hiker out cold with an injury too many wakes with one cured', () => {
+    const s = hike('medium');
+    const h = s.hikers[0]!;
+    Object.assign(h, { injuries: 3, status: 'passedOut', countdown: 2 });
+    cureInjuries(s, h, 1, 'test');
+    expect(h).toMatchObject({ status: 'active', injuries: 1 });
   });
 });
 

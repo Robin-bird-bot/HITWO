@@ -31,13 +31,13 @@ describe('the slot’s level tag', () => {
 });
 
 describe('the injury pips', () => {
-  it('Easy shows 4, Medium 3, Hard 2, Black Diamond 1, and an old save 3', () => {
+  it('Easy shows 3, Medium 2, Hard 2, Black Diamond 1, and an old save 2', () => {
     const s = fixtureGame();
-    expect(injuryLimit(s)).toBe(3);
+    expect(injuryLimit(s)).toBe(2);
     const pips = (['easy', 'medium', 'hard', 'blackDiamond'] as const).map((difficulty) =>
       injuryLimit({ ...s, difficulty }),
     );
-    expect(pips).toEqual([4, 3, 2, 1]);
+    expect(pips).toEqual([3, 2, 2, 1]);
   });
 });
 

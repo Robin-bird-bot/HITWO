@@ -753,7 +753,9 @@ export const BALANCE = {
      * packing [1], prices [0.5]; III → IV → V [3], Always V [3.5]; +[0.4] an
      * Appetite a phase, +[0.15] the Merchant now and then, −[0.1] an
      * opportunity, −[0.1] a starting level, +[0.15] a Nightmare Lands biome;
-     * "about" a level within [0.25].
+     * "about" a level within [0.25]. The injuries' marks are the limits' own
+     * from before Easy and Medium came down one (82-woods-monster-citro-tub-
+     * and-fixes.md, section 7), so those two score 0.18 and 1.17 now.
      */
     hardness: {
       weights: {
@@ -1358,7 +1360,11 @@ export const BALANCE = {
     fertilizer: { abundance: [1, 5] },
     fireKindling: { morale: [1, 3] },
     /** Fishing Rod, Pickaxe, Shears and Woodcutting Axe. */
-    nodeTools: { mult: [2, 4] },
+    /**
+     * The four gathering tools' sure card (82, section 6): 1 at the Qualities
+     * where it's a pair or better, and 1 where it's a Choice ×2 (Wyatt: 4 and 5).
+     */
+    nodeTools: { pair: [1, 1, 1, 0, 0], choice: [0, 0, 0, 1, 1] },
     resourcePack: { resources: [3, 5] },
     sack: { cards: [1, 2] },
     stuffedAnimal: { morale: [1, 3] },

@@ -17,7 +17,15 @@ import {
 import { customHardness, shownHardness } from '../../engine/custom';
 import { runBiomes } from '../../engine/run';
 import { hikeScore } from '../../engine/score';
-import { SLOT_INDEXES, type SlotIndex, type SlotInfo, type TrailPass } from '../../store/passes';
+import {
+  SLOT_INDEXES,
+  type SlotIndex,
+  type SlotInfo,
+  type SlotPlace,
+  type TrailPass,
+} from '../../store/passes';
+import { DAILY_THEME_BY_ID } from '../../content/dailies';
+import { dateWords, olderTryWords, type DailyTry } from '../daily/dailyWords';
 import { whenWords } from '../who/passWords';
 
 export type MenuWindow =
@@ -258,14 +266,28 @@ export function slotViews(pass: TrailPass, peek: (slot: SlotIndex) => LoadResult
 }
 
 /**
- * The slot Continue opens: the last-played unfinished one, else the first
- * unfinished. (The daily slot's try is the menu's own: 74, section 4.6.)
+ * The one of the 3 slots Continue starts on: the last-played unfinished one,
+ * else the first unfinished. (With the daily slot's try: `continuePlace`.)
  */
 export function continueSlot(pass: TrailPass, views: readonly SlotView[]): SlotView | null {
   const last =
     pass.lastSlot === null || pass.lastSlot === 'daily' ? undefined : views[pass.lastSlot];
   if (last?.kind === 'hike') return last;
   return views.find((v) => v.kind === 'hike') ?? null;
+}
+
+/**
+ * What Continue starts on (82-woods-monster-citro-tub-and-fixes.md, section
+ * 5): the last hike played, the daily slot's unfinished try too; else a slot's
+ * unfinished hike; else the daily's try. Null: nothing to continue.
+ */
+export function continuePlace(
+  pass: TrailPass,
+  views: readonly SlotView[],
+  daily: DailyTry | null,
+): SlotPlace | null {
+  if (daily && pass.lastSlot === 'daily') return 'daily';
+  return continueSlot(pass, views)?.slot ?? (daily ? 'daily' : null);
 }
 
 /** Continue's line: SLOT 2 · BOREAL FOREST · DAY 4. */
@@ -311,6 +333,10 @@ export function mainAction(
   if (mode === 'continue') return view.kind === 'hike' ? 'continue' : null;
   return view.kind === 'hike' ? 'replace' : 'start';
 }
+
+/** The Daily's card's tag in Continue's slots: TODAY'S DAILY, or an earlier day's (Claude's call). */
+export const dailyTag = (daily: DailyTry): string =>
+  daily.older ? `DAILY · ${dateWords(daily.dayKey)}` : 'TODAY’S DAILY';
 
 const PHASE = { morning: 'MORNING', afternoon: 'AFTERNOON', night: 'NIGHT' } as const;
 
@@ -375,8 +401,29 @@ export function slotFootLine(view: SlotView | undefined, pass: TrailPass, now: D
   return parts.join(' · ');
 }
 
+/** The words on the Daily's card: its theme, then as a slot's (82, section 5). */
+export function dailyCard(daily: DailyTry): SlotCard {
+  const s = daily.state;
+  return {
+    ...slotCard({ slot: 0, kind: 'hike', state: s, problem: null, info: null }),
+    title: DAILY_THEME_BY_ID.get(s.daily?.themeId ?? '')?.name ?? 'Daily Challenge',
+  };
+}
+
+/** The footer's middle line with the Daily's card picked. */
+export function dailyFootLine(daily: DailyTry, pass: TrailPass, now: Date): string {
+  const parts = daily.older ? [olderTryWords(daily.dayKey)] : [dailyTag(daily)];
+  if (pass.lastSlot === 'daily' && pass.lastPlayed) {
+    parts.push(`LAST PLAYED ${whenWords(pass.lastPlayed, now)}`);
+  }
+  return parts.join(' · ');
+}
+
 /** Which still a slot's art shows: its hike's biome, or that biome's slot's first (no still yet). */
-export function slotArtBiome(view: SlotView, stills: readonly string[]): string {
+export function slotArtBiome(
+  view: Pick<SlotView, 'slot' | 'state'>,
+  stills: readonly string[],
+): string {
   const id =
     view.state?.section.biome ?? (['meadow', 'borealForest', 'alpine'] as const)[view.slot];
   return stills.includes(id) ? id : BIOMES[id].base;

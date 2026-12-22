@@ -430,7 +430,7 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
       case 'healed':
         lines.push({
           id: e.id,
-          text: `${name(e.hikerId)} healed ${e.healed === 1 ? 'an injury' : `${e.healed} injuries`} (${e.cause}): ${e.injuries} of 3 left.`,
+          text: `${name(e.hikerId)} healed ${e.healed === 1 ? 'an injury' : `${e.healed} injuries`} (${e.cause}): ${e.injuries} of ${injuryLimit(state)} left.`,
           tone: 'rest',
         });
         break;

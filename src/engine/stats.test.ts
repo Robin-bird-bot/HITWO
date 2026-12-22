@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { injuryLimit } from '../config/difficulty';
 import { changeStat } from './stats';
 import { fixtureGame, hiker, place } from './test/fixtures';
 import { isExhausted, isFamished, isFatigued, isHungry, thresholdStates } from './thresholds';
@@ -80,12 +81,12 @@ describe('changeStat', () => {
     expect(h.injuries).toBe(0);
   });
 
-  it('makes the hiker pass out on the 3rd injury', () => {
+  it('makes the hiker pass out on the limit’s injury', () => {
     const s = fixtureGame();
     const h = hiker(s, 'ash');
-    h.injuries = 2;
+    h.injuries = injuryLimit(s) - 1;
     changeStat(s, h, 'energy', -10, 'test');
-    expect(h.injuries).toBe(3);
+    expect(h.injuries).toBe(injuryLimit(s));
     expect(h.status).toBe('passedOut');
     expect(s.log.map((e) => e.kind)).toContain('passedOut');
   });

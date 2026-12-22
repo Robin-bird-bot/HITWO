@@ -61,7 +61,7 @@ import { hikerName, passHex, portraitSrc } from '../who/passWords';
 import { whiteFlash } from './flashStore';
 import {
   continueLine,
-  continueSlot,
+  continuePlace,
   MENU_BUTTONS,
   menuPress,
   menuStep,
@@ -192,14 +192,14 @@ export function MenuScreen({
   }, [win]);
 
   const views = slotViews(pass, (slot) => passStore.peekSlot(pass.id, slot));
-  const cont = continueSlot(pass, views);
   // The Daily Challenge (74, sections 4.6 and 4.10): today, the try in the daily slot, and the
-  // day's daily for this pass. Continue opens that try when it was the pass's last hike.
+  // day's daily for this pass. That try is one of Continue's cards (82-woods-monster-citro-
+  // tub-and-fixes.md, section 5).
   const today = todayKey(now);
   const dailyTry = dailyTryOf(passStore.peekSlot(pass.id, 'daily'), today);
-  const dailyCont = pass.lastSlot === 'daily' ? dailyTry : null;
+  const cont = continuePlace(pass, views, dailyTry);
   const daily = dailyFor(today, { unlocked: pass.record.unlocked, dev: debugEnabled() });
-  const buttons = MENU_BUTTONS.filter((b) => b.id !== 'continue' || dailyCont || cont);
+  const buttons = MENU_BUTTONS.filter((b) => b.id !== 'continue' || cont !== null);
 
   const [metas, setMetas] = useState<ReadonlyMap<string, MapMeta>>(new Map());
   useEffect(() => {
@@ -295,10 +295,6 @@ export function MenuScreen({
   };
 
   const pick = (id: MenuButtonId) => {
-    if (id === 'continue' && dailyCont) {
-      onContinue('daily');
-      return;
-    }
     const press = menuPress(id);
     if ('soon' in press) {
       const label = MENU_BUTTONS.find((x) => x.id === id)?.label ?? '';
@@ -391,10 +387,10 @@ export function MenuScreen({
             const line =
               b.id !== 'continue'
                 ? b.line
-                : dailyCont
-                  ? dailyContinueLine(dailyCont)
-                  : cont
-                    ? continueLine(cont)
+                : cont === 'daily' && dailyTry
+                  ? dailyContinueLine(dailyTry)
+                  : cont !== null && cont !== 'daily'
+                    ? continueLine(views[cont]!)
                     : b.line;
             return (
               <button
@@ -582,6 +578,7 @@ export function MenuScreen({
           views={views}
           mode={win === 'slotsContinue' ? 'continue' : 'new'}
           newMode={newMode}
+          daily={dailyTry}
           metas={metas}
           now={now}
           // A pass and play hike's slots go back to How do you take turns?.

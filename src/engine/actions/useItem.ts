@@ -255,10 +255,7 @@ function uselessReason(
   if (use.map) return mapUseReason(state, user, use.map, action.choice);
   if (use.boost) {
     const b = use.boost;
-    if (b.needsNode && !tileNodeTypes(state, user.tileId).includes(b.needsNode)) {
-      return `This tile has no ${NODE_NAME[b.needsNode]} node.`;
-    }
-    if (b.once && tileNodeTypes(state, user.tileId).length === 0) {
+    if ((b.once || b.needsNodes) && tileNodeTypes(state, user.tileId).length === 0) {
       return 'This tile has no nodes to scavenge.';
     }
     const already = b.tile
