@@ -10,12 +10,26 @@
  * when it can (sand.ts); snow's snow patches the same
  * (53-dec-7-fixes-games-and-dodge-weather.md, section 9.3). In a heat wave
  * it likes a sun spot (9.4), and in the wind it leans into the gusts (9.2).
+ *
+ * It steps out of a purple rune circle, which pulls it in and slows it, and
+ * leans against the pull; and it keeps off an orange one's middle, where the
+ * stars meet (82-woods-monster-citro-tub-and-fixes.md, sections 1.2 and 1.3).
  */
 import { BALANCE } from '../../config/balance';
 import { nextFloat } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { edges, SPRITE_HALF, type Box } from './geometry';
-import { blocksNow, effectiveBox, hitShapes, liveShapes, step, type DodgeState } from './logic';
+import {
+  blocksNow,
+  effectiveBox,
+  hitShapes,
+  liveShapes,
+  partSpeed,
+  partsPush,
+  step,
+  type DodgeState,
+} from './logic';
+import { flameShapes, ritualRadius, ritualsOn } from './attacks/monster';
 import { onSandAt, sandWaypoint } from './sand';
 import { touches, type Point, type Shape } from './shapes';
 import type { Part } from './types';
@@ -53,15 +67,21 @@ function through(shapes: readonly Shape[], a: Point, b: Point): boolean {
 const slowCells = (s: DodgeState): readonly number[] => s.sand ?? s.snowCells ?? [];
 
 /**
- * Leaning into the wind (53, section 9.2): the way to go, as a speed, less
- * the gust's push, as an input (up to length 1).
+ * Leaning into the wind (53, section 9.2) and against a purple rune circle's
+ * pull (82, section 1.2): the way to go, as a speed, less the push, as an
+ * input (up to length 1).
  */
 function lean(s: DodgeState, way: Point): Point {
-  const push = windPush(s);
-  if (!push.x && !push.y) return way;
-  const top = D.moveSpeed;
+  const wind = windPush(s);
+  const pull = ritualsOn(s.parts, s.time).length ? partsPush(s) : { x: 0, y: 0 };
+  if (!wind.x && !wind.y && !pull.x && !pull.y) return way;
+  // In a purple circle the sprite is slower, so the same push takes more leaning.
+  const top = D.moveSpeed * (pull.x || pull.y ? partSpeed(s) : 1);
   const k = D.weather.wind.botLean;
-  const v = { x: way.x * top - push.x * k, y: way.y * top - push.y * k };
+  const v = {
+    x: way.x * top - wind.x * k - pull.x,
+    y: way.y * top - wind.y * k - pull.y,
+  };
   const len = Math.hypot(v.x, v.y) / top;
   return len > 1 ? { x: v.x / top / len, y: v.y / top / len } : { x: v.x / top, y: v.y / top };
 }
@@ -106,12 +126,31 @@ export function dodgeBot(
     const blocks = blocksNow(s);
     const sand = slowCells(s);
     const spots = (s.sun?.spots ?? []).map(spotAt);
+    // Rune circles to keep out of: purple (as big as it'll soon be) and orange's middle.
+    const circles = ritualsOn(s.parts, s.time).flatMap((p) =>
+      p.color === 'purple'
+        ? [{ x: p.cx, y: p.cy, r: ritualRadius(p, s.time + 0.5) + SPRITE_HALF.w }]
+        : p.color === 'orange'
+          ? [{ x: p.cx, y: p.cy, r: p.r / 2 }]
+          : [],
+    );
     let best: Point = s.pos;
     let bestScore = Infinity;
     // Spots across the box, plus the Woods Monster's gaps: the fire's safe
     // columns and the middle of a blue rune circle (76, section 9).
     const rows = Array.from({ length: 7 }, (_, j) => e.top + 8 + ((box.h - 16) * j) / 6);
-    const burning = liveShapes(s, ['flame']);
+    // The Woods Monster's fire: what burns now, and what rises before the bot
+    // could get across (the second wave, once the first has gone).
+    const burning = [
+      ...liveShapes(s, ['flame']),
+      ...s.parts.flatMap((p) =>
+        p.kind === 'flame' &&
+        p.activeAt + p.riseSec > s.time &&
+        p.activeAt - s.time < D.fire.botSoonSec
+          ? flameShapes(p, box, p.activeAt + p.riseSec)
+          : [],
+      ),
+    ];
     const places: Point[] = [
       ...Array.from({ length: 9 }, (_, i) => e.left + 8 + ((box.w - 16) * i) / 8).flatMap((x) =>
         rows.map((y) => ({ x, y })),
@@ -143,9 +182,12 @@ export function dodgeBot(
         const sunny = spots.some((c) => Math.hypot(p.x - c.x, p.y - c.y) <= D.weather.heat.spotR)
           ? D.weather.heat.botWant
           : 0;
-        // Never across the Woods Monster's fire while it burns (76, section 9.1).
+        // Never across the Woods Monster's fire while it burns or is about to (76, section 9.1).
         const across = burning.length && through(burning, s.pos, p) ? 3 : 0;
-        const score = danger(shapes, p) + far + edge + sandy - sunny + across;
+        const pulled = circles.some((c) => Math.hypot(p.x - c.x, p.y - c.y) < c.r)
+          ? D.ritual.botAvoid
+          : 0;
+        const score = danger(shapes, p) + far + edge + sandy - sunny + across + pulled;
         if (score < bestScore) {
           bestScore = score;
           best = p;

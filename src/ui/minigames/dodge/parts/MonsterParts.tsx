@@ -2,8 +2,9 @@
  * Drawing the Woods Monster's attacks (docs/design/12-minigames-dodge.md,
  * section 12; mockups 14, 15, 18 and 19): fire to the far wall (76, section
  * 9.1), the long arms, grasping hands and their cracks, candle wisps, rune
- * beams, rune circles in their colors (76, section 9.2) and Glare. Darkness is drawn by the Dodge screen itself,
- * over the box.
+ * beams, rune circles in their colors (76, section 9.2) with their signs (82,
+ * section 1.4) and Glare. Darkness is drawn by the Dodge screen itself, over
+ * the box.
  */
 import { BALANCE } from '../../../../config/balance';
 import {
@@ -13,7 +14,7 @@ import {
   armGrabbing,
   blueFire,
   blueShape,
-  CANDLES,
+  candleAt,
   type FlamePart,
   flameBase,
   flameHeight,
@@ -32,16 +33,18 @@ import { g, RED } from '../../../../minigames/greens';
 import ui from '../../gpsUi.module.css';
 import styles from '../Dodge.module.css';
 import { Bang, Sprite } from './Bits';
+import { RUNE_SIGNS, signPath, turned } from './runeSigns';
 import { arcPath, art, deg, LIGHT, MID, pathOf, type DrawCtx, type DrawTable } from './drawTypes';
 
 const D = BALANCE.minigames.dodge;
 
-/** The rune circles' colors, in the game's palette (76, section 9.2). */
+/** The rune circles' colors, in the game's palette (76, section 9.2; orange: 82, section 1.3). */
 const RUNE_LOOK: Readonly<Record<RuneColor, string>> = {
   purple: '#b98cf0',
   red: '#e5624a',
   blue: '#6fb6ff',
   yellow: '#f2d25a',
+  orange: '#f0913a',
 };
 
 /** The fire's pale core. */
@@ -71,6 +74,15 @@ function flamePoints(p: FlamePart, c: DrawCtx, share: number): string {
   const tip = `${b.x.toFixed(2)},${(b.y + way * h).toFixed(2)}`;
   return [...left, tip, ...right].join(' ');
 }
+
+/** A circle's sign now: purple's vortex makes a quarter turn every so often (still under reduced motion). */
+const signNow = (p: RitualPart, c: DrawCtx) =>
+  turned(
+    RUNE_SIGNS[p.color],
+    p.color === 'purple' && !c.reduced
+      ? Math.floor((c.time - p.activeAt) / D.ritual.sign.turnSec)
+      : 0,
+  );
 
 /** A closed rune circle: a flash as it closes, then its color, fading as it goes. */
 function closedCircle(p: RitualPart, c: DrawCtx) {
@@ -109,6 +121,15 @@ function closedCircle(p: RitualPart, c: DrawCtx) {
         strokeWidth={0.8}
       />
       <path d={ticks} stroke={look} strokeWidth={0.5} />
+      {p.sign && (
+        <path
+          data-sign
+          d={signPath(signNow(p, c), p.cx, p.cy)}
+          fill={look}
+          opacity={D.ritual.sign.opacity}
+          shapeRendering="crispEdges"
+        />
+      )}
       {flash > 0 && <circle cx={p.cx} cy={p.cy} r={r} fill={CORE} opacity={0.8 * flash} />}
     </g>
   );
@@ -220,7 +241,7 @@ export const MONSTER_DRAW: DrawTable<
     warn(p, c) {
       // The candle flickers with a "!" before a wisp comes off it.
       if (c.time >= p.activeAt) return null;
-      const candle = CANDLES[p.candle]!;
+      const candle = candleAt(p.candle, c.box);
       return (
         <>
           <span
@@ -323,7 +344,9 @@ export const MONSTER_DRAW: DrawTable<
 
   runeStar: {
     svg(p, c) {
-      if (c.time < p.activeAt) return null;
+      // Orange's glow faintly where they start before they fly in (82, section 1.3).
+      const waiting = c.time < p.activeAt;
+      if (c.time < p.warnAt || (waiting && p.inTo === undefined)) return null;
       const at = starAt(p, c.time);
       const r = p.r + 0.6;
       const pts = Array.from({ length: 8 }, (_, k) => {
@@ -331,7 +354,13 @@ export const MONSTER_DRAW: DrawTable<
         const len = k % 2 ? r * 0.4 : r;
         return `${(at.x + len * Math.cos(a)).toFixed(2)},${(at.y + len * Math.sin(a)).toFixed(2)}`;
       }).join(' ');
-      return <polygon points={pts} fill={RUNE_LOOK.yellow} />;
+      return (
+        <polygon
+          points={pts}
+          fill={p.inTo === undefined ? RUNE_LOOK.yellow : RUNE_LOOK.orange}
+          opacity={waiting ? 0.45 : 1}
+        />
+      );
     },
   },
 

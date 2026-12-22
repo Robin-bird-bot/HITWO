@@ -201,19 +201,21 @@ describe('pacing and overlaps', () => {
   }, 30_000);
 
   it('overlaps only at Tier V (about its chance), never when off, and never with one attack picked', () => {
-    const share = (tier: Tier, extra: Partial<DodgeOptions> = {}) => {
+    const share = (tier: Tier, extra: Partial<DodgeOptions> = {}, animal: AnimalId = 'bees') => {
       let starts = 0;
       let overlapped = 0;
       for (let seed = 1; seed <= 6; seed++) {
-        const end = play(atTier('bees', tier, extra, seed));
+        const end = play(atTier(animal, tier, extra, seed));
         starts += end.starts.length;
         overlapped += end.starts.filter((x) => x.overlapped).length;
       }
       return overlapped / starts;
     };
     for (const tier of [1, 2, 3, 4] as const) expect(share(tier)).toBe(0);
+    // The bees' attacks are short, so theirs are often over before an overlap would start (82, section 4).
     const t5 = share(5);
-    expect(t5).toBeGreaterThan(0.3);
+    expect(t5).toBeGreaterThan(0.1);
+    expect(share(5, {}, 'bear')).toBeGreaterThan(0.3);
     expect(share(5, { overlaps: 'on' })).toBeGreaterThan(t5);
     expect(share(2, { overlaps: 'on' })).toBeGreaterThan(0.3);
     expect(share(5, { overlaps: 'off' })).toBe(0);
@@ -607,12 +609,12 @@ describe('the Woods Monster', () => {
       expect(s.level).toBe(3);
       expect(s.hudTier).toBe(tier);
       expect(s.boost).toBe(false);
-      expect(s.speed).toBe(D.levels[3].speed);
+      expect(s.speed).toBeCloseTo(D.levels[3].speed * D.monster.speedByTier[tier - 1]!);
       expect(s.overlapChance).toBe(0);
     }
     const t5 = atTier('monster', 5);
     expect(t5.boost).toBe(true);
-    expect(t5.speed).toBeCloseTo(D.levels[3].speed * D.monster.boost.speed);
+    expect(t5.speed).toBeCloseTo(D.levels[3].speed * D.monster.speedByTier[4]);
     expect(t5.overlapChance).toBeCloseTo(D.tiers[5].overlapChance + D.monster.boost.overlapChance);
     expect(t5.maxAtOnce).toBe(D.tiers[5].maxAtOnce + D.monster.boost.maxAtOnce);
     // His fire comes in two waves (76, section 9.1).
@@ -629,36 +631,38 @@ describe('the Woods Monster', () => {
   });
 
   it('the second half shrinks the box over 1 s, with the sprite pushed inside, and Darkness only comes then', () => {
-    // Plenty of lives, so it runs to the clock.
-    const s0 = newDodge({ animal: 'monster', tier: 3, lives: 99 }, FOUR, 5);
-    const half = s0.lengthSec / 2;
+    const half = D.monster.lengthSec / 2;
     const [w0, h0] = D.animals.monster.box;
     const [w1, h1] = D.monster.shrunk;
     let darkAt = Infinity;
-    let checkedMid = false;
-    play(
-      s0,
-      (s) => {
-        const e = edges(effectiveBox(s));
-        expect(s.pos.x).toBeGreaterThanOrEqual(e.left + 5 - 1e-6);
-        expect(s.pos.x).toBeLessThanOrEqual(e.right - 5 + 1e-6);
-        expect(s.pos.y).toBeGreaterThanOrEqual(e.top + 6 - 1e-6);
-        expect(s.pos.y).toBeLessThanOrEqual(e.bottom - 6 + 1e-6);
-        if (s.time < half - DT) expect(s.box.w).toBeCloseTo(w0);
-        if (!checkedMid && s.time >= half + D.monster.shrinkSec / 2) {
-          expect(s.box.w).toBeGreaterThan(w1 + 2);
-          expect(s.box.w).toBeLessThan(w0 - 2);
-          checkedMid = true;
-        }
-        if (s.time > half + D.monster.shrinkSec + DT) {
-          expect(s.box.w).toBeCloseTo(w1);
-          expect(s.box.h).toBeCloseTo(h1);
-        }
-        if (s.parts.some((p) => p.kind === 'dark')) darkAt = Math.min(darkAt, s.time);
-      },
-      // Pressed into a corner, so the shrinking walls push it.
-      () => ({ x: 1, y: 1 }),
-    );
+    // A few seeds: Darkness is one attack of many, so one game can miss it.
+    for (const seed of [1, 2, 3, 4]) {
+      let checkedMid = false;
+      play(
+        // Plenty of lives, so it runs to the clock.
+        newDodge({ animal: 'monster', tier: 3, lives: 99 }, FOUR, seed),
+        (s) => {
+          const e = edges(effectiveBox(s));
+          expect(s.pos.x).toBeGreaterThanOrEqual(e.left + 5 - 1e-6);
+          expect(s.pos.x).toBeLessThanOrEqual(e.right - 5 + 1e-6);
+          expect(s.pos.y).toBeGreaterThanOrEqual(e.top + 6 - 1e-6);
+          expect(s.pos.y).toBeLessThanOrEqual(e.bottom - 6 + 1e-6);
+          if (s.time < half - DT) expect(s.box.w).toBeCloseTo(w0);
+          if (!checkedMid && s.time >= half + D.monster.shrinkSec / 2) {
+            expect(s.box.w).toBeGreaterThan(w1 + 2);
+            expect(s.box.w).toBeLessThan(w0 - 2);
+            checkedMid = true;
+          }
+          if (s.time > half + D.monster.shrinkSec + DT) {
+            expect(s.box.w).toBeCloseTo(w1);
+            expect(s.box.h).toBeCloseTo(h1);
+          }
+          if (s.parts.some((p) => p.kind === 'dark')) darkAt = Math.min(darkAt, s.time);
+        },
+        // Pressed into a corner, so the shrinking walls push it.
+        () => ({ x: 1, y: 1 }),
+      );
+    }
     expect(h0).toBeGreaterThan(h1);
     expect(darkAt).toBeGreaterThanOrEqual(half);
     expect(darkAt).toBeLessThan(Infinity);

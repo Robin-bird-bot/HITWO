@@ -478,6 +478,29 @@ The monster from the night events, with the cultists as his helpers. **He's mean
    - The box goes dark except for a small light around the sprite, for [4 s].
    - Other attacks keep coming, and warnings still show in the dark.
 
+### Dec 21 and Dec 22 (76, section 9; 82, sections 1 and 4)
+These win over the numbers above.
+- **Rune circles** (the Ritual circle) come in colors, each with a sign in its middle (none at Tier V):
+  - **purple** slows you, grows, and pulls you toward its middle ([30] units/s inside, [12] from anywhere in the box from Tier II);
+  - **red** hurts inside;
+  - **yellow** throws stars out of its middle, and stepping in speeds you up;
+  - **orange** (from Tier III) draws stars in from outside to its middle;
+  - **blue** brings fire in from the walls, and inside is the only safe spot.
+- **Overlap:** a circle's round ends as it closes, so the next attack comes while the closed circle keeps going. Never two rune circles at once, never red with blue, and no Fire while a blue circle is on.
+- **Fire** comes one side at a time: the first wave from the ceiling, then, once it has sunk, the second from the floor, both to the far wall.
+- **Four cultists from Tier IV:** two more beside the box's bottom edge. The wisps leave all four candles in turn.
+- **By tier:**
+
+| | I–II | III | IV | V |
+| --- | --- | --- | --- | --- |
+| Hands | [4–6] | [5–7] | [5–7] | [5–8] |
+| Wisps | [3–5] | [4–6] | [5–8] | [6–9] |
+| Rune beams | [2–3] | [3] | [3] | [3–4] |
+| Rune circles at once | 1 | [1–2] | [1–2] | [2–3] |
+| His speed | ×1 | ×[1.1] | ×[1.1] | ×[1.2] |
+
+- **Tier V overlaps** (every animal): a [50%] chance, starting [0.5–1.1 s] after the attack it overlaps. The Woods Monster's boost is [+15] points.
+
 ## 13. Testing tab
 
 - Add **Dodge** to the game list. Settings:

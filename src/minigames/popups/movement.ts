@@ -165,7 +165,7 @@ function animalLines(s: MinigameSettings) {
     case 'monster':
       // His fire and rune circles first (76, section 9), so the line cap keeps them.
       return [
-        line('Fire reaches the far wall. Find a column with no "!" at either end.'),
+        line('Fire comes from the top, then the bottom. Find a column with no "!" at either end.'),
         line(RUNE_LINES[tier >= 3 ? 3 : tier === 2 ? 2 : 1]),
         line('At half time the box shrinks, and the lights can go out.'),
       ];
@@ -200,11 +200,11 @@ function animalLines(s: MinigameSettings) {
   }
 }
 
-/** The Woods Monster's rune circles by tier: yellow and blue only from Tier III. */
+/** The Woods Monster's rune circles by tier: yellow, orange and blue only from Tier III (82, section 1). */
 const RUNE_LINES: Readonly<Record<1 | 2 | 3, string>> = {
-  1: 'Rune circles slow you inside.',
-  2: 'Rune circles: purple slows you, red hurts.',
-  3: 'Rune circles: purple slows you, red hurts, yellow throws stars but speeds you up, blue means get inside.',
+  1: 'Rune circles pull you in and slow you.',
+  2: 'Rune circles: purple pulls you in and slows you, red hurts.',
+  3: 'Rune circles: purple pulls you in, red hurts, yellow throws stars out but speeds you up, orange draws stars in, blue means get inside.',
 };
 
 const BEARS: readonly AnimalId[] = ['bear', 'swordBear', 'gunBear'];

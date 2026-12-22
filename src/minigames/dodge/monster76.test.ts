@@ -28,7 +28,7 @@ import {
 } from './attacks/monster';
 import { edges, type Box } from './geometry';
 import { rulesFor } from './library';
-import { newDodge, partSpeed, step, type DodgeState } from './logic';
+import { newDodge, partSpeed, partsPush, step, type DodgeState } from './logic';
 import { touches, type Point } from './shapes';
 import type { AttackCtx, Part, World } from './types';
 
@@ -106,7 +106,7 @@ describe('76 §9.1: the Woods Monster’s fire', () => {
     expect(fireColumns(3)).toEqual(F.columns.high);
   });
 
-  it('comes in two waves from opposite sides, the second the tier’s gap later', () => {
+  it('comes in two waves: from the ceiling, then from the floor once that has sunk (82, section 1.5)', () => {
     for (const tier of TIERS) {
       const s = game(tier, 'fire');
       for (let seed = 1; seed <= 20; seed++) {
@@ -115,13 +115,15 @@ describe('76 §9.1: the Woods Monster’s fire', () => {
         const two = flames.filter((p) => p.wave === 2);
         expect(one.length).toBeGreaterThan(0);
         expect(two.length).toBeGreaterThan(0);
-        expect(new Set(one.map((p) => !!p.ceiling)).size).toBe(1);
-        expect(new Set(two.map((p) => !!p.ceiling)).size).toBe(1);
-        expect(!!one[0]!.ceiling).not.toBe(!!two[0]!.ceiling);
-        expect(two[0]!.activeAt - one[0]!.activeAt).toBeCloseTo(F.waveGapSec[tier - 1]!);
-        // Wave 2's "!" is dim until wave 1 is up.
+        expect(one.every((p) => p.ceiling)).toBe(true);
+        expect(two.some((p) => p.ceiling)).toBe(false);
+        const sinks = one[0]!.activeAt + F.riseSec + F.flickerSec;
+        expect(two[0]!.activeAt).toBeCloseTo(sinks + F.sinkSec + F.waveGapSec[tier - 1]!);
+        // Never both at once: wave 1 is gone when wave 2 rises.
+        for (const p of one) expect(flameShapes(p, s.box, two[0]!.activeAt)).toEqual([]);
+        // Wave 2's "!" is dim until wave 1 starts sinking.
         for (const p of one) expect(p.brightAt).toBe(p.warnAt);
-        for (const p of two) expect(p.brightAt).toBe(one[0]!.activeAt);
+        for (const p of two) expect(p.brightAt).toBeCloseTo(sinks);
       }
     }
   });
@@ -203,7 +205,7 @@ describe('76 §9.2: rune circles', () => {
     expect([...colors(1)]).toEqual(['purple']);
     expect([...colors(2)].sort()).toEqual(['purple', 'red']);
     for (const tier of [3, 4, 5] as const) {
-      expect([...colors(tier)].sort()).toEqual(['blue', 'purple', 'red', 'yellow']);
+      expect([...colors(tier)].sort()).toEqual(['blue', 'orange', 'purple', 'red', 'yellow']);
     }
     // Rolled over many games, each tier shows only its colors (and all of them).
     for (const tier of TIERS) {
@@ -215,7 +217,7 @@ describe('76 §9.2: rune circles', () => {
     }
   });
 
-  it('makes more than one at Tiers IV and V, each a different color, never blue with red', () => {
+  it('makes more than one from Tier III, each a different color, never blue with red', () => {
     for (const tier of TIERS) {
       for (let seed = 1; seed <= 200; seed++) {
         const rng = seedRng(seed);
@@ -318,7 +320,9 @@ describe('76 §9.2: rune circles', () => {
     expect(partSpeed(s)).toBeCloseTo(RI.purple.slow);
     const x0 = s.pos.x;
     const moved = step(s, DT, { x: 1, y: 0 });
-    expect(moved.pos.x - x0).toBeCloseTo(D.moveSpeed * RI.purple.slow * DT, 3);
+    // Slowed, and pulled toward its middle (82, section 1.2).
+    const pull = partsPush(s).x;
+    expect(moved.pos.x - x0).toBeCloseTo((D.moveSpeed * RI.purple.slow + pull) * DT, 3);
     // Outside it, full speed.
     const away = { ...s, pos: { x: circle.cx + circle.r * 2 + 10, y: circle.cy } };
     expect(partSpeed(away)).toBe(1);
@@ -429,7 +433,7 @@ describe('76 §9: the demo bot', () => {
       for (const attack of ['fire', 'ritual'] as const) {
         let hits = 0;
         let rounds = 0;
-        for (let seed = 1; seed <= 4; seed++) {
+        for (let seed = 1; seed <= 8; seed++) {
           let s = newDodge(
             { animal: 'monster', tier, attack, lives: 99, lengthSec: 15 },
             FOUR.slice(0, 3),
@@ -439,9 +443,10 @@ describe('76 §9: the demo bot', () => {
           const rng = seedRng(seed + 100);
           while (!s.over) s = step(s, DT, dodgeBot(s, memo, rng, s.time) ?? { x: 0, y: 0 });
           hits += Object.values(s.hits).reduce((a, b) => a + b, 0);
-          rounds += s.history.length;
+          rounds += s.starts.length;
         }
-        expect(hits / rounds).toBeLessThan(0.5);
+        // Tier V's rune circles come two or three at once, orange's stars among them.
+        expect(hits / rounds).toBeLessThan(attack === 'ritual' && tier === 5 ? 0.8 : 0.5);
       }
     }
   });

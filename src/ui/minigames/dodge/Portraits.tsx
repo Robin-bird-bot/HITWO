@@ -10,7 +10,9 @@
  *   would reach too high; see `boxFor`). In the Stampede, the portrait of
  *   whoever attacked last, over that animal's own box (the moose during a
  *   Herd rush). The Woods Monster has a cultist on each side, their bottoms
- *   lined up with his, and the candles the wisps come from.
+ *   lined up with his, and the candles the wisps come from. From Tier IV two
+ *   more stand beside the box at its bottom edge, and move with it when it
+ *   shrinks (82-woods-monster-citro-tub-and-fixes.md, section 1.7).
  * - **Motion** (the Portrait motion setting turns it off): the bee and the
  *   Woods Monster float smoothly up and down, drawn at whole units; the
  *   others do the old pixel idle bob, swapping to their `-bob` frame and
@@ -21,8 +23,9 @@ import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { nextFloat, seedRng } from '../../../engine/rng';
 import { MONSTER_EYES, portraitAt, PORTRAITS } from '../../../minigames/dodge/animals';
-import { CANDLES } from '../../../minigames/dodge/attacks/monster';
-import type { AnimalId, Attacker } from '../../../minigames/dodge/logic';
+import { candleAt, candlesAt } from '../../../minigames/dodge/attacks/monster';
+import type { AnimalId, Attacker, Box } from '../../../minigames/dodge/logic';
+import type { Tier } from '../../../minigames/types';
 import { RED } from '../../../minigames/greens';
 import ui from '../gpsUi.module.css';
 import styles from './Dodge.module.css';
@@ -31,8 +34,8 @@ import { floatOffset } from './portraitMotion';
 
 const P = BALANCE.minigames.dodge.portraits;
 
-/** The cultists' middles (x), as in mockup 17. */
-const CULTIST_X = [60, 260] as const;
+/** The cultists' middles (x): the top two as in mockup 17, the bottom two clear of the box's sides. */
+const CULTIST_X = [60, 260, 57, 263] as const;
 
 /**
  * Whether a portrait has its eyes shut now: every few seconds at random
@@ -61,6 +64,8 @@ export function Portraits({
   motion,
   time,
   seed,
+  tier,
+  box,
   glaring = false,
 }: {
   animal: AnimalId;
@@ -68,6 +73,9 @@ export function Portraits({
   motion: boolean;
   time: number;
   seed: number;
+  /** The challenge's tier (from IV, two more cultists), and the box as it is now. */
+  tier: Tier;
+  box: Box;
   /** Glare is warning: the Woods Monster's eyes flash red. */
   glaring?: boolean;
 }) {
@@ -111,24 +119,29 @@ export function Portraits({
             aria-hidden="true"
           />
         ))}
-      {CULTIST_X.map((x, k) => (
-        <span key={k}>
-          <img
-            className={`${ui.sprite} ${styles.animal}`}
-            src={file(c.file, motion && bobbed(time, k), motion && blinking(time, seed, k + 1))}
-            alt=""
-            draggable={false}
-            style={{ left: x - c.w / 2, top: at.y + p.h - c.h, width: c.w, height: c.h }}
-          />
-          <img
-            className={`${ui.sprite} ${styles.animal}`}
-            src={art('candle.png')}
-            alt=""
-            draggable={false}
-            style={{ left: CANDLES[k]!.x - 3, top: CANDLES[k]!.y - 2, width: 6, height: 11 }}
-          />
-        </span>
-      ))}
+      {CULTIST_X.slice(0, candlesAt(tier)).map((x, k) => {
+        const candle = candleAt(k, box);
+        // The bottom two's feet are at the box's bottom edge.
+        const feet = k < 2 ? at.y + p.h : box.cy + box.h / 2;
+        return (
+          <span key={k} data-cultist={k}>
+            <img
+              className={`${ui.sprite} ${styles.animal}`}
+              src={file(c.file, motion && bobbed(time, k), motion && blinking(time, seed, k + 1))}
+              alt=""
+              draggable={false}
+              style={{ left: x - c.w / 2, top: feet - c.h, width: c.w, height: c.h }}
+            />
+            <img
+              className={`${ui.sprite} ${styles.animal}`}
+              src={art('candle.png')}
+              alt=""
+              draggable={false}
+              style={{ left: candle.x - 3, top: candle.y - 2, width: 6, height: 11 }}
+            />
+          </span>
+        );
+      })}
     </>
   );
 }
