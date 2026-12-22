@@ -33,7 +33,10 @@ import {
   tickTurns,
   type Turns,
 } from '../quick/turns';
+import { between, dart, inZone, moveZone, nextPick, nextTarget, toward } from '../quick/zoneBar';
 import type { MinigameResult, Pay, Tier } from '../types';
+
+export { inZone, nextTarget };
 
 const B = BALANCE.minigames.sketchyBridge;
 
@@ -118,10 +121,6 @@ export function newSketchyBridge(
 /** The hiker on the bridge now (or about to step on). */
 export const onBridge = (s: SketchyBridgeState): string | undefined => current(s.turns);
 
-/** Whether the icon is inside the zone. */
-export const inZone = (s: Pick<SketchyBridgeState, 'iconY' | 'zoneY' | 'zoneH'>): boolean =>
-  s.iconY >= s.zoneY && s.iconY <= s.zoneY + s.zoneH;
-
 /** Planks that have cracked and fallen so far: one every [4] points lost. */
 export const fallenPlanks = (s: Pick<SketchyBridgeState, 'integrity' | 'full'>): number =>
   Math.floor(Math.max(0, s.full - s.integrity) / B.plankEvery);
@@ -129,42 +128,6 @@ export const fallenPlanks = (s: Pick<SketchyBridgeState, 'integrity' | 'full'>):
 /** Hold (or let go of) the zone. */
 export const setHolding = (s: SketchyBridgeState, holding: boolean): SketchyBridgeState =>
   s.holding === holding ? s : { ...s, holding };
-
-const between = (rng: RngState, [a, b]: readonly [number, number]) => a + nextFloat(rng) * (b - a);
-
-/**
- * The zone moves: up while held, down when not, never faster than [140]
- * units a second, bouncing softly off the bottom, stopping at the top.
- */
-function moveZone(s: SketchyBridgeState, dt: number): SketchyBridgeState {
-  let v = s.zoneV + (s.holding ? B.rise : -B.fall) * dt;
-  v = Math.max(-B.maxSpeed, Math.min(B.maxSpeed, v));
-  let y = s.zoneY + v * dt;
-  if (y < 0) {
-    y = 0;
-    v = -v * B.bounce;
-  }
-  const top = B.barH - s.zoneH;
-  if (y > top) {
-    y = top;
-    v = Math.min(0, v);
-  }
-  return { ...s, zoneY: y, zoneV: v };
-}
-
-/**
- * The icon's next target (Nov 26 evening): a small step from where it is,
- * [24–40] up or down, turned around when that would leave the bar.
- */
-export function nextTarget(iconY: number, rng: RngState): number {
-  const lo = B.iconMargin;
-  const hi = B.barH - B.iconMargin;
-  const step = between(rng, B.targetStep);
-  const up = nextFloat(rng) < 0.5;
-  let t = iconY + (up ? step : -step);
-  if (t < lo || t > hi) t = iconY + (up ? -step : step);
-  return Math.max(lo, Math.min(hi, t));
-}
 
 /** The icon eases toward its target, darts now and then (Tier III and up), and is pushed by gusts (Tier IV and up). */
 function moveIcon(s0: SketchyBridgeState, dt: number, rng: RngState): SketchyBridgeState {
@@ -174,17 +137,12 @@ function moveIcon(s0: SketchyBridgeState, dt: number, rng: RngState): SketchyBri
     s = {
       ...s,
       target: nextTarget(s.iconY, rng),
-      retargetAt: s.time + between(rng, B.retargetSec),
+      retargetAt: s.time + nextPick(rng),
     };
     // A dart: a sudden jump.
-    if (s.tier >= B.dartFrom && nextFloat(rng) < B.dartChance) {
-      const jump = between(rng, B.dart) * (nextFloat(rng) < 0.5 ? -1 : 1);
-      s = { ...s, iconY: s.iconY + jump };
-    }
+    if (s.tier >= B.dartFrom) s = { ...s, iconY: s.iconY + dart(rng) };
   }
-  const d = s.target - s.iconY;
-  const stepTo = Math.sign(d) * Math.min(Math.abs(d), s.sway * dt);
-  let iconY = s.iconY + stepTo;
+  let iconY = toward(s.iconY, s.target, s.sway * dt);
   // Wind (Tier IV and up): a flap, then a push one way.
   let gust = s.gust;
   let nextGustAt = s.nextGustAt;
@@ -209,7 +167,7 @@ export function tick(s0: SketchyBridgeState, dt: number): SketchyBridgeState {
   let s: SketchyBridgeState = { ...s0, time: s0.time + dt, turns: tickTurns(s0.turns, dt) };
   if (!playing(s.turns)) return s;
   const rng: RngState = [...s.rng];
-  s = moveIcon(moveZone(s, dt), dt, rng);
+  s = moveIcon({ ...s, ...moveZone(s, s.holding, dt) }, dt, rng);
   s = { ...s, rng };
   if (inZone(s)) {
     const walked = s.walked + dt;

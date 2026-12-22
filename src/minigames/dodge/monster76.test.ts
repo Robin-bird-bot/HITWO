@@ -428,9 +428,9 @@ describe('76 §9.2: rune circles', () => {
 });
 
 describe('76 §9: the demo bot', () => {
-  it('gets through most rounds of fire and rune circles (it still hesitates now and then)', () => {
-    for (const tier of [1, 5] as const) {
-      for (const attack of ['fire', 'ritual'] as const) {
+  for (const tier of [1, 5] as const) {
+    for (const attack of ['fire', 'ritual'] as const) {
+      it(`gets through most rounds of ${attack} at Tier ${tier} (it still hesitates now and then)`, () => {
         let hits = 0;
         let rounds = 0;
         for (let seed = 1; seed <= 8; seed++) {
@@ -447,9 +447,9 @@ describe('76 §9: the demo bot', () => {
         }
         // Tier V's rune circles come two or three at once, orange's stars among them.
         expect(hits / rounds).toBeLessThan(attack === 'ritual' && tier === 5 ? 0.8 : 0.5);
-      }
+      });
     }
-  });
+  }
 });
 
 describe('76 §9: seeded the same twice', () => {

@@ -210,8 +210,8 @@ describe('the pop-up’s phone rows (59-60-game-text.md)', () => {
     expect(rows('fireflyCatch')).toEqual(['MOVE THE RING: Left stick', 'CATCH: CATCH']);
     expect(rows('goneFishin')).toEqual([
       'SLIDE THE HOOK: Drag',
-      'DROP, REEL: Hold',
-      'EASE OFF: Let go',
+      'DROP: Let go',
+      'RAISE THE GREEN: Hold',
     ]);
     expect(rows('pineconePlinko')).toEqual(['DROP: Tap where']);
     expect(rows('raccoonCards')).toEqual(['HIGHER, LOWER, TAKE THE POT: Tap them']);

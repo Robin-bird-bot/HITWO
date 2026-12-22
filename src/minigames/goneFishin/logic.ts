@@ -12,12 +12,13 @@
  * - **The bottles:** each one's tag shows what's inside, rolled when it's
  *   made: a resource, a stat or a condition. A top bottle holds a small
  *   prize, a middle one a medium prize and a deep one a big prize.
- * - **The reel:** the tension bar waits [1 s] before it starts to move. Hold
- *   to raise the marker, let go to lower it; keep it in the drifting green
- *   zone while the catch bar fills. Too high too long and the line snaps;
- *   too low too long and it slips off. Each depth has its own reel: deeper
- *   is slower with a smaller zone, and a chest is slowest of all, with the
- *   smallest zone, drifting faster.
+ * - **The reel** (82-woods-monster-citro-tub-and-fixes.md, section 2), like
+ *   Stardew Valley's: the bar waits [1 s], then the catch moves up and down
+ *   it by itself. Hold to raise the green zone, let go to lower it (Sketchy
+ *   Bridge's physics, `quick/zoneBar.ts`). While the catch is in the zone
+ *   the catch bar fills; outside, it drains. Outside too long in a row and
+ *   the line snaps. Each depth has its own reel: deeper takes longer, with a
+ *   smaller zone and a faster catch that sometimes darts; a chest is hardest.
  * - Plush hikers get Morale in place of Appetite, as Raccoon Shuffle's
  *   prizes do.
  *
@@ -44,6 +45,7 @@ import {
   tickTurns,
   type Turns,
 } from '../quick/turns';
+import { BAR_H, dart, inZone, moveZone, nextPick, nextTarget, toward } from '../quick/zoneBar';
 import type { MinigameResult, Tier, Win } from '../types';
 
 const GF = BALANCE.minigames.goneFishin;
@@ -87,7 +89,7 @@ export interface Chest {
 export type Hooked = { kind: 'bottle'; lane: number; holds: Holds } | { kind: 'chest' };
 
 export type Stage = 'aim' | 'drop' | 'reel' | 'after';
-export type Ending = 'caught' | 'empty' | 'snapped' | 'slipped';
+export type Ending = 'caught' | 'empty' | 'snapped';
 
 export interface GoneFishinState {
   tier: Tier;
@@ -112,19 +114,18 @@ export interface GoneFishinState {
   spawnAt: number[];
   chests: Chest[];
   hooked: Hooked | null;
-  /**
-   * Reel: the marker, the zone's middle, size, speed and start, the catch
-   * bar and its time to fill, and time too high or too low.
-   */
-  marker: number;
-  zone: number;
-  zoneSize: number;
-  zoneSpeed: number;
-  zonePhase: number;
+  /** Reel: how it goes at this depth, and the green zone (its bottom on the bar, speed and height). */
+  reel: Reel;
+  zoneY: number;
+  zoneV: number;
+  zoneH: number;
+  /** The catch on the bar: its height, where it's heading, and when it picks again (reel time). */
+  iconY: number;
+  iconTo: number;
+  retargetAt: number;
+  /** The catch bar (0–1), and how long the catch has been out of the zone in a row. */
   fill: number;
-  fillSec: number;
-  high: number;
-  low: number;
+  outside: number;
   /** How the last cast ended, and what it won. */
   ending: Ending | null;
   won: Prize | null;
@@ -200,17 +201,27 @@ export function prizeOf(h: Hooked): Prize {
 export const caughtLine = (p: Prize): string =>
   p.kind === 'condition' ? `YOU’RE ${p.label}!` : `YOU GOT ${prizeLabel(p)}!`;
 
-/** A depth's reel at a tier: the catch bar's time and the green zone's size and speed. */
-export function reelOf(
-  tier: Tier,
-  depth: Depth,
-): { fillSec: number; zone: number; zoneSpeed: number } {
+/** A reel: the catch bar's time, the zone's height, the catch's speed (and how far it goes), darts, and the snap. */
+export interface Reel {
+  fillSec: number;
+  zone: number;
+  iconSpeed: number;
+  reach: number;
+  darts: boolean;
+  snapSec: number;
+}
+
+/** A depth's reel at a tier (82, section 2). */
+export function reelOf(tier: Tier, depth: Depth): Reel {
   const t = GF.tiers[tier];
   const d = GF.depths[depth];
   return {
     fillSec: t.fillSec * d.fill,
-    zone: Math.min(0.9, t.zone * d.zone),
-    zoneSpeed: t.zoneSpeed * d.zoneSpeed,
+    zone: t.zone * d.zone,
+    iconSpeed: t.iconSpeed * d.icon,
+    reach: d.icon,
+    darts: d.darts,
+    snapSec: d.snapSec,
   };
 }
 
@@ -306,15 +317,7 @@ export function newGoneFishin(
     spawnAt: [],
     chests: [],
     hooked: null,
-    marker: 0.4,
-    zone: 0.5,
-    zoneSize: reel.zone,
-    zoneSpeed: reel.zoneSpeed,
-    zonePhase: 0,
-    fill: 0,
-    fillSec: reel.fillSec,
-    high: 0,
-    low: 0,
+    ...barAtStart(reel),
     ending: null,
     won: null,
     endY: GF.hookTop,
@@ -368,7 +371,7 @@ export function press(s: GoneFishinState): GoneFishinState {
 /** Release: eases off the line. */
 export const release = (s: GoneFishinState): GoneFishinState => ({ ...s, holding: false });
 
-/** Whether the tension bar is still waiting (the first second after a bite). */
+/** Whether the reel is still waiting (the first second after a bite). */
 export const reelWaiting = (s: GoneFishinState): boolean =>
   s.stage === 'reel' && s.stageTime < GF.reelWaitSec;
 
@@ -446,21 +449,10 @@ export function tick(s0: GoneFishinState, dt: number): GoneFishinState {
   if (s.stage === 'reel') {
     // The bar waits a moment after the bite, so there's time to get ready.
     if (st < GF.reelWaitSec) return s;
-    const moving = st - GF.reelWaitSec;
-    const marker = Math.max(0, Math.min(1, s.marker + (s.holding ? GF.rise : -GF.fall) * dt));
-    const half = s.zoneSize / 2;
-    const zone =
-      half +
-      ((Math.sin(moving * s.zoneSpeed * Math.PI * 2 + s.zonePhase) + 1) / 2) * (1 - 2 * half);
-    const above = marker > zone + half;
-    const below = marker < zone - half;
-    const high = above ? s.high + dt : 0;
-    const low = below ? s.low + dt : 0;
-    const fill = !above && !below ? s.fill + dt / s.fillSec : s.fill;
-    const next = { ...s, marker, zone, high, low, fill };
-    if (high >= GF.highSec) return endCast(next, 'snapped');
-    if (low >= GF.lowSec) return endCast(next, 'slipped');
-    if (fill >= 1) return endCast(next, 'caught');
+    const next = reelTick(s, dt, rng);
+    if (next.fill >= 1) return endCast(next, 'caught');
+    // Only time out of the zone snaps it, never an empty catch bar.
+    if (next.outside >= next.reel.snapSec) return endCast(next, 'snapped');
     return next;
   }
   if (s.stage === 'after' && st >= GF.afterSec) {
@@ -472,31 +464,55 @@ export function tick(s0: GoneFishinState, dt: number): GoneFishinState {
   return s;
 }
 
-/**
- * The reel starts, at its depth's speed: the zone where it'll be when it
- * starts to move, the marker on it, the bar still for a moment.
- */
-function startReel(s: GoneFishinState): GoneFishinState {
-  const rng: RngState = [...s.rng];
-  const reel = reelOf(s.tier, s.hooked ? depthOf(s.hooked) : 'middle');
-  const half = reel.zone / 2;
-  const zonePhase = nextFloat(rng) * Math.PI * 2;
-  const zone = half + ((Math.sin(zonePhase) + 1) / 2) * (1 - 2 * half);
+/** The bar before it moves: the catch in the middle, the zone around it. */
+function barAtStart(
+  reel: Reel,
+): Pick<
+  GoneFishinState,
+  'reel' | 'zoneY' | 'zoneV' | 'zoneH' | 'iconY' | 'iconTo' | 'retargetAt' | 'fill' | 'outside'
+> {
+  const middle = BAR_H / 2;
   return {
-    ...s,
-    rng,
-    stage: 'reel',
-    stageTime: 0,
-    marker: zone,
-    zone,
-    zoneSize: reel.zone,
-    zoneSpeed: reel.zoneSpeed,
-    zonePhase,
+    reel,
+    zoneY: middle - reel.zone / 2,
+    zoneV: 0,
+    zoneH: reel.zone,
+    iconY: middle,
+    iconTo: middle,
+    retargetAt: 0,
     fill: 0,
-    fillSec: reel.fillSec,
-    high: 0,
-    low: 0,
+    outside: 0,
   };
+}
+
+/** The reel starts, at its depth's speed; the bar is still for a moment. */
+const startReel = (s: GoneFishinState): GoneFishinState => ({
+  ...s,
+  ...barAtStart(reelOf(s.tier, s.hooked ? depthOf(s.hooked) : 'middle')),
+  stage: 'reel',
+  stageTime: 0,
+});
+
+/** One moment of reeling: the zone, the catch, then the catch bar and the snap. */
+function reelTick(s0: GoneFishinState, dt: number, rng: RngState): GoneFishinState {
+  const { reel } = s0;
+  let s: GoneFishinState = { ...s0, ...moveZone(s0, s0.holding, dt) };
+  // The catch picks a new height every so often, and eases toward it.
+  if (s.stageTime >= s.retargetAt) {
+    s = {
+      ...s,
+      iconTo: nextTarget(s.iconY, rng, reel.reach),
+      retargetAt: s.stageTime + nextPick(rng),
+      // A dart: a sudden jump, from the deep (never as the bar starts).
+      iconY: s.iconY + (reel.darts && s.retargetAt > 0 ? dart(rng) : 0),
+    };
+  }
+  const iconY = toward(s.iconY, s.iconTo, reel.iconSpeed * dt);
+  s = { ...s, iconY: Math.max(0, Math.min(BAR_H, iconY)) };
+  const step = dt / reel.fillSec;
+  return inZone(s)
+    ? { ...s, fill: s.fill + step, outside: 0 }
+    : { ...s, fill: Math.max(0, s.fill - step * GF.drain), outside: s.outside + dt };
 }
 
 /** Where the hook is drawn: sinking, reeling up with the catch bar, or coming back up. */

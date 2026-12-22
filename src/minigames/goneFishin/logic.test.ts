@@ -2,8 +2,9 @@
  * Citro Tub (docs/design/77-new-hikers-citro-tub-and-sounds.md, section 6;
  * the game keeps Gone Fishin's id): the hook slides and drops, the first
  * thing it touches is hooked (a bottle or a chest's item), each depth has its
- * own reel and prize, the tension bar waits 1 s, and the line snaps or slips
- * as before.
+ * own reel and prize, and the reel waits 1 s. The reel is Stardew Valley's (82,
+ * section 2): the catch moves by itself, in the green fills the catch bar, and
+ * out of it too long in a row snaps the line.
  */
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
@@ -12,9 +13,11 @@ import type { RngState } from '../../engine/types';
 import type { Prize } from '../prizes/prizes';
 import type { Tier } from '../types';
 import { deepestDrop, goneFishinBot } from './bot';
+import { BAR_H } from '../quick/zoneBar';
 import {
   aimAt,
   caughtLine,
+  hookDrawY,
   HOOK_X,
   LANE_DEPTHS,
   newGoneFishin,
@@ -28,12 +31,14 @@ import {
   steer,
   tick,
   type Bottle,
+  type Depth,
   type GoneFishinState,
   type Holds,
 } from './logic';
 
 const GF = BALANCE.minigames.goneFishin;
 const PZ = BALANCE.minigames.prizes;
+const SB = BALANCE.minigames.sketchyBridge;
 const POOL = ['wood', 'stone'];
 const DT = 1 / 120;
 
@@ -47,7 +52,7 @@ const empty = (s: GoneFishinState): GoneFishinState => ({
   bottles: [],
   spawnAt: s.spawnAt.map(() => 1e9),
 });
-/** Ticks until the reel is over (snapped, slipped or caught). */
+/** Ticks until the reel is over (snapped or caught). */
 const reelOut = (s: GoneFishinState) => {
   for (let k = 0; k < 120 * 30 && s.stage === 'reel'; k++) s = tick(s, DT);
   return s;
@@ -58,13 +63,35 @@ const sink = (s: GoneFishinState) => {
   for (let k = 0; k < 2000 && s.stage === 'drop'; k++) s = tick(s, DT);
   return s;
 };
-/** Reels in, keeping the marker in the green. */
-const reelIn = (s: GoneFishinState) => {
-  for (let k = 0; k < 120 * 30 && s.stage === 'reel'; k++) {
-    s = s.marker < s.zone ? press(s) : release(s);
-    s = tick(s, DT);
-  }
+/** The green zone right around the catch, or as far from it as the bar allows. */
+const zoneOn = (s: GoneFishinState): GoneFishinState => ({
+  ...s,
+  zoneY: s.iconY - s.zoneH / 2,
+  zoneV: 0,
+});
+const zoneOff = (s: GoneFishinState): GoneFishinState => ({
+  ...s,
+  zoneY: s.iconY > BAR_H / 2 ? 0 : BAR_H - s.zoneH,
+  zoneV: 0,
+});
+/** Reels for `sec`, with the zone kept on (or off) the catch. */
+const reelFor = (s: GoneFishinState, sec: number, zone = zoneOn) => {
+  for (let k = 0; k < Math.round(sec / DT) && s.stage === 'reel'; k++) s = tick(zone(s), DT);
   return s;
+};
+/** Reels in, keeping the catch in the green. */
+const reelIn = (s: GoneFishinState) => reelFor(s, 30);
+/** A reel at a depth, past the wait. */
+const reeling = (depth: Depth, tier: Tier = 3, seed = 5) => {
+  let s = empty(newGoneFishin({ tier, pool: POOL }, ['a'], seed));
+  const lane = LANE_DEPTHS.indexOf(depth);
+  s = sink(
+    lane < 0
+      ? { ...s, hookX: s.chests[0]!.x }
+      : { ...s, bottles: [bottle(90, lane, s.hookX, WOOD(3))] },
+  );
+  expect(s.stage).toBe('reel');
+  return reelFor(s, GF.reelWaitSec);
 };
 const bottle = (id: number, lane: number, x: number, holds: Holds): Bottle => ({
   id,
@@ -138,35 +165,30 @@ describe('Citro Tub, the hook game in the tub', () => {
     expect(s.wins.a?.items).toEqual(['any']);
   });
 
-  it('each depth has its own reel: deeper is slower with a smaller zone, a chest slowest of all', () => {
+  it('each depth has its own reel: deeper is slower, with a smaller zone and a faster catch, a chest hardest', () => {
     for (const tier of [1, 2, 3, 4, 5] as const) {
       const t = GF.tiers[tier];
-      const [top, middle, deep, chest] = (['top', 'middle', 'deep', 'chest'] as const).map((d) =>
-        reelOf(tier, d),
-      );
-      expect(top!.fillSec).toBeCloseTo(t.fillSec * GF.depths.top.fill);
-      expect(top!.zone).toBeCloseTo(t.zone * GF.depths.top.zone);
-      expect(middle).toEqual({ fillSec: t.fillSec, zone: t.zone, zoneSpeed: t.zoneSpeed });
-      expect(deep!.fillSec).toBeCloseTo(t.fillSec * GF.depths.deep.fill);
-      expect(chest!.zoneSpeed).toBeCloseTo(t.zoneSpeed * GF.depths.chest.zoneSpeed);
-      expect(top!.fillSec).toBeLessThan(middle!.fillSec);
-      expect(middle!.fillSec).toBeLessThan(deep!.fillSec);
-      expect(deep!.fillSec).toBeLessThan(chest!.fillSec);
-      expect(top!.zone).toBeGreaterThan(middle!.zone);
-      expect(middle!.zone).toBeGreaterThan(deep!.zone);
-      expect(deep!.zone).toBeGreaterThan(chest!.zone);
-      expect(chest!.zoneSpeed).toBeGreaterThan(deep!.zoneSpeed);
+      const reels = (['top', 'middle', 'deep', 'chest'] as const).map((d) => reelOf(tier, d));
+      expect(reels[1]).toMatchObject({
+        fillSec: t.fillSec,
+        zone: t.zone,
+        iconSpeed: t.iconSpeed,
+        darts: false,
+      });
+      for (let k = 1; k < reels.length; k++) {
+        expect(reels[k]!.fillSec).toBeGreaterThan(reels[k - 1]!.fillSec);
+        expect(reels[k]!.zone).toBeLessThan(reels[k - 1]!.zone);
+        expect(reels[k]!.iconSpeed).toBeGreaterThan(reels[k - 1]!.iconSpeed);
+        expect(reels[k]!.snapSec).toBeLessThan(reels[k - 1]!.snapSec);
+      }
+      expect(reels.map((r) => r.darts)).toEqual([false, false, true, true]);
     }
-    // The hooked bottle's reel is its lane's.
-    LANE_DEPTHS.forEach((depth, lane) => {
-      let s = empty(newGoneFishin({ tier: 2, pool: POOL }, ['a'], 10 + lane));
-      s = sink({ ...s, bottles: [bottle(1, lane, s.hookX, WOOD(1))] });
-      const want = reelOf(2, depth);
-      expect({ fillSec: s.fillSec, zone: s.zoneSize, zoneSpeed: s.zoneSpeed }).toEqual(want);
-    });
-    let s = empty(newGoneFishin({ tier: 2, pool: POOL }, ['a'], 14));
-    s = sink({ ...s, hookX: s.chests[0]!.x });
-    expect(s.fillSec).toBeCloseTo(reelOf(2, 'chest').fillSec);
+    // What's hooked sets the reel.
+    for (const depth of [...LANE_DEPTHS, 'chest'] as const) {
+      const s = reeling(depth, 2);
+      expect(s.reel).toEqual(reelOf(2, depth));
+      expect(s.zoneH).toBeCloseTo(reelOf(2, depth).zone);
+    }
   });
 
   it('a deep bottle holds more than a top one at the same tier, whatever it holds', () => {
@@ -263,24 +285,129 @@ describe('Citro Tub, the hook game in the tub', () => {
     );
   });
 
-  it('the tension bar waits 1 s before it moves, then snaps if held too high', () => {
+  it('the reel waits 1 s before anything on it moves', () => {
     let s = empty(newGoneFishin({ tier: 1, pool: POOL }, ['a'], 5));
     s = sink({ ...s, hookX: s.chests[0]!.x });
     expect(reelWaiting(s)).toBe(true);
-    const still = { marker: s.marker, zone: s.zone, fill: s.fill };
+    const bar = (x: GoneFishinState) => [x.zoneY, x.zoneV, x.iconY, x.fill, x.outside];
+    const still = bar(s);
     s = run(press(s), GF.reelWaitSec - 0.05);
-    expect({ marker: s.marker, zone: s.zone, fill: s.fill }).toEqual(still);
+    expect(bar(s)).toEqual(still);
     expect(reelWaiting(s)).toBe(true);
-    s = reelOut(s);
-    expect(s.ending).toBe('snapped');
-    expect(s.wins.a).toBeUndefined();
+    s = run(s, 0.3);
+    expect(reelWaiting(s)).toBe(false);
+    expect(s.zoneY).toBeGreaterThan(still[0]!);
   });
 
-  it('lets go too long and it slips off', () => {
-    let s = empty(newGoneFishin({ tier: 1, pool: POOL }, ['a'], 6));
-    s = sink({ ...s, hookX: s.chests[0]!.x });
-    s = reelOut(release(s));
-    expect(s.ending).toBe('slipped');
+  it('holding raises the green, and letting go drops it with a soft bounce (Sketchy Bridge’s physics)', () => {
+    let s = reeling('middle');
+    const y0 = s.zoneY;
+    s = run(press(s), 0.3);
+    expect(s.zoneY).toBeGreaterThan(y0);
+    expect(s.zoneV).toBeCloseTo(SB.rise * 0.3, 0);
+    s = release(s);
+    let bounced = false;
+    for (let k = 0; k < 240 && !bounced; k++) {
+      const v = s.zoneV;
+      s = tick(s, DT);
+      bounced = v < 0 && s.zoneV > 0;
+      if (bounced)
+        expect(s.zoneV).toBeCloseTo(-Math.max(-SB.maxSpeed, v - SB.fall * DT) * SB.bounce);
+    }
+    expect(bounced).toBe(true);
+  });
+
+  it('in the green fills the catch bar, and out of it drains it, more slowly', () => {
+    const s = reeling('middle');
+    const up = reelFor(s, 1);
+    expect(up.fill - s.fill).toBeCloseTo(1 / s.reel.fillSec, 2);
+    expect(up.outside).toBe(0);
+    // The catch comes up with the bar, and sinks back with it.
+    expect(hookDrawY(up)).toBeLessThan(hookDrawY(s));
+    const down = reelFor(up, 0.5, zoneOff);
+    expect(up.fill - down.fill).toBeCloseTo((GF.drain * 0.5) / s.reel.fillSec, 2);
+    expect(hookDrawY(down)).toBeGreaterThan(hookDrawY(up));
+    expect(reelIn(down).ending).toBe('caught');
+  });
+
+  it('out of the green for its snap time in a row snaps the line; stepping back in starts the count again', () => {
+    for (const depth of [...LANE_DEPTHS, 'chest'] as const) {
+      const s = reeling(depth);
+      const { snapSec } = s.reel;
+      // Almost, back in for a moment, then almost again: still on.
+      let held = reelFor(s, snapSec - 0.1, zoneOff);
+      expect(held.outside).toBeCloseTo(snapSec - 0.1, 1);
+      held = reelFor(held, 0.05);
+      expect(held.outside).toBe(0);
+      held = reelFor(held, snapSec - 0.1, zoneOff);
+      // An empty catch bar alone doesn't lose it.
+      expect(held.fill).toBe(0);
+      expect(held.stage).toBe('reel');
+      const gone = reelFor(held, 0.2, zoneOff);
+      expect(gone.ending).toBe('snapped');
+      expect(gone.castsLeft).toBe(s.castsLeft - 1);
+      expect(gone.wins.a).toBeUndefined();
+    }
+  });
+
+  it('left alone, the line snaps', () => {
+    const s = reelOut(release(reeling('chest')));
+    expect(s.ending).toBe('snapped');
+  });
+
+  it('the catch moves by itself: deeper goes faster and farther, and only the deep darts', () => {
+    const moves = (depth: Depth) => {
+      const speeds: number[] = [];
+      const steps: number[] = [];
+      for (let seed = 1; seed <= 12; seed++) {
+        let s = { ...reeling(depth, 3, seed), fill: -50 };
+        for (let k = 0; k < 120 * 8; k++) {
+          const next = tick(zoneOn(s), DT);
+          speeds.push(Math.abs(next.iconY - s.iconY) / DT);
+          if (next.retargetAt !== s.retargetAt) steps.push(Math.abs(next.iconTo - s.iconY));
+          expect(next.iconY).toBeGreaterThanOrEqual(0);
+          expect(next.iconY).toBeLessThanOrEqual(BAR_H);
+          s = next;
+        }
+      }
+      const eased = speeds.filter((v) => v <= reelOf(3, depth).iconSpeed + 1e-6);
+      return {
+        most: Math.max(...eased),
+        darted: speeds.length - eased.length,
+        step: steps.reduce((a, b) => a + b, 0) / steps.length,
+      };
+    };
+    const [top, middle, deep] = [moves('top'), moves('middle'), moves('deep')];
+    expect(top.most).toBeLessThan(middle.most);
+    expect(middle.most).toBeLessThan(deep.most);
+    expect(top.step).toBeLessThan(middle.step);
+    expect([top.darted, middle.darted]).toEqual([0, 0]);
+    expect(deep.darted).toBeGreaterThan(5);
+  });
+
+  it('the demo bot catches about [70]% of what it hooks at Tier III', () => {
+    let caught = 0;
+    let hooked = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      let s = newGoneFishin({ tier: 3, pool: POOL }, ['a'], seed);
+      const mem = {};
+      const rng = seedRng(seed + 9);
+      for (let t = 0; t < 200 && !s.over; t += 1 / 60) {
+        const a = goneFishinBot(s, mem, rng, t);
+        if (a === 'press') s = press(s);
+        else if (a === 'release') s = release(s);
+        else if (a) s = aimAt(s, a.aim);
+        const was = s.stage;
+        s = tick(s, 1 / 60);
+        if (was === 'reel' && s.stage === 'after') {
+          hooked++;
+          if (s.ending === 'caught') caught++;
+        }
+      }
+    }
+    expect(hooked).toBeGreaterThan(120);
+    expect(caught / hooked).toBeGreaterThan(0.55);
+    expect(caught / hooked).toBeLessThan(0.85);
   });
 
   it('bottles drift left to right, and new ones keep coming', () => {
