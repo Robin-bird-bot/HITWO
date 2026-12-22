@@ -432,6 +432,10 @@ export interface CraftSetup {
   twoUp?: number;
   /** The chance one card turned over is swapped for one a tier higher (Software Engineer II). */
   swapUp?: number;
+  /** Art Gallery: each card's chance to start face up, and what Quality it gains then. */
+  faceUp?: NonNullable<CraftModifier['faceUp']>;
+  /** Up to Interpretation: cards that turn into another type. */
+  change?: NonNullable<CraftModifier['change']>;
 }
 
 /** `blueprint`: the craft makes this blueprint (Follows the Instructions; 58, section 4). */
@@ -479,7 +483,21 @@ export function craftSetup(
     ...perItemOf(mods),
     ...(best('twoUp') > 0 ? { twoUp: best('twoUp') } : {}),
     ...(best('swapUp') > 0 ? { swapUp: best('swapUp') } : {}),
+    ...bestOf(mods, 'faceUp', (m) => m.chance),
+    ...bestOf(mods, 'change', (m) => m.count),
   };
+}
+
+/** The modifier with the most of something (Art Gallery's chance, Up to Interpretation's cards). */
+function bestOf<K extends 'faceUp' | 'change'>(
+  mods: readonly CraftModifier[],
+  key: K,
+  size: (m: NonNullable<CraftModifier[K]>) => number,
+): Partial<Pick<CraftSetup, K>> {
+  const all = mods.flatMap((m) => (m[key] ? [m[key]!] : []));
+  if (!all.length) return {};
+  const best = all.reduce((a, b) => (size(b) > size(a) ? b : a));
+  return { [key]: best } as Partial<Pick<CraftSetup, K>>;
 }
 
 /** The per-item weights (multiplied) and Quality (added) among the modifiers (Seen Some Things). */
@@ -548,8 +566,19 @@ export function craftQuality(
 export const dealEntries = (def: { rollsNode?: { entries: number } }): number =>
   def.rollsNode?.entries ?? 1;
 
-/** A card in a deal. `raised`: a tier higher than it would have been (Magic Hammer). */
-export type DealtCard = { itemId: ItemId; quality?: Quality; changed?: true; raised?: true };
+/**
+ * A card in a deal. `raised`: a tier higher than it would have been (Magic
+ * Hammer). `faceUp`: it started face up and needs no flip (Art Gallery).
+ * `interpreted`: Up to Interpretation changed its type (its back says CHANGED).
+ */
+export type DealtCard = {
+  itemId: ItemId;
+  quality?: Quality;
+  changed?: true;
+  raised?: true;
+  faceUp?: true;
+  interpreted?: true;
+};
 
 /**
  * A general recipe's deal (37-item-tiers.md, section 4): 9 cards face down,
@@ -590,7 +619,76 @@ export function dealCraft(
     const raised = made > Math.min(C.maxTier, plain + dealt.extra);
     out.push(raised ? { ...dealt.card, raised: true } : dealt.card);
   }
+  if (setup.change) interpret(state, type, tier, setup.change, out);
+  if (setup.faceUp) turnFaceUp(state, setup.faceUp, setup, out);
   return out;
+}
+
+/**
+ * Up to Interpretation (77-new-hikers-citro-tub-and-sounds.md, section 2.3):
+ * this many random cards become an item of another type (never a trinket, nor
+ * the deal's type) at the deal's tier plus IV's tiers (a trinket deal: the
+ * card's own), never above IV, at the rolled Quality plus the change (never
+ * below 1), or 5 with IV's Level 2. Their backs show their new type.
+ * TODO(wyatt): 77 §13, the other types are never trinkets.
+ */
+function interpret(
+  state: GameState,
+  type: ItemTypeName,
+  tier: number,
+  change: NonNullable<CraftSetup['change']>,
+  out: DealtCard[],
+): void {
+  const types = CRAFT_TYPES.filter((t) => t !== type && t !== 'trinket');
+  if (!types.length || change.count <= 0) return;
+  const which = shuffle(
+    state.rng,
+    out.map((_, i) => i),
+  ).slice(0, change.count);
+  for (const i of which) {
+    const card = out[i];
+    if (!card) continue;
+    const at = type === 'trinket' ? (ITEMS[card.itemId]?.tier ?? 1) : tier;
+    const to = pick(state.rng, types);
+    let all: ItemDef[] = [];
+    for (let t = Math.min(C.maxTier, at + change.tiers); t >= 1 && !all.length; t--) {
+      all = craftableItems(to, t, state);
+    }
+    if (!all.length) continue;
+    const itemId = pick(state.rng, all).id;
+    const def = ITEMS[itemId];
+    const rolled = def && hasQuality(def) && !def.fixedQuality ? rollQuality(state.rng, 0) : 0;
+    const quality =
+      !def || !hasQuality(def)
+        ? undefined
+        : def.fixedQuality
+          ? def.fixedQuality
+          : ((change.quality5 ? 5 : Math.max(1, Math.min(5, rolled + change.quality))) as Quality);
+    out[i] = { itemId, ...(quality ? { quality } : {}), changed: true, interpreted: true };
+  }
+}
+
+/**
+ * Art Gallery (77, section 2.2): each card's chance to start face up, with
+ * Art Gallery II's Quality on top: never above 5, nor above the crafter's
+ * limit for its tier (a changed card's limit is 5, as Chaotic Crafter's).
+ */
+function turnFaceUp(
+  state: GameState,
+  faceUp: NonNullable<CraftSetup['faceUp']>,
+  setup: CraftSetup,
+  out: DealtCard[],
+): void {
+  for (const [i, card] of out.entries()) {
+    if (!roll(state.rng, Math.min(1, faceUp.chance))) continue;
+    const def = ITEMS[card.itemId];
+    const limit = card.interpreted || !def ? 5 : setup.limit(def.tier);
+    const quality =
+      card.quality && faceUp.quality > 0 && !def?.fixedQuality
+        ? (Math.max(card.quality, Math.min(5, limit, card.quality + faceUp.quality)) as Quality)
+        : card.quality;
+    out[i] = { ...card, ...(quality ? { quality } : {}), faceUp: true };
+  }
 }
 
 /**

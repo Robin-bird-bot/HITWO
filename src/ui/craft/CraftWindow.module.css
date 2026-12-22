@@ -713,6 +713,23 @@
   pointer-events: none;
 }
 
+/* Art Gallery (77, section 2.2): a small ribbon on a card that started face up. */
+.artRibbon {
+  position: absolute;
+  left: 50%;
+  bottom: -10px;
+  transform: translateX(-50%);
+  padding: 3px 8px;
+  border-radius: 3px;
+  background: #cda6ee;
+  color: #1d2220;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .higher {
   position: absolute;
   left: 50%;

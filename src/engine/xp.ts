@@ -9,7 +9,8 @@
  *   starts the new row at once; going back or sideways earns nothing new.
  * - Bonuses: first the ones for this kind of gain (Postcard, Textbook), then,
  *   if there's any XP, the ones for every gain (Thinking Cap, Linguist, and
- *   Mentor or Trainer on the tile): flat amounts, then percentages, rounded up.
+ *   Mentor or Trainer on the tile): flat amounts, then multipliers (Showgirl,
+ *   Wise III), then percentages, rounded up.
  * - Then others hear of it (Wise, VR Headset). XP they pass on is plain: no
  *   bonuses, and it isn't passed on again.
  *
@@ -159,8 +160,11 @@ function withBonuses(
   const percent =
     mods.reduce((n, m) => n + ((m.percent ?? 0) >= 100 ? 0 : (m.percent ?? 0)), 0) +
     (doubled ? 100 : 0);
+  // Showgirl and Wise III multiply (77, sections 1.1 and 5.1), before the
+  // percentages, so Inspired's doubling still applies on top.
+  const times = mods.reduce((n, m) => n * (m.times ?? 1), 1);
   // Gains round in the player's favor.
-  return Math.max(0, Math.ceil((xp + flat) * (1 + percent / 100)));
+  return Math.max(0, Math.ceil((xp + flat) * times * (1 + percent / 100)));
 }
 
 /**

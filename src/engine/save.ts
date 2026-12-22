@@ -49,7 +49,7 @@ import {
 } from '../config/difficulty';
 import { readCustomRules } from './custom';
 
-export const SAVE_VERSION = 70;
+export const SAVE_VERSION = 71;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -375,6 +375,11 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // window (`geoCache`), `Tile.geoCacheOpened` and a daily try's `paths` are
   // new and optional, so an older save loads as it is.
   69: (save) => save,
+  // Dec 21, part 2 (77-new-hikers-citro-tub-and-sounds.md, section 11): Wise
+  // stops at Level 3 and the old Wise III goes; Mitchell's Wine Tasting II and
+  // III swapped, so his learned ones go; Anni's Wine Expert is a Chef path;
+  // the Gone Fishin' card is Citro Tub now.
+  70: (save) => renameCards(dec21Trees(save), { 'gone-fishin': 'citro-tub' }),
 };
 
 /**
@@ -1440,6 +1445,91 @@ function dec9Trees(save: SaveData): SaveData {
         hikerId: h.id,
         trait: 'Skill Trails',
         text: `${h.name}’s changed steps were reset${refund ? `: ${refund} point${refund === 1 ? '' : 's'} back to the party` : ''}.`,
+        id: state.nextEventId,
+        day: state.day,
+        phase: state.phase,
+      },
+    ];
+    state.nextEventId += 1;
+  }
+  if (total) {
+    const party = (state.party ??= { xp: 0, level: 0, points: 0 });
+    party.points += total;
+  }
+  return save;
+}
+
+/** Steps that changed under the same id on Dec 21 (77, sections 5.1 and 5.2): unlearned, points back. */
+const REWORKED_DEC21: ReadonlySet<string> = new Set([
+  'hershal-support-t3',
+  'mitchell-chef-t2',
+  'mitchell-chef-t3',
+]);
+
+/**
+ * Dec 21's tree changes (77, section 11), for a hike in progress. Wise
+ * above its new last level drops to Level 3; the old Wise III and Mitchell's
+ * Wine Tasting II and III are unlearned. Their points come back to the
+ * party, as their `learned` log entries paid them (77, section 5.1): each
+ * level past the last, and all of a step that went. A payment no longer in
+ * the log comes back at today's price (the tier's cost, or a level's).
+ * Anni's classes are read again from her trees (Wine Expert is Chef). The
+ * log says what came back: "Hershal’s Skill Trail changed: 3 points back to
+ * the party."
+ */
+function dec21Trees(save: SaveData): SaveData {
+  const state = save as unknown as GameState;
+  const levelCost = BALANCE.trails.cost.level;
+  let total = 0;
+  for (const h of state.hikers ?? []) {
+    const trees = h.characterId ? TREES_BY_HIKER.get(h.characterId) : undefined;
+    if (!trees || !h.trails) continue;
+    if (h.characterId === 'anni') h.classes = [...new Set(trees.trees.map((t) => t.cls))];
+    const trails = h.trails;
+    const levelOf = (id: string) => trails.levels?.[id] ?? 1;
+    /** What learning this step at this level cost (level 1: learning it), from the log. */
+    const paid = (stepId: string, level: number, otherwise: number): number => {
+      const entry = (state.log ?? []).findLast(
+        (e) =>
+          e.kind === 'learned' &&
+          e.hikerId === h.id &&
+          e.stepId === stepId &&
+          (e.level ?? 1) === level,
+      );
+      return entry?.kind === 'learned' && typeof entry.cost === 'number' ? entry.cost : otherwise;
+    };
+    const levels = { ...(trails.levels ?? {}) };
+    const gone: string[] = [];
+    let refund = 0;
+    for (const id of trails.learned) {
+      const found = STEPS.get(id);
+      const most = REWORKED_DEC21.has(id) ? 0 : found ? levelCount(found.step) : 1;
+      if (!found && !REWORKED_DEC21.has(id)) continue;
+      if (levelOf(id) <= most) continue;
+      for (let l = Math.max(1, most + 1); l <= levelOf(id); l++) {
+        refund += paid(id, l, l === 1 ? tierCostOf(id) : levelCost);
+      }
+      if (most === 0) {
+        delete levels[id];
+        gone.push(id);
+      } else {
+        levels[id] = most;
+      }
+    }
+    if (!refund && !gone.length) continue;
+    trails.learned = trails.learned.filter((id) => !gone.includes(id));
+    trails.levels = levels;
+    if (trails.off) trails.off = trails.off.filter((id) => !gone.includes(id));
+    syncTrailSlots(h);
+    total += refund;
+    state.log = [
+      ...(state.log ?? []),
+      {
+        kind: 'trait',
+        hikerId: h.id,
+        trait: 'Skill Trails',
+        text: `${h.name}’s Skill Trail changed: ${refund} point${refund === 1 ? '' : 's'} back to the party.`,
+        bare: true,
         id: state.nextEventId,
         day: state.day,
         phase: state.phase,

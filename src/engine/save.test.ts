@@ -419,14 +419,15 @@ describe('the Dec 5 card renames (save v38 → v39)', () => {
       cardId: 'abandoned-ranger-station',
       alternative: 'bountiful-ranger-station',
     });
-    expect(s.section.tiles[b!.id]!.guess).toEqual(['honey-beekout', 'gone-fishin', 'bee-attack']);
+    // Gone Fishin' is called Citro Tub again since Dec 21 (77, section 11).
+    expect(s.section.tiles[b!.id]!.guess).toEqual(['honey-beekout', 'citro-tub', 'bee-attack']);
     expect(s.section.pool).toEqual([
       'bountiful-ranger-station',
       'abandoned-ranger-station',
       'honey-beekout',
     ]);
-    expect(s.section.infoboard?.faceUp).toEqual(['gone-fishin']);
-    expect(s.usedCards).toEqual(['gone-fishin', 'bee-attack']);
+    expect(s.section.infoboard?.faceUp).toEqual(['citro-tub']);
+    expect(s.usedCards).toEqual(['citro-tub', 'bee-attack']);
     expect((s as unknown as { debugNote: unknown }).debugNote).toEqual({ game: 'beekout' });
   });
 

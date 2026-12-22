@@ -289,6 +289,9 @@ const LATER: readonly string[] = [
   // Dec 9 (58-hikers-unlocks-and-crafters.md, sections 1 to 4), in the spec's order: No. 34
   // to 37. TODO(wyatt): 58 gives them no numbers; they follow the rule above.
   ...['nathan', 'mitchell', 'leah', 'preparedWink'],
+  // Dec 21, part 2 (77-new-hikers-citro-tub-and-sounds.md, sections 1 and 2), in the spec's
+  // order: No. 38 and 39. TODO(wyatt): 77 gives them no numbers; they follow the rule above.
+  ...['showqueenGdog', 'modernArtErin'],
 ];
 export const DESIGNED: readonly string[] = [
   ...ROSTER.filter((h) => !h.wip && TREES_BY_HIKER.has(h.id) && !LATER.includes(h.id)).map(

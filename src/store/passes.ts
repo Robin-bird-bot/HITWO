@@ -99,11 +99,19 @@ const S = BALANCE.score;
  * section 11): hats are gone (`style.hats` and every `hat:` cosmetic are
  * dropped, with no refund); the Art gallery's `record.seenItems` and
  * `record.metRangers` (empty on an older pass); the daily's path picks
- * (`daily.paths`) and the codes used (`codesUsed`).
+ * (`daily.paths`) and the codes used (`codesUsed`). 8
+ * (77-new-hikers-citro-tub-and-sounds.md, section 11): the luck game Citro
+ * Tub is gone and Gone Fishin' is called Citro Tub, so a pass that met
+ * `citroTub` has met `goneFishin` (the Minigame Gallery's tile settings are
+ * the device's, not the pass's).
  */
-export const PASS_VERSION = 7;
+export const PASS_VERSION = 8;
 /** The versions `readPasses` can read: older ones are filled in. */
-const READABLE_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7];
+const READABLE_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8];
+/** Games renamed in a pass's `metGames`, by the version that renamed them (77, section 11). */
+const RENAMED_GAMES: Readonly<Record<string, { before: number; to: string }>> = {
+  citroTub: { before: 8, to: 'goneFishin' },
+};
 export const PASSES_KEY = 'hike-in-the-woods/passes';
 
 export type PassColor = keyof typeof W.passColors;
@@ -1044,7 +1052,16 @@ function readPass(v: unknown, from: number): TrailPass | null {
       lastBiome: isBiome(r.lastBiome) ? r.lastBiome : null,
       // Passes from before the Gallery have none.
       metGames: Array.isArray(r.metGames)
-        ? [...new Set(r.metGames.filter((g): g is string => typeof g === 'string'))]
+        ? [
+            ...new Set(
+              r.metGames
+                .filter((g): g is string => typeof g === 'string')
+                .map((g) => {
+                  const renamed = RENAMED_GAMES[g];
+                  return renamed && from < renamed.before ? renamed.to : g;
+                }),
+            ),
+          ]
         : [],
       // Passes from before the Art wall have seen none.
       seenCards: Array.isArray(r.seenCards)

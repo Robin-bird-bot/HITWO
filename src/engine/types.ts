@@ -549,6 +549,12 @@ export interface ItemInstance {
   quality?: 1 | 2 | 3 | 4 | 5;
   /** Tools: uses left. */
   usesLeft?: number;
+  /**
+   * Tools: uses it was made with on top of its Quality's (Beautiful View II,
+   * Gorgeous View II; 77, section 2.1), counted in `usesLeft` and in the
+   * card's most.
+   */
+  madeUses?: number;
   /** Tools: carries The Proper Way's extra use (counted in usesLeft), lost when it leaves that pack. */
   extraUse?: true;
   /** Food: bites left. */
@@ -900,7 +906,15 @@ export interface PendingCraft {
    * section 20). `raised`: a card a Magic Hammer made a tier higher (53-dec-7,
    * section 20); keeping it spends the Hammer's Mana. An older deal has none.
    */
-  options: { itemId: ItemId; quality?: 1 | 2 | 3 | 4 | 5; changed?: true; raised?: true }[];
+  /** `faceUp`: started face up (Art Gallery); `interpreted`: changed type (Up to Interpretation). */
+  options: {
+    itemId: ItemId;
+    quality?: 1 | 2 | 3 | 4 | 5;
+    changed?: true;
+    raised?: true;
+    faceUp?: true;
+    interpreted?: true;
+  }[];
   /**
    * The 3×3 deal (37-item-tiers.md, section 4): how many cards can be flipped,
    * and which are face up so far. Only a face-up card can be kept. An older
@@ -2172,6 +2186,8 @@ export type GameEventBody =
        * hiker (Live Laugh Love).
        */
       mark?: { line: LineId } | { heart: true };
+      /** The text alone, with no trait name before it ("Gdog shared a bite with Mom: +1 Appetite."). */
+      bare?: true;
     }
   /** XP gained (after every bonus), and from what. `none` says why action XP didn't count. */
   | {

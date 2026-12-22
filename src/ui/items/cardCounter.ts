@@ -10,6 +10,7 @@ export type Counters = Pick<
   ItemInstance,
   | 'quality'
   | 'usesLeft'
+  | 'madeUses'
   | 'bitesLeft'
   | 'durability'
   | 'deploymentsLeft'
@@ -29,7 +30,10 @@ export function counterOf(
   if (!def) return { left: 0, max: 0 };
   // Shelters (Phase 10.6): the times it can still be set up.
   const full = fullCounters(def, quality);
-  const max = full.usesLeft ?? full.bitesLeft ?? full.durability ?? full.deploymentsLeft ?? 0;
+  // A tool made with more uses (Beautiful View II) shows them in its most.
+  const made = full.usesLeft !== undefined ? (item?.madeUses ?? 0) : 0;
+  const max =
+    (full.usesLeft ?? full.bitesLeft ?? full.durability ?? full.deploymentsLeft ?? 0) + made;
   const own = item?.usesLeft ?? item?.bitesLeft ?? item?.durability ?? item?.deploymentsLeft;
   return { left: Math.min(max, own ?? max), max };
 }

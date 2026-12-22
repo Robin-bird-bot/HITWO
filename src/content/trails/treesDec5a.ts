@@ -342,10 +342,7 @@ const bossCatText = (l: number) => {
 };
 const BOSS_CAT = 'loki-leader-t1';
 /** Boss Cat II, with Boss Cat at the hiker's level. */
-const bossCatII = fromLevel(
-  BOSS_CAT,
-  (l) => `${bossCatText(l)} The hikers she brings gain it too.`,
-);
+const bossCatII = fromLevel(BOSS_CAT, (l) => `${bossCatText(l)} The hikers he brings gain it too.`);
 
 const WEATHER_WORDS = [
   'Energized in Rain.',
@@ -372,8 +369,8 @@ const thunderIIText = (l: number) => fromLevel(THUNDER, (w) => thunderII(l, w));
 const thunderIIBelow = (lv: LevelOf) => thunderII(lv(THUNDER_II), lv(THUNDER));
 const THUNDER_III = [
   '',
-  'Every hiker on her tile gets it.',
-  'Every hiker within 1 tile of her gets it.',
+  'Every hiker on his tile gets it.',
+  'Every hiker within 1 tile of him gets it.',
   'Every hiker gets it, everywhere.',
 ];
 
@@ -419,7 +416,7 @@ const LOKI: HikerTrees = {
         kind: 'passive',
         upgrades: 'loki-leader-t1',
         text: bossCatII,
-        changed: ['The hikers she brings gain it too.'],
+        changed: ['The hikers he brings gain it too.'],
       }),
       lokiLeader(3, 'Boss Cat III', {
         step: 'upgrade',
@@ -454,7 +451,7 @@ const LOKI: HikerTrees = {
         kind: 'passive',
         upgrades: 'loki-naturalist-t2',
         text: (lv) => `${thunderIIBelow(lv)} ${THUNDER_III[1]!}`,
-        changed: ['on her tile'],
+        changed: ['on his tile'],
         levels: [
           lv((lv) => `${thunderIIBelow(lv)} ${THUNDER_III[2]!}`, 'within 1 tile'),
           lv((lv) => `${thunderIIBelow(lv)} ${THUNDER_III[3]!}`, 'everywhere'),

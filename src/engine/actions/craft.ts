@@ -291,13 +291,21 @@ export function applyCraft(state: GameState, action: CraftAction): void {
   }
 }
 
-/** Cards flipped face up so far, and the flips there are (an older save's deal: every card). */
+/**
+ * Cards face up so far, and the flips there are (an older save's deal: every
+ * card). A card that started face up (Art Gallery; 77, section 2.2) counts as
+ * up and brings its own flip, so it never uses one of the hiker's.
+ * TODO(wyatt): 77 §13, face-up cards are kept without a flip.
+ */
 export function flipsOf(open: NonNullable<GameState['crafting']>): {
   flipped: number[];
   flips: number;
 } {
   if (open.flips === undefined) return { flipped: open.options.map((_, i) => i), flips: 0 };
-  return { flipped: open.flipped ?? [], flips: open.flips };
+  const flipped = open.flipped ?? [];
+  const started = open.options.flatMap((c, i) => (c.faceUp && !flipped.includes(i) ? [i] : []));
+  if (!started.length) return { flipped, flips: open.flips };
+  return { flipped: [...flipped, ...started], flips: open.flips + started.length };
 }
 
 export function validateCraftFlip(state: GameState, action: FlipAction): string | undefined {

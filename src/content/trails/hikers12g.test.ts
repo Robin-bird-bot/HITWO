@@ -37,11 +37,22 @@ function learn(s: GameState, hikerId: string, ...stepIds: string[]): GameState {
   return s;
 }
 
-/** Raises a learned step to this level. */
+/** Raises a learned step to this level (throws past its last level rather than looping). */
 function toLevel(s: GameState, hikerId: string, stepId: string, level: number): GameState {
-  while (stepLevelOf(hiker(s, hikerId), stepId) < level) learnStep(s, hiker(s, hikerId), stepId);
+  while (stepLevelOf(hiker(s, hikerId), stepId) < level) {
+    const before = stepLevelOf(hiker(s, hikerId), stepId);
+    learnStep(s, hiker(s, hikerId), stepId);
+    if (stepLevelOf(hiker(s, hikerId), stepId) === before)
+      throw new Error(`${stepId} stops at ${before}`);
+  }
   return s;
 }
+
+/** One of Hershal's Support steps. */
+const supportStep = (id: string) =>
+  HIKER_TREES.find((h) => h.hikerId === 'hershal')!
+    .trees.flatMap((t) => t.steps)
+    .find((x) => x.id === id)!;
 
 /** Runs `fn` with some balance numbers set, then puts them back. */
 function withNumbers(list: readonly number[], values: readonly number[], fn: () => void) {
@@ -76,7 +87,8 @@ describe('the five, playable', () => {
       const r = ROSTER_BY_ID.get(id)!;
       expect(r.wip, id).toBeFalsy();
       expect(r.slots, id).toEqual([]);
-      expect(r.classes).toEqual(trees.trees.map((t) => t.cls));
+      // Anni has two Chef paths since Dec 21 (77, section 3): her classes list each once.
+      expect(r.classes).toEqual([...new Set(trees.trees.map((t) => t.cls))]);
       expect(r.difficulty, id).toBe(want[id]);
     }
     expect(HIKER_TREES.find((h) => h.hikerId === 'hershal')?.moraleType).toBe('homebody');
@@ -206,15 +218,15 @@ describe('Hershal', () => {
     expect(nightShield(s, hiker(s, 'erin'))).toBe(62.5);
   });
 
-  it('Wise: +1, +2, +3, then +3 and doubled; doubling counts once with Inspired', () => {
+  // 77-new-hikers-citro-tub-and-sounds.md, section 5.1: no Level 4 since Dec 21.
+  it('Wise: +1, +2, +3, and no Level 4; Inspired doubles it', () => {
     const s = trailGame([['hershal', 'hershal-support'], 'gdog']);
     expect(xpFrom(s, 'hershal', 2)).toBe(3);
     toLevel(s, 'hershal', 'hershal-support-t1', 2);
     expect(xpFrom(s, 'hershal', 2)).toBe(4);
     toLevel(s, 'hershal', 'hershal-support-t1', 3);
     expect(xpFrom(s, 'hershal', 2)).toBe(5);
-    toLevel(s, 'hershal', 'hershal-support-t1', 4);
-    expect(xpFrom(s, 'hershal', 2)).toBe(10);
+    expect(levelCount(supportStep('hershal-support-t1'))).toBe(3);
     addCondition(s, hiker(s, 'hershal'), 'inspired', 1, 'phases', 'test');
     expect(xpFrom(s, 'hershal', 2)).toBe(10);
     // Gdog isn't covered by Wise.
@@ -233,13 +245,12 @@ describe('Hershal', () => {
     return s;
   }
 
-  // 73-wise-and-the-night-reel.md, section 1: 2 XP gives 3, 4, 5, then 10.
-  it('Wise II: what Wise gives at the level Hershal has it, doubled only from Wise Level 4', () => {
+  // 73-wise-and-the-night-reel.md, section 1: 2 XP gives 3, 4, then 5 (no doubling: 77, section 5.1).
+  it('Wise II: what Wise gives at the level Hershal has it, never doubled', () => {
     for (const [wise, xp] of [
       [1, 3],
       [2, 4],
       [3, 5],
-      [4, 10],
     ] as const) {
       const s = wiseII(wise);
       expect(xpFrom(s, 'hershal', 2), `Wise ${wise}`).toBe(xp);
@@ -251,7 +262,7 @@ describe('Hershal', () => {
   it('Wise II: Hershal and his tile at Level 1, then every hiker, Hershal once', () => {
     for (const [wise, xp] of [
       [1, 3],
-      [4, 10],
+      [3, 5],
     ] as const) {
       const s = wiseII(wise, 2);
       expect(xpFrom(s, 'mom', 2)).toBe(xp);
@@ -279,23 +290,49 @@ describe('Hershal', () => {
     expect(words(1, 1)).toBe(
       'Each time Hershal or a hiker on his tile earns XP, they earn 1 more. Raising Wise raises this too.',
     );
-    expect(words(3, 2)).toBe(
-      'Each time any hiker earns XP, they earn 3 more. Raising Wise raises this too.',
+    expect(words(2, 2)).toBe(
+      'Each time any hiker earns XP, they earn 2 more. Raising Wise raises this too.',
     );
-    expect(words(4, 1)).toBe(
-      'Each time Hershal or a hiker on his tile earns XP, they earn 3 more, and then it’s doubled.',
+    // Wise's last level (3) says nothing about raising it, and nothing is doubled.
+    expect(words(3, 1)).toBe(
+      'Each time Hershal or a hiker on his tile earns XP, they earn 3 more.',
     );
     expect(atLevel(step, 1).changed).toEqual(['Hershal or a hiker on his tile']);
     expect(atLevel(step, 2).changed).toEqual(['any hiker']);
   });
 
-  it('Wise III: each level-up roll gets 1, then 2 more points', () => {
-    const s = trailGame([['hershal', 'hershal-support']]);
+  // 77, section 5.1: Wise III doubles XP after Wise's +N, and stacks with Inspired.
+  it('Wise III: Hershal’s XP doubled, then a Dog’s on his tile, then any hiker’s there', () => {
+    const s = trailGame([['hershal', 'hershal-support'], 'duke', 'gdog', 'mom']);
+    learn(s, 'hershal', 'hershal-support-t3');
+    place(s, 'hershal', 'L');
+    place(s, 'duke', 'L');
+    place(s, 'gdog', 'L');
+    place(s, 'mom', 'M');
+    // Hershal: (2 + Wise's 1) × 2. The level-up roll gets nothing from it now.
+    expect(xpFrom(s, 'hershal', 2)).toBe(6);
     expect(levelRollBonus(s)).toBe(0);
-    learn(s, 'hershal', 'hershal-support-t2', 'hershal-support-t3');
-    expect(levelRollBonus(s)).toBe(1);
+    expect([xpFrom(s, 'duke', 2), xpFrom(s, 'gdog', 2)]).toEqual([2, 2]);
     toLevel(s, 'hershal', 'hershal-support-t3', 2);
-    expect(levelRollBonus(s)).toBe(2);
+    expect([xpFrom(s, 'duke', 2), xpFrom(s, 'gdog', 2)]).toEqual([4, 2]);
+    toLevel(s, 'hershal', 'hershal-support-t3', 3);
+    expect([xpFrom(s, 'duke', 2), xpFrom(s, 'gdog', 2), xpFrom(s, 'mom', 2)]).toEqual([4, 4, 2]);
+    // ×2 and ×2 with Inspired.
+    addCondition(s, hiker(s, 'hershal'), 'inspired', 1, 'phases', 'test');
+    expect(xpFrom(s, 'hershal', 2)).toBe(12);
+  });
+
+  it('Wise III’s words', () => {
+    const step = supportStep('hershal-support-t3');
+    expect([1, 2, 3].map((l) => atLevel(step, l).text)).toEqual([
+      'Each time Hershal earns XP, it’s doubled.',
+      'Each time Hershal or a Dog on his tile earns XP, it’s doubled.',
+      'Each time Hershal or a hiker on his tile earns XP, it’s doubled.',
+    ]);
+    expect([2, 3].map((l) => atLevel(step, l).changed)).toEqual([
+      ['or a Dog on his tile'],
+      ['a hiker on his tile'],
+    ]);
   });
 
   /** Hershal, Duke (a Dog) and Mom (not one) on L; Hershal's Morale given. */
@@ -893,11 +930,13 @@ describe('Happy and the new Inspired', () => {
     }
   });
 
-  it('XP doubling counts once: Wise ×2, Inspired and Rain Lover II together still double it', () => {
+  it('XP doubling counts once, and Wise III’s ×2 multiplies on top (77, section 5.1)', () => {
     const s = trailGame([['hershal', 'hershal-support'], 'gdog']);
-    toLevel(s, 'hershal', 'hershal-support-t1', 4);
+    toLevel(s, 'hershal', 'hershal-support-t1', 3);
     addCondition(s, hiker(s, 'hershal'), 'inspired', 1, 'phases', 'test');
     expect(xpFrom(s, 'hershal', 1)).toBe((1 + 3) * 2);
+    learn(s, 'hershal', 'hershal-support-t3');
+    expect(xpFrom(s, 'hershal', 1)).toBe((1 + 3) * 2 * 2);
     addCondition(s, hiker(s, 'gdog'), 'inspired', 1, 'phases', 'test');
     expect(xpFrom(s, 'gdog', 1)).toBe(2);
   });

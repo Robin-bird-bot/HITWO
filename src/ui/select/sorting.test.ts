@@ -71,8 +71,11 @@ describe('the bar (42-phase-12e.md, section 18)', () => {
     expect(cardFor('goldie')?.collector).toEqual({ no: 33, of });
     // Dec 9 (58-hikers-unlocks-and-crafters.md, sections 1 to 4), in its order.
     expect(cardFor('nathan')?.collector).toEqual({ no: 34, of });
-    expect(cardFor('preparedWink')?.collector).toEqual({ no: of, of });
-    expect(of).toBe(37);
+    expect(cardFor('preparedWink')?.collector).toEqual({ no: 37, of });
+    // Dec 21, part 2 (77, sections 1 and 2), after them in the spec's order.
+    expect(cardFor('showqueenGdog')?.collector).toEqual({ no: 38, of });
+    expect(cardFor('modernArtErin')?.collector).toEqual({ no: of, of });
+    expect(of).toBe(39);
   });
 });
 

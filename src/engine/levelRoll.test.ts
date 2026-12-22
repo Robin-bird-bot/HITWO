@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../config/balance';
 import { ITEMS } from '../content/items';
+import { TRAITS } from '../content/traits';
 import { validateAction } from './applyAction';
 import { gainXp } from './xp';
 import { bagSlots } from './inventory';
@@ -30,6 +31,19 @@ function leveled(level: number, seed = 1): GameState {
   return s;
 }
 const lastRoll = (s: GameState) => s.log.findLast((e) => e.kind === 'levelRoll');
+
+/** Runs `fn` with Wise III giving roll points again (a stand-in for any step that does). */
+function withRollBonus(points: number, fn: () => void) {
+  const hooks = TRAITS['hershal-support-t3']!.hooks as { levelRollBonus?: () => number };
+  const was = hooks.levelRollBonus;
+  hooks.levelRollBonus = () => points;
+  try {
+    fn();
+  } finally {
+    if (was) hooks.levelRollBonus = was;
+    else delete hooks.levelRollBonus;
+  }
+}
 
 describe('44 test 15: a level gives a roll', () => {
   it('a level adds a waiting roll and no points', () => {
@@ -186,16 +200,19 @@ describe('44 test 15: a level gives a roll', () => {
     expect(all.party?.rolls).toEqual([1]);
   });
 
-  it('Wise III adds its points to each roll’s', () => {
-    const s = trailGame([['hershal', 'hershal-support']]);
-    for (const id of ['hershal-support-t2', 'hershal-support-t3']) {
-      learnStep(s, hiker(s, 'hershal'), id);
-    }
-    s.party = { xp: 0, level: 0, points: 0 };
-    gainXp(s, hiker(s, 'hershal'), xpForLevel(1), 'checkpoint', 'test');
-    const after = run(s, force(2), ROLL);
-    expect(after.party?.points).toBe(2 + BALANCE.trails.wiseIII.points[0]!);
-    expect(lastRoll(after)).toMatchObject({ points: 2, wise: BALANCE.trails.wiseIII.points[0] });
+  // No step gives roll points since Wise III changed (77, section 5.1): a stand-in hook does.
+  it('a step’s roll bonus adds its points to each roll’s', () => {
+    withRollBonus(1, () => {
+      const s = trailGame([['hershal', 'hershal-support']]);
+      for (const id of ['hershal-support-t2', 'hershal-support-t3']) {
+        learnStep(s, hiker(s, 'hershal'), id);
+      }
+      s.party = { xp: 0, level: 0, points: 0 };
+      gainXp(s, hiker(s, 'hershal'), xpForLevel(1), 'checkpoint', 'test');
+      const after = run(s, force(2), ROLL);
+      expect(after.party?.points).toBe(3);
+      expect(lastRoll(after)).toMatchObject({ points: 2, wise: 1 });
+    });
   });
 
   it('the reel’s peek lands where the roll does', () => {
@@ -265,16 +282,17 @@ describe('more skill points: a level-up gives at least the level reached, up to 
     const four = run(at(3), force(4), ROLL);
     expect(four.party?.points).toBe(4);
     expect(lastRoll(four)).not.toHaveProperty('landed');
-    const s = trailGame([['hershal', 'hershal-support']]);
-    for (const id of ['hershal-support-t2', 'hershal-support-t3']) {
-      learnStep(s, hiker(s, 'hershal'), id);
-    }
-    s.party = { xp: xpForLevel(4), level: 4, points: 0, rolls: [4] };
-    const wise = BALANCE.trails.wiseIII.points[0]!;
-    const after = run(s, force(1), ROLL);
-    expect(after.party?.points).toBe(4 + wise);
-    expect(lastRoll(after)).toMatchObject({ points: 4, wise });
-    expect(lastRoll(after)).not.toHaveProperty('landed');
+    withRollBonus(1, () => {
+      const s = trailGame([['hershal', 'hershal-support']]);
+      for (const id of ['hershal-support-t2', 'hershal-support-t3']) {
+        learnStep(s, hiker(s, 'hershal'), id);
+      }
+      s.party = { xp: xpForLevel(4), level: 4, points: 0, rolls: [4] };
+      const after = run(s, force(1), ROLL);
+      expect(after.party?.points).toBe(4 + 1);
+      expect(lastRoll(after)).toMatchObject({ points: 4, wise: 1 });
+      expect(lastRoll(after)).not.toHaveProperty('landed');
+    });
   });
 
   it('Bonus XP and the free trinket still roll again', () => {

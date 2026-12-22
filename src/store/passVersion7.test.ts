@@ -25,8 +25,8 @@ const saved = (p: TrailPass, more: Record<string, unknown>) => ({
 });
 
 describe('76 §11: pass version 7', () => {
-  it('is version 7', () => {
-    expect(PASS_VERSION).toBe(7);
+  it('is version 7 or later (8 since 77, section 11)', () => {
+    expect(PASS_VERSION).toBeGreaterThanOrEqual(7);
   });
 
   it('a version-6 pass loses its hats and hat cosmetics, with no caps back', () => {

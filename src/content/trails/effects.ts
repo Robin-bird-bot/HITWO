@@ -1317,25 +1317,18 @@ const guardIIAppetite = (ctx: QueryContext): number | null => {
 const WISE = 'hershal-support-t1';
 const WISE_II = 'hershal-support-t2';
 const WISE_III = 'hershal-support-t3';
+/** Wise: more XP for Hershal (Levels 1–3; 77-new-hikers-citro-tub-and-sounds.md, section 5.1). */
 const wiseI: Hooks = {
-  modifyXp: (_q, ctx) => {
-    const level = stepLevelOf(ctx.self, WISE);
-    return {
-      source: 'Wise',
-      flat: atLv(ctx, WISE, B.wise.xp),
-      ...(level >= 4 ? { percent: 100 } : {}),
-    };
-  },
+  modifyXp: (_q, ctx) => ({ source: 'Wise', flat: atLv(ctx, WISE, B.wise.xp) }),
 };
 /**
- * Wise II gives Wise's own XP at Wise's learned level, doubled only from Wise
- * Level 4 (73-wise-and-the-night-reel.md, section 1). `ctx.self` is Hershal in
- * all three hooks.
+ * Wise II gives Wise's own XP at Wise's learned level, with no doubling
+ * (73-wise-and-the-night-reel.md, section 1; 77, section 5.1). `ctx.self` is
+ * Hershal in all three hooks.
  */
 const wiseBoost = (ctx: QueryContext) => ({
   source: 'Wise II',
   flat: atLv(ctx, WISE, B.wise.xp),
-  ...(stepLevelOf(ctx.self, WISE) >= 4 ? { percent: 100 } : {}),
 });
 const wiseII: Hooks = {
   // Level 1: everyone on Hershal's tile, him too; level 2: every hiker (him once).
@@ -1345,8 +1338,23 @@ const wiseII: Hooks = {
   modifyPartyXp: (_q, _target, ctx) =>
     stepLevelOf(ctx.self, WISE_II) >= 2 ? wiseBoost(ctx) : undefined,
 };
+/**
+ * Wise III (77, section 5.1): XP doubled after Wise's +N, on top of Inspired
+ * (×2 and ×2): Hershal's, then also a Dog's on his tile, then any hiker's
+ * there (`BALANCE.trails.wiseIII.who` by level).
+ */
+const WISE_III_DOUBLED = { source: 'Wise III', times: 2 } as const;
+const wiseIIIReach = (ctx: QueryContext): string => {
+  const who = B.wiseIII.who;
+  return who[Math.min(Math.max(1, stepLevelOf(ctx.self, WISE_III)), who.length) - 1] ?? 'hershal';
+};
 const wiseIII: Hooks = {
-  levelRollBonus: (ctx) => atLv(ctx, WISE_III, B.wiseIII.points),
+  modifyXp: () => WISE_III_DOUBLED,
+  modifyTileXp: (_q, target, ctx) => {
+    const reach = wiseIIIReach(ctx);
+    if (reach === 'tile') return WISE_III_DOUBLED;
+    return reach === 'dogs' && target.family === 'dog' ? WISE_III_DOUBLED : undefined;
+  },
 };
 
 const PEACE = 'hershal-entertainer-t1';

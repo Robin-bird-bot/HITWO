@@ -302,29 +302,34 @@ function wineTasting(label: string): Hooks {
     },
   };
 }
-/** Wine Tasting II: whoever drinks his Wine is Lucky more often, and gains Morale and Energy each sip. */
-function wineTastingII(label: string): Hooks {
+/**
+ * Wine Tasting II (77-new-hikers-citro-tub-and-sounds.md, section 5.2): his
+ * Wine sells for more caps, at Wine Tasting II's learned level from either
+ * step.
+ */
+const wineTastingII: Hooks = {
+  madeSells: (q, ctx) =>
+    q.itemId === 'wine' ? atLv(ctx, S.wineTastingII, MI.wineTastingII.caps) : 0,
+};
+/** Wine Tasting III (the old II): whoever drinks his Wine is Lucky more often, and gains Morale and Energy each sip. */
+function wineTastingIII(label: string): Hooks {
   return {
     eatMade: (q, ctx) => {
       if (q.itemId !== 'wine') return undefined;
-      const WT2 = MI.wineTastingII;
-      const energy = atLv(ctx, S.wineTastingII, WT2.energy);
+      const WT3 = MI.wineTastingIII;
+      const energy = atLv(ctx, S.wineTastingIII, WT3.energy);
       return {
         source: label,
         // Wine's "good" is its Lucky chance out of 100.
-        values: { good: Math.round(atLv(ctx, S.wineTastingII, WT2.lucky) * 100) },
+        values: { good: Math.round(atLv(ctx, S.wineTastingIII, WT3.lucky) * 100) },
         stats: {
-          morale: atLv(ctx, S.wineTastingII, WT2.morale),
+          morale: atLv(ctx, S.wineTastingIII, WT3.morale),
           ...(energy > 0 ? { energy } : {}),
         },
       };
     },
   };
 }
-const wineTastingIII: Hooks = {
-  madeSells: (q, ctx) =>
-    q.itemId === 'wine' ? atLv(ctx, S.wineTastingIII, MI.wineTastingIII.caps) : 0,
-};
 
 // ── Leah: Short, Tiny, Short II ────────────────────────────────────────────
 
@@ -643,10 +648,10 @@ export const STEP_EFFECTS_DEC9: Readonly<Record<string, StepEffect>> = {
     }),
   },
   [S.wineTastingII]: {
-    hooks: merge(wineTasting('Wine Tasting'), wineTastingII('Wine Tasting II')),
+    hooks: merge(wineTasting('Wine Tasting'), wineTastingII),
   },
   [S.wineTastingIII]: {
-    hooks: merge(wineTasting('Wine Tasting'), wineTastingII('Wine Tasting II'), wineTastingIII),
+    hooks: merge(wineTasting('Wine Tasting'), wineTastingII, wineTastingIII('Wine Tasting III')),
   },
   [S.short]: { hooks: short },
   [S.tiny]: { toggle: { on: tiny, off: {} } },

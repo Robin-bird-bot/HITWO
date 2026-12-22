@@ -83,7 +83,7 @@ describe('the kinds (1.1)', () => {
 });
 
 describe('Set themes (1.1)', () => {
-  it(`every hiker has a tree of the class, on ${SAMPLE} days (two known exceptions)`, () => {
+  it(`every hiker has a tree of the class, on ${SAMPLE} days (one known exception)`, () => {
     const missing: string[] = [];
     for (const t of DAILY_THEMES) {
       const path = t.path;
@@ -94,13 +94,8 @@ describe('Set themes (1.1)', () => {
           const off = ids.filter((id) => clsOf(chosenPath(t, id)) !== path.set);
           // Wyatt's: Ellie leads Garbage Day on her Chef path.
           const known = off.filter((id) => !(t.id === 'garbageDay' && id === 'ellie'));
-          // Money Talks: Mom and Graduate Mom can't hike together, so only 3 Moneymakers
-          // fit and the 4th spot is filled by someone without that path (asked in the PR).
-          if (t.id === 'moneyTalks') {
-            expect(known.length, day).toBeLessThanOrEqual(1);
-            expect(ids.length - known.length, day).toBe(3);
-            continue;
-          }
+          // Money Talks once had only 3 Moneymakers who could hike together (Mom and
+          // Graduate Mom can't); Modern Art Erin is the 4th (77, section 2).
           missing.push(...known.map((id) => `${t.id}/${id}`));
         }
       }

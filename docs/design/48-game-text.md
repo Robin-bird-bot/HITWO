@@ -39,11 +39,11 @@ The words for everything new in the December 5 update (48-hikers-games-and-galle
 | Boss & Gracie | Scavenger | III | Gracie Mode III | On: item cards likelier / Choice item cards likelier / even likelier. | `bossgracie-gracie-t3` |
 | Boss & Gracie | both | IV | Double Trouble | With Boss Mode and Gracie Mode both on: 1 more card, and keep 1 more. | `bossgracie-double-t4` |
 | Loki | Leader | I | Boss Cat | Loki gains 1 Energy leading a Move All / a 25% chance of 1 more / 50% / 2, with a 25% chance of 1 more / 50%. | `loki-leader-t1` |
-| Loki | Leader | II | Boss Cat II | The hikers she brings gain it too. | `loki-leader-t2` |
+| Loki | Leader | II | Boss Cat II | The hikers he brings gain it too. | `loki-leader-t2` |
 | Loki | Leader | III | Boss Cat III | On/off. Off: Boss Cat's Energy is Appetite instead. | `loki-leader-t3` |
 | Loki | Naturalist | I | Thunder God | Energized in Rain / in Snow too / in any weather. | `loki-naturalist-t1` |
 | Loki | Naturalist | II | Thunder God II | 2 stacks / +1 Luck while Energized / Motivated the first day / +2 Luck. | `loki-naturalist-t2` |
-| Loki | Naturalist | III | Thunder God III | Every hiker on her tile gets it / within 1 tile / everywhere. | `loki-naturalist-t3` |
+| Loki | Naturalist | III | Thunder God III | Every hiker on his tile gets it / within 1 tile / everywhere. | `loki-naturalist-t3` |
 | Loki | Hardy | I | Garfield | A 25% / 50% / 75% / 100% chance of +1 Appetite from food. | `loki-hardy-t1` |
 | Loki | Hardy | II | Garfield II | +1 Morale from food / +1 Luck while at max Morale. | `loki-hardy-t2` |
 | Loki | Hardy | III | Garfield III | A food's last bite gives +1 / +2 more Appetite. | `loki-hardy-t3` |

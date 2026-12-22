@@ -35,8 +35,8 @@ describe('portrait files', () => {
       expect(used.has(file), file).toBe(true);
     }
     // 31 from Phase 10b, then 7 variants and 4 holiday hikers (holiday-hikers-2),
-    // then Ben and Mindy (Dec 6, 50 section 11).
-    expect(Object.keys(FACE_Y)).toHaveLength(44);
+    // then Ben and Mindy (Dec 6, 50 section 11), then Modern Art Erin (Dec 21, 77 section 2).
+    expect(Object.keys(FACE_Y)).toHaveLength(45);
   });
 
   it('every family has an icon file, the star included', () => {
@@ -73,7 +73,7 @@ describe("a hiker's picture", () => {
 
   it('every variant has its real portrait now, with a faceY (holiday-hikers-2)', () => {
     const variants = ROSTER.filter((h) => h.variantOf);
-    expect(variants).toHaveLength(12);
+    expect(variants).toHaveLength(13);
     for (const v of variants) {
       const art = portraitArt(v.id);
       expect(art.kind, v.id).toBe('portrait');

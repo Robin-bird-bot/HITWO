@@ -34,6 +34,7 @@ import { TREES_DEC5_C } from './treesDec5c';
 import { TREES_DEC6 } from './treesDec6';
 import { TREES_DEC7 } from './treesDec7';
 import { TREES_DEC9 } from './treesDec9';
+import { TREES_DEC21 } from './treesDec21';
 
 export * from './treeKit';
 
@@ -420,24 +421,27 @@ const guardIII = (l: number) => (lvOf: LevelOf) =>
   l >= 3
     ? `Always on: every hiker in the party is ${pct(guardShield(lvOf))} less likely to be hit by a night event.`
     : `Always on: hikers on Hershal’s tile and ${at(B.guardDogIII.tiles, l)} tile${at(B.guardDogIII.tiles, l) === 1 ? '' : 's'} next to it are ${pct(guardShield(lvOf))} less likely to be hit by a night event.`;
-const wiseText = (l: number) =>
-  l >= 4
-    ? `Each time Hershal earns XP, he earns ${at(B.wise.xp, 4)} more, and then it’s doubled.`
-    : `Each time Hershal earns XP, he earns ${at(B.wise.xp, l)} more.`;
+/** Wise (77-new-hikers-citro-tub-and-sounds.md, section 5.1): Levels 1–3, no Level 4 since Dec 21. */
+const wiseText = (l: number) => `Each time Hershal earns XP, he earns ${at(B.wise.xp, l)} more.`;
 /**
- * Wise II gives what Wise gives at the level Hershal has it, doubled from
- * Wise's Level 4 (73-wise-and-the-night-reel.md, section 1; 73-game-text.md).
+ * Wise II gives what Wise gives at the level Hershal has it
+ * (73-wise-and-the-night-reel.md, section 1), with no doubling (77, section 5.1).
  */
 const WISE = 'hershal-support-t1';
 const wiseII = (who: string) => (lvOf: LevelOf) => {
   const l = lvOf(WISE);
   const n = at(B.wise.xp, l);
-  if (l >= 4) return `Each time ${who} earns XP, they earn ${n} more, and then it’s doubled.`;
   const raise = l < B.wise.xp.length ? ' Raising Wise raises this too.' : '';
   return `Each time ${who} earns XP, they earn ${n} more.${raise}`;
 };
-const wiseIII = (l: number) =>
-  `Each level-up roll gives ${at(B.wiseIII.points, l)} more skill point${at(B.wiseIII.points, l) === 1 ? '' : 's'}.`;
+/** Wise III (77, section 5.1): Hershal's XP doubled, then a Dog's on his tile, then any hiker's there. */
+const WISE_III_WHO: Readonly<Record<string, string>> = {
+  hershal: 'Hershal',
+  dogs: 'Hershal or a Dog on his tile',
+  tile: 'Hershal or a hiker on his tile',
+};
+const wiseIIIWho = (l: number) => WISE_III_WHO[B.wiseIII.who[l - 1] ?? 'hershal'] ?? 'Hershal';
+const wiseIII = (l: number) => `Each time ${wiseIIIWho(l)} earns XP, it’s doubled.`;
 const peaceText = (l: number) =>
   `While Hershal has 10 Morale, each Morale loss of a Dog on his tile has a ${pct(at(B.peacekeeper.chance, l))} chance not to happen.`;
 const PEACE_II = [
@@ -1919,7 +1923,6 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           levels: [
             lv(wiseText(2), `${at(B.wise.xp, 2)} more`),
             lv(wiseText(3), `${at(B.wise.xp, 3)} more`),
-            lv(wiseText(4), 'doubled'),
           ],
         }),
         hershalSupport(2, 'Wise II', {
@@ -1934,7 +1937,7 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'new',
           kind: 'passive',
           text: wiseIII(1),
-          levels: [lv(wiseIII(2), `${at(B.wiseIII.points, 2)} more`)],
+          levels: [lv(wiseIII(2), 'or a Dog on his tile'), lv(wiseIII(3), 'a hiker on his tile')],
         }),
       ]),
       tree('hershal-entertainer', 'entertainer', [
@@ -2103,7 +2106,8 @@ export const HIKER_TREES: readonly HikerTrees[] = [
         'chef',
         crafts(anniChef, 'Anni', 'food', ['Artisan Chef', 'Experienced Chef', 'Master Chef']),
       ),
-      tree('anni-crafter', 'crafter', [
+      // Dec 21 (77-new-hikers-citro-tub-and-sounds.md, section 3): a Chef path; the id stays for saves.
+      tree('anni-crafter', 'chef', [
         anniCrafter(1, 'Wine Expert', {
           step: 'new',
           kind: 'passive',
@@ -2219,6 +2223,7 @@ export const HIKER_TREES: readonly HikerTrees[] = [
   ...TREES_DEC7,
   // Dec 9 (58-hikers-unlocks-and-crafters.md, Part A).
   ...TREES_DEC9,
+  ...TREES_DEC21,
 ];
 
 export const TREES_BY_HIKER: ReadonlyMap<string, HikerTrees> = new Map(

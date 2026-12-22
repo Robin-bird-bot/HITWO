@@ -266,29 +266,35 @@ const wtChanged = (l: number): string => {
   if (at(WT.fiveAtMorale, l) > 0) return wtFive(l);
   return `+${at(WT.quality, l)} Quality`;
 };
-const WT2 = MI.wineTastingII;
+/**
+ * Dec 21 (77-new-hikers-citro-tub-and-sounds.md, section 5.2): II and III
+ * swapped. II sells his Wine for more; III is the old II (Lucky, Morale and
+ * Energy when drunk), its numbers now `wineTastingIII`'s.
+ */
+const WT3 = MI.wineTastingIII;
 const wtLucky = (l: number) => {
-  const lucky = at(WT2.lucky, l);
+  const lucky = at(WT3.lucky, l);
   return lucky >= 1
     ? 'always Lucky'
     : `Lucky ${pct(lucky)} of the time and Unlucky ${pct(1 - lucky)}`;
 };
 const wtGives = (l: number) => {
-  const energy = at(WT2.energy, l);
-  return `+${at(WT2.morale, l)} Morale${energy > 0 ? ` and +${energy} Energy` : ''}`;
+  const energy = at(WT3.energy, l);
+  return `+${at(WT3.morale, l)} Morale${energy > 0 ? ` and +${energy} Energy` : ''}`;
 };
-const wtII = (l: number) => `His Wine is ${wtLucky(l)}, and gives ${wtGives(l)}.`;
-const wineTastingII = (l1: number, l2: number) => `${wineTasting(l1)} ${wtII(l2)}`;
-const wtIIChanged = (l: number): string[] => {
+const wtSells = (l: number) => `${at(MI.wineTastingII.caps, l)} more caps`;
+const wineTastingII = (l1: number, l2: number) =>
+  `${wineTasting(l1)} His Wine sells for ${wtSells(l2)}.`;
+const wtIII = (l: number) => `His Wine is ${wtLucky(l)}, and gives ${wtGives(l)}.`;
+const wineTastingIII = (l1: number, l2: number, l3: number) =>
+  `${wineTastingII(l1, l2)} ${wtIII(l3)}`;
+const wtIIIChanged = (l: number): string[] => {
   const out: string[] = [];
-  if (at(WT2.lucky, l) !== at(WT2.lucky, l - 1)) out.push(wtLucky(l));
-  if (at(WT2.morale, l) !== at(WT2.morale, l - 1)) out.push(`+${at(WT2.morale, l)} Morale`);
-  if (at(WT2.energy, l) !== at(WT2.energy, l - 1)) out.push(`+${at(WT2.energy, l)} Energy`);
+  if (at(WT3.lucky, l) !== at(WT3.lucky, l - 1)) out.push(wtLucky(l));
+  if (at(WT3.morale, l) !== at(WT3.morale, l - 1)) out.push(`+${at(WT3.morale, l)} Morale`);
+  if (at(WT3.energy, l) !== at(WT3.energy, l - 1)) out.push(`+${at(WT3.energy, l)} Energy`);
   return out;
 };
-const wtSells = (l: number) => `${at(MI.wineTastingIII.caps, l)} more caps`;
-const wineTastingIII = (l1: number, l2: number, l3: number) =>
-  `${wineTastingII(l1, l2)} His Wine sells for ${wtSells(l3)}.`;
 
 // ── Leah: Follower (Short, Tiny, Short II) ──────────────────────────────────
 
@@ -633,11 +639,11 @@ export const TREES_DEC9: readonly HikerTrees[] = [
           kind: 'passive',
           upgrades: S.wineTasting,
           text: fromLevels([S.wineTasting], ([l1]) => wineTastingII(l1!, 1)),
-          changed: [wtII(1)],
+          changed: [wtSells(1)],
           levels: levelsFrom(
-            counts(WT2.morale),
+            counts(MI.wineTastingII.caps),
             (l) => fromLevels([S.wineTasting], ([l1]) => wineTastingII(l1!, l)),
-            wtIIChanged,
+            wtSells,
           ),
         }),
         mitchellChef(3, 'Wine Tasting III', {
@@ -647,14 +653,14 @@ export const TREES_DEC9: readonly HikerTrees[] = [
           text: fromLevels([S.wineTasting, S.wineTastingII], ([l1, l2]) =>
             wineTastingIII(l1!, l2!, 1),
           ),
-          changed: [`His Wine sells for ${wtSells(1)}.`],
+          changed: [wtIII(1)],
           levels: levelsFrom(
-            counts(MI.wineTastingIII.caps),
+            counts(WT3.morale),
             (l) =>
               fromLevels([S.wineTasting, S.wineTastingII], ([l1, l2]) =>
                 wineTastingIII(l1!, l2!, l),
               ),
-            wtSells,
+            wtIIIChanged,
           ),
         }),
       ]),

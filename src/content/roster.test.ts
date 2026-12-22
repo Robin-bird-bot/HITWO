@@ -127,8 +127,8 @@ const sameTrait = (a: string | null, b: string | null) => {
 // ── The roster against the doc ──────────────────────────────────────────────
 
 describe('the roster matches 07-characters.md', () => {
-  it('has every character and variant: 44 hikers (the 4 holiday hikers too), 10 starters', () => {
-    expect(ROSTER).toHaveLength(44);
+  it('has every character and variant: 45 hikers (the 4 holiday hikers and Modern Art Erin too), 10 starters', () => {
+    expect(ROSTER).toHaveLength(45);
     expect(ROSTER.filter((h) => h.starter).map((h) => h.name)).toEqual([
       'Wyatt',
       'Mom',
@@ -141,7 +141,7 @@ describe('the roster matches 07-characters.md', () => {
       'Pearl',
       'Brutus',
     ]);
-    expect(new Set(ROSTER.map((h) => h.id)).size).toBe(44);
+    expect(new Set(ROSTER.map((h) => h.id)).size).toBe(45);
   });
 
   it('each hiker with a section: classes, slots and traits in order', () => {
