@@ -1368,12 +1368,14 @@ export const CROSSROADS: MinigameInfo = {
     {
       kind: 'pick',
       id: 'newArrows',
-      label: 'New arrows per hiker',
+      label: 'New arrows',
+      // `on` and `off` are the setting's old ids, so a remembered one keeps its meaning (83, section 2).
       options: [
-        { id: 'off', label: 'Off' },
-        { id: 'on', label: 'On' },
+        { id: 'pass', label: 'After a pass' },
+        { id: 'on', label: 'Every hiker' },
+        { id: 'off', label: 'Never' },
       ],
-      default: 'off',
+      default: 'pass',
     },
     offRange('turn', 'Time per turn', 2, 6, ' s'),
   ],

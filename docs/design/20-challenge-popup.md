@@ -331,7 +331,8 @@ Unchanged: resources on the GPS screen use the green pixel icons (`art/resources
 **Crossroads**
 - **How to play:** "Remember the arrows, then walk them through the trail crossings, one turn at a time. Each hiker walks the whole way. **Take a wrong turn and that hiker fails.**"
 - **Rules:**
-  - "Each hiker gets new arrows." *(only with that setting)*
+  - "When a hiker makes it, the arrows change." *(New arrows: After a pass, the default; spec 83)*
+  - "Each hiker gets new arrows." *(New arrows: Every hiker)*
   - "You have <3> seconds for each turn." *(only with Time per turn set)*
 - **Bars:** ARROWS.
 - **Cards:**

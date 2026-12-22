@@ -1,0 +1,35 @@
+/* A hiker dragged over a map: the arrow from their tile, and the move's cost (83, section 1.1). */
+
+.dragArrow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.dragArrow line {
+  stroke: #f2b950;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 12 9;
+  filter: drop-shadow(0 2px 3px rgba(20, 28, 25, 0.45));
+}
+
+/* The move's cost, on the tile under a dragged hiker. */
+.costChip {
+  position: absolute;
+  z-index: 7;
+  translate: -50% 0;
+  padding: 4px 10px;
+  border-radius: 9px;
+  background: rgba(29, 34, 32, 0.94);
+  border: 1px solid rgba(233, 180, 76, 0.7);
+  color: #f1eadb;
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  pointer-events: none;
+}

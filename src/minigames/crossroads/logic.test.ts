@@ -7,12 +7,14 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
 import { seedRng } from '../../engine/rng';
+import { CROSSROADS } from '../catalog';
 import { TIERS } from '../types';
 import {
   choose,
   current,
   makeArrows,
   missedLine,
+  newArrowsOf,
   newCrossroads,
   OPPOSITE,
   ready,
@@ -34,6 +36,19 @@ function walk(s0: CrossroadsState, n: number): CrossroadsState {
     s = tick(s, STEP);
   }
   return s;
+}
+
+/** Walks the whole way, and on to the next hiker. */
+function made(s0: CrossroadsState): CrossroadsState {
+  const s = walk(s0.phase === 'study' ? ready(s0) : s0, s0.count);
+  expect(s.phase).toBe('made');
+  return tick(s, C.madeSec + 0.01);
+}
+
+/** A wrong turn at the first crossing. */
+function miss(s0: CrossroadsState): CrossroadsState {
+  const s = s0.phase === 'study' ? ready(s0) : s0;
+  return choose(s, s.arrows[0] === 'up' ? 'left' : 'up');
 }
 
 describe('Crossroads', () => {
@@ -64,16 +79,16 @@ describe('Crossroads', () => {
     expect(choose(s, s.cameFrom).bump).toBeDefined();
   });
 
-  it('walking every step makes it; the next hiker sees the same arrows and starts at step 1', () => {
+  it('walking every step makes it; the next hiker gets new arrows and starts at step 1', () => {
     let s = ready(newCrossroads({ tier: 1 }, ['finn', 'mom'], 4));
     const arrows = s.arrows;
-    s = walk(s, s.count);
-    expect(s.phase).toBe('made');
-    s = tick(s, C.madeSec + 0.01);
+    s = made(s);
     expect(s.status.finn).toBe('passed');
     expect(current(s)).toBe('mom');
     expect(s.phase).toBe('study');
-    expect(s.arrows).toEqual(arrows);
+    expect(s.arrows).toHaveLength(arrows.length);
+    expect(s.arrows).not.toEqual(arrows);
+    expect(s.fresh).toBe(true);
     expect(s.step).toBe(0);
     expect(s.missed).toBeUndefined();
   });
@@ -103,11 +118,53 @@ describe('Crossroads', () => {
     expect(result(s)).toMatchObject({ safe: ['mom'], pays: { finn: { energy: Q.failEnergy } } });
   });
 
-  it('New arrows per hiker; Study time and Time per turn', () => {
-    let s = ready(newCrossroads({ tier: 5, newPerHiker: true }, ['finn', 'mom'], 2));
-    const first = s.arrows;
-    s = choose(s, s.arrows[0] === 'up' ? 'left' : 'up');
-    expect(s.arrows).not.toEqual(first);
+  it('New arrows: after a pass (the default), after every hiker, or never', () => {
+    const party = ['finn', 'mom', 'ellie'];
+    for (let seed = 1; seed <= 60; seed++) {
+      const start = newCrossroads({ tier: 1 }, party, seed);
+      expect(start.newArrows).toBe('pass');
+      expect(start.fresh).toBe(false);
+      // A pass always changes them, never to the same ones; a fail keeps them.
+      const passed = made(start);
+      expect(passed.arrows).not.toEqual(start.arrows);
+      expect(passed.arrows).toHaveLength(start.count);
+      expect(passed.arrows[0]).not.toBe('down');
+      const failed = miss(start);
+      expect(failed.arrows).toEqual(start.arrows);
+      expect(failed.fresh).toBe(false);
+      // NEW ARROWS shows for one hiker: after the next one fails, it's gone.
+      expect(miss(passed)).toMatchObject({ arrows: passed.arrows, fresh: false });
+    }
+    const every = newCrossroads({ tier: 3, newArrows: 'every' }, party, 2);
+    expect(miss(every).arrows).not.toEqual(every.arrows);
+    expect(made(every).arrows).not.toEqual(every.arrows);
+    const never = newCrossroads({ tier: 3, newArrows: 'never' }, party, 2);
+    expect(made(never).arrows).toEqual(never.arrows);
+    expect(miss(never).arrows).toEqual(never.arrows);
+    expect(made(never).fresh).toBe(false);
+  });
+
+  it('the same seed draws the same new arrows; a trail marker stays on its step', () => {
+    const run = () => made(newCrossroads({ tier: 5, markers: 2 }, ['finn', 'mom'], 9));
+    expect(run().arrows).toEqual(run().arrows);
+    expect(run().marked).toEqual(newCrossroads({ tier: 5, markers: 2 }, ['finn'], 9).marked);
+  });
+
+  it('the setting: After a pass by default, and the old On and Off keep their meaning', () => {
+    const setting = CROSSROADS.settings.find((x) => x.id === 'newArrows');
+    expect(setting).toMatchObject({
+      label: 'New arrows',
+      default: 'pass',
+      options: [
+        { id: 'pass', label: 'After a pass' },
+        { id: 'on', label: 'Every hiker' },
+        { id: 'off', label: 'Never' },
+      ],
+    });
+    expect(['pass', 'on', 'off', ''].map(newArrowsOf)).toEqual(['pass', 'every', 'never', 'pass']);
+  });
+
+  it('Study time and Time per turn', () => {
     // Study time: the walk starts by itself.
     const study = tick(newCrossroads({ tier: 1, studySec: 5 }, ['finn'], 1), 5.01);
     expect(study.phase).toBe('walk');

@@ -216,6 +216,7 @@ import { MovePopover } from './MovePopover';
 import { StashMenu } from './StashMenu';
 import {
   bringChoices,
+  dragCostText,
   bringOptions,
   movePreview,
   moveTargets,
@@ -1550,9 +1551,7 @@ export function GameScreen({
     costOn: (hikerId: HikerId, tileId: TileId) => {
       if (groupDrag) return `${group.length} hikers · each pays their own way`;
       const h = hikers.find((x) => x.id === hikerId);
-      const row = h ? movePreview(state, h, { kind: 'move' }, tileId)?.rows[0] : undefined;
-      const parts = (row?.changes ?? []).map((c) => `−${c.from - c.to} ${STAT_META[c.stat].label}`);
-      return parts.length ? parts.join(' · ') : 'No cost';
+      return h ? dragCostText(state, h, tileId) : 'No cost';
     },
   };
 

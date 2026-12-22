@@ -25,16 +25,24 @@ import { weatherDaysLeft } from '../../../engine/weather';
 import { memoryStorage } from '../../../store/test/memoryStorage';
 import { withoutComments } from '../../../test/sourceText';
 import { craftables } from '../../craft/bench';
+import { DragContext, PointerStore, type DragApi } from '../../drag/drag';
 import { mapDropOptions, portraitDrop } from '../../drag/dropRules';
+import { MovePopover } from '../../game/MovePopover';
+import { dragCostText, popupAction } from '../../game/movePlan';
 import { packClick } from '../../game/packClick';
+import { wheelActions } from '../../game/wheel';
 import { setPanelCollapsed, usePanelCollapsed } from '../../panels/panelState';
 import { WindowMemory } from '../../windows/windowMemory';
+import { Trail } from './BookBoard';
+import { BookWheel } from './BookWheel';
 import {
+  allWithWyatt,
   craftGame,
   craftReady,
   dayGame,
   debugOp,
   demoHiker,
+  moveGame,
   packGame,
   scavengeGameWith,
   stationGame,
@@ -44,13 +52,28 @@ import {
   trailcamNight,
   trailGame,
   trailSection,
+  withOthers,
+  withoutOthers,
   workingGame,
 } from './demoState';
 import { barLines, nightPoints } from './demoWords';
 import { scoreCard } from './exampleHikes';
 import { HEADING_DEMOS } from './index';
+import {
+  costsNow,
+  dropOn,
+  fedOp,
+  hungryOp,
+  MOVE_WHEEL,
+  pickAction,
+  popupFor,
+  REST,
+  tapTile,
+  tapWyatt,
+  targetsNow,
+} from './moveFlow';
 
-/** Spec 81, section 7's prompts: `**5 · Movement: \`move\` (redo).** "Tap an arrow, then Move."` */
+/** Spec 81, section 7's prompts: `**5 · Movement: \`move\` (redo).** "Drag Wyatt to a tile, or tap him."` */
 const PROMPTS = new Map(
   [...spec78.matchAll(/^\| `(\w+)` \| [^|]+ \| `([^`]+)` \|/gm)].map(
     (m) => [m[1]!, m[2]!] as const,
@@ -69,8 +92,18 @@ const SOURCES = Object.entries(
   }) as Record<string, string>,
 ).map(([file, text]) => [file, withoutComments(text)] as const);
 
+/** The board's box on the screen, which only a browser can measure (null: as it is). */
+const screen = vi.hoisted(() => ({
+  box: null as { left: number; top: number; width: number; height: number } | null,
+}));
+vi.mock('../../app/fromScreen', async (real) => {
+  const mod = await real<typeof import('../../app/fromScreen')>();
+  return { ...mod, boxOf: (el: Element | null) => mod.boxOf(el) ?? screen.box };
+});
+
 afterEach(() => {
   vi.unstubAllGlobals();
+  screen.box = null;
 });
 
 /** Wyatt standing at a line's near end, by day or at night. */
@@ -395,5 +428,193 @@ describe('81 §7: what the main tap does', () => {
     s = applyAction(s, { type: 'buy', hikerId: 'wyatt', offerId: first!.id });
     expect(s.caps).toBe(caps - first!.price);
     expect(demoHiker(s, 'wyatt').inventory.bag.at(-1)?.itemId).toBe(first!.item!.itemId);
+  });
+});
+
+describe('83 §1: Movement moves as a hike does', () => {
+  const TILE = 't-a';
+  const wyattOf = (s: GameState) => demoHiker(s, 'wyatt');
+  const moveAllOf = (s: GameState) => wheelActions(s, wyattOf(s)).find((a) => a.id === 'moveAll')!;
+  /** The demo's wheel, as `MoveDemo` draws it. */
+  const wheelHtml = (s: GameState) =>
+    renderToStaticMarkup(
+      createElement(BookWheel, {
+        actions: wheelActions(s, wyattOf(s)),
+        at: { x: 0, y: 0 },
+        night: s.phase === 'night',
+        only: MOVE_WHEEL,
+        onPick: () => undefined,
+        onClose: () => undefined,
+      }),
+    );
+  const buttons = (html: string) =>
+    [...html.matchAll(/<button[^>]*aria-label="\d+\. ([^:"]+): ([^"]*)"/g)].map((m) => m[1]);
+
+  it('a tap on Wyatt opens the wheel, with exactly Move and Move All; another closes it', () => {
+    expect(tapWyatt(REST)).toEqual({ kind: 'wheel' });
+    expect(tapWyatt({ kind: 'wheel' })).toEqual(REST);
+    for (const s of [moveGame(), withOthers(moveGame())]) {
+      expect(buttons(wheelHtml(s))).toEqual(['Move', 'Move all']);
+      const night = debugOp(s, { kind: 'skipToPhase', phase: 'night' });
+      expect(buttons(wheelHtml(night)).sort()).toEqual(['Move', 'Move all']);
+    }
+  });
+
+  it('Move All is off alone, on with the others on his tile, and off again once they’re gone', () => {
+    const alone = moveGame();
+    expect(alone.hikers.map((h) => h.id)).toEqual(['wyatt']);
+    expect(moveAllOf(alone)).toMatchObject({
+      ready: false,
+      text: 'Nobody else on this tile can come along.',
+    });
+    expect(wheelHtml(alone)).toContain('Nobody else on this tile can come along.');
+    const all = withOthers(alone);
+    expect(allWithWyatt(all)).toBe(true);
+    expect(moveAllOf(all).ready).toBe(true);
+    expect(moveAllOf(withoutOthers(all)).ready).toBe(false);
+  });
+
+  it('MOVE ALL brings them to wherever he is, those he left behind too', () => {
+    let s = withOthers(moveGame());
+    s = applyAction(s, popupAction(wyattOf(s), TILE, ['mom']));
+    expect(allWithWyatt(s)).toBe(false);
+    const spent = demoHiker(s, 'mom').stats.appetite;
+    s = withOthers(s);
+    expect(s.hikers.map((h) => h.tileId)).toEqual([TILE, TILE, TILE, TILE]);
+    // Each as they were, not fresh ones.
+    expect(demoHiker(s, 'mom').stats.appetite).toBe(spent);
+  });
+
+  it('after MOVE ALL, a drop’s pop-up lists Mom, Finn and Ellie, and GO moves all four', () => {
+    const s = withOthers(moveGame());
+    const popup = popupFor(s, dropOn(TILE));
+    expect(popup.startWithAll).toBe(false);
+    expect(popup.choices.map((c) => [c.hiker.name, c.reason])).toEqual([
+      ['Mom', null],
+      ['Finn', null],
+      ['Ellie', null],
+    ]);
+    const html = renderToStaticMarkup(
+      createElement(MovePopover, {
+        ...popup,
+        startWithAll: true,
+        above: { x: 500, y: 500 },
+        below: { x: 500, y: 600 },
+        onGo: () => undefined,
+        onCancel: () => undefined,
+      }),
+    );
+    for (const name of ['Mom', 'Finn', 'Ellie']) expect(html).toContain(name);
+    const bring = popup.choices.map((c) => c.hiker.id);
+    expect(popup.previewFor(bring)?.rows).toHaveLength(4);
+    const moved = applyAction(s, popupAction(wyattOf(s), TILE, bring));
+    expect(moved.hikers.map((h) => h.tileId)).toEqual([TILE, TILE, TILE, TILE]);
+    // A drop with nobody there is a plain move, and nobody is listed.
+    const alone = popupFor(moveGame(), dropOn(TILE));
+    expect(alone.choices).toEqual([]);
+    expect(alone.previewFor(null)?.rows).toHaveLength(1);
+  });
+
+  it('Move and Move All light the tiles with their costs; a tap on one asks, with everyone after Move All', () => {
+    const s = withOthers(moveGame());
+    for (const id of MOVE_WHEEL) {
+      const aim = pickAction(id);
+      const open = targetsNow(s, aim).filter((t) => t.reason === null);
+      expect(open.map((t) => t.tileId).sort()).toEqual(['t-a', 't-b']);
+      const costs = costsNow(
+        s,
+        aim,
+        open.map((t) => t.tileId),
+      );
+      expect(costs).toEqual({ 't-a': '−1 Appetite', 't-b': 'No cost' });
+      const asked = tapTile(aim, TILE);
+      expect(asked).toEqual({ kind: 'ask', tile: TILE, all: id === 'moveAll' });
+      expect(popupFor(s, asked).startWithAll).toBe(id === 'moveAll');
+    }
+    // With no wheel open, a tap is a plain move, and no costs show.
+    expect(tapTile(REST, TILE)).toEqual({ kind: 'ask', tile: TILE, all: false });
+    expect(costsNow(s, REST, [TILE])).toBeNull();
+  });
+
+  it('HUNGRY shuts Move All off with the game’s reason, and a plain Move still works', () => {
+    const line = BALANCE.thresholds.hungry;
+    const s = withOthers(moveGame());
+    const was = wyattOf(s).stats.appetite;
+    const hungry = debugOp(s, hungryOp());
+    expect(wyattOf(hungry).stats.appetite).toBe(line);
+    expect(moveAllOf(hungry)).toMatchObject({
+      ready: false,
+      text: `Hungry: can't move the group (Appetite ${line} or less).`,
+    });
+    expect(wheelActions(hungry, wyattOf(hungry)).find((a) => a.id === 'move')?.ready).toBe(true);
+    const moved = applyAction(hungry, popupAction(wyattOf(hungry), TILE, null));
+    expect(wyattOf(moved).tileId).toBe(TILE);
+    // FED puts back what he had, or what he starts with if he walked himself hungry.
+    expect(wyattOf(debugOp(hungry, fedOp(7))).stats.appetite).toBe(7);
+    expect(wyattOf(debugOp(hungry, fedOp(null))).stats.appetite).toBe(was);
+  });
+
+  it('while he’s dragged, the board shows the hike’s arrow and the cost on the tile under him', () => {
+    const s = moveGame();
+    const pointer = new PointerStore();
+    const board = (hover: string | null) => {
+      const api: DragApi = {
+        state: {
+          payload: { kind: 'hiker', hikerId: 'wyatt' },
+          hover: hover ? { id: 'bookMoveTile', arg: hover } : null,
+        },
+        pointer,
+        begin: () => undefined,
+        register: () => () => undefined,
+        accepts: () => true,
+        justDropped: () => false,
+      };
+      return renderToStaticMarkup(
+        createElement(
+          DragContext.Provider,
+          { value: api },
+          createElement(Trail, {
+            state: s,
+            hikers: s.hikers,
+            selectedId: 'wyatt',
+            view: { zoom: 0.8, tile: 't-d', dy: 95 },
+            size: { w: 586, h: 430 },
+            dragCost: (_, tile) => dragCostText(s, wyattOf(s), tile),
+          }),
+        ),
+      );
+    };
+    // The page is drawn at half size, 100 px in from the left.
+    screen.box = { left: 100, top: 0, width: 293, height: 215 };
+    pointer.set({ x: 110, y: 10 });
+    const near = board(null);
+    expect(near).toContain('data-drag-arrow');
+    expect(near).not.toContain('No cost');
+    expect(board('t-b')).toContain('>No cost<');
+    expect(board('t-a')).toContain('>−1 Appetite<');
+    // It points at the pointer through the page's own scale: 40 px on the page is 100 on the map.
+    const endOf = (html: string) => {
+      const m = /<line x1="([-\d.]+)" y1="([-\d.]+)" x2="([-\d.]+)" y2="([-\d.]+)"/.exec(html)!;
+      const [x1, y1, x2, y2] = m.slice(1).map(Number) as [number, number, number, number];
+      const len = Math.hypot(x2 - x1, y2 - y1);
+      // The head stops 24 short of the pointer.
+      return { x: x2 + ((x2 - x1) / len) * 24, y: y2 + ((y2 - y1) / len) * 24 };
+    };
+    pointer.set({ x: 150, y: 10 });
+    const far = endOf(board(null));
+    const first = endOf(near);
+    expect(far.x - first.x).toBeCloseTo((40 * (586 / 293)) / 0.8, 3);
+    expect(far.y).toBeCloseTo(first.y, 3);
+    // And nothing once he's let go.
+    pointer.set(null);
+    expect(board(null)).not.toContain('data-drag-arrow');
+  });
+
+  it('the demo is wired to them: token and portrait open the wheel, no hint arrows left', () => {
+    const demo = SOURCES.find(([f]) => f === './MoveDemo.tsx')![1];
+    expect(demo).toContain('onToken={openWheel}');
+    expect(demo).toContain('<PartyFrame state={state} hikerId="wyatt" onSelect={openWheel} />');
+    expect(demo).toContain('only={MOVE_WHEEL}');
+    expect(demo).not.toMatch(/styles\.arrow|function Arrow/);
   });
 });

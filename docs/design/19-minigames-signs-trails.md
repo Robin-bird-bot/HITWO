@@ -176,7 +176,7 @@ Remember a row of arrows, then walk them through 4-way trail crossings. See `moc
 - **READY:** a button at the bottom (or Space or Enter), like Fake Trail Signs. There's no time limit unless **Study time (setting)** sets one.
 - **The sequence:**
   - it never asks you to go back: an arrow is never followed by its opposite (no left right after right);
-  - every hiker gets the same arrows unless **New arrows per hiker (setting)** is on.
+  - new arrows after every hiker who makes it, so nobody can copy the walk they watched. After a wrong turn they stay, since the arrow screen shows where it went wrong. **New arrows (setting):** After a pass (default), Every hiker or Never (spec 83, section 2).
 
 ### Walking
 - **The scene:** `crossroads.png` from above, four trails meeting in the woods. The hiker's icon stands in the middle, and the trail they came in on (behind them) has faint footprints.

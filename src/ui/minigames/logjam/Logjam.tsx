@@ -2,14 +2,21 @@
  * Logjam on the GPS (48-hikers-games-and-gallery.md, section 9.9): a
  * stretch of river seen from above, jammed with logs; the canoe's way out
  * is the gap in the right bank. Drag a log along its length to slide it.
+ *
+ * After a fail (83-movement-crossroads-and-logjam.md, section 3): STILL
+ * JAMMED, then the jam's answer plays under HERE'S HOW IT GOES.
  */
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useReducedMotion } from '../../app/useReducedMotion';
 import { BALANCE } from '../../../config/balance';
-import { g, RED } from '../../../minigames/greens';
+import { g } from '../../../minigames/greens';
 import { logjamBot } from '../../../minigames/logjam/bot';
 import {
+  answerLogs,
+  answerMove,
   EXIT_ROW,
   newLogjam,
+  OUT,
   result,
   room,
   select,
@@ -27,6 +34,8 @@ import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { PHONE } from './phoneLogjam';
 import { usePhoneInput } from '../phone/usePhoneInput';
+import ui from '../gpsUi.module.css';
+import styles from './Logjam.module.css';
 
 const LJ = BALANCE.minigames.logjam;
 const CELL = 24;
@@ -53,7 +62,7 @@ function LogShape({
   const w = (log.h ? log.len * CELL : CELL) - 4;
   const h = (log.h ? CELL : log.len * CELL) - 4;
   if (canoe) {
-    const exit = done ? 60 : 0;
+    const exit = done ? OUT * CELL : 0;
     return (
       <g transform={`translate(${x + exit} ${y})`}>
         <path
@@ -146,8 +155,16 @@ export function Logjam({ settings, hikers, seed, onDone, still = false }: Puzzle
       seed,
     ),
   );
-  const [drag, setDrag] = useState<{ i: number; from: number; delta: number } | null>(null);
+  const [drag, setDrag] = useState<{
+    i: number;
+    from: number;
+    delta: number;
+    /** Whose finger (or mouse) it is, and in which hiker's turn. */
+    finger: number;
+    turn: number;
+  } | null>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
   const running = !still && !game.over;
   const demo = useDemoMode();
   useFixedLoop(running, setGame, tick);
@@ -190,6 +207,14 @@ export function Logjam({ settings, hikers, seed, onDone, still = false }: Puzzle
     return { x: (p.x - X0) / CELL, y: (p.y - Y0) / CELL };
   };
   const name = who ? byId(who).name.toUpperCase() : '';
+  const passed = !!who && !!game.passed[who];
+  // The log in hand, until the hiker's turn is done.
+  const held = drag && drag.turn === game.turns.at && !game.done ? drag : null;
+  // After a fail: the answer, this far in.
+  const sec = game.answer ? game.time - game.answer.since : null;
+  const steps = game.puzzle.solution.length;
+  const step = sec === null ? 0 : answerMove(game, sec);
+  const logs = sec === null ? game.logs : answerLogs(game, sec, !reduced);
 
   return (
     <GameShell
@@ -197,17 +222,23 @@ export function Logjam({ settings, hikers, seed, onDone, still = false }: Puzzle
       still={still}
       name="LOGJAM"
       tier={tier}
-      meter={{
-        label: `${Math.max(0, Math.ceil(game.clock))}S · MOVES ${game.moves}`,
-        value: game.clock / LJ.tiers[tier].sec,
-      }}
+      meter={
+        sec === null
+          ? {
+              label: `${Math.max(0, Math.ceil(game.clock))}S · MOVES ${game.moves}`,
+              value: game.clock / LJ.tiers[tier].sec,
+            }
+          : { label: `ANSWER · MOVE ${step}/${steps}`, value: step / steps }
+      }
       hint="DRAG A LOG ALONG ITS LENGTH. FREE THE CANOE OUT OF THE GAP ON THE RIGHT."
       banner={!game.over && who && !playing(game.turns) ? `${name}, YOUR TURN` : null}
       hikers={hikers}
       word={(id) => turnWord(game.turns, id)}
       active={game.over ? undefined : who}
       onPointerDown={(e) => {
-        if (!running || demo || game.done) return;
+        if (!running || demo || game.done || !playing(game.turns)) return;
+        // One finger slides (a second one does nothing).
+        if (held && held.finger !== e.pointerId) return;
         const c = cellAt(e);
         const i = game.logs.findIndex((l) =>
           l.h
@@ -216,21 +247,46 @@ export function Logjam({ settings, hikers, seed, onDone, still = false }: Puzzle
         );
         if (i < 0) return;
         e.preventDefault();
+        // The frame keeps the pointer, so a log let go outside the game still lands.
+        e.currentTarget.setPointerCapture?.(e.pointerId);
         setGame((s) => select(s, i));
-        setDrag({ i, from: game.logs[i]!.h ? c.x : c.y, delta: 0 });
+        setDrag({
+          i,
+          from: game.logs[i]!.h ? c.x : c.y,
+          delta: 0,
+          finger: e.pointerId,
+          turn: game.turns.at,
+        });
       }}
       onPointerMove={(e) => {
-        if (!drag) return;
+        if (held?.finger !== e.pointerId) return;
         const c = cellAt(e);
-        const l = game.logs[drag.i]!;
-        const [back, fwd] = room(game.logs, drag.i);
-        setDrag({ ...drag, delta: Math.max(back, Math.min(fwd, (l.h ? c.x : c.y) - drag.from)) });
+        const l = game.logs[held.i]!;
+        const [back, fwd] = room(game.logs, held.i);
+        setDrag({ ...held, delta: Math.max(back, Math.min(fwd, (l.h ? c.x : c.y) - held.from)) });
       }}
-      onPointerUp={() => {
-        if (!drag) return;
-        move(drag.i, Math.round(drag.delta));
+      onPointerUp={(e) => {
+        if (drag?.finger !== e.pointerId) return;
+        if (held) move(held.i, Math.round(held.delta));
         setDrag(null);
       }}
+      onPointerCancel={(e) => {
+        if (drag?.finger === e.pointerId) setDrag(null);
+      }}
+      overlay={
+        <>
+          {sec !== null && <div className={`${ui.box} ${styles.answer}`}>HERE’S HOW IT GOES</div>}
+          {game.done && who && sec === null && (
+            <div
+              className={`${ui.box} ${styles.result}`}
+              data-result={passed ? 'freed' : 'jammed'}
+              role="status"
+            >
+              {passed ? `FREED IN ${game.moves} MOVES!` : 'STILL JAMMED'}
+            </div>
+          )}
+        </>
+      }
     >
       <Scene>
         <rect width={320} height={240} fill={g(4)} />
@@ -269,32 +325,20 @@ export function Logjam({ settings, hikers, seed, onDone, still = false }: Puzzle
         >
           WAY OUT →
         </text>
-        {game.logs.map((l, i) => {
-          const d = drag?.i === i ? drag.delta * CELL : 0;
+        {logs.map((l, i) => {
+          const d = held?.i === i ? held.delta * CELL : 0;
           return (
             <LogShape
               key={l.ch}
               log={l}
               dx={l.h ? d : 0}
               dy={l.h ? 0 : d}
-              selected={i === game.selected && !demo && playing(game.turns)}
+              selected={i === game.selected && !demo && playing(game.turns) && sec === null}
               canoe={l.ch === 'A'}
-              done={game.done && !!who && !!game.passed[who]}
+              done={game.done && passed}
             />
           );
         })}
-        {game.done && who && (
-          <text
-            x={160}
-            y={Y0 + SIZE * CELL + 22}
-            fontSize={7}
-            textAnchor="middle"
-            fill={game.passed[who] ? g(1) : RED}
-            fontFamily="var(--font-pixel)"
-          >
-            {game.passed[who] ? `FREED IN ${game.moves} MOVES!` : 'STILL JAMMED'}
-          </text>
-        )}
       </Scene>
     </GameShell>
   );

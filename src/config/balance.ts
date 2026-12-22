@@ -10611,6 +10611,23 @@ export const BALANCE = {
         4: { sec: 85, moves: [16, 22] },
         5: { sec: 95, moves: [22, 40] },
       } as Readonly<Record<MgTier, { sec: number; moves: readonly [number, number] }>>,
+      /**
+       * The answer after a fail (83-movement-crossroads-and-logjam.md, section
+       * 3.2): STILL JAMMED, the logs slide back to where they started, the
+       * bank's answer plays a move at a time, and the freed board stays.
+       */
+      answer: {
+        /** STILL JAMMED shows this long first. TODO(wyatt): [0.8] s. */
+        showFailSec: 0.8,
+        /** Every log back to its start, together. TODO(wyatt): [0.4] s. */
+        resetSec: 0.4,
+        /** A move. TODO(wyatt): [0.4] s. */
+        moveSec: 0.4,
+        /** The most all its moves take, so a long answer goes quicker. TODO(wyatt): [8] s. */
+        maxSec: 8,
+        /** The freed board stays before the next hiker's jam. TODO(wyatt): [2] s. */
+        holdSec: 2,
+      },
     },
 
     /**

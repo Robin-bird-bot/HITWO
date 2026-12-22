@@ -331,7 +331,8 @@ Every demo follows spec 78's rules (section 6): its own `GameState` from `demoSt
 - **His morale type** (Wyatt's, as `MoraleTypeMark`) with its `+1` and `−1` rule (`moraleRule`).
 - **RESET**.
 
-**5 · Movement: `move` (redo).** "Tap an arrow, then Move." Mock-up: `booklet2-movement.png`. Layout `wide`.
+**5 · Movement: `move` (redo).** "Drag Wyatt to a tile, or tap him." Mock-up: `booklet2-movement.png`. Layout `wide`.
+- **Changed in spec 83, section 1:** Wyatt's "arrows" were the game's drag arrow, not hint arrows. The gold arrows are gone; the demo moves as a hike does.
 - **The board is `BookBoard`** (section 6): Wyatt at the trailhead, and his frame in the board's free corner, as now.
 - **Arrows:** each tile he can reach shows the game's reach ring and gold reach line, and a small gold **arrow** on the line, pointing the way.
   - The game has no arrows; they're the booklet's hint, as Wyatt asked.

@@ -7,15 +7,16 @@
  *   running out, if it's set).
  * - **The arrows** never ask you to go back: an arrow is never followed by
  *   its opposite, and the first is never down (you came in from below).
- *   Every hiker gets the same arrows unless New arrows per hiker is on.
+ *   They change after every hiker who makes it, so nobody can copy the walk
+ *   they watched (New arrows; 83-movement-crossroads-and-logjam.md, section 2).
  * - **Walking:** each choice walks out of the crossing and into the next
  *   one. The way you came in is ignored (a small bump).
  * - **The last step** reaches the clearing: MADE IT, the hiker passes, and
- *   the next hiker sees the arrows again and walks from step 1.
+ *   the next hiker sees new arrows and walks from step 1.
  * - **A wrong turn** (or, with Time per turn set, running out of time): the
  *   hiker fails; the arrow screen comes back with every step they got right
  *   in their color and a line saying where they went wrong; then the next
- *   hiker gets READY and starts from step 1.
+ *   hiker gets READY and walks the same arrows from step 1.
  * - Hikers who fail lose [1] energy.
  *
  * Pure and seeded.
@@ -52,14 +53,24 @@ export function makeArrows(rng: RngState, n: number): Dir[] {
   return out;
 }
 
+/** When the arrows change: after a hiker who makes it, after every hiker, or never. */
+export type NewArrows = 'pass' | 'every' | 'never';
+
+/**
+ * The New arrows setting's pick. `on` and `off` are its old ids, so one the
+ * testing screen remembered keeps its meaning.
+ */
+export const newArrowsOf = (picked: string): NewArrows =>
+  picked === 'on' ? 'every' : picked === 'off' ? 'never' : 'pass';
+
 export interface CrossroadsOptions {
   tier: Tier;
   /** The Arrows setting ("auto": the tier's). */
   arrows?: number | 'auto';
   /** Study time (seconds; null: no limit). */
   studySec?: number | null;
-  /** New arrows per hiker. */
-  newPerHiker?: boolean;
+  /** When the arrows change ('pass' if it isn't said). */
+  newArrows?: NewArrows;
   /** Time per turn (seconds; null: none). */
   turnSec?: number | null;
   /** Prepare's TRAIL MARKER: this many crossings show their arrow when you get there (24, section 5). */
@@ -72,7 +83,9 @@ export interface CrossroadsState {
   tier: Tier;
   arrows: Dir[];
   count: number;
-  newPerHiker: boolean;
+  newArrows: NewArrows;
+  /** The hiker before made it and the arrows changed: the screen says NEW ARROWS. */
+  fresh: boolean;
   studySec: number | null;
   turnSec: number | null;
   order: readonly string[];
@@ -115,7 +128,8 @@ export function newCrossroads(
     arrows,
     marked,
     count,
-    newPerHiker: options.newPerHiker ?? false,
+    newArrows: options.newArrows ?? 'pass',
+    fresh: false,
     studySec: options.studySec ?? null,
     turnSec: options.turnSec ?? null,
     order,
@@ -138,17 +152,31 @@ export function ready(s: CrossroadsState): CrossroadsState {
   return { ...s, phase: 'walk', phaseAt: s.time, step: 0, cameFrom: 'down', moving: null };
 }
 
-/** The next hiker's turn: the arrow screen again (new arrows if the setting says so). */
+/** Other arrows than these, as many of them. */
+function otherArrows(rng: RngState, now: readonly Dir[]): Dir[] {
+  let out = makeArrows(rng, now.length);
+  while (out.every((d, k) => d === now[k])) out = makeArrows(rng, now.length);
+  return out;
+}
+
+/**
+ * The next hiker's turn: the arrow screen again, with new arrows after a pass
+ * (or as the setting says). The TRAIL MARKER's crossings stay the same steps.
+ * `missed`: the hiker before failed.
+ */
 function nextHiker(s: CrossroadsState, missed?: CrossroadsState['missed']): CrossroadsState {
   const at = s.at + 1;
   if (at >= s.order.length)
-    return { ...s, at, phase: 'done', phaseAt: s.time, missed, moving: null };
+    return { ...s, at, phase: 'done', phaseAt: s.time, missed, fresh: false, moving: null };
   const rng: RngState = [...s.rng];
-  const arrows = s.newPerHiker ? makeArrows(rng, s.count) : s.arrows;
+  const passed = !missed;
+  const change = s.newArrows === 'every' || (s.newArrows === 'pass' && passed);
+  const arrows = change ? otherArrows(rng, s.arrows) : s.arrows;
   return {
     ...s,
     at,
     arrows,
+    fresh: change && passed,
     rng,
     phase: 'study',
     phaseAt: s.time,

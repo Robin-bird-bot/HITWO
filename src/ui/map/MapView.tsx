@@ -22,7 +22,7 @@ import type { Hiker, HikerId, Section, Tile } from '../../engine';
 import { hikerColor } from '../../content/characters';
 import { useMapBox, usePhoneStage, useStage } from '../stage/StageContext';
 import { pinchStep, type Pt } from '../touch/touch';
-import { useDragPointer, useDragState, useDrop, type DropTarget } from '../drag/drag';
+import { useDragState, useDrop, type DropTarget } from '../drag/drag';
 import { NO_DROP } from '../drag/itemDrops';
 import { HikerTokens } from './HikerTokens';
 import { Icon } from '../icons/Icon';
@@ -30,7 +30,6 @@ import { MapTile, type TileMark } from './MapTile';
 import { TileTips } from './TileTips';
 import type { NightLight } from '../app/lookSettings';
 import {
-  HEX,
   stageToWorld,
   worldToStage,
   worldTransform,
@@ -45,6 +44,7 @@ import { MapWater, type MapWaterProps } from './water/MapWater';
 import type { Ride } from './water/WaterRide';
 import { nightPools } from './nightPools';
 import { DayFires } from './DayFires';
+import { CostChip, DragArrow } from './DragParts';
 import styles from './MapView.module.css';
 import { LineBadges, TrailLines } from './TrailLines';
 import { StormLayer, StormReach, type StormView } from './StormLayer';
@@ -908,7 +908,7 @@ export function MapView({
           ))}
           {overlay}
           {dragged && (
-            <DragArrow
+            <MapDragArrow
               from={tileOf(section, hikers.find((h) => h.id === dragged)?.tileId)}
               place={place}
               store={store}
@@ -997,8 +997,8 @@ function ScoutLayer({ fx, section, place }: { fx: ScoutFx; section: Section; pla
 
 const tileOf = (section: Section, id: string | undefined) => (id ? section.tiles[id] : undefined);
 
-/** While a hiker is dragged: an arrow from their tile to the pointer, in map space. */
-function DragArrow({
+/** The hike's drag arrow: the pointer, through the stage's fit and the live camera. */
+function MapDragArrow({
   from,
   place,
   store,
@@ -1010,50 +1010,18 @@ function DragArrow({
   bounds: Bounds;
 }) {
   const fit = useStage();
-  const at = useDragPointer();
   const camera = useLiveCamera(store);
-  if (!from || !at) return null;
-  const a = place.center(from);
-  const b = stageToWorld(
-    camera,
-    {
-      x: (at.x - fit.left) / fit.scale,
-      y: (at.y - fit.top) / fit.scale,
-    },
-    bounds,
-  );
-  // Stop short of the pointer, so the head sits just under the ghost.
-  const len = Math.hypot(b.x - a.x, b.y - a.y);
-  if (len < 30) return null;
-  const k = (len - 24) / len;
-  const end = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
   return (
-    <svg className={styles.dragArrow} width="1" height="1" aria-hidden="true">
-      <defs>
-        <marker
-          id="drag-head"
-          viewBox="0 0 10 10"
-          refX="6"
-          refY="5"
-          markerWidth="5"
-          markerHeight="5"
-          orient="auto"
-        >
-          <path d="M0 0 L10 5 L0 10 z" fill="#F2B950" />
-        </marker>
-      </defs>
-      <line x1={a.x} y1={a.y} x2={end.x} y2={end.y} markerEnd="url(#drag-head)" />
-    </svg>
-  );
-}
-
-/** The move's cost, on the tile under a dragged hiker. */
-function CostChip({ at, place, text }: { at: Tile | undefined; place: Placer; text: string }) {
-  if (!at) return null;
-  const c = place.center(at);
-  return (
-    <div className={styles.costChip} style={{ left: c.x, top: c.y + HEX.h / 2 - 10 }} role="status">
-      {text}
-    </div>
+    <DragArrow
+      from={from}
+      place={place}
+      toWorld={(at) =>
+        stageToWorld(
+          camera,
+          { x: (at.x - fit.left) / fit.scale, y: (at.y - fit.top) / fit.scale },
+          bounds,
+        )
+      }
+    />
   );
 }
