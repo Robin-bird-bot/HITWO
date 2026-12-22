@@ -6,6 +6,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { BIOME_IDS } from '../../content/biomes';
 import { STARTING_PARTY } from '../../content/characters';
 import { createGame, serialize, type GameState, type LoadResult } from '../../engine';
 import { fixtureGame } from '../../engine/test/fixtures';
@@ -28,12 +29,14 @@ import {
   MENU_BUTTONS,
   menuPress,
   menuStep,
+  slotArtBiome,
   slotCard,
   slotFootLine,
   slotViews,
   startSlot,
   type SlotView,
 } from './menuFlow';
+import { MAP_STILLS, MENU_STILLS } from './menuMaps';
 import { MenuScreen } from './MenuScreen';
 import type { DailyTry } from '../daily/dailyWords';
 import { ModesWindow } from './ModesWindow';
@@ -382,5 +385,31 @@ describe('46 test 19: Continue → Pick a Trail Slot (continue)', () => {
     bd.stage = 1;
     const { views: bdViews } = withSlots([bd, null, null], 0);
     expect(slotCard(bdViews[0] as SlotView).progress).toEqual({ done: 1, of: 3, word: 'AREA' });
+  });
+});
+
+/** The picture on a hike's slot (79-variants-out-and-biome-pictures.md, section 2.2). */
+describe('a slot’s picture', () => {
+  const inBiome = (id: (typeof BIOME_IDS)[number]): GameState => {
+    const s = structuredClone(fixtureGame());
+    s.section.biome = id;
+    return s;
+  };
+
+  it('is the hike’s own biome, for every biome', () => {
+    for (const id of BIOME_IDS) {
+      expect(slotArtBiome({ slot: 0, state: inBiome(id) }, MAP_STILLS), id).toBe(id);
+    }
+  });
+
+  it('shows the Nightmare Lands on a slot, though the title’s loop leaves them out', () => {
+    expect(MAP_STILLS).toContain('nightmareLands');
+    expect(MENU_STILLS).not.toContain('nightmareLands');
+  });
+
+  it('is the slot’s first biome when it’s empty', () => {
+    expect(
+      ([0, 1, 2] as const).map((slot) => slotArtBiome({ slot, state: null }, MAP_STILLS)),
+    ).toEqual(['meadow', 'borealForest', 'alpine']);
   });
 });

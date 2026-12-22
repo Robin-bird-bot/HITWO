@@ -75,7 +75,7 @@ import { useWindowBox } from '../stage/StageContext';
 import { STAGE_WIDTH } from '../stage/fitStage';
 import { MenuIcon } from './menuIcons';
 import { MenuMap, type MapTag } from './MenuMap';
-import { loadAllMetas, MENU_STILLS } from './menuMaps';
+import { loadAllMetas, MAP_STILLS, MENU_STILLS } from './menuMaps';
 import { introAt, type MapMeta } from './menuPlan';
 import { ModesWindow } from './ModesWindow';
 import { MultiWindow } from './MultiWindow';
@@ -204,7 +204,9 @@ export function MenuScreen({
   const [metas, setMetas] = useState<ReadonlyMap<string, MapMeta>>(new Map());
   useEffect(() => {
     let live = true;
-    void loadAllMetas().then((all) => live && setMetas(new Map(all.map((m) => [m.biome, m]))));
+    void loadAllMetas(MAP_STILLS).then(
+      (all) => live && setMetas(new Map(all.map((m) => [m.biome, m]))),
+    );
     return () => {
       live = false;
     };

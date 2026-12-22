@@ -14,7 +14,7 @@ import { usePasses } from '../../app/gameStore';
 import { CARD_H, CARD_W, HikerCard } from '../../hikers/HikerCard';
 import { LevelMark } from '../../levels/LevelMark';
 import { MODES, slotArtBiome, type SlotView } from '../../menu/menuFlow';
-import { loadMeta, MENU_STILLS } from '../../menu/menuMaps';
+import { loadMeta, MAP_STILLS } from '../../menu/menuMaps';
 import { MenuIcon } from '../../menu/menuIcons';
 import type { MapMeta } from '../../menu/menuPlan';
 import { SlotTile } from '../../menu/SlotsWindow';
@@ -86,7 +86,7 @@ export function PassDemo({ phone }: DemoProps) {
   const [meta, setMeta] = useState<MapMeta | null>(null);
   const [on, setOn] = useState<string | null>(null);
   const { light } = useContext(LitStepContext);
-  const art = slotArtBiome(views[0]!, MENU_STILLS);
+  const art = slotArtBiome(views[0]!, MAP_STILLS);
   useEffect(() => {
     let live = true;
     void loadMeta(art).then((m) => live && setMeta(m));
