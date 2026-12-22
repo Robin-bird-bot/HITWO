@@ -500,6 +500,8 @@ export function applyDebug(state: GameState, op: DebugOp): void {
       tile.special = op.special;
       if (op.special === 'narrowPath') tile.narrowCapacity ??= BALANCE.trail.narrowCapacity.max;
       else delete tile.narrowCapacity;
+      // A Geocache made again opens again (76, section 3).
+      delete tile.geoCacheOpened;
       delete tile.quiet;
       delete tile.opportunity;
       delete tile.revealedCard;

@@ -1947,7 +1947,7 @@ export const BALANCE = {
     passXpPerTier: 2,
     /**
      * Special spaces that never get a card when a hiker lands on them.
-     * TODO(wyatt): do Trail Sign, Geo-cache, Campsite, Overlook, Narrow Path and
+     * TODO(wyatt): do Trail Sign, Geocache, Campsite, Overlook, Narrow Path and
      * Mystery tiles also have a challenge? For now every tile does, except the
      * trailhead and the checkpoint.
      */
@@ -1996,6 +1996,36 @@ export const BALANCE = {
       extremeQuality: 5 as const,
       /** No item above this tier. TODO(wyatt): until Tier V items are real. */
       itemTierCap: 4,
+    },
+    /**
+     * The Geocache (76-daily-paths-geocache-and-gallery.md, section 3): capsules
+     * for the hikers on its tile, one each in party order. Items take the
+     * crates' Quality (`itemQuality`) and stay within their cap (`itemTierCap`).
+     * TODO(wyatt): every number here is a first guess from the spec: the
+     * count [45, 30, 17, 8], the types [30, 25, 30, 15], the tier shifts by
+     * hikers on the tile, and the phone's [0.62] scale and [14] px names.
+     */
+    geoCache: {
+      /** How many capsules: 1, 2, 3 or 4, by these weights. */
+      countWeights: [45, 30, 17, 8] as const,
+      /** Each capsule's type. No shelters (Claude's call). */
+      typeWeights: { tool: 30, clothes: 25, food: 30, trinket: 15 },
+      /**
+       * Each capsule's tier: the tile's plus one of `shifts`, weighted by the
+       * row for the hikers on the tile (1, 2, 3, then 4 or more). Fewer
+       * hikers, better finds (Wyatt's rule); a 0 never rolls.
+       */
+      tierShift: {
+        shifts: [-1, 0, 1, 2] as const,
+        rows: [
+          [0, 0, 40, 60],
+          [0, 30, 50, 20],
+          [0, 55, 40, 5],
+          [20, 65, 15, 0],
+        ] as const,
+      },
+      /** The window on the phone stage: the capsules' scale, and names at least this big. */
+      phone: { scale: 0.62, namePx: 14 },
     },
   },
 

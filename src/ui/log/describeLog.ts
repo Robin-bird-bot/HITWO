@@ -745,6 +745,18 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
         });
         break;
       }
+      case 'geoCache': {
+        // 76-game-text.md, "The Geocache".
+        const item = ITEMS[e.itemId]?.name ?? 'item';
+        const text =
+          e.step === 'opened'
+            ? `${name(e.hikerId ?? '')} opened a capsule: ${item}.`
+            : e.step === 'given'
+              ? `${item} went to ${name(e.hikerId ?? '')}.`
+              : `No room for ${item}. It stayed in the geocache.`;
+        lines.push({ id: e.id, text, tone: e.step === 'lost' ? 'drain' : 'scavenge' });
+        break;
+      }
       case 'traded':
         lines.push({
           id: e.id,

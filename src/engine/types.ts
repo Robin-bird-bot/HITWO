@@ -1614,6 +1614,14 @@ export type Action =
   | { type: 'pickCrate'; hikerId: HikerId; index: number }
   /** CONTINUE on the reward crates: everyone has picked, and each gets theirs. */
   | { type: 'claimCrates' }
+  /** OPEN THE GEOCACHE (76, section 3.2): its capsules are rolled for the hikers on the tile. */
+  | { type: 'openGeoCache'; tileId: TileId }
+  /** The opener whose turn it is opens a capsule (76, section 3.3). */
+  | { type: 'pickCapsule'; hikerId: HikerId; index: number }
+  /** The open capsule's item goes to a hiker on the tile, or (every bag full) is left. */
+  | { type: 'giveCapsule'; index: number; to: HikerId | 'lost' }
+  /** CONTINUE on the Geocache, once every capsule is open. */
+  | { type: 'closeGeoCache' }
   /** Dev tools for playtesting (the backtick debug panel). Not part of the rules. */
   | { type: 'debug'; op: DebugOp };
 
@@ -2343,6 +2351,11 @@ export type GameEventBody =
   | { kind: 'challengeChosen'; cardId: string; over: string }
   /** A hiker soaked in the hot springs (47-opportunities-and-new-challenges.md, section 7.8). */
   | { kind: 'soaked'; hikerId: HikerId; cardId: string }
+  /**
+   * The Geocache (76, section 3.4): a capsule opened (by `hikerId`), its item
+   * given (to `hikerId`), or left with every bag full.
+   */
+  | { kind: 'geoCache'; step: 'opened' | 'given' | 'lost'; hikerId?: HikerId; itemId: ItemId }
   /** What a card gave: resources or items to a hiker, or caps to the purse. */
   | {
       kind: 'gained';

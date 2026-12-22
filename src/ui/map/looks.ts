@@ -119,7 +119,14 @@ export const SPECIAL_LOOK: Record<SpecialSpace, SpecialLook> = {
     fg: '#F7F1E4',
     tip: 'Trail Sign: reveals the challenges on certain tiles, visible only while a hiker stands on it.',
   },
-  geoCache: { name: 'Geo-cache', icon: 'package', bg: '#E9B44C', fg: '#1D2220', tip: 'Geo-cache' },
+  // 76-daily-paths-geocache-and-gallery.md, section 3 (Claude's words for the tip; opened: 76-game-text).
+  geoCache: {
+    name: 'Geocache',
+    icon: 'package',
+    bg: '#E9B44C',
+    fg: '#1D2220',
+    tip: 'Geocache: capsules of items. Fewer hikers, better finds.',
+  },
   campsite: {
     name: 'Campsite',
     icon: 'campfire',

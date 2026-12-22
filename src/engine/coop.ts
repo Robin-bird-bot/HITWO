@@ -126,6 +126,7 @@ export function somethingOpen(state: GameState): boolean {
     state.challengeQueue?.length ||
     state.traitPick ||
     state.crates ||
+    state.geoCache ||
     state.station ||
     state.presentPick ||
     state.summitChoice ||
@@ -244,6 +245,12 @@ const ACTORS: Record<Action['type'], Actors> = {
   accomplishWonder: party,
   pickCrate: party,
   claimCrates: party,
+  // The Geocache (76, section 3.4): free, like the Merchant. Its opener's player picks
+  // and gives, checked against who holds the device in geoCache.ts; either player CONTINUEs.
+  openGeoCache: party,
+  pickCapsule: party,
+  giveCapsule: party,
+  closeGeoCache: party,
   debug: party,
 };
 

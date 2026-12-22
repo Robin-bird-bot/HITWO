@@ -155,6 +155,8 @@ import { OpportunityWindow } from '../opportunity/OpportunityWindow';
 import { passedAsOpened, revealCardsFor, type PassedOpening } from '../reveal/revealFor';
 import { LevelUpScreen } from '../levelUp/LevelUpScreen';
 import { CrateScreen } from '../crates/CrateScreen';
+import { GeoCacheScreen } from '../geocache/GeoCacheScreen';
+import { geoCacheOpener } from '../../engine/challenges/geoCache';
 import { PresentFx } from '../presents/PresentFx';
 import { WrapWindow } from '../presents/WrapWindow';
 import { OPEN_WONDER_EVENT, WonderWindow } from '../wonder/WonderWindow';
@@ -960,6 +962,10 @@ export function GameScreen({
    * selected. With trait warnings on Informative, an action that would cost
    * someone Morale through a trait asks first (`checked` skips that).
    */
+  /** OPEN THE GEOCACHE (76, section 3.1): its sound once it opens. */
+  const openGeoCache = (tileId: string) => {
+    if (dispatch({ type: 'openGeoCache', tileId })) sfx('space.geoCache');
+  };
   const dispatch = (action: Action, { checked = false }: { checked?: boolean } = {}): boolean => {
     if (!checked && warnings === 'informative' && CHECKED_ACTIONS.has(action.type)) {
       if (!checksQuiet(state.seed)) {
@@ -1707,6 +1713,7 @@ export function GameScreen({
     !!craftOpen ||
     !!state.traitPick ||
     !!state.crates ||
+    !!state.geoCache ||
     !!trailsOpen ||
     !!camp ||
     !!loadingBiome ||
@@ -1740,15 +1747,20 @@ export function GameScreen({
   // Skill Trail, a level-up's trait) goes to their player; otherwise the device goes to
   // whoever's up. Only looking at a trail (no points to spend) needs no handoff.
   const trailsHikerId = trailsOpen?.hikerId ?? (camp?.step === 'trails' ? camp.hikerId : undefined);
+  // The Geocache (76, section 3.4): the opener whose turn it is (or who is giving) holds it.
+  const geoOpener = state.geoCache ? geoCacheOpener(state.geoCache) : undefined;
   const perHikerId =
     state.traitPick?.hikerId ??
+    geoOpener ??
     (state.coop && trailsHikerId && partyProgress(state).points > 0 ? trailsHikerId : undefined);
   const wantHolder = state.coop ? (perHikerId ? ownerOf(state, perHikerId) : playerUp(state)) : 0;
   const coopQuiet = !!state.coop && !isHikeOver(state) && bigOk && !nightShown && !weatherShown;
   const handoffTo =
     coopQuiet &&
     wantHolder !== state.coop?.holder &&
-    (perHikerId ? true : !camp && !state.station && !state.challenge && !state.scavenge)
+    (perHikerId
+      ? true
+      : !camp && !state.station && !state.challenge && !state.scavenge && !state.geoCache)
       ? wantHolder
       : null;
   // The storm's notice waits like the weather does, and for the weather to be read.
@@ -2602,6 +2614,7 @@ export function GameScreen({
                             onPick: (e) => {
                               if (e.kind === 'infoboard') openInfoboard();
                               else if (e.kind === 'hotSprings') setSpringsTile(selected.tileId);
+                              else if (e.kind === 'geoCache') openGeoCache(selected.tileId);
                               else setShopTile(selected.tileId);
                             },
                           }
@@ -2779,6 +2792,7 @@ export function GameScreen({
                     onPick={(e) => {
                       if (e.kind === 'infoboard') openInfoboard();
                       else if (e.kind === 'hotSprings') setSpringsTile(selected.tileId);
+                      else if (e.kind === 'geoCache') openGeoCache(selected.tileId);
                       else setShopTile(selected.tileId);
                     }}
                   />
@@ -3177,6 +3191,15 @@ export function GameScreen({
                     onAction={(a) => dispatch(a)}
                   />
                 </ComputerBox>
+              )}
+              {/* The Geocache's capsules (76, section 3.3): its own phone layout on the phone stage. */}
+              {state.geoCache && !state.traitPick && bigOk && (
+                <GeoCacheScreen
+                  key={`geo-${state.geoCache.id}`}
+                  state={state}
+                  phone={phoneLayout}
+                  onAction={(a) => dispatch(a)}
+                />
               )}
               {/* Never over the station (36-phase-12b.md, section 13). */}
               {trailsOpen && !nightShown && !weatherShown && bigOk && (

@@ -98,8 +98,8 @@ export function revealTile(
     return;
   }
   if (state.noChallenges || !triggers(state, tileId)) return;
-  // A challenge open, or reward crates waiting for their picks: it opens after.
-  if (state.challenge || state.crates) {
+  // A challenge open, or reward crates or a Geocache waiting: it opens after.
+  if (state.challenge || state.crates || state.geoCache) {
     state.challengeQueue = [
       ...(state.challengeQueue ?? []),
       {
@@ -494,7 +494,7 @@ export function rollSoaks(rng: RngState): number {
 
 /** After a challenge is resolved (and its crates claimed): open the next queued tile, if any. */
 export function openNext(state: GameState): void {
-  while (!state.challenge && !state.crates && state.challengeQueue?.length) {
+  while (!state.challenge && !state.crates && !state.geoCache && state.challengeQueue?.length) {
     const [next, ...rest] = state.challengeQueue;
     if (rest.length) state.challengeQueue = rest;
     else delete state.challengeQueue;

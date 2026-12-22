@@ -236,7 +236,9 @@ export const MapTile = memo(function MapTile({
   const specialTip = special
     ? tile.special === 'narrowPath'
       ? `Narrow Path: only ${tile.narrowCapacity ?? 'a few'} hikers fit at once.`
-      : special.tip
+      : tile.special === 'geoCache' && tile.geoCacheOpened
+        ? 'Geocache (opened)'
+        : special.tip
     : '';
   return (
     <div
