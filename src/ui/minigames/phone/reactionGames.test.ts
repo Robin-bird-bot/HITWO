@@ -118,10 +118,11 @@ const REACTION: Record<string, Expect> = {
   flyBlock: {
     scheme: FLY_BLOCK_PHONE,
     source: flyBlockSource,
-    left: ['button ◀'],
+    // The swat (76, section 8.2): SWAT under ◀, or a tap on the game.
+    left: ['button ◀', 'button SWAT'],
     right: ['button ▶'],
-    onGame: ['swipe'],
-    rows: ['MOVE: Hold ◀ or ▶, or swipe'],
+    onGame: ['swipe', 'tap'],
+    rows: ['MOVE: Hold ◀ or ▶, or swipe', 'SWAT: Tap the game, or SWAT'],
   },
   flySwatter: {
     scheme: FLY_SWATTER_PHONE,
@@ -248,7 +249,9 @@ describe('every Reaction and rhythm game has its phone scheme (section 8)', () =
     expect(unmarked(COASTAL_CLIFF_PHONE.hint!)).toBe(
       'TAP ◀ AND ▶ IN TURN TO RUN · JUMP BEFORE THE EDGE',
     );
-    expect(unmarked(FLY_BLOCK_PHONE.hint!)).toBe('HOLD ◀ OR ▶ TO MOVE ROUND THE RING');
+    expect(unmarked(FLY_BLOCK_PHONE.hint!)).toBe(
+      'HOLD ◀ OR ▶ TO MOVE ROUND THE RING. TAP TO SWAT.',
+    );
     expect(INCOMING_BIKE_PHONE.hint).toBe('DO WHAT THE BUBBLE SHOWS BEFORE ITS RING CLOSES');
     expect(ROCK_SKIPPING_PHONE.hint).toBe("SWIPE THE ARROW'S WAY BEFORE EACH RING CLOSES");
     expect(unmarked(WRONG_TURN_PHONE.hint!)).toBe('TURN WITH ◀ AND ▶');

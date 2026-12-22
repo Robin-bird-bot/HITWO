@@ -163,7 +163,12 @@ function animalLines(s: MinigameSettings) {
         at(2, 'Ant hills are solid, and they fire ants at you.'),
       ];
     case 'monster':
-      return [line('At half time the box shrinks, and the lights can go out.')];
+      // His fire and rune circles first (76, section 9), so the line cap keeps them.
+      return [
+        line('Fire reaches the far wall. Find a column with no "!" at either end.'),
+        line(RUNE_LINES[tier >= 3 ? 3 : tier === 2 ? 2 : 1]),
+        line('At half time the box shrinks, and the lights can go out.'),
+      ];
     case 'stampede':
       return [line('Animals take turns attacking. The box follows whoever’s attacking.')];
     case 'eagle': {
@@ -194,6 +199,13 @@ function animalLines(s: MinigameSettings) {
       ];
   }
 }
+
+/** The Woods Monster's rune circles by tier: yellow and blue only from Tier III. */
+const RUNE_LINES: Readonly<Record<1 | 2 | 3, string>> = {
+  1: 'Rune circles slow you inside.',
+  2: 'Rune circles: purple slows you, red hurts.',
+  3: 'Rune circles: purple slows you, red hurts, yellow throws stars but speeds you up, blue means get inside.',
+};
 
 const BEARS: readonly AnimalId[] = ['bear', 'swordBear', 'gunBear'];
 

@@ -9,6 +9,11 @@
  * tap on the left or right half of the screen. D, → and a swipe right go
  * clockwise. On a phone (60-phone-controls.md, section 8): ◀ and ▶ in the
  * strips (held, they repeat), or a swipe on the game.
+ *
+ * The swat (76-daily-paths-geocache-and-gallery.md, section 8): Space, W, ↑
+ * or a click on the swatter; on a phone a tap on the game or SWAT. The
+ * swatter shoots out along its lane and back, then a ring around the pie
+ * fills in the hiker's color while it cools down.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
@@ -17,16 +22,19 @@ import { flyBlockBot } from '../../../minigames/flyBlock/bot';
 import {
   bitesLeft,
   blinking,
+  canSwat,
   move,
   newFlyBlock,
   result,
+  swat as swatAt,
+  swatIn,
   swatting,
   tick,
   type Fly,
 } from '../../../minigames/flyBlock/logic';
 import { slowerShare } from '../../../minigames/popups/common';
 import { perHikerCounts, prepNumber } from '../../../minigames/prepare';
-import { turnWord } from '../../../minigames/quick/turns';
+import { playing, turnWord } from '../../../minigames/quick/turns';
 import { TIER_LABELS } from '../../../minigames/types';
 import { useDemoBot, useDemoMode } from '../demo';
 import { Bar } from '../Bar';
@@ -35,12 +43,13 @@ import { usePhoneHintLine, usePlayerTouch } from '../phone/playTouch';
 import { PixelScreen } from '../PixelScreen';
 import { pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { toScene } from '../sceneCoords';
-import { playSound } from '../sound';
+import { mgSfx, playSound } from '../sound';
 import ui from '../gpsUi.module.css';
 import hud from '../hud.module.css';
 import q from '../quick/Quick.module.css';
 import { TurnBar } from '../quick/TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
+import { useMinigameColor } from '../useMinigameColor';
 import { FLY_BLOCK_PHONE, swipeStep } from './phoneFlyBlock';
 import styles from './FlyBlock.module.css';
 
@@ -52,6 +61,8 @@ const MID = { x: 160, y: 108 };
 const RING = 30;
 const SWIPE = 14;
 const HOLD_SEC = 0.25;
+/** How near the swatter a click swats (scene units). */
+const SWATTER_HIT = 12;
 
 const laneAngle = (lane: number, panels: number) => -Math.PI / 2 + (2 * Math.PI * lane) / panels;
 const at = (lane: number, panels: number, r: number) => {
@@ -85,6 +96,21 @@ export function FlyBlock({ settings, hikers, seed, onDone, still = false }: Puzz
   const byId = (id: string) => hikers.find((h) => h.id === id);
   const who = swatting(game);
   const color = who ? (byId(who)?.color ?? '#d3dfaf') : '#d3dfaf';
+  // The cooldown ring: the hiker's color this step (76, section 8.1).
+  const ringColor = useMinigameColor(byId(who ?? '') ?? { color: '#d3dfaf' });
+
+  // A swat (76, section 8): out it goes with a whoosh; while cooling, a soft no (at most every [0.3] s).
+  const errAt = useRef(-Infinity);
+  const trySwat = () => {
+    if (!running) return;
+    if (canSwat(game)) {
+      mgSfx('dodge.whoosh');
+      setGame((s) => swatAt(s));
+    } else if (playing(game.turns) && game.time - errAt.current >= FB.swat.errorSec) {
+      errAt.current = game.time;
+      mgSfx('ui.error', { volume: 0.4 });
+    }
+  };
 
   // Holding a key or a press repeats every [0.12 s].
   const repeat = useRef<{ dir: 1 | -1; timer: number } | null>(null);
@@ -105,6 +131,7 @@ export function FlyBlock({ settings, hikers, seed, onDone, still = false }: Puzz
     (key) => {
       if (key === 'd' || key === 'ArrowRight') hold(1);
       else if (key === 'a' || key === 'ArrowLeft') hold(-1);
+      else if (key === ' ' || key === 'w' || key === 'ArrowUp') trySwat();
       else return false;
       return true;
     },
@@ -112,11 +139,14 @@ export function FlyBlock({ settings, hikers, seed, onDone, still = false }: Puzz
       if (['d', 'a', 'ArrowRight', 'ArrowLeft'].includes(key)) stop();
     },
   );
-  // The demo's bot lights the strip's button for the way it moved (a phone's pop-up).
-  const [botMove, setBotMove] = useState<{ dir: 1 | -1; at: number } | null>(null);
+  // The demo's bot lights the strip's button for what it did (a phone's pop-up).
+  const [botMove, setBotMove] = useState<{ dir: 1 | -1 | 'swat'; at: number } | null>(null);
   useDemoBot(demo && running, game, flyBlockBot, (d) => {
     setBotMove({ dir: d, at: game.time });
-    setGame((s) => move(s, d));
+    if (d === 'swat') {
+      mgSfx('dodge.whoosh');
+      setGame((s) => swatAt(s));
+    } else setGame((s) => move(s, d));
   });
   const phone = usePhoneInput(FLY_BLOCK_PHONE);
   const botDir =
@@ -124,13 +154,15 @@ export function FlyBlock({ settings, hikers, seed, onDone, still = false }: Puzz
   useEffect(() => {
     phone.mirror('left', botDir === -1);
     phone.mirror('right', botDir === 1);
+    phone.mirror('swat', botDir === 'swat');
   }, [phone, botDir]);
-  // A phone: a swipe left or right on the game moves one panel.
+  // A phone: a swipe left or right on the game moves one panel; a tap swats.
   const touch = usePlayerTouch(sceneRef, phone, running, {
     onSwipe: (way) => {
       const d = swipeStep(way);
       if (d) step(d);
     },
+    onTap: () => trySwat(),
   });
 
   // A press: a tap moves toward its half; a drag sideways is a swipe; a long press repeats.
@@ -139,6 +171,12 @@ export function FlyBlock({ settings, hikers, seed, onDone, still = false }: Puzz
     if (!running || demo) return;
     e.preventDefault();
     const p = toScene(sceneRef.current, e.clientX, e.clientY);
+    // A click on the swatter swats; anywhere else moves toward its half.
+    const head = at(game.at, game.panels, RING + 7);
+    if (Math.hypot(p.x - head.x, p.y - head.y) <= SWATTER_HIT) {
+      trySwat();
+      return;
+    }
     const dir: 1 | -1 = p.x >= 160 ? 1 : -1;
     // real time: how long a press is held before it repeats (input).
     const timer = window.setTimeout(() => {
@@ -180,7 +218,7 @@ export function FlyBlock({ settings, hikers, seed, onDone, still = false }: Puzz
 
   const hint = usePhoneHintLine(
     phone,
-    `A/D OR TAP A SIDE: MOVE ONE PANEL. BLOCK THE FLIES${game.bees ? '; LET THE BEES BY' : ''}.`,
+    `A/D OR TAP A SIDE: MOVE ONE PANEL. SPACE: SWAT. BLOCK THE FLIES${game.bees ? '; LET THE BEES BY' : ''}.`,
     FLY_BLOCK_PHONE.hint!,
   );
 
@@ -216,7 +254,16 @@ export function FlyBlock({ settings, hikers, seed, onDone, still = false }: Puzz
       />
     );
   };
-  const swat = at(game.at, n, RING + 7);
+  // The swat out along its lane and back (sin: out, then in), over [0.18] s.
+  const swatT = game.swat ? (game.time - game.swat.at) / FB.swat.sec : 1;
+  const swatLane = swatT < 1 && game.swat ? game.swat.lane : game.at;
+  const reach = swatT < 1 ? Math.sin(Math.PI * Math.max(0, swatT)) * FB.swat.reach : 0;
+  const swat = at(swatLane, n, RING + 7 + reach);
+  const handle = at(swatLane, n, RING + 2);
+  const cooling = swatIn(game);
+  const ringShare = playing(game.turns) ? 1 - cooling / FB.swat.cooldownSec : 1;
+  const ringR = RING - 3;
+  const ringEnd = -Math.PI / 2 + 2 * Math.PI * Math.min(0.9999, ringShare);
   const recent = game.last && game.time - game.last.at < 0.6 ? game.last : null;
   const flyLeft = game.total - game.sent + game.flies.filter((f) => f.kind !== 'bee').length;
   const word = (id: string) => {
@@ -278,6 +325,28 @@ export function FlyBlock({ settings, hikers, seed, onDone, still = false }: Puzz
               </g>
             );
           })}
+          {/* The cooldown ring: it fills in the hiker's color; full is ready. */}
+          {!still && cooling > 0 && (
+            <path
+              data-swat-ring
+              d={`M${MID.x} ${MID.y - ringR} A${ringR} ${ringR} 0 ${ringShare > 0.5 ? 1 : 0} 1 ${MID.x + Math.cos(ringEnd) * ringR} ${MID.y + Math.sin(ringEnd) * ringR}`}
+              fill="none"
+              stroke={ringColor}
+              strokeWidth={2}
+              strokeLinecap="round"
+            />
+          )}
+          {/* The swatter's handle while it's out. */}
+          {reach > 0 && (
+            <line
+              x1={handle.x}
+              y1={handle.y}
+              x2={swat.x}
+              y2={swat.y}
+              stroke="#1f2b19"
+              strokeWidth={2}
+            />
+          )}
         </svg>
         <img
           className={`${ui.sprite} ${styles.pie}`}
@@ -296,9 +365,14 @@ export function FlyBlock({ settings, hikers, seed, onDone, still = false }: Puzz
           style={{
             left: swat.x - 9,
             top: swat.y - 7,
-            transform: `rotate(${(laneAngle(game.at, n) * 180) / Math.PI + 90}deg)`,
+            transform: `rotate(${(laneAngle(swatLane, n) * 180) / Math.PI + 90}deg)`,
           }}
         />
+        {!still && playing(game.turns) && (
+          <span className={styles.swatLine} data-swat-line>
+            {cooling > 0 ? `SWAT IN ${cooling.toFixed(1)} S` : 'SWAT READY'}
+          </span>
+        )}
         {recent && (
           <span
             className={q.word}

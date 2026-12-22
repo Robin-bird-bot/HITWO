@@ -709,6 +709,11 @@ export const FLY_BLOCK_POPUP: GamePopup = {
     ),
   rules: (s) =>
     rulesOf(
+      // The swat (76-daily-paths-geocache-and-gallery.md, section 8; 76-game-text).
+      line(
+        `Swat: your swatter shoots out along its row and knocks out the flies there. Then it needs ${FLB.swat.cooldownSec} seconds.`,
+      ),
+      flyBees(s) && line("Don't swat a bee."),
       tierIn(s) >= FLB.fast.from && line('Some flies are fast.', fromTier(2)),
       tierIn(s) >= FLB.zig.from && line('Some hop to the next lane on the way in.', fromTier(3)),
       flyBees(s) &&
@@ -723,9 +728,14 @@ export const FLY_BLOCK_POPUP: GamePopup = {
       action: 'MOVE',
       inputs: [...key('A', 'D'), OR, ...key('←', '→'), OR, mouse('Click a side')],
     },
+    {
+      action: 'SWAT',
+      inputs: [...key('SPACE', 'W', '↑'), OR, mouse('Click the swatter')],
+    },
   ],
   phoneControls: [
     { action: 'MOVE', inputs: [{ finger: 'Hold ◀\uFE0E or ▶\uFE0E' }, 'or', { gesture: 'swipe' }] },
+    { action: 'SWAT', inputs: [{ finger: 'Tap the game' }, 'or', { button: 'SWAT' }] },
   ],
   chips: () => ['ONE AT A TIME'],
   ifFail: FAIL_ENERGY,

@@ -9,11 +9,15 @@
  * (as `DemoRunner`'s does), and it lasts while the still is up. It mutes
  * every minigame sound, so a screen that plays the real game over its still
  * takes the still down first (GamePage, the testing tab).
+ *
+ * Its hikers also hold their still shade (`StillColors`, 76, section 4.2):
+ * a still doesn't move.
  */
 import { useLayoutEffect, type ReactNode } from 'react';
 import { muteSounds } from './sound';
+import { StillColors } from './useMinigameColor';
 
 export function StillFrame({ children }: { children: ReactNode }) {
   useLayoutEffect(() => muteSounds(), []);
-  return children;
+  return <StillColors.Provider value>{children}</StillColors.Provider>;
 }

@@ -34,6 +34,8 @@ export const PART_SOUND: Readonly<Record<string, string>> = {
   flakes: 'dodge.ice',
   wisp: 'dodge.spooky',
   ritual: 'dodge.spooky',
+  // A yellow rune circle's stars (76, section 9.2).
+  runeStar: 'dodge.throw',
   dark: 'dodge.spooky',
   glare: 'dodge.spooky',
   gust: 'dodge.gust',
@@ -48,6 +50,9 @@ interface PieceLike {
   warnAt: number;
   activeAt: number;
   child?: true;
+  /** A blue rune circle: its "!" and its fire (76, section 9.2). */
+  bangAt?: number;
+  flamesAt?: number;
 }
 
 interface FrameLike {
@@ -76,6 +81,12 @@ export function dodgeFrameSounds(
   for (const p of b.parts) {
     const id = PART_SOUND[p.kind];
     if (id && crossed(p.activeAt)) sounds.add(id);
+    // A blue rune circle's fire comes in later than it closes.
+    if (p.flamesAt !== undefined && crossed(p.flamesAt)) sounds.add('dodge.flame');
+    if (p.bangAt !== undefined && crossed(p.bangAt)) {
+      sounds.add('dodge.warn');
+      warnedAt = b.time;
+    }
     // A danger zone with a warning before it goes live.
     if (
       !p.child &&

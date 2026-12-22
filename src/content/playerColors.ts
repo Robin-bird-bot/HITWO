@@ -113,8 +113,10 @@ export interface PlayerColor {
   facets?: readonly [string, string, string, string, string];
   /** An animated color's keyframes in a minigame (58, section 19), stepped through in turn. */
   keys?: readonly string[];
-  /** A shine color's light facet, flashed now and then in a minigame (a gem's: its first facet). */
+  /** A shine color's light facet, faded to now and then in a minigame (a gem's: its first facet). */
   flash?: string;
+  /** A weather color (Rain, Thunderstorm, Heat Wave, Snow, Wind): its keys are pulled harder toward the shade in a minigame (76, section 4). */
+  weather?: true;
 }
 
 type GemRow = [
@@ -235,6 +237,7 @@ export const PLAYER_COLORS: readonly PlayerColor[] = [
     name: 'Rain',
     shade: '#4E6E91',
     look: 'rain',
+    weather: true,
     keys: ['#24384f', '#3c5a7c', '#e4f0ff', '#587da3'],
   },
   {
@@ -242,6 +245,7 @@ export const PLAYER_COLORS: readonly PlayerColor[] = [
     name: 'Thunderstorm',
     shade: '#31506F',
     look: 'thunderstorm',
+    weather: true,
     keys: ['#1b2a3c', '#31506f', '#e4f0ff', '#4c7096', '#ffffff'],
   },
   {
@@ -249,6 +253,7 @@ export const PLAYER_COLORS: readonly PlayerColor[] = [
     name: 'Heat Wave',
     shade: '#F0642A',
     look: 'heatwave',
+    weather: true,
     keys: ['#b8301a', '#f0642a', '#ffb347', '#ffd27a', '#f0642a'],
   },
   {
@@ -256,6 +261,7 @@ export const PLAYER_COLORS: readonly PlayerColor[] = [
     name: 'Snow',
     shade: '#BBD9EF',
     look: 'snow',
+    weather: true,
     light: true,
     keys: ['#8fbadc', '#d9ecf8', '#ffffff', '#bbd9ef'],
   },
@@ -264,6 +270,7 @@ export const PLAYER_COLORS: readonly PlayerColor[] = [
     name: 'Wind',
     shade: '#5FA6A0',
     look: 'wind',
+    weather: true,
     keys: ['#3f8580', '#69b3aa', '#eefaf6', '#5fa6a0'],
   },
   {

@@ -371,6 +371,10 @@
   box-shadow: 0 0 0 1px #1d2918;
 }
 
+.mark[data-dim] {
+  opacity: 0.4;
+}
+
 .arrow[data-inside] {
   filter: drop-shadow(0 0 0.6px #1d2918);
 }

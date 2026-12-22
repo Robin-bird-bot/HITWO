@@ -8,12 +8,15 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
 import { seedRng } from '../../engine/rng';
 import { TIERS } from '../types';
-import { flyBlockBot, stepToward } from './bot';
+import { flyBlockBot, stepToward, wantsSwat } from './bot';
 import {
   bitesLeft,
+  canSwat,
   move,
   newFlyBlock,
   result,
+  swat,
+  swatIn,
   swatting,
   tick,
   type Fly,
@@ -149,11 +152,118 @@ describe('the demo bot', () => {
       const rng = seedRng(seed);
       for (let k = 0; k < 120 * 60 && !s.over; k++) {
         const d = flyBlockBot(s, mem, rng, s.time);
-        if (d !== null) s = move(s, d);
+        if (d === 'swat') s = swat(s);
+        else if (d !== null) s = move(s, d);
         s = tick(s, DT);
       }
       if (s.turns.done.finn) passed++;
     }
     expect(passed).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe('76 §8 the swat', () => {
+  /** Flies on lanes at distances, nothing else coming, the swatter on lane 0. */
+  const field = (flies: (Partial<Fly> & Pick<Fly, 'kind' | 'lane' | 'dist'>)[], tier = 4) => {
+    const s = ready(newFlyBlock({ tier: tier as 4 }, ['finn', 'mom'], 3));
+    return {
+      ...s,
+      sent: 0,
+      total: 99,
+      nextAt: 999,
+      flies: flies.map((f, i) => ({ id: i + 1, speed: 40, hp: f.kind === 'horse' ? 2 : 1, ...f })),
+    };
+  };
+
+  it('clears the flies within reach, and only in its lane', () => {
+    const s = swat(
+      field([
+        { kind: 'fly', lane: 0, dist: 5 },
+        { kind: 'fast', lane: 0, dist: FB.swat.reach },
+        { kind: 'zig', lane: 0, dist: FB.swat.reach - 1 },
+        { kind: 'fly', lane: 0, dist: FB.swat.reach + 1 },
+        { kind: 'fly', lane: 1, dist: 5 },
+      ]),
+    );
+    expect(s.flies.map((f) => f.id)).toEqual([4, 5]);
+    expect(s.last).toMatchObject({ kind: 'swat', lane: 0 });
+    expect(s.bites).toBe(0);
+  });
+
+  it('a horsefly takes two', () => {
+    const one = swat(field([{ kind: 'horse', lane: 0, dist: 10 }]));
+    expect(one.flies).toHaveLength(1);
+    expect(one.flies[0]).toMatchObject({ hp: 1, dist: FB.horse.knockBack });
+    expect(one.last?.kind).toBe('knock');
+    const later = { ...one, time: one.cooldownUntil, flies: [{ ...one.flies[0]!, dist: 10 }] };
+    expect(swat(later).flies).toHaveLength(0);
+  });
+
+  it('a bee in reach stings: a bite', () => {
+    const s = swat(
+      field([
+        { kind: 'bee', lane: 0, dist: 20 },
+        { kind: 'fly', lane: 0, dist: 10 },
+      ]),
+    );
+    expect(s.bites).toBe(1);
+    expect(s.flies).toHaveLength(0);
+    expect(s.last?.kind).toBe('sting');
+  });
+
+  it('the cooldown holds: the same state until it’s over', () => {
+    const s = swat(field([{ kind: 'fly', lane: 0, dist: 60 }]));
+    expect(canSwat(s)).toBe(false);
+    expect(swatIn(s)).toBeCloseTo(FB.swat.cooldownSec);
+    expect(swat(s)).toBe(s);
+    const cooled = run(s, FB.swat.cooldownSec + DT);
+    expect(canSwat(cooled)).toBe(true);
+    expect(swatIn(cooled)).toBe(0);
+    // Moving still works while it cools.
+    expect(move(s, 1).at).toBe(1);
+  });
+
+  it('not once the game is over', () => {
+    const s = { ...newFlyBlock({ tier: 1 }, ['finn'], 1), over: true };
+    expect(swat(s)).toBe(s);
+  });
+
+  it('seeded play with swats is the same twice', () => {
+    const play = () => {
+      let s = ready(newFlyBlock({ tier: 3 }, ['finn'], 11));
+      const mem: Record<string, unknown> = {};
+      const rng = seedRng(11);
+      for (let k = 0; k < 60 * 120 && !s.over; k++) {
+        const d = flyBlockBot(s, mem, rng, s.time);
+        if (d === 'swat') s = swat(s);
+        else if (d !== null) s = move(s, d);
+        s = tick(s, DT);
+      }
+      return s;
+    };
+    const a = play();
+    expect(play()).toEqual(a);
+  });
+
+  it('the bot swats at [2] flies in reach or a near fast fly; never at a bee', () => {
+    expect(
+      wantsSwat(
+        field([
+          { kind: 'fly', lane: 0, dist: 30 },
+          { kind: 'fly', lane: 0, dist: 35 },
+        ]),
+      ),
+    ).toBe(true);
+    expect(wantsSwat(field([{ kind: 'fly', lane: 0, dist: 30 }]))).toBe(false);
+    expect(wantsSwat(field([{ kind: 'fast', lane: 0, dist: FB.botSwat.fastReach }]))).toBe(true);
+    expect(
+      wantsSwat(
+        field([
+          { kind: 'fly', lane: 0, dist: 30 },
+          { kind: 'fly', lane: 0, dist: 35 },
+          { kind: 'bee', lane: 0, dist: 20 },
+        ]),
+      ),
+    ).toBe(false);
   });
 });

@@ -9,6 +9,7 @@ import { createContext, useContext, type ReactNode } from 'react';
 import { asset } from '../../../config/assets';
 import { hikerColorFrames } from '../../../minigames/hikerColor';
 import type { MinigameHiker } from '../../../minigames/types';
+import { useLighter } from '../../app/device';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { tintKey, useTintedArt } from '../tintArt';
 import { useMinigameColor } from '../useMinigameColor';
@@ -31,9 +32,10 @@ export function HikerSprites({
   children: ReactNode;
 }) {
   const reduced = useReducedMotion();
+  const light = useLighter();
   const tints = useTintedArt(
     FILES,
-    hikers.flatMap((h) => hikerColorFrames(h, reduced)),
+    hikers.flatMap((h) => hikerColorFrames(h, reduced, light)),
   );
   const sprites: Sprites = (pose, color) =>
     tints[tintKey(FILES[POSE[pose]]!, color)] ?? asset(FILES[POSE[pose]]!);

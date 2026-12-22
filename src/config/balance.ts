@@ -5139,12 +5139,20 @@ export const BALANCE = {
 
     /**
      * Hikers in their party colors (58-hikers-unlocks-and-crafters.md, section
-     * 19): an animated color steps through its keyframes `keysPerSec` times a
-     * second; a shine color flashes its light facet every `flashEverySec`,
-     * for `flashFrames` keyframes (Claude's call: about a third of a second).
-     * TODO(wyatt): [6] a second; a flash every [2.6] s, [2] frames long.
+     * 19), calmer (76-daily-paths-geocache-and-gallery.md, section 4): an
+     * animated color goes through its keys once every `cycleSec`, in `steps`
+     * steps, each key pulled toward the still shade by `pull` (the weather
+     * colors more). A shine color fades `shine.depth` of the way to its light
+     * facet for `shine.fadeSec`, every `shine.everySec`.
+     * TODO(wyatt): a cycle of [8] s in [24] steps; pulls of [40]% (weather) and
+     * [15]% (the rest); a [0.6] s fade to [50]% every [5] s.
      */
-    hikerColors: { keysPerSec: 6, flashEverySec: 2.6, flashFrames: 2 },
+    hikerColors: {
+      cycleSec: 8,
+      steps: 24,
+      pull: { weather: 0.4, other: 0.15 },
+      shine: { everySec: 5, fadeSec: 0.6, depth: 0.5 },
+    },
 
     /**
      * The end screen every minigame shares (16-challenge-end-screen.md).
@@ -7082,8 +7090,17 @@ export const BALANCE = {
      * takes this many flies off a round. Holding a key moves the swatter
      * this often.
      * TODO(wyatt): [8, 10, 12, 12, 16], [30–54], [12–20], [1.1–0.7 s], [3], [1.6×], [30], [3], [0.12 s].
+     *
+     * The swat (76-daily-paths-geocache-and-gallery.md, section 8): the
+     * swatter shoots this far out along its lane and back over this long,
+     * hitting what's within reach; then it cools down this long. A press while
+     * cooling sounds no more often than `errorSec`. The bot swats when this
+     * many flies are within reach in its lane, or a fast fly within `fastReach`.
+     * TODO(wyatt): [40] of the lane's 110, [0.18] s, [2] s, [0.3] s; the bot's [2] flies, [25].
      */
     flyBlock: {
+      swat: { reach: 40, sec: 0.18, cooldownSec: 2, errorSec: 0.3 },
+      botSwat: { flies: 2, fastReach: 25 },
       tiers: {
         1: { panels: 8, speed: 30, flies: 12, everySec: 1.1 },
         2: { panels: 10, speed: 36, flies: 14, everySec: 1.0 },
@@ -7809,22 +7826,26 @@ export const BALANCE = {
 
       // The Woods Monster's attacks (attacks/monster.ts).
       /**
-       * Fire tongues: flames in this many columns (every other slot across
-       * the box), rising to this share of the box's height, flickering this
-       * long. They rise and sink this fast (my guesses) and fill this much of
-       * their slot. Tier II: a second set in the gaps. Tier III: from the
-       * ceiling too.
+       * Fire (76-daily-paths-geocache-and-gallery.md, section 9.1): the box
+       * split into this many columns (Tiers I–II, then III–V), each flame
+       * filling this much of its column and reaching the far wall, full width
+       * for this share of its length, then narrowing to its tip. Two waves
+       * from opposite sides, the second this long after the first by tier
+       * (I to V); this many columns never burn by tier, and one is always
+       * within this reach of the sprite. Rise, flicker and sink as before.
        */
+      // TODO(wyatt): the columns, width, fullFor, safe, waveGapSec and reachToSafe are spec 76's bracketed numbers.
       fire: {
-        columns: [5, 7] as const,
-        height: [0.4, 0.7] as const,
+        columns: { low: [10, 12] as const, high: [12, 14] as const },
+        width: 0.85,
+        fullFor: 0.75,
+        safe: [3, 2, 2, 1, 1] as const,
+        waveGapSec: [1.0, 0.9, 0.8, 0.7, 0.6] as const,
+        reachToSafe: 70,
         riseSec: 0.2,
         flickerSec: 1.2,
         sinkSec: 0.2,
         frameSec: 0.12,
-        width: 0.85,
-        secondFrom: 2,
-        ceilingFrom: 3,
       },
       /**
        * Grasping hands: a chain of this many, this far apart in time, each
@@ -7856,8 +7877,51 @@ export const BALANCE = {
         starFrom: 3,
         starChance: 0.5,
       },
-      /** Ritual circle: runes draw a ring this big around the sprite over this long; then the inside erupts (this long: my guess). */
-      ritual: { radius: 24, drawSec: 1.2, eruptSec: 0.2, runes: 6 },
+      /**
+       * Rune circles (76, section 9.2): runes draw a ring this big by tier
+       * (I to V) over this long; when it closes it takes a color by the
+       * tier's weights. Tiers IV and V make this many at once, at least
+       * `apart` units apart edge to edge. Purple stays and grows, slowing
+       * the sprite inside; red hurts inside; yellow throws rings of stars
+       * (this big: my guess) and speeds up a sprite that steps in; blue
+       * waits, shows a "!", then fire comes in from the walls and only its
+       * inside is safe. The ritual's weight in the pool by tier.
+       */
+      // TODO(wyatt): every ritual number but drawSec and runes is spec 76's bracketed guess; starRadius is mine.
+      ritual: {
+        radius: [20, 22, 24, 26, 28] as const,
+        drawSec: 1.2,
+        runes: 6,
+        colors: {
+          1: { purple: 1 },
+          2: { purple: 60, red: 40 },
+          3: { purple: 35, red: 25, blue: 20, yellow: 20 },
+          4: { purple: 35, red: 25, blue: 20, yellow: 20 },
+          5: { purple: 35, red: 25, blue: 20, yellow: 20 },
+        } as Readonly<
+          Record<1 | 2 | 3 | 4 | 5, Partial<Record<'purple' | 'red' | 'yellow' | 'blue', number>>>
+        >,
+        count: { 4: [1, 2], 5: [2, 3] } as Readonly<
+          Partial<Record<1 | 2 | 3 | 4 | 5, readonly [number, number]>>
+        >,
+        purple: { sec: 4, grow: 1.5, slow: 0.5 },
+        red: { sec: 3 },
+        yellow: {
+          sec: 4,
+          everySec: 0.6,
+          stars: 6,
+          turnDeg: 20,
+          speed: 60,
+          boost: 0.4,
+          boostSec: 2,
+          starRadius: 2,
+        },
+        blue: { sec: [2, 4] as const, warnSec: 1, inSec: 0.4, burnSec: 0.6 },
+        apart: 8,
+        poolWeight: [1, 1, 1.5, 2, 2.5] as const,
+        /** How see-through a closed circle's fill is. */
+        fill: 0.35,
+      },
       /**
        * Glare (was The Eye): his eyes flash red this long, then a beam from
        * each eye, this wide at the floor, sweeps across the box (the two in

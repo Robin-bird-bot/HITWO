@@ -60,6 +60,16 @@ describe('Dodge’s sounds (36-phase-12b.md, section 11)', () => {
     expect(1.15 - first.warnedAt).toBeLessThan(gap);
   });
 
+  it('a blue rune circle: a warning at its "!", then the fire coming in (76 §9.2)', () => {
+    const blue = { ...piece('ritual', 1.2, 0), bangAt: 4, flamesAt: 5 };
+    const sounds = (a: number, b: number) =>
+      dodgeFrameSounds(frame(a, [blue]), frame(b, [blue]), -Infinity).sounds;
+    expect(sounds(1.1, 1.25)).toEqual(['dodge.spooky']);
+    expect(sounds(3.95, 4.05)).toEqual(['dodge.warn']);
+    expect(sounds(4.95, 5.05)).toEqual(['dodge.flame']);
+    expect(sounds(5.05, 5.15)).toEqual([]);
+  });
+
   it('cheers an attack the party got through, not the end of the game', () => {
     const ended = dodgeFrameSounds(
       frame(5, [], [{ no: 1 }, { no: 2 }]),

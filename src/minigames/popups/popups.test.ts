@@ -174,6 +174,30 @@ describe('rule lines show only when they apply', () => {
     expect(lines('swordBear', 3)).toContainEqual(['The box can shrink.', 'TIER III AND UP']);
   });
 
+  it('Dodge: the Woods Monster’s fire and rune circles by tier, ahead of the shrink (76 §9)', () => {
+    const d = POPUPS.dodge!;
+    const lines = (tier: number, floor = 'none') =>
+      d.rules({ animal: 'monster', tier, level: 'auto', floor }).map((r) => text(r.text));
+    const fire = 'Fire reaches the far wall. Find a column with no "!" at either end.';
+    expect(lines(1)).toEqual([
+      'A hiker who loses every heart is out. The others keep going.',
+      fire,
+      'Rune circles slow you inside.',
+      'At half time the box shrinks, and the lights can go out.',
+    ]);
+    expect(lines(2)).toContain('Rune circles: purple slows you, red hurts.');
+    for (const tier of [3, 4, 5]) {
+      expect(lines(tier)).toContain(
+        'Rune circles: purple slows you, red hurts, yellow throws stars but speeds you up, blue means get inside.',
+      );
+    }
+    // With a floor line too, the four-line cap keeps the fire and the circles.
+    const hot = lines(3, 'hot');
+    expect(hot).toHaveLength(BALANCE.minigames.prepare.ruleLines);
+    expect(hot).toContain(fire);
+    expect(hot.some((l) => l.startsWith('Rune circles'))).toBe(true);
+  });
+
   it('Abandoned Ranger Station: hiding keeps you safe; the areas’ line only at Tiers IV and V', () => {
     const p = POPUPS.creepyStation!;
     const how = text(p.howToPlay({ tier: 1 }));
