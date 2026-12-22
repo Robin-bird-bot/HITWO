@@ -420,6 +420,12 @@
   transform-origin: 0 0;
 }
 
+/* Under the map: the board's own box, and where a tap beside every tile lands. */
+.bookGround {
+  position: absolute;
+  inset: 0;
+}
+
 /* The wheel over a board, a little smaller than in the hike. */
 .bookWheel {
   position: absolute;
@@ -431,50 +437,6 @@
 }
 
 /* ------------------------------------------------------------ movement */
-
-/*
- * The booklet's hint (81, section 7): a small gold arrow on each line Wyatt
- * can take, pointing the way, with a slow bob along it.
- */
-.arrow {
-  position: absolute;
-  width: 44px;
-  height: 44px;
-  margin: -22px 0 0 -22px;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-}
-
-.arrow svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  filter: drop-shadow(0 2px 2px rgba(20, 24, 22, 0.45));
-  animation: arrowBob 1.6s ease-in-out infinite;
-}
-
-.arrow:focus-visible {
-  outline: 3px solid #e9b44c;
-  border-radius: 50%;
-}
-
-@keyframes arrowBob {
-  50% {
-    transform: translateY(-5px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .arrow svg {
-    animation: none;
-  }
-}
-
-:global(html[data-lighter]) .arrow svg {
-  animation-play-state: paused;
-}
 
 /* A hiker's own frame, in a board's corner or on the page. */
 .frameSpot {

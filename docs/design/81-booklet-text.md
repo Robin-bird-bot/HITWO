@@ -117,7 +117,7 @@ At {night.lowMorale} Morale or less, a [[day-night|night event]] is likelier to 
 ## Page 5 · `movement` · Movement
 
 - **Part:** How to Play & Movement. **Art:** boots (bottom left), map-bright.
-- **Demo:** `move`: the game's own map view, simplified: Wyatt on a little trail with every kind of line, its move arrows, a wheel with only Move, and a **MOVE ALL** tab.
+- **Demo:** `move`: the game's own map view, simplified: Wyatt on a little trail with every kind of line. Drag him (with the game's drag arrow and cost) or tap him for a wheel with Move and Move All, and a **MOVE ALL** tab that puts the others on his tile.
 
 #### Three ways to move
 First, pick a hiker: tap their token on the map, or their frame. Then:

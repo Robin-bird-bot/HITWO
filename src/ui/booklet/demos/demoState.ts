@@ -228,6 +228,39 @@ export function trailGame(): GameState {
   return s;
 }
 
+/**
+ * Movement's hike (83-movement-crossroads-and-logjam.md, section 1): Wyatt
+ * alone on the trail. The others aren't in it until MOVE ALL adds them, so
+ * the game's own rules say who's on his tile.
+ */
+export function moveGame(): GameState {
+  return withoutOthers(trailGame());
+}
+
+/** MOVE ALL: Mom, Finn and Ellie on Wyatt's tile, as they are now or fresh from the trailhead. */
+export function withOthers(state: GameState): GameState {
+  const s = structuredClone(state);
+  const { tileId } = demoHiker(s, 'wyatt');
+  s.hikers = trailGame().hikers.map((fresh) => ({
+    ...(s.hikers.find((h) => h.id === fresh.id) ?? fresh),
+    tileId,
+  }));
+  return s;
+}
+
+/** ALONE: only Wyatt again. */
+export function withoutOthers(state: GameState): GameState {
+  const s = structuredClone(state);
+  s.hikers = s.hikers.filter((h) => h.id === 'wyatt');
+  return s;
+}
+
+/** Whether Mom, Finn and Ellie are all on Wyatt's tile (some may have stayed behind). */
+export const allWithWyatt = (state: GameState): boolean =>
+  DEMO_PARTY.every(
+    (id) => state.hikers.find((h) => h.id === id)?.tileId === demoHiker(state, 'wyatt').tileId,
+  );
+
 /** The trail as it's drawn: without the checkpoint the engine wants. */
 export function trailSection(state: GameState): GameState['section'] {
   const tiles = { ...state.section.tiles };

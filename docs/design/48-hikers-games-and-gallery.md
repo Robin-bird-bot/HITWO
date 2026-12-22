@@ -442,6 +442,7 @@ Each game's doc comment has its rules; the numbers are in `BALANCE.minigames.<id
 ### 9.9 Logjam (`logjam`), a challenge
 - Rush Hour: drag logs along their length (or Tab and the arrows) to free the canoe out of the gap. Each hiker gets their own jam and clock ([60–100 s]).
 - **The puzzle bank:** 10 per tier, from 3–5 moves (Tier I) to 15–29 (Tier V), made by `tools/logjam/gen.mjs`; each comes with its answer, which the bot plays and the tests check.
+- After a fail, the answer plays out, as in Snagged Pack (spec 83, section 3).
 - **The card:** node River, from Tier I. "If failed: lose {x} Energy."
 
 ### 9.10 Trail Gauntlet (`trailGauntlet`), a challenge

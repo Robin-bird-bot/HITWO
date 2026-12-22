@@ -1,0 +1,30 @@
+/*
+ * Logjam's words (83-movement-crossroads-and-logjam.md, section 3), in boxes
+ * over the river's banks, as Snagged Pack's.
+ */
+
+.answer,
+.result {
+  position: absolute;
+  left: 160px;
+  height: 11px;
+  padding: 0 8px;
+  font-size: 5px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* HERE'S HOW IT GOES, over the top bank while the answer plays. */
+.answer {
+  top: 21px;
+}
+
+/* FREED IN n MOVES! or STILL JAMMED, over the bottom bank: clear of the hint strip (195). */
+.result {
+  top: 176px;
+}
+
+.result[data-result='jammed'] {
+  color: #e5624a;
+}

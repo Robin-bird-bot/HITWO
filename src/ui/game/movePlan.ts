@@ -23,7 +23,7 @@ import {
   type HikerId,
   type TileId,
 } from '../../engine';
-import { tileName, type BarStat } from '../panels/hikerInfo';
+import { STAT_META, tileName, type BarStat } from '../panels/hikerInfo';
 
 export type MoveMode = { kind: 'move' } | { kind: 'moveAll'; bring: HikerId[] };
 
@@ -158,6 +158,17 @@ export function movePreview(
     }),
     reason,
   };
+}
+
+/**
+ * What a hiker's step costs, for the chip on the tile under them as they're
+ * dragged: "−1 Appetite · −1 Energy", or "No cost". The hike's map and the
+ * booklet's Movement page both use it (83, section 1.1).
+ */
+export function dragCostText(state: GameState, hiker: Hiker, tileId: TileId): string {
+  const row = movePreview(state, hiker, { kind: 'move' }, tileId)?.rows[0];
+  const parts = (row?.changes ?? []).map((c) => `−${c.from - c.to} ${STAT_META[c.stat].label}`);
+  return parts.length ? parts.join(' · ') : 'No cost';
 }
 
 function checkInWords(state: GameState, hiker: Hiker, mode: MoveMode) {

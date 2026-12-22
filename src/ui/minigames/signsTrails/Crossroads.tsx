@@ -2,8 +2,8 @@
  * Crossroads on the GPS (docs/design/19-minigames-signs-trails.md, section
  * 3; mockups 18-crossroads-arrows.png, 18b-crossroads-wrong.png and
  * 19-crossroads-walk.png), in scene units (320 × 240):
- * - **The arrow screen:** REMEMBER THE WAY, the arrows in a row (2×, in
- *   G9), each on a dark tile with its step under it, and READY. After a
+ * - **The arrow screen:** REMEMBER THE WAY (NEW ARROWS once a pass has
+ *   changed them), the arrows in a row (2×, in G9), each on a dark tile with its step under it, and READY. After a
  *   wrong turn, the steps that hiker got right are in their color, with a
  *   line saying where they went wrong.
  * - **Walking:** four trails meeting in the woods, seen from above; the
@@ -17,6 +17,7 @@ import {
   choose,
   current,
   missedLine,
+  newArrowsOf,
   newCrossroads,
   ready,
   result,
@@ -69,7 +70,7 @@ export function Crossroads({ settings, hikers, seed, onDone, still = false }: Pu
             prepNumber(settings, 'prep.fewerArrows'),
         ),
         studySec: typeof settings.study === 'number' ? settings.study : null,
-        newPerHiker: pickOf(settings, 'newArrows') === 'on',
+        newArrows: newArrowsOf(pickOf(settings, 'newArrows')),
         turnSec: typeof settings.turn === 'number' ? settings.turn : null,
         markers: prepNumber(settings, 'prep.marker'),
       },
@@ -224,7 +225,7 @@ export function Crossroads({ settings, hikers, seed, onDone, still = false }: Pu
           <>
             <span className={styles.dim} />
             <div className={`${ui.box} ${styles.box}`}>
-              <span className={styles.title}>REMEMBER THE WAY</span>
+              <span className={styles.title}>{game.fresh ? 'NEW ARROWS' : 'REMEMBER THE WAY'}</span>
               <span className={styles.arrows}>
                 {game.arrows.map((d, k) => {
                   const done = game.missed && k < game.missed.right && missedBy;

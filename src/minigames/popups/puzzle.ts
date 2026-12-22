@@ -5,6 +5,7 @@
  * Remember the Path, Memory Puzzle, Safari, Crossroads and Find the Object.
  */
 import { BALANCE } from '../../config/balance';
+import { newArrowsOf } from '../crossroads/logic';
 import { extraLivesOf } from '../customMods';
 import { isDark, isWindy, targetsFor, type Mode } from '../findObject/logic';
 import { category, FOOD, item, prepNumber, res } from '../prepare';
@@ -891,6 +892,8 @@ export const CROSSROADS_POPUP: GamePopup = {
     ),
   rules: (s) =>
     rulesOf(
+      newArrowsOf(String(s.newArrows)) === 'pass' &&
+        line('When a hiker makes it, the arrows change.'),
       s.newArrows === 'on' && line('Each hiker gets new arrows.'),
       typeof s.turn === 'number' && line(`You have ${s.turn} seconds for each turn.`),
     ),

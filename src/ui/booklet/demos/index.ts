@@ -69,7 +69,7 @@ export const BOOK_DEMOS: Partial<Record<BookDemoId, BookDemo>> = {
   day: { prompt: 'End the phase with the button, or let everyone act.', Demo: DayDemo },
   bars: { prompt: 'Raise and lower Wyatt’s bars. Watch what happens.', Demo: BarsDemo },
   morale: { prompt: 'Raise and lower Wyatt’s Morale.', Demo: MoraleDemo, full: true },
-  move: { prompt: 'Tap an arrow, then Move.', Demo: MoveDemo, full: true },
+  move: { prompt: 'Drag Wyatt to a tile, or tap him.', Demo: MoveDemo, full: true },
   tiles: { prompt: 'Tap a tile to read it.', Demo: TilesDemo, full: true },
   abundance: { prompt: 'Tap a node. Drag the Abundance bar.', Demo: AbundanceDemo, full: true },
   wheel: { prompt: 'Tap a button to see what it does.', Demo: WheelDemo, full: true },

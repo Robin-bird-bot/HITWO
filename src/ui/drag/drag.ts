@@ -160,7 +160,8 @@ export const useLastDrag = () => useContext(DragContext)?.last ?? null;
 export function useDragPointer() {
   const api = useContext(DragContext);
   const store = api?.pointer;
-  return useSyncExternalStore(store?.subscribe ?? noSubscribe, store?.get ?? noPoint, noPoint);
+  const get = store?.get ?? noPoint;
+  return useSyncExternalStore(store?.subscribe ?? noSubscribe, get, get);
 }
 const noSubscribe = () => () => {};
 const noPoint = () => null;

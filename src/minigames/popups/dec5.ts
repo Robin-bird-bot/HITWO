@@ -457,7 +457,11 @@ export const LOGJAM_POPUP: GamePopup = {
     phrases(
       `Logs jam the river. Each slides only along its length. **Slide them out of the way and free the canoe through the gap on the right** before ${seconds(LJ.tiers[tierIn(s)].sec).toLowerCase()} run out. A new jam for each hiker.`,
     ),
-  rules: () => rulesOf(line('Higher tiers take more moves to free.')),
+  rules: () =>
+    rulesOf(
+      line('Higher tiers take more moves to free.'),
+      line('Out of time? The quickest way out plays, so you can see how it goes.'),
+    ),
   controls: [
     { action: 'SLIDE A LOG', inputs: [mouse('Drag')] },
     { action: 'PICK, THEN SLIDE', inputs: [...key('TAB'), OR, ...ARROWS] },

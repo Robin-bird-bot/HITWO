@@ -6,23 +6,34 @@
  *   cost badges and tokens over it, and its night. While the land is being
  *   drawn, if it can't be, or when Map style is Classic, it's the Classic map.
  * - The camera is the demo's: a zoom, and the tile it looks at. Nothing pans.
+ * - While a token is dragged, the hike's own arrow and cost follow it
+ *   (83-movement-crossroads-and-logjam.md, section 1.1).
  */
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import type { GameState, Hiker, HikerId, TileId } from '../../../engine';
 import { hikerColor } from '../../../content/characters';
+import { boxOf } from '../../app/fromScreen';
 import { useNightLight } from '../../app/lookSettings';
 import { useReducedMotion } from '../../app/useReducedMotion';
-import type { DropProps } from '../../drag/drag';
+import { useDragState, type DropProps } from '../../drag/drag';
 import { createCameraStore } from '../../map/cameraStore';
 import { DayFires } from '../../map/DayFires';
+import { CostChip, DragArrow } from '../../map/DragParts';
 import { HikerTokens } from '../../map/HikerTokens';
-import { MapGeometryContext, placer } from '../../map/illustrated/geometryContext';
-import { pathMiddle } from '../../map/illustrated/geometry';
+import { MapGeometryContext, placer, type Placer } from '../../map/illustrated/geometryContext';
 import { landGrade } from '../../map/illustrated/grade';
 import { PlaceLabels } from '../../map/illustrated/IllustratedOverlay';
 import { LandCanvas } from '../../map/illustrated/LandCanvas';
 import { paintedPlaces, revealedTiles } from '../../map/illustrated/land/mask';
-import { mapBounds, worldToStage, worldTransform, type Point } from '../../map/mapLayout';
+import {
+  mapBounds,
+  stageToWorld,
+  worldToStage,
+  worldTransform,
+  type Bounds,
+  type Camera,
+  type Point,
+} from '../../map/mapLayout';
 import { MapTile } from '../../map/MapTile';
 import { NightLights } from '../../map/NightLights';
 import { lanternHolders, nightPools } from '../../map/nightPools';
@@ -51,8 +62,6 @@ export interface BookMap {
   size: BoardSize;
   /** A tile's middle. */
   at(tileId: TileId): Point;
-  /** A line's middle, and which way it runs there going from one of its ends (degrees, 0 is up). */
-  line(lineId: string, from: TileId): Point & { turn: number };
 }
 
 const PAINT_ALL = { reveal: 'all' } as const;
@@ -69,6 +78,12 @@ interface BookBoardProps {
   drop?(tileId: TileId): DropProps;
   onToken?(id: HikerId): void;
   canDrag?(hiker: Hiker): boolean;
+  /** What the dragged hiker's step onto a tile costs, for the chip under them. */
+  dragCost?(hikerId: HikerId, tileId: TileId): string;
+  /** A cost chip on each of these tiles, as in a hike after Move is pressed. */
+  costs?: Readonly<Record<TileId, string>>;
+  /** A tap on the map itself, beside every tile and token. */
+  onEmpty?(): void;
   /** Its own size, for a demo with less room for it (Your Pack's strip). */
   board?: BoardSize;
   /** Drawn over the map, in the board's px. */
@@ -83,7 +98,8 @@ export function BookBoard({ board = BOOK_BOARD, ...props }: BookBoardProps) {
   );
 }
 
-function Trail({
+/** What's on the board, at its size (`BookBoard` measures its room first). */
+export function Trail({
   state,
   hikers,
   selectedId,
@@ -93,6 +109,9 @@ function Trail({
   drop,
   onToken,
   canDrag,
+  dragCost,
+  costs,
+  onEmpty,
   children,
   size,
 }: Omit<BookBoardProps, 'board'> & { size: BoardSize }) {
@@ -125,16 +144,6 @@ function Trail({
     zoom,
     size,
     at: (id) => worldToStage(cam, geo.centers[id] ?? on, bounds),
-    line: (id, from) => {
-      const pts = geo.paths[id] ?? [];
-      const back = section.lines.find((l) => l.id === id)?.b === from;
-      const mid = pathMiddle(pts);
-      const i = Math.floor(pts.length / 2);
-      const a = pts[Math.max(0, i - 2)] ?? mid;
-      const b = pts[Math.min(pts.length - 1, i + 2)] ?? mid;
-      const turn = (Math.atan2(b.x - a.x, a.y - b.y) * 180) / Math.PI + (back ? 180 : 0);
-      return { ...worldToStage(cam, mid, bounds), turn };
-    },
   };
 
   const [names, setNames] = useState('');
@@ -155,8 +164,11 @@ function Trail({
     [reach],
   );
 
+  const ground = useRef<HTMLDivElement>(null);
+
   return (
     <>
+      <div ref={ground} className={styles.bookGround} onClick={onEmpty} />
       <MapGeometryContext.Provider value={geo}>
         <div
           key={style}
@@ -230,9 +242,65 @@ function Trail({
             {...(holders ? { lanternHolders: holders } : {})}
             headlamps={headlamps}
           />
+          <BoardDrag
+            section={section}
+            hikers={hikers}
+            place={place}
+            toWorld={(at) => pointerToWorld(at, boxOf(ground.current), size, cam, bounds)}
+            {...(dragCost ? { cost: dragCost } : {})}
+          />
+          {costs &&
+            Object.entries(costs).map(([tileId, text]) => (
+              <CostChip key={tileId} at={section.tiles[tileId]} place={place} text={text} />
+            ))}
         </div>
       </MapGeometryContext.Provider>
       {children?.(map)}
+    </>
+  );
+}
+
+/**
+ * The drag's pointer on the board's map. The booklet's page is scaled on its
+ * own, so it goes through the board's box on the screen, not the stage's fit.
+ */
+function pointerToWorld(
+  at: Point,
+  box: { left: number; top: number; width: number } | null,
+  size: BoardSize,
+  cam: Camera,
+  bounds: Bounds,
+): Point | null {
+  if (!box?.width) return null;
+  const k = size.w / box.width;
+  return stageToWorld(cam, { x: (at.x - box.left) * k, y: (at.y - box.top) * k }, bounds);
+}
+
+/** While a token is dragged: the hike's arrow from its tile, and the step's cost on the tile under it. */
+function BoardDrag({
+  section,
+  hikers,
+  place,
+  toWorld,
+  cost,
+}: {
+  section: GameState['section'];
+  hikers: readonly Hiker[];
+  place: Placer;
+  toWorld(pointer: Point): Point | null;
+  cost?(hikerId: HikerId, tileId: TileId): string;
+}) {
+  const drag = useDragState();
+  if (drag?.payload.kind !== 'hiker') return null;
+  const { hikerId } = drag.payload;
+  const from = hikers.find((h) => h.id === hikerId)?.tileId;
+  const over = drag.hover?.arg;
+  return (
+    <>
+      <DragArrow from={from ? section.tiles[from] : undefined} place={place} toWorld={toWorld} />
+      {cost && over && section.tiles[over] && (
+        <CostChip at={section.tiles[over]} place={place} text={cost(hikerId, over)} />
+      )}
     </>
   );
 }
