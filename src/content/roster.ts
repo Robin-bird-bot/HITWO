@@ -382,27 +382,12 @@ const ENTRIES: RosterHiker[] = [
   // ── Variants (07-characters.md, "Variants") ──
   // The costume portraits fit the whole costume, so they aren't on the others' head scale
   // (holiday-hikers-2): drawn as they are, never rescaled.
-  hiker('followerFinn', 'Follower Finn', 'dog', ['scavenger'], {
-    variantOf: 'finn',
-    slots: slots('T follower', 'U copydog', 'U forager', 'M extrinsic'),
-    difficulty: 3,
-    portrait: 'follower-finn',
-    startingBag: NO_KIT,
-  }),
   hiker('agilityFinn', 'Agility Finn', 'dog', ['trekker', 'challenger', 'moneymaker'], {
     variantOf: 'finn',
     // Dec 5 (48-hikers-games-and-gallery.md, section 4): Skill Trails in place of slots.
     slots: [],
     difficulty: 4,
     portrait: 'agility-finn',
-    startingBag: NO_KIT,
-  }),
-  hiker('ellieDevourer', 'Ellie the Devourer', 'dog', ['hardy'], {
-    variantOf: 'ellie',
-    // TODO(wyatt): the table says Glutton; a Dog gets its Dog name, Human Food (like Cody).
-    slots: slots('T humanFood', 'U leadStomach', 'U garbageGut', 'M foody'),
-    difficulty: 4,
-    portrait: 'devourer-ellie',
     startingBag: NO_KIT,
   }),
   hiker('noseworkEllie', 'Nosework Ellie', 'dog', ['scavenger', 'chef', 'scout'], {

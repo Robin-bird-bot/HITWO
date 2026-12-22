@@ -9,7 +9,7 @@ import { STARTING_PARTY } from '../../../../content/characters';
 import { createGame, type Section } from '../../../../engine';
 import { mapGeometry } from '../geometry';
 import { buildFeatures, polyDist, stampBox } from './features';
-import { landInput, OREGON_NAMES } from './input';
+import { landInput, landKey, OREGON_NAMES, sectionLandInput } from './input';
 import { maskAt, maskGrid, paintMask, revealedTiles } from './mask';
 import { buildLand, riverChain, type LandInput } from './model';
 import { paletteFor, PALETTES } from './palette';
@@ -60,6 +60,45 @@ describe('the land is the same for the same run (deterministic)', () => {
     expect(other.hash).not.toBe(landA.hash);
     // Logged, not a failure: the game's own grid is finer (see the debug panel).
     console.info(`land at ${CELL} units a cell: ${ms.toFixed(0)} ms`);
+  });
+});
+
+describe('a section’s land is made once and kept (79, section 3)', () => {
+  const { section } = trail();
+  const inputFor = (s: Section) =>
+    sectionLandInput(s, mapGeometry(s, { style: 'illustrated', runSeed: 21, sectionIndex: 0 }), {
+      runSeed: 21,
+      sectionIndex: 0,
+      cellUnits: CELL,
+    });
+
+  it('the same section twice gets the cached one, though its nodes changed', () => {
+    const first = inputFor(section);
+    const later = structuredClone(section);
+    for (const t of Object.values(later.tiles)) t.nodes = [];
+    expect(inputFor(later)).toBe(first);
+  });
+
+  it('another biome in place gets its own, with the same trailhead id and as many tiles', () => {
+    const first = inputFor(section);
+    const remade: Section = { ...structuredClone(section), biome: 'lavaLands' };
+    expect(remade.trailheadId).toBe(section.trailheadId);
+    expect(Object.keys(remade.tiles)).toHaveLength(Object.keys(section.tiles).length);
+    const next = inputFor(remade);
+    expect(next).not.toBe(first);
+    expect(next.palette).toBe(paletteFor('lavaLands'));
+    // A new key, so the map draws it.
+    expect(landKey(next)).not.toBe(landKey(first));
+  });
+
+  it('so do other tiles, as many as before', () => {
+    const first = inputFor(section);
+    const other = structuredClone(section);
+    const id = Object.keys(other.tiles).find((t) => t !== other.trailheadId)!;
+    const { [id]: tile, ...rest } = other.tiles;
+    other.tiles = { ...rest, moved: { ...tile!, id: 'moved' } };
+    other.lines = other.lines.filter((l) => l.a !== id && l.b !== id);
+    expect(inputFor(other)).not.toBe(first);
   });
 });
 

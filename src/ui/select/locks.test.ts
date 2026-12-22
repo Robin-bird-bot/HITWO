@@ -61,9 +61,9 @@ describe('who’s locked (3.1)', () => {
 
   it('WIP is worked out from the trees: every hiker without Skill Trails', () => {
     const wip = withLock('wip');
-    // The six variants still without trees (Nathan, Mitchell, Leah and Prepared Wink have them
-    // since Dec 9, Showqueen Gdog since Dec 21).
-    expect(wip).toHaveLength(6);
+    // The four holiday hikers. Follower Finn and Ellie the Devourer were the other two (out of
+    // the game since Dec 21; 79, section 1).
+    expect(wip).toEqual(['grammyClause', 'lelf', 'grinch', 'redolf']);
     expect(wip.every((id) => !TREES_BY_HIKER.has(id))).toBe(true);
     expect(ROSTER.filter((h) => !TREES_BY_HIKER.has(h.id)).map((h) => h.id)).toEqual(wip);
     expect(lockOf('no-such-hiker', [], true)).toBe('wip');
@@ -72,7 +72,7 @@ describe('who’s locked (3.1)', () => {
   it('dev mode opens every Locked hiker, but WIP stay WIP', () => {
     expect(withLock('locked', [], true)).toEqual([]);
     expect(withLock('wip', [], true)).toEqual(withLock('wip'));
-    expect(openHikerIds([], true)).toHaveLength(ROSTER.length - 6);
+    expect(openHikerIds([], true)).toHaveLength(ROSTER.length - 4);
   });
 
   it('a key only opens a Locked hiker', () => {
@@ -89,7 +89,7 @@ describe('who’s locked (3.1)', () => {
   });
 
   it('a pass’s favorite can be any hiker who isn’t WIP', () => {
-    expect(readyHikerIds()).toHaveLength(ROSTER.length - 6);
+    expect(readyHikerIds()).toHaveLength(ROSTER.length - 4);
     expect(readyHikerIds()).toContain('cody');
     expect(readyHikerIds()).toContain('mitchell');
     expect(readyHikerIds()).not.toContain('lelf');

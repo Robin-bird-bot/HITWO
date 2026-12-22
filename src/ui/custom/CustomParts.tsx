@@ -48,7 +48,7 @@ import {
 import styles from './CustomHike.module.css';
 
 const C = BALANCE.custom;
-const STILLS: ReadonlySet<string> = new Set(BALANCE.ui.menu.maps);
+const STILLS: ReadonlySet<string> = new Set(BALANCE.ui.menu.stills);
 /** The tier a tile's poster shows in the grid. */
 const POSTER_TIER = 3;
 
@@ -148,7 +148,7 @@ export function RuleRow({
 
 // ── Trail: the biome places (2.1) ──
 
-/** A place's picture: the biome's menu still, or its color and name; Random a striped "?". */
+/** A place's picture: the biome's map still, or its color and name; Random a striped "?". */
 function BiomePicture({ id }: { id: CustomBiome }) {
   if (id === 'random') return <span className={styles.q}>?</span>;
   if (STILLS.has(id)) return <img src={asset(`menu/maps/${id}.webp`)} alt="" draggable={false} />;

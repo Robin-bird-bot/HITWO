@@ -117,6 +117,9 @@ function tableAfter(heading: string, doc: string = DOC): string[][] {
   return rows;
 }
 
+/** A row kept for history: its hiker is out of the game (79-variants-out-and-biome-pictures.md, section 1). */
+const removed = ([name]: string[]) => /\(removed /.test(name ?? '');
+
 const sameTrait = (a: string | null, b: string | null) => {
   if (a === b) return true;
   const da = a ? TRAITS[a] : undefined;
@@ -127,8 +130,8 @@ const sameTrait = (a: string | null, b: string | null) => {
 // ── The roster against the doc ──────────────────────────────────────────────
 
 describe('the roster matches 07-characters.md', () => {
-  it('has every character and variant: 45 hikers (the 4 holiday hikers and Modern Art Erin too), 10 starters', () => {
-    expect(ROSTER).toHaveLength(45);
+  it('has every character and variant: 43 hikers (the 4 holiday hikers and Modern Art Erin too), 10 starters', () => {
+    expect(ROSTER).toHaveLength(43);
     expect(ROSTER.filter((h) => h.starter).map((h) => h.name)).toEqual([
       'Wyatt',
       'Mom',
@@ -141,7 +144,18 @@ describe('the roster matches 07-characters.md', () => {
       'Pearl',
       'Brutus',
     ]);
-    expect(new Set(ROSTER.map((h) => h.id)).size).toBe(45);
+    expect(new Set(ROSTER.map((h) => h.id)).size).toBe(43);
+  });
+
+  it('Follower Finn and Ellie the Devourer are gone: Finn and Ellie have one variant each (79, section 1)', () => {
+    for (const id of ['followerFinn', 'ellieDevourer'])
+      expect(ROSTER_BY_ID.has(id), id).toBe(false);
+    const variantsOf = (base: string) =>
+      ROSTER.filter((h) => h.variantOf === base && !h.households.includes('holiday')).map(
+        (h) => h.id,
+      );
+    expect(variantsOf('finn')).toEqual(['agilityFinn']);
+    expect(variantsOf('ellie')).toEqual(['noseworkEllie']);
   });
 
   it('each hiker with a section: classes, slots and traits in order', () => {
@@ -179,7 +193,12 @@ describe('the roster matches 07-characters.md', () => {
       expect(h.slots.map((s) => s.type)).toEqual(slotsFrom(slotText ?? ''));
       expect(h.slots.map((s) => s.traitId)).toEqual((traitText ?? '').split(', ').map(traitIdFor));
     }
-    for (const [name, base, cls, slotText, traitText] of tableAfter('## Variants')) {
+    const variants = tableAfter('## Variants');
+    expect(variants.filter(removed).map(([name]) => name)).toEqual([
+      'Follower Finn (removed Dec 21, spec 79)',
+      'Ellie the Devourer (removed Dec 21, spec 79)',
+    ]);
+    for (const [name, base, cls, slotText, traitText] of variants.filter((r) => !removed(r))) {
       const h = hikerNamed(name ?? '');
       expect(h.variantOf, name).toBeDefined();
       if (base === 'Wyatt') expect(h.variantOf).toBe('wyatt');
@@ -289,8 +308,8 @@ describe('the roster matches 07-characters.md', () => {
   });
 
   it('hidden difficulty for everyone (re-rated from the trees in 44-phase-12g.md, section 13)', () => {
-    const rows = tableAfter('## Difficulty (hidden)');
-    expect(rows).toHaveLength(44);
+    const rows = tableAfter('## Difficulty (hidden)').filter((r) => !removed(r));
+    expect(rows).toHaveLength(42);
     // 44 wins where they disagree: "Now" for the 17 hikers with trees.
     const rerated = new Map(
       tableAfter('### Difficulty, re-rated from the trees', PHASE_12G).map(([name, , now]) => [
@@ -376,8 +395,8 @@ describe('the roster’s rules', () => {
   });
 
   it('no cloning: a variant can’t join with its base hiker or another variant', () => {
-    expect(canJoin(['finn'], 'followerFinn')).toBe(false);
-    expect(blockedBy(['followerFinn'], 'agilityFinn')).toBe('followerFinn');
+    expect(canJoin(['finn'], 'agilityFinn')).toBe(false);
+    expect(blockedBy(['agilityFinn'], 'finn')).toBe('agilityFinn');
     expect(blockedBy(['wywee'], 'wyatt')).toBe('wywee');
     expect(canJoin(['finn'], 'ellie')).toBe(true);
     expect(canJoin(['finn'], 'finn')).toBe(false);
@@ -468,10 +487,10 @@ describe('starting a run with real hikers', () => {
   it('hands out the starting bags: no items, blueprints are learned', () => {
     const s = createGame({
       seed: 3,
-      hikers: pick('mom', 'gdog', 'preparedWink', 'ellieDevourer'),
+      hikers: pick('mom', 'gdog', 'preparedWink', 'noseworkEllie'),
       startingResources: false,
     });
-    const [mom, gdog, wink, devourer] = s.hikers;
+    const [mom, gdog, wink, nosework] = s.hikers;
     expect(mom!.inventory.bag).toEqual([]);
     expect(mom!.blueprints).toHaveLength(1);
     expect(ITEMS[mom!.blueprints![0]!]?.tier).toBe(1);
@@ -482,7 +501,7 @@ describe('starting a run with real hikers', () => {
     ).toBe(true);
     // The old signature kits are gone (29-core-loop.md, section 7).
     expect(wink!.inventory.bag).toEqual([]);
-    expect(devourer!.inventory.bag).toEqual([]);
+    expect(nosework!.inventory.bag).toEqual([]);
   });
 
   it('holiday hikers start with their Presents: Grammy’s are hers, the Grinch’s nobody’s', () => {

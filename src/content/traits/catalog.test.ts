@@ -130,7 +130,6 @@ describe('every trait in 02-traits-and-conditions.md is in the game', () => {
       'Coach',
       'Comedian',
       'Easy Mode',
-      'Garbage Gut',
       'Boss & Gracie',
       'Leash Puller',
       'Human Food',

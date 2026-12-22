@@ -657,11 +657,4 @@ export const SPECIAL_TRAITS: readonly TraitDef[] = [
     'Hikers facing a challenge on this hiker’s tile pay 1 less of its cost (never below 0).',
     { ...unique('wywee'), hooks: { easesChallenges: () => N.easyMode.less } },
   ),
-  utility(
-    null,
-    'garbageGut',
-    'Garbage Gut',
-    'Quality 1 food never gives this hiker a bad condition.',
-    { ...special('ellieDevourer'), hooks: { ignoresBadFood: () => true } },
-  ),
 ];

@@ -1,0 +1,79 @@
+const fs = require('fs');
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+async function setSelect(p, label, value, inject) {
+  return p.evaluate((label, value, inject) => {
+    const sel = document.querySelector(`select[aria-label="${label}"]`);
+    if (!sel) return `no ${label}`;
+    if (![...sel.options].some(o => o.value === String(value))) {
+      if (!inject) return `${label}: no option ${value} (${[...sel.options].map(o => o.value).join(',')})`;
+      const o = document.createElement('option'); o.value = value; o.textContent = value; sel.appendChild(o);
+    }
+    const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;
+    setter.call(sel, String(value));
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    return `${label}=${value}`;
+  }, label, value, inject);
+}
+async function waitLand(p, secs) {
+  for (let i = 0; i < secs; i++) {
+    const ok = await p.evaluate(() => [...document.querySelectorAll('[aria-label="Trail map"] canvas')].some(c => /_land_/.test(c.className) && c.getBoundingClientRect().width > 200));
+    if (ok) return i;
+    await sleep(1000);
+  }
+  return -1;
+}
+module.exports = async (p, out) => {
+  const biome = process.env.BIOME, section = Number(process.env.SECTION || 0);
+  // Settings -> Map style -> Show whole map, as the first seven stills were captured.
+  console.log('whole map', await p.evaluate(async () => { const m = await import('/HITWO/src/ui/map/mapStyleSetting.ts'); m.WHOLE_MAP_SETTING.set('on'); m.MAP_STYLE_SETTING.set('illustrated'); return m.WHOLE_MAP_SETTING.get(); }));
+  await p.evaluate(() => { document.querySelector('details summary')?.click(); });
+  await sleep(500);
+  await p.evaluate(() => { [...document.querySelectorAll('details button')].find(b => b.textContent.includes('New hike with 4'))?.click(); });
+  await sleep(6000);
+  console.log('first land after', await waitLand(p, 60));
+  await sleep(2000);
+  await p.keyboard.press('Escape'); await sleep(500);
+  await p.keyboard.press('Backquote'); await sleep(800);
+  const secOpts = await p.evaluate(() => [...(document.querySelector('select[aria-label="Section"]')?.options ?? [])].map(o => o.value).join(','));
+  console.log('sections', secOpts);
+  if (section > 0) { console.log(await setSelect(p, 'Section', section, false)); await sleep(3000); }
+  console.log(await setSelect(p, `Biome ${section + 1}`, biome, true));
+  await sleep(6000);
+  console.log('new land after', await waitLand(p, 90));
+  await sleep(3000);
+  await p.keyboard.press('Backquote'); await sleep(600);
+  await p.keyboard.press('Escape'); await sleep(400);
+  await p.keyboard.press('Escape'); await sleep(400);
+  for (let i = 0; i < 14; i++) { await p.evaluate(() => document.querySelector('button[aria-label="Zoom out"]')?.click()); await sleep(200); }
+  await sleep(2000);
+  let corner = null;
+  for (let i = 0; i < 20 && !corner; i++) {
+    corner = await p.evaluate(() => { const c = [...document.querySelectorAll('[aria-label="Trail map"] canvas')].filter(c => /_land_/.test(c.className)).map(c => c.getBoundingClientRect()).filter(r => r.width > 200).sort((a, b) => a.width * a.height - b.width * b.height)[0]; return c ? { x: c.x + 25, y: c.y + c.height * 0.5 } : null; });
+    if (!corner) await sleep(1000);
+  }
+  if (!corner) { await p.screenshot({ path: out + '-fail.png' }); throw new Error('no land canvas'); }
+  await p.addStyleTag({ content: `
+    body * { visibility: hidden !important; }
+    [aria-label="Trail map"], [aria-label="Trail map"] * { visibility: visible !important; }
+    [aria-label="Trail map"] [class*="_token"], [aria-label="Trail map"] [class*="costChip"], [aria-label="Trail map"] [class*="dragArrow"],
+    [aria-label="Trail map"] [class*="_wheel"], [aria-label="Trail map"] [class*="Wheel"], [aria-label="Trail map"] [role="tooltip"], [aria-label="Trail map"] [class*="reachRing"], [aria-label="Trail map"] [class*="reachLine"] { opacity: 0 !important; }
+    * { cursor: none !important; }` });
+  await p.mouse.move(5, 5);
+  await sleep(2500);
+  const info = await p.evaluate(() => {
+    const map = document.querySelector('[aria-label="Trail map"]');
+    const lands = [...map.querySelectorAll('canvas')].filter(c => /_land_/.test(c.className)).map(c => c.getBoundingClientRect()).filter(r => r.width > 200);
+    lands.sort((a, b) => a.width * a.height - b.width * b.height);
+    const land = lands[0];
+    const tiles = [...map.querySelectorAll('div')].filter(e => /(^|\s)_tile_/.test(e.className)).map(e => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width]; });
+    const label = document.body.innerText.match(/[A-Z][A-Z ]+\n?SECTION[^\n]*/)?.[0];
+    return { land: land && { x: land.x, y: land.y, w: land.width, h: land.height }, all: lands.map(r => [r.x, r.y, r.width, r.height]), tiles };
+  });
+  console.log(JSON.stringify({ land: info.land, all: info.all, n: info.tiles.length }));
+  const dpr = await p.evaluate(() => window.devicePixelRatio);
+  const L = info.land;
+  await p.screenshot({ path: out + '.png', clip: { x: L.x, y: L.y, width: L.w, height: L.h } });
+  const tiles = info.tiles.map(([x, y]) => [+((x - L.x) * dpr).toFixed(1), +((y - L.y) * dpr).toFixed(1)]);
+  const tw = Math.min(...info.tiles.map(t => t[2])) * dpr;
+  fs.writeFileSync(out + '.json', JSON.stringify({ biome, width: Math.round(L.w * dpr), height: Math.round(L.h * dpr), tileWidth: +tw.toFixed(1), tiles, note: 'Tile centres in image pixels, from the real map at whole-map zoom (main 7b62b88, the debug test hike, Dec 21), with the water and lava as they were.' }));
+};

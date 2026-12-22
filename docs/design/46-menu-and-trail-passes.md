@@ -402,7 +402,7 @@ Stills: `stills/menu.png` and `stills/menu-marshland.png`.
   - That keeps the menu cheap: no land generation on the title.
   - It also looks exactly like what Wyatt approved.
 - **The order:** `BALANCE.ui.menu.maps`, starting with the Meadow, then looping. Their names and slots come from `BIOMES`.
-- **No still yet:** the Oregon Coast, Lake Country, Painted Hills and Lava Lands. Their maps are told apart mostly by the moving water and lava, which a still leaves out. They're listed in section 12.
+- All twelve biomes have a still since Dec 21 (spec 79). The Nightmare Lands aren't in the menu's loop.
 - **Loading:**
   - load the first still while Who's Hiking is up;
   - load each next one when its scene before starts;
@@ -825,4 +825,4 @@ Ask these at the start if they block, otherwise build with the guesses and list 
 - **The Shop:** golden and prismatic caps, packs, and the golden and prismatic card variants with their Tier IV perk (the card concepts are on the canvas).
 - **The Gallery.**
 - **Unlocking hikers** per pass. The pass already has `unlocked`, `caps` and `record` for it.
-- **Stills for the Oregon Coast, Lake Country, Painted Hills and Lava Lands.** They need a capture that keeps their water and lava. When they exist, they're just files plus a line in `BALANCE.ui.menu.maps`.
+- ~~**Stills for the Oregon Coast, Lake Country, Painted Hills and Lava Lands.** They need a capture that keeps their water and lava. When they exist, they're just files plus a line in `BALANCE.ui.menu.maps`.~~ Done on Dec 21 (spec 79).

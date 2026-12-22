@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
+import { BIOME_IDS } from '../../content/biomes';
 import { fitStage, windowOnStage } from '../stage/fitStage';
 import {
   beatAt,
@@ -35,13 +36,22 @@ const STILLS = Object.values(
 const BEAT = M.beat;
 
 describe('the stills', () => {
-  it('ships the 7 in BALANCE.ui.menu.maps, each with its tiles', () => {
-    expect(STILLS.map((m) => m.biome).sort()).toEqual([...M.maps].sort());
+  it('ships one for every biome in BALANCE.ui.menu.stills, each with its tiles', () => {
+    expect(M.stills).toEqual(BIOME_IDS);
+    expect(STILLS.map((m) => m.biome).sort()).toEqual([...M.stills].sort());
     for (const m of STILLS) {
       expect(m.width).toBeGreaterThan(2000);
       expect(m.height).toBe(2713);
       expect(m.tiles.length).toBeGreaterThanOrEqual(10);
     }
+  });
+
+  it('loops through eleven of them on the title, never the Nightmare Lands (79, section 2.2)', () => {
+    for (const id of M.maps) expect(M.stills, id).toContain(id);
+    expect(new Set(M.maps).size).toBe(M.maps.length);
+    expect(BIOME_IDS.filter((id) => !(M.maps as readonly string[]).includes(id))).toEqual([
+      'nightmareLands',
+    ]);
   });
 });
 
@@ -167,8 +177,10 @@ describe('63 section 7: the map edge to edge', () => {
         const v = mapView(win, still);
         const left = v.x + v.z * still.left;
         const right = v.x + v.z * (still.left + still.width);
-        // Today every still sits on the stage's left edge: it slides left to the window's.
-        expect(still.left, meta.biome).toBe(0);
+        // A still sits on the stage's left edge, or a little past it (the Lava Lands, whose
+        // trail is right of the middle): it slides left to the window's.
+        expect(still.left, meta.biome).toBeLessThanOrEqual(0);
+        expect(still.left, meta.biome).toBeGreaterThan(win.left);
         expect(left, meta.biome).toBeCloseTo(win.left, 6);
         expect(right, meta.biome).toBeGreaterThanOrEqual(win.right - 1e-6);
         // Never more than it needs: no growing if it reaches already, else exactly to the edge.
@@ -194,11 +206,11 @@ describe('63 section 7: the map edge to edge', () => {
       const phone = mapView(sides(...WINDOWS.iPhone15), still);
       expect(phone.z).toBeGreaterThan(1.02);
       expect(phone.z).toBeLessThan(1.04);
-      expect(phone.x).toBeCloseTo(sides(...WINDOWS.iPhone15).left, 6);
+      expect(phone.x + phone.z * still.left).toBeCloseTo(sides(...WINDOWS.iPhone15).left, 6);
       // 1920 × 1080: a 96 px bar each side (89 stage px), and 2100 is wide enough.
       const hd = mapView(sides(...WINDOWS.hd), still);
       expect(hd.z).toBe(1);
-      expect(hd.x).toBeCloseTo(-96 / 1.08, 6);
+      expect(hd.x + still.left).toBeCloseTo(-96 / 1.08, 6);
       expect(hd.y).toBe(0);
     }
   });
@@ -218,8 +230,9 @@ describe('63 section 7: the map edge to edge', () => {
         const hops = planHops(scene, seed, v);
         const all = hops.flat();
         const bad = all.filter(avoidable).length;
-        // The panel's cost is a cost, not a wall: at most a few hops (Glacier Fields has some).
-        expect(bad / all.length, meta.biome).toBeLessThanOrEqual(0.06);
+        // The panel's cost is a cost, not a wall: at most a few hops. On an iPhone 15 the Oregon
+        // Coast has the most (over 200 seeds, 6.7% of its hops; Glacier Fields 4.7%), 3 of 34 here.
+        expect(bad / all.length, meta.biome).toBeLessThanOrEqual(0.09);
         withView += bad;
         withoutView += planHops(scene, seed).flat().filter(avoidable).length;
         // And they stay on the window.

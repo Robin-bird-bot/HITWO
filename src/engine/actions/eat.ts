@@ -28,7 +28,6 @@ import {
   effectSourcesFor,
   fireTileEat,
   fireAction,
-  hikerHas,
   bitesAtOnce,
   eatBonusParts,
   lastBiteParts,
@@ -47,7 +46,6 @@ import type { Action, GameState, Hiker, ItemInstance, StatName } from '../types'
 import { findHiker, mustFindHiker, notActiveReason } from './common';
 import { negativeConditions } from './useItem';
 import { noteEat } from '../challenges/trials';
-import { CONDITIONS } from '../../content/conditions';
 
 type EatAction = Extract<Action, { type: 'eat' }>;
 
@@ -92,9 +90,6 @@ export function applyEat(state: GameState, action: EatAction): void {
   const quality = qualityOf(item);
   const fullBites = Math.max(1, valueAt(def.bites ?? 1, quality));
   const bitesLeft = Math.max(1, item.bitesLeft ?? fullBites);
-  // Garbage Gut: Quality 1 food gives this hiker no bad condition.
-  const toughGut = quality === 1 && hikerHas(state, hiker, 'ignoresBadFood');
-  const bad = (id: string) => toughGut && CONDITIONS[id]?.kind === 'negative';
   let keep = false;
   let ateAppetite = false;
   // The Appetite the food itself gives for each bite eaten now, with what's on
@@ -145,7 +140,7 @@ export function applyEat(state: GameState, action: EatAction): void {
       changeStat(state, hiker, stat, n, def.name);
     },
     condition: (id, n, unit, extra = {}) => {
-      if (n <= 0 || bad(id)) return;
+      if (n <= 0) return;
       addCondition(state, hiker, id, n, unit, def.name, {
         ...(extra.stacks ? { stacks: extra.stacks } : {}),
         ...(extra.thisPhase ? { thisPhase: true as const } : {}),
@@ -159,7 +154,7 @@ export function applyEat(state: GameState, action: EatAction): void {
     randomPositive: (count, n, unit) =>
       addRandomConditions(state, hiker, 'positive', count, n, unit, def.name),
     randomNegative: (n, unit) => {
-      if (!toughGut) addRandomConditions(state, hiker, 'negative', 1, n, unit, def.name);
+      addRandomConditions(state, hiker, 'negative', 1, n, unit, def.name);
     },
     cureRandomNegative: (count) => {
       for (let i = 0; i < count; i++) {

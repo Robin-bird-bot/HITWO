@@ -561,15 +561,6 @@ describe('Easy Mode', () => {
   });
 });
 
-describe('Garbage Gut', () => {
-  it('Quality 1 food never gives this hiker a bad condition', () => {
-    const s = party({ ash: { traits: ['garbageGut'] } });
-    // Wine at Quality 1: always Unlucky.
-    expect(hasCondition(hiker(eat(s, 'ash', 'wine', 1), 'ash'), 'unlucky')).toBe(false);
-    expect(hasCondition(hiker(eat(s, 'birch', 'wine', 1), 'birch'), 'unlucky')).toBe(true);
-  });
-});
-
 // ── Boss & Gracie (a Duo's Tag Team) ──
 
 describe('Tag Team: Boss & Gracie', () => {

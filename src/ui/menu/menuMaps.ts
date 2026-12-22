@@ -1,14 +1,15 @@
 /**
- * The menu's map stills (46-menu-and-trail-passes.md, section 4.2): seven
- * real maps in `public/assets/menu/maps/`, each a webp with a JSON of its
- * tile centers. The JSONs are small and all load at once (every scene's
- * length comes from them); the pictures load one ahead and are decoded
- * before they show, at most two kept.
+ * The menu's map stills (46-menu-and-trail-passes.md, section 4.2): real
+ * maps in `public/assets/menu/maps/`, each a webp with a JSON of its tile
+ * centers. The JSONs are small and all load at once (every scene's length
+ * comes from them); the pictures load one ahead and are decoded before they
+ * show, at most two kept.
  */
 import { asset } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
 import type { MapMeta } from './menuPlan';
 
+/** The title's loop. Which biomes have a picture at all is `BALANCE.ui.menu.stills`. */
 export const MENU_STILLS: readonly string[] = BALANCE.ui.menu.maps;
 
 const metas = new Map<string, Promise<MapMeta | null>>();

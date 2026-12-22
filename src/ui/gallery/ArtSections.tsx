@@ -21,7 +21,6 @@ import type { TrailPass } from '../../store/passes';
 import { useNearIn } from '../app/useNearIn';
 import { HikerPortrait } from '../hikers/HikerPortrait';
 import { ItemCard } from '../items/ItemCard';
-import { MENU_STILLS } from '../menu/menuMaps';
 import { Glyph } from '../trails/classGlyphs';
 import { CLASS_GLYPHS } from '../trails/glyphPaths';
 import { TrailBadgeIcon } from '../trails/SkillTrails';
@@ -44,7 +43,7 @@ import css from './ArtSections.module.css';
 type Section = Exclude<ArtSection, 'posters'>;
 
 const A = BALANCE.ui.artGallery;
-const STILLS = new Set(MENU_STILLS);
+const STILLS: ReadonlySet<string> = new Set(BALANCE.ui.menu.stills);
 
 /** A ranger's portrait, or the Trader's `?` shape. */
 export function RangerArt({ ranger }: { ranger: ArtRanger }) {
@@ -58,7 +57,7 @@ export function RangerArt({ ranger }: { ranger: ArtRanger }) {
   );
 }
 
-/** A biome's menu still, or its own color where there's none yet. */
+/** A biome's map still, or its own color if it has none. */
 export function BiomeArt({ id, color }: { id: string; color: string }) {
   return STILLS.has(id) ? (
     <img src={asset(`menu/maps/${id}.webp`)} alt="" draggable={false} />
