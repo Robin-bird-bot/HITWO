@@ -49,7 +49,10 @@ import {
   editPass,
   makePass,
   meetGame,
+  meetRangers,
   seeCards,
+  seeItems,
+  heldItemIds,
   setTeamBuilds,
   setGalleryHikers,
   setSelect,
@@ -208,6 +211,11 @@ export interface PassStore {
   takeStampOff(passId: string, id: StampId): void;
   /** The end-of-hike window showed the new stamps (74, section 3.10). */
   seenFreshStamps(passId: string): void;
+  /**
+   * A ranger was met on a hike: a pop-up Merchant's window (its theme id) or
+   * the Traveling Trader's (`'trader'`) opened (76, section 5.6).
+   */
+  meetRanger(passId: string, id: string): void;
   /**
    * A pass's golden and prismatic caps just before a hike paid them, when it
    * paid this launch (55, section 9.2: the end board's caps fly from here).
@@ -515,6 +523,9 @@ export function createPassStore({
     seenFreshStamps(passId) {
       update(passId, (p) => seenFresh(p));
     },
+    meetRanger(passId, id) {
+      update(passId, (p) => meetRangers(p, [id]));
+    },
     paidBefore(passId, seed) {
       return paid.get(paidKey(passId, seed)) ?? null;
     },
@@ -544,7 +555,10 @@ export function createPassStore({
         update(passId, (was) => {
           // A minigame was played: the Gallery unlocks it.
           const met = played ? meetGame(was, played) : was;
-          const p = revealed.length ? seeCards(met, revealed) : met;
+          const saw = revealed.length ? seeCards(met, revealed) : met;
+          // The Art gallery's ITEMS and RANGERS (76, section 5.6): what's held, the station.
+          const held = seeItems(saw, heldItemIds(state));
+          const p = state.station ? meetRangers(held, [state.station.themeId]) : held;
           const ended = recordAndPay(p, slot, state);
           if (ended !== p) return ended;
           // Into the next biome: the pass's footer follows.

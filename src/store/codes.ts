@@ -4,12 +4,15 @@
  *
  * - **DEV:** unlocks everything on the pass: every Locked hiker (WIP hikers
  *   stay WIP; they can't be played yet), every game and every tile in the
- *   Minigame Gallery, and every poster on the Art wall. Typing it again picks up anything added since.
+ *   Minigame Gallery, every poster on the Art wall, and every item and
+ *   ranger in the Art gallery (76, section 5.6). Typing it again picks up
+ *   anything added since.
  * - **SYLLABUS** (76-daily-paths-geocache-and-gallery.md, section 10; for the
  *   tutorial booklet): golden caps, once a pass (`codesUsed`).
  *
  * Codes ignore case and spaces around them.
  */
+import { ART_ITEMS, ART_RANGER_IDS } from '../content/artGallery';
 import { lockOf } from '../content/hikerLocks';
 import { POSTER_KEYS } from '../content/posters';
 import { ROSTER } from '../content/roster';
@@ -33,7 +36,7 @@ const add = (have: readonly string[], more: readonly string[]): string[] => [
   ...new Set([...have, ...more]),
 ];
 
-/** DEV: every Locked hiker, every Gallery game and tile, and every poster, on this pass. */
+/** DEV: every Locked hiker, every Gallery game and tile, every poster, item and ranger, on this pass. */
 export function unlockEverything(pass: TrailPass): TrailPass {
   const hikers = ROSTER.filter((h) => lockOf(h.id, [], false) === 'locked').map((h) => h.id);
   const games = MINIGAMES_BY_CATEGORY.flatMap((c) => c.games.map((g) => g.id));
@@ -46,6 +49,11 @@ export function unlockEverything(pass: TrailPass): TrailPass {
       metGames: add(r.metGames, games),
       // The tiles' keys too: versions without a poster yet (Trail Blocked!'s blocks).
       seenCards: add(r.seenCards, [...POSTER_KEYS, ...CARD_TILE_KEYS]),
+      seenItems: add(
+        r.seenItems,
+        ART_ITEMS.map((d) => d.id),
+      ),
+      metRangers: add(r.metRangers, ART_RANGER_IDS),
     },
   };
 }

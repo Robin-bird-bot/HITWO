@@ -114,7 +114,7 @@ describe('the Art tab, drawn', () => {
       createElement(ArtTab, {
         pass: pass(['eagle-attack--toupee-eagle']),
         dev: false,
-        open: byKey('eagle-attack--toupee-eagle'),
+        open: { section: 'posters', key: byKey('eagle-attack--toupee-eagle').key },
         onOpen: noop,
       }),
     );
