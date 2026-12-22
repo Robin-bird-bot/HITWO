@@ -35,3 +35,27 @@ The long nature recordings are kept as trimmed mp3 clips (only the part the loop
 ## Reveal stings (Dec 4)
 
 The card reveal's stings (`reveal-challenge-1` to `-5`, `reveal-opportunity-1` to `-3`; `docs/design/47-opportunities-and-new-challenges.md`, section 3.3) were cropped and layered from Freesound and Pixabay drum hits, orchestra hits (freesound_community, "orchestra hit A7–A8") and an arpeggio loop. Wyatt found and made them; the sources aren't in the repo.
+
+## Dec 21 (77-new-hikers-citro-tub-and-sounds.md, section 9)
+
+Wyatt's 17 recordings, from Pixabay (Pixabay Content License). These trimmed clips are in `rec/`, and `dec21_sounds.py` cuts the 11 sounds from them.
+
+| File | By | Used for |
+| --- | --- | --- |
+| universfield-old-wooden-door-402153 | universfield | station.rattle (its two rattles) |
+| freesound_community-door-creak-38423 | freesound_community | station.rattle (the creak behind each rattle) |
+| dragon-studio-opening-door-450444 | dragon-studio | station.boo (the door swinging open) |
+| dragon-studio-ghost-horror-sound-382709 | dragon-studio | station.boo (the ghost) |
+| freesound_community-electric-motor-whir-77588 | freesound_community | shop.whirr (its spin-up, 0.9 s) |
+| freesound_community-motor3-58848 | freesound_community | not used: another whirr for Wyatt to compare (not in the repo's sounds) |
+| freesound_community-sfx-cassette-tape-motor-30698 | freesound_community | not used: another whirr for Wyatt to compare (not in the repo's sounds) |
+| tanweraman-leaves-rustling-2-329002 | tanweraman | leafRaker.rake (version 1) |
+| tanweraman-leaves-rustle-03-329001 | tanweraman | leafRaker.rake (version 2) |
+| freesound_community-leaves-64875 | freesound_community | leafRaker.rake (version 3, a cut of the long recording) |
+| freesound_community-leaves-crunching-6954 | freesound_community | pileJump.leafLand (two crunches) |
+| universfield-slime-impact-352473 | universfield | berryPatch.honeyDrop |
+| freesound_community-sizzle-104894 | freesound_community | dodge.burn (0.7 s) |
+| freesound_community-small-metal-pots-rattling-76063 | freesound_community | night.raccoons (2 s), night.raccoonGang (longer and a little faster) |
+| freesound_community-coyote-barks-and-howls-79603 | freesound_community | night.coyotes (6 s) |
+| dragon-studio-hyena-laugh-3-515979 | dragon-studio | night.hyenas (version 1) |
+| dragon-studio-hyena-laugh-2-515981 | dragon-studio | night.hyenas (version 2) |

@@ -2187,9 +2187,11 @@
    "status": "need"
   },
   "berryPatch.honeyDrop": {
-   "files": [],
+   "files": [
+    "berryPatch-honeyDrop"
+   ],
    "bus": "minigame",
-   "status": "need"
+   "status": "made"
   },
   "ghost.wail": {
    "files": [
@@ -2220,14 +2222,19 @@
    "status": "made"
   },
   "station.rattle": {
-   "files": [],
+   "files": [
+    "station-rattle-1",
+    "station-rattle-2"
+   ],
    "bus": "minigame",
-   "status": "need"
+   "status": "made"
   },
   "station.boo": {
-   "files": [],
+   "files": [
+    "station-boo"
+   ],
    "bus": "minigame",
-   "status": "need"
+   "status": "made"
   },
   "station.bearStep": {
    "files": [
@@ -2245,14 +2252,21 @@
    "status": "need"
   },
   "pileJump.leafLand": {
-   "files": [],
+   "files": [
+    "pileJump-leafLand-1",
+    "pileJump-leafLand-2"
+   ],
    "bus": "minigame",
-   "status": "need"
+   "status": "made"
   },
   "leafRaker.rake": {
-   "files": [],
+   "files": [
+    "leafRaker-rake-1",
+    "leafRaker-rake-2",
+    "leafRaker-rake-3"
+   ],
    "bus": "minigame",
-   "status": "need"
+   "status": "made"
   },
   "pots.shard": {
    "files": [
@@ -2453,9 +2467,11 @@
    "status": "made"
   },
   "dodge.burn": {
-   "files": [],
+   "files": [
+    "dodge-burn"
+   ],
    "bus": "minigame",
-   "status": "need"
+   "status": "made"
   },
   "dodge.eagle": {
    "files": [
@@ -2803,9 +2819,11 @@
    "status": "made"
   },
   "night.raccoons": {
-   "files": [],
+   "files": [
+    "night-raccoons"
+   ],
    "bus": "sfx",
-   "status": "need"
+   "status": "made"
   },
   "night.foxes": {
    "files": [],
@@ -2813,19 +2831,26 @@
    "status": "need"
   },
   "night.coyotes": {
-   "files": [],
+   "files": [
+    "night-coyotes"
+   ],
    "bus": "sfx",
-   "status": "need"
+   "status": "made"
   },
   "night.hyenas": {
-   "files": [],
+   "files": [
+    "night-hyenas-1",
+    "night-hyenas-2"
+   ],
    "bus": "sfx",
-   "status": "need"
+   "status": "made"
   },
   "night.raccoonGang": {
-   "files": [],
+   "files": [
+    "night-raccoonGang"
+   ],
    "bus": "sfx",
-   "status": "need"
+   "status": "made"
   },
   "voice.man.cheer": {
    "files": [],
@@ -3256,9 +3281,11 @@
    "status": "made"
   },
   "shop.whirr": {
-   "files": [],
+   "files": [
+    "shop-whirr"
+   ],
    "bus": "ui",
-   "status": "need"
+   "status": "made"
   },
   "shop.crinkle": {
    "files": [

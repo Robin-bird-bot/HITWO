@@ -1,6 +1,6 @@
 # Sound
 
-Every sound the game needs: where it plays, what it sounds like, and whether it's made. **432 sounds** (554 files, counting variations): **394 made**, **10 placeholders** (made, but a real recording would be better), **23 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
+Every sound the game needs: where it plays, what it sounds like, and whether it's made. **454 sounds** (602 files, counting variations; Dec 21): **418 made**, **18 placeholders** (made, but a real recording would be better), **13 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
 
 ## How the sound works
 - **Two families, like the art.** The trail side (menus, cards, the map) sounds organic: wood clicks, marimba, kalimba, paper, cloth. The TrailMate side (items, the packing machine, minigames) uses soft device bleeps.
@@ -11,7 +11,7 @@ Every sound the game needs: where it plays, what it sounds like, and whether it'
 
 ## What I still need from Wyatt
 Pixabay or Freesound (CC0) is perfect. I'll trim, level and convert them.
-- **Animals (night events):** a fox scream, coyote yips, a hyena laugh, raccoon chitters (one set covers Raccoons and the Raccoon Gang).
+- **Animals (night events):** a fox scream. (Coyotes, hyenas and raccoons are made from Wyatt's Dec 21 recordings.)
 - **Generic voices:** a man and a woman (a happy cheer, an "oof", a yawn), a dog (a happy bark, a whimper, a yawn) and a cat (a happy meow or trill, a hiss or yowl, a yawn). The plush voices are made (squeaky toys).
 - **Optional nature one-shots:** an owl hooting, a single frog croak, a wolf howl, a few clear birdcalls, a small stream. These would replace the made placeholders.
 
@@ -380,17 +380,17 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `bear.tiptoe` (2 versions) | **Sleeping Bear:** a careful step near the bear. | A tiny, careful step. | Made |
 | `bear.roar` | **Sleeping Bear:** the bear wakes up. | A bear growl. From Pixabay (universfield), Pixabay Content License. | Made |
 | `berryPatch.nom` | **Berry Patch:** a bear starts eating, with the NOM bubble: the black bear at a bunch of berries, or any bear at a honey lure. | A quick, greedy munch: two soft chomps and a snuffle. | **Needs a recording** |
-| `berryPatch.honeyDrop` | **Berry Patch:** a hiker drops a honey pot as a lure. | A clay pot set down on dirt with a soft thunk, and a sticky glug. | **Needs a recording** |
+| `berryPatch.honeyDrop` | **Berry Patch:** a hiker drops a honey pot as a lure. | A clay pot set down on dirt with a soft thunk, and a sticky glug. | Made (Wyatt's recording, Dec 21) |
 | `ghost.wail` | **Spooky Ghost!:** a ghost floats by. | A wavering, theremin-like wail with an echo. | Made |
 | `ghost.flashlight` | **Spooky Ghost!:** the flashlight clicks on or off. | A plastic switch click. | Made |
 | `ghost.heartbeat` | **Spooky Ghost!:** sanity is low (a loop that speeds up). | A heartbeat. | Made |
 | `ghost.mitten` | **Spooky Ghost!:** a hiker's mitten is found. Also **Leaf Search** and **Beach Glass:** a hiker's mitten or sea glass is found. Also **Leaf Raker:** a hiker gets enough leaves onto the tarp. | A soft, relieved chime. | Made |
-| `station.rattle` | **Bountiful Ranger Station:** a haunted box or cabinet starts to shake in the light. | A wooden box rattling on the floor and a door creaking open a crack. | **Needs a recording** |
-| `station.boo` | **Bountiful Ranger Station:** a haunted box or cabinet is opened (BOO!). | A ghostly "BOO!" with a whoosh, playful rather than scary. | **Needs a recording** |
+| `station.rattle` | **Bountiful Ranger Station:** a haunted box or cabinet starts to shake in the light. | A wooden box rattling on the floor and a door creaking open a crack. | Made (Wyatt's recording, Dec 21) |
+| `station.boo` | **Bountiful Ranger Station:** a haunted box or cabinet is opened (BOO!). | A ghostly "BOO!" with a whoosh, playful rather than scary. | Made (Wyatt's recording, Dec 21) |
 | `station.bearStep` | **Abandoned Ranger Station:** a bear's step, each cell it walks or charges, louder as it comes closer and from its side (57-minigame-changes.md, section 1). | A heavy paw step on wooden boards (for now `foot.pawHard`'s files, lower and louder: a real one would be much better). | Placeholder |
 | `leafSearch.wave` | **Beach Glass:** a wave rolls in and shifts the stones (Tier IV and V). | A small wave washing up the sand and sliding back, with pebbles clinking. | **Needs a recording** |
-| `pileJump.leafLand` | **Pile Jump:** a hiker lands in the leaf pile. | A soft, deep crunch into a big pile of dry leaves, with leaves settling. | **Needs a recording** |
-| `leafRaker.rake` | **Leaf Raker:** the rake catches leaves. | A rake's tines scratching through dry leaves on grass. | **Needs a recording** |
+| `pileJump.leafLand` | **Pile Jump:** a hiker lands in the leaf pile. | A soft, deep crunch into a big pile of dry leaves, with leaves settling. | Made (Wyatt's recording, Dec 21) |
+| `leafRaker.rake` | **Leaf Raker:** the rake catches leaves. | A rake's tines scratching through dry leaves on grass. | Made (Wyatt's recording, Dec 21) |
 | `pots.shard` (3 versions) | **Cracked Pots:** a shard is picked up or set down. | A ceramic clink. | Made |
 | `pots.whole` | **Cracked Pots:** a pot is whole again. | A ringing "ting" of a full pot. | Made |
 | `ice.crack` (2 versions) | **Thin Ice:** the ice cracks under a step. | A sharp, zinging ice crack. | Made |
@@ -428,6 +428,7 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `dodge.throw` (2 versions) | **Dodge:** something is thrown: a nut, pinecone, acorn, snowball, icicle or anything else tossed. | A small launch click and a tossing whoosh. | Made |
 | `dodge.splat` (2 versions) | **Dodge:** a puddle, oil, honey or a drip lands. | A wet splat. | Made |
 | `dodge.flame` | **Dodge:** fire or a flame bursts up. | A "whoomph" of fire with a crackle. | Made |
+| `dodge.burn` | **Dodge:** a hiker touches a burning wall (Black Diamond's fire walls). | A short sizzle. | Made (Wyatt's recording, Dec 21) |
 | `dodge.boom` | **Dodge:** a bomb goes off, or shrapnel bursts. | A cartoon boom with bits scattering. | Made |
 | `dodge.ice` | **Dodge:** icicles or snowflakes come in. | Icy tinkles and a crack. | Made |
 | `dodge.spooky` | **Dodge:** the Woods Monster's wisps, ritual, dark or glare. | An eerie, wavering shimmer. | Made |
@@ -471,11 +472,11 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `night.bobcats` | Bobcats. | The leopard snarls sped up into a smaller, higher cat. From Pixabay (dffdv), Pixabay Content License. | Made |
 | `night.cultists` | Cultists. | Low occult chanting, faded in and out (12 seconds of the recording). From Pixabay (alex_jauk), Pixabay Content License. | Made |
 | `night.drunkHiker` | The Drunk Hiker. | A can cracking open, a laugh, then a hiccup. From Pixabay (saboteurcomics, universfield, freesound_community), Pixabay Content License. | Made |
-| `night.raccoons` | Raccoons. | Raccoon chitters and trash rattling. | **Needs a recording** |
+| `night.raccoons` | Raccoons. | Raccoon chitters and trash rattling. | Made (Wyatt's recording, Dec 21) |
 | `night.foxes` | Foxes. | A fox scream. | **Needs a recording** |
-| `night.coyotes` | Coyotes. | Coyote yips. | **Needs a recording** |
-| `night.hyenas` | Hyenas. | Hyena laughs. | **Needs a recording** |
-| `night.raccoonGang` | Raccoon Gang. | Lots of raccoon chitters. | **Needs a recording** |
+| `night.coyotes` | Coyotes. | Coyote yips. | Made (Wyatt's recording, Dec 21) |
+| `night.hyenas` | Hyenas. | Hyena laughs. | Made (Wyatt's recording, Dec 21) |
+| `night.raccoonGang` | Raccoon Gang. | Lots of raccoon chitters. | Made (Wyatt's recording, Dec 21) |
 
 ### Hiker voices
 
@@ -570,7 +571,7 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 
 | Sound | When it plays | What it sounds like | Status |
 | --- | --- | --- | --- |
-| `shop.whirr` | **The vending machine:** after BUY, while the coil turns and the item drops (about 0.8 s). The thunk as it lands is `ui.crateDrop`; a key landing in the wallet is `infoboard.clink`. | A small electric motor whirring, with a wire coil creaking round once. | **Needs a recording** |
+| `shop.whirr` | **The vending machine:** after BUY, while the coil turns and the item drops (about 0.8 s). The thunk as it lands is `ui.crateDrop`; a key landing in the wallet is `infoboard.clink`. | A small electric motor whirring, with a wire coil creaking round once. | Made (Wyatt's recording, Dec 21) |
 | `shop.crinkle` (5 versions) | **Opening a pack:** grabbing the pack to rip it. | Foil crinkling in a hand. Wyatt's (Pixabay). | Made |
 | `shop.rip` (4 versions) | **Opening a pack:** the tear, as it starts (a fifth of the way across, or as a click's tear begins). | A foil pouch tearing open. Wyatt's (Pixabay). | Made |
 | `shop.choir.common`, `.rare`, `.epic`, `.legendary` | **Opening a pack:** the build, from the moment the top flies off. Each ends on the same climax at 1.1, 1.6, 2.2 or 3.0 s (by the best card's rarity), when the cards fly, then about 1 s of echo. Skipping fades it out. | A suspense choir swelling to a cut-off. Wyatt's pick (Pixabay, `poorartistt`), cut by `shop_choir_cut.py`. | Made |

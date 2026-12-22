@@ -6,6 +6,7 @@ import { MINIGAME_BY_ID } from '../minigames/catalog';
 import { CARDS, CHALLENGES, OPPORTUNITIES, TRIALS, slug } from './challenges';
 import { CONDITIONS } from './conditions';
 import { MINIGAME_CHALLENGES } from './minigameChallenges';
+import { hasPoster } from './posters';
 
 /** File names in a folder, from Vite's glob (keys only: nothing is loaded). */
 const fileNames = (glob: Record<string, unknown>) =>
@@ -207,11 +208,17 @@ describe('opportunities, Wonders and Trials still match docs/design/04-challenge
     expect([...OPPORTUNITY_ART].sort()).toEqual([...opportunities].sort());
     // 47 (December 4) adds four with no picture yet, 48 (December 5) Citro Tub, Firefly
     // Catch and the four new games, and 49 Hiker Dice: they show the placeholder poster.
+    // 77 (December 21, section 8): three got their posters and lost `art: false`.
+    const dec21 = ['cocoa-counter', 'raccoon-cards', 'roccos-shell-game'];
     expect(
-      OPPORTUNITIES.filter((o) => o.art)
+      OPPORTUNITIES.filter((o) => o.art && !dec21.includes(o.id))
         .map((o) => `${o.artFile ?? o.id}.jpg`)
         .sort(),
     ).toEqual([...opportunities].sort());
+    for (const id of dec21) {
+      expect(OPPORTUNITIES.find((o) => o.id === id)?.art, id).toBe(true);
+      expect(hasPoster(id), id).toBe(true);
+    }
     expect(
       OPPORTUNITIES.filter((o) => !o.art)
         .map((o) => o.id)
@@ -220,14 +227,11 @@ describe('opportunities, Wonders and Trials still match docs/design/04-challenge
       'cairn-stacker',
       'campfire-sing-along',
       'citro-tub',
-      'cocoa-counter',
       'firefly-catch',
       'hiker-dice',
       'hot-springs',
       'pinecone-plinko',
-      'raccoon-cards',
       'resource-memory',
-      'roccos-shell-game',
     ]);
     // Trials that share a name with a new card keep "-trial" on their id (and their art).
     for (const t of TRIALS) expect(t.artFile ?? t.id).toBe(slug(t.name));
