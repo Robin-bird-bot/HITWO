@@ -51,7 +51,7 @@ describe('the strips’ words (59, section 1)', () => {
         hikerId: h.id,
         out: false,
         title: `${h.name} is hurt`,
-        line: 'FALLING ROCKS · 1 OF 3',
+        line: 'FALLING ROCKS · 1 OF 2',
         icon: { minigame: 'fallingRocks' },
       }),
     ]);
@@ -82,7 +82,7 @@ describe('the strips’ words (59, section 1)', () => {
   it('passing out: one strip, out, with the nights left', () => {
     const s = game();
     const h = s.hikers[0]!;
-    h.injuries = 2;
+    h.injuries = 1;
     const strips = injuryStrips(
       s,
       during(s, () => addInjury(s, h, 'Falling Rocks', { source: ROCKS })),
@@ -106,7 +106,7 @@ describe('the strips’ words (59, section 1)', () => {
       }),
     );
     expect(group?.strips.map((x) => x.hikerId)).toEqual([a!.id, b!.id]);
-    expect(group?.strips.map((x) => x.line)).toEqual(['THE BEARS · 1 OF 3', 'THE BEARS · 1 OF 3']);
+    expect(group?.strips.map((x) => x.line)).toEqual(['THE BEARS · 1 OF 2', 'THE BEARS · 1 OF 2']);
     expect(group?.fills).toBe(0);
     // The last strip drops in a stagger later and holds its time.
     const F = BALANCE.injuries.flash;
@@ -196,8 +196,8 @@ describe('on screen', () => {
       createElement(InjuryFlash, { state: s, group, onEnd: () => {} }),
     );
     expect(html).toContain(`${a!.name} is hurt`);
-    expect(html).toContain('FALLING ROCKS · 1 OF 3');
-    expect(html).toContain('THEIR CHOICE · 1 OF 3');
+    expect(html).toContain('FALLING ROCKS · 1 OF 2');
+    expect(html).toContain('THEIR CHOICE · 1 OF 2');
     expect(html).toContain('role="status"');
     expect(
       renderToStaticMarkup(createElement(InjuryFlash, { state: s, group: null, onEnd: () => {} })),

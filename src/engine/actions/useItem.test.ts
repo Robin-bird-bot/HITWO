@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { injuryLimit } from '../../config/difficulty';
 import { validateAction } from '../applyAction';
 import { addCondition, hasCondition } from '../conditions';
 import { addInjury } from '../stats';
@@ -30,7 +31,10 @@ describe('Bandages', () => {
     knockOut(s, 'birch');
     const uid = give(s, 'ash', 'bandages');
     s = run(s, use('ash', uid, 'birch'));
-    expect(hiker(s, 'birch')).toMatchObject({ status: 'active', injuries: 2 });
+    expect(hiker(s, 'birch')).toMatchObject({
+      status: 'active',
+      injuries: injuryLimit(s) - 1,
+    });
     expect(hiker(s, 'ash').inventory.bag).toEqual([]);
     expect(hiker(s, 'ash').acted).toBe(false); // a free action
     expect(s.log.slice(-4).map((e) => e.kind)).toEqual(['used', 'healed', 'woke', 'itemGone']);
@@ -71,6 +75,7 @@ describe('Crutches', () => {
 
   it('only one at a time', () => {
     let s = fixtureGame();
+    s.difficulty = 'easy'; // up with 2 injuries
     addInjury(s, hiker(s, 'ash'), 'test', { source: { kind: 'other' } });
     addInjury(s, hiker(s, 'ash'), 'test', { source: { kind: 'other' } });
     s = run(s, use('ash', give(s, 'ash', 'crutches'), 'ash'));

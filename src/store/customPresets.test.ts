@@ -96,7 +96,7 @@ describe('Custom presets on the pass (56, sections 6 and 25)', () => {
     })!;
     expect(r.biomes).toEqual(['alpine', 'random', 'meadow']);
     expect(r.tilesPerBiome).toBe(9);
-    expect(r.dials.injuryLimit).toBe(3);
+    expect(r.dials.injuryLimit).toBe(2);
     expect(r.dials.luckBonus).toBe(-2);
     expect(r.dials.kitPicks).toEqual({ add: 1, max: null });
     expect(r.storm).toBe('off');

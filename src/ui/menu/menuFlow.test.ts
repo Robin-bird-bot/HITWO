@@ -19,9 +19,14 @@ import {
 import {
   canPick,
   continueLine,
+  continuePlace,
   continueSlot,
+  dailyCard,
+  dailyFootLine,
+  dailyTag,
   mainAction,
   MENU_BUTTONS,
+  menuPress,
   menuStep,
   slotCard,
   slotFootLine,
@@ -30,6 +35,7 @@ import {
   type SlotView,
 } from './menuFlow';
 import { MenuScreen } from './MenuScreen';
+import type { DailyTry } from '../daily/dailyWords';
 import { ModesWindow } from './ModesWindow';
 import { SlotsWindow } from './SlotsWindow';
 import { triMarks } from '../../test/tri';
@@ -280,6 +286,74 @@ describe('46 test 19: Continue → Pick a Trail Slot (continue)', () => {
     expect(html).toContain('aria-label="Delete Slot 2"');
     expect(html).toContain('aria-label="Delete Slot 3"');
     expect(html).toContain('BIOME 1 OF 3');
+  });
+
+  // 82-woods-monster-citro-tub-and-fixes.md, section 5.
+  describe('with an unfinished Daily', () => {
+    const today = '2026-12-03';
+    const tryOn = (dayKey: string): DailyTry => ({
+      state: {
+        ...fixtureGame(),
+        daily: { dayKey, themeId: 'dodgeDay', level: 'hard', rules: [], trial: [], tryNo: 1 },
+      },
+      dayKey,
+      older: dayKey !== today,
+    });
+    const show = (p: TrailPass, views: SlotView[], daily: DailyTry | null) =>
+      renderToStaticMarkup(
+        createElement(SlotsWindow, {
+          pass: p,
+          views,
+          mode: 'continue',
+          daily,
+          metas: new Map(),
+          now: NOW,
+          onBack: () => undefined,
+          onClose: () => undefined,
+          onContinue: () => undefined,
+          onStart: () => undefined,
+          onDelete: () => undefined,
+        }),
+      );
+
+    it('after the Daily, CONTINUE still opens the picker, with the Daily selected', () => {
+      const made = withSlots([fixtureGame(), null, null], 0);
+      const p: TrailPass = { ...made.pass, lastSlot: 'daily', lastPlayed: ISO };
+      const daily = tryOn(today);
+      expect(menuPress('continue')).toEqual({ step: 'continue' });
+      expect(menuStep(null, 'continue')).toBe('slotsContinue');
+      expect(continuePlace(p, made.views, daily)).toBe('daily');
+      const html = show(p, made.views, daily);
+      expect(html.match(/role="radio"/g)).toHaveLength(4);
+      expect(html).toMatch(/aria-checked="true"[^>]*aria-label="TODAY’S DAILY: Dodge Day"/);
+      expect(html).toMatch(/aria-checked="false"[^>]*aria-label="Slot 1: The Meadow"/);
+      expect(html).toContain('TODAY’S DAILY · LAST PLAYED TODAY');
+      expect(triMarks(html)).toContain('Continue Hike ▶');
+      // The Daily has no DELETE here: its own window starts it over.
+      expect(html).not.toContain('Delete TODAY');
+    });
+
+    it('starts on the slot played last, or on the Daily when it’s the only hike', () => {
+      const made = withSlots([null, fixtureGame(), null], 1);
+      const daily = tryOn(today);
+      expect(continuePlace(made.pass, made.views, daily)).toBe(1);
+      const none = withSlots([null, over(fixtureGame()), null], 1);
+      expect(continuePlace(none.pass, none.views, daily)).toBe('daily');
+      expect(continuePlace(none.pass, none.views, null)).toBeNull();
+      // The Daily was last, but it's finished: a slot's hike instead.
+      const p: TrailPass = { ...made.pass, lastSlot: 'daily' };
+      expect(continuePlace(p, made.views, null)).toBe(1);
+      expect(show(p, made.views, null).match(/role="radio"/g)).toHaveLength(3);
+    });
+
+    it('an earlier day’s try says its day, and that it pays nothing', () => {
+      const old = tryOn('2026-12-02');
+      expect(dailyTag(old)).toBe('DAILY · DEC 2');
+      expect(dailyTag(tryOn(today))).toBe('TODAY’S DAILY');
+      const p: TrailPass = { ...pass(), lastSlot: 'daily', lastPlayed: ISO };
+      expect(dailyFootLine(old, p, NOW)).toBe('FROM WED · DEC 2 · NO REWARD · LAST PLAYED TODAY');
+      expect(dailyCard(old)).toMatchObject({ title: 'Dodge Day', line: 'DAY 1 · MORNING' });
+    });
   });
 
   it('a slot that can’t be read says so, and is only replaced', () => {

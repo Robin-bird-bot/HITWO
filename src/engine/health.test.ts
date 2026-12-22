@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../config/balance';
+import { injuryLimit } from '../config/difficulty';
 import { validateAction } from './applyAction';
 import { addCondition, removeCondition } from './conditions';
 import { abandonHike, isHikeOver } from './health';
@@ -10,9 +11,12 @@ import type { GameState } from './types';
 
 const N = BALANCE.passOut.countdownNights;
 
-/** Passes a hiker out with 3 injuries. */
+/** Medium's limit, the fixture's (82, section 7: 2). */
+const LIMIT = injuryLimit({});
+
+/** Passes a hiker out with as many injuries as that takes. */
 function knockOut(s: GameState, id: string) {
-  for (let i = 0; i < 3; i++) addInjury(s, hiker(s, id), 'test', { source: { kind: 'other' } });
+  for (let i = 0; i < LIMIT; i++) addInjury(s, hiker(s, id), 'test', { source: { kind: 'other' } });
   return hiker(s, id);
 }
 
@@ -20,16 +24,16 @@ function knockOut(s: GameState, id: string) {
 const throughCamp = (s: GameState) => run(toNight(s), END);
 
 describe('injuries and passing out', () => {
-  it('the 3rd injury passes a hiker out with a full countdown', () => {
+  it('the limit’s injury passes a hiker out with a full countdown', () => {
     const s = fixtureGame();
     const ash = knockOut(s, 'ash');
-    expect(ash.injuries).toBe(3);
+    expect(ash.injuries).toBe(LIMIT);
     expect(ash.status).toBe('passedOut');
     expect(ash.countdown).toBe(N);
     expect(s.log.find((e) => e.kind === 'passedOut')).toMatchObject({ countdown: N });
   });
 
-  it('injuries stop at 3, and gaining one raises stats below 5', () => {
+  it('injuries stop at the limit, and gaining one raises stats below 5', () => {
     const s = fixtureGame();
     place(s, 'ash', 'T', { energy: 2, appetite: 7, morale: 1 });
     addInjury(s, hiker(s, 'ash'), 'test', { source: { kind: 'other' } });
@@ -37,7 +41,7 @@ describe('injuries and passing out', () => {
     knockOut(s, 'ash');
     const before = s.log.length;
     addInjury(s, hiker(s, 'ash'), 'one too many', { source: { kind: 'other' } });
-    expect(hiker(s, 'ash').injuries).toBe(3);
+    expect(hiker(s, 'ash').injuries).toBe(LIMIT);
     expect(s.log.length).toBe(before);
   });
 
@@ -92,11 +96,11 @@ describe('the countdown', () => {
 });
 
 describe('waking', () => {
-  it('curing below 3 wakes the hiker and clears the countdown', () => {
+  it('curing below the limit wakes the hiker and clears the countdown', () => {
     const s = fixtureGame();
     knockOut(s, 'ash');
     cureInjuries(s, hiker(s, 'ash'), 1, 'Bandages');
-    expect(hiker(s, 'ash')).toMatchObject({ status: 'active', injuries: 2 });
+    expect(hiker(s, 'ash')).toMatchObject({ status: 'active', injuries: LIMIT - 1 });
     expect(hiker(s, 'ash').countdown).toBeUndefined();
     expect(s.log.at(-1)).toMatchObject({ kind: 'woke', hikerId: 'ash', cause: 'Bandages' });
   });
@@ -128,10 +132,10 @@ describe('conditions that give an injury when they run out', () => {
 
   it('a Splint’s injury comes back when it runs out, and can pass the hiker out again', () => {
     let s = fixtureGame();
-    hiker(s, 'ash').injuries = 2;
+    hiker(s, 'ash').injuries = LIMIT - 1;
     addCondition(s, hiker(s, 'ash'), 'splinted', 1, 'days', 'test');
     s = throughCamp(s);
-    expect(hiker(s, 'ash')).toMatchObject({ injuries: 3, status: 'passedOut' });
+    expect(hiker(s, 'ash')).toMatchObject({ injuries: LIMIT, status: 'passedOut' });
   });
 
   it('Splinted is never a random condition', async () => {
@@ -145,7 +149,7 @@ describe('the hike ending', () => {
     let s = fixtureGame();
     for (const id of ['birch', 'cedar', 'dot']) abandonHike(s, hiker(s, id), 'choice');
     expect(isHikeOver(s)).toBe(false);
-    hiker(s, 'ash').injuries = 2;
+    hiker(s, 'ash').injuries = LIMIT - 1;
     s = run(s, { type: 'debug', op: { kind: 'setStats', hikerId: 'ash', stats: {}, injuries: 3 } });
     expect(isHikeOver(s)).toBe(true);
     expect(s.log.filter((e) => e.kind === 'hikeOver')).toHaveLength(1);
@@ -160,7 +164,11 @@ describe('debug tools', () => {
     const set = (injuries: number) =>
       run(s, { type: 'debug', op: { kind: 'setStats', hikerId: 'ash', stats: {}, injuries } });
     s = set(5);
-    expect(hiker(s, 'ash')).toMatchObject({ status: 'passedOut', injuries: 3, countdown: N });
+    expect(hiker(s, 'ash')).toMatchObject({
+      status: 'passedOut',
+      injuries: LIMIT,
+      countdown: N,
+    });
     s = set(1);
     expect(hiker(s, 'ash').status).toBe('active');
   });
@@ -181,7 +189,7 @@ describe('saves', () => {
     const loaded = deserialize(JSON.stringify({ ...v6, saveVersion: 6 }));
     expect(loaded.ok).toBe(true);
     if (!loaded.ok) return;
-    expect(loaded.state.hikers[0]).toMatchObject({ injuries: 3, countdown: N });
+    expect(loaded.state.hikers[0]).toMatchObject({ injuries: LIMIT, countdown: N });
     expect(loaded.state.hikers[1]?.countdown).toBeUndefined();
   });
 });

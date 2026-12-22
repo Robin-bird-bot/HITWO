@@ -174,7 +174,7 @@ There are four levels: **Easy, Medium, Hard and Black Diamond**. Every number li
 | | Easy | Medium | Hard | Black Diamond |
 |---|---|---|---|---|
 | Injuries a hiker can carry | 3 | 2 | 1 | 0 |
-| The injury that passes them out (`injuryLimit`) | 4th | 3rd (today's rule) | 2nd | 1st |
+| The injury that passes them out (`injuryLimit`) | 4th (3rd since spec 82, section 7) | 3rd (2nd since spec 82) | 2nd | 1st |
 
 - **At the limit, as today:**
   - The hiker passes out and the 2-night countdown starts.

@@ -638,7 +638,7 @@ It also gets `daily: { dayKey, themeId, rules: DailyRuleId[], hikers, trial: Hik
 **The slot:** each pass has a **daily slot** apart from its 3 hike slots (`slotKey(passId, 'daily')`).
 - **Start:** a try in progress is replaced. `START` asks first: `Start over? Today's try so far will be lost.`
 - **An earlier day's try** in the slot can be finished. Its card says `FROM SAT · DEC 19 · NO REWARD`, and it pays only its usual caps, not the bonus.
-- **Continue on the menu** can open it (`CONTINUE: DAILY · DODGE DAY`) when it was the pass's last hike.
+- **Continue on the menu** can open it (`CONTINUE: DAILY · DODGE DAY`) when it was the pass's last hike. (Since spec 82, section 5, Continue always opens the slot picker, where the unfinished Daily is a fourth card.)
 
 **Not in pass and play** (Wyatt: no pass and play dailies). Multiplayer has no Daily.
 

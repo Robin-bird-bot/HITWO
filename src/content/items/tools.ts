@@ -141,25 +141,33 @@ const MOVING: ItemDef[] = [
   }),
 ];
 
-/** One node's resources, more likely (the Woodcutting Axe and its cousins). */
+/**
+ * One card of this phase's scavenges is sure to be this node's, on any tile
+ * (the Woodcutting Axe and its cousins; 82-woods-monster-citro-tub-and-fixes.md,
+ * section 6): a pair or better, or at Quality 4 and 5 a Choice ×2.
+ */
 const nodeTool = (id: string, name: string, node: NodeType, recipe: string): ItemDef =>
   tool({
     id,
     name,
     tier: 1,
     uses: q(2, 3, 3, 3, 4),
-    values: { mult: qn(NUM.nodeTools?.mult) },
-    text: `When scavenging this phase on a tile with a ${NODE_NAME[node]} node, ${NODE_NAME[node]} resources are ×{mult} as likely.`,
+    values: { pair: qn(NUM.nodeTools?.pair), choice: qn(NUM.nodeTools?.choice) },
+    text: `When scavenging this phase, one card is sure to be [pair?${NODE_NAME[node]} resources, a pair or better][choice?a Choice ×2 of ${NODE_NAME[node]} resources], even on a tile without a ${NODE_NAME[node]} node.`,
+    rangeText: `When scavenging this phase, one card is sure to be ${NODE_NAME[node]} resources, a pair or better (a Choice ×2 at Quality 4+), even on a tile without a ${NODE_NAME[node]} node.`,
     recipe,
-    use: { ...SCAVENGE_THIS_PHASE, boost: { ...SCAVENGE_THIS_PHASE.boost!, needsNode: node } },
+    use: { ...SCAVENGE_THIS_PHASE, boost: { ...SCAVENGE_THIS_PHASE.boost!, needsNodes: true } },
     boostHooks: (v) => ({
       modifyScavenge: onScavenge({
         source: name,
-        label: `${name}: ${NODE_NAME[node]} ×${v('mult')} as likely`,
-        nodeWeight: { [node]: v('mult') },
+        label: `${name}: one ${NODE_NAME[node]} ${v('choice') ? 'Choice ×2' : 'card, a pair or better'}`,
+        guaranteed: { node, types: v('choice') ? ['choiceX2'] : PAIR_OR_BETTER },
       }),
     }),
   });
+
+/** What a node tool's card can be at Qualities 1 to 3. */
+const PAIR_OR_BETTER = ['pair', 'x2', 'trio', 'x3'] as const;
 
 /** A Fertilizer's Abundance (the Industrial and Super ones give the same, plus more). */
 const ABUNDANCE = { abundance: qn(NUM.fertilizer?.abundance) };

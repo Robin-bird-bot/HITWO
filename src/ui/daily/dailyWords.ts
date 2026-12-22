@@ -34,11 +34,15 @@ const MONTHS = [
   'DEC',
 ] as const;
 
-/** `SUN · DEC 20`. */
-export function dayWords(dayKey: string): string {
+/** `DEC 20`. */
+export function dateWords(dayKey: string): string {
   const d = dateOfKey(dayKey);
-  return `${DAYS[d.getDay()]} · ${MONTHS[d.getMonth()]} ${d.getDate()}`;
+  return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
 }
+
+/** `SUN · DEC 20`. */
+export const dayWords = (dayKey: string): string =>
+  `${DAYS[dateOfKey(dayKey).getDay()]} · ${dateWords(dayKey)}`;
 
 /** The kicker: `DAILY CHALLENGE · SUN · DEC 20`. */
 export const dailyKicker = (dayKey: string): string => `DAILY CHALLENGE · ${dayWords(dayKey)}`;

@@ -568,7 +568,7 @@ describe('the four levels (save v48 → v49)', () => {
     expect(s.sectionRows).toBe(5);
     expect(s.length).toBe('full');
     expect(s.rules).toEqual({ storm: 'off' });
-    expect(injuryLimit(s)).toBe(3);
+    expect(injuryLimit(s)).toBe(2);
   });
 
   it('Nightmare is Black Diamond now', () => {

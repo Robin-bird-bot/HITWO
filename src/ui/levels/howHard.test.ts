@@ -54,10 +54,10 @@ describe('the pane’s facts, from each level’s settings (section 5.2)', () =>
   it('tiles a biome, injuries allowed, challenges and the starting tier', () => {
     const f = Object.fromEntries(DIFFICULTY_IDS.map((id) => [id, levelFacts(id)]));
     expect(DIFFICULTY_IDS.map((id) => f[id]!.tiles)).toEqual([5, 7, 6, 21]);
-    expect(DIFFICULTY_IDS.map((id) => f[id]!.injuries)).toEqual([3, 2, 1, 0]);
+    expect(DIFFICULTY_IDS.map((id) => f[id]!.injuries)).toEqual([2, 1, 1, 0]);
     expect(DIFFICULTY_IDS.map((id) => f[id]!.injuryLine)).toEqual([
-      'The 4th passes them out',
       'The 3rd passes them out',
+      'The 2nd passes them out',
       'The 2nd passes them out',
       'The 1st passes them out',
     ]);

@@ -200,6 +200,12 @@ export interface ScavengeQuery {
 }
 
 /** How a source changes a scavenge. Each one with a label shows in the bonuses pop-over. */
+/** A card a deal is sure to have: its node, and the types it can be. */
+export interface GuaranteedCard {
+  node: NodeType;
+  types: readonly ScavengeCardType[];
+}
+
 export interface ScavengeModifier {
   source: string;
   label: string;
@@ -225,6 +231,12 @@ export interface ScavengeModifier {
   resourceWeight?: Partial<Record<ResourceId, number>>;
   /** Cards added to the deal (a Supply Map's Choice card for a node). */
   addCards?: { type: ScavengeCardType; node: NodeType }[];
+  /**
+   * One card of the deal is sure to be this node's, of one of these types, even
+   * on a tile without the node (82-woods-monster-citro-tub-and-fixes.md,
+   * section 6: the Pickaxe and its cousins).
+   */
+  guaranteed?: GuaranteedCard;
   /** Also draw from the revealed nodes of the tiles next to this one (Eagle Eye). */
   adjacentNodes?: true;
   /** Caps cards give this many more caps (MBA II). */
@@ -1482,7 +1494,7 @@ export type ItemType = 'tool' | 'clothes' | 'food' | 'shelter' | 'trinket' | 'pr
  * would do nothing is refused (src/engine/actions/useItem.ts).
  */
 export interface ItemUse {
-  /** Cures this many injuries (waking a passed-out hiker who drops below 3). */
+  /** Cures this many injuries (waking a passed-out hiker who drops below the limit). */
   injuries?: number;
   /** Cures these conditions if the target has them (Bandages: Bleeding). */
   cures?: readonly string[];
@@ -1585,8 +1597,8 @@ export interface ItemUse {
     once?: true;
     /** Pick a resource for it (Swiss Army Knife). */
     chooseResource?: true;
-    /** Only worth using on a tile with this node (Woodcutting Axe). */
-    needsNode?: NodeType;
+    /** Only worth using on a tile with something to scavenge (Woodcutting Axe). */
+    needsNodes?: true;
     /** For scavenging: only worth it while the hiker can still scavenge this phase. */
     scavenging?: true;
   };
@@ -1613,6 +1625,8 @@ export interface ItemDef {
    * is a value at this item's Quality, [ ... ] drops out when a value in it is 0.
    */
   text: string;
+  /** The text before the Quality is rolled, when each Quality's own words are too long together. */
+  rangeText?: string;
   /** Food at Quality 1: its downside, added to the card. */
   atQuality1?: string;
   /** Values that change with Quality ((X a/b/c/d/e) in 03-items.md), for the text and effects. */

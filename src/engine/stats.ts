@@ -6,7 +6,7 @@
  *   it isn't pulled back down by a gain).
  * - Energy or Appetite reaching 0 gives an injury. Morale just stops at 0
  *   (Wyatt, Nov 5). Gaining an injury raises every stat below 5 back up to 5.
- * - The 3rd injury makes the hiker pass out (src/engine/health.ts). Injuries
+ * - The level's injury (`injuryLimit`) makes the hiker pass out (src/engine/health.ts). Injuries
  *   stop there. Curing one below 3 wakes them.
  * - Changes resolve one at a time: each finishes, injury included, before the
  *   next starts (Wyatt, Nov 3).
@@ -177,8 +177,11 @@ export function addInjury(
   cause: string,
   { source, chosen = false }: InjuryOptions,
 ): void {
-  // Injuries stop at the one that passes a hiker out.
-  if (hiker.status === 'abandoned' || hiker.injuries >= injuryLimit(state)) return;
+  // Injuries stop at the one that passes a hiker out. A hiker still up at the
+  // limit (a hike from before it came down: 82, section 7) goes at the next one.
+  const limit = injuryLimit(state);
+  if (hiker.status === 'abandoned') return;
+  if (hiker.injuries >= limit && hiker.status !== 'active') return;
   // Something blocks it (a Star; the Hardhat), unless the hiker chose it.
   if (!chosen && blocksInjury(state, hiker, cause)) return;
   scoreInjury(state, hiker.id);
@@ -188,7 +191,7 @@ export function addInjury(
     raiseLowStats(state, hiker);
     return;
   }
-  hiker.injuries += 1;
+  hiker.injuries = Math.min(hiker.injuries + 1, limit);
   pushEvent(state, {
     kind: 'injury',
     hikerId: hiker.id,
@@ -199,7 +202,7 @@ export function addInjury(
   });
 
   // The level's injury passes them out (54, section 4); injuries stop there.
-  if (hiker.injuries >= injuryLimit(state)) passOut(state, hiker, { cause, source });
+  if (hiker.injuries >= limit) passOut(state, hiker, { cause, source });
   raiseLowStats(state, hiker);
 }
 
@@ -216,9 +219,11 @@ function raiseLowStats(state: GameState, hiker: Hiker): void {
 
 /** Cures up to `n` injuries. A passed-out hiker who drops below the line wakes up. */
 export function cureInjuries(state: GameState, hiker: Hiker, n: number, cause: string): void {
-  const healed = Math.min(hiker.injuries, n);
+  // Injuries past the limit (a hike from before it came down) count as at it.
+  const injuries = Math.min(hiker.injuries, injuryLimit(state));
+  const healed = Math.min(injuries, n);
   if (healed <= 0 || hiker.status === 'abandoned') return;
-  hiker.injuries -= healed;
+  hiker.injuries = injuries - healed;
   pushEvent(state, { kind: 'healed', hikerId: hiker.id, healed, injuries: hiker.injuries, cause });
   if (hiker.injuries < injuryLimit(state)) wakeUp(state, hiker, cause);
 }

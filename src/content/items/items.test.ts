@@ -112,7 +112,15 @@ describe('card text at each Quality', () => {
   it('fills in the Quality values', () => {
     expect(at('backpack', 1)).toBe('Carry 1 more item.');
     expect(at('backpack', 5)).toBe('Carry 3 more items.');
-    expect(at('woodcuttingAxe', 5)).toMatch(/×4 as likely/);
+    // 82, section 6: the gathering tools' words, by Quality.
+    for (const q of [1, 3] as const)
+      expect(at('woodcuttingAxe', q)).toBe(
+        'When scavenging this phase, one card is sure to be Forest resources, a pair or better, even on a tile without a Forest node.',
+      );
+    for (const q of [4, 5] as const)
+      expect(at('pickaxe', q)).toBe(
+        'When scavenging this phase, one card is sure to be a Choice ×2 of Mountain resources, even on a tile without a Mountain node.',
+      );
   });
 
   it('drops an extra that Quality 1 loses, and shows its downside', () => {

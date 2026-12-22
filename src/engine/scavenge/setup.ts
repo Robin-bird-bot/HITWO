@@ -89,6 +89,7 @@ export function scavengeSetup(state: GameState, hiker: Hiker): ScavengeSetup {
   const bonusOffers: ScavengeBonusOffer[] = [];
   const resourceWeight: Partial<Record<ResourceId, number>> = {};
   const extraCards: { type: ScavengeCardType; node: NodeType }[] = [];
+  const guaranteed: NonNullable<DealInput['guaranteed']>[number][] = [];
   let dropChance = 0;
   let capsBonus = 0;
   let autoKeep: true | undefined;
@@ -135,6 +136,7 @@ export function scavengeSetup(state: GameState, hiker: Hiker): ScavengeSetup {
     }
     // A card from a node that can't give one (frozen, burned, at 0) isn't added.
     extraCards.push(...(m.addCards ?? []));
+    if (m.guaranteed) guaranteed.push(m.guaranteed);
     for (const [node, weights] of Object.entries(m.nodeTypeWeight ?? {}) as [
       NodeType,
       Partial<Record<ScavengeCardType, number>>,
@@ -202,6 +204,7 @@ export function scavengeSetup(state: GameState, hiker: Hiker): ScavengeSetup {
     ...(itemQuality ? { itemQuality } : {}),
     resourceWeight,
     extraCards: extraCards.filter((c) => canGive.has(c.node)),
+    ...(guaranteed.length ? { guaranteed } : {}),
     keeps,
     rerolls,
     luck: clampLuck(luck),

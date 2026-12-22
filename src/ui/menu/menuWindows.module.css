@@ -172,6 +172,26 @@
   margin-top: 22px;
 }
 
+/* Continue with the Daily's card beside them (82, section 5): four, so smaller. */
+.slots[data-four] {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px;
+}
+
+.slots[data-four] .card b {
+  font-size: 29px;
+}
+
+/* Smaller tokens, clear of the name. */
+.slots[data-four] .party {
+  top: -32px;
+}
+
+.slots[data-four] .tok {
+  width: 40px;
+  height: 40px;
+}
+
 /* A slot and its DELETE (47, section 15.3). */
 .slotBox {
   position: relative;
@@ -317,6 +337,7 @@
 
 .chips {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-top: 10px;
 }
@@ -403,6 +424,20 @@
     0 0 0 5px #f6eedb,
     0 0 0 9px #2b2520,
     0 14px 0 6px #2b2520;
+}
+
+/* The Daily's card: the Daily window's purple. */
+.slot[data-daily] .no {
+  color: #fff6e4;
+  background: var(--c);
+}
+
+.slot[data-daily] .card {
+  border-top: 9px solid var(--c);
+}
+
+.slot[data-daily][data-on] {
+  border-color: var(--c);
 }
 
 /* An empty slot: dashed, on pale paper, a faded sepia map behind. */

@@ -1938,7 +1938,7 @@ export type GameEventBody =
   /** Injuries a card cured (Airlift): how many, and how many are left. */
   | { kind: 'healed'; hikerId: HikerId; healed: number; injuries: number; cause: string }
   /**
-   * The 3rd injury: the hiker passed out, with this many nights before they
+   * The level's injury: the hiker passed out, with this many nights before they
    * abandon if left alone, and the injury that did it (`cause`, `source`).
    */
   | { kind: 'passedOut'; hikerId: HikerId; countdown: number; cause: string; source: InjurySource }

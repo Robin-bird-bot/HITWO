@@ -2,7 +2,9 @@
  * Pick a Trail Slot (46-menu-and-trail-passes.md, sections 5.2 and 5.3):
  * the pass's 3 slots as full trail art.
  * - **Continue:** only an unfinished hike can be picked; the last played
- *   starts selected; Continue Hike ▶ (or a double-click) opens it.
+ *   starts selected; Continue Hike ▶ (or Enter, or a double-click) opens it.
+ *   The daily slot's unfinished try is a fourth card, TODAY'S DAILY
+ *   (82-woods-monster-citro-tub-and-fixes.md, section 5).
  * - **New hike:** any slot. Start Here ▶ on an empty or finished one;
  *   Replace ▶ on an unfinished one asks first. The old save goes only when
  *   the new hike starts.
@@ -12,15 +14,25 @@
  * Each slot's map loads and decodes as the window opens; one that wasn't in
  * yet fades in when it is, rather than popping (63-phone-patch.md, section 8).
  */
-import { useEffect, useState, type CSSProperties } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { asset } from '../../config/assets';
 import { DIFFICULTY, readDifficulty } from '../../config/difficulty';
 import { hikerColor } from '../../content/characters';
 import { biome } from '../../content/biomes';
-import type { SlotIndex, TrailPass } from '../../store/passes';
+import { DAILY_LEVEL_WORDS } from '../../content/dailies';
+import type { GameState } from '../../engine';
+import type { SlotIndex, SlotPlace, TrailPass } from '../../store/passes';
 import { CUSTOM_GREY } from '../../content/customRules';
 import { ParchConfirm, ParchWindow } from '../parchment/ParchWindow';
 import parch from '../parchment/parchment.module.css';
+import { DAILY_PURPLE, LEVEL_CHIP, type DailyTry } from '../daily/dailyWords';
 import { Tri } from '../icons/Tri';
 import { Icon } from '../icons/Icon';
 import { LevelMark } from '../levels/LevelMark';
@@ -30,6 +42,10 @@ import { FADE_IN, fadeStyle } from '../loading/fade';
 import { loadPicture, MENU_STILLS, pictureReady } from './menuMaps';
 import {
   canPick,
+  continuePlace,
+  dailyCard,
+  dailyFootLine,
+  dailyTag,
   LOAD_NOTICES,
   mainAction,
   MODES,
@@ -37,6 +53,7 @@ import {
   slotCard,
   slotFootLine,
   startSlot,
+  type SlotCard,
   type SlotMode,
   type SlotView,
   customTag,
@@ -51,19 +68,22 @@ import { usePasses } from '../app/gameStore';
 const COOP_PURPLE = '#7A5AA6';
 
 const WIN = { left: 120, top: 70, width: 1360, height: 860 };
-/** A slot's box (stage px): the window's inside, in three with the gaps. */
+/** With the Daily's card beside the 3 slots, the window is wider (Claude's call). */
+const WIN_FOUR = { ...WIN, left: 40, width: 1520 };
+/** A slot's box (stage px): the window's inside, in three with the gaps (or four). */
 const SLOT_W = (WIN.width - 68 - 6 - 2 * 28) / 3;
+const SLOT_W_FOUR = (WIN_FOUR.width - 68 - 6 - 3 * 20) / 4;
 const SLOT_H = 610;
 const ART_W = 1050;
 const STANDARD = MODES[0].color;
 
 /** The still's mean tile under the middle of the slot's art. */
-function artPosition(meta: MapMeta | undefined): string {
+function artPosition(meta: MapMeta | undefined, slotW: number): string {
   if (!meta?.tiles.length) return '50% 50%';
   const k = ART_W / meta.width;
   const mx = meta.tiles.reduce((a, t) => a + t[0], 0) / meta.tiles.length;
   const my = meta.tiles.reduce((a, t) => a + t[1], 0) / meta.tiles.length;
-  return `${(SLOT_W / 2 - mx * k).toFixed(0)}px ${(SLOT_H * 0.42 - my * k).toFixed(0)}px`;
+  return `${(slotW / 2 - mx * k).toFixed(0)}px ${(SLOT_H * 0.42 - my * k).toFixed(0)}px`;
 }
 
 export function SlotsWindow({
@@ -71,6 +91,7 @@ export function SlotsWindow({
   views,
   mode,
   newMode = 'standard',
+  daily = null,
   metas,
   now,
   onBack,
@@ -84,30 +105,67 @@ export function SlotsWindow({
   mode: SlotMode;
   /** A new hike's mode, for the kicker: Standard, or Custom (56, section 1). */
   newMode?: 'standard' | 'custom' | 'coop';
+  /** Continue: the daily slot's unfinished try, a card of its own (82, section 5). */
+  daily?: DailyTry | null;
   /** The map stills' tile centers, to place each slot's art. */
   metas: ReadonlyMap<string, MapMeta>;
   now: Date;
   onBack(): void;
   onClose(): void;
-  onContinue(slot: SlotIndex): void;
+  onContinue(slot: SlotPlace): void;
   /** A new hike in this slot (after Replace's question, if it asked). */
   onStart(slot: SlotIndex): void;
   /** Deletes this slot's hike (after its question). */
   onDelete(slot: SlotIndex): void;
 }) {
-  const [sel, setSel] = useState<SlotIndex | null>(() => startSlot(pass, views, mode));
+  const open = mode === 'continue' ? daily : null;
+  const [sel, setSel] = useState<SlotPlace | null>(() =>
+    mode === 'continue' ? continuePlace(pass, views, daily) : startSlot(pass, views, mode),
+  );
   const [asking, setAsking] = useState(false);
   const [deleting, setDeleting] = useState<SlotView | null>(null);
-  const view = sel === null ? undefined : views[sel];
-  const action = mainAction(view, mode);
+  const dailyOn = sel === 'daily' && !!open;
+  const view = sel === null || sel === 'daily' ? undefined : views[sel];
+  const action = dailyOn ? 'continue' : mainAction(view, mode);
   const name = possessive(pass.name).toUpperCase();
 
+  // Continue: the picked hike has the keyboard, so Enter opens it.
+  const list = useRef<HTMLDivElement>(null);
+  const focusOn = (place: SlotPlace | null) =>
+    list.current
+      ?.querySelector<HTMLElement>(`[role="radio"][data-place="${place}"]`)
+      ?.focus({ preventScroll: true });
+  const [first] = useState(sel);
+  useEffect(() => {
+    if (mode === 'continue') focusOn(first);
+  }, [mode, first]);
+
   const go = (v: SlotView | undefined = view) => {
+    if (dailyOn && !v) return onContinue('daily');
     const what = mainAction(v, mode);
     if (!v || !what) return;
     if (what === 'continue') onContinue(v.slot);
     else if (what === 'start') onStart(v.slot);
     else setAsking(true);
+  };
+
+  const onKeys = (e: ReactKeyboardEvent) => {
+    const onCard = (e.target as HTMLElement).getAttribute('role') === 'radio';
+    if (e.key === 'Enter' && mode === 'continue' && onCard) {
+      e.preventDefault();
+      if (action && !e.repeat) go();
+      return;
+    }
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const dir = e.key === 'ArrowRight' ? 1 : -1;
+    const order: SlotPlace[] = views.filter((v) => canPick(v, mode)).map((v) => v.slot);
+    if (open) order.push('daily');
+    const at = sel === null ? -1 : order.indexOf(sel);
+    const next = order[(at + dir + order.length) % order.length];
+    if (next === undefined) return;
+    setSel(next);
+    focusOn(next);
   };
 
   return (
@@ -128,23 +186,17 @@ export function SlotsWindow({
                 : STANDARD
         }
         title="Pick a Trail Slot"
-        box={WIN}
+        box={open ? WIN_FOUR : WIN}
         onClose={onClose}
         holdEscape={asking || !!deleting}
       >
         <div
+          ref={list}
           className={styles.slots}
+          data-four={open ? '' : undefined}
           role="radiogroup"
           aria-label="Trail slots"
-          onKeyDown={(e) => {
-            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-            e.preventDefault();
-            const dir = e.key === 'ArrowRight' ? 1 : -1;
-            const order = views.filter((v) => canPick(v, mode)).map((v) => v.slot);
-            const at = sel === null ? -1 : order.indexOf(sel);
-            const next = order[(at + dir + order.length) % order.length];
-            if (next !== undefined) setSel(next);
-          }}
+          onKeyDown={onKeys}
         >
           {views.map((v) => (
             <div key={v.slot} className={styles.slotBox} data-on={sel === v.slot || undefined}>
@@ -153,6 +205,7 @@ export function SlotsWindow({
                 pass={pass}
                 mode={mode}
                 selected={sel === v.slot}
+                slotW={open ? SLOT_W_FOUR : SLOT_W}
                 meta={metas.get(slotArtBiome(v, MENU_STILLS))}
                 onPick={() => canPick(v, mode) && setSel(v.slot)}
                 onGo={() => mode === 'continue' && canPick(v, mode) && go(v)}
@@ -170,13 +223,25 @@ export function SlotsWindow({
               )}
             </div>
           ))}
+          {open && (
+            <div className={styles.slotBox} data-on={dailyOn || undefined}>
+              <DailyTile
+                daily={open}
+                last={pass.lastSlot === 'daily'}
+                selected={dailyOn}
+                metas={metas}
+                onPick={() => setSel('daily')}
+                onGo={() => onContinue('daily')}
+              />
+            </div>
+          )}
         </div>
         <div className={styles.foot}>
           <button type="button" className={parch.btn} onClick={onBack}>
             <Tri dir="left" /> Back
           </button>
           <span className={`${styles.pix} ${styles.footLine}`}>
-            {slotFootLine(view, pass, now)}
+            {dailyOn && open ? dailyFootLine(open, pass, now) : slotFootLine(view, pass, now)}
           </span>
           <button
             type="button"
@@ -227,11 +292,126 @@ export function SlotsWindow({
   );
 }
 
+/** A biome's map behind a card, once decoded; one that comes later fades in (63, section 8). */
+function SlotArt({ art, meta, slotW }: { art: string; meta: MapMeta | undefined; slotW: number }) {
+  const [artIn, setArtIn] = useState(() => pictureReady(art));
+  const [late] = useState(() => !pictureReady(art));
+  useEffect(() => {
+    if (artIn) return;
+    let live = true;
+    void loadPicture(art).then(() => live && setArtIn(true));
+    return () => {
+      live = false;
+    };
+  }, [art, artIn]);
+  if (!artIn) return null;
+  return (
+    <span
+      className={late ? `${styles.art} ${FADE_IN}` : styles.art}
+      style={{
+        backgroundImage: `url('${asset(`menu/maps/${art}.webp`)}')`,
+        backgroundPosition: artPosition(meta, slotW),
+        ...(late ? fadeStyle() : {}),
+      }}
+    />
+  );
+}
+
+/** The party's tokens over a card's corner. */
+function Party({ state }: { state: GameState }): ReactNode {
+  return (
+    <span className={styles.party}>
+      {state.hikers
+        .filter((h) => h.status !== 'abandoned')
+        .map((h) => (
+          <span key={h.id} className={styles.tok} style={{ '--c': hikerColor(h) } as CSSProperties}>
+            <img src={portraitSrc(h.id)} alt="" draggable={false} />
+          </span>
+        ))}
+    </span>
+  );
+}
+
+/** BIOME 2 OF 3, with a mark for each. */
+function Progress({ of: p }: { of: NonNullable<SlotCard['progress']> }) {
+  return (
+    <span className={`${styles.pix} ${styles.prog}`}>
+      {Array.from({ length: p.of }, (_, i) => (
+        <i key={i} data-done={i < p.done || undefined} data-here={i === p.done || undefined} />
+      ))}
+      {p.word ?? 'BIOME'} {p.done + 1} OF {p.of}
+    </span>
+  );
+}
+
+/**
+ * The daily slot's unfinished try, beside the 3 slots in Continue (82,
+ * section 5), in the Daily window's purple with its level's chip.
+ */
+function DailyTile({
+  daily,
+  last,
+  selected,
+  metas,
+  onPick,
+  onGo,
+}: {
+  daily: DailyTry;
+  last: boolean;
+  selected: boolean;
+  metas: ReadonlyMap<string, MapMeta>;
+  onPick(): void;
+  onGo(): void;
+}) {
+  const s = daily.state;
+  const card = dailyCard(daily);
+  const level = s.daily?.level ?? 'medium';
+  const art = slotArtBiome({ slot: 0, state: s }, MENU_STILLS);
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      aria-label={`${dailyTag(daily)}: ${card.title}`}
+      className={styles.slot}
+      data-kind="hike"
+      data-daily=""
+      data-place="daily"
+      data-on={selected || undefined}
+      style={{ '--c': DAILY_PURPLE } as CSSProperties}
+      onClick={onPick}
+      onDoubleClick={onGo}
+    >
+      <SlotArt art={art} meta={metas.get(art)} slotW={SLOT_W_FOUR} />
+      <span className={styles.band} />
+      <span className={`${styles.pix} ${styles.no}`}>{dailyTag(daily)}</span>
+      {last && <span className={`${styles.pix} ${styles.ribbon}`}>LAST PLAYED</span>}
+      <span className={styles.card}>
+        <Party state={s} />
+        <b>{card.title}</b>
+        <span className={`${styles.pix} ${styles.meta}`}>{card.line}</span>
+        <span className={styles.chips}>
+          <span className={`${styles.pix} ${styles.chip}`}>DAILY</span>
+          <span
+            className={`${styles.pix} ${styles.chip}`}
+            data-level={level}
+            style={{ '--c': LEVEL_CHIP[level] } as CSSProperties}
+          >
+            {DAILY_LEVEL_WORDS[level]}
+          </span>
+        </span>
+        {card.progress && <Progress of={card.progress} />}
+      </span>
+    </button>
+  );
+}
+
 function SlotTile({
   view,
   pass,
   mode,
   selected,
+  slotW,
   meta,
   onPick,
   onGo,
@@ -240,6 +420,7 @@ function SlotTile({
   pass: TrailPass;
   mode: SlotMode;
   selected: boolean;
+  slotW: number;
   meta: MapMeta | undefined;
   onPick(): void;
   onGo(): void;
@@ -254,22 +435,6 @@ function SlotTile({
   const { list } = usePasses();
   const partner = view.info?.coop ?? (s?.coop ? s.coop.players[1] : undefined);
   const partnerGone = !!partner && !list.passes.some((p) => p.id === partner.passId);
-  // The map, once decoded; one that comes later fades in (63, section 8).
-  const [artIn, setArtIn] = useState(() => pictureReady(art));
-  const [late] = useState(() => !pictureReady(art));
-  useEffect(() => {
-    if (artIn) return;
-    let live = true;
-    void loadPicture(art).then(() => live && setArtIn(true));
-    return () => {
-      live = false;
-    };
-  }, [art, artIn]);
-  const artStyle = {
-    backgroundImage: `url('${asset(`menu/maps/${art}.webp`)}')`,
-    backgroundPosition: artPosition(meta),
-    ...(late ? fadeStyle() : {}),
-  };
   const label = `Slot ${view.slot + 1}: ${view.kind === 'empty' ? 'empty' : card.title}`;
   return (
     <button
@@ -280,14 +445,13 @@ function SlotTile({
       aria-label={label}
       className={styles.slot}
       data-kind={view.kind}
+      data-place={view.slot}
       data-on={selected || undefined}
       style={{ '--c': STANDARD } as CSSProperties}
       onClick={onPick}
       onDoubleClick={onGo}
     >
-      {artIn && (
-        <span className={late ? `${styles.art} ${FADE_IN}` : styles.art} style={artStyle} />
-      )}
+      <SlotArt art={art} meta={meta} slotW={slotW} />
       {view.kind === 'empty' ? (
         <>
           <span className={`${styles.pix} ${styles.no}`}>SLOT {view.slot + 1}</span>
@@ -310,21 +474,7 @@ function SlotTile({
             </span>
           )}
           <span className={styles.card}>
-            {s && (
-              <span className={styles.party}>
-                {s.hikers
-                  .filter((h) => h.status !== 'abandoned')
-                  .map((h) => (
-                    <span
-                      key={h.id}
-                      className={styles.tok}
-                      style={{ '--c': hikerColor(h) } as CSSProperties}
-                    >
-                      <img src={portraitSrc(h.id)} alt="" draggable={false} />
-                    </span>
-                  ))}
-              </span>
-            )}
+            {s && <Party state={s} />}
             <b>{view.kind === 'broken' ? 'Can’t Be Read' : card.title}</b>
             {partner && (
               <span className={`${styles.pix} ${styles.meta}`} data-coop-with="">
@@ -366,18 +516,7 @@ function SlotTile({
                 )}
               </span>
             )}
-            {card.progress && (
-              <span className={`${styles.pix} ${styles.prog}`}>
-                {Array.from({ length: card.progress.of }, (_, i) => (
-                  <i
-                    key={i}
-                    data-done={i < card.progress!.done || undefined}
-                    data-here={i === card.progress!.done || undefined}
-                  />
-                ))}
-                {card.progress.word ?? 'BIOME'} {card.progress.done + 1} OF {card.progress.of}
-              </span>
-            )}
+            {card.progress && <Progress of={card.progress} />}
           </span>
         </>
       )}

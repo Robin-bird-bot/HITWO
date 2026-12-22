@@ -6,6 +6,7 @@ import { applyAction, createGame, type Action, type GameState } from '../../engi
 import { fixtureGame, fixtureHiker, place, run, toNight } from '../../engine/test/fixtures';
 import { gainResources } from '../../engine/effects';
 import { enterTile } from '../../engine/actions/common';
+import { pushEvent } from '../../engine/log';
 import { stormMorning } from '../../engine/storm';
 import { describeLog, signed } from './describeLog';
 import { withRetiredCards } from '../../engine/test/retiredChallenges';
@@ -99,8 +100,11 @@ describe('trail log sentences', () => {
     place(s0, 'ash', 'L', { energy: 1 });
     const s = run(toNight(s0), { type: 'endPhase' });
     expect(texts(s)).toContain(
-      'Ash took an injury (energy hit 0): 1 of 3. Stats below 5 rise to 5.',
+      'Ash took an injury (energy hit 0): 1 of 2. Stats below 5 rise to 5.',
     );
+    // The hike's own limit (Medium's: 2), in both lines.
+    pushEvent(s, { kind: 'healed', hikerId: 'ash', healed: 1, injuries: 0, cause: 'Bandages' });
+    expect(texts(s)).toContain('Ash healed an injury (Bandages): 0 of 2 left.');
   });
 
   it('describe abilities with their effect', () => {
@@ -344,7 +348,6 @@ describe('a plush’s traits off and on (56-game-text.md, Part D)', () => {
 
 describe('59 §20: XP for a challenge that went unplayed', () => {
   it('one line for the party, in the game’s words', async () => {
-    const { pushEvent } = await import('../../engine/log');
     const s = fixtureGame();
     const ash = s.hikers.find((h) => h.id === 'ash')!;
     pushEvent(s, { kind: 'partyXp', how: 'burned', xp: 4, hikerId: 'ash' });
