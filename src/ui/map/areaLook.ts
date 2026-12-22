@@ -5,7 +5,7 @@
  * long trail (`hasAreaLooks`); an older three-biome try shows none.
  */
 import { areaDef } from '../../content/areas';
-import { areaLines, areaTier, biomeStage, hasAreaLooks } from '../../engine/areas';
+import { areaLines, areaTier, biomeStage, hasAreaLooks, landBands } from '../../engine/areas';
 import { onLoop, type GameState } from '../../engine';
 import { ROMAN } from '../levels/howHard';
 import type { PaletteBand } from './illustrated/land/model';
@@ -13,15 +13,7 @@ import type { PaletteBand } from './illustrated/land/model';
 const roman = (n: number) => ROMAN[n] ?? String(n);
 
 /** The map's palette bands: the Ashes from the trailhead, then each area from its line. */
-export function paletteBandsFor(state: GameState): PaletteBand[] | undefined {
-  if (!hasAreaLooks(state)) return undefined;
-  // Endless's loops are all The Blaze (56, section 15.2).
-  if (onLoop(state)) return [{ fromRow: 0, palette: areaDef(biomeStage(state)).palette }];
-  return [
-    { fromRow: 0, palette: areaDef(0).palette },
-    ...areaLines(state).map((l) => ({ fromRow: l.row, palette: areaDef(l.area).palette })),
-  ];
-}
+export const paletteBandsFor = (state: GameState): PaletteBand[] | undefined => landBands(state);
 
 /** An area's sign: `AREA 2 · THE EMBERS · TIER IV`. */
 export const areaSign = (state: GameState, area: number): string =>

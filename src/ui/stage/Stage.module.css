@@ -21,6 +21,11 @@
   overflow: visible;
 }
 
+/* The trail recap fills the window on a computer too (80, section 1.3). */
+.stage:has([data-full-window]) {
+  overflow: visible;
+}
+
 /* Behind the stage, the whole window (63-phone-patch.md, section 7): the menu's map. */
 .bleed {
   position: absolute;

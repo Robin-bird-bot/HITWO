@@ -54,6 +54,7 @@ import { startStorm } from './storm';
 import { placePool } from './challenges/pool';
 import { revealWholeMap } from './challenges/reveal';
 import { pushEvent } from './log';
+import { recordSection } from './trailRecord';
 import { coopAfter, newCoop, type CoopOrder, type CoopPlayer, type PlayerIndex } from './coop';
 
 /**
@@ -326,6 +327,8 @@ export function createGame({
   noteXpRows(state);
   // Pass and play: the first morning's turns.
   coopAfter(state);
+  // The trail record starts, with the map as the hike first shows it (80, section 1.1).
+  recordSection(state);
   return state;
 }
 

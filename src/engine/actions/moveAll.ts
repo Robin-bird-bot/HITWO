@@ -18,6 +18,7 @@ import { pushEvent } from '../log';
 import { checkInArrivals } from '../station/checkIn';
 import { tileDistance } from '../map';
 import { routeBetween } from '../offTrail';
+import { noteMove } from '../trailRecord';
 import type { Action, GameState } from '../types';
 import { bringCarried, carryMoveReason } from './carry';
 import {
@@ -137,6 +138,7 @@ export function applyMoveAll(state: GameState, action: MoveAllAction): void {
     ...(carried.length ? { carried } : {}),
     ...(revealed.length ? { revealed } : {}),
   });
+  noteMove(state, mover.id, from, action.toTileId, [...action.bring, ...carried], line);
   // Just Around the Next Corner: each hiker's part of the move may cost no Appetite.
   // Rolled once they've arrived, since it depends on where they are.
   let freed = 0;

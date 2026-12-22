@@ -83,7 +83,8 @@ let worker: Worker | null | undefined;
 let nextId = 1;
 const pending = new Map<number, { resolve(r: LandResult): void; reject(e: Error): void }>();
 
-function workerSupported(): boolean {
+/** Can a worker draw land here (OffscreenCanvas and ImageBitmaps)? */
+export function workerSupported(): boolean {
   return (
     typeof Worker !== 'undefined' &&
     typeof OffscreenCanvas !== 'undefined' &&
@@ -143,11 +144,15 @@ async function onMain(req: LandRequest, fail: boolean): Promise<LandResult> {
   return { ...g.result, painted: g.painted, sketch: g.sketch };
 }
 
-function release(status: LandStatus | undefined) {
-  if (status?.status !== 'ready') return;
-  for (const img of [status.result.painted, status.result.sketch]) {
+/** Lets go of a land's two images. */
+export function closeLand(result: LandResult): void {
+  for (const img of [result.painted, result.sketch]) {
     if (typeof ImageBitmap !== 'undefined' && img instanceof ImageBitmap) img.close();
   }
+}
+
+function release(status: LandStatus | undefined) {
+  if (status?.status === 'ready') closeLand(status.result);
 }
 
 /** Asks for a section's land; does nothing if it's already ready, drawing or failed. */

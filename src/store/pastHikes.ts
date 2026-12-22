@@ -23,7 +23,13 @@ import { BIOME_IDS, biome } from '../content/biomes';
 import { hikerColor } from '../content/characters';
 import { isPlayerColorId, type PlayerColorId } from '../content/playerColors';
 import { areaFromRows } from '../content/unlocks';
-import { summitReached, type BiomeId, type GameState, type Hiker } from '../engine';
+import {
+  summitReached,
+  type BiomeId,
+  type GameState,
+  type Hiker,
+  type TrailRecord,
+} from '../engine';
 import { coopColumns, type CoopColumn } from '../engine/coopScore';
 import { customHardness, shownHardness } from '../engine/custom';
 import { runBiomes } from '../engine/run';
@@ -38,6 +44,7 @@ import {
   type RowId,
 } from '../engine/score';
 import { freshTotals } from '../engine/totals';
+import { readTrail } from '../engine/trailRecord';
 import { tierReached } from '../engine/trails';
 import { readCaps, readHow, type Earned } from './goldenCaps';
 import { readStampAdds, type StampAdds } from './stamps';
@@ -140,6 +147,13 @@ export interface PastHike {
    * none, and their graph button hides.
    */
   history?: PhaseSnap[];
+  /**
+   * The hike's trail record, for TRAIL RECAP (80-trail-recap-icon-costs-and-
+   * tier-v.md, section 1.6): on the newest [5] hikes only. Hikes from before
+   * Dec 21's part 5 have none, and no button. (`trail` was already taken, by
+   * the Nightmare Lands' mark.)
+   */
+  route?: TrailRecord;
   /** Kept on this device before Past Hikes: no party, peak or day. */
   older?: true;
   /**
@@ -319,6 +333,7 @@ export function pastHikeOf(
     ...(blackDiamond ? { blackDiamond } : {}),
     ...(newBlackDiamondTrail(state) ? { trail: 2 as const } : {}),
     ...(state.history?.length ? { history: structuredClone(state.history) } : {}),
+    ...(state.trail?.moves.length ? { route: structuredClone(state.trail) } : {}),
     ...(custom ? { custom } : {}),
     ...(state.daily ? { daily: { dayKey: state.daily.dayKey, themeId: state.daily.themeId } } : {}),
     // A hike that ended before the count began has none (58, section 23).
@@ -381,12 +396,18 @@ export function addPastHike(list: readonly PastHike[], hike: PastHike): PastHike
   return keepHistories([hike, ...list].slice(0, BALANCE.ui.pastHikes.max));
 }
 
-/** The list with `history` only on its first [5] hikes (the newest, when it's in order). */
+/**
+ * The list with `history` and `route` (the hike graph's rows and the trail
+ * recap's record) only on its first [5] hikes each: the newest, when it's in order.
+ */
 export function keepHistories(list: readonly PastHike[]): PastHike[] {
   return list.map((h, i) => {
-    if (i < BALANCE.hikeGraph.keptHikes || !h.history) return h;
+    const history = i < BALANCE.hikeGraph.keptHikes || !h.history;
+    const route = i < BALANCE.ui.pastHikes.keepTrails || !h.route;
+    if (history && route) return h;
     const rest = { ...h };
-    delete rest.history;
+    if (!history) delete rest.history;
+    if (!route) delete rest.route;
     return rest;
   });
 }
@@ -512,6 +533,7 @@ function hikeFrom(v: unknown): PastHike | null {
       : [],
     ...(blackDiamond ? { blackDiamond } : {}),
     ...historyField(v.history),
+    ...routeField(v.route),
     ...(v.older === true ? { older: true as const } : {}),
     ...(v.trail === 2 ? { trail: 2 as const } : {}),
     ...earnedFrom(v.earned),
@@ -643,6 +665,12 @@ function historyField(v: unknown): { history?: PhaseSnap[] } {
   if (!Array.isArray(v)) return {};
   const rows = v.map(snapFrom).filter((r): r is PhaseSnap => !!r);
   return rows.length ? { history: rows } : {};
+}
+
+/** A stored trail record: one that doesn't read is dropped, never its hike (80, section 1.6). */
+function routeField(v: unknown): { route?: TrailRecord } {
+  const route = readTrail(v);
+  return route?.moves.length ? { route } : {};
 }
 
 /** A stored list, read leniently: a pass from before Past Hikes has none. */

@@ -44,6 +44,7 @@ import { PlayerRing } from '../cosmetics/playerColorLook';
 import { HikerPortrait } from '../hikers/HikerPortrait';
 import { GRAPH_WORDS } from '../hikeGraph/graphWords';
 import { HikeGraphWindow } from '../hikeGraph/HikeGraphWindow';
+import { RECAP_BUTTON } from '../recap/recapPlan';
 import type { HikeGraph } from '../hikeGraph/graphLayout';
 import { BOARD_NOTE } from '../coop/coopWords';
 import { CapsStrip, CapsWallet, type CapsOnBoard } from './CapsEarned';
@@ -85,6 +86,7 @@ export function SummitScreen({
   onClose,
   closeLabel = 'BACK TO THE HIKE',
   graph,
+  onRecap,
   caps,
   guarded = false,
   pickedUp = false,
@@ -107,6 +109,8 @@ export function SummitScreen({
    * HOW THE HIKE WENT opens it. No button when there's no history.
    */
   graph?: HikeGraph | undefined;
+  /** TRAIL RECAP (80, section 1.2): plays the recap again, over the score. None without a record. */
+  onRecap?: (() => void) | undefined;
   /**
    * The golden and prismatic caps the hike paid (55, section 9.2): the strip
    * under the board, and (when it just paid) the caps flying to the wallet.
@@ -394,6 +398,7 @@ export function SummitScreen({
         onTitle={onTitle}
         onClose={onClose}
         graph={graph}
+        onRecap={onRecap}
         party={view.party}
         caps={caps}
         coop={bd ? undefined : view.coop}
@@ -546,6 +551,16 @@ export function SummitScreen({
             onClick={() => setGraphOpen(true)}
           >
             {GRAPH_WORDS.button}
+          </button>
+        )}
+        {onRecap && (
+          <button
+            type="button"
+            className={`${styles.alt} ${styles.graph}`}
+            data-recap-button=""
+            onClick={onRecap}
+          >
+            {RECAP_BUTTON}
           </button>
         )}
         {onNewHike && (

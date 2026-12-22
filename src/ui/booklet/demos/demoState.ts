@@ -143,6 +143,8 @@ export function moveGame(): GameState {
   s.section = { ...sec, tiles, lines, trailheadId: 'm-head' };
   delete s.section.pool;
   delete s.section.infoboard;
+  // The recap's record is of the map this one replaced.
+  delete s.trail;
   for (const h of s.hikers) h.tileId = 'm-head';
   return s;
 }

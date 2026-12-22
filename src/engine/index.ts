@@ -178,6 +178,7 @@ export {
   withDefaults,
 } from './items/make';
 export { isHikeOver } from './health';
+export { closeSection, mapOf, noteMove, recordSection, sectionOfRecord } from './trailRecord';
 export {
   atLastSection,
   checkInPreview,

@@ -594,7 +594,7 @@ describe('77 §11: SAVE_VERSION 71', () => {
   }
 
   it('is version 71', () => {
-    expect(SAVE_VERSION).toBe(71);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(71);
   });
 
   it('gives Wise’s Level 4, the old Wise III and Wine Tasting II and III back as points, with a line each', () => {

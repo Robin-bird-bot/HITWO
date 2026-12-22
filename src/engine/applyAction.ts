@@ -94,6 +94,7 @@ import { noteTraitsOff } from './thresholds';
 import { endPhase } from './dayLoop';
 import { isHikeOver } from './health';
 import { snapPhase } from './history';
+import { closeSection, noteSection } from './trailRecord';
 import { applyMerchantBuy, applyTrade, validateMerchantBuy, validateTrade } from './station/trail';
 import {
   applyRerollPopupCard,
@@ -658,9 +659,12 @@ export function applyAction(state: GameState, action: Action): GameState {
   // Nobody left on the trail and someone checked in: the station opens (or the summit),
   // once any reward crates are claimed.
   if (!draft.crates && !draft.geoCache && readyToLeave(draft)) finishSection(draft);
+  // The trail record: a section the party just went on to (80, section 1.1).
+  noteSection(draft);
   // The last active hiker passed out or abandoned, or the summit: the hike is over.
   if (!isHikeOver(state) && isHikeOver(draft)) {
     pushEvent(draft, { kind: 'hikeOver', day: draft.day });
+    closeSection(draft);
     // The hike graph's last row (54, section 9.1). Ending a phase just took its own.
     if (action.type !== 'endPhase') snapPhase(draft);
   }

@@ -16,7 +16,7 @@ import { hikeScore, scoreHike } from '../../engine/score';
 import { fixtureGame } from '../../engine/test/fixtures';
 import { memoryStorage, type MemoryStorage } from '../../store/test/memoryStorage';
 import { clearCrash, LAST_CRASH_KEY, readCrash, recordCrash } from './crashRecord';
-import { HikeEnd } from './HikeEnd';
+import { HikeScore } from './HikeEnd';
 import { SAFE_NOTE, SafeBoard } from './SafeBoard';
 import { SummitBoundary } from './SummitBoundary';
 import { guardFrames, summitClock } from './summitFrame';
@@ -278,8 +278,8 @@ describe('51 §1.5: the safe board', () => {
     expect(readCrash()).toMatchObject({ where: 'render', message: 'render broke' });
     expect(readCrash()?.stack).toContain('at SummitScreen');
 
-    // HikeEnd's fallback is the safe board with this hike's own letters.
-    const end = HikeEnd({ state, onTitle: () => {} }) as ReactElement<{ fallback: ReactElement }>;
+    // HikeScore's fallback is the safe board with this hike's own letters.
+    const end = HikeScore({ state, onTitle: () => {} }) as ReactElement<{ fallback: ReactElement }>;
     expect(end.type).toBe(SummitBoundary);
     const fallback = end.props.fallback;
     expect(isValidElement(fallback)).toBe(true);

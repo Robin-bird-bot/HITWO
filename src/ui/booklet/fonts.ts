@@ -1,8 +1,10 @@
 /**
  * The booklet's fonts (78-the-booklet.md, section 4.5): Poppins for the
  * words and Archivo Black for headings, tabs and buttons, named apart from
- * the game's own fonts in Booklet.module.css.
+ * the game's own fonts in fonts.css. The trail recap uses them too.
  */
+import './fonts.css';
+
 let fontsAsked = false;
 
 /**

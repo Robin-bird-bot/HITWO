@@ -247,6 +247,11 @@ export const MAP_STYLE = {
    * so Black Diamond's 21-row trail gets 3 times as long.
    */
   budget: { seconds: 1.5, giveUpSeconds: 6, giveUpRows: 7 },
+  /**
+   * Land for maps beside the hike's: the trail recap and the booklet (80,
+   * section 1.5). At most this many are held at once. TODO(wyatt): [4].
+   */
+  sideLand: { keep: 4 },
 
   /** Night and weather grades on the land (section 9). TODO(wyatt): the bracketed numbers. */
   grade: {

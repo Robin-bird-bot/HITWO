@@ -39,6 +39,7 @@ import { pickSignTargets } from './challenges/trailSign';
 import { levelForXp } from './xp';
 import { CLASSIC_RUN } from './run';
 import { stormInSection } from './storm';
+import { closeSection, recordSection } from './trailRecord';
 import {
   CLASSIC_LENGTH,
   CLASSIC_RULES,
@@ -49,7 +50,7 @@ import {
 } from '../config/difficulty';
 import { readCustomRules } from './custom';
 
-export const SAVE_VERSION = 71;
+export const SAVE_VERSION = 72;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -380,7 +381,23 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // III swapped, so his learned ones go; Anni's Wine Expert is a Chef path;
   // the Gone Fishin' card is Citro Tub now.
   70: (save) => renameCards(dec21Trees(save), { 'gone-fishin': 'citro-tub' }),
+  // Dec 21, part 5 (80-trail-recap-icon-costs-and-tier-v.md, section 1.1): the
+  // hike keeps a trail record for its recap. One in progress starts its record
+  // at the section it's on, with no moves (Claude's call).
+  71: (save) => trailFromHere(save),
 };
+
+/** A trail record from the section the hike is on now (80, section 1.1). A save it can't read keeps none. */
+function trailFromHere(save: SaveData): SaveData {
+  const state = save as unknown as GameState;
+  try {
+    recordSection(state);
+    if (isHikeOver(state)) closeSection(state);
+  } catch {
+    delete state.trail;
+  }
+  return save;
+}
 
 /**
  * A Chosen hike as Normal (74, section 1.1). The turn goes to the owner of
