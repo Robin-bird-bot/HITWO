@@ -379,16 +379,17 @@ describe('55 §11.2 and §13.4: sold out', () => {
     expect(BALANCE.keys.openFromStart).toHaveLength(10);
   });
 
-  it('holds the spec’s 23 with Part C, the 4 of 58 and the ten starters as Common: 17 Common, 12 Rare, 6 Epic and 2 Legendary (13.3)', () => {
+  it('holds the spec’s 23 with Part C, the 4 of 58, the 2 of 77 and the ten starters as Common: 17 Common, 12 Rare, 8 Epic and 2 Legendary (13.3)', () => {
     const pool = packPool(newPass());
     const count = (r: string) => pool.filter((h) => rarityOf(h.id) === r).length;
     // Dec 9 (58): Nathan, Mitchell and Leah Rare, Prepared Wink Epic, as 55 §12's table
     // says; the ten starters join as Common (58, section 14).
-    expect(pool).toHaveLength(27 + 10);
+    // Dec 21 (77): Showqueen Gdog and Modern Art Erin, variants, so Epic.
+    expect(pool).toHaveLength(29 + 10);
     expect([count('common'), count('rare'), count('epic'), count('legendary')]).toEqual([
       7 + 10,
       12,
-      6,
+      8,
       2,
     ]);
   });

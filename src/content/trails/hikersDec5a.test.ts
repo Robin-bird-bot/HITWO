@@ -457,7 +457,7 @@ describe('Loki: Boss Cat', () => {
   const moveAll = (s: GameState, bring: string[]) =>
     run(s, { type: 'moveAll', hikerId: 'loki', toTileId: 'L', bring });
 
-  it('leading a Move All, Loki gains 1 Energy; the hikers she brings don’t', () => {
+  it('leading a Move All, Loki gains 1 Energy; the hikers he brings don’t', () => {
     const s = moveAll(setUp(), ['finn']);
     expect(hiker(s, 'loki').stats.energy).toBe(6);
     expect(hiker(s, 'finn').stats.energy).toBe(5);
@@ -473,7 +473,7 @@ describe('Loki: Boss Cat', () => {
     expect([...seen].sort((a, b) => a - b)).toEqual([2, 3]);
   });
 
-  it('Boss Cat II: the hikers she brings gain it too; III off: Appetite instead', () => {
+  it('Boss Cat II: the hikers he brings gain it too; III off: Appetite instead', () => {
     let s = moveAll(setUp('loki-leader-t2'), ['finn', 'ellie']);
     expect(hiker(s, 'finn').stats.energy).toBe(6);
     expect(hiker(s, 'ellie').stats.energy).toBe(6);
@@ -536,7 +536,7 @@ describe('Loki: Thunder God', () => {
     expect(has(s, 'loki', 'motivated')).toBe(true);
   });
 
-  it('Thunder God III: every hiker on her tile / within 1 tile / everywhere', () => {
+  it('Thunder God III: every hiker on his tile / within 1 tile / everywhere', () => {
     const at = (level: number) => {
       const steps = ['loki-naturalist-t2', ...Array(level).fill('loki-naturalist-t3')];
       const s = setUp('rain', ...steps);

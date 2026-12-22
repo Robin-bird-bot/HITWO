@@ -65,8 +65,9 @@ describe('the section row', () => {
 describe('each section’s count (5.7)', () => {
   it('a new pass: its open hikers and their traits; no items, rangers or biomes', () => {
     const p = pass();
-    expect(sectionCount('hikers', p, false)).toEqual({ seen: 10, total: 37 });
-    expect(readyHikerIds()).toHaveLength(37);
+    // Showqueen Gdog and Modern Art Erin since Dec 21 (77, sections 1 and 2).
+    expect(sectionCount('hikers', p, false)).toEqual({ seen: 10, total: 39 });
+    expect(readyHikerIds()).toHaveLength(39);
     expect(sectionCount('items', p, false)).toEqual({ seen: 0, total: ART_ITEMS.length });
     expect(sectionCount('rangers', p, false)).toEqual({ seen: 0, total: 9 });
     expect(sectionCount('biomes', p, false)).toEqual({ seen: 0, total: BIOME_IDS.length });

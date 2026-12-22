@@ -306,6 +306,7 @@ const ENTRIES: RosterHiker[] = [
   }),
   hiker('erin', 'Erin', 'human', ['architect', 'crafter', 'support'], {
     voice: 'woman',
+    // TODO(wyatt): 77 §13, Erin keeps the title with Modern Art Erin on the roster.
     title: 'Modern Art',
     // Phase 12g (44-phase-12g.md, section 13): Skill Trails in place of slots.
     slots: [],
@@ -322,7 +323,8 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'jackson',
     startingBag: NO_KIT,
   }),
-  hiker('anni', 'Anni', 'human', ['chef', 'crafter', 'trekker'], {
+  // Her Wine Expert path is Chef since Dec 21 (77, section 3).
+  hiker('anni', 'Anni', 'human', ['chef', 'trekker'], {
     voice: 'woman',
     title: 'The Traveler',
     // Phase 12g (44-phase-12g.md, section 13): Skill Trails in place of slots.
@@ -427,9 +429,11 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'graduate-mom',
     startingBag: NO_KIT,
   }),
-  hiker('showqueenGdog', 'Showqueen Gdog', 'human', ['entertainer'], {
+  // Dec 21 (77-new-hikers-citro-tub-and-sounds.md, section 1): Skill Trails in place of
+  // Singer, Liberal, Show Girl and Caring (their traits stay for anyone else who has them).
+  hiker('showqueenGdog', 'Showqueen Gdog', 'human', ['academic', 'chef', 'entertainer'], {
     variantOf: 'gdog',
-    slots: slots('U singer', 'U liberal', 'M showGirl', 'M caring'),
+    slots: [],
     difficulty: 7,
     portrait: 'showqueen-gdog',
     startingBag: NO_KIT,
@@ -441,6 +445,14 @@ const ENTRIES: RosterHiker[] = [
     slots: [],
     difficulty: BALANCE.trails.wywee.difficulty,
     portrait: 'wywee',
+    startingBag: NO_KIT,
+  }),
+  // Dec 21 (77, section 2): an Erin variant with Wyatt's art. Her voice is Erin's (a woman's).
+  hiker('modernArtErin', 'Modern Art Erin', 'human', ['scout', 'moneymaker', 'crafter'], {
+    variantOf: 'erin',
+    slots: [],
+    difficulty: BALANCE.trails.modernArtErin.difficulty,
+    portrait: 'modern-art-erin',
     startingBag: NO_KIT,
   }),
 

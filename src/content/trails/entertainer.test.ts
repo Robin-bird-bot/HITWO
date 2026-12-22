@@ -67,10 +67,17 @@ describe('Entertainer is for Morale (58, section 10)', () => {
     expect(pearl.trees.map((t) => t.cls)).toEqual(['trekker', 'scavenger', 'support']);
   });
 
-  it('Showqueen Gdog keeps her slots and her Entertainer (no trees yet)', () => {
+  it('Showqueen Gdog has Skill Trails now, her Entertainer path for Morale (77, section 1)', () => {
     const showqueen = ROSTER_BY_ID.get('showqueenGdog');
-    expect(showqueen?.classes).toEqual(['entertainer']);
-    expect(showqueen?.slots.length).toBeGreaterThan(0);
-    expect(HIKER_TREES.some((h) => h.hikerId === 'showqueenGdog')).toBe(false);
+    expect(showqueen?.classes).toEqual(['academic', 'chef', 'entertainer']);
+    expect(showqueen?.slots).toEqual([]);
+    const trees = HIKER_TREES.find((h) => h.hikerId === 'showqueenGdog');
+    const entertainer = trees?.trees.find((t) => t.cls === 'entertainer');
+    expect(entertainer?.steps.map((s) => s.name)).toEqual([
+      'Table Dancer',
+      'Table Dancer II',
+      'Lady Yummy Luck',
+      'Lady Yummy Luck II',
+    ]);
   });
 });

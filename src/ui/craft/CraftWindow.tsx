@@ -511,6 +511,8 @@ export function PickBody({
   );
   const { flipped, flips } = flipsOf(open);
   const flipsLeft = Math.max(0, flips - flipped.length);
+  // The hiker's own flips: cards that started face up (Art Gallery) bring their own.
+  const own = open.flips ?? flips;
   const shownAfter = after ? revealedDeal(open, after.taken, after.shown) : undefined;
   const up = (i: number) => shownAfter?.[i]?.up ?? flipped.includes(i);
   const tired = (i: number) => !!open.tired?.includes(i);
@@ -540,7 +542,7 @@ export function PickBody({
             : `${TYPE_LOOK[open.type].label.toUpperCase()} · TIER ${NUMERAL[tier]}`}
         </span>
         <p className={styles.words}>
-          Flip {flips} card{flips === 1 ? '' : 's'}, then keep 1.
+          Flip {own} card{own === 1 ? '' : 's'}, then keep 1.
         </p>
       </div>
       <div
@@ -628,6 +630,8 @@ export function PickBody({
               {isUp && higher && !gone && !after && (
                 <span className={styles.higher}>A TIER HIGHER!</span>
               )}
+              {/* Art Gallery (77, section 2.2): it started face up, and took no flip. */}
+              {c.faceUp && !gone && <span className={styles.artRibbon}>ART GALLERY</span>}
               {after?.taken === i && <span className={styles.keptTag}>KEPT</span>}
               {grey && !isUp && (
                 <span className={styles.tiredMark} aria-hidden="true">

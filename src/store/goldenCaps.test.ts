@@ -248,7 +248,7 @@ describe('55 §21: the pass’s version 2', () => {
     // 3 since Black Diamond's new trail (56, section 17.2); 4 since the unlocks (58, section 23);
     // 5 since cashing in and Black Diamond's areas (59, section 21); 6 since the stamps (74, 3.5);
     // 7 since hats went and the Art gallery's sections came (76, section 11).
-    expect(PASS_VERSION).toBe(7);
+    expect(PASS_VERSION).toBe(8);
     const p = read.list.passes[0]!;
     expect(p.caps).toEqual({ gold: 0, prism: 0 });
     expect(p).toMatchObject({

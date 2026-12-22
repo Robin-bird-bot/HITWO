@@ -329,6 +329,19 @@ export interface CraftModifier {
    * a random item a tier above the deal's (Software Engineer II; the best counts).
    */
   swapUp?: number;
+  /**
+   * Each card in a general recipe's deal has this chance to start face up,
+   * with this much more Quality (Art Gallery; 77-new-hikers-citro-tub-and-
+   * sounds.md, section 2.2). The best chance counts; the Quality with it.
+   */
+  faceUp?: { chance: number; quality: number };
+  /**
+   * This many random cards of the deal turn into another type (never a
+   * trinket, never the deal's own), with this Quality change, these more
+   * tiers, and Quality 5 with `quality5` (Up to Interpretation; 77, section
+   * 2.3). The most cards counts.
+   */
+  change?: { count: number; quality: number; tiers: number; quality5?: true };
 }
 
 export interface ActQuery {
@@ -445,6 +458,8 @@ export interface EffectContext extends QueryContext {
     trait: string,
     text: string,
     mark?: Extract<GameEvent, { kind: 'trait' }>['mark'],
+    /** The line is the text alone, without the trait's name before it (77's share lines). */
+    bare?: true,
   ): void;
   /**
    * A line on the map is paved for the rest of the section, as the paving
@@ -625,6 +640,13 @@ export interface XpModifier {
    * still double it once.
    */
   percent?: number;
+  /**
+   * Times this much, after the flat amounts and before the percentages
+   * (77-new-hikers-citro-tub-and-sounds.md, sections 1.1 and 5.1): Showgirl's
+   * ×1.5 to ×3 and Wise III's ×2. Each one multiplies, and they stack with
+   * Inspired's doubling (×2 and ×2).
+   */
+  times?: number;
 }
 
 export interface MoveHookEvent {
@@ -766,8 +788,12 @@ export interface Hooks {
   ): void;
   /** Someone on this hiker's tile (them included) crafted an item (Soup Socks). */
   onTileCraft?(e: { crafterId: HikerId; itemId: ItemId; type: ItemType }, ctx: EffectContext): void;
-  /** The hiker ate a bite of food. */
-  onEat?(e: { itemId: ItemId }, ctx: EffectContext): void;
+  /**
+   * The hiker ate a bite of food: what, whether it's a drink, and the Appetite
+   * and Energy it gave them before their max (We’ll Split It, Table Dancer;
+   * 77-new-hikers-citro-tub-and-sounds.md, section 1).
+   */
+  onEat?(e: EatHookEvent, ctx: EffectContext): void;
   /** Stops a negative condition before it lands (a Star; the Puffer Jacket in step 4). */
   blockCondition?(id: string, ctx: EffectContext): boolean;
   /** Stops an injury before it lands (a Star; the Hardhat in step 4). */
@@ -1174,6 +1200,11 @@ export interface Hooks {
   madeSells?(q: { itemId: ItemId }, ctx: QueryContext): number;
   /** Crafts this blueprint whatever their craft tier (Wine Tasting: Mitchell's Wine). */
   blueprintAnyTier?(itemId: ItemId, ctx: QueryContext): boolean;
+  /**
+   * Binoculars this hiker uses show this many challenges, whatever their
+   * Quality (Beautiful View; 77, section 2.1); the fewest counts.
+   */
+  guessOptions?(itemId: ItemId, ctx: QueryContext): number | undefined;
   /** A blueprint's recipe drops this many of its last spaces, never below 1 (Follows the Instructions II). */
   blueprintDrops?(itemId: ItemId, ctx: QueryContext): number;
   /** While this hiker is at a merchant: free NEW STOCK or ↻ there (Knows a Guy). */
@@ -1224,6 +1255,12 @@ export type NightGuard = 'resources' | 'items' | 'injuries' | 'conditions' | 'ev
  * gone after it), and the Appetite the food gave for it, with what's recorded
  * on its card but before the eater's own sources.
  */
+export interface EatHookEvent {
+  itemId: ItemId;
+  drink?: boolean;
+  gave?: { appetite: number; energy: number };
+}
+
 export interface TileEatEvent {
   eaterId: HikerId;
   itemId: ItemId;
@@ -2133,13 +2170,14 @@ export function effectContext(state: GameState, self: Hiker): EffectContext {
     roll: (chance) => roll(state.rng, chance),
     int: (min, max) => int(state.rng, min, max),
     pick: (items) => pick(state.rng, items),
-    note: (hiker, trait, text, mark) =>
+    note: (hiker, trait, text, mark, bare) =>
       pushEvent(state, {
         kind: 'trait',
         hikerId: hiker.id,
         trait,
         text,
         ...(mark ? { mark } : {}),
+        ...(bare ? { bare } : {}),
       }),
     paveLine: (lineId, straight) => {
       const line = state.section.lines.find((l) => l.id === lineId);
@@ -3880,6 +3918,15 @@ export function craftsAnyTier(state: GameState, hiker: Hiker, def: ItemDef): boo
   if (def.craftAnyTier) return true;
   const ctx = queryContext(state, hiker);
   return effectSourcesFor(state, hiker).some((s) => s.hooks.blueprintAnyTier?.(def.id, ctx));
+}
+
+/** How many challenges Binoculars show when this hiker uses them, if a step says (Beautiful View). */
+export function guessOptions(state: GameState, hiker: Hiker, itemId: ItemId): number | undefined {
+  const ctx = queryContext(state, hiker);
+  const said = effectSourcesFor(state, hiker)
+    .map((s) => s.hooks.guessOptions?.(itemId, ctx))
+    .filter((n): n is number => n !== undefined && n > 0);
+  return said.length ? Math.min(...said) : undefined;
 }
 
 /** How many of a blueprint recipe's last spaces this crafter drops (Follows the Instructions II). */

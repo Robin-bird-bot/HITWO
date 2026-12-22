@@ -8,6 +8,8 @@
  * - **Wine Expert's** food-for-drink swap (or drink-for-food): the drink's
  *   or food's back, with "NOW A DRINK" (Claude's words: the spec gives the
  *   ribbon only for Chaotic Crafter).
+ * - **Up to Interpretation's** card (77-new-hikers-citro-tub-and-sounds.md,
+ *   section 2.3): its type's back, with "CHANGED".
  *
  * Every other card shows the deal's type.
  */
@@ -26,12 +28,19 @@ export interface DealBack {
 const asNoun = (label: string) => (label === 'Clothes' ? 'CLOTHES' : `A ${label.toUpperCase()}`);
 
 export function dealBack(
-  card: { itemId: ItemId; changed?: true },
+  card: { itemId: ItemId; changed?: true; interpreted?: true },
   dealType: ItemTypeName,
 ): DealBack {
   const def = ITEMS[card.itemId];
   if (!card.changed || !def) return { type: dealType };
   const look = def.drink ? DRINK_LOOK : TYPE_LOOK[def.type];
+  if (card.interpreted) {
+    return {
+      type: def.type,
+      ...(def.drink ? { drink: true as const } : {}),
+      ribbon: { text: 'CHANGED', color: look.accent },
+    };
+  }
   // Chaotic Crafter changes the type; Wine Expert swaps food and drink.
   const chaos = def.type !== dealType;
   return {

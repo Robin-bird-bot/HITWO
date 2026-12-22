@@ -2575,9 +2575,9 @@ export const BALANCE = {
      * Hershal. Guard Dog: [3] Appetite at night for a [15/25/50/75]% shield on
      * his tile; II: [2] / [1] Appetite / always on; III: [1] / [2] tiles next to
      * his, then every hiker (II and III at Guard Dog's learned shield). Wise:
-     * [1/2/3/3] more XP (level 4 doubles it); II gives Wise's at its learned
-     * level (73-wise-and-the-night-reel.md, section 1); III: [1] / [2] more
-     * skill points a level-up roll. Peacekeeper: a Dog's
+     * [1/2/3] more XP (no Level 4 since Dec 21); II gives Wise's at its learned
+     * level (73-wise-and-the-night-reel.md, section 1); III doubles XP (77,
+     * section 5.1). Peacekeeper: a Dog's
      * Morale loss on his tile [50/75/100]% not to happen at 10 Morale; II: at
      * [8] / [5] Morale or more / always / any hiker, at Peacekeeper's learned
      * chance (73, section 2). Uplifting: [25/50]% for
@@ -2589,8 +2589,11 @@ export const BALANCE = {
     },
     guardDogII: { appetite: [2, 1, 0] as readonly number[] },
     guardDogIII: { tiles: [1, 2] as readonly number[] },
-    wise: { xp: [1, 2, 3, 3] as readonly number[] },
-    wiseIII: { points: [1, 2] as readonly number[] },
+    // Dec 21 (77-new-hikers-citro-tub-and-sounds.md, section 5.1): Wise stops at Level 3,
+    // and Wise III doubles the XP of Hershal, then also a Dog's on his tile, then any
+    // hiker's on his tile (Wyatt's).
+    wise: { xp: [1, 2, 3] as readonly number[] },
+    wiseIII: { who: ['hershal', 'dogs', 'tile'] as readonly ('hershal' | 'dogs' | 'tile')[] },
     peacekeeper: { chance: [0.5, 0.75, 1] as readonly number[] },
     peacekeeperII: { atLeast: [8, 5, 0, 0] as readonly number[] },
     uplifting: { chance: [0.25, 0.5] as readonly number[] },
@@ -3246,17 +3249,21 @@ export const BALANCE = {
         topQuality: 5,
       },
       /**
-       * Wine Tasting II: his Wine's chance of Lucky (else Unlucky), and the
-       * Morale and Energy each sip gives, by level. TODO(wyatt): 58 §2,
-       * 75%/100%; +2/+3 Morale; +1/+2 Energy.
+       * Wine Tasting II (77-new-hikers-citro-tub-and-sounds.md, section 5.2;
+       * II and III swapped on Dec 21): caps added when his Wine sells, by
+       * level. Wyatt's: +2, then +1 a level.
        */
-      wineTastingII: {
+      wineTastingII: { caps: [2, 3, 4, 5] as readonly number[] },
+      /**
+       * Wine Tasting III (the old II): his Wine's chance of Lucky (else
+       * Unlucky), and the Morale and Energy each sip gives, by level.
+       * TODO(wyatt): 58 §2, 75%/100%; +2/+3 Morale; +1/+2 Energy.
+       */
+      wineTastingIII: {
         lucky: [0.75, 1, 1, 1] as readonly number[],
         morale: [2, 2, 3, 3] as readonly number[],
         energy: [0, 1, 1, 2] as readonly number[],
       },
-      /** Wine Tasting III: caps added when his Wine sells, by level. TODO(wyatt): 58 §2, 3/5/7. */
-      wineTastingIII: { caps: [3, 5, 7] as readonly number[] },
     },
 
     /** Leah (58, section 3): Follower (Short, Tiny), Support (Chiropractic Assistant), Entertainer (Acts of Service). */
@@ -3331,6 +3338,103 @@ export const BALANCE = {
         drops: [0, 1, 2] as readonly number[],
         repeats: 15,
       },
+    },
+
+    /**
+     * Showqueen Gdog (77-new-hikers-citro-tub-and-sounds.md, section 1):
+     * Academic (Showgirl), Chef (We’ll Split It), Entertainer (Table Dancer).
+     * Wyatt's numbers, by the step's level.
+     */
+    showqueenGdog: {
+      /** Showgirl: her XP for passing a challenge is times this. */
+      showgirl: { times: [1.5, 1.75, 2] as readonly number[] },
+      /**
+       * Victory Dance: the lowest challenge tier, and Inspired's phases (0:
+       * the rest of the day), by level.
+       */
+      victoryDance: {
+        fromTier: [3, 3, 2, 2, 1] as readonly number[],
+        phases: [1, 2, 2, 0, 0] as readonly number[],
+      },
+      /** Showgirl II: who gets Showgirl's bonus, by level. */
+      showgirlII: { reach: ['tile', 'party'] as readonly ('tile' | 'party')[] },
+      /** Showgirl III: the bonus becomes this, with Showgirl II's reach. */
+      showgirlIII: { times: [2.5, 3] as readonly number[] },
+      /**
+       * We’ll Split It (food, Appetite) and II (drinks, Energy): how many
+       * others on her tile share (0: every one), under this much of the stat,
+       * for this much each.
+       */
+      splitIt: { count: [1, 2, 0] as readonly number[], below: 10, gain: 1 },
+      splitItII: { count: [1, 2, 0] as readonly number[] },
+      /**
+       * We’ll Split It III: if the food or drink gave her more than `over`,
+       * each share gets `extra` more; the best that applies counts (−1: always).
+       */
+      splitItIII: {
+        bonus: [
+          [{ over: 1, extra: 1 }],
+          [
+            { over: 1, extra: 1 },
+            { over: 2, extra: 2 },
+          ],
+          [{ over: 1, extra: 2 }],
+          [{ over: -1, extra: 2 }],
+        ] as readonly (readonly { over: number; extra: number }[])[],
+      },
+      /** Table Dancer: when she drinks, everyone on her tile under this Morale gains `morale`. */
+      tableDancer: { below: [6, 7, 8] as readonly number[], morale: 2 },
+      /** Table Dancer II: the Morale they gain, by level. */
+      tableDancerII: { morale: [3, 4] as readonly number[] },
+      /** Lady Yummy Luck: each morning, at this Morale or more, a chance of this Appetite. */
+      ladyYummyLuck: { atLeast: 10, chance: 0.25, appetite: [1, 2] as readonly number[] },
+      /** Lady Yummy Luck II: the chance, by level. */
+      ladyYummyLuckII: { chance: [0.5, 0.75, 0.85] as readonly number[] },
+    },
+
+    /**
+     * Modern Art Erin (77, section 2): Scout (Beautiful View), Moneymaker (Art
+     * Gallery), Crafter (Up to Interpretation). Wyatt's numbers but where it
+     * says TODO.
+     */
+    modernArtErin: {
+      /** Her place in the hidden difficulty. TODO(wyatt): 77 §2, [5]. */
+      difficulty: 5,
+      /**
+       * Beautiful View: how many challenges Binoculars show when she uses
+       * them, by level (0: as the Binoculars say). TODO(wyatt): 77 §2.1, [2] then [1].
+       */
+      beautifulView: { options: [0, 2, 1] as readonly number[] },
+      /** Beautiful View II: more uses on the Binoculars she crafts. */
+      beautifulViewII: { uses: [1, 2, 3, 4] as readonly number[] },
+      /** Gorgeous View: the Linescan recipe's last spaces she drops, by level. */
+      gorgeousView: { drops: [0, 1, 2, 3] as readonly number[] },
+      /** Gorgeous View II: more uses on the Linescans she crafts. */
+      gorgeousViewII: { uses: [1, 2, 3] as readonly number[] },
+      /** Art Gallery: each dealt card's chance to start face up. */
+      artGallery: { chance: [0.15, 0.25, 0.35, 0.45, 0.5] as readonly number[] },
+      /** Art Gallery II: face-up cards' Quality, and chance on top of Art Gallery's. */
+      artGalleryII: {
+        quality: [1, 1, 2, 2, 3, 3] as readonly number[],
+        chance: [0, 0.15, 0.15, 0.3, 0.3, 0.5] as readonly number[],
+      },
+      /** Art Auction: the types that sell for more, one more a level, and for this much. */
+      artAuction: {
+        types: ['clothes', 'shelter', 'food', 'tool'] as readonly (
+          'clothes' | 'shelter' | 'food' | 'tool'
+        )[],
+        caps: 1,
+      },
+      /** Art Auction II: the caps, by level. */
+      artAuctionII: { caps: [2, 3, 5] as readonly number[] },
+      /** Up to Interpretation: the changed card's Quality change, by level. */
+      upToInterpretation: { quality: [-2, -1, 0] as readonly number[] },
+      /** Up to Interpretation II: how many cards change, by level. */
+      upToInterpretationII: { count: [2, 3, 4] as readonly number[] },
+      /** Up to Interpretation III: more chance of a tier higher for the cards that didn't change. */
+      upToInterpretationIII: { higher: [0.25, 0.5, 0.75] as readonly number[] },
+      /** Up to Interpretation IV: changed cards' tiers up, and Quality 5 from level 2. */
+      upToInterpretationIV: { tiers: 1, quality5: [false, true] as readonly boolean[] },
     },
   },
 

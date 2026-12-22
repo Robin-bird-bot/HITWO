@@ -200,7 +200,11 @@ describe('the card', () => {
     expect(['nathan', 'mitchell', 'leah', 'preparedWink'].map((id) => card(id).collector)).toEqual(
       [34, 35, 36, 37].map((no) => ({ no, of })),
     );
-    expect(of).toBe(37);
+    // Dec 21, part 2 (77, sections 1 and 2): No. 38 and 39.
+    expect(['showqueenGdog', 'modernArtErin'].map((id) => card(id).collector)).toEqual(
+      [38, 39].map((no) => ({ no, of })),
+    );
+    expect(of).toBe(39);
   });
 
   it('in a spot, the path rows pick the starting trait; the picked one is marked', () => {

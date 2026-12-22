@@ -119,6 +119,8 @@ export function applyEat(state: GameState, action: EatAction): void {
   });
 
   const eaters = item.eatenBy ?? [];
+  // What it gave the eater before their max (We’ll Split It III; 77, section 1.2).
+  const gave = { appetite: 0, energy: 0 };
   // What its maker's steps change (Wine Tasting II; 58, section 2): values, and stats each bite.
   const made = madeEat(state, hiker, item);
   const madeValue = (key: string) => made.find((m) => m.values?.[key] !== undefined)?.values?.[key];
@@ -135,9 +137,13 @@ export function applyEat(state: GameState, action: EatAction): void {
       const bite = biteAppetiteFor(state, hiker, item, n, takeExtras());
       const at = biteAppetites.length - 1;
       if (counting && at >= 0) biteAppetites[at] = (biteAppetites[at] ?? 0) + bite.own;
+      gave.appetite += Math.max(0, bite.value);
       changeStat(state, hiker, 'appetite', bite.value, def.name);
     },
-    stat: (stat, n) => changeStat(state, hiker, stat, n, def.name),
+    stat: (stat, n) => {
+      if (stat === 'energy') gave.energy += Math.max(0, n);
+      changeStat(state, hiker, stat, n, def.name);
+    },
     condition: (id, n, unit, extra = {}) => {
       if (n <= 0 || bad(id)) return;
       addCondition(state, hiker, id, n, unit, def.name, {
@@ -203,6 +209,7 @@ export function applyEat(state: GameState, action: EatAction): void {
     counting = false;
     for (const m of made) {
       for (const [stat, n] of Object.entries(m.stats ?? {}) as [StatName, number][]) {
+        if (stat === 'energy') gave.energy += Math.max(0, n);
         if (n) changeStat(state, hiker, stat, n, m.source);
       }
     }
@@ -233,7 +240,7 @@ export function applyEat(state: GameState, action: EatAction): void {
 
   const ctx = effectContext(state, hiker);
   for (const source of effectSourcesFor(state, hiker))
-    source.hooks.onEat?.({ itemId: item.itemId }, ctx);
+    source.hooks.onEat?.({ itemId: item.itemId, drink: !!def.drink, gave }, ctx);
   // Which bites these were: a kept bite (Costco Sample) isn't used up, so it's never the last.
   const finished = !keep && bitesLeft - 1 - extra <= 0;
   fireTileEat(

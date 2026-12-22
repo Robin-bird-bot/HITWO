@@ -30,7 +30,7 @@ import { burnedTier, everyonePassXp } from '../challenges/removedXp';
 import { CARDS } from '../../content/challenges';
 import { valueAt, type Quality } from './quality';
 import { pick } from '../rng';
-import { canActReason, fireRevealChallenge, type ItemUse } from '../effects';
+import { canActReason, fireRevealChallenge, guessOptions, type ItemUse } from '../effects';
 import { pushEvent } from '../log';
 import { checkInArrivals } from '../station/checkIn';
 import { adjacentTileIds, besideTileIds, lineBetween } from '../map';
@@ -312,7 +312,9 @@ export function applyMapUse(
         return 'no challenge there';
       }
       const def = ITEMS[itemId];
-      const options = Math.max(1, valueAt(def?.values?.options ?? 3, quality));
+      // Beautiful View (77, section 2.1): fewer when the hiker using them says so.
+      const own = valueAt(def?.values?.options ?? 3, quality);
+      const options = Math.max(1, Math.min(own, guessOptions(state, hiker, itemId) ?? own));
       const decoys = decoyChallenges(state, state.rng, tile, real.tier, real.cardId, options - 1);
       // The real one goes in at a random spot among the decoys.
       const at = decoys.length ? pick(state.rng, [...decoys.keys(), decoys.length]) : 0;

@@ -50,3 +50,21 @@ describe('47 section 15.1: Chaotic Crafter’s card shows its new type before it
     expect(drawn).not.toBe(clothesBack);
   });
 });
+
+describe('77 section 2.3: Up to Interpretation’s card shows its type and CHANGED', () => {
+  const shelter = firstOf((d) => d.type === 'shelter');
+  const drink = firstOf((d) => d.type === 'food' && !!d.drink);
+
+  it('its type’s back, with CHANGED in that type’s color', () => {
+    const back = dealBack({ itemId: shelter, changed: true, interpreted: true }, 'tool');
+    expect(back).toMatchObject({ type: 'shelter', ribbon: { text: 'CHANGED' } });
+    expect(back.ribbon?.color).toBe(
+      dealBack({ itemId: shelter, changed: true }, 'tool').ribbon?.color,
+    );
+    expect(dealBack({ itemId: drink, changed: true, interpreted: true }, 'tool')).toMatchObject({
+      type: 'food',
+      drink: true,
+      ribbon: { text: 'CHANGED' },
+    });
+  });
+});

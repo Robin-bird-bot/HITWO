@@ -36,6 +36,7 @@ import { TRAITS } from '../../content/traits';
 import { SLOT_WORDS } from '../items/whatItDoes';
 import { biome } from '../../content/biomes';
 import { areaDef } from '../../content/areas';
+import { FOLDED_STAT_CAUSES } from '../../content/trails/effectsDec21';
 import { ROMAN } from '../levels/howHard';
 import { STATION_THEME_BY_ID } from '../../content/stations';
 import { tierLearnedLog } from '../craft/craftWords';
@@ -279,6 +280,7 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
       case 'stat': {
         if (e.cause === 'injury') break; // Folded into the injury line.
         if (e.cause === STORM_CAUSE) break; // Folded into the storm's line.
+        if (FOLDED_STAT_CAUSES.has(e.cause)) break; // Folded into the step's own line (77).
         // A level's Appetite (54, section 2; Black Diamond's once a day since 59,
         // section 18): one line for the party.
         if (LEVEL_NAMES.has(e.cause)) {
@@ -372,7 +374,7 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
         break;
       }
       case 'trait':
-        lines.push({ id: e.id, text: `${e.trait}: ${e.text}`, tone: 'rest' });
+        lines.push({ id: e.id, text: e.bare ? e.text : `${e.trait}: ${e.text}`, tone: 'rest' });
         break;
       case 'xp':
         if (e.quiet) break;
