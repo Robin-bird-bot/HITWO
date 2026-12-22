@@ -107,6 +107,16 @@ describe('the window’s words (74-game-text.md)', () => {
     expect(posterName(other)).not.toMatch(/!$/);
   });
 
+  it('a poster’s short name: the opportunity Raccoon Shuffle says so (77, section 7)', () => {
+    const shell = CUSTOM_GAME_TILES.find((t) => t.key === 'roccos-shell-game')!;
+    expect(posterName(shell)).toBe('RACCOON SHUFFLE (OPPORTUNITY)');
+    const challenge = CUSTOM_GAME_TILES.find(
+      (t) => t.game === 'raccoonShuffle' && t.kind !== 'opportunity',
+    )!;
+    expect(posterName(challenge)).toBe('RACCOON SHUFFLE');
+    expect(posterName(CUSTOM_GAME_TILES.find((t) => t.key === 'citro-tub')!)).toBe('CITRO TUB');
+  });
+
   it('the bonus', () => {
     expect(bonusParts({ gold: 30, prism: 2 })).toEqual({ gold: '+30', prism: '+2' });
     expect(bonusParts({ gold: 20, prism: 0 })).toEqual({ gold: '+20', prism: null });

@@ -12,7 +12,6 @@ import type { MinigameSettings } from '../../../minigames/types';
 import { PHONE as BIRDSONG } from '../birdsong/phoneBirdsong';
 import { PHONE as CAIRN_STACKER } from '../cairnStacker/phoneCairnStacker';
 import { PHONE as SING_ALONG } from '../campfireSingAlong/phoneCampfireSingAlong';
-import { PHONE as CITRO_TUB } from '../citroTub/phoneCitroTub';
 import { PHONE as COCOA_COUNTER } from '../cocoaCounter/phoneCocoaCounter';
 import { PHONE as GONE_FISHIN } from '../goneFishin/phoneGoneFishin';
 import { PHONE as HIKER_DICE } from '../hikerDice/phoneHikerDice';
@@ -83,7 +82,6 @@ describe('Memory and luck, and the Opportunities, on a phone (section 8)', () =>
       [PHONE_BOUNTIFUL, 'abandonedStation'],
       [CAIRN_STACKER, 'cairnStacker'],
       [SING_ALONG, 'campfireSingAlong'],
-      [CITRO_TUB, 'citroTub'],
       [COCOA_COUNTER, 'cocoaCounter'],
       [FIREFLY_CATCH, 'fireflyCatch'],
       [GONE_FISHIN, 'goneFishin'],
@@ -119,7 +117,7 @@ describe('Memory and luck, and the Opportunities, on a phone (section 8)', () =>
     });
     expect(strips(CAIRN_STACKER).right).toEqual(['button DROP']);
     expect(strips(CAIRN_STACKER).game).toContain('tap');
-    for (const p of [SING_ALONG, CITRO_TUB, PLINKO, RACCOON_CARDS, ROCCO, SNAKE_SLOTS])
+    for (const p of [SING_ALONG, PLINKO, RACCOON_CARDS, ROCCO, SNAKE_SLOTS])
       expect(strips(p)).toEqual(TAP);
     // MOVE: TAP · STICK (64-touch-reworks.md, section 6): STICK is today's; TAP has nothing in the strips.
     expect(strips(COCOA_COUNTER, 'stick')).toEqual({
@@ -138,7 +136,7 @@ describe('Memory and luck, and the Opportunities, on a phone (section 8)', () =>
       game: [],
     });
     expect(key(FIREFLY_CATCH, 'catch')).toMatchObject({ size: 'catch' });
-    // Gone Fishin’: one finger, as now: the hook follows it, holding drops and reels.
+    // Citro Tub: one finger, as now: the hook follows it, holding drops and reels.
     expect(strips(GONE_FISHIN)).toEqual({ left: [], right: [], game: ['drag', 'hold'] });
     // Resource Memory: a tap; in the dark the FINGER or STICK light.
     expect(strips(RESOURCE_MEMORY)).toEqual(TAP);
@@ -197,7 +195,6 @@ describe('the pop-up’s phone rows (59-60-game-text.md)', () => {
     ]);
     expect(rows('cairnStacker')).toEqual(['DROP: DROP or tap', 'TAKE IT: Tap TAKE IT']);
     expect(rows('campfireSingAlong')).toEqual(['SING: Tap the lane as the note reaches the fire']);
-    expect(rows('citroTub')).toEqual(['PICK A BOTTLE: Tap it', 'ANOTHER PICK, DONE: Tap them']);
     expect(rows('cocoaCounter', 'stick')).toEqual([
       'MOVE: Left stick',
       'WALK: Left stick',
@@ -249,7 +246,6 @@ describe('the pop-up’s phone rows (59-60-game-text.md)', () => {
       'abandonedStation',
       'cairnStacker',
       'campfireSingAlong',
-      'citroTub',
       'cocoaCounter',
       'fireflyCatch',
       'goneFishin',

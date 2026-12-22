@@ -40,7 +40,6 @@ describe('47 section 5.1: which are on', () => {
         'resource-memory',
         'snake-slots',
         'pinecone-plinko',
-        'gone-fishin',
         'bountiful-ranger-station',
         'secret-tunnel',
         'airlift',
@@ -49,7 +48,8 @@ describe('47 section 5.1: which are on', () => {
         'predators-den',
         'mysterious-pill',
         'hot-springs',
-        // December 5 (48-hikers-games-and-gallery.md, sections 6.12 and 6.13).
+        // December 5 (48-hikers-games-and-gallery.md, sections 6.12 and 6.13); Citro Tub
+        // plays Gone Fishin's game since Dec 21 (77, section 6).
         'citro-tub',
         'firefly-catch',
         // The four new opportunity games (48, section 9).
@@ -70,7 +70,6 @@ describe('47 section 5.1: which are on', () => {
         'resourceMemory',
         'roccoShellGame',
         'snakeSlots',
-        'citroTub',
         'fireflyCatch',
         'cairnStacker',
         'raccoonCards',
@@ -149,13 +148,13 @@ describe('47 section 5.2 and 5.4: everyone plays and keeps their own winnings', 
 
 describe('47 section 5.2: one use each', () => {
   it('the card stays face up for the others; a later hiker gets it, one who used it passes through', () => {
-    const s = opened('gone-fishin');
+    const s = opened('citro-tub');
     const done = run(s, {
       type: 'resolveMinigameOpportunity',
       wins: { ash: { energy: 2 }, birch: {} },
     });
     const placed = done.section.tiles.L!.revealedCard;
-    expect(placed).toMatchObject({ cardId: 'gone-fishin' });
+    expect(placed).toMatchObject({ cardId: 'citro-tub' });
     expect(placed?.usedBy?.sort()).toEqual(['ash', 'birch']);
 
     // Ash lands again: nothing opens.
@@ -167,7 +166,7 @@ describe('47 section 5.2: one use each', () => {
     place(done, 'cedar', 'L');
     revealTile(done, 'L', ['cedar']);
     expect(done.challenge).toMatchObject({
-      cardId: 'gone-fishin',
+      cardId: 'citro-tub',
       hikerIds: ['cedar'],
       faceUp: true,
     });

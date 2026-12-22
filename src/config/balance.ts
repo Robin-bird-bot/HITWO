@@ -9997,9 +9997,10 @@ export const BALANCE = {
     },
 
     /**
-     * Gone Fishin’ (the old Citro Tub; 47, section 6.5; reworked in 48,
-     * section 6.12): the arcade hook game. Arrows move the hook along the
-     * top, Space drops it; resources float by left to right in three lanes,
+     * Citro Tub, the game with the id `goneFishin` (Gone Fishin’ of 48,
+     * section 6.12, in the tub: 77-new-hikers-citro-tub-and-sounds.md,
+     * section 6): the arcade hook game. Arrows move the hook along the top,
+     * Space drops it; Citro bottles drift left to right in three lanes,
      * chests lie on the bottom, and the first thing hooked is reeled in with
      * the tension bar, which waits `reelWaitSec` before it starts to move.
      * By tier: casts, how long the catch bar takes to fill, the green zone's
@@ -10049,25 +10050,39 @@ export const BALANCE = {
       lowSec: 0.8,
       /** The catch (or the empty hook) coming up, before the next cast. */
       afterSec: 1.4,
-    },
-
-    /**
-     * Citro Tub (48, section 6.12): a top view of bottles in an ice tub. Pick
-     * one: its label shows 0–3 Energy, or Morale, or Appetite. Pure luck.
-     * One pick each; more for `extraCost` caps each, at most `extraMax` extra
-     * picks across the party (Wyatt). Each hiker gets a full tub. Morale
-     * bottles give the prize ladder's small Morale, Appetite bottles its
-     * medium Energy-or-Appetite number, by tier. TODO(wyatt): the bottles,
-     * the weights and the times.
-     */
-    citroTub: {
-      extraCost: 2,
-      extraMax: 5,
-      bottles: 9,
-      weights: { energy0: 15, energy1: 30, energy2: 20, energy3: 10, morale: 15, appetite: 10 },
-      /** The bottle lifting out and its label showing; then a pause before the next hiker. */
-      revealSec: 1.1,
-      afterSec: 1.2,
+      /**
+       * Each depth's reel, as a share of the tier's (77, section 6.3): the
+       * catch bar's time, the green zone's size and how fast it drifts. The
+       * lanes are top, middle and deep; a chest is on the bottom.
+       * TODO(wyatt): the [0.7]/[1.2], [1.35]/[0.85] and [1.7]/[0.7]/[1.3].
+       */
+      depths: {
+        top: { fill: 0.7, zone: 1.2, zoneSpeed: 1 },
+        middle: { fill: 1, zone: 1, zoneSpeed: 1 },
+        deep: { fill: 1.35, zone: 0.85, zoneSpeed: 1 },
+        chest: { fill: 1.7, zone: 0.7, zoneSpeed: 1.3 },
+      },
+      /**
+       * What a bottle holds, rolled when it's made (weights; 77, section
+       * 6.3): a resource, a stat (Energy, Morale or Appetite, a third each)
+       * or a condition (Energized, Inspired or Happy, a third each).
+       * TODO(wyatt): the [50] / [35] / [15], and the thirds (Claude's call).
+       */
+      holds: { resource: 50, stat: 35, condition: 15 },
+      /**
+       * A Morale bottle: the prize ladder's small Morale and this much more,
+       * top, middle and deep. TODO(wyatt): the [+1] and [+2].
+       */
+      moraleMore: [0, 1, 2] as readonly number[],
+      /**
+       * A condition bottle, top, middle and deep: Energized's stacks, or
+       * Inspired's and Happy's phases. TODO(wyatt): the [1] / [2] / [3].
+       */
+      conditions: [1, 2, 3] as readonly number[],
+      /** How long a won Energized lasts, in days. TODO(wyatt): Claude's call ([1]). */
+      energizedDays: 1,
+      /** The demo bot fishes for a chest this often (77, section 6.3). TODO(wyatt): the [25]%. */
+      botChest: 0.25,
     },
 
     // ── The December 5 games (48-hikers-games-and-gallery.md, section 9). Every number is a first guess: TODO(wyatt). ──

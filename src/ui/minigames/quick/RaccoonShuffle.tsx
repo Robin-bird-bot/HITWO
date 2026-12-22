@@ -15,10 +15,11 @@
  * the woods (22-minigame-revisions.md, section 1.2; mockup 34): a dashed
  * gap and a TAKEN! tag stay where it stood, and it can't be picked.
  *
- * **Giving** (Rocco's Shell Game, 48-hikers-games-and-gallery.md, section
- * 6.10): the same screen, but the cards are prizes (a plus, not a minus),
- * Rocco watches from the corner, the hauled bin is a prize bin, and a pick
- * wins what's on the card.
+ * **Giving** (Raccoon Shuffle, the opportunity; was Rocco's Shell Game:
+ * 48-hikers-games-and-gallery.md, section 6.10, and 77, section 7): the same
+ * screen and name, but the cards are prizes (a plus, not a minus), the hauled
+ * bin is a prize bin, and a pick wins what's on the card. No Rocco
+ * (TODO(wyatt): 77 §13, the opportunity has no Rocco).
  */
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
@@ -56,8 +57,6 @@ import styles from './RaccoonShuffle.module.css';
 import { TurnBar } from './TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from './useQuick';
 import { prepNumber } from '../../../minigames/prepare';
-import { Rocco } from '../roccoShellGame/Rocco';
-import { Scene } from '../shell/GameShell';
 import { PHONE } from './phoneRaccoonShuffle';
 import { PHONE as PHONE_ROCCO } from '../roccoShellGame/phoneRoccoShellGame';
 import { usePhoneInput } from '../phone/usePhoneInput';
@@ -89,10 +88,10 @@ export function RaccoonShuffle({
   still = false,
   giving = false,
 }: PuzzleRunProps & {
-  /** Rocco's Shell Game: the raccoons hold prizes to win. */
+  /** The opportunity (was Rocco's Shell Game): the raccoons hold prizes to win. */
   giving?: boolean;
 }) {
-  // Phone mode (60, section 8): tap a bin (Rocco's Shell Game has its own scheme).
+  // Phone mode (60, section 8): tap a bin (the opportunity has its own scheme).
   usePhoneInput(giving ? PHONE_ROCCO : PHONE);
   const tier = tierOf(settings);
   const nightPick = pickOf(settings, 'night');
@@ -415,11 +414,6 @@ export function RaccoonShuffle({
         onContextMenu={(e) => e.preventDefault()}
       >
         <img className={`${ui.sprite} ${q.bg}`} src={art('bg.png')} alt="" draggable={false} />
-        {giving && (
-          <Scene>
-            <Rocco x={294} y={44} />
-          </Scene>
-        )}
         {onTurn &&
           [...game.bins]
             .sort((a, b) => Number(posOf(a.id).over) - Number(posOf(b.id).over))
@@ -457,9 +451,7 @@ export function RaccoonShuffle({
         </p>
 
         {/* The top HUD. */}
-        <div className={`${ui.box} ${hud.name}`}>
-          {giving ? 'ROCCO’S SHELL GAME' : 'RACCOON SHUFFLE'}
-        </div>
+        <div className={`${ui.box} ${hud.name}`}>RACCOON SHUFFLE</div>
         <div className={`${ui.box} ${hud.meter}`}>
           <span>{word}</span>
           <Bar value={bar} live={game.phase === 'show' || game.phase === 'shuffle'} />

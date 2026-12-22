@@ -5,7 +5,7 @@
  * lines, the last chip reads "+N MORE" and tapping the row lists them all.
  */
 import type { Change } from '../../engine/changes';
-import { counted } from '../../minigames/prizes/prizes';
+import { conditionWords, counted } from '../../minigames/prizes/prizes';
 import { tierLabel, type ItemPrize, type MinigameResult, type Win } from '../../minigames/types';
 
 /** The chips' room on a line (scene px), and a pixel-font letter's width at their size. */
@@ -54,7 +54,7 @@ export function winChanges(w: Win | undefined, found: readonly string[] = []): C
     out.push({ kind: 'item', key: `i:${i}:${k}`, text: itemChip(i, w), count: 1, gain: true }),
   );
   for (const c of w?.conditions ?? [])
-    out.push({ kind: 'condition', key: `c:${c.id}`, text: c.id.toUpperCase(), gain: true });
+    out.push({ kind: 'condition', key: `c:${c.id}`, text: conditionWords(c), gain: true });
   if (w?.xp) out.push({ kind: 'xp', key: 'xp', text: 'XP', count: w.xp, gain: true });
   return out;
 }

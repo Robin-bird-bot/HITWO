@@ -1,7 +1,7 @@
 /**
  * The December 5 opportunities (48-hikers-games-and-gallery.md, sections
- * 6.12 and 6.13): Citro Tub's extra picks paid in caps from the party purse,
- * and Firefly Catch, an opportunity now, in saves made while it was a
+ * 6.12 and 6.13): Citro Tub's conditions (it plays Gone Fishin's game now:
+ * 77-new-hikers-citro-tub-and-sounds.md, section 6), and Firefly Catch, an opportunity now, in saves made while it was a
  * challenge (in the pool, on a tile, or open).
  */
 import { describe, expect, it } from 'vitest';
@@ -30,45 +30,45 @@ function reload(s: GameState): GameState {
   return loaded.state;
 }
 
-describe('Citro Tub: extra picks cost caps from the party purse', () => {
-  it('takes the caps each hiker paid, and their end-screen row shows it as a loss', () => {
+describe('Citro Tub: its bottles’ conditions (77-new-hikers-citro-tub-and-sounds.md, section 6.3)', () => {
+  it('Energized comes in stacks, Inspired and Happy for phases, and the end screen shows them', () => {
+    const s = opened('citro-tub');
+    expect(s.challenge?.cardId).toBe('citro-tub');
+    const after = run(s, {
+      type: 'resolveMinigameOpportunity',
+      wins: {
+        ash: { conditions: [{ id: 'energized', length: 1, unit: 'days', stacks: 3 }] },
+        birch: {
+          conditions: [
+            { id: 'inspired', length: 2, unit: 'phases' },
+            { id: 'happy', length: 1, unit: 'phases' },
+          ],
+        },
+      },
+    });
+    expect(hiker(after, 'ash').conditions.find((c) => c.id === 'energized')).toMatchObject({
+      stacks: 3,
+      remaining: 1,
+      unit: 'days',
+    });
+    expect(hiker(after, 'birch').conditions.find((c) => c.id === 'inspired')).toMatchObject({
+      remaining: 2,
+      unit: 'phases',
+    });
+    expect(hiker(after, 'birch').conditions.some((c) => c.id === 'happy')).toBe(true);
+    const changes = changesBetween(s, after, ['ash', 'birch']);
+    expect(changes.ash?.length).toBeGreaterThan(0);
+  });
+
+  it('plays Gone Fishin’s hook game, and the luck game’s caps are gone', () => {
     const s = opened('citro-tub');
     s.caps = 6;
     const after = run(s, {
       type: 'resolveMinigameOpportunity',
-      wins: { ash: { energy: 2, capsPaid: 4 }, birch: { morale: 1, capsPaid: 2 } },
+      wins: { ash: { energy: 2 }, birch: { morale: 1 } },
     });
-    expect(after.caps).toBe(0);
-    expect(hiker(after, 'ash').stats.energy).toBe(7);
-    expect(hiker(after, 'birch').stats.morale).toBe(6);
-    const lost = after.log.filter((e) => e.kind === 'lost' && e.caps);
-    expect(lost.map((e) => (e.kind === 'lost' ? [e.hikerId, e.caps] : []))).toEqual([
-      ['ash', 4],
-      ['birch', 2],
-    ]);
-    const changes = changesBetween(s, after, ['ash', 'birch']);
-    expect(changes.ash).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ kind: 'caps', count: -4, gain: false, text: 'CAPS' }),
-      ]),
-    );
-  });
-
-  it('refuses caps the party doesn’t have, and a number that isn’t one', () => {
-    const s = opened('citro-tub');
-    s.caps = 3;
-    expect(
-      validateAction(s, {
-        type: 'resolveMinigameOpportunity',
-        wins: { ash: { capsPaid: 2 }, birch: { capsPaid: 2 } },
-      }),
-    ).toBe('The party doesn’t have the caps.');
-    expect(
-      validateAction(s, { type: 'resolveMinigameOpportunity', wins: { ash: { capsPaid: -1 } } }),
-    ).toBe('That isn’t a number of caps.');
-    expect(
-      validateAction(s, { type: 'resolveMinigameOpportunity', wins: { ash: { capsPaid: 2 } } }),
-    ).toBeNull();
+    expect(after.caps).toBe(6);
+    expect(validateAction(s, { type: 'resolveMinigameOpportunity', wins: { ash: {} } })).toBeNull();
   });
 });
 

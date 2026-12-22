@@ -57,11 +57,10 @@ export interface OpportunityWin {
   itemTier?: number;
   /** Party XP (Cocoa Counter's top prize; 53, section 18). */
   xp?: number;
-  conditions?: { id: string; length: number; unit: 'phases' | 'days' }[];
+  /** `stacks`: Energized's stacks (Citro Tub's bottles; 77, section 6.3). */
+  conditions?: { id: string; length: number; unit: 'phases' | 'days'; stacks?: number }[];
   /** Resources the game took as a stake (Snake Slots' spins), by id, one each. */
   paid?: string[];
-  /** Caps paid from the party purse (Citro Tub's extra picks, 48 section 6.12). */
-  capsPaid?: number;
 }
 
 export interface ResolveOpportunityAction {
@@ -139,10 +138,6 @@ export function validateResolveOpportunity(
   const card = openMinigameCard(open);
   if (!open || !card || card.kind !== 'opportunity') return 'There’s no minigame opportunity open.';
   const here = new Map(challengeHikers(state, open).map((h) => [h.id, h]));
-  // Caps paid (Citro Tub's extra picks) come from the party purse, all together.
-  const caps = Object.values(action.wins).map((w) => w.capsPaid ?? 0);
-  if (caps.some((n) => n < 0 || !Number.isInteger(n))) return 'That isn’t a number of caps.';
-  if (caps.reduce((a, b) => a + b, 0) > state.caps) return 'The party doesn’t have the caps.';
   const prepared = validatePrepSpend([...here.values()], action.spent ?? []);
   if (prepared) return prepared;
   for (const [id, win] of Object.entries(action.wins)) {
@@ -184,19 +179,6 @@ export function giveWin(
       cause: `${cause}: spins`,
     });
   }
-  // Caps paid from the party purse (Citro Tub's extra picks).
-  const capsPaid = Math.min(state.caps, Math.max(0, win.capsPaid ?? 0));
-  if (capsPaid > 0) {
-    state.caps -= capsPaid;
-    pushEvent(state, {
-      kind: 'lost',
-      hikerId: h.id,
-      resources: [],
-      items: [],
-      caps: capsPaid,
-      cause,
-    });
-  }
   // Resources into their own pack, as far as it has room.
   const wanted = (win.resources ?? []).filter(isResource);
   const room = Math.max(0, resourceLimit(state, h) - resourceCount(h));
@@ -219,7 +201,10 @@ export function giveWin(
     const n = win[stat] ?? 0;
     if (n) changeStat(state, h, stat, n, cause);
   }
-  for (const c of win.conditions ?? []) addCondition(state, h, c.id, c.length, c.unit, cause);
+  for (const c of win.conditions ?? []) {
+    const stacks = Math.max(1, Math.floor(c.stacks ?? 1));
+    addCondition(state, h, c.id, c.length, c.unit, cause, stacks > 1 ? { stacks } : {});
+  }
   // Party XP, as a card's reward gives it (bonuses and all), into the party bar.
   const xp = Math.max(0, Math.floor(win.xp ?? 0));
   if (xp > 0) gainXp(state, h, xp, 'reward', cause);

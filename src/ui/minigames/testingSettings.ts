@@ -21,11 +21,29 @@ export const TEST_HIKERS: readonly string[] = [
 
 type Stored = Partial<Record<string, Partial<Record<string, unknown>>>>;
 
+/** Where the stored settings say which of the drops below they've had. */
+const MARK = '_version';
+const VERSION = 2;
+
+/**
+ * Settings dropped once, when the games under them changed: the old Citro
+ * Tub's, on the testing tab and on its Gallery tile (which plays Gone
+ * Fishin's game now), and the Gone Fishin' card's tile, which is gone
+ * (77-new-hikers-citro-tub-and-sounds.md, section 6.4).
+ */
+const DROPPED: readonly string[] = ['citroTub', 'citro-tub', 'gone-fishin'];
+
 function readAll(storage: StorageLike | undefined): Stored {
   try {
     const text = storage?.getItem(TESTING_KEY);
     const data: unknown = text ? JSON.parse(text) : {};
-    return data && typeof data === 'object' && !Array.isArray(data) ? (data as Stored) : {};
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
+    const all = { ...(data as Stored) };
+    if (all[MARK]?.v !== VERSION) {
+      for (const key of DROPPED) delete all[key];
+      all[MARK] = { v: VERSION };
+    }
+    return all;
   } catch {
     return {};
   }

@@ -575,7 +575,6 @@ describe('47 section 4: It’s Showtime! and Spookwave', () => {
       'snakeSlots',
       'pineconePlinko',
       'goneFishin',
-      'citroTub',
       'fireflyCatch',
     ]) {
       expect(minigamePieces(id)[0]).toBe('opportunity');

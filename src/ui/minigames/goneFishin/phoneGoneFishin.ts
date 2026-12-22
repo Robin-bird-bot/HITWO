@@ -1,5 +1,5 @@
 /**
- * Gone Fishin’ on a phone (60-phone-controls.md, sections 8 and 8.9): its scheme,
+ * Citro Tub (the game `goneFishin`) on a phone (60-phone-controls.md, sections 8 and 8.9): its scheme,
  * beside the component (which calls `usePhoneInput(PHONE)`).
  */
 import type { PhoneScheme } from '../phone/scheme';

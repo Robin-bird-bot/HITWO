@@ -649,12 +649,13 @@ export function renameItemIds(v: unknown, map: Readonly<Record<string, string>>)
 
 /**
  * Cards renamed on Dec 5, old id → new id. Applied in one pass, so the old
- * opportunity becomes Bountiful before the challenge takes its name.
+ * opportunity becomes Bountiful before the challenge takes its name. The
+ * hook game's card, Citro Tub then, was Gone Fishin' from here until Dec 21,
+ * when it took the name Citro Tub back (77, section 11), so it keeps its id.
  */
 export const RENAMED_CARDS: Readonly<Record<string, string>> = {
   'abandoned-ranger-station': 'bountiful-ranger-station',
   'creepy-ranger-station': 'abandoned-ranger-station',
-  'citro-tub': 'gone-fishin',
   beekout: 'honey-beekout',
 };
 
