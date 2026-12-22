@@ -191,7 +191,7 @@ export function TeamBuilderWindow({
         box={{ left: 120, top: 40, width: 1360, height: 920 }}
         onClose={onClose}
       >
-        <div className={styles.body} data-tut="team-builder">
+        <div className={styles.body}>
           <section className={styles.yours}>
             <span className={`${parch.pix} ${styles.label}`}>YOUR TEAM</span>
             <div className={styles.bigSpots}>
@@ -211,7 +211,6 @@ export function TeamBuilderWindow({
               className={`${parch.btn} ${parch.go} ${styles.pick}`}
               style={{ '--c': '#2E7D6B' } as CSSProperties}
               data-team-pick
-              data-tut="team-pick"
               data-sound="select.go"
               onClick={() => onPick(yours)}
             >
@@ -232,7 +231,7 @@ export function TeamBuilderWindow({
             </div>
           </section>
 
-          <section className={styles.classes} data-tut="team-classes">
+          <section className={styles.classes}>
             <span className={`${parch.pix} ${styles.label}`}>DRAG A CLASS ONTO A LINEUP</span>
             <div className={styles.classStrip}>
               {CLASS_IDS.map((cls) => (

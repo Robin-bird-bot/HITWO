@@ -174,7 +174,6 @@ import { WeatherScreen } from '../weather/WeatherScreen';
 import { HikeEnd, HikeEndStamps, PreviewEnd } from '../summit/HikeEnd';
 import { summitPreview, useSummitPreview } from '../summit/summitPreview';
 import { useRunClock } from '../runClock/useRunClock';
-import { emitTut } from '../tutorial/bus';
 import { StationScreen } from '../station/StationScreen';
 import { stationArt } from '../station/stationArt';
 import { ScavengeWindow } from '../scavenge/ScavengeWindow';
@@ -939,7 +938,6 @@ export function GameScreen({
       if (id === selected?.id) setWheelOpen((o) => !o);
       setAbilitiesOpen(false);
       select(id);
-      emitTut('selectHiker', id);
       return;
     }
     const next = toggleInGroup(group, selected?.id ?? null, id);

@@ -1,7 +1,6 @@
 /**
  * The other blank moments in a hike, fixed the same way (63-phone-patch.md,
- * section 8): the station's pictures load ahead, the tutorial's trail opens
- * on the loading screen, and the slots' maps, the hiker cards' art and the
+ * section 8): the station's pictures load ahead, and the slots' maps, the hiker cards' art and the
  * posters fade in when they arrive instead of popping. There's no DOM here,
  * so the lists, the refs (on stand-in elements), the markup and the sources
  * are checked.
@@ -12,7 +11,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ASSETS } from '../../config/assets';
 import { STATION_THEME_BY_ID } from '../../content/stations';
 import { fixtureGame, run } from '../../engine/test/fixtures';
-import { opensOnLoading } from '../../tutorial/setups';
 import { HikerCard } from '../hikers/HikerCard';
 import { Poster } from '../reveal/Poster';
 import { shelfGoods } from '../station/shelf';
@@ -20,14 +18,11 @@ import { FOREST, stationArt, stationRoomArt } from '../station/stationArt';
 import { isLoaded, whenLoaded } from './decode';
 import { ART_FADE, ART_WAIT, bgFadeRef, imgFadeRef } from './fade';
 import css from './FadeIn.module.css?raw';
-import { loadingShown } from './loadingShown';
 import gameScreen from '../game/GameScreen.tsx?raw';
-import loadingScreen from './LoadingScreen.tsx?raw';
 import preload from './preload.ts?raw';
 import stationRoom from '../station/StationRoom.tsx?raw';
 import counter from '../station/Counter.tsx?raw';
 import shelfCss from '../station/Shelf.module.css?raw';
-import tutorialApp from '../tutorial/TutorialApp.tsx?raw';
 import slotsWindow from '../menu/SlotsWindow.tsx?raw';
 import hikerCard from '../hikers/HikerCard.tsx?raw';
 import artTab from '../gallery/ArtTab.tsx?raw';
@@ -110,35 +105,6 @@ describe('1. the station’s pictures load ahead', () => {
     expect(counter.match(/ref=\{imgFadeRef\}/g)?.length).toBe(3);
     // The shelf's own transition keeps the fade.
     expect(shelfCss).toMatch(/opacity var\(--fade-sec, 0\.2s\) ease-out;/);
-  });
-});
-
-describe('2. the tutorial’s trail opens on the loading screen', () => {
-  it('come to from another screen (or started there), not between subsections', () => {
-    expect(opensOnLoading(null, 'game')).toBe(true);
-    expect(opensOnLoading('pack', 'game')).toBe(true);
-    expect(opensOnLoading('menu', 'game')).toBe(true);
-    expect(opensOnLoading('game', 'game')).toBe(false);
-    expect(opensOnLoading('game', 'menu')).toBe(false);
-    expect(opensOnLoading(null, 'select')).toBe(false);
-  });
-
-  it('the game screen gets `entering`, and Ranger Finn waits behind the loading screen', () => {
-    expect(tutorialApp).toMatch(/<GameScreen[^>]*entering=\{entering\}/);
-    expect(tutorialApp).toMatch(/\{!loading && \(\s*<TutorialOverlay/);
-    expect(loadingScreen).toMatch(/useLayoutEffect\(\(\) => loadingShown\.enter\(\), \[\]\)/);
-  });
-
-  it('the loading screen says it’s up while mounted, once', () => {
-    expect(loadingShown.get()).toBe(false);
-    const leave = loadingShown.enter();
-    const leave2 = loadingShown.enter();
-    expect(loadingShown.get()).toBe(true);
-    leave();
-    leave();
-    expect(loadingShown.get()).toBe(true);
-    leave2();
-    expect(loadingShown.get()).toBe(false);
   });
 });
 

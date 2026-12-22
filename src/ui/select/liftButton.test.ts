@@ -152,12 +152,11 @@ describe('ADD TO PARTY (69, section 2)', () => {
     );
   });
 
-  it('one row: ◂ TURN · ADD TO PARTY · TURN ▸, part of the tutorial’s lifted card', () => {
+  it('one row: ◂ TURN · ADD TO PARTY · TURN ▸', () => {
     const row = source.slice(source.indexOf('className={styles.turnButtons}'));
     const order = ['◂ TURN', '<PartyButton', 'TURN ▸'].map((s) => row.indexOf(s));
     expect(order.every((at) => at > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(row.slice(0, row.indexOf('◂ TURN'))).toContain('data-tut="lifted-card"');
   });
 
   it('Locked and WIP cards have no button', () => {

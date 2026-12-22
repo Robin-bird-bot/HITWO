@@ -46,7 +46,6 @@ export function DayPill({ state, phone = false }: { state: GameState; phone?: bo
     <>
       <div
         className={`${styles.pill} ${styles.centered}`}
-        data-tut="day-pill"
         data-phone={phone || undefined}
         style={phone ? { left: middle, top: edge, minWidth: TOP.dayWidth } : { left: 768, top: 16 }}
         aria-label={`Day ${state.day}, ${PHASE_ICON[state.phase].name}`}
@@ -70,7 +69,6 @@ export function DayPill({ state, phone = false }: { state: GameState; phone?: bo
           ref={buttonRef}
           type="button"
           className={styles.weatherButton}
-          data-tut="weather"
           aria-label={`Weather: ${today.title.toLowerCase()}. Show the forecast`}
           aria-expanded={weatherOpen}
           onClick={() => setWeatherOpen((o) => !o)}

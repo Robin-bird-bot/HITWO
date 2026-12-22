@@ -63,7 +63,6 @@ import {
   renameCustomPreset,
   deleteCustomPreset,
   setLastCustom,
-  finishLesson,
   putPass,
   readPasses,
   readSlotText,
@@ -154,8 +153,6 @@ export interface PassStore {
   deleteCustomPreset(passId: string, index: number): void;
   /** A Custom hike's START: the setup the window opens on next time. */
   setLastCustom(passId: string, rules: CustomRules): void;
-  /** A tutorial lesson was finished (49, section 9.1). */
-  finishLesson(passId: string, lessonId: string): void;
   /** A path picked in a Pick theme's Daily window (76, section 1.4), for that day. */
   pickDailyPath(passId: string, day: string, hikerId: string, treeId: string): void;
   /** A code typed into Settings (codes.ts): what to say about it. */
@@ -413,9 +410,6 @@ export function createPassStore({
     },
     setLastCustom(passId, rules) {
       update(passId, (p) => setLastCustom(p, rules));
-    },
-    finishLesson(passId, lessonId) {
-      update(passId, (p) => finishLesson(p, lessonId));
     },
     pickDailyPath(passId, day, hikerId, treeId) {
       update(passId, (p) => withDailyPath(p, day, hikerId, treeId));

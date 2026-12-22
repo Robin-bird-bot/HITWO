@@ -95,7 +95,7 @@ export function Stage({
     return () => observer.disconnect();
   }, []);
 
-  // The live stage, for what sits outside it (the tutorial's overlay) or above it (70, section 12).
+  // The live stage, for what sits above it (70, section 12).
   const [id] = useState(() => Symbol('stage'));
   useLayoutEffect(() => publishStage(id, { fit, layout }), [id, fit, layout]);
   useLayoutEffect(() => () => unpublishStage(id), [id]);

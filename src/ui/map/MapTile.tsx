@@ -175,7 +175,6 @@ export const MapTile = memo(function MapTile({
         labelOnHover={checkpointLabelOnHover}
         drop={drop}
         illustrated={illustrated}
-        tileId={tile.id}
       />
     );
   }
@@ -183,7 +182,6 @@ export const MapTile = memo(function MapTile({
     return (
       <div
         className={styles.tile}
-        data-tut={`tile-${tile.id}`}
         data-smog=""
         style={{
           left: at.x - HEX.w / 2,
@@ -243,7 +241,6 @@ export const MapTile = memo(function MapTile({
   return (
     <div
       className={styles.tile}
-      data-tut={`tile-${tile.id}`}
       style={{
         left: at.x - HEX.w / 2,
         top: at.y - HEX.h / 2,
@@ -363,14 +360,13 @@ export const MapTile = memo(function MapTile({
         // Illustrated: a small tent stamp beside the hex (Phase 10.6).
         <img
           className={styles.shelterStamp}
-          data-tut="shelter"
           src={TENT_STAMP}
           alt=""
           {...tipProps(shelterWords(tile))}
           draggable={false}
         />
       ) : tile.shelters?.length ? (
-        <div className={styles.shelter} data-tut="shelter" {...tipProps(shelterWords(tile))}>
+        <div className={styles.shelter} {...tipProps(shelterWords(tile))}>
           <Icon name="tent" size={13} strokeWidth={2.5} />
           <span className={styles.shelterNights}>{tile.shelters[0]?.deploymentsLeft ?? 0}</span>
         </div>
@@ -417,7 +413,6 @@ export const MapTile = memo(function MapTile({
           type="button"
           className={styles.revealed}
           data-kind="kiosk"
-          data-tut="infoboard-button"
           {...tipProps('Trail Infoboard: see this biome’s challenges.')}
           aria-label="Open the Trail Infoboard"
           onPointerDown={(e) => e.stopPropagation()}
@@ -580,10 +575,8 @@ function CheckpointTile({
   labelOnHover,
   drop,
   illustrated,
-  tileId,
 }: {
   at: Point;
-  tileId: string;
   info: CheckpointInfo;
   reach?: 'ok' | 'blocked';
   reachLabel: string;
@@ -603,7 +596,6 @@ function CheckpointTile({
     <div className={styles.checkpointGroup} data-label={labelOnHover ? 'hover' : 'always'}>
       <div
         className={styles.tile}
-        data-tut={`tile-${tileId}`}
         style={{ left: at.x - w / 2, top: at.y - h / 2, width: w, height: h }}
         {...tipProps(
           info.loop

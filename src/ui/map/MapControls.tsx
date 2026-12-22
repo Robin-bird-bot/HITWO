@@ -186,7 +186,6 @@ export function MapControls({
     <>
       <div
         className={styles.tools}
-        data-tut="map-tools"
         data-folded={folded || undefined}
         data-below={below || undefined}
         data-side={side}
@@ -232,7 +231,6 @@ export function MapControls({
                   type="button"
                   className={styles.tool}
                   data-tool="legend"
-                  data-tut="legend"
                   aria-pressed={showLegend}
                   data-on={showLegend || undefined}
                   title="What the lines on the map mean"

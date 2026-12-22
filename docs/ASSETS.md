@@ -168,6 +168,7 @@ The sky is a CSS gradient that changes with the phase (see "UI patterns" in the 
 - **Phase 12e's new steps and trinkets** (`42-phase-12e.md`, sections 12 and 20): Duke's and Brutus's steps, Mom's Travel Planner and MBA levels, and Wink's Smith Path have no icons yet (each shows its badge shape with the class glyph). The four catalogues use the Instruction Manual's picture as a placeholder.
 - **Title art** (`assets/title/`, copied to `public/assets/title/`): the pixel logo (`title-logo.png`, 230 × 74), the acorn cursor (`title-cursor-acorn.png`, 7 × 9) and the SOON tag (`title-soon-tag.png`, 20 × 9), all shown at 5× with crisp pixels. The scene behind them is drawn in code from a fixed seed (`39-phase-12c.md`, section 24). Logo 4 (`public/assets/ui/logo-4-mint-grown-over.png`) stays in the assets.
 - **Silkscreen** (`assets/fonts/silkscreen-latin-400-normal.woff2`, copied to `public/assets/fonts/`): the title menu's pixel font. SIL Open Font License, beside it as `silkscreen-OFL.txt`.
+- **Poppins** (`public/assets/fonts/poppins-400.woff2`, `-500`, `-700` and `-400i`) and **Archivo Black** (`archivo-black.woff2`): the booklet's words and its headings, tabs and buttons, like Wyatt's pamphlet (`78-the-booklet.md`, section 4.5). Used only in the booklet. SIL Open Font License, beside them as `poppins-OFL.txt` and `archivo-black-OFL.txt`.
 
 ## Phase 12g: the new biomes' ambience and the slurps
 
@@ -260,6 +261,12 @@ The sky is a CSS gradient that changes with the phase (see "UI patterns" in the 
   - `mg-birdDecoy-1`…`5`: other birds' calls (warbles and buzzy calls) from his other two recordings, for `mg.birdDecoy`.
   - Cut by `make_chirps.py` (with `find_chirps.py`, which finds single chirps in a recording), in the Dec 8 update's `mockups/tools/`. The recordings themselves aren't in the repo.
 
+## Dec 21: the booklet
+
+- **The cut-outs** (`78-the-booklet.md`, section 10), all Wyatt's: three sheets (`assets/booklet/art-sheet-1.png`, `-2.png`, `-3.png`, 3200 × 2000 on transparent) cut into 62 pieces. The full-size, trimmed originals are in `assets/booklet/cutouts/`; the game's copies, at most 640 px on the long side, are `public/assets/booklet/*.webp`. `src/content/booklet/art.ts` lists them, and `pages.ts` places them. Spares on no page yet: `golden-key`, `slot-hearts`, `trophy-watercolor`, `stump`, `camp-stove-red`.
+- **The pamphlet** (`assets/booklet/pamphlet-page-175.png`, `-176.png`): two pages of the card game's pamphlet, the booklet's look.
+- **Also used:** `backgrounds/239-forest-misty.webp` (the backdrop's pines) and `title/title-cursor-acorn.png` (the secret line's acorn).
+
 ## Still missing
 
 - **Bigger icon:** a hi-res mushroom.
@@ -298,4 +305,5 @@ Until real art arrives, use clearly marked placeholders.
 - **Edit Undo:** freeware from Brian Kent. See `fonts/edit-undo-README.txt`.
 - **Game Quotes:** © Typia Nesia. Wyatt confirmed his license covers use in the game on the web.
 - **Silkscreen** (the title menu, Phase 12c): SIL Open Font License, © The Silkscreen Project Authors. See `fonts/silkscreen-OFL.txt`.
+- **Poppins** and **Archivo Black** (the booklet, Dec 21): SIL Open Font License. See `public/assets/fonts/poppins-OFL.txt` and `archivo-black-OFL.txt`.
 - **DM Sans** and **Fraunces** (the illustrated map's place names, italic 600, Phase 10.5): SIL Open Font License, bundled from the `@fontsource` npm packages, so nothing to copy into `public/`.

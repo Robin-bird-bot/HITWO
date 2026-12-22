@@ -296,6 +296,8 @@ Cards take their posters' titles. **Only the names change, never the ids**: `mg(
 
 ## 9. The tutorial
 
+Replaced by the booklet (78-the-booklet.md), Dec 21.
+
 ### 9.1 Where it starts
 
 - **Singleplayer → How Do You Hike? → Tutorial** stops saying COMING SOON and opens the **Tutorials** window: a parchment window like How Do You Hike?, kicker `TUTORIAL · <PASS NAME>`.

@@ -1,21 +1,11 @@
 /**
  * The hike's phone drawers as a state (70-phone-hike.md, sections 4–7 and
  * 11): one at a time; ✕, a swipe, a tap on the map or a window closes it;
- * the strip's taps and long-presses; the grid look's bag; the swipe's [60];
- * and a tutorial step that points inside the bag drawer opening it (section 12).
+ * the strip's taps and long-presses; the grid look's bag; and the swipe's [60].
  */
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
-import { setStepTargets, stepTargets } from '../tutorial/stepTargets';
-import {
-  drawerStep,
-  inBagDrawer,
-  NO_DRAWER,
-  swipeCloses,
-  tutorialDrawer,
-  type DrawerEvent,
-  type DrawerState,
-} from './drawers';
+import { drawerStep, NO_DRAWER, swipeCloses, type DrawerEvent, type DrawerState } from './drawers';
 
 const run = (s: DrawerState, ...events: DrawerEvent[]) => events.reduce(drawerStep, s);
 
@@ -124,45 +114,5 @@ describe('the swipe that closes a drawer (sections 5 and 6)', () => {
     expect(swipeCloses('right', 70, 90)).toBe(false);
     expect(swipeCloses('right', 90, 70)).toBe(true);
     expect(swipeCloses('left', -70, -90)).toBe(false);
-  });
-});
-
-describe('a tutorial step opens the drawer its target is in (section 12)', () => {
-  it('the bag, resources, equipped and trait buttons are in the bag drawer', () => {
-    for (const id of ['bag', 'resources', 'equipped', 'trait-buttons']) {
-      expect(inBagDrawer(id, false), id).toBe(true);
-      expect(inBagDrawer(id, true), id).toBe(true);
-      expect(tutorialDrawer([id], false)).toBe('bag');
-    }
-  });
-
-  it('Abilities and an action’s check only with the grid look (the wheel has them by the token)', () => {
-    expect(tutorialDrawer(['abilities'], true)).toBe('bag');
-    expect(tutorialDrawer(['confirm'], true)).toBe('bag');
-    expect(tutorialDrawer(['abilities'], false)).toBeNull();
-    expect(tutorialDrawer(['confirm'], false)).toBeNull();
-  });
-
-  it('anything else opens nothing: the strip, the turn card, the map, the wheel', () => {
-    expect(tutorialDrawer([], true)).toBeNull();
-    expect(
-      tutorialDrawer(
-        ['party-frames', 'panel-turn', 'map-tools', 'action-wheel', 'frame-ash'],
-        true,
-      ),
-    ).toBeNull();
-    // One of several is enough.
-    expect(tutorialDrawer(['panel-turn', 'equipped'], false)).toBe('bag');
-  });
-
-  it('the overlay’s targets reach the screens, and clear', () => {
-    expect(stepTargets()).toEqual([]);
-    setStepTargets(['bag', 'resources']);
-    expect(stepTargets()).toEqual(['bag', 'resources']);
-    const same = stepTargets();
-    setStepTargets(['bag', 'resources']);
-    expect(stepTargets()).toBe(same);
-    setStepTargets([]);
-    expect(stepTargets()).toEqual([]);
   });
 });

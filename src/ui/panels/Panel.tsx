@@ -50,7 +50,6 @@ export function Panel({
       style={{ ...rest, height: collapsed ? 'auto' : height, translate }}
       data-collapsed={collapsed}
       data-paper={paper || undefined}
-      data-tut={`panel-${id}`}
       aria-label={label}
       {...windowProps}
     >

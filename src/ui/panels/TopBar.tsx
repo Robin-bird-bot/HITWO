@@ -3,7 +3,7 @@
  * biome, day and phase with weather, the objective, and Abundance with caps.
  */
 import { setTraitWarnings, useTraitWarnings, type TraitWarnings } from '../app/traitWarnings';
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { sfx } from '../../audio/engine';
 import { CODE_LINES, type CodeSaid } from '../../store/codes';
 import { WEATHERS } from '../../content/weather';
@@ -59,6 +59,9 @@ import { PlantFlagsSetting } from '../cosmetics/PlantFlagsSetting';
 import { dayWords } from '../perfection/dayWords';
 import { MemoryLine } from '../debug/memoryStats';
 import { SuddenEnding } from '../debug/SuddenEnding';
+import { openBooklet } from '../booklet/bookletStore';
+import { preloadBookletFonts } from '../booklet/fonts';
+import { MenuIcon } from '../menu/menuIcons';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 
@@ -322,8 +325,18 @@ export function SettingsBody({
   const simpleReels = useDeviceSetting(SIMPLE_REELS_SETTING);
   const skipCraftReveal = useSkipCraftReveal();
   const moveOn = useMoveOn();
+  useEffect(preloadBookletFonts, []);
   return (
     <>
+      {/* The booklet, anywhere (78-the-booklet.md, section 8): from a hike, on its contents. */}
+      <button
+        type="button"
+        className={styles.booklet}
+        onClick={() => openBooklet(menu ? undefined : 'contents')}
+      >
+        <MenuIcon name="tutorial" size={34} />
+        THE BOOKLET
+      </button>
       <SoundSettings />
       {/* Phone mode's switches (60-phone-controls.md, section 2), in both lists. */}
       <ControlsSettings />
@@ -776,7 +789,7 @@ export function MenuButton(props: MenuProps) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   return (
-    <div className={styles.menuWrap} data-tut="menu-button">
+    <div className={styles.menuWrap}>
       <button
         ref={buttonRef}
         type="button"

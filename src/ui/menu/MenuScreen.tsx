@@ -83,7 +83,8 @@ import { CoopTurnsWindow } from './CoopTurnsWindow';
 import { firstColors } from '../coop/coopSetup';
 import type { CoopOrder } from '../../engine/coop';
 import { SlotsWindow } from './SlotsWindow';
-import { TutorialsWindow } from '../tutorial/TutorialsWindow';
+import { openBooklet } from '../booklet/bookletStore';
+import { preloadBookletFonts } from '../booklet/fonts';
 import { welcomeLine } from '../summit/capsWords';
 import { UnlockMark } from '../shop/LockMarks';
 import { NOTICE_OK } from '../shop/shopWords';
@@ -104,19 +105,15 @@ interface MenuScreenProps {
   onContinue(slot: SlotPlace): void;
   /** The Daily Challenge's Start (74, section 4.10): today's daily, straight to packing. */
   onDaily?(dayKey: string): void;
-  /** A new hike in this slot, at the level and length picked on How Hard? (none in the tutorial). */
+  /** A new hike in this slot, at the level and length picked on How Hard?. */
   onNewHike(slot: SlotIndex, level?: LevelPick): void;
   onSwitchPass(): void;
   /** Dev only: a picker for a hike with test hikers. */
   testPicker?: ReactNode;
-  /** The window open at the start (back from the tutorial: the Tutorials window). */
+  /** The window open at the start (an end screen's New hike: How Hard?). */
   startWindow?: MenuWindow;
   /** How Hard?'s slot, when it opens at the start (an end screen's New hike). */
   startSlot?: SlotIndex | null;
-  /** The Tutorials window's FULL TUTORIAL (null) or a lesson (its index). */
-  onTutorial?(lesson: number | null): void;
-  /** In the tutorial: the window it shows (Pick a Trail Slot), and nothing else opens. */
-  tutorialWindow?: MenuWindow;
   /** The Gallery's Minigames: the Minigame Gallery's own mode (50, section 1.1). */
   onMinigames?(): void;
   /** Shop: the Trading Post's own mode (55-medium-fixes-caps-and-the-shop.md, section 10.1). */
@@ -146,9 +143,7 @@ export function MenuScreen({
   testPicker,
   startWindow = null,
   startSlot = null,
-  onTutorial,
   onDaily,
-  tutorialWindow,
   onMinigames,
   onShop,
   onPassAndPlay,
@@ -157,8 +152,7 @@ export function MenuScreen({
 }: MenuScreenProps) {
   const reduced = useReducedMotion();
   const [now] = useState(() => new Date());
-  const [ownWin, setWin] = useState<MenuWindow>(startWindow);
-  const win = tutorialWindow !== undefined ? tutorialWindow : ownWin;
+  const [win, setWin] = useState<MenuWindow>(startWindow);
   const step = (event: MenuEvent) => setWin((w) => menuStep(w, event));
   // How Hard?'s slot (54-difficulty-storm-and-food.md, section 5.1), and the Custom Hike window's.
   const [hardSlot, setHardSlot] = useState<SlotIndex | null>(startSlot);
@@ -192,6 +186,10 @@ export function MenuScreen({
   const [note, setNote] = useState<string | null>(null);
   const noteTimer = useRef(0);
   useEffect(() => () => window.clearTimeout(noteTimer.current), []);
+  // The booklet's fonts load ahead when How Do You Hike? or Settings opens (78, section 4.5).
+  useEffect(() => {
+    if (win === 'modes' || win === 'settings') preloadBookletFonts();
+  }, [win]);
 
   const views = slotViews(pass, (slot) => passStore.peekSlot(pass.id, slot));
   const cont = continueSlot(pass, views);
@@ -404,7 +402,6 @@ export function MenuScreen({
                 ref={(el) => {
                   btnRefs.current[i] = el;
                 }}
-                data-tut={`menu-${b.id}`}
                 type="button"
                 className={styles.btn}
                 style={{ '--c': b.color } as CSSProperties}
@@ -454,7 +451,6 @@ export function MenuScreen({
         <button
           type="button"
           className={`${styles.chip} ${styles.passChip}`}
-          data-tut="pass-chip"
           data-cover={cover?.id}
           style={
             {
@@ -529,7 +525,8 @@ export function MenuScreen({
             setNewMode('custom');
             step('customMode');
           }}
-          onTutorial={() => step('tutorial')}
+          startHere={pass.record.finished === 0}
+          onTutorial={() => openBooklet()}
           daily={{ theme: daily.theme.name, state: dailyModeState(pass, today, dailyTry) }}
           onDaily={() => step('daily')}
           onClose={() => step('close')}
@@ -578,15 +575,6 @@ export function MenuScreen({
           onClose={() => step('close')}
         />
       )}
-      {win === 'tutorials' && (
-        <TutorialsWindow
-          passName={pass.name}
-          finished={pass.record.tutorials}
-          onStart={(lesson) => onTutorial?.(lesson)}
-          onBack={() => step('back')}
-          onClose={() => step('close')}
-        />
-      )}
       {(win === 'slotsContinue' || win === 'slotsNew') && (
         <SlotsWindow
           key={win}
@@ -603,11 +591,6 @@ export function MenuScreen({
           onClose={() => step('close')}
           onContinue={onContinue}
           onStart={(slot) => {
-            // The tutorial starts its hike from the slots; every other new hike picks its level.
-            if (tutorialWindow !== undefined) {
-              onNewHike(slot);
-              return;
-            }
             setHardSlot(slot);
             step(newMode === 'custom' ? 'customHike' : 'howHard');
           }}

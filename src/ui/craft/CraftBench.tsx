@@ -398,7 +398,7 @@ export function CraftBench({
             <span className={styles.q}>?</span>
           )}
         </div>
-        <div className={styles.buttons} data-tut="craft-go">
+        <div className={styles.buttons}>
           <button
             type="button"
             className={styles.go}

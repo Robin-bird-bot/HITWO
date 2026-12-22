@@ -70,7 +70,6 @@ export function NightEventWindow({
     <aside
       ref={ref}
       className={styles.window}
-      data-tut="night-window"
       style={place ? { translate, ...place } : { translate }}
       role="dialog"
       aria-label={`Night event: ${name}`}

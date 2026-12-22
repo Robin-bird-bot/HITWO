@@ -418,7 +418,6 @@ export function ScavengeWindow({
           className={styles.sheet}
           data-phone=""
           data-edge-window="Scavenge"
-          data-tut="scavenge-window"
           role="dialog"
           aria-modal="true"
           aria-label="Scavenge"
@@ -539,7 +538,6 @@ export function ScavengeWindow({
         ref={windowRef}
         className={styles.window}
         data-edge-window="Scavenge"
-        data-tut="scavenge-window"
         role="dialog"
         aria-modal="true"
         aria-label="Scavenge"

@@ -145,7 +145,6 @@ export const PartyFrames = memo(function PartyFrames(props: PartyFramesProps) {
       <aside
         ref={column}
         className={styles.column}
-        data-tut="party-frames"
         style={{ top, maxHeight: stage.height - top - 12 }}
         data-covered={props.covered || undefined}
         data-lost={state.hikers.some((h) => lostShows(state, h)) || undefined}
@@ -242,7 +241,6 @@ function Frame({
       data-not-up={notUp || undefined}
       className={styles.frame}
       data-frame={h.id}
-      data-tut={`frame-${h.id}`}
       data-selected={selected || undefined}
       data-open={open || undefined}
       data-acted={(h.acted && !out) || undefined}
@@ -315,7 +313,6 @@ function Frame({
           {bars.map((b) => (
             <FrameBar
               key={b.stat}
-              tut={`${b.stat}-${h.id}`}
               stat={b.stat}
               value={b.value}
               max={b.max}
@@ -375,11 +372,8 @@ function FrameBar({
   max,
   stacks = 0,
   forecast,
-  tut,
 }: {
   stat: BarStat;
-  /** The tutorial's name for it: "appetite-wyatt". */
-  tut?: string;
   value: number;
   max: number;
   /** Energized's stacks: gold segments past the Energy, spent first. */
@@ -400,7 +394,6 @@ function FrameBar({
     <span
       className={styles.bar}
       data-stat={stat}
-      data-tut={tut}
       data-penalty={barPenalty(stat, value) || undefined}
       role="img"
       aria-label={`${meta.label} ${value}/${max}.${energized}${coming}`}

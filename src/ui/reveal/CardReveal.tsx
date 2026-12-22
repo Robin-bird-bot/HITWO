@@ -65,7 +65,6 @@ import { useStage } from '../stage/StageContext';
 import { Poster } from './Poster';
 import { ribbonFontPx } from './ribbonFit';
 import { SPECIAL_LOOK } from '../map/looks';
-import { emitTut } from '../tutorial/bus';
 import {
   backColors,
   backFile,
@@ -436,7 +435,6 @@ export function CardReveal({
     sfx('ui.click');
     liftStart.current = performance.now();
     setLooping(true);
-    emitTut('cardOpen');
     onOpen();
   };
 
@@ -577,7 +575,6 @@ export function CardReveal({
             <button
               type="button"
               className={styles.card}
-              data-tut="card-reveal"
               style={{ ...cardStyle(i, f), '--glow': glow } as CSSProperties}
               data-settled={(f.settled && !lifting) || undefined}
               data-bob={(f.settled && !lifting && !resumed && !reduced) || undefined}
@@ -637,7 +634,7 @@ export function CardReveal({
       })}
       {split ? (
         <p className={styles.hint} data-split="" style={{ opacity: settled && !lifting ? 1 : 0 }}>
-          <span data-tut="card-reveal">PICK ONE</span>
+          <span>PICK ONE</span>
         </p>
       ) : resumed ? (
         // A reopened hike: the pop-up waits behind this (68, section 5).
@@ -645,7 +642,6 @@ export function CardReveal({
           <button
             type="button"
             className={styles.continue}
-            data-tut="card-reveal"
             disabled={lifting}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
@@ -659,7 +655,7 @@ export function CardReveal({
         </div>
       ) : (
         <p className={styles.hint} style={{ opacity: hint }}>
-          <span data-tut="card-reveal">{touch ? 'TAP TO OPEN' : 'CLICK TO OPEN'}</span>
+          <span>{touch ? 'TAP TO OPEN' : 'CLICK TO OPEN'}</span>
         </p>
       )}
       {split && resumed && pickedUp && !lifting && (

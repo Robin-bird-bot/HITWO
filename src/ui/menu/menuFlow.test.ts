@@ -169,9 +169,11 @@ describe('46 test 18: Singleplayer → Standard → Pick a Trail Slot (new) → 
     expect(html).toContain('SINGLEPLAYER · WYATT');
     expect(html).toContain('How Do You Hike?');
     expect(triMarks(html)).toContain('PICK A SLOT ▶');
-    // 49, section 9.1: the Tutorial stops saying COMING SOON.
-    expect(triMarks(html)).toContain('PICK A LESSON ▶');
-    expect(html).toContain('Ranger Finn shows you how to hike, one lesson at a time.');
+    // 78, section 8: the Tutorial opens the booklet; no PICK A LESSON, and START HERE only
+    // while the pass has never finished a hike.
+    expect(html).not.toContain('PICK A LESSON');
+    expect(html).not.toContain('START HERE');
+    expect(html).toContain('Your wilderness guide: the whole game, one page at a time.');
     // 56, How Do You Hike?: Custom stops saying SOON.
     // 74, sections 2 and 4.10: Endless left (Black Diamond's stays), and the Daily Challenge
     // took Challenges' place: nothing says SOON.
@@ -188,6 +190,23 @@ describe('46 test 18: Singleplayer → Standard → Pick a Trail Slot (new) → 
     // 54, How Do You Hike?: Standard's new line, and the note about a later window is gone.
     expect(html).toContain('Two or three biomes to the summit, as hard as you pick.');
     expect(html).not.toContain('COME IN THEIR OWN WINDOW, LATER');
+  });
+
+  it('How Do You Hike? says START HERE by the Tutorial until the pass finishes a hike (78, section 8)', () => {
+    const html = renderToStaticMarkup(
+      createElement(ModesWindow, {
+        passName: 'Wyatt',
+        startHere: true,
+        daily: { theme: 'Dodge Day', state: 'play' },
+        onStandard: () => undefined,
+        onTutorial: () => undefined,
+        onCustom: () => undefined,
+        onDaily: () => undefined,
+        onClose: () => undefined,
+      }),
+    );
+    expect(triMarks(html)).toContain('START HERE ▶');
+    expect(html.match(/START HERE/g)).toHaveLength(1);
   });
 });
 

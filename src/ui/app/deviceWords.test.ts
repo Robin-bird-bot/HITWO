@@ -2,7 +2,7 @@
  * The words in Phone mode (60-phone-controls.md, section 12): no line says
  * click, hover, right-click, Esc, Shift or a key on a phone. Three checks:
  *
- * 1. The phone versions of the swept lines (word lists, the tutorial, and the
+ * 1. The phone versions of the swept lines (word lists, the booklet, and the
  *    `phone ? … : …` lines in the screens) have no computer words.
  * 2. Every line in the screens (src/ui, but not the minigames, which have
  *    their own phone words in spec 60's section 8) that has a computer word
@@ -11,8 +11,8 @@
  * 3. Constants kept in word files are switched where they're shown.
  */
 import { describe, expect, it } from 'vitest';
-import { LESSONS } from '../../content/tutorial';
-import { fillNumbers } from '../../tutorial/numbers';
+import { BOOK_PAGES } from '../../content/booklet/pages';
+import { fillNumbers } from '../booklet/numbers';
 import { GRAPH_WORDS } from '../hikeGraph/graphWords';
 import { CHOOSE_LINE, RIP_OR } from '../shop/opening/openingWords';
 import { CLICK_TO_OPEN, STICKER } from '../shop/packs/machineWords';
@@ -178,13 +178,10 @@ describe('no computer words in Phone mode (60-phone-controls.md, section 12)', (
     );
   });
 
-  it('Ranger Finn says Tap on a phone, in every lesson', () => {
-    const boxes = LESSONS.flatMap((l) => l.subsections.flatMap((s) => s.steps.flat()));
-    expect(boxes.length).toBeGreaterThan(50);
-    const said = boxes.map((b) => deviceLine(fillNumbers(b.text), true));
+  it('the booklet’s words fit both: no computer words on any page (78, section 5)', () => {
+    const said = BOOK_PAGES.flatMap((p) => [p.title, fillNumbers(p.text), p.demoLines ?? '']);
+    expect(said.length).toBeGreaterThan(30);
     expect(said.filter((t) => computerWords(t).length)).toEqual([]);
-    // And still Click on a computer.
-    expect(boxes.some((b) => /\bClick\b/.test(b.text))).toBe(true);
   });
 
   it('the screens’ own phone lines have no computer words', () => {

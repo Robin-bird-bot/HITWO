@@ -145,7 +145,6 @@ export function ActionWheel({
   return (
     <div
       className={styles.wheel}
-      data-tut="action-wheel"
       data-phone={phoneStage || undefined}
       style={{ left: at.x, top: at.y } as CSSProperties}
     >
@@ -195,7 +194,6 @@ export function ActionWheel({
             key={a.id}
             type="button"
             className={styles.button}
-            data-tut={`wheel-${a.id}`}
             data-size={a.size}
             data-ready={a.ready || undefined}
             data-lit={a.lit || undefined}

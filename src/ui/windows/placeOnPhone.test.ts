@@ -1,10 +1,8 @@
 /**
  * What keeps to the stage's edges keeps to the phone stage's (70-phone-hike.md,
- * sections 2 and 12): windows dragged about, and the tutorial's box. On the
- * 1600 × 1000 stage, nothing moves.
+ * section 2): windows dragged about. On the 1600 × 1000 stage, nothing moves.
  */
 import { describe, expect, it } from 'vitest';
-import { BOTTOM_CENTER, BOX, bottomCenter, boxSpot } from '../tutorial/placement';
 import { placeWindow } from './windowLayout';
 
 const PHONE = { width: 868, height: 440 };
@@ -38,21 +36,5 @@ describe('placeWindow on a stage of any size', () => {
       x: 868 - 80 - 100,
       y: 440 - 80 - 100,
     });
-  });
-});
-
-describe('the tutorial’s box on a stage of any size', () => {
-  it('bottom centre: the same on 1600 × 1000, centred on the phone stage', () => {
-    expect(bottomCenter()).toEqual(BOTTOM_CENTER);
-    expect(boxSpot([])).toEqual(BOTTOM_CENTER);
-    const c = bottomCenter(PHONE);
-    expect(c.x + BOX.w / 2).toBeCloseTo(434, 0);
-    expect(boxSpot([], PHONE)).toEqual(c);
-  });
-
-  it('beside a target, inside the phone stage', () => {
-    const spot = boxSpot([{ x: 700, y: 300, w: 100, h: 60 }], PHONE);
-    expect(spot.x + BOX.w).toBeLessThanOrEqual(868);
-    expect(spot.y).toBeGreaterThanOrEqual(0);
   });
 });

@@ -88,7 +88,6 @@ export const PartyStrip = memo(function PartyStrip({
       <aside
         ref={column}
         className={styles.strip}
-        data-tut="party-frames"
         data-scrolls={layout.scrolls || undefined}
         data-covered={covered || undefined}
         aria-label="Party"
@@ -164,7 +163,6 @@ function Tile({
       data-not-up={notUp || undefined}
       className={styles.tile}
       data-frame={h.id}
-      data-tut={`frame-${h.id}`}
       data-selected={selected || undefined}
       data-acted={(h.acted && !out) || undefined}
       data-out={out || undefined}
@@ -205,7 +203,6 @@ function Tile({
           {bars.map((b, i) => (
             <StripBar
               key={b.stat}
-              tut={`${b.stat}-${h.id}`}
               stat={b.stat}
               value={b.value}
               max={b.max}
@@ -259,14 +256,11 @@ function StripBar({
   value,
   max,
   past,
-  tut,
 }: {
   stat: BarStat;
   value: number;
   max: number;
   past: number;
-  /** The tutorial's name for it: "appetite-wyatt". */
-  tut: string;
 }) {
   const shown = useBarChange(value);
   const pct = (v: number) => `${Math.max(0, Math.min(100, (v / max) * 100))}%`;
@@ -275,7 +269,6 @@ function StripBar({
     <span
       className={styles.bar}
       data-stat={stat}
-      data-tut={tut}
       data-penalty={barPenalty(stat, value) || undefined}
       role="img"
       aria-label={`${meta.label} ${value}/${max}`}

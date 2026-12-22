@@ -75,26 +75,3 @@ export function swipeCloses(
   const toward = side === 'right' ? dx : -dx;
   return toward >= px && Math.abs(dx) > Math.abs(dy);
 }
-
-/**
- * The tutorial's targets inside the bag drawer (section 12; the lessons' ids
- * in src/content/tutorial): the trait buttons, the bag, the resources and
- * what's equipped. With the grid look its actions are there too, so
- * Abilities and an action's check (`confirm`) are; with the wheel they're
- * on the wheel's card by the token. No lesson points inside the details
- * drawer.
- */
-const BAG_TARGETS: readonly string[] = ['trait-buttons', 'bag', 'resources', 'equipped'];
-const BAG_GRID_TARGETS: readonly string[] = ['abilities', 'confirm'];
-
-/** Is this tutorial target inside the bag drawer (with the grid look or not)? */
-export const inBagDrawer = (id: string, grid: boolean): boolean =>
-  BAG_TARGETS.includes(id) || (grid && BAG_GRID_TARGETS.includes(id));
-
-/**
- * The drawer a tutorial step opens for itself (section 12): the bag drawer
- * when one of its targets is in it, or none. It closes again after the step.
- */
-export function tutorialDrawer(targets: readonly string[], grid: boolean): 'bag' | null {
-  return targets.some((id) => inBagDrawer(id, grid)) ? 'bag' : null;
-}

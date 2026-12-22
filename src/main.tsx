@@ -12,6 +12,7 @@ import '@fontsource/alfa-slab-one/latin-400.css';
 import './styles/tokens.css';
 import './styles/global.css';
 import { App } from './App';
+import { BookletLayer } from './ui/booklet/BookletWindow';
 import { audio } from './audio/engine';
 import { music } from './audio/musicPlayer';
 import { startAudio } from './audio/start';
@@ -52,6 +53,8 @@ createRoot(root).render(
     {/* The picked pass's card art for every screen (55, section 15.4). */}
     <PassLooks>
       <App />
+      {/* The booklet, over every screen while it's open (78-the-booklet.md, section 2). */}
+      <BookletLayer />
     </PassLooks>
   </StrictMode>,
 );
