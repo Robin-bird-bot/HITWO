@@ -435,7 +435,7 @@ describe('the Dec 5 card renames (save v38 → v39)', () => {
     for (const id of [
       'bountiful-ranger-station',
       'abandoned-ranger-station',
-      'gone-fishin',
+      'citro-tub',
       'honey-beekout',
     ])
       expect(CARDS[id], id).toBeDefined();

@@ -14,7 +14,7 @@
  * XP, stats or anything else in a run.
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { MINIGAMES, MINIGAMES_BY_CATEGORY } from '../../minigames/catalog';
+import { listName, MINIGAMES, MINIGAMES_BY_CATEGORY } from '../../minigames/catalog';
 import { spotHiker, type TestPacks } from '../../minigames/hikers';
 import { PASS_AND_PLAY, pretendHikers, pretendTeams } from '../../minigames/coopTest';
 import type {
@@ -111,7 +111,7 @@ export function MinigameTesting({ onBack }: { onBack(): void }) {
                     >
                       <MinigameIcon id={m.id} size={22} />
                       <span className={styles.itemWords}>
-                        <span className={styles.itemName}>{m.name}</span>
+                        <span className={styles.itemName}>{listName(m)}</span>
                         <span className={styles.itemSub}>
                           {m.baseGame}
                           {m.status === 'soon' ? ' · coming soon' : ''}
@@ -127,7 +127,7 @@ export function MinigameTesting({ onBack }: { onBack(): void }) {
           <div className={styles.detail}>
             {/* The settings scroll when they don't all fit; the preview and Test it stay in view below. */}
             <div className={styles.scroll}>
-              <h2 className={styles.name}>{active.name}</h2>
+              <h2 className={styles.name}>{listName(active)}</h2>
               <p className={styles.description}>{active.description}</p>
 
               {active.settings

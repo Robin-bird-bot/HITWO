@@ -14,6 +14,8 @@ import {
   FIND_OBJECT,
   FIND_PATH,
   MEMORY,
+  listName,
+  MINIGAME_BY_ID,
   MINIGAMES,
   MINIGAMES_BY_CATEGORY,
   PICTURE_PUZZLE,
@@ -59,6 +61,7 @@ import {
 } from './gpsLayout';
 import {
   readTestingSettings,
+  readTileSettings,
   TESTING_KEY,
   TEST_HIKERS,
   writeTestingSettings,
@@ -155,6 +158,14 @@ describe('the party GPS', () => {
 });
 
 describe('the minigame list', () => {
+  it('names the opportunity “(opportunity)” where both Raccoon Shuffles share a list (77, section 7)', () => {
+    expect(listName(MINIGAME_BY_ID.get('roccoShellGame')!)).toBe('Raccoon Shuffle (opportunity)');
+    expect(listName(MINIGAME_BY_ID.get('raccoonShuffle')!)).toBe('Raccoon Shuffle');
+    expect(listName(MINIGAME_BY_ID.get('goneFishin')!)).toBe('Citro Tub');
+    const names = MINIGAMES.map(listName);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
   it('is grouped by category, every game in one; Trail Memory is gone (Memory Puzzle replaces it)', () => {
     expect(
       MINIGAMES_BY_CATEGORY.map((c) => [c.name, c.games.map((m) => [m.name, m.status])]),
@@ -249,9 +260,8 @@ describe('the minigame list', () => {
           ['Firefly Catch', 'ready'],
           ['Resource Memory', 'ready'],
           ['Snake Slots', 'ready'],
-          ['Rocco’s Shell Game', 'ready'],
+          ['Raccoon Shuffle', 'ready'],
           ['Pinecone Plinko', 'ready'],
-          ['Gone Fishin’', 'ready'],
           ['Citro Tub', 'ready'],
           ['Bountiful Ranger Station', 'ready'],
           ['Cairn Stacker', 'ready'],
@@ -792,6 +802,19 @@ describe('test mode never touches the saved hike', () => {
     expect(data.get(AUTOSAVE_KEY)).toBe(save);
     expect(data.get(PASSES_KEY)).toBe('{"passVersion":1}');
     expect(data.get(slot)).toBe(save);
+  });
+
+  it('drops the old Citro Tub’s settings once, and keeps the new ones (77, section 6.4)', () => {
+    const old = { tier: 2, hikers: ['wyatt'], caps: 12 };
+    const { storage } = fakeStorage({
+      [TESTING_KEY]: JSON.stringify({ citroTub: old, 'citro-tub': old, campCleanup: { tier: 3 } }),
+    });
+    expect(readTileSettings(storage, 'goneFishin', 'citro-tub')).toBeUndefined();
+    expect(readTestingSettings(storage, 'campCleanup').tier).toBe(3);
+    writeTestingSettings(storage, 'goneFishin', { tier: 4, hikers: ['mom'] }, 'citro-tub');
+    expect(readTileSettings(storage, 'goneFishin', 'citro-tub')?.tier).toBe(4);
+    const stored = JSON.parse(storage.getItem(TESTING_KEY)!) as Record<string, unknown>;
+    expect(stored.citroTub).toBeUndefined();
   });
 
   it('a broken remembered value falls back to the defaults', () => {

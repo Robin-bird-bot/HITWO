@@ -73,9 +73,9 @@ describe('which games count in (59, section 4)', () => {
       'Bountiful Ranger Station',
       'Cairn Stacker',
       'Campfire Sing-Along',
+      'Citro Tub',
       'Cocoa Counter',
       'Firefly Catch',
-      'Gone Fishin’',
     ]);
     for (const c of ['puzzle', 'memory', 'luck']) {
       expect(MINIGAMES.filter((m) => m.category === c && countsIn(m))).toEqual([]);

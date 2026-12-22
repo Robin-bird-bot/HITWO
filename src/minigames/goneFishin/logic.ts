@@ -1,20 +1,25 @@
 /**
- * Gone Fishin’ (docs/design/48-hikers-games-and-gallery.md, section 6.12;
- * the old Citro Tub of 47, section 6.5): the arcade hook game. An
- * opportunity.
+ * Citro Tub (docs/design/77-new-hikers-citro-tub-and-sounds.md, section 6):
+ * Gone Fishin’s hook game (48-hikers-games-and-gallery.md, section 6.12) in
+ * the tub. It keeps the id `goneFishin`. An opportunity.
  *
  * - One hiker at a time, in line order, with the tier's casts each.
  * - **Aim:** the hook slides along the top (← →, or toward the pointer).
- * - **Drop:** Space (or a click) drops it. It sinks through the water, and
- *   **the first thing it touches is hooked**: a resource floating by (they
- *   float left to right in three lanes) or a chest on the bottom (an item).
+ * - **Drop:** Space (or a click) drops it. It sinks, and **the first thing
+ *   it touches is hooked**: a Citro bottle drifting by (left to right, in
+ *   three lanes: top, middle and deep) or a chest on the bottom (an item).
  *   Touching nothing, it comes back up empty.
- * - **The reel:** the old tension bar, which now **waits [1 s]** before it
- *   starts to move. Hold to raise the marker, let go to lower it; keep it in
- *   the drifting green zone while the catch bar fills. Too high too long and
- *   the line snaps; too low too long and it slips off.
- * - A floating resource gives the prize ladder's small number of that
- *   resource; a chest gives an item.
+ * - **The bottles:** each one's tag shows what's inside, rolled when it's
+ *   made: a resource, a stat or a condition. A top bottle holds a small
+ *   prize, a middle one a medium prize and a deep one a big prize.
+ * - **The reel:** the tension bar waits [1 s] before it starts to move. Hold
+ *   to raise the marker, let go to lower it; keep it in the drifting green
+ *   zone while the catch bar fills. Too high too long and the line snaps;
+ *   too low too long and it slips off. Each depth has its own reel: deeper
+ *   is slower with a smaller zone, and a chest is slowest of all, with the
+ *   smallest zone, drifting faster.
+ * - Plush hikers get Morale in place of Appetite, as Raccoon Shuffle's
+ *   prizes do.
  *
  * Pure and seeded; scene units (320 × 240), y down. The screen sends steer,
  * aim, press and release.
@@ -22,7 +27,14 @@
 import { BALANCE } from '../../config/balance';
 import { nextFloat, pick, seedRng } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
-import { addPrize, winsResult, type Prize } from '../prizes/prizes';
+import {
+  addPrize,
+  prizeLabel,
+  winsResult,
+  type Prize,
+  type PrizeSize,
+  type StatName,
+} from '../prizes/prizes';
 import {
   allDone,
   current,
@@ -40,13 +52,30 @@ const PZ = BALANCE.minigames.prizes;
 /** How far the hook can slide (scene x). */
 export const HOOK_X = { min: 24, max: 296 } as const;
 
-/** A resource floating by in a lane. */
-export interface Floater {
+/** The three lanes, top to deep, then the chests on the bottom. */
+export type Depth = 'top' | 'middle' | 'deep' | 'chest';
+export const LANE_DEPTHS: readonly Depth[] = ['top', 'middle', 'deep'];
+/** The prize a lane's bottles hold. */
+const LANE_SIZES: readonly PrizeSize[] = ['small', 'medium', 'big'];
+
+/** The conditions a bottle can hold. */
+export type BottleCondition = 'energized' | 'inspired' | 'happy';
+const CONDITIONS: readonly BottleCondition[] = ['energized', 'inspired', 'happy'];
+const STATS: readonly StatName[] = ['energy', 'morale', 'appetite'];
+
+/** What's in a bottle, as its tag shows it. */
+export type Holds =
+  | { kind: 'resource'; res: string; n: number }
+  | { kind: 'stat'; stat: StatName; n: number }
+  | { kind: 'condition'; id: BottleCondition; n: number };
+
+/** A Citro bottle drifting in a lane. */
+export interface Bottle {
   id: number;
-  res: string;
   lane: number;
   x: number;
   speed: number;
+  holds: Holds;
 }
 
 export interface Chest {
@@ -55,7 +84,7 @@ export interface Chest {
 }
 
 /** What's on the hook. */
-export type Hooked = { kind: 'resource'; res: string; n: number } | { kind: 'chest' };
+export type Hooked = { kind: 'bottle'; lane: number; holds: Holds } | { kind: 'chest' };
 
 export type Stage = 'aim' | 'drop' | 'reel' | 'after';
 export type Ending = 'caught' | 'empty' | 'snapped' | 'slipped';
@@ -63,6 +92,8 @@ export type Ending = 'caught' | 'empty' | 'snapped' | 'slipped';
 export interface GoneFishinState {
   tier: Tier;
   pool: readonly string[];
+  /** Plush hikers (no Appetite: an Appetite bottle holds Morale for them). */
+  plush: readonly string[];
   turns: Turns;
   casts: number;
   castsLeft: number;
@@ -75,18 +106,23 @@ export interface GoneFishinState {
   target: number | null;
   /** The button (mouse, finger or Space) is held. */
   holding: boolean;
-  floaters: Floater[];
+  bottles: Bottle[];
   nextId: number;
-  /** When each lane's next floater comes in (game time). */
+  /** When each lane's next bottle comes in (game time). */
   spawnAt: number[];
   chests: Chest[];
   hooked: Hooked | null;
-  /** Reel: the marker, the zone's middle and size, the catch bar, and time too high or too low. */
+  /**
+   * Reel: the marker, the zone's middle, size, speed and start, the catch
+   * bar and its time to fill, and time too high or too low.
+   */
   marker: number;
   zone: number;
   zoneSize: number;
+  zoneSpeed: number;
   zonePhase: number;
   fill: number;
+  fillSec: number;
   high: number;
   low: number;
   /** How the last cast ended, and what it won. */
@@ -102,27 +138,110 @@ export interface GoneFishinState {
 
 const span = (rng: RngState, [a, b]: readonly [number, number]) => a + nextFloat(rng) * (b - a);
 
-function newFloater(s: GoneFishinState, rng: RngState, lane: number, x: number): Floater {
-  const drift = GF.tiers[s.tier].drift;
+/** A stat bottle's amount by lane (77, section 6.3): Morale climbs from small; Energy and Appetite are medium, medium, big. */
+function statAmount(stat: StatName, lane: number, tier: Tier): number {
+  if (stat === 'morale') return PZ.morale[tier] + (GF.moraleMore[lane] ?? 0);
+  return lane >= 2 ? PZ.stat.big[tier] : PZ.stat.medium[tier];
+}
+
+/**
+ * What a new bottle in a lane holds, from the seed (always the same four
+ * numbers from the RNG, so the other rolls stay in step).
+ */
+export function rollHolds(
+  rng: RngState,
+  lane: number,
+  tier: Tier,
+  pool: readonly string[],
+  plush = false,
+): Holds {
+  const H = GF.holds;
+  const roll = nextFloat(rng) * (H.resource + H.stat + H.condition);
+  const which = Math.min(2, Math.floor(nextFloat(rng) * 3));
+  const res = pick(rng, pool);
+  const size = LANE_SIZES[lane] ?? 'small';
+  if (roll < H.resource) return { kind: 'resource', res, n: PZ.resources[size][tier] };
+  if (roll < H.resource + H.stat) {
+    const rolled = STATS[which]!;
+    // A plush hiker's Appetite bottle is Morale, the same amount (as Raccoon Shuffle's).
+    const stat = plush && rolled === 'appetite' ? 'morale' : rolled;
+    return { kind: 'stat', stat, n: statAmount(rolled, lane, tier) };
+  }
+  return { kind: 'condition', id: CONDITIONS[which]!, n: GF.conditions[lane] ?? 1 };
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 'S'}`;
+
+/** What a hooked thing gives. */
+export function prizeOf(h: Hooked): Prize {
+  if (h.kind === 'chest') return { kind: 'item', item: 'any' };
+  const b = h.holds;
+  switch (b.kind) {
+    case 'resource':
+      return { kind: 'resources', ids: Array.from({ length: b.n }, () => b.res) };
+    case 'stat':
+      return { kind: 'stat', stat: b.stat, n: b.n };
+    case 'condition':
+      return b.id === 'energized'
+        ? {
+            kind: 'condition',
+            condition: { id: b.id, length: GF.energizedDays, unit: 'days', stacks: b.n },
+            label: `ENERGIZED ×${b.n}`,
+          }
+        : {
+            kind: 'condition',
+            condition: { id: b.id, length: b.n, unit: 'phases' },
+            label: `${b.id.toUpperCase()} FOR ${plural(b.n, 'PHASE')}`,
+          };
+  }
+}
+
+/** The line when a catch comes up: "YOU GOT 2 FLINT!", "YOU’RE ENERGIZED ×2!". */
+export const caughtLine = (p: Prize): string =>
+  p.kind === 'condition' ? `YOU’RE ${p.label}!` : `YOU GOT ${prizeLabel(p)}!`;
+
+/** A depth's reel at a tier: the catch bar's time and the green zone's size and speed. */
+export function reelOf(
+  tier: Tier,
+  depth: Depth,
+): { fillSec: number; zone: number; zoneSpeed: number } {
+  const t = GF.tiers[tier];
+  const d = GF.depths[depth];
   return {
-    id: s.nextId,
-    res: pick(rng, s.pool),
-    lane,
-    x,
-    speed: drift * (0.75 + nextFloat(rng) * 0.5),
+    fillSec: t.fillSec * d.fill,
+    zone: Math.min(0.9, t.zone * d.zone),
+    zoneSpeed: t.zoneSpeed * d.zoneSpeed,
   };
 }
 
-/** The river at a turn's start: each lane already has a few things floating along it. */
+/** The depth of what's on the hook. */
+export const depthOf = (h: Hooked): Depth =>
+  h.kind === 'chest' ? 'chest' : (LANE_DEPTHS[h.lane] ?? 'top');
+
+/** Whether the hiker casting now is a plush one. */
+const plushNow = (s: GoneFishinState): boolean => s.plush.includes(current(s.turns) ?? '');
+
+function newBottle(s: GoneFishinState, rng: RngState, lane: number, x: number): Bottle {
+  const drift = GF.tiers[s.tier].drift;
+  return {
+    id: s.nextId,
+    lane,
+    x,
+    speed: drift * (0.75 + nextFloat(rng) * 0.5),
+    holds: rollHolds(rng, lane, s.tier, s.pool, plushNow(s)),
+  };
+}
+
+/** The tub at a turn's start: each lane already has a few bottles drifting along it. */
 function stock(s: GoneFishinState, rng: RngState): GoneFishinState {
-  let out: GoneFishinState = { ...s, floaters: [], spawnAt: [] };
+  let out: GoneFishinState = { ...s, bottles: [], spawnAt: [] };
   const t = GF.tiers[s.tier];
   GF.lanes.forEach((_, lane) => {
     let x = -10 + nextFloat(rng) * 60;
     while (x < 330) {
       out = {
         ...out,
-        floaters: [...out.floaters, newFloater(out, rng, lane, x)],
+        bottles: [...out.bottles, newBottle(out, rng, lane, x)],
         nextId: out.nextId + 1,
       };
       x += t.drift * span(rng, t.spawnSec);
@@ -162,14 +281,16 @@ function startTurn(s: GoneFishinState): GoneFishinState {
 }
 
 export function newGoneFishin(
-  options: { tier: Tier; pool: readonly string[]; casts?: number },
+  options: { tier: Tier; pool: readonly string[]; casts?: number; plush?: readonly string[] },
   order: readonly string[],
   seed: number,
 ): GoneFishinState {
   const casts = options.casts ?? GF.tiers[options.tier].casts;
+  const reel = reelOf(options.tier, 'middle');
   return startTurn({
     tier: options.tier,
     pool: options.pool,
+    plush: options.plush ?? [],
     turns: newTurns(order),
     casts,
     castsLeft: casts,
@@ -180,16 +301,18 @@ export function newGoneFishin(
     steer: 0,
     target: null,
     holding: false,
-    floaters: [],
+    bottles: [],
     nextId: 0,
     spawnAt: [],
     chests: [],
     hooked: null,
     marker: 0.4,
     zone: 0.5,
-    zoneSize: GF.tiers[options.tier].zone,
+    zoneSize: reel.zone,
+    zoneSpeed: reel.zoneSpeed,
     zonePhase: 0,
     fill: 0,
+    fillSec: reel.fillSec,
     high: 0,
     low: 0,
     ending: null,
@@ -200,13 +323,6 @@ export function newGoneFishin(
     over: order.length === 0,
     rng: seedRng(seed),
   });
-}
-
-/** What a hooked thing gives. */
-export function prizeOf(h: Hooked): Prize {
-  return h.kind === 'chest'
-    ? { kind: 'item', item: 'any' }
-    : { kind: 'resources', ids: Array.from({ length: h.n }, () => h.res) };
 }
 
 /** Holding an arrow (−1 left, 1 right, 0 none). */
@@ -256,11 +372,14 @@ export const release = (s: GoneFishinState): GoneFishinState => ({ ...s, holding
 export const reelWaiting = (s: GoneFishinState): boolean =>
   s.stage === 'reel' && s.stageTime < GF.reelWaitSec;
 
-/** The thing the sinking hook touches now, if any: the first floater or chest in reach. */
-function touched(s: GoneFishinState): { floater?: Floater; chest?: number } | null {
-  for (const f of s.floaters) {
-    const y = GF.lanes[f.lane]!;
-    if (Math.hypot(f.x - s.hookX, y - s.hookY) <= GF.hookR + 4) return { floater: f };
+/** How close to a bottle the hook must pass to hook it. */
+export const HOOK_REACH = GF.hookR + 4;
+
+/** The thing the sinking hook touches now, if any: the first bottle or chest in reach. */
+function touched(s: GoneFishinState): { bottle?: Bottle; chest?: number } | null {
+  for (const b of s.bottles) {
+    const y = GF.lanes[b.lane]!;
+    if (Math.hypot(b.x - s.hookX, y - s.hookY) <= HOOK_REACH) return { bottle: b };
   }
   if (s.hookY >= GF.bottom - 8) {
     const k = s.chests.findIndex((c) => !c.taken && Math.abs(c.x - s.hookX) <= GF.hookR + 6);
@@ -269,20 +388,20 @@ function touched(s: GoneFishinState): { floater?: Floater; chest?: number } | nu
   return null;
 }
 
-/** The floaters drift along, leave on the right, and new ones come in on the left. */
+/** The bottles drift along, leave on the right, and new ones come in on the left. */
 function drift(s: GoneFishinState, dt: number, rng: RngState): GoneFishinState {
   const t = GF.tiers[s.tier];
-  let floaters = s.floaters.map((f) => ({ ...f, x: f.x + f.speed * dt })).filter((f) => f.x < 336);
+  let bottles = s.bottles.map((b) => ({ ...b, x: b.x + b.speed * dt })).filter((b) => b.x < 336);
   let nextId = s.nextId;
   const spawnAt = [...s.spawnAt];
   for (let lane = 0; lane < spawnAt.length; lane++) {
     if (s.time >= spawnAt[lane]!) {
-      floaters = [...floaters, newFloater({ ...s, nextId }, rng, lane, -12)];
+      bottles = [...bottles, newBottle({ ...s, nextId }, rng, lane, -12)];
       nextId += 1;
       spawnAt[lane] = s.time + span(rng, t.spawnSec);
     }
   }
-  return { ...s, floaters, nextId, spawnAt };
+  return { ...s, bottles, nextId, spawnAt };
 }
 
 export function tick(s0: GoneFishinState, dt: number): GoneFishinState {
@@ -304,13 +423,13 @@ export function tick(s0: GoneFishinState, dt: number): GoneFishinState {
   if (s.stage === 'drop') {
     const next = { ...s, hookY: Math.min(GF.bottom, s.hookY + GF.dropSpeed * dt) };
     const hit = touched(next);
-    if (hit?.floater) {
-      const f = hit.floater;
+    if (hit?.bottle) {
+      const b = hit.bottle;
       return startReel({
         ...next,
-        floaters: next.floaters.filter((x) => x.id !== f.id),
-        hooked: { kind: 'resource', res: f.res, n: PZ.resources.small[s.tier] },
-        hookY: GF.lanes[f.lane]!,
+        bottles: next.bottles.filter((x) => x.id !== b.id),
+        hooked: { kind: 'bottle', lane: b.lane, holds: b.holds },
+        hookY: GF.lanes[b.lane]!,
       });
     }
     if (hit?.chest !== undefined) {
@@ -327,18 +446,17 @@ export function tick(s0: GoneFishinState, dt: number): GoneFishinState {
   if (s.stage === 'reel') {
     // The bar waits a moment after the bite, so there's time to get ready.
     if (st < GF.reelWaitSec) return s;
-    const t = GF.tiers[s.tier];
     const moving = st - GF.reelWaitSec;
     const marker = Math.max(0, Math.min(1, s.marker + (s.holding ? GF.rise : -GF.fall) * dt));
     const half = s.zoneSize / 2;
     const zone =
       half +
-      ((Math.sin(moving * t.zoneSpeed * Math.PI * 2 + s.zonePhase) + 1) / 2) * (1 - 2 * half);
+      ((Math.sin(moving * s.zoneSpeed * Math.PI * 2 + s.zonePhase) + 1) / 2) * (1 - 2 * half);
     const above = marker > zone + half;
     const below = marker < zone - half;
     const high = above ? s.high + dt : 0;
     const low = below ? s.low + dt : 0;
-    const fill = !above && !below ? s.fill + dt / t.fillSec : s.fill;
+    const fill = !above && !below ? s.fill + dt / s.fillSec : s.fill;
     const next = { ...s, marker, zone, high, low, fill };
     if (high >= GF.highSec) return endCast(next, 'snapped');
     if (low >= GF.lowSec) return endCast(next, 'slipped');
@@ -354,12 +472,15 @@ export function tick(s0: GoneFishinState, dt: number): GoneFishinState {
   return s;
 }
 
-/** The reel starts: the zone in the middle, the marker just under it, the bar still for a moment. */
+/**
+ * The reel starts, at its depth's speed: the zone where it'll be when it
+ * starts to move, the marker on it, the bar still for a moment.
+ */
 function startReel(s: GoneFishinState): GoneFishinState {
   const rng: RngState = [...s.rng];
-  const half = s.zoneSize / 2;
+  const reel = reelOf(s.tier, s.hooked ? depthOf(s.hooked) : 'middle');
+  const half = reel.zone / 2;
   const zonePhase = nextFloat(rng) * Math.PI * 2;
-  // Where the zone starts is where it'll be when it starts to move.
   const zone = half + ((Math.sin(zonePhase) + 1) / 2) * (1 - 2 * half);
   return {
     ...s,
@@ -368,9 +489,11 @@ function startReel(s: GoneFishinState): GoneFishinState {
     stageTime: 0,
     marker: zone,
     zone,
-    zoneSize: GF.tiers[s.tier].zone,
+    zoneSize: reel.zone,
+    zoneSpeed: reel.zoneSpeed,
     zonePhase,
     fill: 0,
+    fillSec: reel.fillSec,
     high: 0,
     low: 0,
   };

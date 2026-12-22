@@ -126,7 +126,6 @@ export const NO_LIVES: Readonly<Record<string, string>> = {
   goneFishin: PRIZES,
   snakeSlots: PRIZES,
   pineconePlinko: PRIZES,
-  citroTub: PRIZES,
   roccoShellGame: PRIZES,
   // It has lives, but the game-balance branch takes Trail Gauntlet out of the
   // game; its files are left alone so the two branches don't clash.

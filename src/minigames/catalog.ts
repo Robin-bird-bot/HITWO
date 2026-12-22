@@ -1918,12 +1918,14 @@ export const SNAKE_SLOTS: MinigameInfo = {
 };
 
 /**
- * Rocco's Shell Game (47, section 6.1; 48, section 6.10): Raccoon Shuffle,
- * giving. An opportunity. Its tiers are Raccoon Shuffle's.
+ * Raccoon Shuffle, the opportunity (was Rocco's Shell Game: 47, section 6.1;
+ * 48, section 6.10; renamed in 77-new-hikers-citro-tub-and-sounds.md,
+ * section 7, keeping its id): Raccoon Shuffle, giving. Its tiers are Raccoon
+ * Shuffle's.
  */
 export const ROCCO_SHELL_GAME: MinigameInfo = {
   id: 'roccoShellGame',
-  name: 'Rocco’s Shell Game',
+  name: 'Raccoon Shuffle',
   baseGame: 'Shell game',
   category: 'opportunity',
   coop: 'turns',
@@ -1971,15 +1973,18 @@ export const PINECONE_PLINKO: MinigameInfo = {
   ],
 };
 
-/** Gone Fishin’ (the old Citro Tub, 47 section 6.5, reworked in 48 section 6.12): an opportunity. */
+/**
+ * Citro Tub: Gone Fishin’s hook game in the tub (48 section 6.12; 77-new-hikers-
+ * citro-tub-and-sounds.md, section 6). It keeps the id `goneFishin`. An opportunity.
+ */
 export const GONE_FISHIN: MinigameInfo = {
   id: 'goneFishin',
-  name: 'Gone Fishin’',
+  name: 'Citro Tub',
   baseGame: 'Hook game',
   category: 'opportunity',
   coop: 'turns',
   description:
-    'Drop the hook on a resource floating by or a chest on the bottom, and reel it in without snapping the line.',
+    'Drop the hook on a bottle in the tub or a chest on the bottom, and reel it in without snapping the line. Deeper is slower, and holds more.',
   status: 'ready',
   countIn: true,
   lineUp: true,
@@ -1996,31 +2001,6 @@ export const GONE_FISHIN: MinigameInfo = {
       1,
       byTier((t) => B.goneFishin.tiers[t].casts),
     ),
-  ],
-};
-
-/** Citro Tub (48-hikers-games-and-gallery.md, section 6.12): an opportunity, pure luck. */
-export const CITRO_TUB: MinigameInfo = {
-  id: 'citroTub',
-  name: 'Citro Tub',
-  baseGame: 'Luck',
-  category: 'opportunity',
-  coop: 'turns',
-  description: 'Pick a bottle out of the ice tub: its label shows what you get.',
-  status: 'ready',
-  lineUp: true,
-  settings: [
-    TIER,
-    HIKERS,
-    {
-      kind: 'range',
-      id: 'caps',
-      label: 'Party caps',
-      min: 0,
-      max: 30,
-      default: 10,
-      hint: `Another pick costs ${B.citroTub.extraCost} caps (${B.citroTub.extraMax} at most)`,
-    },
   ],
 };
 
@@ -2711,7 +2691,6 @@ export const MINIGAMES: readonly MinigameInfo[] = [
   ROCCO_SHELL_GAME,
   PINECONE_PLINKO,
   GONE_FISHIN,
-  CITRO_TUB,
   ROCK_SKIPPING,
   COASTAL_CLIFF,
   ROPE_SWING,
@@ -2743,6 +2722,16 @@ export const MINIGAMES_BY_CATEGORY = CATEGORIES.map((c) => ({
 export const MINIGAME_BY_ID: ReadonlyMap<string, MinigameInfo> = new Map(
   MINIGAMES.map((m) => [m.id, m]),
 );
+
+/**
+ * A game's name in a list that holds both games of one name (the Minigame
+ * testing tab, the Daily's games): the opportunity adds "(opportunity)", as
+ * Raccoon Shuffle's does (77-new-hikers-citro-tub-and-sounds.md, section 7).
+ */
+export function listName(info: Pick<MinigameInfo, 'id' | 'name' | 'category'>): string {
+  const twin = MINIGAMES.some((m) => m.id !== info.id && m.name === info.name);
+  return twin && info.category === 'opportunity' ? `${info.name} (opportunity)` : info.name;
+}
 
 /** Each setting at its default. */
 export function defaultSettings(info: MinigameInfo): MinigameSettings {

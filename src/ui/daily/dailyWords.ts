@@ -11,7 +11,7 @@ import {
   type DailyTheme,
 } from '../../content/dailies';
 import { isHikeOver, type GameState, type LoadResult } from '../../engine';
-import { DODGE_CREATURES, type GalleryTile } from '../../minigames/galleryTiles';
+import { DODGE_CREATURES, GALLERY_TILES, type GalleryTile } from '../../minigames/galleryTiles';
 import { capToll } from '../../engine/daily';
 import type { Daily } from '../../store/daily';
 import { dateOfKey } from '../../store/dailyDay';
@@ -99,10 +99,18 @@ export function ruleBoxes(daily: Pick<Daily, 'theme' | 'hikers' | 'games'>): Rul
   });
 }
 
-/** A game's short name under its poster: a Dodge creature's own (BEES), else the card's. */
+/**
+ * A game's short name under its poster: a Dodge creature's own (BEES), else
+ * the card's. An opportunity with a challenge's name adds "(OPPORTUNITY)"
+ * (Raccoon Shuffle; 77-new-hikers-citro-tub-and-sounds.md, section 7).
+ */
 export function posterName(tile: GalleryTile): string {
   const creature = DODGE_CREATURES.find((c) => c.tileKey === tile.key);
-  return (creature?.name ?? tile.name).replace(/!$/, '').toUpperCase();
+  const name = (creature?.name ?? tile.name).replace(/!$/, '').toUpperCase();
+  const twin =
+    tile.kind === 'opportunity' &&
+    GALLERY_TILES.some((t) => t.kind !== 'opportunity' && t.name === tile.name);
+  return twin ? `${name} (OPPORTUNITY)` : name;
 }
 
 /** How many posters TODAY'S GAMES shows before AND MORE. */

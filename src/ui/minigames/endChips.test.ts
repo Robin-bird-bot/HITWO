@@ -93,3 +93,18 @@ describe('the testing tab’s winnings as chips (48, section 6.8)', () => {
     ).toEqual({ a: [expect.objectContaining({ key: 'r:wood', count: 1 })], b: [] });
   });
 });
+
+describe('Citro Tub’s conditions on the end screen (77, section 6.3)', () => {
+  it('shows Energized’s stacks, and each condition once', () => {
+    const chips = winChanges({
+      conditions: [
+        { id: 'energized', length: 1, unit: 'days', stacks: 3 },
+        { id: 'inspired', length: 2, unit: 'phases' },
+      ],
+    });
+    expect(chips.map((c) => [c.key, c.text])).toEqual([
+      ['c:energized', 'ENERGIZED ×3'],
+      ['c:inspired', 'INSPIRED'],
+    ]);
+  });
+});

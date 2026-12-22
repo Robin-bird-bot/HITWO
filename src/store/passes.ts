@@ -102,8 +102,9 @@ const S = BALANCE.score;
  * (`daily.paths`) and the codes used (`codesUsed`). 8
  * (77-new-hikers-citro-tub-and-sounds.md, section 11): the luck game Citro
  * Tub is gone and Gone Fishin' is called Citro Tub, so a pass that met
- * `citroTub` has met `goneFishin` (the Minigame Gallery's tile settings are
- * the device's, not the pass's).
+ * `citroTub` has met `goneFishin`, and one that saw the `gone-fishin` card
+ * has seen `citro-tub` (the Minigame Gallery's tile settings are the
+ * device's, not the pass's).
  */
 export const PASS_VERSION = 8;
 /** The versions `readPasses` can read: older ones are filled in. */
@@ -111,6 +112,14 @@ const READABLE_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8];
 /** Games renamed in a pass's `metGames`, by the version that renamed them (77, section 11). */
 const RENAMED_GAMES: Readonly<Record<string, { before: number; to: string }>> = {
   citroTub: { before: 8, to: 'goneFishin' },
+};
+/**
+ * Cards renamed in a pass's `seenCards`, the same way: Gone Fishin's card is
+ * gone and its game is Citro Tub's, so a pass that saw it has seen Citro Tub
+ * (77, section 6).
+ */
+const RENAMED_SEEN: Readonly<Record<string, { before: number; to: string }>> = {
+  'gone-fishin': { before: 8, to: 'citro-tub' },
 };
 export const PASSES_KEY = 'hike-in-the-woods/passes';
 
@@ -994,7 +1003,20 @@ export function refundRings(cosmetics: readonly string[]): {
  */
 export function normalizePass(v: unknown, from: number = PASS_VERSION): TrailPass | null {
   const pass = readPass(v, from);
-  return pass && earnUnlocks(withStamps(pass, isRecord(v) ? v.stamps : undefined));
+  return (
+    pass &&
+    earnUnlocks(withStamps(pass, renameStampGames(isRecord(v) ? v.stamps : undefined, from)))
+  );
+}
+
+/** The games its stamps have seen, renamed as `metGames` is (77, section 11). */
+function renameStampGames(v: unknown, from: number): unknown {
+  if (!isRecord(v) || !isRecord(v.seen) || !Array.isArray(v.seen.games)) return v;
+  const games = v.seen.games.map((g: unknown) => {
+    const renamed = typeof g === 'string' ? RENAMED_GAMES[g] : undefined;
+    return renamed && from < renamed.before ? renamed.to : g;
+  });
+  return { ...v, seen: { ...v.seen, games: [...new Set(games)] } };
 }
 
 /**
@@ -1065,7 +1087,16 @@ function readPass(v: unknown, from: number): TrailPass | null {
         : [],
       // Passes from before the Art wall have seen none.
       seenCards: Array.isArray(r.seenCards)
-        ? [...new Set(r.seenCards.filter((g): g is string => typeof g === 'string'))]
+        ? [
+            ...new Set(
+              r.seenCards
+                .filter((g): g is string => typeof g === 'string')
+                .map((g) => {
+                  const renamed = RENAMED_SEEN[g];
+                  return renamed && from < renamed.before ? renamed.to : g;
+                }),
+            ),
+          ]
         : [],
       // Passes from before the Art gallery's sections have seen and met none (76, section 5.6).
       seenItems: uniqueStrs(r.seenItems),

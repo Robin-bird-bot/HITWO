@@ -226,7 +226,6 @@ describe('opportunities, Wonders and Trials still match docs/design/04-challenge
     ).toEqual([
       'cairn-stacker',
       'campfire-sing-along',
-      'citro-tub',
       'firefly-catch',
       'hiker-dice',
       'hot-springs',

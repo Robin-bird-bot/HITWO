@@ -139,7 +139,7 @@ export const SNAKE_SLOTS_POPUP: GamePopup = {
   options: () => [],
 };
 
-// ── Rocco's Shell Game (48, section 6.10: Raccoon Shuffle, giving) ─────────
+// ── Raccoon Shuffle, the opportunity (48, section 6.10; 77, section 7) ─────
 
 const RSG = MG.raccoonShuffle;
 const RSG_PRIZES = MG.roccoShellGame.prizes;
@@ -159,7 +159,7 @@ export const ROCCO_SHELL_GAME_POPUP: GamePopup = {
       t.double > 0 && line('Two pairs of bins can swap at once.', fromTier(2)),
       t.takeAway > 0 &&
         line(
-          `At the end Rocco takes ${t.takeAway === 1 ? 'a prize' : `${t.takeAway} prizes`} away. Keep an eye on more than one.`,
+          `At the end a raccoon takes ${t.takeAway === 1 ? 'a prize' : `${t.takeAway} prizes`} away. Keep an eye on more than one.`,
           fromTier(3),
         ),
       s.night === 'on' && line('It’s dark: only the circle around your pointer is lit.'),
@@ -232,17 +232,18 @@ export const PINECONE_PLINKO_POPUP: GamePopup = {
   options: () => [],
 };
 
-// ── Gone Fishin’ ──────────────────────────────────────────────────────────────
+// ── Citro Tub, the game `goneFishin` (48, section 6.12; 77, section 6) ───────
 
 const CTB = MG.goneFishin;
 
 export const GONE_FISHIN_POPUP: GamePopup = {
-  howToPlay: (s) =>
+  howToPlay: () =>
     phrases(
-      `Slide the hook along the top and drop it. **The first thing it touches is hooked:** a resource floating by, or a chest on the bottom with an item in it. Then hold and let go to keep the line in the green while you reel it in. ${numOr(s, 'casts', CTB.tiers[tierIn(s)].casts)} casts each.`,
+      'Slide the hook along the top and drop it. **The first thing it touches is hooked:** a Citro bottle, or a chest on the bottom with an item in it. Each bottle’s tag shows what’s inside. Then hold and let go to keep the line in the green.',
     ),
   rules: () =>
     rulesOf(
+      line('Deeper bottles take longer to reel in, and hold more. Chests take longest.'),
       line('The tension bar waits a moment before it moves.'),
       line('Hold too long and the line snaps; let go too long and it slips off.'),
     ),
@@ -271,33 +272,6 @@ export const GONE_FISHIN_POPUP: GamePopup = {
       ),
     ];
   },
-  options: () => [],
-};
-
-// ── Citro Tub (48, section 6.12) ───────────────────────────────────────────
-
-const CTT = MG.citroTub;
-
-export const CITRO_TUB_POPUP: GamePopup = {
-  howToPlay: () =>
-    phrases(
-      `Pick a bottle out of the ice tub. **Its label says what you get:** 0 to 3 Energy, or some Morale or Appetite. One pick each. Another pick costs ${CTT.extraCost} caps from the party, ${CTT.extraMax} at most for the whole party.`,
-    ),
-  rules: () => rulesOf(line('Each hiker gets a full tub. It’s all luck.')),
-  controls: [
-    { action: 'PICK A BOTTLE', inputs: [mouse('Click'), OR, ...key('SPACE')] },
-    { action: 'LOOK ALONG', inputs: [...key('←', '→')] },
-    { action: 'ANOTHER PICK', inputs: [mouse('Click'), OR, ...key('B')] },
-    { action: 'DONE', inputs: [mouse('Click'), OR, ...key('ENTER')] },
-  ],
-  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
-  phoneControls: [
-    { action: 'PICK A BOTTLE', inputs: [{ finger: 'Tap it' }] },
-    { action: 'ANOTHER PICK, DONE', inputs: [{ finger: 'Tap them' }] },
-  ],
-  chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN'],
-  ifFail: KEEP_WINNINGS,
-  bars: () => [countBar('extra', 'EXTRA PICKS', CTT.extraMax, CTT.extraMax, CTT.extraMax)],
   options: () => [],
 };
 

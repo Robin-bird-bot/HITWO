@@ -155,11 +155,34 @@ export function addPrize(w: Win, p: Prize): Win {
         ...(p.tier ? { itemTier: Math.max(w.itemTier ?? 0, p.tier) } : {}),
       };
     case 'condition':
-      return { ...w, conditions: [...(w.conditions ?? []), p.condition] };
+      return { ...w, conditions: withCondition(w.conditions ?? [], p.condition) };
     case 'nothing':
       return w;
   }
 }
+
+/**
+ * A condition added to what's won: the same one again lasts the longer of the
+ * two, and Energized's stacks add up, as the hike adds them (addCondition).
+ */
+function withCondition(list: readonly WinCondition[], c: WinCondition): WinCondition[] {
+  const had = list.find((x) => x.id === c.id && x.unit === c.unit);
+  if (!had) return [...list, c];
+  const stacks = (had.stacks ?? 1) + (c.stacks ?? 1);
+  return list.map((x) =>
+    x === had
+      ? {
+          ...x,
+          length: Math.max(x.length, c.length),
+          ...(had.stacks || c.stacks ? { stacks } : {}),
+        }
+      : x,
+  );
+}
+
+/** A won condition in words: "INSPIRED", "ENERGIZED ×2". */
+export const conditionWords = (c: WinCondition): string =>
+  `${c.id.toUpperCase()}${c.stacks && c.stacks > 1 ? ` ×${c.stacks}` : ''}`;
 
 /** Whether a hiker won anything at all (what they paid doesn't count). */
 export const wonAnything = (w: Win | undefined): boolean =>
@@ -186,9 +209,8 @@ export function winText(w: Win | undefined): string {
   if (w.caps) parts.push(`+${w.caps} CAP${w.caps === 1 ? '' : 'S'}`);
   for (const i of w.items ?? []) parts.push(itemWords(i, w.itemTier));
   if (w.xp) parts.push(`+${w.xp} XP`);
-  for (const c of w.conditions ?? []) parts.push(c.id.toUpperCase());
+  for (const c of w.conditions ?? []) parts.push(conditionWords(c));
   for (const [id, n] of counted(w.paid ?? [])) parts.push(`−${n} ${name(id)}`);
-  if (w.capsPaid) parts.push(`−${w.capsPaid} CAP${w.capsPaid === 1 ? '' : 'S'}`);
   return parts.join(', ');
 }
 

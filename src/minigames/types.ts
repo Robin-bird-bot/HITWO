@@ -88,11 +88,13 @@ export interface MinigameResult {
  */
 export type ItemPrize = 'any' | 'tier3' | 'shelter' | 'gear' | 'trailMix' | 'ofTier' | 'tierUp';
 
-/** A condition a game gives (Gone Fishin’s Energized). */
+/** A condition a game gives (Citro Tub’s Energized, Inspired and Happy). */
 export interface WinCondition {
   id: string;
   length: number;
   unit: 'phases' | 'days';
+  /** Energized's stacks (Citro Tub's bottles; 77-new-hikers-citro-tub-and-sounds.md, section 6.3). */
+  stacks?: number;
 }
 
 /** What a hiker won in an opportunity game. */
@@ -117,8 +119,6 @@ export interface Win {
   conditions?: WinCondition[];
   /** Resources the game took as a stake (Snake Slots' spins), by id, one each. */
   paid?: string[];
-  /** Caps the hiker paid from the party purse (Citro Tub's extra picks). */
-  capsPaid?: number;
 }
 
 /** A cost: energy, resources lost at random, resources taken (by id), and conditions gained. */

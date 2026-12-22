@@ -99,10 +99,12 @@ const opButton = (
 
 const OPPORTUNITIES: ChallengeDef[] = [
   // ── The minigame opportunities (section 6) ──
+  // Rocco's Shell Game is Raccoon Shuffle now, keeping its id (77-new-hikers-citro-tub-and-sounds.md, section 7).
   opGame({
-    name: 'Rocco’s Shell Game',
+    name: 'Raccoon Shuffle',
+    id: 'roccos-shell-game',
     game: 'roccoShellGame',
-    text: 'Raccoons in Rocco’s bins hold up prizes, then the bins shuffle. Follow the one you want and pick its bin to win it.',
+    text: 'Raccoons in the bins hold up prizes, then the bins shuffle. Follow the one you want and pick its bin to win it.',
   }),
   opGame({
     name: 'Resource Memory',
@@ -122,23 +124,17 @@ const OPPORTUNITIES: ChallengeDef[] = [
     text: 'Drop a pinecone down the knots. Each slot shows its prize, and the best ones are never in the middle.',
   }),
   opGame({
-    name: 'Gone Fishin’',
-    game: 'goneFishin',
-    artFile: 'citro-tub',
-    text: 'Drop the hook on a resource floating by or a chest on the bottom, then reel it in without snapping the line. 3 casts.',
-  }),
-  opGame({
     name: 'Bountiful Ranger Station',
     game: 'abandonedStation',
     artFile: 'abandoned-ranger-station',
     text: 'Search the dark station with your headlamp before time runs out (45 s). Keep whatever you find, even if a ranger kicks you out. Look away from ghosts: they cost time.',
   }),
-  // Dec 5 (48-hikers-games-and-gallery.md, sections 6.12 and 6.13).
+  // Dec 5 (48-hikers-games-and-gallery.md, sections 6.12 and 6.13). Citro Tub plays
+  // Gone Fishin's hook game in the tub (77-new-hikers-citro-tub-and-sounds.md, section 6).
   opGame({
     name: 'Citro Tub',
-    game: 'citroTub',
-    art: false,
-    text: 'Pick a bottle out of the ice tub: 0 to 3 Energy, or some Morale or Appetite. One pick each, and more for 2 caps each.',
+    game: 'goneFishin',
+    text: 'Hook a Citro bottle from the tub and reel it in without snapping the line. The deeper it floats, the longer it takes and the more it holds. Chests on the bottom hold an item. 3 casts.',
   }),
   opGame({
     name: 'Firefly Catch',
