@@ -18,6 +18,7 @@ import { BALANCE } from '../../config/balance';
 import { BIOMES } from '../../content/biomes';
 import type { BiomeId } from '../../engine';
 import {
+  dailyPicks,
   nextPresetName,
   passHikerIds,
   type SlotIndex,
@@ -25,7 +26,7 @@ import {
   type TrailPass,
 } from '../../store/passes';
 import { dailyFor } from '../../store/daily';
-import { dayKeyOf } from '../../store/dailyDay';
+import { todayKey } from '../../store/dailyDay';
 import { DailyPhonePage, DailyWindow } from '../daily/DailyWindow';
 import {
   bestRows,
@@ -196,7 +197,7 @@ export function MenuScreen({
   const cont = continueSlot(pass, views);
   // The Daily Challenge (74, sections 4.6 and 4.10): today, the try in the daily slot, and the
   // day's daily for this pass. Continue opens that try when it was the pass's last hike.
-  const today = dayKeyOf(now);
+  const today = todayKey(now);
   const dailyTry = dailyTryOf(passStore.peekSlot(pass.id, 'daily'), today);
   const dailyCont = pass.lastSlot === 'daily' ? dailyTry : null;
   const daily = dailyFor(today, { unlocked: pass.record.unlocked, dev: debugEnabled() });
@@ -543,6 +544,9 @@ export function MenuScreen({
             tries: triesToday(pass, today),
             paid: paidToday(pass, today),
             bests: bestRows(passStore.getSnapshot().list.passes, today),
+            picks: dailyPicks(pass, today),
+            onPick: (hikerId: string, treeId: string) =>
+              passStore.pickDailyPath(pass.id, today, hikerId, treeId),
             onStart: () => onDaily?.(today),
             onContinue: () => onContinue('daily'),
             onBack: () => step('back'),

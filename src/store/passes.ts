@@ -55,7 +55,7 @@ import {
 } from '../engine/score';
 import { AUTOSAVE_KEY, loadAutosave, type StorageLike } from './autosave';
 import { keptRules } from './customKept';
-import { bonusOf, dayKeyOf } from './dailyDay';
+import { bonusOf, todayKey } from './dailyDay';
 import { capsEarned, earnCaps, earnInputOf, readCaps } from './goldenCaps';
 import {
   addPastHike,
@@ -1460,9 +1460,28 @@ export function recordStart(
   const started = withSlotInfo(touched, slot, slotInfoFor(state, now));
   return {
     ...started,
-    ...(state.daily ? { daily: countTry(started.daily ?? {}, dayKeyOf(new Date(now))) } : {}),
+    // Under the try's own day: debug's ?day= counts there too (76, section 1.5).
+    ...(state.daily ? { daily: countTry(started.daily ?? {}, state.daily.dayKey) } : {}),
     record: { ...touched.record, hikes: touched.record.hikes + 1 },
   };
+}
+
+/** A pass's path picks for a day (76, section 1.4): none kept from another day. */
+export const dailyPicks = (pass: TrailPass, day: string): Readonly<Record<string, string>> =>
+  pass.daily?.paths?.day === day ? pass.daily.paths.picks : {};
+
+/**
+ * A path picked in a Pick theme's window (76, section 1.4): kept on the pass
+ * for that day, across its tries. A pick on a new day starts fresh.
+ */
+export function withDailyPath(
+  pass: TrailPass,
+  day: string,
+  hikerId: string,
+  treeId: string,
+): TrailPass {
+  const picks = { ...dailyPicks(pass, day), [hikerId]: treeId };
+  return { ...pass, daily: { ...(pass.daily ?? {}), paths: { day, picks } } };
 }
 
 /** One more daily try today (74, section 4.10: TRIES TODAY). */
@@ -1624,7 +1643,7 @@ function dailyEnded(
   now: string,
 ): { pass: PassDaily; bonus: { gold: number; prism: number } | null; past: PastDaily } {
   const ds = state.daily!;
-  const today = dayKeyOf(new Date(now));
+  const today = todayKey(new Date(now));
   const isToday = ds.dayKey === today;
   const base = { dayKey: ds.dayKey, themeId: ds.themeId };
   if (!summit) {

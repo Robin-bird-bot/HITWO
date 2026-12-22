@@ -1,0 +1,288 @@
+/* The daily hikers' path badges and pop-up (76-daily-paths-geocache-and-gallery.md, sections 1.2 and 1.3). */
+
+/* The badge: a circle in the path's class color, at the square's bottom-right corner. */
+.badge {
+  position: absolute;
+  right: calc(var(--s) * -0.28);
+  bottom: calc(var(--s) * -0.28);
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: var(--s);
+  height: var(--s);
+  padding: 0;
+  border: 3px solid #2b2520;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 3px 0 #2b2520;
+  color: #fff6e4;
+  cursor: pointer;
+}
+
+/* The phone's faces are small: tucked up, so the name under it stays readable. */
+.badge[data-phone] {
+  right: calc(var(--s) * -0.3);
+  bottom: calc(var(--s) * 0.04);
+}
+
+.badge[data-random] {
+  border-style: dashed;
+}
+
+.badge[aria-expanded='true'] {
+  outline: 3px solid #fff6e4;
+  outline-offset: 1px;
+}
+
+.q {
+  font: 400 calc(var(--s) * 0.56) / 1 var(--font-slab);
+  color: #fff6e4;
+}
+
+/* Pick's swap and Random's dice: a small cream circle at the badge's top-left. */
+.mini {
+  position: absolute;
+  left: calc(var(--s) * -0.22);
+  top: calc(var(--s) * -0.22);
+  display: grid;
+  place-items: center;
+  width: calc(var(--s) * 0.5);
+  height: calc(var(--s) * 0.5);
+  border: 2px solid #2b2520;
+  border-radius: 50%;
+  background: #f6ecd8;
+  color: #2b2520;
+}
+
+/* The pop-up: a parchment card. */
+.pop {
+  position: absolute;
+  top: calc(100% + 16px);
+  z-index: 6;
+  background: #f6ecd8;
+  border: 3px solid #2b2520;
+  box-shadow:
+    0 4px 0 #2b2520,
+    0 14px 30px rgba(0, 0, 0, 0.35);
+  color: #2b2520;
+  text-align: left;
+}
+
+/* The arrow at the badge, the band's color. */
+.arrow {
+  position: absolute;
+  top: -14px;
+  width: 22px;
+  height: 22px;
+  margin-left: -11px;
+  background: var(--c);
+  border-left: 3px solid #2b2520;
+  border-top: 3px solid #2b2520;
+  transform: rotate(45deg);
+}
+
+.band {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--c);
+  border-bottom: 3px solid #2b2520;
+  color: #fff6e4;
+}
+
+.bandGlyph {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  font: 400 24px/1 var(--font-slab);
+}
+
+.bandGlyph[data-random] {
+  border: 2px dashed #fff6e4;
+  border-radius: 50%;
+  font-size: 18px;
+}
+
+.bandWords {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.kicker {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  opacity: 0.92;
+}
+
+.title {
+  font: 400 23px/1.05 var(--font-slab);
+}
+
+.body {
+  padding: 12px 14px 14px;
+}
+
+.cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 4px 10px;
+  border: 3px solid #d8ccb4;
+  background: #fbf3e2;
+  color: #2b2520;
+  font: inherit;
+  text-align: left;
+}
+
+button.choice {
+  cursor: pointer;
+}
+
+.choice[data-on] {
+  border-color: #2b2520;
+  background: #fff8ea;
+  box-shadow: 0 3px 0 #2b2520;
+}
+
+.choice b {
+  flex: 1;
+  font: 400 17px/1 var(--font-slab);
+}
+
+.dot {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 2px solid #2b2520;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.tick {
+  font-size: 18px;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+}
+
+.tier {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 22px;
+  border: 2px solid #2b2520;
+  font-size: 10px;
+}
+
+.stepName {
+  font-size: 16px;
+}
+
+.view {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The phone: a wider card in the middle, the page dimmed behind. */
+.dim {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: rgba(43, 37, 32, 0.45);
+}
+
+.pop[data-phone] {
+  position: relative;
+  top: auto;
+}
+
+.pop[data-phone] .band {
+  padding: 12px 18px;
+}
+
+.pop[data-phone] .bandGlyph {
+  width: 38px;
+  height: 38px;
+}
+
+.pop[data-phone] .kicker {
+  font-size: 13px;
+}
+
+.pop[data-phone] .title {
+  font-size: 30px;
+}
+
+.pop[data-phone] .body {
+  padding: 16px 18px 18px;
+}
+
+.pop[data-phone] .choice {
+  min-height: 52px;
+}
+
+.pop[data-phone] .choice b {
+  font-size: 22px;
+}
+
+.pop[data-phone] .stepName {
+  font-size: 20px;
+}
+
+.x {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  padding: 0;
+  border: 3px solid #2b2520;
+  background: #fff8ea;
+  color: #2b2520;
+  cursor: pointer;
+}

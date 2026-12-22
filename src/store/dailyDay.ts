@@ -15,6 +15,24 @@ const two = (n: number) => String(n).padStart(2, '0');
 export const dayKeyOf = (date: Date): string =>
   `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
 
+/** A real day written `YYYY-MM-DD` (not 2027-02-30). */
+export const isDayKey = (v: string): boolean =>
+  /^\d{4}-\d{2}-\d{2}$/.test(v) && dayKeyOf(dateOfKey(v)) === v;
+
+/** Debug's `?day=` (76, section 1.5): the day the Daily uses in place of the clock's. */
+let dayOverride: string | null = null;
+
+/**
+ * Sets (or, with null or a day that doesn't read, clears) the Daily's day.
+ * Only `main.tsx` calls it, with debug on; tests reset it with null.
+ */
+export function setDayOverride(dayKey: string | null): void {
+  dayOverride = dayKey && isDayKey(dayKey) ? dayKey : null;
+}
+
+/** The Daily's today: debug's `?day=`, else the device's date. */
+export const todayKey = (now: Date): string => dayOverride ?? dayKeyOf(now);
+
 const parts = (dayKey: string): [number, number, number] => {
   const [y = 1970, m = 1, d = 1] = dayKey.split('-').map(Number);
   return [y, m, d];

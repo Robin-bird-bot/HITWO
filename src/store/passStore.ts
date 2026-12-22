@@ -70,6 +70,7 @@ import {
   SLOT_INDEXES,
   touchSlot,
   waitingAutosave,
+  withDailyPath,
   writePasses,
   type PassInput,
   type PassList,
@@ -152,6 +153,8 @@ export interface PassStore {
   setLastCustom(passId: string, rules: CustomRules): void;
   /** A tutorial lesson was finished (49, section 9.1). */
   finishLesson(passId: string, lessonId: string): void;
+  /** A path picked in a Pick theme's Daily window (76, section 1.4), for that day. */
+  pickDailyPath(passId: string, day: string, hikerId: string, treeId: string): void;
   /** A code typed into Settings (codes.ts): what to say about it. */
   enterCode(passId: string, text: string): CodeSaid;
   /** The menu said the welcome gift. */
@@ -405,6 +408,9 @@ export function createPassStore({
     },
     finishLesson(passId, lessonId) {
       update(passId, (p) => finishLesson(p, lessonId));
+    },
+    pickDailyPath(passId, day, hikerId, treeId) {
+      update(passId, (p) => withDailyPath(p, day, hikerId, treeId));
     },
     enterCode(passId, text) {
       const p = passOf(passId);

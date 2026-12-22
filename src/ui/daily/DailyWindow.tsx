@@ -5,7 +5,7 @@
  * on this device and the countdown, then Start (or Continue and Start over).
  * On the phone stage it's a page of its own in two columns.
  */
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { biome } from '../../content/biomes';
 import { DAILY_LEVEL_WORDS } from '../../content/dailies';
@@ -20,6 +20,12 @@ import { ParchConfirm, ParchWindow } from '../parchment/ParchWindow';
 import parch from '../parchment/parchment.module.css';
 import { tilePoster } from '../gallery/gallery';
 import { Stage } from '../stage/Stage';
+import { boxOf } from '../app/fromScreen';
+import { ComputerBox } from '../stage/ComputerBox';
+import { PathsWindow } from '../select/PathsWindow';
+import { TREES_BY_HIKER } from '../../content/trails/trees';
+import { PathBadge, PathPopup } from './DailyPaths';
+import { pathView } from './pathView';
 import {
   bonusParts,
   countdownWords,
@@ -50,6 +56,10 @@ export interface DailyWindowProps {
   tries: number;
   paid: boolean;
   bests: readonly BestRow[];
+  /** The pass's path picks for today (76, section 1.4). */
+  picks: Readonly<Record<string, string>>;
+  /** A path picked in a Pick theme's pop-up. */
+  onPick(hikerId: string, treeId: string): void;
   onStart(): void;
   onContinue(): void;
   onBack(): void;
@@ -124,7 +134,55 @@ function Biomes({ daily }: { daily: Daily }) {
   );
 }
 
-function Hikers({ daily, phone }: { daily: Daily; phone: boolean }) {
+/** The open path pop-up: whose, and (on the computer) where its arrow points. */
+interface PathPop {
+  hikerId: string;
+  arrowX: number;
+}
+
+/** The paths' state: the open pop-up, and the hiker whose whole tree is shown. */
+function usePaths() {
+  const [pop, setPop] = useState<PathPop | null>(null);
+  const [trees, setTrees] = useState<string | null>(null);
+  return { pop, setPop, trees, setTrees, holding: !!pop || !!trees };
+}
+type Paths = ReturnType<typeof usePaths>;
+
+/** The day's hikers with paths, in party order: the trees window's ← and →. */
+const treeOrder = (daily: Daily) => daily.hikers.ids.filter((id) => TREES_BY_HIKER.has(id));
+
+/**
+ * VIEW WHOLE TREE's window (76, section 1.3): over the menu, outside the
+ * parchment (in its computer-sized box on the phone stage).
+ */
+function TreesWindow({ daily, paths, phone }: { daily: Daily; paths: Paths; phone: boolean }) {
+  if (!paths.trees) return null;
+  const window = (
+    <PathsWindow
+      hikerId={paths.trees}
+      order={treeOrder(daily)}
+      onShow={paths.setTrees}
+      onClose={() => paths.setTrees(null)}
+    />
+  );
+  if (phone) return <ComputerBox z="var(--layer-overlays)">{window}</ComputerBox>;
+  return <div className={styles.treesLayer}>{window}</div>;
+}
+
+function Hikers({
+  daily,
+  phone,
+  picks,
+  paths,
+  onPick,
+}: {
+  daily: Daily;
+  phone: boolean;
+  picks: Readonly<Record<string, string>>;
+  paths: Paths;
+  onPick(hikerId: string, treeId: string): void;
+}) {
+  const row = useRef<HTMLDivElement>(null);
   // New Faces: new hikers every try, so the window shows ? cards.
   if (daily.own.includes('newFaces')) {
     return (
@@ -141,33 +199,105 @@ function Hikers({ daily, phone }: { daily: Daily; phone: boolean }) {
       </div>
     );
   }
+  const nameOf = (id: string) => ROSTER_BY_ID.get(id)?.name ?? id;
+  /** The badge's middle from the row's left edge, in stage px. */
+  const arrowAt = (badge: HTMLElement): number => {
+    const r = row.current;
+    // In the app's frame, so a phone turned sideways (63, section 16) measures the same.
+    const box = boxOf(r);
+    const b = boxOf(badge);
+    if (!r || !box || !b) return 0;
+    const scale = box.width ? r.offsetWidth / box.width : 1;
+    return (b.left + b.width / 2 - box.left) * scale;
+  };
+  const open = paths.pop ? pathView(daily, paths.pop.hikerId, picks) : null;
   return (
-    <div className={styles.hikers}>
-      {daily.hikers.ids.map((id) => (
-        <div key={id} className={styles.hiker} data-hiker={id}>
-          <span className={styles.face}>
-            <HikerPortrait
-              hikerId={id}
-              view="strip"
-              aspect={1}
-              art="list"
-              foil={null}
-              backdrop={false}
-              className={styles.portrait}
-            />
-            {daily.hikers.trial.includes(id) && (
-              <span className={`${parch.pix} ${styles.trial}`}>TRIAL</span>
-            )}
-          </span>
-          <b className={styles.name}>{ROSTER_BY_ID.get(id)?.name ?? id}</b>
-          {!phone && (
-            <span className={`${parch.pix} ${styles.reason}`}>
-              {daily.hikers.reasons[id] ?? ''}
+    <div ref={row} className={styles.hikers}>
+      {daily.hikers.ids.map((id) => {
+        const view = pathView(daily, id, picks);
+        return (
+          <div key={id} className={styles.hiker} data-hiker={id}>
+            <span className={styles.face}>
+              <HikerPortrait
+                hikerId={id}
+                view="strip"
+                aspect={1}
+                art="list"
+                foil={null}
+                backdrop={false}
+                className={styles.portrait}
+              />
+              {daily.hikers.trial.includes(id) && (
+                <span className={`${parch.pix} ${styles.trial}`}>TRIAL</span>
+              )}
+              {view && (
+                <PathBadge
+                  view={view}
+                  name={nameOf(id)}
+                  phone={phone}
+                  open={paths.pop?.hikerId === id}
+                  onToggle={(badge) =>
+                    paths.setPop(
+                      paths.pop?.hikerId === id ? null : { hikerId: id, arrowX: arrowAt(badge) },
+                    )
+                  }
+                />
+              )}
             </span>
-          )}
-        </div>
-      ))}
+            <b className={styles.name}>{nameOf(id)}</b>
+            {!phone && (
+              <span className={`${parch.pix} ${styles.reason}`}>
+                {daily.hikers.reasons[id] ?? ''}
+              </span>
+            )}
+          </div>
+        );
+      })}
+      {open && !phone && (
+        <PathPopup
+          view={open}
+          name={nameOf(open.hikerId)}
+          phone={false}
+          arrowX={paths.pop?.arrowX ?? 0}
+          onPick={(treeId) => onPick(open.hikerId, treeId)}
+          onView={() => {
+            paths.setPop(null);
+            paths.setTrees(open.hikerId);
+          }}
+          onClose={() => paths.setPop(null)}
+        />
+      )}
     </div>
+  );
+}
+
+/** The phone's path pop-up: over the whole page, so it's drawn from the page. */
+function PhonePathPopup({
+  daily,
+  picks,
+  paths,
+  onPick,
+}: {
+  daily: Daily;
+  picks: Readonly<Record<string, string>>;
+  paths: Paths;
+  onPick(hikerId: string, treeId: string): void;
+}) {
+  const open = paths.pop ? pathView(daily, paths.pop.hikerId, picks) : null;
+  if (!open) return null;
+  return (
+    <PathPopup
+      view={open}
+      name={ROSTER_BY_ID.get(open.hikerId)?.name ?? open.hikerId}
+      phone
+      arrowX={0}
+      onPick={(treeId) => onPick(open.hikerId, treeId)}
+      onView={() => {
+        paths.setPop(null);
+        paths.setTrees(open.hikerId);
+      }}
+      onClose={() => paths.setPop(null)}
+    />
   );
 }
 
@@ -307,14 +437,28 @@ function useStartOver(props: DailyWindowProps) {
 }
 
 /** The left column: the biomes, hikers, rules and games. */
-function Left({ daily, phone, onMore }: { daily: Daily; phone: boolean; onMore(): void }) {
+function Left({
+  daily,
+  phone,
+  picks,
+  paths,
+  onPick,
+  onMore,
+}: {
+  daily: Daily;
+  phone: boolean;
+  picks: Readonly<Record<string, string>>;
+  paths: Paths;
+  onPick(hikerId: string, treeId: string): void;
+  onMore(): void;
+}) {
   return (
     <div className={styles.left}>
       <Section label="THE BIOMES">
         <Biomes daily={daily} />
       </Section>
       <Section label="THE HIKERS">
-        <Hikers daily={daily} phone={phone} />
+        <Hikers daily={daily} phone={phone} picks={picks} paths={paths} onPick={onPick} />
       </Section>
       <div className={styles.pair}>
         <Section label="THE RULES" className={styles.rulesCol}>
@@ -329,73 +473,86 @@ function Left({ daily, phone, onMore }: { daily: Daily; phone: boolean; onMore()
 }
 
 export function DailyWindow(props: DailyWindowProps) {
-  const { daily, open, tries, paid, bests, onContinue, onBack, onClose } = props;
+  const { daily, open, tries, paid, bests, picks, onPick, onContinue, onBack, onClose } = props;
   const now = useMinute();
   const [list, setList] = useState(false);
   const over = useStartOver(props);
+  const paths = usePaths();
   return (
-    <ParchWindow
-      kicker={dailyKicker(daily.dayKey)}
-      kickerColor={DAILY_PURPLE}
-      title={daily.theme.name}
-      titleAfter={<LevelChip daily={daily} />}
-      box={{ left: 230, top: 110, width: 1140, height: 780 }}
-      holdEscape={list || over.asking}
-      onClose={onClose}
-    >
-      <div className={styles.window} data-daily-window>
-        <p className={styles.line}>{themeLine(daily.theme, daily)}</p>
-        <div className={styles.cols}>
-          <Left daily={daily} phone={false} onMore={() => setList(true)} />
-          <div className={styles.right}>
-            <Reward daily={daily} paid={paid} />
-            <Bests bests={bests} />
-            <p className={`${parch.pix} ${styles.countdown}`}>{countdownWords(now)}</p>
+    <>
+      <ParchWindow
+        kicker={dailyKicker(daily.dayKey)}
+        kickerColor={DAILY_PURPLE}
+        title={daily.theme.name}
+        titleAfter={<LevelChip daily={daily} />}
+        box={{ left: 230, top: 110, width: 1140, height: 780 }}
+        holdEscape={list || over.asking || paths.holding}
+        onClose={onClose}
+      >
+        <div className={styles.window} data-daily-window>
+          <p className={styles.line}>{themeLine(daily.theme, daily)}</p>
+          <div className={styles.cols}>
+            <Left
+              daily={daily}
+              phone={false}
+              picks={picks}
+              paths={paths}
+              onPick={onPick}
+              onMore={() => setList(true)}
+            />
+            <div className={styles.right}>
+              <Reward daily={daily} paid={paid} />
+              <Bests bests={bests} />
+              <p className={`${parch.pix} ${styles.countdown}`}>{countdownWords(now)}</p>
+            </div>
+          </div>
+          <div className={styles.foot}>
+            <button type="button" className={parch.btn} onClick={onBack}>
+              <Tri dir="left" /> Back
+            </button>
+            <span className={`${parch.pix} ${styles.footWords}`}>
+              {open?.older ? olderTryWords(open.dayKey) : footerWords(tries)}
+            </span>
+            {open && (
+              <button type="button" className={parch.btn} data-start-over onClick={over.ask}>
+                Start over
+              </button>
+            )}
+            <button
+              type="button"
+              className={`${parch.btn} ${parch.go}`}
+              style={{ '--c': DAILY_PURPLE } as CSSProperties}
+              data-daily-go={open ? 'continue' : 'start'}
+              onClick={open ? onContinue : props.onStart}
+            >
+              {open ? 'Continue' : 'Start'} <Tri dir="right" />
+            </button>
           </div>
         </div>
-        <div className={styles.foot}>
-          <button type="button" className={parch.btn} onClick={onBack}>
-            <Tri dir="left" /> Back
-          </button>
-          <span className={`${parch.pix} ${styles.footWords}`}>
-            {open?.older ? olderTryWords(open.dayKey) : footerWords(tries)}
-          </span>
-          {open && (
-            <button type="button" className={parch.btn} data-start-over onClick={over.ask}>
-              Start over
-            </button>
-          )}
-          <button
-            type="button"
-            className={`${parch.btn} ${parch.go}`}
-            style={{ '--c': DAILY_PURPLE } as CSSProperties}
-            data-daily-go={open ? 'continue' : 'start'}
-            onClick={open ? onContinue : props.onStart}
-          >
-            {open ? 'Continue' : 'Start'} <Tri dir="right" />
-          </button>
-        </div>
-      </div>
-      {list && <GameList daily={daily} onClose={() => setList(false)} />}
-      {over.confirm}
-    </ParchWindow>
+        {list && <GameList daily={daily} onClose={() => setList(false)} />}
+        {over.confirm}
+      </ParchWindow>
+      <TreesWindow daily={daily} paths={paths} phone={false} />
+    </>
   );
 }
 
 /** The phone stage's page (4.10): one parchment in two columns, the reward and buttons on the right. */
 export function DailyPhonePage(props: DailyWindowProps) {
-  const { daily, open, paid, bests, onContinue, onBack } = props;
+  const { daily, open, paid, bests, picks, onPick, onContinue, onBack } = props;
   const now = useMinute();
   const [list, setList] = useState(false);
   const over = useStartOver(props);
+  const paths = usePaths();
+  const holding = paths.holding;
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || list || over.asking) return;
+      if (e.key !== 'Escape' || list || over.asking || holding) return;
       onBack();
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [onBack, list, over.asking]);
+  }, [onBack, list, over.asking, holding]);
   if (typeof document === 'undefined') return null;
   return createPortal(
     <Stage layout="phone">
@@ -407,7 +564,14 @@ export function DailyPhonePage(props: DailyWindowProps) {
             <LevelChip daily={daily} />
           </h2>
           <p className={styles.line}>{themeLine(daily.theme, daily)}</p>
-          <Left daily={daily} phone onMore={() => setList(true)} />
+          <Left
+            daily={daily}
+            phone
+            picks={picks}
+            paths={paths}
+            onPick={onPick}
+            onMore={() => setList(true)}
+          />
         </div>
         <div className={styles.right}>
           <Reward daily={daily} paid={paid} />
@@ -443,6 +607,9 @@ export function DailyPhonePage(props: DailyWindowProps) {
         {list && <GameList daily={daily} onClose={() => setList(false)} />}
         {over.confirm}
       </div>
+      {/* Over the whole page, the buttons at its edge too. */}
+      <PhonePathPopup daily={daily} picks={picks} paths={paths} onPick={onPick} />
+      <TreesWindow daily={daily} paths={paths} phone />
     </Stage>,
     document.body,
   );

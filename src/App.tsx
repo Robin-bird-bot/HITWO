@@ -13,10 +13,10 @@ import { autoPack } from './packing/logic';
 import { seatsFor } from './packing/seats';
 import { gameStore, passStore, useGame, usePasses } from './ui/app/gameStore';
 import { useReducedMotion } from './ui/app/useReducedMotion';
-import type { SlotIndex, SlotPlace } from './store/passes';
+import { dailyPicks, type SlotIndex, type SlotPlace } from './store/passes';
 import { dailyFor, dailyState } from './store/daily';
-import { dayKeyOf } from './store/dailyDay';
-import { dailySetups } from './ui/daily/dailyStart';
+import { todayKey } from './store/dailyDay';
+import { dailySetups, dailyStarts } from './ui/daily/dailyStart';
 import { triesToday } from './ui/daily/dailyWords';
 import { WhiteFlash } from './ui/menu/WhiteFlash';
 import { whiteFlash } from './ui/menu/flashStore';
@@ -350,14 +350,16 @@ function Screens({
       { unlocked: active.record.unlocked, dev: debugEnabled() },
       tryNo,
     );
+    // Each hiker's path (76, section 1.4): the theme's class, the pass's pick or the try's roll.
+    const starts = dailyStarts(daily, dailyPicks(active, dayKey), tryNo);
     setMenuStart(null);
     pack(
-      dailySetups(daily, passColors(active)),
+      dailySetups(daily, starts, passColors(active)),
       {
         difficulty: 'medium',
         length: 'normal',
         custom: { rules: daily.rules, preset: null },
-        daily: dailyState(daily, tryNo),
+        daily: dailyState(daily, tryNo, starts),
       },
       daily.seed,
     );
@@ -407,7 +409,7 @@ function Screens({
   const tryAgain = () => {
     // A daily tries again: today's daily, a new try (an earlier day's: today's).
     if (game?.daily) {
-      startDaily(dayKeyOf(new Date()));
+      startDaily(todayKey(new Date()));
       return;
     }
     // A Custom hike tries again with the same rules (Claude's call).

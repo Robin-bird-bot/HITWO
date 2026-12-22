@@ -93,8 +93,14 @@ describe('the daily slot (4.6)', () => {
     expect(once.daily?.tries).toEqual({ day: TODAY, n: 1 });
     const twice = recordStart(once, 'daily', dailyHike(2), LATER);
     expect(twice.daily?.tries).toEqual({ day: TODAY, n: 2 });
-    // A new day starts the count again.
-    expect(recordStart(twice, 'daily', dailyHike(1), TOMORROW).daily?.tries?.n).toBe(1);
+    // A new day's daily starts the count again.
+    expect(recordStart(twice, 'daily', dailyHike(1, '2026-12-21'), TOMORROW).daily?.tries).toEqual({
+      day: '2026-12-21',
+      n: 1,
+    });
+    // A try counts under its own day (76, section 1.5: debug's ?day=), whatever the clock says.
+    const debugDay = recordStart(freshPass(), 'daily', dailyHike(1, '2027-01-15'), NOW);
+    expect(debugDay.daily?.tries).toEqual({ day: '2027-01-15', n: 1 });
     // The 3 slots are left alone.
     expect(twice.slots).toEqual(freshPass().slots);
   });
