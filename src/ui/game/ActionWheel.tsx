@@ -23,6 +23,7 @@ import { Icon } from '../icons/Icon';
 import { usePhoneStage, useStageSize } from '../stage/StageContext';
 import {
   actionForKey,
+  costWords,
   labelRoom,
   phoneLabelSides,
   ringPlace,
@@ -250,9 +251,6 @@ export function ActionWheel({
 
 /** The icon's size in each size of button. */
 const ICON: Record<WheelAction['size'], number> = { big: 28, normal: 22, small: 18 };
-
-const costWords = (c: NonNullable<WheelAction['cost']>) =>
-  c.icon ? `${c.text} ${c.icon === 'zap' ? 'Energy' : 'Appetite'}` : c.text;
 
 /** The phone bubble's half width at most (its max-width in ActionWheel.module.css), for keeping it on the stage. */
 const PHONE_BUBBLE_HALF = 180;

@@ -28,6 +28,7 @@ import { BALANCE } from '../../config/balance';
 import { BOOK_PAGES } from '../../content/booklet/pages';
 import { BOOK_SECTION_BY_ID, CONTENTS_COLOR, type BookPage } from '../../content/booklet/sections';
 import { usePhoneLayout } from '../app/device';
+import { DragLayer } from '../drag/DragLayer';
 import { fromScreen } from '../app/fromScreen';
 import { inertRef } from '../gallery/inert';
 import { backgroundFile } from '../hikers/cardData';
@@ -37,6 +38,7 @@ import { BackCover, PageArt, ArtPiece, SectionPage, type PageProps } from './Boo
 import { pageIndex } from './bookPages';
 import { closeBooklet, setBookletPage, useBooklet } from './bookletStore';
 import { ContentsCover, ContentsPage } from './ContentsPage';
+import { DemoWindowLayer } from './demos/kit';
 import {
   bookKey,
   flipMs,
@@ -72,7 +74,10 @@ export function BookletLayer() {
   return (
     <div className={styles.layer} role="dialog" aria-modal="true" aria-label="The booklet">
       <Stage layout={phone ? 'phone' : 'computer'} backdrop={<div className={styles.letterbox} />}>
-        <BookletWindow start={pageIndex(view.page)} phone={phone} onClose={closeBooklet} />
+        {/* The demos' drags (the Team Builder's classes, the hiker on the trail), as on the game's screens. */}
+        <DragLayer>
+          <BookletWindow start={pageIndex(view.page)} phone={phone} onClose={closeBooklet} />
+        </DragLayer>
       </Stage>
     </div>
   );
@@ -93,6 +98,8 @@ export function BookletWindow({
 }) {
   const stage = useStageSize();
   const [nav, setNav] = useState<BookNav>(() => navAt(start));
+  // Where a demo's real windows open, over the whole booklet (78, section 6).
+  const [windowLayer, setWindowLayer] = useState<HTMLDivElement | null>(null);
   const { flip, back } = nav;
   const reduced = prefersReducedMotion();
   const ms = flipMs(phone, reduced);
@@ -269,129 +276,142 @@ export function BookletWindow({
   const pines = backgroundFile('backgrounds/239-forest-misty.webp', phone ? 'list' : 'lift');
 
   return (
-    <div
-      ref={rootRef}
-      className={styles.book}
-      data-phone={phone || undefined}
-      style={{ touchAction: phone ? 'pan-y' : undefined } as CSSProperties}
-      onPointerDown={onPointerDown}
-      onPointerUp={onPointerUp}
-      onPointerCancel={() => (swipe.current = null)}
-    >
-      {/* The backdrop reaches the whole window, past the stage's edges (as the menu's map does). */}
-      <StageBleed>
-        <div className={styles.backdrop} aria-hidden="true">
-          <div
-            className={styles.rays}
-            style={{ left: raysAt.x + BACKDROP_PAD, top: raysAt.y + BACKDROP_PAD }}
-          />
-          <div className={styles.dots} />
-          <div className={styles.pines} style={{ backgroundImage: `url(${pines})` }} />
-          <div className={styles.pines} data-half="" style={{ backgroundImage: `url(${pines})` }} />
-        </div>
-      </StageBleed>
-
+    <DemoWindowLayer.Provider value={windowLayer}>
       <div
-        className={styles.pages}
-        style={
-          {
-            '--flip-ms': `${ms}ms`,
-            perspective: `${BALANCE.booklet.perspective}px`,
-            perspectiveOrigin: `${panelOf(sheetIndex ?? underIndex).left}px 50%`,
-          } as CSSProperties
-        }
+        ref={rootRef}
+        className={styles.book}
+        data-phone={phone || undefined}
+        style={{ touchAction: phone ? 'pan-y' : undefined } as CSSProperties}
+        onPointerDown={onPointerDown}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => (swipe.current = null)}
       >
-        <div
-          className={styles.pageLayer}
-          key={`under-${underIndex}`}
-          // React 18 doesn't know `inert`: nothing under a turning page takes a click or the focus.
-          ref={(el) => el?.toggleAttribute('inert', turning)}
-        >
-          {pageAt(underIndex, !turning)}
-          {turning && dir !== 'fade' && (
-            <UnderShade box={panelOf(underIndex)} dir={dir} key={flip.n} />
-          )}
-        </div>
-        {sheetIndex !== null && (
-          <Sheet key={flip.n} dir={dir} box={panelOf(sheetIndex)} onEnd={() => settleFlip(flip.n)}>
-            {pageAt(sheetIndex, false)}
-          </Sheet>
-        )}
-      </div>
-
-      {/* The page's cut-outs over its edges, fading in once it's done turning. */}
-      {!turning && (
-        <div className={styles.pageLayer} aria-hidden="true" key={`art-${page.id}`}>
-          {page.id === 'contents' ? (
-            <ContentsCover page={page} phone={phone} stage={stage} />
-          ) : phone ? (
-            page.section === null &&
-            phoneBackArt(page.art, panelOf(flip.page)).map(({ place, box }) => (
-              <ArtPiece key={place.art} place={place} box={box} />
-            ))
-          ) : (
-            <PageArt page={page} />
-          )}
-        </div>
-      )}
-
-      {back !== null && !turning && (
-        <button
-          type="button"
-          className={styles.chip}
-          style={chipSpot(panelOf(flip.page), phone)}
-          onClick={() => move({ kind: 'back' })}
-        >
-          ‹ BACK TO {BOOK_PAGES[back]!.title.toUpperCase()}
-        </button>
-      )}
-
-      {phone ? (
-        <PhoneBar box={panelOf(flip.page)} index={flip.page} onPrev={prev} onNext={next} />
-      ) : (
-        <>
-          <div className={styles.topButtons}>
-            {contentsButton(false)}
-            {closeButton}
+        {/* The backdrop reaches the whole window, past the stage's edges (as the menu's map does). */}
+        <StageBleed>
+          <div className={styles.backdrop} aria-hidden="true">
+            <div
+              className={styles.rays}
+              style={{ left: raysAt.x + BACKDROP_PAD, top: raysAt.y + BACKDROP_PAD }}
+            />
+            <div className={styles.dots} />
+            <div className={styles.pines} style={{ backgroundImage: `url(${pines})` }} />
+            <div
+              className={styles.pines}
+              data-half=""
+              style={{ backgroundImage: `url(${pines})` }}
+            />
           </div>
-          {flip.page > 0 && (
-            <button
-              type="button"
-              className={styles.arrow}
-              style={{ left: 156, top: 520 }}
-              aria-label="Back a page"
-              onClick={prev}
+        </StageBleed>
+
+        <div
+          className={styles.pages}
+          style={
+            {
+              '--flip-ms': `${ms}ms`,
+              perspective: `${BALANCE.booklet.perspective}px`,
+              perspectiveOrigin: `${panelOf(sheetIndex ?? underIndex).left}px 50%`,
+            } as CSSProperties
+          }
+        >
+          <div
+            className={styles.pageLayer}
+            key={`under-${underIndex}`}
+            // React 18 doesn't know `inert`: nothing under a turning page takes a click or the focus.
+            ref={(el) => el?.toggleAttribute('inert', turning)}
+          >
+            {pageAt(underIndex, !turning)}
+            {turning && dir !== 'fade' && (
+              <UnderShade box={panelOf(underIndex)} dir={dir} key={flip.n} />
+            )}
+          </div>
+          {sheetIndex !== null && (
+            <Sheet
+              key={flip.n}
+              dir={dir}
+              box={panelOf(sheetIndex)}
+              onEnd={() => settleFlip(flip.n)}
             >
-              ‹
-            </button>
+              {pageAt(sheetIndex, false)}
+            </Sheet>
           )}
-          {flip.page < LAST && (
-            <button
-              type="button"
-              className={styles.arrow}
-              style={flip.page === 0 ? { left: 1546, top: 500 } : { left: 1444, top: 520 }}
-              aria-label="Next page"
-              onClick={next}
-            >
-              ›
-            </button>
-          )}
-          <nav className={styles.dotRow} aria-label="Pages">
-            {BOOK_PAGES.map((p, i) => (
+        </div>
+
+        {/* The page's cut-outs over its edges, fading in once it's done turning. */}
+        {!turning && (
+          <div className={styles.pageLayer} aria-hidden="true" key={`art-${page.id}`}>
+            {page.id === 'contents' ? (
+              <ContentsCover page={page} phone={phone} stage={stage} />
+            ) : phone ? (
+              page.section === null &&
+              phoneBackArt(page.art, panelOf(flip.page)).map(({ place, box }) => (
+                <ArtPiece key={place.art} place={place} box={box} />
+              ))
+            ) : (
+              <PageArt page={page} />
+            )}
+          </div>
+        )}
+
+        {back !== null && !turning && (
+          <button
+            type="button"
+            className={styles.chip}
+            style={chipSpot(panelOf(flip.page), phone)}
+            onClick={() => move({ kind: 'back' })}
+          >
+            ‹ BACK TO {BOOK_PAGES[back]!.title.toUpperCase()}
+          </button>
+        )}
+
+        {phone ? (
+          <PhoneBar box={panelOf(flip.page)} index={flip.page} onPrev={prev} onNext={next} />
+        ) : (
+          <>
+            <div className={styles.topButtons}>
+              {contentsButton(false)}
+              {closeButton}
+            </div>
+            {flip.page > 0 && (
               <button
-                key={p.id}
                 type="button"
-                className={styles.dot}
-                style={{ '--c': dotColor(p) } as CSSProperties}
-                aria-label={`Page ${i + 1}: ${p.title}`}
-                aria-current={i === flip.page ? 'page' : undefined}
-                onClick={() => go(i)}
-              />
-            ))}
-          </nav>
-        </>
-      )}
-    </div>
+                className={styles.arrow}
+                style={{ left: 156, top: 520 }}
+                aria-label="Back a page"
+                onClick={prev}
+              >
+                ‹
+              </button>
+            )}
+            {flip.page < LAST && (
+              <button
+                type="button"
+                className={styles.arrow}
+                style={flip.page === 0 ? { left: 1546, top: 500 } : { left: 1444, top: 520 }}
+                aria-label="Next page"
+                onClick={next}
+              >
+                ›
+              </button>
+            )}
+            <nav className={styles.dotRow} aria-label="Pages">
+              {BOOK_PAGES.map((p, i) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  className={styles.dot}
+                  style={{ '--c': dotColor(p) } as CSSProperties}
+                  aria-label={`Page ${i + 1}: ${p.title}`}
+                  aria-current={i === flip.page ? 'page' : undefined}
+                  onClick={() => go(i)}
+                />
+              ))}
+            </nav>
+          </>
+        )}
+
+        <div ref={setWindowLayer} className={styles.windowLayer} />
+      </div>
+    </DemoWindowLayer.Provider>
   );
 }
 

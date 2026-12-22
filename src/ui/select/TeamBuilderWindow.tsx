@@ -38,7 +38,7 @@ import styles from './TeamBuilder.module.css';
 type Size = 'big' | 'small' | 'strip';
 
 /** A class card: its color, glyph and name. */
-function ClassCard({ cls, size }: { cls: ClassId; size: Size }) {
+export function ClassCard({ cls, size }: { cls: ClassId; size: Size }) {
   const color = CLASS_COLORS[cls];
   return (
     <span
@@ -56,7 +56,7 @@ function ClassCard({ cls, size }: { cls: ClassId; size: Size }) {
 }
 
 /** One spot of a lineup (or of YOUR TEAM): a drop target, and a drag source when filled. */
-function LineupSpot({
+export function LineupSpot({
   arg,
   cls,
   size,
@@ -100,7 +100,7 @@ function LineupSpot({
 }
 
 /** A class in the strip at the bottom: drag it onto a spot. */
-function StripCard({ cls }: { cls: ClassId }) {
+export function StripCard({ cls }: { cls: ClassId }) {
   const drag = useDrag({ kind: 'class', cls }, <ClassCard cls={cls} size="small" />);
   return (
     <span className={styles.stripCard} data-team-class={cls} {...drag}>

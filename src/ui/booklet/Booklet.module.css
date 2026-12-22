@@ -668,6 +668,17 @@
   min-height: 0;
 }
 
+/* A demo's real windows (6): over everything on the booklet's stage. */
+.windowLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.windowLayer:empty {
+  display: none;
+}
+
 /* ------------------------------------------------------------ the secret line (7) */
 
 .acorn {

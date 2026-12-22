@@ -50,10 +50,14 @@ export function setUiMode(next: UiMode): void {
   for (const l of listeners) l();
 }
 
-/** The current screen mode, re-rendering when it changes. */
+/** The current screen mode, re-rendering when it changes (the same when rendered to text, in tests). */
 export function useUiMode(): UiMode {
-  return useSyncExternalStore((l) => {
-    listeners.add(l);
-    return () => listeners.delete(l);
-  }, current);
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    current,
+    current,
+  );
 }
