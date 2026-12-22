@@ -16,6 +16,7 @@ import {
   useState,
   type CSSProperties,
   type ReactElement,
+  type HTMLAttributes,
 } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { useIsPhone, useSimpleReels } from '../../app/device';
@@ -219,6 +220,43 @@ export function FlickFace({ value }: { value: ReelSymbol }) {
   return flickFace(value);
 }
 
+/** The light under a reel: READY, SCANNING, or what it holds ("TOOL · II", "×3 BUNDLE"). */
+export function ReelLabel({ view, left, width }: { view: ReelView; left: number; width: number }) {
+  const v = view.shown;
+  const off = !view.lit || !v || !!view.spin;
+  const color = off
+    ? '#5e7a52'
+    : v.kind === 'bundle'
+      ? v.capsOnly
+        ? GOLD
+        : sizeColor(bundleSize(v))
+      : v.tier === 3
+        ? TIER3
+        : v.tier === 2
+          ? GOLD
+          : TYPE_COLOR[v.type];
+  const label = off
+    ? view.lit && view.spin
+      ? 'SCANNING'
+      : view.lit
+        ? 'READY'
+        : 'OFFLINE'
+    : v.kind === 'bundle'
+      ? v.capsOnly
+        ? `${v.caps ?? 0} CAPS`
+        : `×${bundleSize(v)} BUNDLE`
+      : `${TYPE_LABEL[v.type]}${TIER_SUFFIX[v.tier]}`;
+  return (
+    <span
+      className={join(off && styles.labelOff)}
+      style={{ left, width, '--tc': color } as CSSProperties}
+    >
+      <i />
+      {label}
+    </span>
+  );
+}
+
 /**
  * Simple reels (67-simple-reels.md, section 3): while the reel spins, one
  * cell on the payline flicks through the spin's symbols, slowing down, in
@@ -255,7 +293,8 @@ export function Reel({
   width: number;
   selected: boolean;
   hiker: { name: string; color: string } | null;
-  handlers: ReturnType<SkinProps['reel']>;
+  /** What a press does: the machine's take and drag, or the booklet's own spin. */
+  handlers: HTMLAttributes<HTMLDivElement>;
   /** Simple reels (67): flick in place of the strip while spinning. */
   simple?: boolean;
   reduced?: boolean;
@@ -988,44 +1027,9 @@ export function TrailMateMachine({
             })}
           </div>
           <div className={styles.labels}>
-            {view.reels.map((rv, i) => {
-              const v = rv.shown;
-              const off = !rv.lit || !v || !!rv.spin;
-              const color = off
-                ? '#5e7a52'
-                : v.kind === 'bundle'
-                  ? v.capsOnly
-                    ? GOLD
-                    : sizeColor(bundleSize(v))
-                  : v.tier === 3
-                    ? TIER3
-                    : v.tier === 2
-                      ? GOLD
-                      : TYPE_COLOR[v.type];
-              const label = off
-                ? rv.lit && rv.spin
-                  ? 'SCANNING'
-                  : rv.lit
-                    ? 'READY'
-                    : 'OFFLINE'
-                : v.kind === 'bundle'
-                  ? v.capsOnly
-                    ? `${v.caps ?? 0} CAPS`
-                    : `×${bundleSize(v)} BUNDLE`
-                  : `${TYPE_LABEL[v.type]}${TIER_SUFFIX[v.tier]}`;
-              return (
-                <span
-                  key={i}
-                  className={join(off && styles.labelOff)}
-                  style={
-                    { left: G.x0 + i * (G.w + G.gap), width: G.w, '--tc': color } as CSSProperties
-                  }
-                >
-                  <i />
-                  {label}
-                </span>
-              );
-            })}
+            {view.reels.map((rv, i) => (
+              <ReelLabel key={i} view={rv} left={G.x0 + i * (G.w + G.gap)} width={G.w} />
+            ))}
           </div>
           <div key={`bat-${empty}`} className={join(styles.bat, empty > 0 && styles.batEmpty)}>
             <div className={styles.batLabel}>

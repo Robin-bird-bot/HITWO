@@ -55,7 +55,8 @@ const ROW: Readonly<Record<BonusKind, number>> = {
   threes: 2,
 };
 
-const reelView = (lit: boolean, quiet = false): ReelView => ({
+/** A reel with nothing on it yet, lit or dark. */
+export const reelView = (lit: boolean, quiet = false): ReelView => ({
   shown: null,
   above: null,
   below: null,

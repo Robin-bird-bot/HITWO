@@ -10,6 +10,7 @@
  */
 import {
   useContext,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -140,20 +141,30 @@ export function DemoColumn({
   children,
   phone,
   scroll = false,
+  side = false,
+  className,
   innerRef,
 }: {
   children: ReactNode;
   phone?: boolean;
   /** Cards and words, not a board: on a phone it scrolls when it's taller than the box. */
   scroll?: boolean;
+  /**
+   * A phone's full screen (81, section 9): the board (or what has
+   * `styles.sideMain`) on the left, at the full height, and the rest beside it.
+   * `fit`: the left is as wide as what's in it.
+   */
+  side?: boolean | 'fit';
+  className?: string | undefined;
   innerRef?: Ref<HTMLDivElement>;
 }) {
   return (
     <div
       ref={innerRef}
-      className={styles.column}
+      className={`${styles.column} ${className ?? ''}`}
       data-phone={phone || undefined}
       data-scroll={scroll || undefined}
+      data-side={phone && side ? (side === 'fit' ? 'fit' : '') : undefined}
     >
       {children}
     </div>
@@ -290,9 +301,12 @@ export function DemoOverlay({ children }: { children: ReactNode }) {
 export function DemoWindow({
   children,
   clear = false,
+  dark = false,
   onBackdrop,
 }: {
   children: ReactNode;
+  /** The page behind nearly gone (a pack's opening, drawn over the dark). */
+  dark?: boolean;
   /** No dim (a small pop-up that points at something on the page). */
   clear?: boolean;
   /** A tap on the backdrop itself, beside what's open. */
@@ -305,10 +319,49 @@ export function DemoWindow({
       className={styles.window}
       data-booklet-window=""
       data-clear={clear || undefined}
+      data-dark={dark || undefined}
       onClick={onBackdrop ? (e) => e.target === e.currentTarget && onBackdrop() : undefined}
     >
       {children}
     </div>,
     layer,
+  );
+}
+
+/** ✕ on what a demo opened over the booklet, back to the page; Esc does the same. */
+export function DemoClose({
+  onClose,
+  label = 'Back to the page',
+}: {
+  onClose(): void;
+  label?: string;
+}) {
+  const close = useRef(onClose);
+  const button = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    close.current = onClose;
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.repeat) return;
+      // Something else opened over this one (a full-screen demo's own window): it's first.
+      if (button.current?.closest('[data-booklet-window]')?.nextElementSibling) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      close.current();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
+  return (
+    <button
+      ref={button}
+      type="button"
+      className={styles.closeRound}
+      aria-label={label}
+      onClick={onClose}
+    >
+      ✕
+    </button>
   );
 }

@@ -117,6 +117,7 @@ import {
   unlockFor,
   unlockFree,
   USE_PRISM_KEY,
+  UNLOCK_MS,
 } from './keyWords';
 import { turnSideAt, type TurnSide } from './liftSides';
 import {
@@ -156,7 +157,7 @@ import {
 } from './sorting';
 import { useSelectPrefs } from './selectPrefs';
 import { boxOf, fromScreen, fromScreenBox } from '../app/fromScreen';
-import { CategoryIcon, ColorTag, KeyIcon, SpotColorTag } from './parts';
+import { CategoryIcon, ColorTag, KeyIcon, Padlock, SpotColorTag } from './parts';
 import { SpotColorsContext, SpotInfo, SpotLabelsContext } from './spotColorsContext';
 import { WhoHasChips } from './WhoHasChips';
 import { OwnerTag, PlayersBar, type SelectPlayer } from '../coop/PlayersBar';
@@ -342,38 +343,8 @@ function UnlockAsk({
   );
 }
 
-/** A padlock: its shackle opens when the hiker is unlocked. */
-function Padlock() {
-  return (
-    <svg viewBox="0 0 40 48" aria-hidden="true">
-      <path
-        data-shackle
-        d="M11 22v-8a9 9 0 0 1 18 0v8"
-        fill="none"
-        stroke="#e9b44c"
-        strokeWidth="5"
-        strokeLinecap="round"
-      />
-      <rect
-        x="4"
-        y="21"
-        width="32"
-        height="25"
-        rx="5"
-        fill="#e9b44c"
-        stroke="#1d2220"
-        strokeWidth="2.5"
-      />
-      <circle cx="20" cy="31" r="3.5" fill="#1d2220" />
-      <rect x="18.5" y="32" width="3" height="7" rx="1.5" fill="#1d2220" />
-    </svg>
-  );
-}
-
 const LOCKED_TIP = 'Locked. Use a key to unlock this hiker.';
 const WIP_TIP = 'Work in progress: this hiker’s Skill Trails aren’t in the game yet.';
-/** The unlock: the padlock pops and falls, and the card flips over to the hiker (~600 ms). */
-const UNLOCK_MS = 600;
 
 function SelectScreen({
   remembered,
@@ -1785,7 +1756,7 @@ const Group = memo(function Group({
 });
 
 /** A card in the list; it draws again only when its own props change (69, section 3). */
-const ListCard = memo(function ListCard({
+export const ListCard = memo(function ListCard({
   eager,
   phoneStage,
   lite,
@@ -2057,14 +2028,14 @@ function listCellOf(
 }
 
 /** A card's place on the stage: its top left and width (the card is 300 × 420, scaled). */
-interface Rect {
+export interface Rect {
   x: number;
   y: number;
   w: number;
 }
 
 /** The lifted card: where it came from, and how it shows (a start, an outlined path). */
-interface Lifted {
+export interface Lifted {
   key: string;
   hikerId: string;
   start?: string;
@@ -2111,7 +2082,7 @@ const transformOf = (r: Rect) => `translate(${r.x}px, ${r.y}px) scale(${r.w / CA
  * TURN buttons: it adds the hiker and the card goes down onto their new spot;
  * TAKE OUT takes them out and the card goes back to its list card.
  */
-function LiftedCard({
+export function LiftedCard({
   lifted,
   pick,
   button,
@@ -2382,7 +2353,7 @@ function TurnButton({ onClick, children }: { onClick(): void; children: ReactNod
   );
 }
 
-function Spot({
+export function Spot({
   index,
   colorId,
   ownedColors,

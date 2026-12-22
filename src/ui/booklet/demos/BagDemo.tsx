@@ -96,12 +96,12 @@ export function BagDemo({ phone }: DemoProps) {
       });
     },
   });
-  const frame = phone ? 0.52 : 0.84;
-  const card = phone ? 40 : 64;
+  const frame = phone ? 0.7 : 0.84;
+  const card = phone ? 46 : 64;
 
   return (
     <ItemDropsContext.Provider value={drops}>
-      <DemoColumn phone={phone} scroll>
+      <DemoColumn phone={phone} scroll className={styles.packColumn}>
         <div className={styles.packFrames}>
           {state.hikers.map((h) => (
             <Scaled key={h.id} width={306} height={112} scale={frame}>

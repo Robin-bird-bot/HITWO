@@ -1,0 +1,703 @@
+/*
+ * The Hikers and Getting Started demos' own parts (81-booklet-second-edition.md,
+ * section 7; mock-ups docs/mockups/dec21e/booklet2-meet-hikers.png and
+ * booklet2-classes.png). The shared parts are in Demos.module.css; the
+ * section's colors come from the page (--color, --light).
+ */
+
+/* ------------------------------------------------------------ callout lines */
+
+.callouts {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+
+.callouts[data-show] {
+  opacity: 1;
+}
+
+.callouts path {
+  fill: none;
+  stroke: #2b2420;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.callouts circle {
+  fill: #2b2420;
+}
+
+.callouts circle[data-ring] {
+  fill: #fbf1e2;
+  stroke: #2b2420;
+  stroke-width: 2.5;
+}
+
+/* ------------------------------------------------------------ hiker card */
+
+.cardTable {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+/* In the middle of its box, at its own scale; lifting grows it. */
+.bigCard.bigCard {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) scale(var(--at));
+  transform-origin: 50% 50%;
+  transition: transform var(--lift-ms) cubic-bezier(0.2, 0.8, 0.25, 1);
+}
+
+.cardLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+
+/* A phone's callouts: labels by the card. */
+.cardLabel {
+  position: absolute;
+  left: 0;
+  max-width: 120px;
+  font-family: var(--heads);
+  font-size: 19px;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+
+.cardLabel[data-show] {
+  opacity: 1;
+}
+
+.cardLabel[data-label='family'] {
+  top: 13%;
+}
+
+.cardLabel[data-label='morale'] {
+  top: 72%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bigCard.bigCard,
+  .callouts,
+  .cardLabel {
+    transition: none;
+  }
+}
+
+/* ------------------------------------------------------------ traits */
+
+.traits {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.trait {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 14px 6px 10px;
+  border: 2.5px solid transparent;
+  border-radius: 14px;
+  background: #fbf1e2;
+  color: #2b2420;
+  font: inherit;
+  cursor: pointer;
+}
+
+.trait[aria-pressed='true'] {
+  border-color: #2b2420;
+}
+
+.trait:focus-visible,
+.traitSwitch:focus-visible {
+  outline: 3px solid #e9b44c;
+  outline-offset: 2px;
+}
+
+/* The badges' own ground is the game's dark panels. */
+.traitBadge {
+  display: grid;
+  place-items: center;
+  width: 70px;
+  height: 70px;
+  margin-bottom: 4px;
+  border-radius: 14px;
+  background: #1d2220;
+}
+
+.trait b {
+  font-size: 14px;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.trait small {
+  font-family: var(--heads);
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #6b5d52;
+}
+
+.traitCard {
+  position: relative;
+  padding: 14px 16px;
+  border-left: 6px solid var(--c);
+  border-radius: 14px;
+  background: #fdf6ec;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.traitHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.traitHead b {
+  font-family: var(--heads);
+  font-weight: 400;
+  font-size: 17px;
+  letter-spacing: 0.03em;
+}
+
+.traitTag {
+  padding: 4px 11px;
+  border-radius: 12px;
+  background: #2b2420;
+  color: #fbf1e2;
+  font-family: var(--heads);
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.traitCard small {
+  font-size: 13px;
+  color: #6b5d52;
+}
+
+.traitCard p {
+  margin: 8px 0 0;
+}
+
+.traitSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 10px;
+  padding: 5px 14px 5px 6px;
+  border: 2.5px solid #2b2420;
+  border-radius: 18px;
+  background: #fbf1e2;
+  color: #2b2420;
+  font-family: var(--heads);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.traitSwitch i {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  border-radius: 11px;
+  background: #b9a996;
+}
+
+.traitSwitch i::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fdf6ec;
+  transition: transform 160ms ease-out;
+}
+
+.traitSwitch[aria-checked='true'] i {
+  background: var(--c);
+}
+
+.traitSwitch[aria-checked='true'] i::after {
+  transform: translateX(18px);
+}
+
+.traits:has(+ .traitCard) {
+  flex: none;
+}
+
+/* ------------------------------------------------------------ classes */
+
+.classChips {
+  gap: 6px;
+}
+
+.classChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 12px 0 5px;
+  border: 0;
+  border-radius: 15px;
+  background: var(--c);
+  color: #fff7ea;
+  font-family: var(--heads);
+  font-size: 12.5px;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* The one picked: a dark ring with a little cream between, as on the mock-up. */
+.classChip[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px #fdf6ec,
+    0 0 0 4.5px #2b2420;
+}
+
+.classChip:focus-visible {
+  outline: 3px solid #e9b44c;
+  outline-offset: 4px;
+}
+
+.classMark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--c) 72%, #000);
+  color: #fff7ea;
+}
+
+.classHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.classHead .classMark {
+  background: var(--c);
+}
+
+.classHead b {
+  font-family: var(--heads);
+  font-weight: 400;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+}
+
+.classHead > span:last-child:not(.classMark) {
+  margin-left: auto;
+  font-family: var(--heads);
+  color: #6b5d52;
+}
+
+.classHikers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.classHikers li {
+  overflow: hidden;
+  border-radius: 12px;
+  background: #fdf6ec;
+  box-shadow: inset 0 0 0 2px rgba(43, 36, 32, 0.16);
+  text-align: center;
+}
+
+.classHikers li[data-none] {
+  grid-column: 1 / -1;
+  padding: 14px;
+}
+
+.classHikers b {
+  display: block;
+  padding: 3px 4px 4px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.classPicture.classPicture {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.9;
+  background: #e8dfcf;
+}
+
+/* A Locked hiker: black, as the Locked card's silhouette, not dimmed. */
+.classHikers li[data-locked] .classPicture img,
+.classHikers li[data-locked] .classPicture span span {
+  filter: brightness(0);
+}
+
+/* ------------------------------------------------------------ leveling up */
+
+/* The night's sky, as behind the recap. */
+.nightBoard {
+  background: linear-gradient(180deg, #1a1f38, #232a3f 60%, #2c3546);
+}
+
+.levelNight {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 22px;
+}
+
+.levelOdds {
+  margin-top: 70px;
+  text-align: center;
+}
+
+.levelOdds b {
+  font-family: var(--font-pixel);
+  font-weight: 400;
+  font-size: 18px;
+  letter-spacing: 0.12em;
+  color: #f3e3b3;
+}
+
+.levelOdds ul {
+  display: grid;
+  gap: 12px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-pixel);
+  font-size: 18px;
+  text-align: left;
+}
+
+.levelOdds li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.levelOdds li i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+
+.levelOdds li em {
+  margin-left: auto;
+  font-style: normal;
+  color: #c9c2b2;
+}
+
+.levelPoints {
+  align-self: center;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* ------------------------------------------------------------ skill trails */
+
+/* Over the map's dark ground, the lines are cream. */
+.callouts[data-light] path {
+  stroke: #f1eadb;
+}
+
+.callouts[data-light] circle {
+  fill: #f1eadb;
+}
+
+.callouts[data-light] circle[data-ring] {
+  fill: #2b2420;
+  stroke: #f1eadb;
+}
+
+.trailsBoard {
+  background: #151a18;
+}
+
+.trailsBox {
+  position: absolute;
+  inset: 0;
+}
+
+.trailsBox > header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-sizing: border-box;
+  padding: 0 22px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: #121614;
+}
+
+.trailsBox > header > b {
+  font-family: var(--font-pixel);
+  font-weight: 400;
+  font-size: 22px;
+  letter-spacing: 0.08em;
+}
+
+.trailsFace {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+
+.trailsPoints {
+  margin-left: auto;
+  font-size: 20px;
+}
+
+.trailsPoints b {
+  color: #e9b44c;
+}
+
+.trailsLabel {
+  position: absolute;
+  z-index: 41;
+  padding: 4px 12px;
+  border-radius: 14px;
+  background: #fbf1e2;
+  color: #2b2420;
+  font-family: var(--heads);
+  font-size: 17px;
+  line-height: 1.25;
+  letter-spacing: 0.06em;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease-out;
+}
+
+.trailsLabel[data-show] {
+  opacity: 1;
+}
+
+/* ------------------------------------------------------------ unlocking */
+
+.unlockRow {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 10px;
+}
+
+.unlockSide {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.packStand {
+  display: block;
+  filter: drop-shadow(0 6px 10px rgba(43, 36, 32, 0.35));
+}
+
+/* Opened, with a repeat cashed in. */
+.packStand[data-empty] {
+  opacity: 0.35;
+}
+
+/* ------------------------------------------------------------ the trail pass */
+
+.passSpot {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.passSlots {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+/* Pick a Trail Slot's tiles, shorter: as tall as this, not 610. */
+.slotCut {
+  display: grid;
+}
+
+.slotCut > button {
+  height: 100%;
+}
+
+.stepRow {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+}
+
+.step {
+  min-width: 0;
+  padding: 6px 2px 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  border: 2.5px solid rgba(43, 36, 32, 0.28);
+  border-radius: 12px;
+  background: #fbf1e2;
+  color: #2b2420;
+  font-family: var(--heads);
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.step[data-on] {
+  border-color: var(--color);
+  background: #fff;
+  box-shadow: 0 0 0 2px var(--light);
+}
+
+.step:focus-visible {
+  outline: 3px solid #e9b44c;
+  outline-offset: 2px;
+}
+
+.stepPicture {
+  display: grid;
+  place-items: center;
+}
+
+.stepPicture img {
+  width: 66px;
+  height: 62px;
+  object-fit: contain;
+}
+
+.stepMode {
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  border: 2.5px solid #2b2520;
+  color: #fff6e4;
+}
+
+.stepSlot {
+  width: 52px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  border: 2.5px dashed #2b2520;
+  background: #efe4c9;
+  font: 400 30px var(--font-slab);
+}
+
+/* ------------------------------------------------------------ hiker select */
+
+.selectBoard {
+  background: #1d2824;
+}
+
+.selectTable {
+  position: absolute;
+  inset: 0;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.selectSpots {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 44px;
+  display: flex;
+  justify-content: center;
+  gap: 90px;
+}
+
+.selectCards {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 24px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.liftLayer {
+  position: absolute;
+  inset: 0;
+}
+
+/* ------------------------------------------------------------ the resource slots */
+
+.slotsBoard {
+  display: block;
+}
+
+/* A corner of the TrailMate: its yellow case round a dark face, with two of its reels. */
+.slotsDevice {
+  position: absolute;
+  inset: 4px;
+  border-radius: 26px;
+  background: #1c201e;
+  box-shadow:
+    inset 0 0 0 9px #e9b44c,
+    inset 0 0 0 12px #2b2420;
+}
+
+.slotsReels {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 34px;
+  height: 254px;
+}
+
+.slotsReels > div {
+  cursor: pointer;
+}
+
+.slotsLabels.slotsLabels {
+  left: 0;
+  right: 0;
+  top: 296px;
+  width: auto;
+}
+
+/* A phone's full screen: the pass beside its slots, over the steps. */
+[data-phone] > .passSpot {
+  flex-direction: row;
+  justify-content: space-evenly;
+}

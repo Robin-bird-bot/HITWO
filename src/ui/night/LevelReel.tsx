@@ -102,6 +102,7 @@ export function LevelReel({
   onLanded,
   onContinue,
   pickedUp = false,
+  demo,
 }: {
   /** The live game: the roll reads it at STOP. */
   state: GameState;
@@ -114,14 +115,20 @@ export function LevelReel({
   onGive(hikerId: HikerId): void;
   /** It landed (the recap's rays spin faster; Bonus XP fills the bar), or spins again (null). */
   onLanded(e: LevelRollEvent | null): void;
-  /** Points landed and CONTINUE was pressed. */
-  onContinue(): void;
+  /** Points landed and CONTINUE was pressed. Left out, there's no CONTINUE (the booklet's). */
+  onContinue?: () => void;
   /** The reel closed the game last time: the "picked up here" note, for a few seconds. */
   pickedUp?: boolean;
+  /**
+   * The booklet's Leveling Up (81-booklet-second-edition.md, section 7): the
+   * reel in a window `width` px wide. It keeps no crash marker, takes no
+   * keys from the page and never takes the keyboard's focus.
+   */
+  demo?: { width: number };
 }) {
   const phone = useIsPhone();
   // The crash guard: up while the reel is; its end ends a recovered reel's lightest form.
-  useBusy('levelReel', true, { finishes: true });
+  useBusy('levelReel', !demo, { finishes: true });
   const [round, setRound] = useState(0);
   const [strip, setStrip] = useState(() => newStrip(level));
   // A trinket already waiting for its carrier asks who carries it straight away.
@@ -261,7 +268,9 @@ export function LevelReel({
     stopRef.current = stop;
   });
 
+  const keys = !demo;
   useEffect(() => {
+    if (!keys) return;
     const onKey = (ev: KeyboardEvent) => {
       if (ev.code !== 'Space') return;
       ev.preventDefault();
@@ -269,7 +278,7 @@ export function LevelReel({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [keys]);
 
   /** A special: spin again for the same level. */
   const again = () => {
@@ -310,7 +319,13 @@ export function LevelReel({
   const carriers = state.hikers.filter((h) => h.status !== 'abandoned');
 
   return (
-    <div className={styles.box} data-won={won || undefined} data-reduced={reduced || undefined}>
+    <div
+      className={styles.box}
+      data-won={won || undefined}
+      data-reduced={reduced || undefined}
+      data-narrow={demo ? '' : undefined}
+      style={demo ? { width: demo.width } : undefined}
+    >
       {pickedUp && <PickedUpNote timed className={styles.pickedUp} />}
       <div className={styles.head}>
         <b>ROLL FOR SKILL POINTS</b>
@@ -326,7 +341,12 @@ export function LevelReel({
         tabIndex={-1}
         aria-label="Stop the reel"
       >
-        <div className={styles.strip} ref={stripEl}>
+        <div
+          className={styles.strip}
+          ref={stripEl}
+          // Narrower, the marker is still in the middle: the strip moves over by half of what's cut.
+          style={demo ? { marginLeft: (demo.width - RC.width) / 2 } : undefined}
+        >
           {strip.map((t, i) => (
             <Tile key={`${round}-${i}`} tile={t} win={won && landed?.k === i} />
           ))}
@@ -350,7 +370,7 @@ export function LevelReel({
               className={styles.stop}
               disabled={phase !== 'spin'}
               data-sound="none"
-              autoFocus
+              autoFocus={!demo}
               onClick={(ev) => {
                 ev.stopPropagation();
                 stop();
@@ -360,7 +380,11 @@ export function LevelReel({
             </button>
           </div>
           <p className={styles.hint} data-bright={hint || undefined}>
-            {phone ? 'TAP THE REEL OR PRESS STOP' : 'CLICK THE REEL, PRESS SPACE, OR PRESS STOP'}
+            {phone
+              ? 'TAP THE REEL OR PRESS STOP'
+              : demo
+                ? 'CLICK THE REEL OR PRESS STOP'
+                : 'CLICK THE REEL, PRESS SPACE, OR PRESS STOP'}
           </p>
         </>
       ) : (
@@ -406,22 +430,23 @@ export function LevelReel({
         </div>
       )}
 
-      {((phase === 'landed' && landed?.e.outcome === 'points') || phase === 'empty') && (
-        <div className={styles.btnRow}>
-          <button
-            type="button"
-            className={styles.go}
-            data-sound="confirm"
-            autoFocus
-            onClick={(ev) => {
-              ev.stopPropagation();
-              onContinue();
-            }}
-          >
-            CONTINUE
-          </button>
-        </div>
-      )}
+      {onContinue &&
+        ((phase === 'landed' && landed?.e.outcome === 'points') || phase === 'empty') && (
+          <div className={styles.btnRow}>
+            <button
+              type="button"
+              className={styles.go}
+              data-sound="confirm"
+              autoFocus
+              onClick={(ev) => {
+                ev.stopPropagation();
+                onContinue();
+              }}
+            >
+              CONTINUE
+            </button>
+          </div>
+        )}
     </div>
   );
 }

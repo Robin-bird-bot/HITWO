@@ -60,28 +60,6 @@ for (const m of spec81.matchAll(/^\*\*\d+ · [^`\n]+: `(\w+)`[^\n"]*\*\* "([^"\n
   PROMPTS.set(m[1]!, m[2]!.replaceAll("'", '’'));
 }
 
-/** The Gameplay demos of the second edition (81, sections 7 and 12). */
-const GAMEPLAY = [
-  'day',
-  'bars',
-  'morale',
-  'move',
-  'tiles',
-  'abundance',
-  'wheel',
-  'scavenge',
-  'craft',
-  'bag',
-  'items',
-  'phases',
-  'score',
-  'station',
-  'challenge',
-  'opportunity',
-  'weather',
-  'biomes',
-] as const;
-
 /** The demos' own sources, comments left out. */
 const SOURCES = Object.entries(
   import.meta.glob(['./*.ts', './*.tsx', '!./*.test.*'], {
@@ -106,13 +84,16 @@ function atLine(kind: LineKind, night: boolean): { s: GameState; to: string } {
 }
 
 describe('81 §7: the demos built', () => {
-  it('every Gameplay page’s demo is built', async () => {
+  it('every page’s demo is built, none left for later', async () => {
     const { BOOK_DEMOS } = await import('./index');
-    for (const id of GAMEPLAY) expect(BOOK_DEMOS[id], id).toBeDefined();
-    const pages = BOOK_PAGES.filter((p) => p.section === 'gameplay' && p.demo);
+    const pages = BOOK_PAGES.filter((p) => p.demo);
+    expect(pages).toHaveLength(32);
     for (const p of pages) {
       expect(!!BOOK_DEMOS[p.demo!] || HEADING_DEMOS.includes(p.demo!), p.id).toBe(true);
     }
+    // And none is built that no page shows.
+    const shown = new Set(pages.map((p) => p.demo));
+    for (const id of Object.keys(BOOK_DEMOS)) expect(shown.has(id as never), id).toBe(true);
   });
 
   it('every built demo has its prompt from spec 81, or spec 78’s', async () => {

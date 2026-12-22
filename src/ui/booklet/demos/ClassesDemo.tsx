@@ -1,9 +1,11 @@
 /**
- * Classes (78-the-booklet.md, section 6.1, `classes`): a chip for each of the
- * 20 classes in its color, in CLASS_NAMES order. A tap shows its line (the
- * page's demo lines) and the portraits of the roster hikers with a path of
- * that class, at most 8, then `+N more`. Hikers this pass hasn't opened are
- * dimmed (the pass is only read).
+ * Classes (81-booklet-second-edition.md, section 7, `classes`; mock-up
+ * docs/mockups/dec21e/booklet2-classes.png): a chip for each of the 20
+ * classes, filled in its color with its icon, in CLASS_NAMES order. A tap
+ * shows its line (the page's demo lines) and the roster hikers with a path of
+ * that class, at most 6, then `+N more`. A hiker this pass hasn't unlocked is
+ * a black silhouette named `?` (the pass is only read). It opens with Scout
+ * picked (Claude's call).
  */
 import { useState, type CSSProperties } from 'react';
 import { BOOK_PAGES } from '../../../content/booklet/pages';
@@ -14,14 +16,17 @@ import type { ClassId } from '../../../engine/types';
 import { usePasses } from '../../app/gameStore';
 import { debugEnabled } from '../../debug/debugEnabled';
 import { HikerPortrait } from '../../hikers/HikerPortrait';
-import { inkOn } from '../../select/teamColors';
-import { DemoColumn, DemoLine } from './DemoParts';
+import { Glyph } from '../../trails/classGlyphs';
+import { CLASS_GLYPHS } from '../../trails/glyphPaths';
+import { DemoColumn, DemoFact } from './DemoParts';
 import type { DemoProps } from './index';
-import styles from './Demos.module.css';
+import demos from './Demos.module.css';
+import styles from './HikerDemos.module.css';
 
-/** At most this many portraits, then `+N more` (6.1). */
-/** Hikers shown before “+N more”: two rows, or one on a phone. */
-const MAX_SHOWN = { computer: 8, phone: 4 };
+/** Hikers shown before “+N more”: two rows of three, or one on a phone. */
+const MAX_SHOWN = { computer: 6, phone: 3 };
+/** A hiker's picture, wider than it's tall. */
+const PICTURE_ASPECT = 1.9;
 
 const CLASS_IDS = Object.keys(CLASS_NAMES) as ClassId[];
 
@@ -35,77 +40,84 @@ function classLines(): ReadonlyMap<string, string> {
 
 const CLASS_LINES = classLines();
 
+/** What its hikers are called: SCOUTS, but not HARDYS. */
+const groupName = (id: ClassId): string =>
+  id === 'hardy' || id === 'support'
+    ? `${CLASS_NAMES[id].toUpperCase()} HIKERS`
+    : `${CLASS_NAMES[id].toUpperCase()}S`;
+
+function ClassMark({ id, size }: { id: ClassId; size: number }) {
+  return (
+    <span className={styles.classMark} style={{ width: size, height: size }}>
+      <Glyph path={CLASS_GLYPHS[id]} size={Math.round(size * 0.66)} strokeWidth={2.4} />
+    </span>
+  );
+}
+
 export function ClassesDemo({ phone }: DemoProps) {
-  const [picked, setPicked] = useState<ClassId | null>(null);
+  const [picked, setPicked] = useState<ClassId>('scout');
   const unlocked = usePasses().active?.record.unlocked;
   const dev = debugEnabled();
-  const who = picked
-    ? ROSTER.filter((h) => !h.wip && h.classes?.includes(picked)).map((h) => ({
-        id: h.id,
-        name: h.name,
-        locked: lockOf(h.id, unlocked ?? [], dev) !== 'open',
-      }))
-    : [];
+  const who = ROSTER.filter((h) => !h.wip && h.classes?.includes(picked)).map((h) => ({
+    id: h.id,
+    name: h.name,
+    locked: lockOf(h.id, unlocked ?? [], dev) !== 'open',
+  }));
   // Open hikers first, so the ones you can pick show before the cut.
   const ordered = [...who.filter((h) => !h.locked), ...who.filter((h) => h.locked)];
-  const size = phone ? 40 : 52;
   const shown = phone ? MAX_SHOWN.phone : MAX_SHOWN.computer;
+  const color = CLASS_COLORS[picked];
   return (
     <DemoColumn phone={phone}>
-      <div className={`${styles.chips} ${styles.classChips}`} role="group" aria-label="Classes">
+      <div
+        className={`${demos.chips} ${demos.classChips} ${styles.classChips}`}
+        role="group"
+        aria-label="Classes"
+      >
         {CLASS_IDS.map((id) => (
           <button
             key={id}
             type="button"
-            className={styles.chip}
-            style={
-              { '--c': CLASS_COLORS[id], '--chip-ink': inkOn(CLASS_COLORS[id]) } as CSSProperties
-            }
-            data-on={picked === id || undefined}
+            className={styles.classChip}
+            style={{ '--c': CLASS_COLORS[id] } as CSSProperties}
             aria-pressed={picked === id}
             onClick={() => setPicked(id)}
           >
+            <ClassMark id={id} size={22} />
             {CLASS_NAMES[id].toUpperCase()}
           </button>
         ))}
       </div>
-      <DemoLine>
-        {picked ? (
-          <>
-            <b>{CLASS_NAMES[picked]}:</b> {CLASS_LINES.get(CLASS_NAMES[picked])}
-          </>
-        ) : (
-          'Tap a class.'
-        )}
-      </DemoLine>
-      {picked && (
-        <div
-          className={styles.portraits}
-          style={{ '--c': CLASS_COLORS[picked] } as CSSProperties}
-          aria-label={`Hikers who are ${CLASS_NAMES[picked]}s`}
-        >
-          {ordered.slice(0, shown).map((h) => (
-            <span key={h.id} className={styles.who} data-locked={h.locked || undefined}>
-              <span className={styles.portraitWrap}>
-                <HikerPortrait
-                  hikerId={h.id}
-                  view="face"
-                  aspect={1}
-                  art="list"
-                  small
-                  foil={null}
-                  style={{ width: size, height: size, borderRadius: '50%' }}
-                />
-              </span>
-              <span className={styles.whoName}>{h.locked ? `${h.name} · locked` : h.name}</span>
-            </span>
-          ))}
-          {ordered.length > shown && (
-            <span className={styles.more}>+{ordered.length - shown} more</span>
-          )}
-          {!ordered.length && <span className={styles.more}>No hikers yet.</span>}
-        </div>
-      )}
+      <DemoFact color={color}>
+        <p>
+          <b>{CLASS_NAMES[picked]}:</b> {CLASS_LINES.get(CLASS_NAMES[picked])}
+        </p>
+      </DemoFact>
+      <div className={styles.classHead} style={{ '--c': color } as CSSProperties}>
+        <ClassMark id={picked} size={24} />
+        <b>{groupName(picked)}</b>
+        {ordered.length > shown && <span>+{ordered.length - shown} more</span>}
+      </div>
+      <ul className={styles.classHikers} aria-label={`Hikers with a ${CLASS_NAMES[picked]} path`}>
+        {ordered.slice(0, shown).map((h) => (
+          <li key={h.id} data-locked={h.locked || undefined}>
+            <HikerPortrait
+              hikerId={h.id}
+              view="strip"
+              aspect={PICTURE_ASPECT}
+              art="list"
+              foil={null}
+              backdrop={false}
+              small
+              className={styles.classPicture}
+            />
+            <b {...(h.locked ? { 'aria-label': 'A Locked hiker' } : {})}>
+              {h.locked ? '?' : h.name}
+            </b>
+          </li>
+        ))}
+        {!ordered.length && <li data-none="">No hikers yet.</li>}
+      </ul>
     </DemoColumn>
   );
 }

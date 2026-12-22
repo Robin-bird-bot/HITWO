@@ -62,7 +62,7 @@ export function PhasesDemo({ phone }: DemoProps) {
   };
 
   return (
-    <DemoColumn phone={phone}>
+    <DemoColumn phone={phone} side>
       <BookBoard
         state={state}
         hikers={state.hikers}

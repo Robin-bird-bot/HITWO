@@ -406,7 +406,8 @@ function DailyTile({
   );
 }
 
-function SlotTile({
+/** One of a pass's slots (the booklet draws them too: 81, section 7, `pass`). */
+export function SlotTile({
   view,
   pass,
   mode,

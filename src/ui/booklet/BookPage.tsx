@@ -8,6 +8,7 @@
  */
 import {
   Fragment,
+  useContext,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -31,6 +32,8 @@ import { pageColor } from './bookPages';
 import { DOES } from '../game/wheel';
 import { parseBook, partsOf, type Block, type Inline } from './bookText';
 import { BOOK_DEMOS } from './demos';
+import { LitStepContext, PageLayer } from './demos/kit';
+import { PhoneDemo } from './demos/PhoneDemo';
 import { HeadingIcon } from './HeadingIcons';
 import {
   artBox,
@@ -155,7 +158,7 @@ function BlockView({
   switch (b.kind) {
     case 'heading': {
       const words = <InlineWords pieces={b.inline} onLink={onLink} />;
-      if (!b.icon) return <h3>{words}</h3>;
+      if (!b.icon) return <h3 data-heading={plain(b.inline)}>{words}</h3>;
       return (
         <>
           <h3 data-icon={b.icon.kind}>
@@ -193,15 +196,7 @@ function BlockView({
         </ul>
       );
     case 'steps':
-      return (
-        <ol>
-          {b.items.map((item, j) => (
-            <li key={j}>
-              <InlineWords pieces={item} onLink={onLink} />
-            </li>
-          ))}
-        </ol>
-      );
+      return <Steps items={b.items} onLink={onLink} />;
     case 'live':
       return (
         <ul>
@@ -229,6 +224,26 @@ function BlockView({
     case 'unknown':
       return null;
   }
+}
+
+/** A numbered list; the page's demo can light one of its lines (81, section 7, `pass`). */
+function Steps({
+  items,
+  onLink,
+}: {
+  items: readonly (readonly Inline[])[];
+  onLink(page: string): void;
+}) {
+  const { step } = useContext(LitStepContext);
+  return (
+    <ol>
+      {items.map((item, j) => (
+        <li key={j} data-lit={step === j || undefined}>
+          <InlineWords pieces={item} onLink={onLink} />
+        </li>
+      ))}
+    </ol>
+  );
 }
 
 // ------------------------------------------------------------ the cut-outs
@@ -388,6 +403,10 @@ export function SectionPage({ page, index, phone, stage, live, onLink, tabButton
   const demoReserve = demo?.keepClear && !phone ? reserveFor(cols.demo!, page.art) : 0;
   const wordsRef = useRef<HTMLDivElement>(null);
   const fit = useFitCheck(wordsRef, page, live, phone);
+  const [layer, setLayer] = useState<HTMLElement | null>(null);
+  // The numbered step the demo lit (Starting a Hike).
+  const [step, light] = useState<number | null>(null);
+  const lit = useMemo(() => ({ step, light }), [step]);
   const [secretOpen, setSecretOpen] = useState(false);
   const hasSecret = blocks.some((b) => b.kind === 'secret');
   const toggleSecret = () => {
@@ -395,7 +414,7 @@ export function SectionPage({ page, index, phone, stage, live, onLink, tabButton
     setSecretOpen((o) => !o);
   };
   const acorn = BALANCE.booklet.acorn;
-  return (
+  const body = (
     <section
       className={styles.panel}
       style={
@@ -474,13 +493,23 @@ export function SectionPage({ page, index, phone, stage, live, onLink, tabButton
             <span className={styles.tryIt}>TRY IT</span>
             <p className={styles.prompt}>{demo.prompt}</p>
             <div className={styles.demoStage} data-demo={page.demo}>
-              {live && <demo.Demo phone={phone} onLink={onLink} />}
+              {live && (
+                <PageLayer.Provider value={phone ? null : layer}>
+                  {phone && demo.full ? (
+                    <PhoneDemo demo={demo} color={section.color} onLink={onLink} />
+                  ) : (
+                    <demo.Demo phone={phone} onLink={onLink} />
+                  )}
+                </PageLayer.Provider>
+              )}
             </div>
           </div>
         )}
       </div>
+      {demo && <div ref={setLayer} className={styles.pageLayer} aria-hidden="true" />}
     </section>
   );
+  return <LitStepContext.Provider value={lit}>{body}</LitStepContext.Provider>;
 }
 
 /** The back cover (2.5): its two lines, centered, and two buttons. */

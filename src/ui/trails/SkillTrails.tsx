@@ -336,6 +336,7 @@ export function TrailsBody({
           <span
             key={t.tree.id}
             className={styles.treeName}
+            data-tree-name=""
             style={{
               left: shape.columns[c]!.x,
               top: shape.columns[c]!.nameY,
@@ -466,7 +467,7 @@ function StepBadge({
         </span>
       )}
       {step.levels > 1 && (
-        <span className={styles.pips} aria-hidden="true">
+        <span className={styles.pips} aria-hidden="true" data-pips="">
           {Array.from({ length: step.levels }, (_, i) => (
             <span key={i} data-on={i < step.level || undefined} />
           ))}

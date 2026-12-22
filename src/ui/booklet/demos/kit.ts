@@ -37,3 +37,20 @@ export function useDemoGame(init: () => GameState): DemoGame {
 
 /** Where a demo's windows go: the booklet's window layer, on its stage. */
 export const DemoWindowLayer = createContext<HTMLElement | null>(null);
+
+/**
+ * The page's own layer, over its words and its demo, for a demo that draws
+ * across both (Meet the Hikers' callout lines). Null when the demo is on its
+ * own (a phone's full screen).
+ */
+export const PageLayer = createContext<HTMLElement | null>(null);
+
+/**
+ * The page's numbered steps, for a demo that lights one (Starting a Hike,
+ * 81, section 7, `pass`): the lit step's place in the list, and lighting one.
+ */
+export interface LitStep {
+  step: number | null;
+  light(step: number | null): void;
+}
+export const LitStepContext = createContext<LitStep>({ step: null, light: () => undefined });

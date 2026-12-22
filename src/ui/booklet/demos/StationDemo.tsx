@@ -63,11 +63,16 @@ export function StationDemo({ phone }: DemoProps) {
   };
 
   return (
-    <DemoColumn phone={phone} scroll>
-      <Scaled width={640} height={408} scale={phone ? 0.5 : 0.712} className={styles.gameText}>
+    <DemoColumn phone={phone} side="fit">
+      <Scaled
+        width={640}
+        height={408}
+        scale={phone ? 0.77 : 0.712}
+        className={`${styles.gameText} ${styles.sideMain}`}
+      >
         <Counter state={state} flipped={null} onPick={setBuying} sellDrop={sellTarget} small />
       </Scaled>
-      <Scaled width={368} height={170} scale={phone ? 0.6 : 0.76} className={styles.packSpot}>
+      <Scaled width={368} height={170} scale={phone ? 0.68 : 0.76} className={styles.packSpot}>
         <Packs
           state={state}
           onSell={setSelling}

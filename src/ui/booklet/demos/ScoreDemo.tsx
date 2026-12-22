@@ -20,7 +20,7 @@ export function ScoreDemo({ phone }: DemoProps) {
   const card = scoreCard(shown);
   const { name } = DIFFICULTY[EXAMPLES[shown].level];
   return (
-    <DemoColumn phone={phone} scroll>
+    <DemoColumn phone={phone} side="fit">
       <DemoButtons>
         {(['good', 'rough'] as const).map((id) => (
           <DemoButton key={id} on={shown === id} onClick={() => setShown(id)}>
@@ -28,7 +28,12 @@ export function ScoreDemo({ phone }: DemoProps) {
           </DemoButton>
         ))}
       </DemoButtons>
-      <Scaled width={BOARD.w} height={BOARD.h} scale={phone ? 0.39 : 0.548}>
+      <Scaled
+        width={BOARD.w}
+        height={BOARD.h}
+        scale={phone ? 0.59 : 0.548}
+        className={styles.sideMain}
+      >
         <div key={shown} className={`${summit.screen} ${styles.scoreBoard}`} data-safe="">
           <ScoreBoard card={card} difficulty={name.toUpperCase()} />
         </div>

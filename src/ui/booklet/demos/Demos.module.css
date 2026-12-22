@@ -97,15 +97,51 @@
   position: absolute;
   inset: 0;
   pointer-events: auto;
-  background: rgba(20, 24, 22, 0.55);
+  /* What's over it covers all of it, its ✕ too. */
+  isolation: isolate;
   color: var(--text);
   font-family: var(--font-body);
   font-size: 16px;
   line-height: 1.4;
 }
 
-.window[data-clear] {
+/* The dim, out to the screen's edges (past a phone's safe area). */
+.window::before {
+  content: '';
+  position: absolute;
+  inset: -240px;
+  z-index: -1;
+  background: rgba(20, 24, 22, 0.55);
+}
+
+.window[data-dark]::before {
+  background: rgba(12, 16, 14, 0.9);
+}
+
+.window[data-clear]::before {
   background: none;
+}
+
+/* ✕ on something a demo opened, back to the page. */
+.closeRound {
+  position: absolute;
+  z-index: 60;
+  right: 24px;
+  top: 20px;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 3px solid #2b2420;
+  background: #fbf1e2;
+  color: #2b2420;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.closeRound:focus-visible {
+  outline: 3px solid #e9b44c;
+  outline-offset: 2px;
 }
 
 /* ------------------------------------------------------------ chips (classes, levels, builder) */
@@ -362,7 +398,7 @@
 }
 
 /* Five to a row in the booklet (the Team Builder's own is ten). */
-.builderStrip {
+.builderStrip.builderStrip {
   grid-template-columns: repeat(5, 118px);
 }
 
@@ -1429,4 +1465,167 @@
   .cardLift {
     transition: none;
   }
+}
+
+/* Your Pack: its line and RESET beside the two frames, so the ground has room. */
+.column[data-phone].packColumn {
+  display: grid;
+  grid-template:
+    'frames line' auto 'frames reset' 1fr 'pack pack' auto 'ground ground' minmax(84px, 100%)
+    / max-content 1fr;
+  gap: 8px 16px;
+}
+
+.column[data-phone] .packFrames {
+  grid-area: frames;
+}
+
+.column[data-phone] .packRow {
+  grid-area: pack;
+}
+
+.column[data-phone] .packGround {
+  grid-area: ground;
+  min-height: 0;
+}
+
+/*
+ * A phone's full screen: the board on the left, at the full height, and its
+ * words and buttons beside it (Claude's call).
+ */
+.column[data-side] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 190px;
+  grid-template-rows: repeat(5, min-content) 1fr;
+  gap: 0 14px;
+}
+
+.column[data-side='fit'] {
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+
+.column[data-side] > :not(.board, .sideMain) {
+  margin-bottom: 10px;
+}
+
+/* The line a tap writes comes last, so the buttons don't move with it. */
+.column[data-side] > .line {
+  order: 1;
+}
+
+.column[data-side] > .trailcam {
+  order: 2;
+}
+
+/* The pack at the bottom: its sell pop-up opens above it. */
+.column[data-side] > .packSpot {
+  grid-row: 3 / -1;
+  align-self: end;
+}
+
+.column[data-side] .trailcam {
+  grid-template-columns: 1fr;
+}
+
+.column[data-side] > * {
+  grid-column: 2;
+}
+
+.column[data-side] > .board,
+.column[data-side] > .sideMain {
+  grid-column: 1;
+  grid-row: 1 / -1;
+}
+
+/* ------------------------------------------------------------ TRY IT ⤢: a phone's full-screen demos (81, section 9) */
+
+.stillDemo {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.stillBoard {
+  border-radius: 10px;
+}
+
+.stillFrame {
+  position: absolute;
+  inset: 0;
+}
+
+/* Its first frame, still. */
+.stillFrame * {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* The whole box opens it; the button says so. */
+.openFull {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.openFull span {
+  min-height: 40px;
+  padding: 0 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 20px;
+  background: var(--color);
+  color: #fff7ea;
+  font-family: var(--heads);
+  font-size: 15px;
+  letter-spacing: 0.1em;
+  box-shadow: 0 3px 0 rgba(43, 36, 32, 0.35);
+}
+
+.openFull:focus-visible {
+  outline: none;
+}
+
+.openFull:focus-visible span {
+  outline: 3px solid #e9b44c;
+  outline-offset: 2px;
+}
+
+/* The page's own box, full screen: the booklet's ink and fonts again. */
+.fullSheet {
+  position: absolute;
+  border-radius: 16px;
+  border: 3px solid #2b2420;
+  background: #f4dcbe;
+  color: #2b2420;
+  font-family: var(--words);
+}
+
+.fullHead {
+  display: flex;
+  align-items: center;
+  padding: 0 70px 0 16px;
+}
+
+.fullHead p {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.fullRoom {
+  position: absolute;
+}
+
+.fullSheet .closeRound {
+  right: 6px;
+  top: 4px;
+  width: 44px;
+  height: 44px;
 }

@@ -12,6 +12,7 @@ import {
   craftRecipe,
   createGame,
   seedRng,
+  xpForLevel,
   type DebugOp,
   type GameEvent,
   type GameState,
@@ -55,6 +56,22 @@ export const demoParty = (): HikerSetup[] => startingParty([...DEMO_PARTY], demo
 export const demoGame = (): GameState =>
   createGame({ seed: DEMO_SEED, hikers: demoParty(), biome: 'meadow' });
 
+/**
+ * The traits demo's two hikes (81, section 7, `traits`): the four starters on
+ * their first paths, but Ellie on her Entertainer path, for Singer; then
+ * Wyatt and Ellie on another path each.
+ */
+export const TRAIT_STARTS: readonly Starts[] = [
+  { ellie: 'ellie-entertainer' },
+  { wyatt: 'wyatt-daredevil', ellie: 'ellie-scavenger' },
+];
+export const traitsGame = (starts: Starts): GameState =>
+  createGame({
+    seed: DEMO_SEED,
+    hikers: startingParty([...DEMO_PARTY], { ...demoStarts(), ...starts }),
+    biome: 'meadow',
+  });
+
 /** No cards and no special spaces: moving only moves (nothing opens in a demo by surprise). */
 export function quietTrail(state: GameState): GameState {
   const s = structuredClone(state);
@@ -92,6 +109,31 @@ export function workTile(state: GameState): TileId {
 export function workingGame(): GameState {
   const s = quietTrail(demoGame());
   return debugOp(s, { kind: 'gatherAt', tileId: workTile(s) });
+}
+
+/**
+ * Leveling Up's night (81, section 7, `levelup`): the party has just reached
+ * this level, and its roll is waiting. Another `seed`, another landing.
+ */
+export function levelUpGame(level: number, seed: number): GameState {
+  const s = atNight(quietTrail(demoGame()));
+  s.party = { xp: xpForLevel(level), level, points: 0, rolls: [level] };
+  s.rng = seedRng(seed);
+  return s;
+}
+
+/** The made-up hike in the trail pass's first slot (81, section 7, `pass`): its fourth day. */
+export function slotGame(): GameState {
+  const s = structuredClone(demoGame());
+  s.day = 4;
+  return s;
+}
+
+/** Skill Trails' night (81, section 7, `trails`): party level 6, and 6 points for Finn to spend. */
+export function trailsGame(): GameState {
+  const s = atNight(quietTrail(demoGame()));
+  s.party = { xp: xpForLevel(6), level: 6, points: 6 };
+  return s;
 }
 
 /** Night on the same trail, everyone still to act. */
