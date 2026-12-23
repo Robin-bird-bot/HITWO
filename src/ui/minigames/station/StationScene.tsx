@@ -34,6 +34,7 @@ import { HikerFigure } from '../shell/HikerFigure';
 
 import { cameraShift, sx, sy, VIEW } from './coords';
 import { DARK, DARKNESS } from './Flashlight';
+import { holes } from './holes';
 import { FloorLayer, Sprite } from './SpriteArt';
 import { bakedFloor, useStationSprites, type StationSprites } from './stationSprites';
 
@@ -209,7 +210,8 @@ export function StationScene({
   shaking?: { ids: readonly number[]; t: number };
 }) {
   const id = useId().replace(/:/g, '');
-  const mask = `${id}m`;
+  const lightClip = `${id}l`;
+  const lightsClip = `${id}o`;
   const clip = `${id}c`;
   const sightClip = `${id}s`;
   const lamp = lampPolygon(plan, pos, facing);
@@ -233,8 +235,8 @@ export function StationScene({
     ) : (
       <Piece f={f} done={done} />
     );
-  const station = (
-    <g>
+  const below = (
+    <>
       {/* The floor and the walls. */}
       {floor ? (
         <FloorLayer plan={plan} href={floor} x={sx(0)} y={sy(0)} />
@@ -289,21 +291,31 @@ export function StationScene({
         />
       ))}
       {lit}
-      {/* The dark, with the light cut out of it. */}
+    </>
+  );
+  const station = (
+    <g>
+      {below}
+      {/* The dark over it all, then what the light falls on drawn again on top,
+          cut to the light: clip paths, not a mask (86, section 3). */}
       <defs>
         {sight && (
           <clipPath id={sightClip}>
             <polygon points={pts(sight)} />
           </clipPath>
         )}
-        <mask id={mask}>
-          <rect {...screen} fill="#fff" />
-          <polygon points={pts(lamp)} fill="#000" />
-          <polygon points={pts(ring)} fill="#000" />
-          {inSight(lights.map((l, k) => <polygon key={k} points={pts(l.points)} fill="#000" />))}
-        </mask>
+        <clipPath id={lightClip}>
+          <path d={holes([lamp, ring])} />
+        </clipPath>
+        {lights.length > 0 && (
+          <clipPath id={lightsClip}>
+            <path d={holes(lights.map((l) => l.points))} />
+          </clipPath>
+        )}
       </defs>
-      <rect {...screen} fill={DARK} opacity={darkness} mask={`url(#${mask})`} />
+      <rect {...screen} fill={DARK} opacity={darkness} />
+      <g clipPath={`url(#${lightClip})`}>{below}</g>
+      {lights.length > 0 && inSight(<g clipPath={`url(#${lightsClip})`}>{below}</g>)}
       {inSight(
         lights.map((l, k) => (
           <polygon key={k} points={pts(l.points)} fill={l.tint} opacity={l.opacity} />

@@ -32,7 +32,7 @@ import {
 import { TIER_LABELS } from '../../../minigames/types';
 import { PixelHeart } from '../../icons/PixelHeart';
 import { art as dodgeArt } from '../dodge/parts/drawTypes';
-import { useTinted } from '../dodge/tint';
+import { outKey, useTinted } from '../dodge/tint';
 import { Bar } from '../Bar';
 import { PixelScreen } from '../PixelScreen';
 import { clock, pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
@@ -497,7 +497,11 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
                 >
                   <img
                     className={ui.sprite}
-                    src={tints[byId(id).color] ?? dodgeArt('person.png')}
+                    src={
+                      (lives === 0 ? tints[outKey(byId(id).color)] : undefined) ??
+                      tints[byId(id).color] ??
+                      dodgeArt('person.png')
+                    }
                     alt=""
                     draggable={false}
                   />

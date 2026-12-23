@@ -27,7 +27,7 @@ import {
 import { TIER_LABELS } from '../../../minigames/types';
 import { PixelHeart } from '../../icons/PixelHeart';
 import { art as dodgeArt } from '../dodge/parts/drawTypes';
-import { useTinted } from '../dodge/tint';
+import { outKey, useTinted } from '../dodge/tint';
 import { Bar } from '../Bar';
 import { PixelScreen } from '../PixelScreen';
 import { pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
@@ -339,7 +339,11 @@ export function Crossing({ settings, hikers, seed, onDone, still = false }: Puzz
               >
                 <img
                   className={ui.sprite}
-                  src={tints[byId(id).color] ?? dodgeArt('person.png')}
+                  src={
+                    (game.status[id] === 'out' ? tints[outKey(byId(id).color)] : undefined) ??
+                    tints[byId(id).color] ??
+                    dodgeArt('person.png')
+                  }
                   alt=""
                   draggable={false}
                 />

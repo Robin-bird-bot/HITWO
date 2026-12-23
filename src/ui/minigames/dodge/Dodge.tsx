@@ -72,7 +72,7 @@ import { PartsLayer } from './parts/drawParts';
 import { art, type DrawCtx } from './parts/drawTypes';
 import { Portraits } from './Portraits';
 import { floatOffset } from './portraitMotion';
-import { useTinted } from './tint';
+import { outKey, useTinted } from './tint';
 import { useDemoBot, useDemoMode } from '../demo';
 import { SurviveMeter } from './SurviveMeter';
 import styles from './Dodge.module.css';
@@ -624,7 +624,11 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
               >
                 <img
                   className={ui.sprite}
-                  src={tints[h.color] ?? art('person.png')}
+                  src={
+                    (lives === 0 ? tints[outKey(h.color)] : undefined) ??
+                    tints[h.color] ??
+                    art('person.png')
+                  }
                   alt=""
                   draggable={false}
                 />

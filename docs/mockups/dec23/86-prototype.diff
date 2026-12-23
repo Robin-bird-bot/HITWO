@@ -1,0 +1,600 @@
+diff --git a/src/ui/minigames/HikerToken.tsx b/src/ui/minigames/HikerToken.tsx
+index 801d1187..390d1b41 100644
+--- a/src/ui/minigames/HikerToken.tsx
++++ b/src/ui/minigames/HikerToken.tsx
+@@ -7,6 +7,7 @@
+  */
+ import type { CSSProperties, PointerEvent } from 'react';
+ import type { MinigameHiker } from '../../minigames/types';
++import { greyOf } from './grey';
+ import ui from './gpsUi.module.css';
+ import { useMinigameColor } from './useMinigameColor';
+ 
+@@ -36,7 +37,8 @@ export function HikerToken({
+       style={{
+         width: size,
+         height: size,
+-        background: color,
++        // Out: the grey worked out once, not a filter (86-phone-lag-fixes.md, section 2).
++        background: state === 'out' ? greyOf(color, 0.75) : color,
+         fontSize: size * 0.48,
+         ...style,
+       }}
+diff --git a/src/ui/minigames/creepyStation/sniffMarks.test.ts b/src/ui/minigames/creepyStation/sniffMarks.test.ts
+index 2a022442..015d8b78 100644
+--- a/src/ui/minigames/creepyStation/sniffMarks.test.ts
++++ b/src/ui/minigames/creepyStation/sniffMarks.test.ts
+@@ -59,9 +59,12 @@ describe('the sniffing bear’s "?" (55, 2.3)', () => {
+         over: createElement(SniffMarks, { game: s }),
+       }),
+     );
+-    const dark = html.indexOf('mask="url(');
++    // The dark is a plain rect, and what's lit is drawn again over it, cut to the light (86, section 3).
++    const dark = html.indexOf('fill="#0b1209" opacity="0.96"');
+     expect(dark).toBeGreaterThan(-1);
++    expect(html).not.toContain('mask=');
+     expect(html.indexOf('data-lit')).toBeLessThan(dark);
+-    expect(html.indexOf('>?</text>')).toBeGreaterThan(dark);
++    expect(html.lastIndexOf('data-lit')).toBeGreaterThan(dark);
++    expect(html.indexOf('>?</text>')).toBeGreaterThan(html.lastIndexOf('data-lit'));
+   });
+ });
+diff --git a/src/ui/minigames/dodge/Dodge.module.css b/src/ui/minigames/dodge/Dodge.module.css
+index a36d9c86..01aa7c73 100644
+--- a/src/ui/minigames/dodge/Dodge.module.css
++++ b/src/ui/minigames/dodge/Dodge.module.css
+@@ -257,8 +257,24 @@
+   border-color: #d3dfaf;
+ }
+ 
++/* A knocked-out hiker, in grey: the colors grayscale(1) brightness(0.7) drew,
++   set once (86-phone-lag-fixes.md, section 2). A filter here was redone every
++   frame, and on a phone it cost more than the fight. The sprite's grey copy is
++   `outKey` in tint.ts. */
+ .slot[data-out] {
+-  filter: grayscale(1) brightness(0.7);
++  color: #989898;
++}
++
++.slot[data-out][data-active] {
++  border-color: #989898;
++}
++
++.slot[data-out] .hearts > span {
++  color: #424242;
++}
++
++.slot[data-out] .slash {
++  background: #424242;
+ }
+ 
+ /* Pass and play: the other player's hikers wait for their part (72, section 7.3). */
+diff --git a/src/ui/minigames/dodge/Dodge.tsx b/src/ui/minigames/dodge/Dodge.tsx
+index 879dbc21..579a648e 100644
+--- a/src/ui/minigames/dodge/Dodge.tsx
++++ b/src/ui/minigames/dodge/Dodge.tsx
+@@ -72,7 +72,7 @@ import { PartsLayer } from './parts/drawParts';
+ import { art, type DrawCtx } from './parts/drawTypes';
+ import { Portraits } from './Portraits';
+ import { floatOffset } from './portraitMotion';
+-import { useTinted } from './tint';
++import { outKey, useTinted } from './tint';
+ import { useDemoBot, useDemoMode } from '../demo';
+ import { SurviveMeter } from './SurviveMeter';
+ import styles from './Dodge.module.css';
+@@ -624,7 +624,11 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
+               >
+                 <img
+                   className={ui.sprite}
+-                  src={tints[h.color] ?? art('person.png')}
++                  src={
++                    (lives === 0 ? tints[outKey(h.color)] : undefined) ??
++                    tints[h.color] ??
++                    art('person.png')
++                  }
+                   alt=""
+                   draggable={false}
+                 />
+diff --git a/src/ui/minigames/dodge/tint.ts b/src/ui/minigames/dodge/tint.ts
+index b3512119..7d3e52da 100644
+--- a/src/ui/minigames/dodge/tint.ts
++++ b/src/ui/minigames/dodge/tint.ts
+@@ -5,10 +5,11 @@
+  */
+ import { useEffect, useState } from 'react';
+ import { asset } from '../../../config/assets';
++import { greyLevel } from '../grey';
+ 
+ const made = new Map<string, string>();
+ 
+-function tint(img: HTMLImageElement, color: string): string {
++function tint(img: HTMLImageElement, color: string, grey?: number): string {
+   const canvas = document.createElement('canvas');
+   canvas.width = img.naturalWidth;
+   canvas.height = img.naturalHeight;
+@@ -25,16 +26,32 @@ function tint(img: HTMLImageElement, color: string): string {
+       data.data[i + 1] = g ?? 255;
+       data.data[i + 2] = b ?? 255;
+     }
++    // A knocked-out hiker's copy: grey all over, as grayscale(1) brightness(grey) drew it.
++    if (grey !== undefined && data.data[i + 3]! > 0) {
++      const v = greyLevel(data.data[i]!, data.data[i + 1]!, data.data[i + 2]!, grey);
++      data.data[i] = v;
++      data.data[i + 1] = v;
++      data.data[i + 2] = v;
++    }
+   }
+   ctx.putImageData(data, 0, 0);
+   return canvas.toDataURL();
+ }
+ 
+-/** The tinted sprites for these colors (missing ones fall back to the plain sprite until ready). */
++/** A knocked-out hiker's sprite in `useTinted`: the tint in grey (86-phone-lag-fixes.md, section 2). */
++export const outKey = (color: string): string => `${color}~out`;
++/** The grey's brightness: what the slots' filter used. */
++const OUT_BRIGHTNESS = 0.7;
++
++/** The tinted sprites for these colors (and each one's grey, under `outKey`) (missing ones fall back to the plain sprite until ready). */
+ export function useTinted(colors: readonly string[]): Readonly<Record<string, string>> {
+   const key = [...new Set(colors)].join(',');
+   const [tints, setTints] = useState<Record<string, string>>(() =>
+-    Object.fromEntries(colors.flatMap((c) => (made.has(c) ? [[c, made.get(c)!]] : []))),
++    Object.fromEntries(
++      colors
++        .flatMap((c) => [c, outKey(c)])
++        .flatMap((k) => (made.has(k) ? [[k, made.get(k)!]] : [])),
++    ),
+   );
+   useEffect(() => {
+     if (typeof document === 'undefined') return;
+@@ -44,7 +61,9 @@ export function useTinted(colors: readonly string[]): Readonly<Record<string, st
+       for (const c of key.split(',')) {
+         if (!c) continue;
+         if (!made.has(c)) made.set(c, tint(img, c));
++        if (!made.has(outKey(c))) made.set(outKey(c), tint(img, c, OUT_BRIGHTNESS));
+         out[c] = made.get(c)!;
++        out[outKey(c)] = made.get(outKey(c))!;
+       }
+       setTints(out);
+     };
+diff --git a/src/ui/minigames/gpsUi.module.css b/src/ui/minigames/gpsUi.module.css
+index a6a0828d..1b5029f0 100644
+--- a/src/ui/minigames/gpsUi.module.css
++++ b/src/ui/minigames/gpsUi.module.css
+@@ -82,8 +82,15 @@
+   box-shadow: 0 0 0 1px #d3dfaf;
+ }
+ 
++/* Out: grey, in the colors grayscale(1) brightness(0.75) drew, set once (86-phone-lag-fixes.md,
++   section 2; a filter was redone every frame in a moving game). HikerToken greys the fill. */
+ .token[data-state='out'] {
+-  filter: grayscale(1) brightness(0.75);
++  border-color: #121212;
++  color: #121212;
++}
++
++.token[data-state='out'] .slash {
++  background: #464646;
+ }
+ 
+ .check {
+diff --git a/src/ui/minigames/grey.test.ts b/src/ui/minigames/grey.test.ts
+new file mode 100644
+index 00000000..a854c01e
+--- /dev/null
++++ b/src/ui/minigames/grey.test.ts
+@@ -0,0 +1,22 @@
++import { describe, expect, it } from 'vitest';
++import { greyLevel, greyOf } from './grey';
++
++describe('greyOf (86-phone-lag-fixes.md, section 2)', () => {
++  it('matches grayscale(1) brightness(b) for the slots’ colors', () => {
++    expect(greyOf('#d3dfaf', 0.7)).toBe('#989898');
++    expect(greyOf('#52653f', 0.7)).toBe('#424242');
++    expect(greyOf('#c8423a', 0.7)).toBe('#424242');
++    expect(greyOf('#a0b37d', 0.7)).toBe('#787878');
++    expect(greyOf('#111a10', 0.75)).toBe('#121212');
++    expect(greyOf('#c8423a', 0.75)).toBe('#464646');
++  });
++  it('reads #rgb and rgb(), and leaves anything else', () => {
++    expect(greyOf('#fff', 1)).toBe('#ffffff');
++    expect(greyOf('rgb(211, 223, 175)', 0.7)).toBe('#989898');
++    expect(greyOf('var(--c)', 0.7)).toBe('var(--c)');
++  });
++  it('stays inside 0–255', () => {
++    expect(greyLevel(255, 255, 255, 2)).toBe(255);
++    expect(greyLevel(0, 0, 0, 0.5)).toBe(0);
++  });
++});
+diff --git a/src/ui/minigames/grey.ts b/src/ui/minigames/grey.ts
+new file mode 100644
+index 00000000..0b278c69
+--- /dev/null
++++ b/src/ui/minigames/grey.ts
+@@ -0,0 +1,32 @@
++/**
++ * A knocked-out hiker's grey, worked out once instead of filtered every frame
++ * (86-phone-lag-fixes.md, section 2): the color CSS's
++ * `grayscale(1) brightness(b)` would draw. A CSS filter inside a moving game
++ * was redone on every frame; on a phone that cost more than the game itself.
++ */
++
++/** grayscale(1)'s weights (the Filter Effects spec), then brightness. */
++export function greyLevel(r: number, g: number, b: number, brightness: number): number {
++  return Math.max(
++    0,
++    Math.min(255, Math.round((0.2126 * r + 0.7152 * g + 0.0722 * b) * brightness)),
++  );
++}
++
++const hex2 = (n: number) => n.toString(16).padStart(2, '0');
++
++/** `#rgb`, `#rrggbb` or `rgb()`/`rgba()` in grey; anything else comes back as it was. */
++export function greyOf(color: string, brightness: number): string {
++  const c = color.trim();
++  let rgb: [number, number, number] | null = null;
++  const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(c);
++  const long = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c);
++  const fn = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(c);
++  if (short)
++    rgb = [1, 2, 3].map((i) => parseInt(short[i]! + short[i]!, 16)) as [number, number, number];
++  else if (long) rgb = [1, 2, 3].map((i) => parseInt(long[i]!, 16)) as [number, number, number];
++  else if (fn) rgb = [1, 2, 3].map((i) => Number(fn[i])) as [number, number, number];
++  if (!rgb) return color;
++  const v = hex2(greyLevel(rgb[0], rgb[1], rgb[2], brightness));
++  return `#${v}${v}${v}`;
++}
+diff --git a/src/ui/minigames/lanes/Crossing.tsx b/src/ui/minigames/lanes/Crossing.tsx
+index a361fb44..58e9ee65 100644
+--- a/src/ui/minigames/lanes/Crossing.tsx
++++ b/src/ui/minigames/lanes/Crossing.tsx
+@@ -27,7 +27,7 @@ import {
+ import { TIER_LABELS } from '../../../minigames/types';
+ import { PixelHeart } from '../../icons/PixelHeart';
+ import { art as dodgeArt } from '../dodge/parts/drawTypes';
+-import { useTinted } from '../dodge/tint';
++import { outKey, useTinted } from '../dodge/tint';
+ import { Bar } from '../Bar';
+ import { PixelScreen } from '../PixelScreen';
+ import { pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
+@@ -339,7 +339,11 @@ export function Crossing({ settings, hikers, seed, onDone, still = false }: Puzz
+               >
+                 <img
+                   className={ui.sprite}
+-                  src={tints[byId(id).color] ?? dodgeArt('person.png')}
++                  src={
++                    (game.status[id] === 'out' ? tints[outKey(byId(id).color)] : undefined) ??
++                    tints[byId(id).color] ??
++                    dodgeArt('person.png')
++                  }
+                   alt=""
+                   draggable={false}
+                 />
+diff --git a/src/ui/minigames/lanes/Lanes.module.css b/src/ui/minigames/lanes/Lanes.module.css
+index 74ea8255..2abb80a3 100644
+--- a/src/ui/minigames/lanes/Lanes.module.css
++++ b/src/ui/minigames/lanes/Lanes.module.css
+@@ -181,8 +181,24 @@
+   border-color: #d3dfaf;
+ }
+ 
++/* A knocked-out hiker, in grey: the colors grayscale(1) brightness(0.7) drew,
++   set once (86-phone-lag-fixes.md, section 2). A filter here was redone every
++   frame, and on a phone it cost more than the fight. The sprite's grey copy is
++   `outKey` in dodge/tint.ts. */
+ .slot[data-out] {
+-  filter: grayscale(1) brightness(0.7);
++  color: #989898;
++}
++
++.slot[data-out][data-active] {
++  border-color: #989898;
++}
++
++.slot[data-out] .hearts > span {
++  color: #424242;
++}
++
++.slot[data-out] .slotState {
++  color: #787878;
+ }
+ 
+ /* Pass and play: the other player's hikers wait for their part (72, section 7.3). */
+diff --git a/src/ui/minigames/lanes/Train.tsx b/src/ui/minigames/lanes/Train.tsx
+index 3c7ea14d..94511f47 100644
+--- a/src/ui/minigames/lanes/Train.tsx
++++ b/src/ui/minigames/lanes/Train.tsx
+@@ -32,7 +32,7 @@ import {
+ import { TIER_LABELS } from '../../../minigames/types';
+ import { PixelHeart } from '../../icons/PixelHeart';
+ import { art as dodgeArt } from '../dodge/parts/drawTypes';
+-import { useTinted } from '../dodge/tint';
++import { outKey, useTinted } from '../dodge/tint';
+ import { Bar } from '../Bar';
+ import { PixelScreen } from '../PixelScreen';
+ import { clock, pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
+@@ -497,7 +497,11 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
+                 >
+                   <img
+                     className={ui.sprite}
+-                    src={tints[byId(id).color] ?? dodgeArt('person.png')}
++                    src={
++                      (lives === 0 ? tints[outKey(byId(id).color)] : undefined) ??
++                      tints[byId(id).color] ??
++                      dodgeArt('person.png')
++                    }
+                     alt=""
+                     draggable={false}
+                   />
+diff --git a/src/ui/minigames/outGrey.test.ts b/src/ui/minigames/outGrey.test.ts
+new file mode 100644
+index 00000000..6150ac00
+--- /dev/null
++++ b/src/ui/minigames/outGrey.test.ts
+@@ -0,0 +1,44 @@
++/**
++ * A knocked-out hiker's grey is worked out once, never a CSS filter
++ * (86-phone-lag-fixes.md, section 2.5). A filter inside a moving game was
++ * redone on every frame, and on a phone it cost more than the game itself.
++ */
++import { describe, expect, it } from 'vitest';
++
++const SHEETS = import.meta.glob<string>('/src/ui/minigames/**/*.css', {
++  query: '?raw',
++  import: 'default',
++  eager: true,
++});
++
++/** Each rule's selector and body, comments taken out. */
++function rules(css: string): { selector: string; body: string }[] {
++  const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
++  return [...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
++    selector: m[1]!.trim(),
++    body: m[2]!,
++  }));
++}
++
++describe('knocked-out hikers in the minigames', () => {
++  it('are greyed by color, not by a filter', () => {
++    const filtered = Object.entries(SHEETS).flatMap(([file, css]) =>
++      rules(css)
++        .filter(
++          (r) =>
++            /\[data-out\]|data-state=['"]out['"]/.test(r.selector) &&
++            /(^|[;\s])filter\s*:/.test(r.body),
++        )
++        .map((r) => `${file}: ${r.selector}`),
++    );
++    expect(filtered).toEqual([]);
++  });
++
++  it('finds the rules it checks', () => {
++    // So a change in how the sheets are read can't quietly pass the test above.
++    const out = Object.values(SHEETS).flatMap((css) =>
++      rules(css).filter((r) => /\[data-out\]|data-state=['"]out['"]/.test(r.selector)),
++    );
++    expect(out.length).toBeGreaterThanOrEqual(4);
++  });
++});
+diff --git a/src/ui/minigames/station/StationScene.tsx b/src/ui/minigames/station/StationScene.tsx
+index cdb107bf..4885d020 100644
+--- a/src/ui/minigames/station/StationScene.tsx
++++ b/src/ui/minigames/station/StationScene.tsx
+@@ -34,6 +34,7 @@ import { HikerFigure } from '../shell/HikerFigure';
+ 
+ import { cameraShift, sx, sy, VIEW } from './coords';
+ import { DARK, DARKNESS } from './Flashlight';
++import { holes } from './holes';
+ import { FloorLayer, Sprite } from './SpriteArt';
+ import { bakedFloor, useStationSprites, type StationSprites } from './stationSprites';
+ 
+@@ -209,7 +210,8 @@ export function StationScene({
+   shaking?: { ids: readonly number[]; t: number };
+ }) {
+   const id = useId().replace(/:/g, '');
+-  const mask = `${id}m`;
++  const lightClip = `${id}l`;
++  const lightsClip = `${id}o`;
+   const clip = `${id}c`;
+   const sightClip = `${id}s`;
+   const lamp = lampPolygon(plan, pos, facing);
+@@ -233,8 +235,8 @@ export function StationScene({
+     ) : (
+       <Piece f={f} done={done} />
+     );
+-  const station = (
+-    <g>
++  const below = (
++    <>
+       {/* The floor and the walls. */}
+       {floor ? (
+         <FloorLayer plan={plan} href={floor} x={sx(0)} y={sy(0)} />
+@@ -289,21 +291,31 @@ export function StationScene({
+         />
+       ))}
+       {lit}
+-      {/* The dark, with the light cut out of it. */}
++    </>
++  );
++  const station = (
++    <g>
++      {below}
++      {/* The dark over it all, then what the light falls on drawn again on top,
++          cut to the light: clip paths, not a mask (86, section 3). */}
+       <defs>
+         {sight && (
+           <clipPath id={sightClip}>
+             <polygon points={pts(sight)} />
+           </clipPath>
+         )}
+-        <mask id={mask}>
+-          <rect {...screen} fill="#fff" />
+-          <polygon points={pts(lamp)} fill="#000" />
+-          <polygon points={pts(ring)} fill="#000" />
+-          {inSight(lights.map((l, k) => <polygon key={k} points={pts(l.points)} fill="#000" />))}
+-        </mask>
++        <clipPath id={lightClip}>
++          <path d={holes([lamp, ring])} />
++        </clipPath>
++        {lights.length > 0 && (
++          <clipPath id={lightsClip}>
++            <path d={holes(lights.map((l) => l.points))} />
++          </clipPath>
++        )}
+       </defs>
+-      <rect {...screen} fill={DARK} opacity={darkness} mask={`url(#${mask})`} />
++      <rect {...screen} fill={DARK} opacity={darkness} />
++      <g clipPath={`url(#${lightClip})`}>{below}</g>
++      {lights.length > 0 && inSight(<g clipPath={`url(#${lightsClip})`}>{below}</g>)}
+       {inSight(
+         lights.map((l, k) => (
+           <polygon key={k} points={pts(l.points)} fill={l.tint} opacity={l.opacity} />
+diff --git a/src/ui/minigames/station/holes.ts b/src/ui/minigames/station/holes.ts
+new file mode 100644
+index 00000000..2dd23f36
+--- /dev/null
++++ b/src/ui/minigames/station/holes.ts
+@@ -0,0 +1,26 @@
++/**
++ * The station's lights as one clip path (86-phone-lag-fixes.md, section 3).
++ */
++import { sx, sy } from './coords';
++
++type Pt = { x: number; y: number };
++
++/**
++ * Polygons (cells) as one path, each turned the same way round, so the path's
++ * nonzero fill (and a clip path's) is their union where they overlap.
++ */
++export function holes(polys: readonly (readonly Pt[])[]): string {
++  return polys
++    .filter((ps) => ps.length > 2)
++    .map((ps) => {
++      let area = 0;
++      for (let k = 0; k < ps.length; k++) {
++        const a = ps[k]!;
++        const b = ps[(k + 1) % ps.length]!;
++        area += a.x * b.y - b.x * a.y;
++      }
++      const round = area < 0 ? [...ps].reverse() : ps;
++      return `M${round.map((p) => `${sx(p.x)} ${sy(p.y)}`).join(' L')} Z`;
++    })
++    .join(' ');
++}
+diff --git a/src/ui/minigames/station/stationDark.test.tsx b/src/ui/minigames/station/stationDark.test.tsx
+new file mode 100644
+index 00000000..f485c25a
+--- /dev/null
++++ b/src/ui/minigames/station/stationDark.test.tsx
+@@ -0,0 +1,111 @@
++/**
++ * The station's dark without a mask (86-phone-lag-fixes.md, section 3): a
++ * plain dark rect, then what's lit drawn again on top inside clip paths of
++ * one path each. A mask was drawn into a full-screen picture every frame.
++ */
++import { createElement } from 'react';
++import { renderToStaticMarkup } from 'react-dom/server';
++import { describe, expect, it } from 'vitest';
++import { newCreepy } from '../../../minigames/creepyStation/logic';
++import { DARK } from './Flashlight';
++import { holes } from './holes';
++import { StationScene } from './StationScene';
++
++const svg = (el: ReturnType<typeof createElement>) =>
++  renderToStaticMarkup(createElement('svg', null, el));
++
++function scene(lights: { points: { x: number; y: number }[]; tint: string; opacity: number }[]) {
++  const s = newCreepy({ tier: 3 }, ['a'], 3);
++  return svg(
++    createElement(StationScene, {
++      plan: s.plan,
++      look: 'torn',
++      pos: s.pos,
++      facing: s.facing,
++      hiker: undefined,
++      searched: [],
++      darkness: 0.9,
++      lights,
++      lit: createElement('g', { 'data-lit': '' }),
++    }),
++  );
++}
++
++/** Each subpath's signed area, from a path's `M x y L x y … Z` text. */
++function areas(d: string): number[] {
++  return d
++    .split('M')
++    .filter((part) => part.trim())
++    .map((part) => {
++      const ps = part
++        .replace('Z', '')
++        .split('L')
++        .map((xy) => xy.trim().split(/\s+/).map(Number) as [number, number]);
++      let a = 0;
++      ps.forEach(([x, y], k) => {
++        const [x2, y2] = ps[(k + 1) % ps.length]!;
++        a += x * y2 - x2 * y;
++      });
++      return a;
++    });
++}
++
++describe('the station’s dark (86, section 3)', () => {
++  it('is a plain rect, with no mask', () => {
++    const html = scene([]);
++    expect(html).not.toContain('<mask');
++    expect(html).not.toContain('mask=');
++    expect(html).toContain(`fill="${DARK}" opacity="0.9"`);
++  });
++
++  it('draws what the light falls on again, inside clip paths of one path each', () => {
++    const html = scene([]);
++    expect(html.match(/data-lit/g)).toHaveLength(2);
++    const dark = html.indexOf(`fill="${DARK}" opacity="0.9"`);
++    expect(html.indexOf('data-lit')).toBeLessThan(dark);
++    expect(html.lastIndexOf('data-lit')).toBeGreaterThan(dark);
++    for (const m of html.matchAll(/<clipPath[^>]*>(.*?)<\/clipPath>/g))
++      expect(m[1]!.match(/<(path|polygon|rect)\b/g)).toHaveLength(1);
++  });
++
++  it('draws it a third time for other lights, inside the line of sight', () => {
++    const html = scene([
++      {
++        points: [
++          { x: 1, y: 1 },
++          { x: 3, y: 1 },
++          { x: 3, y: 3 },
++        ],
++        tint: '#fff',
++        opacity: 0.1,
++      },
++    ]);
++    expect(html.match(/data-lit/g)).toHaveLength(3);
++  });
++});
++
++describe('holes', () => {
++  it('turns every polygon the same way round, so overlaps join', () => {
++    const square = [
++      { x: 0, y: 0 },
++      { x: 2, y: 0 },
++      { x: 2, y: 2 },
++      { x: 0, y: 2 },
++    ];
++    const other = [...square].reverse().map((p) => ({ x: p.x + 1, y: p.y + 1 }));
++    const signs = areas(holes([square, other])).map(Math.sign);
++    expect(signs).toHaveLength(2);
++    expect(signs[0]).toBe(signs[1]);
++  });
++
++  it('skips a polygon with fewer than three points', () => {
++    expect(
++      holes([
++        [
++          { x: 0, y: 0 },
++          { x: 1, y: 1 },
++        ],
++      ]),
++    ).toBe('');
++  });
++});

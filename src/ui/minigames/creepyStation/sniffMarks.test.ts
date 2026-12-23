@@ -59,9 +59,12 @@ describe('the sniffing bear’s "?" (55, 2.3)', () => {
         over: createElement(SniffMarks, { game: s }),
       }),
     );
-    const dark = html.indexOf('mask="url(');
+    // The dark is a plain rect, and what's lit is drawn again over it, cut to the light (86, section 3).
+    const dark = html.indexOf('fill="#0b1209" opacity="0.96"');
     expect(dark).toBeGreaterThan(-1);
+    expect(html).not.toContain('mask=');
     expect(html.indexOf('data-lit')).toBeLessThan(dark);
-    expect(html.indexOf('>?</text>')).toBeGreaterThan(dark);
+    expect(html.lastIndexOf('data-lit')).toBeGreaterThan(dark);
+    expect(html.indexOf('>?</text>')).toBeGreaterThan(html.lastIndexOf('data-lit'));
   });
 });

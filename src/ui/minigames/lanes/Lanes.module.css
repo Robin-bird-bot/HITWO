@@ -181,8 +181,24 @@
   border-color: #d3dfaf;
 }
 
+/* A knocked-out hiker, in grey: the colors grayscale(1) brightness(0.7) drew,
+   set once (86-phone-lag-fixes.md, section 2). A filter here was redone every
+   frame, and on a phone it cost more than the fight. The sprite's grey copy is
+   `outKey` in dodge/tint.ts. */
 .slot[data-out] {
-  filter: grayscale(1) brightness(0.7);
+  color: #989898;
+}
+
+.slot[data-out][data-active] {
+  border-color: #989898;
+}
+
+.slot[data-out] .hearts > span {
+  color: #424242;
+}
+
+.slot[data-out] .slotState {
+  color: #787878;
 }
 
 /* Pass and play: the other player's hikers wait for their part (72, section 7.3). */
