@@ -19,6 +19,7 @@ import {
   validateResolveOpportunity,
   validateSoak,
 } from './challenges/opportunity';
+import { applyTakeMonsterGift, validateTakeMonsterGift } from './challenges/woodsMonsterGift';
 import { applyMove, validateMove } from './actions/move';
 import {
   applyDrop,
@@ -240,6 +241,7 @@ export function validateAction(state: GameState, action: Action): string | null 
     'resolveMinigameChallenge',
     'resolveMinigameOpportunity',
     'closeOpportunity',
+    'takeMonsterGift',
     'soak',
     'chooseChallenge',
     'acceptTrial',
@@ -358,6 +360,8 @@ export function validateAction(state: GameState, action: Action): string | null 
       return validateResolveOpportunity(state, action) ?? null;
     case 'closeOpportunity':
       return validateCloseOpportunity(state) ?? null;
+    case 'takeMonsterGift':
+      return validateTakeMonsterGift(state, action) ?? null;
     case 'soak':
       return validateSoak(state, action) ?? null;
     case 'infoboardPin':
@@ -571,6 +575,9 @@ export function applyAction(state: GameState, action: Action): GameState {
       break;
     case 'closeOpportunity':
       applyCloseOpportunity(draft);
+      break;
+    case 'takeMonsterGift':
+      applyTakeMonsterGift(draft, action);
       break;
     case 'soak':
       applySoak(draft, action);

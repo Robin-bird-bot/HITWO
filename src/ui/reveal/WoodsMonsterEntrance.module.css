@@ -1,0 +1,189 @@
+/* The Woods Monster's entrance (84, section 2): the whole window, with the 1600 × 1000 stage in it. */
+.root {
+  position: absolute;
+  z-index: calc(var(--layer-windows) + 20);
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+}
+
+.shake,
+.dim {
+  position: absolute;
+  inset: 0;
+}
+
+.vhs {
+  position: absolute;
+  max-width: none;
+}
+
+/* Scan lines (a 4 px pattern) and the dark rim, over the VHS screen. */
+.lines {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(farthest-corner, transparent 32%, rgba(0, 0, 0, 0.75)),
+    repeating-linear-gradient(
+      transparent 0 var(--line),
+      rgba(0, 0, 0, var(--dark)) var(--line) calc(var(--line) * 2)
+    );
+  pointer-events: none;
+}
+
+.dim {
+  background: #000;
+  pointer-events: none;
+}
+
+.stage {
+  position: absolute;
+  width: 1600px;
+  height: 1000px;
+}
+
+.bang {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 50% 100%;
+  pointer-events: none;
+}
+
+.card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 280px;
+  height: 392px;
+  will-change: transform;
+}
+
+.flipper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  box-shadow: 0 18px 26px rgba(0, 0, 0, 0.5);
+}
+
+.back,
+.face,
+.half {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.tag {
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  translate: -50% 0;
+}
+
+.scrap {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  border: 1px solid #2a2420;
+  background: #fbf4e2;
+}
+
+.pixels {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: none;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* A soft red spot on each pupil. */
+.eye {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgba(229, 98, 74, 0.75),
+    rgba(229, 98, 74, 0.3) 35%,
+    transparent
+  );
+  pointer-events: none;
+}
+
+.words {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 0;
+  font-family: var(--font-pixel);
+  font-size: 84px;
+  line-height: 1.1;
+  letter-spacing: 2px;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow:
+    4px 0 #0e140d,
+    -4px 0 #0e140d,
+    0 4px #0e140d,
+    0 -4px #0e140d,
+    4px 4px #0e140d,
+    -4px -4px #0e140d,
+    4px -4px #0e140d,
+    -4px 4px #0e140d,
+    0 0 26px var(--glow);
+  pointer-events: none;
+}
+
+.press {
+  position: absolute;
+  left: 50%;
+  top: 912px;
+  margin: 0;
+  padding: 8px 22px;
+  translate: -50% 0;
+  border: 3px solid #bac995;
+  border-radius: 6px;
+  background: #111a10;
+  color: #bac995;
+  font-family: var(--font-pixel);
+  font-size: 30px;
+  line-height: 1.2;
+  letter-spacing: 2px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.press[data-pressed] {
+  color: #f1eadb;
+}
+
+.note {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 850px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.note[data-version='gift'] {
+  top: 24px;
+}
+
+.static {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}

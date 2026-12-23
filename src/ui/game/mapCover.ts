@@ -17,6 +17,8 @@ export interface MapCoverInput {
   minigamePlaying: boolean;
   /** The night camp recap, with its level reel. */
   recap: boolean;
+  /** The Woods Monster's VHS screen covers all of it (84, section 2.4). */
+  monster?: boolean;
 }
 
 export interface MapCover {
@@ -31,6 +33,6 @@ export interface MapCover {
  * still (Wyatt, Dec 21); it's hidden only under the station and a minigame.
  */
 export function mapCover(s: MapCoverInput): MapCover {
-  const hidden = s.station || (s.minigame && s.minigamePlaying);
+  const hidden = s.station || (s.minigame && s.minigamePlaying) || !!s.monster;
   return { hidden, paused: hidden || s.injuryHold || s.minigame || s.recap };
 }

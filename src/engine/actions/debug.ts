@@ -356,13 +356,13 @@ export function applyDebug(state: GameState, op: DebugOp): void {
       break;
     }
     case 'forceMonster':
-      // The Woods Monster (53-dec-7, section 17): the next challenge he could take is his.
+      // The Woods Monster (53-dec-7, section 17; 84): the next unseen card he could take is his.
       if (op.on) state.debugMonster = true;
       else delete state.debugMonster;
       pushEvent(state, {
         kind: 'debug',
         note: op.on
-          ? 'The Woods Monster waits on the next challenge'
+          ? 'The Woods Monster waits on the next unseen card'
           : 'The Woods Monster by chance',
       });
       break;

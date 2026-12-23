@@ -1,0 +1,87 @@
+/* Abundance becomes the clock (84, section 3.2), in scene units (320 × 240). */
+.overlay {
+  z-index: 15;
+}
+
+/* Takes every press: his Dodge stands still under it. */
+.block {
+  position: absolute;
+  inset: 0;
+  cursor: default;
+}
+
+/* The hike's Abundance bar, big. */
+.panel {
+  position: absolute;
+  left: 80px;
+  top: 77.5px;
+  box-sizing: border-box;
+  width: 160px;
+  height: 37.5px;
+  padding: 5px 7.5px;
+  border-radius: 3.5px;
+  background: rgba(29, 34, 32, 0.96);
+  box-shadow: 0 3px 7.5px rgba(0, 0, 0, 0.5);
+  transform-origin: 50% 0;
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  color: #f1eadb;
+  font-family: var(--font-pixel);
+  font-size: 7.5px;
+  line-height: 1;
+  letter-spacing: 0.25px;
+}
+
+.track {
+  position: relative;
+  height: 6.5px;
+  margin-top: 5.5px;
+  border-radius: 3.25px;
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.fill,
+.empty {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 3.25px;
+}
+
+.fill {
+  left: 0;
+}
+
+.empty {
+  background: #e5624a;
+}
+
+.line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 120px;
+  margin: 0;
+  color: #f1eadb;
+  font-family: var(--font-pixel);
+  font-size: 6.5px;
+  line-height: 1.2;
+  letter-spacing: 0.25px;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow:
+    0.75px 0 #111a10,
+    -0.75px 0 #111a10,
+    0 0.75px #111a10,
+    0 -0.75px #111a10;
+}
+
+.fly {
+  position: absolute;
+  border-radius: 3.25px;
+  background: #e5624a;
+  box-shadow: 0 0 4.5px #e5624a;
+}

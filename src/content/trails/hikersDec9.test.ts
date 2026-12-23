@@ -287,7 +287,7 @@ describe('Leah', () => {
       'leah',
       DEC9.tiny,
     );
-    s.section.monsterMet = true;
+    s.woodsMonsterDay = s.day;
     return s;
   }
   const placeCard = (s: GameState) => {
@@ -367,7 +367,7 @@ describe('Prepared Wink', () => {
       'preparedWink',
       ...steps,
     );
-    s.section.monsterMet = true;
+    s.woodsMonsterDay = s.day;
     for (const id of ['preparedWink', 'gdog']) place(s, id, 'T', { energy: 9, appetite: 9 });
     s.section.tiles.L!.revealedCard = { cardId: BACK.id, tier: 1, scale: 1 };
     const after = run(s, {

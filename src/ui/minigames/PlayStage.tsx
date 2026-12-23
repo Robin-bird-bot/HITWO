@@ -14,6 +14,10 @@
  * keys off, a layer over it taking the pointer) while 3, 2, 1 and GO! show
  * with their sounds. The rest play only `mg.go` as they start.
  *
+ * With `intro` (the Woods Monster's Dodge: 84-woods-monster-entrance-gift-and-song.md,
+ * section 3.2) there's no Line up: his Dodge comes up standing still, the
+ * hike's Abundance bar becomes its clock, and then it counts in.
+ *
  * Pass and play (72-pass-and-play.md, section 7): with `coop`, a `turns` or
  * `time` game plays each player's hikers together, the player whose turn it
  * is first. When the device passes (the other player's first hiker in a
@@ -34,6 +38,7 @@ import {
 import { speedOf } from '../../minigames/customMods';
 import { coopOrder, sideOf, type CoopTeams, type Side } from '../../minigames/coop';
 import { CoopPlay, type CoopPlayContext } from './coopPlay';
+import { AbundanceClock, type ClockIntro } from './AbundanceClock';
 import { CountIn } from './CountIn';
 import { HandoffBox } from './HandoffBox';
 import { useHeldUpright } from '../device/heldUpright';
@@ -51,6 +56,7 @@ export function PlayStage({
   changesFor,
   coop,
   onPass,
+  intro,
   onDone,
 }: {
   info: MinigameInfo;
@@ -63,9 +69,11 @@ export function PlayStage({
   coop?: CoopTeams;
   /** Pass and play: the device passed to this player (its CONTINUE). */
   onPass?(side: Side): void;
+  /** The Woods Monster's Dodge: the Abundance that becomes its clock. */
+  intro?: ClockIntro;
   onDone(result: MinigameResult): void;
 }) {
-  const lineUp = !!info.lineUp && needsLineUp(hikers.length);
+  const lineUp = !intro && !!info.lineUp && needsLineUp(hikers.length);
   const [step, setStep] = useState<'lineup' | 'game'>(lineUp ? 'lineup' : 'game');
   // Pass and play: Line up starts with each player's hikers together, the first player's first.
   const [order, setOrder] = useState<string[]>(() => {
@@ -78,6 +86,7 @@ export function PlayStage({
   // The count-in, once the game is up (only the games with `countIn`).
   const countIn = countsIn(info);
   const [counted, setCounted] = useState(false);
+  const [introOn, setIntroOn] = useState(!!intro);
   const counting = step === 'game' && countIn && !counted;
   const end = endInfo(info, settings);
   const upright = useHeldUpright();
@@ -166,7 +175,10 @@ export function PlayStage({
           </CoopPlay.Provider>
         </CountingIn.Provider>
       </GameSpeed.Provider>
-      {counting && <CountIn info={info} players={ordered} onDone={() => setCounted(true)} />}
+      {intro && introOn && <AbundanceClock intro={intro} onDone={() => setIntroOn(false)} />}
+      {counting && !introOn && (
+        <CountIn info={info} players={ordered} onDone={() => setCounted(true)} />
+      )}
       {handoff && coop && !result && (
         <HandoffBox
           name={coop.players[handoff.side].name}

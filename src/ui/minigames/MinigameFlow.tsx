@@ -21,6 +21,10 @@
  * the end straight back to the sheet, and the layer fades in
  * (63-phone-patch.md, section 8).
  *
+ * With `straight` (the Woods Monster's Dodge: 84-woods-monster-entrance-gift-and-song.md,
+ * sections 2.2 and 3) there's no pop-up and no Prepare: the game is up from
+ * the start, on a dark screen, and its end goes straight back to the trail.
+ *
  * In test mode (the Minigame testing tab) the pop-up then offers Back to
  * testing and Play again, and nothing is saved anywhere but the tab's own
  * settings: the flow never touches the game store.
@@ -54,6 +58,7 @@ import {
 } from '../../minigames/prepare';
 import type { MinigameHiker, MinigameResult, MinigameSettings } from '../../minigames/types';
 import { useStage } from '../stage/StageContext';
+import type { ClockIntro } from './AbundanceClock';
 import { ChallengePopup } from './ChallengePopup';
 import { DemoRunner } from './DemoRunner';
 import { gpsTurned, type Rect } from './gpsLayout';
@@ -71,6 +76,9 @@ import type { CoopTeams, Side } from '../../minigames/coop';
 const G = BALANCE.minigames.gps;
 
 type Stage = FlowStage;
+
+/** No pop-up, so no slot: the TrailMate is turned from the start. */
+const NO_SLOT: Rect = { left: 0, top: 0, width: 300, height: 400 };
 
 /** A fresh seed for each game (the screen's own randomness: test games aren't part of a run). */
 const newSeed = () => Math.floor(Math.random() * 2 ** 31);
@@ -103,6 +111,7 @@ export function MinigameFlow({
   coop,
   onPass,
   onPlaying,
+  straight,
 }: {
   challenge: MinigameChallenge;
   hikers: readonly MinigameHiker[];
@@ -134,11 +143,13 @@ export function MinigameFlow({
    * covers the whole map, which hides (75-phone-memory-for-real.md, section 5).
    */
   onPlaying?(playing: boolean): void;
+  /** No pop-up: straight into the game, with the Abundance bar becoming its clock. */
+  straight?: ClockIntro;
 }) {
   const fit = useStage();
   const phone = useIsPhone();
   const layout = gpsTurned(fit.scale < G.phoneBelowScale);
-  const [stage, setStage] = useState<Stage>('popup');
+  const [stage, setStage] = useState<Stage>(straight ? 'playing' : 'popup');
   const [moved, setMoved] = useState(false);
   const [result, setResult] = useState<MinigameResult | undefined>(undefined);
   const [seed, setSeed] = useState(newSeed);
@@ -219,6 +230,10 @@ export function MinigameFlow({
     if (steps.playingAfterMs > 0) later(steps.playingAfterMs, () => setStage('playing'));
   };
   const done = (r: MinigameResult) => {
+    if (straight) {
+      onFinish?.(r, [], false);
+      return;
+    }
     setResult(r);
     const steps = flowSteps(phone);
     const back = () => {
@@ -271,6 +286,7 @@ export function MinigameFlow({
         seed={seed}
         {...(coop ? { coop } : {})}
         {...(onPass ? { onPass } : {})}
+        {...(straight ? { intro: straight } : {})}
         {...(changesFor
           ? { changesFor: (r: MinigameResult) => changesFor(r, spentRef.current, skip) }
           : {})}
@@ -292,8 +308,8 @@ export function MinigameFlow({
   // pop-up and while it plays (47-opportunities-and-new-challenges.md,
   // section 4.2: "the minigame music plays during the preview"): its tier's
   // song (40-music-placeholders.md, section 4.2), its own placeholder (the
-  // spooky and opportunity games), or Big Trouble for the Woods Monster once
-  // it has a song. In a run, the card reveal already started it.
+  // spooky and opportunity games), or The Woods Await for the Woods Monster
+  // (84, section 6). In a run, the card reveal already started it.
   useMusic(
     {
       place: 'minigame',
@@ -305,48 +321,53 @@ export function MinigameFlow({
   );
   return (
     <div className={styles.flow} data-flow-root="" style={{ '--dim': G.dim } as CSSProperties}>
-      <ChallengePopup
-        challenge={challenge}
-        info={info}
-        popup={popup}
-        base={base}
-        settings={prepared}
-        hikers={hikers}
-        cards={cards}
-        slots={slots}
-        fills={fills}
-        packs={packs}
-        onFill={(key, tile, effect, target) => {
-          const s = slots.find((x) => x.key === key);
-          if (!s) return;
-          sfx('chal.prepareSlot');
-          setFills((f) => fillSlot(f, s, tile, effect, ids, target));
-        }}
-        onEmpty={(key) => {
-          sfx('chal.prepareRemove');
-          setFills((f) => emptySlot(f, key));
-        }}
-        skip={skip}
-        testMode={testMode}
-        result={stage === 'popup' ? result : undefined}
-        dimmed={stage !== 'popup'}
-        gpsSlotRef={slotRef}
-        onStart={start}
-        {...(onBack ? { onBack } : {})}
-        {...(backLabel ? { backLabel } : {})}
-        onPlayAgain={playAgain}
-        onContinue={() => result && onFinish?.(result, spentRef.current, skip)}
-        {...(phone ? { demo: stage === 'popup' ? demo : null } : {})}
-      />
+      {straight ? (
+        <div className={styles.straight} />
+      ) : (
+        <ChallengePopup
+          challenge={challenge}
+          info={info}
+          popup={popup}
+          base={base}
+          settings={prepared}
+          hikers={hikers}
+          cards={cards}
+          slots={slots}
+          fills={fills}
+          packs={packs}
+          onFill={(key, tile, effect, target) => {
+            const s = slots.find((x) => x.key === key);
+            if (!s) return;
+            sfx('chal.prepareSlot');
+            setFills((f) => fillSlot(f, s, tile, effect, ids, target));
+          }}
+          onEmpty={(key) => {
+            sfx('chal.prepareRemove');
+            setFills((f) => emptySlot(f, key));
+          }}
+          skip={skip}
+          testMode={testMode}
+          result={stage === 'popup' ? result : undefined}
+          dimmed={stage !== 'popup'}
+          gpsSlotRef={slotRef}
+          onStart={start}
+          {...(onBack ? { onBack } : {})}
+          {...(backLabel ? { backLabel } : {})}
+          onPlayAgain={playAgain}
+          onContinue={() => result && onFinish?.(result, spentRef.current, skip)}
+          {...(phone ? { demo: stage === 'popup' ? demo : null } : {})}
+        />
+      )}
       {/* Phone mode: the game on the phone layer, no GPS (60, section 5). PLAY goes
           straight to playing there, so the layer opens with the game in it (63, section 8). */}
       {phone && turned && (
         <PhoneGameLayer {...stopFor(testMode, stage, onStop)}>{playStage}</PhoneGameLayer>
       )}
-      {!phone && slot && (
+      {!phone && (slot || straight) && (
         <PartyGps
           turned={turned}
-          slot={slot}
+          // With no pop-up it never stands upright in a slot.
+          slot={slot ?? NO_SLOT}
           layout={layout}
           mode={stage === 'playing' ? 'game' : 'demo'}
           showContent={(stage === 'popup' && !!demo) || stage === 'playing'}

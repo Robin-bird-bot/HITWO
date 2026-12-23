@@ -11,6 +11,7 @@ import { PHASES, type GameState, type Phase } from '../../engine';
 import { StormChip } from '../storm/StormChip';
 import { Icon } from '../icons/Icon';
 import { AbundanceBar } from './AbundanceBar';
+import { useShownAbundance } from './shownAbundance';
 import type { IconName } from '../icons/paths';
 import { setUiMode, useUiMode, type UiMode } from '../app/uiMode';
 import { resetWindowLayout } from '../windows/windowLayout';
@@ -192,6 +193,7 @@ export function ObjectiveCard() {
 
 /** Informative mode: the one Abundance bar with its number, and the party's caps. */
 export function AbundanceCard({ state }: { state: GameState }) {
+  const abundance = useShownAbundance(state.abundance);
   return (
     <Panel
       id="abundance"
@@ -208,7 +210,7 @@ export function AbundanceCard({ state }: { state: GameState }) {
       }
     >
       <div className={styles.meters}>
-        <AbundanceBar level={state.abundance} showNumber burned={burnedHere(state)} />
+        <AbundanceBar level={abundance} showNumber burned={burnedHere(state)} />
       </div>
     </Panel>
   );

@@ -8,7 +8,9 @@
  *   burning column warned by a "!" at its end: first from the ceiling, and
  *   once those have sunk, from the floor
  *   (82-woods-monster-citro-tub-and-fixes.md, section 1.5). A few columns
- *   never burn and have no "!" (fewer at higher tiers).
+ *   never burn and have no "!" (fewer at higher tiers). From Tier III two
+ *   more waves follow, in rows: from the left wall, then from the right
+ *   (84-woods-monster-entrance-gift-and-song.md, section 5.2).
  * - **Long arms** (Wyatt's idea; missile): two long arms reach out from
  *   behind his head, taking turns. One winds up beside him, aiming at the
  *   sprite (a dotted line and a "!"), then thrusts down along the line,
@@ -22,7 +24,8 @@
  *   sprite is, each warned by a crack a moment before.
  * - **Candle wisps** (missile): wisps drift from the cultists' candles
  *   toward the sprite, turning slowly, and fade after a while. From Tier IV
- *   two more cultists stand by the box's bottom (82, section 1.7).
+ *   two more cultists stand by the box's bottom (82, section 1.7), and at
+ *   Tier V two more by its middle (84, section 5.1).
  * - **Rune beams** (area): lines flash, then burn. Tier III: sometimes a
  *   5-line star through the middle.
  * - **Rune circles** (area; 76, section 9.2; 82, sections 1.1 to 1.4): runes
@@ -55,7 +58,7 @@ import {
 } from '../geometry';
 import { MONSTER_EYES, portraitAt } from '../animals';
 import { touches, type Point, type Shape } from '../shapes';
-import type { AttackCtx, AttackDef, PartBase, PartRules } from '../types';
+import type { AttackCtx, AttackDef, PartBase, PartRules, World } from '../types';
 import { base, from, warnFor } from './common';
 
 const D = BALANCE.minigames.dodge;
@@ -64,21 +67,30 @@ const D = BALANCE.minigames.dodge;
  * The cultists' candles (where wisps come from): the tips of `candle.png`,
  * as in mockup 14. The first two are beside the top of the box; from Tier
  * IV two more stand by its bottom (82, section 1.7), `up` units above its
- * bottom edge and moving with it. The portraits draw them here.
+ * bottom edge and moving with it; at Tier V two more stand halfway between
+ * the two pairs (84, section 5.1), so they move with the box too. The
+ * portraits draw them here.
  */
-export const CANDLES: readonly { x: number; y?: number; up?: number }[] = [
+export const CANDLES: readonly { x: number; y?: number; up?: number; between?: true }[] = [
   { x: 55, y: 78 },
   { x: 265, y: 78 },
   { x: 55, up: 3 },
   { x: 265, up: 3 },
+  { x: 55, between: true },
+  { x: 265, between: true },
 ];
 
-/** How many candles are lit at a tier. */
-export const candlesAt = (tier: Tier): number => (tier >= D.wisps.fourFrom ? 4 : 2);
+/** How many candles are lit at a tier: 2, 4 from Tier IV, 6 at Tier V. */
+export const candlesAt = (tier: Tier): number =>
+  tier >= D.wisps.sixFrom ? 6 : tier >= D.wisps.fourFrom ? 4 : 2;
 
 /** Where a candle's flame is, by the box as it is now. */
 export function candleAt(k: number, box: Box): Point {
   const c = CANDLES[k] ?? CANDLES[0]!;
+  if (c.between) {
+    // Halfway between the pair above and the pair below on its side.
+    return { x: c.x, y: (candleAt(0, box).y + candleAt(2, box).y) / 2 };
+  }
   return { x: c.x, y: c.y ?? edges(box).bottom - (c.up ?? 0) };
 }
 
@@ -86,22 +98,44 @@ export function candleAt(k: number, box: Box): Point {
 
 /**
  * A flame rising from the floor (or the ceiling) in one column of the box,
- * to the far wall (76, section 9.1).
+ * to the far wall (76, section 9.1), or from a side wall in one row of it
+ * (84, section 5.2).
  */
 export interface FlamePart extends PartBase {
   kind: 'flame';
-  /** Its middle and width as shares of the box's width (so it follows the box as it is now). */
+  /**
+   * Its middle and width as shares of the box's width (a row's: of its
+   * height), so it follows the box as it is now.
+   */
   u: number;
   uw: number;
   ceiling?: true;
+  /** A row's: the wall it comes from. */
+  wall?: 'left' | 'right';
   /** The share of its length at full width; the rest narrows to its tip. */
   fullFor: number;
-  /** Its wave, and when its "!" turns bright (wave 2's waits for wave 1 to start sinking). */
-  wave: 1 | 2;
+  /** Its wave (3 and 4: the walls), and when its "!" turns bright (once the wave before starts sinking). */
+  wave: 1 | 2 | 3 | 4;
   brightAt: number;
   riseSec: number;
   flickerSec: number;
   sinkSec: number;
+}
+
+/**
+ * The walls' two waves, waiting (84, section 5.2): their rows are picked at
+ * `activeAt`, as the floor's wave starts sinking, by where the sprite is
+ * then, so one safe row is always within its reach.
+ */
+export interface FireRowsPart extends PartBase {
+  kind: 'fireRows';
+  rows: number;
+  /** How many of them never burn. */
+  safe: number;
+  planned?: true;
+  /** When each wall's wave rises. */
+  leftAt: number;
+  rightAt: number;
 }
 
 /** A hand bursting up where the sprite was when its crack showed (`warnAt`), at `activeAt`. */
@@ -230,6 +264,7 @@ export interface DarkPart extends PartBase {
 
 export type MonsterPart =
   | FlamePart
+  | FireRowsPart
   | HandPart
   | WispPart
   | BeamPart
@@ -245,7 +280,7 @@ const F = D.fire;
 
 /** How long a flame is now (units): rising to the far wall, flickering, then sinking. */
 export function flameHeight(p: FlamePart, box: Box, time: number): number {
-  const full = box.h;
+  const full = p.wall ? box.w : box.h;
   const t = time - p.activeAt;
   if (t <= 0) return 0;
   if (t < p.riseSec) return full * (t / p.riseSec);
@@ -254,9 +289,12 @@ export function flameHeight(p: FlamePart, box: Box, time: number): number {
   return sink < p.sinkSec ? full * (1 - sink / p.sinkSec) : 0;
 }
 
-/** A flame's base (its middle on the floor or ceiling, and its width), in the box as it is now. */
+/** A flame's base (its middle on the floor, ceiling or wall, and its width), in the box as it is now. */
 export function flameBase(p: FlamePart, box: Box): { x: number; y: number; w: number } {
   const e = edges(box);
+  if (p.wall) {
+    return { x: p.wall === 'left' ? e.left : e.right, y: e.top + p.u * box.h, w: p.uw * box.h };
+  }
   return { x: e.left + p.u * box.w, y: p.ceiling ? e.top : e.bottom, w: p.uw * box.w };
 }
 
@@ -264,12 +302,16 @@ export function flameBase(p: FlamePart, box: Box): { x: number; y: number; w: nu
 export const fireColumns = (tier: Tier): readonly [number, number] =>
   tier <= 2 ? F.columns.low : F.columns.high;
 
+/** The rows' range at a tier (84, section 5.2): [7–8] at Tier III, [8–9] at IV and V; none below. */
+export const fireRows = (tier: Tier): readonly [number, number] | undefined => F.rows[tier];
+
 /**
  * Which columns burn, and in which wave (76, section 9.1): `safe` columns
  * never burn, one of them within reach of the sprite (`nearSafe`). The
  * columns the sprite touches (`here`), and any between them and that safe
  * column, wait for wave 2, so standing still survives wave 1 and there's
- * always time to get across. The rest split about half and half.
+ * always time to get across. The rest split about half and half. The walls'
+ * rows are planned the same way, by the sprite's y (84, section 5.2).
  */
 export function planFire(
   rng: RngState,
@@ -313,15 +355,28 @@ export function planFire(
  * The columns a sprite at `x` touches: its own, and any whose flame would
  * reach its hitbox (it may stand near a column's edge).
  */
-export function columnsAt(box: Box, n: number, x: number): number[] {
-  const e = edges(box);
-  const colW = box.w / n;
-  const reach = (F.width * colW) / 2 + D.hitRadius;
-  const own = Math.max(0, Math.min(n - 1, Math.floor((x - e.left) / colW)));
+export const columnsAt = (box: Box, n: number, x: number): number[] =>
+  slicesAt(edges(box).left, box.w, n, x);
+
+/** The rows a sprite at `y` touches, the same way (84, section 5.2). */
+export const rowsAt = (box: Box, n: number, y: number): number[] =>
+  slicesAt(edges(box).top, box.h, n, y);
+
+/** Of `n` slices of a side (from `start`, `size` long), the ones a sprite at `at` touches. */
+function slicesAt(start: number, size: number, n: number, at: number): number[] {
+  const each = size / n;
+  const reach = (F.width * each) / 2 + D.hitRadius;
+  const own = Math.max(0, Math.min(n - 1, Math.floor((at - start) / each)));
   return Array.from({ length: n }, (_, c) => c).filter(
-    (c) => c === own || Math.abs(e.left + (c + 0.5) * colW - x) < reach,
+    (c) => c === own || Math.abs(start + (c + 0.5) * each - at) < reach,
   );
 }
+
+/** Of `n` slices of a side, the ones whose middle is within the sprite's reach (`reachToSafe`). */
+const slicesNear = (start: number, size: number, n: number, at: number): number[] =>
+  Array.from({ length: n }, (_, c) => c).filter(
+    (c) => Math.abs(start + ((c + 0.5) * size) / n - at) <= F.reachToSafe,
+  );
 
 export const FIRE: AttackDef = {
   id: 'fire',
@@ -334,12 +389,8 @@ export const FIRE: AttackDef = {
     const box = ctx.box;
     const e = edges(box);
     const n = count(ctx.rng, fireColumns(tier));
-    const colW = box.w / n;
-    const mid = (c: number) => e.left + (c + 0.5) * colW;
     const here = columnsAt(box, n, ctx.pos.x);
-    const near = Array.from({ length: n }, (_, c) => c).filter(
-      (c) => Math.abs(mid(c) - ctx.pos.x) <= F.reachToSafe,
-    );
+    const near = slicesNear(e.left, box.w, n, ctx.pos.x);
     const plan = planFire(ctx.rng, n, F.safe[tier - 1]!, here, near);
     // Wave 1 from the ceiling; wave 2 from the floor, once wave 1 has gone (82, section 1.5).
     const first = ctx.time + warnFor(ctx);
@@ -358,11 +409,71 @@ export const FIRE: AttackDef = {
       flickerSec: F.flickerSec,
       sinkSec: F.sinkSec,
     });
-    return {
-      parts: [...plan.wave1.map((c) => flame(c, 1)), ...plan.wave2.map((c) => flame(c, 2))],
-      endsAt: 'parts',
-    };
+    const parts: MonsterPart[] = [
+      ...plan.wave1.map((c) => flame(c, 1)),
+      ...plan.wave2.map((c) => flame(c, 2)),
+    ];
+    // From Tier III, then the walls: the left one, and the right (84, section 5.2).
+    const rows = fireRows(tier);
+    if (rows) {
+      const gap = F.waveGapSec[tier - 1]!;
+      const rise = (before: number) => before + F.riseSec + F.flickerSec + F.sinkSec + gap;
+      // They're picked, and warned, as the floor's wave starts sinking; never less warning than any attack's.
+      const planAt = second + F.riseSec + F.flickerSec;
+      const leftAt = Math.max(rise(second), planAt + warnFor(ctx));
+      parts.push({
+        kind: 'fireRows',
+        ...base(ctx, ctx.time, planAt),
+        rows: count(ctx.rng, rows),
+        safe: F.safe[tier - 1]!,
+        leftAt,
+        rightAt: rise(leftAt),
+      });
+    }
+    return { parts, endsAt: 'parts' };
   },
+};
+
+/** The walls' waves, picked by where the sprite is: the left wall's rows, then the right's. */
+function wallFlames(p: FireRowsPart, w: World): FlamePart[] {
+  const e = edges(w.box);
+  const n = p.rows;
+  const plan = planFire(
+    w.rng,
+    n,
+    p.safe,
+    rowsAt(w.box, n, w.pos.y),
+    slicesNear(e.top, w.box.h, n, w.pos.y),
+  );
+  const flame = (c: number, wall: 'left' | 'right'): FlamePart => {
+    const activeAt = wall === 'left' ? p.leftAt : p.rightAt;
+    return {
+      kind: 'flame',
+      id: w.nextId(),
+      round: p.round,
+      warnAt: p.activeAt,
+      activeAt,
+      u: (c + 0.5) / n,
+      uw: F.width / n,
+      wall,
+      fullFor: F.fullFor,
+      wave: wall === 'left' ? 3 : 4,
+      brightAt: wall === 'left' ? p.activeAt : p.leftAt + F.riseSec + F.flickerSec,
+      riseSec: F.riseSec,
+      flickerSec: F.flickerSec,
+      sinkSec: F.sinkSec,
+    };
+  };
+  return [...plan.wave1.map((c) => flame(c, 'left')), ...plan.wave2.map((c) => flame(c, 'right'))];
+}
+
+const FIRE_ROWS_RULES: PartRules<FireRowsPart> = {
+  update(p, w) {
+    if (p.planned || w.time < p.activeAt) return { part: p };
+    return { part: { ...p, planned: true }, spawn: wallFlames(p, w) };
+  },
+  shapes: () => [],
+  done: (p) => !!p.planned,
 };
 
 /**
@@ -374,6 +485,21 @@ export function flameShapes(p: FlamePart, box: Box, time: number): Shape[] {
   if (h < 0.5) return [];
   const b = flameBase(p, box);
   const body = h * p.fullFor;
+  if (p.wall) {
+    const out = p.wall === 'left' ? 1 : -1;
+    const neckX = b.x + out * body;
+    return [
+      { kind: 'rect', x: Math.min(b.x, neckX), y: b.y - b.w / 2, w: body, h: b.w },
+      {
+        kind: 'triangle',
+        points: [
+          { x: neckX, y: b.y - b.w / 2 },
+          { x: neckX, y: b.y + b.w / 2 },
+          { x: b.x + out * h, y: b.y },
+        ],
+      },
+    ];
+  }
   const way = p.ceiling ? 1 : -1;
   const neck = b.y + way * body;
   const tip = b.y + way * h;
@@ -1142,6 +1268,7 @@ export const MONSTER_RULES: {
   [K in MonsterPart['kind']]: PartRules<Extract<MonsterPart, { kind: K }>>;
 } = {
   flame: FLAME_RULES,
+  fireRows: FIRE_ROWS_RULES,
   hand: HAND_RULES,
   wisp: WISP_RULES,
   beam: BEAM_RULES,

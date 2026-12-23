@@ -236,6 +236,8 @@ const ACTORS: Record<Action['type'], Actors> = {
   resolveMinigameChallenge: party,
   resolveMinigameOpportunity: party,
   closeOpportunity: party,
+  // The Woods Monster's gift is the party's: whoever holds the device picks (84, section 4.1).
+  takeMonsterGift: party,
   soak: party,
   infoboardPin: party,
   infoboardFind: party,

@@ -291,6 +291,7 @@ export function validateCloseOpportunity(state: GameState): string | undefined {
   const card = openOpportunity(open);
   if (!open || !card) return 'There’s no opportunity open.';
   if (card.minigame) return 'Play the game first.';
+  if (open.gifts) return 'Pick one of the Woods Monster’s gifts first.';
   return undefined;
 }
 

@@ -7,6 +7,13 @@
   z-index: var(--layer-windows);
 }
 
+/* The Woods Monster's Dodge, with no pop-up under it: the game's own dark, past the stage's edges. */
+.straight {
+  position: absolute;
+  inset: -2000px;
+  background: #111a10;
+}
+
 /* Test mode: switch the art style mid-game. On the turned GPS's knob end, outside its screen. */
 .styleButton {
   position: absolute;

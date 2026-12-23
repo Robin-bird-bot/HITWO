@@ -38,7 +38,7 @@ import {
   type ChallengeInput,
 } from './cardBuilders';
 import { COST_CARDS } from './costCards';
-import { MINIGAME_CHALLENGES, WOODS_MONSTER } from './minigameChallenges';
+import { MINIGAME_CHALLENGES, WOODS_MONSTER, WOODS_MONSTER_GIFT } from './minigameChallenges';
 
 // ── Opportunities (Nov 6 update) ───────────────────────────────────────────
 // Optional rewards: skipping one never costs anything. X ranges scale with the
@@ -777,9 +777,13 @@ export { OPPORTUNITIES, TRIALS };
 export { slug } from './cardBuilders';
 
 /**
- * Every card by id. The Woods Monster is here but in no list a pool or a
- * pick draws from: only a reveal opens him (53-dec-7, section 17).
+ * Every card by id. The Woods Monster and his gift are here but in no list a
+ * pool or a pick draws from: only a reveal opens them (53-dec-7, section 17;
+ * 84, section 4).
  */
 export const CARDS: Readonly<Record<string, CardDef>> = Object.fromEntries(
-  [...CHALLENGES, WOODS_MONSTER, ...OPPORTUNITIES, ...TRIALS].map((c) => [c.id, c]),
+  [...CHALLENGES, WOODS_MONSTER, WOODS_MONSTER_GIFT, ...OPPORTUNITIES, ...TRIALS].map((c) => [
+    c.id,
+    c,
+  ]),
 );

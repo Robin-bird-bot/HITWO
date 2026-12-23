@@ -12,6 +12,7 @@ import { Icon } from '../icons/Icon';
 import { StormChip } from '../storm/StormChip';
 import { AbundanceBar } from '../panels/AbundanceBar';
 import { burnedHere } from '../panels/abundanceLook';
+import { useShownAbundance } from '../panels/shownAbundance';
 import type { IconName } from '../icons/paths';
 import { Popout } from '../panels/Popout';
 import { Forecast } from '../weather/Forecast';
@@ -152,6 +153,7 @@ export function GoalPill() {
  * edge [114] in from the stage's.
  */
 export function CapsPill({ state, phone = false }: { state: GameState; phone?: boolean }) {
+  const abundance = useShownAbundance(state.abundance);
   return (
     <div
       className={styles.pill}
@@ -164,7 +166,7 @@ export function CapsPill({ state, phone = false }: { state: GameState; phone?: b
       }
     >
       <AbundanceBar
-        level={state.abundance}
+        level={abundance}
         showNumber={false}
         width={phone ? TOP.capsBar : 110}
         burned={burnedHere(state)}

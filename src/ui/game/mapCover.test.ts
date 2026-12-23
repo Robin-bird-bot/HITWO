@@ -33,6 +33,11 @@ describe('75 §5: what covers the map', () => {
     expect(mapCover({ ...OPEN, recap: true })).toEqual({ paused: true, hidden: false });
   });
 
+  it('the Woods Monster’s screen: stopped and hidden, once it covers the map (84, section 2.4)', () => {
+    expect(mapCover({ ...OPEN, monster: true })).toEqual({ paused: true, hidden: true });
+    expect(mapCover({ ...OPEN, monster: false })).toEqual({ paused: false, hidden: false });
+  });
+
   it('a window or a big screen (the injury hold): stopped, as before', () => {
     expect(mapCover({ ...OPEN, injuryHold: true })).toEqual({ paused: true, hidden: false });
   });

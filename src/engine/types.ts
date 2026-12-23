@@ -262,8 +262,8 @@ export interface Section {
   /** This biome's Merchant: the moving pop-up (51-past-hikes-pop-up-shops-and-trail-signs.md, section 2.3). */
   popup?: PopupState;
   /**
-   * The Woods Monster has come in this biome (53-dec-7, section 17): he comes
-   * at most once a biome. Missing or false: not yet.
+   * The Woods Monster has come in this biome. No longer read: he rests by days
+   * now (`GameState.woodsMonsterDay`; 84, section 1.4). Older saves hold it.
    */
   monsterMet?: boolean;
 }
@@ -1113,7 +1113,18 @@ export interface OpenChallenge {
    * his own tier, and the reveal deals its back before he shows.
    */
   replaced?: ReplacedCard;
+  /** The Woods Monster's gift: what his three tomes hold, from the left (84, section 4). */
+  gifts?: MonsterGift[];
 }
+
+/**
+ * One of the Woods Monster's gifts, for the whole party
+ * (84-woods-monster-entrance-gift-and-song.md, section 4.2): a stat to full,
+ * an injury healed, a good condition for a few days, or an item each.
+ */
+export type MonsterGift =
+  | { kind: 'appetite' | 'energy' | 'morale' | 'heal' | 'item' }
+  | { kind: 'condition'; condition: string };
 
 /** The card the Woods Monster replaced (53-dec-7-fixes-games-and-dodge-weather.md, section 17). */
 export interface ReplacedCard {
@@ -1679,6 +1690,7 @@ export type Action =
   | import('./challenges/opportunity').ResolveOpportunityAction
   /** DONE on a one-button opportunity (47, section 7.1). */
   | import('./challenges/opportunity').CloseOpportunityAction
+  | import('./challenges/woodsMonsterGift').TakeMonsterGiftAction
   /** Hot Springs: a soak, the hiker's action for the phase (47, section 7.8). */
   | import('./challenges/opportunity').SoakAction
   /** The Trail Infoboard's tip boxes (25-challenges-on-the-map.md, section 2). */
@@ -2370,6 +2382,21 @@ export type GameEventBody =
         risk?: { kind: 'chance' | 'threshold' | 'loss' | 'chain'; value: number; hit: boolean };
       }[];
     }
+  /**
+   * The Woods Monster's Dodge is over (84, section 3.3): the card he took, who
+   * failed, and the Abundance each of them gave back as they burst into nature.
+   */
+  | {
+      kind: 'monsterTook';
+      replaced: ReplacedCard;
+      tileId: TileId;
+      failed: { hikerId: HikerId; abundance: number }[];
+      /** The bar before and after. */
+      from: number;
+      to: number;
+    }
+  /** The Woods Monster gave the party a gift (84, section 4). */
+  | { kind: 'monsterGift'; gift: MonsterGift; hikerIds: HikerId[] }
   /** A card moved a hiker (swept, blown back, sent back, false trail markers). */
   | {
       kind: 'moved';
@@ -2836,9 +2863,11 @@ export interface GameState {
   challengeQueue?: QueuedReveal[];
   /** Debug only: show the rolled numbers in the challenge pop-up. */
   debugRolls?: true;
+  /** The day the Woods Monster last came, either version: he rests after it (84, section 1.4). */
+  woodsMonsterDay?: number;
   /**
-   * Debug only: the next challenge that could be the Woods Monster is (the
-   * odds and once a biome are skipped; the spaces he never takes still count).
+   * Debug only: the next card the Woods Monster could take is his (the odds,
+   * the Abundance and his rest are skipped; the spaces he never takes still count).
    */
   debugMonster?: true;
   /** Counts items made, so every item's uid is unique. */

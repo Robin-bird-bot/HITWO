@@ -1,7 +1,7 @@
 /**
  * Drawing the Woods Monster's attacks (docs/design/12-minigames-dodge.md,
- * section 12; mockups 14, 15, 18 and 19): fire to the far wall (76, section
- * 9.1), the long arms, grasping hands and their cracks, candle wisps, rune
+ * section 12; mockups 14, 15, 18 and 19): fire to the far wall in candle
+ * flames (76, section 9.1; 84, section 5), the long arms, grasping hands and their cracks, candle wisps, rune
  * beams, rune circles in their colors (76, section 9.2) with their signs (82,
  * section 1.4) and Glare. Darkness is drawn by the Dodge screen itself, over
  * the box.
@@ -47,32 +47,31 @@ const RUNE_LOOK: Readonly<Record<RuneColor, string>> = {
   orange: '#f0913a',
 };
 
-/** The fire's pale core. */
+/** The blue circle's fire and a circle's flash: a pale core. */
 const CORE = '#eef5d0';
 
 /**
- * A flame's outline (76, section 9.1): full width for `fullFor` of its
- * length, then to its tip, its sides jagged a little (the jags swap each
- * frame so it flickers). `share` narrows it (the pale core).
+ * The candle flame's frame now: `flame-1.png` and `flame-2.png`, swapping
+ * (84-woods-monster-entrance-gift-and-song.md, section 5.3); one of them,
+ * still, under reduced motion.
  */
-function flamePoints(p: FlamePart, c: DrawCtx, share: number): string {
-  const h = flameHeight(p, c.box, c.time);
+export const flameFrame = (time: number, reduced: boolean): string =>
+  !reduced && Math.floor(time / D.fire.frameSec) % 2 ? 'flame-2.png' : 'flame-1.png';
+
+/** Three embers at a flame's base, along its floor, ceiling or wall. */
+function embers(p: FlamePart, c: DrawCtx) {
   const b = flameBase(p, c.box);
-  const half = (b.w * share) / 2;
-  const way = p.ceiling ? 1 : -1;
-  const body = h * p.fullFor;
-  const phase = c.reduced ? 0 : Math.floor(c.time / D.fire.frameSec) % 2;
-  const steps = Math.max(1, Math.round(body / 3));
-  const jag = (k: number) => ((k + phase) % 2 ? 0.6 : 0) * share;
-  const left: string[] = [];
-  const right: string[] = [];
-  for (let k = 0; k <= steps; k++) {
-    const y = b.y + (way * (body * k)) / steps;
-    left.push(`${(b.x - half + jag(k)).toFixed(2)},${y.toFixed(2)}`);
-    right.unshift(`${(b.x + half - jag(k + 1)).toFixed(2)},${y.toFixed(2)}`);
-  }
-  const tip = `${b.x.toFixed(2)},${(b.y + way * h).toFixed(2)}`;
-  return [...left, tip, ...right].join(' ');
+  const on = c.reduced || Math.floor(c.time / 0.15) % 2 === 0;
+  return (
+    <g fill={LIGHT} opacity={on ? 0.9 : 0.5} data-embers>
+      {[-1, 0, 1].map((k) => {
+        const along = k * 3;
+        const x = p.wall ? b.x + (p.wall === 'left' ? 2 : -2) : b.x + along;
+        const y = p.wall ? b.y + along : b.y + (p.ceiling ? 2 : -2);
+        return <rect key={k} x={x - 0.6} y={y - 0.6} width={1.2} height={1.2} />;
+      })}
+    </g>
+  );
 }
 
 /** A circle's sign now: purple's vortex makes a quarter turn every so often (still under reduced motion). */
@@ -166,33 +165,55 @@ function blueFlames(p: RitualPart, c: DrawCtx, share: number) {
 }
 
 export const MONSTER_DRAW: DrawTable<
-  'flame' | 'hand' | 'wisp' | 'beam' | 'ritual' | 'runeStar' | 'glare' | 'arm' | 'dark'
+  'flame' | 'fireRows' | 'hand' | 'wisp' | 'beam' | 'ritual' | 'runeStar' | 'glare' | 'arm' | 'dark'
 > = {
   flame: {
     svg(p, c) {
-      // To the far wall, full width most of the way (76, section 9.1).
-      if (flameHeight(p, c.box, c.time) < 0.5) return null;
-      return (
-        <g shapeRendering="crispEdges" data-flame={p.wave}>
-          <polygon points={flamePoints(p, c, 1)} fill={LIGHT} />
-          <polygon points={flamePoints(p, c, 0.45)} fill={CORE} />
-        </g>
-      );
+      // Embers where it'll rise, once it's next (84, section 5.3).
+      return c.time < p.activeAt && c.time >= p.brightAt ? embers(p, c) : null;
     },
-    warn(p, c) {
-      // A "!" only at a burning column's end; wave 2's dim until wave 1 is up.
-      if (c.time >= p.activeAt) return null;
+    over(p, c) {
+      // A candle flame, stretched to the far wall: up from the floor, flipped
+      // for the ceiling, on its side for the walls (84, section 5.3).
+      const h = flameHeight(p, c.box, c.time);
+      if (h < 0.5) return null;
       const b = flameBase(p, c.box);
+      const turn = p.wall
+        ? `rotate(${p.wall === 'left' ? 90 : -90}deg)`
+        : p.ceiling
+          ? 'rotate(180deg)'
+          : undefined;
       return (
-        <Bang
-          x={b.x}
-          y={p.ceiling ? c.top - 7 : c.bottom + 7}
-          box={c.box}
-          dim={c.time < p.brightAt}
+        <img
+          className={`${ui.sprite} ${styles.part}`}
+          src={art(flameFrame(c.time, c.reduced))}
+          alt=""
+          draggable={false}
+          data-flame={p.wave}
+          style={{
+            left: b.x - b.w / 2,
+            top: b.y - h,
+            width: b.w,
+            height: h,
+            transform: turn,
+            transformOrigin: '50% 100%',
+          }}
         />
       );
     },
+    warn(p, c) {
+      // A "!" only at a burning column's (or row's) end; the next wave's dim until this one sinks.
+      if (c.time >= p.activeAt) return null;
+      const b = flameBase(p, c.box);
+      const at = p.wall
+        ? { x: p.wall === 'left' ? c.left - 7 : c.right + 7, y: b.y }
+        : { x: b.x, y: p.ceiling ? c.top - 7 : c.bottom + 7 };
+      return <Bang x={at.x} y={at.y} box={c.box} dim={c.time < p.brightAt} />;
+    },
   },
+
+  // The walls' waves, before their rows are picked: nothing to see.
+  fireRows: {},
 
   hand: {
     svg(p, c) {

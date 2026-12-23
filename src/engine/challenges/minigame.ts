@@ -23,10 +23,14 @@
  *    Not after SKIP IT: nobody played it.
  *
  * SKIP IT (Gun Bear Attack!) passes everyone without playing.
+ *
+ * The Woods Monster's Dodge ends the same way, and each hiker who failed
+ * gives Abundance back (84-woods-monster-entrance-gift-and-song.md, section 3.3).
  */
 import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content';
 import { RESOURCES } from '../../content/resources';
+import { changeAbundance } from '../abundance';
 import { countChallenge, countMinigame } from '../counters';
 import { countBeaten, countDodgeClean, countGameBeaten } from '../stampCounts';
 import {
@@ -455,6 +459,15 @@ export function applyResolveMinigame(
     );
   }
 
+  // The Woods Monster's Dodge gives Abundance back for each hiker who failed (84, section 3.3).
+  if (open.replaced) {
+    burstIntoNature(
+      state,
+      open,
+      here.filter((h) => !passed(h)).map((h) => h.id),
+    );
+  }
+
   delete state.challenge;
   // A challenge space's crates come first; tiles landed on wait for them.
   if (!action.outcome.skipped)
@@ -468,6 +481,30 @@ export function applyResolveMinigame(
 }
 
 /**
+ * After the Woods Monster's Dodge (84, section 3.3): each hiker who failed
+ * bursts into nature and gives [4] Abundance back, one after another, never
+ * past the top of the bar. The event says how much each gave, for the burst
+ * on the map and the trail log.
+ */
+function burstIntoNature(state: GameState, open: OpenChallenge, failed: readonly HikerId[]): void {
+  if (!open.replaced) return;
+  const from = state.abundance;
+  const gave = failed.map((hikerId) => {
+    const before = state.abundance;
+    changeAbundance(state, BALANCE.woodsMonster.perFail);
+    return { hikerId, abundance: state.abundance - before };
+  });
+  pushEvent(state, {
+    kind: 'monsterTook',
+    replaced: open.replaced,
+    tileId: open.tileId,
+    failed: gave,
+    from,
+    to: state.abundance,
+  });
+}
+
+/**
  * A minigame challenge that just opened, not waiting on a Choice: a trait
  * may pass it for everyone without playing, as if they all passed (Minigame
  * Master; 26-fixes-and-wyatt-trees.md, section 5.2). Each opened challenge
@@ -477,6 +514,8 @@ export function passIfMastered(state: GameState): void {
   for (let guard = 0; guard < 10; guard++) {
     const open = state.challenge;
     if (!open || open.alternative || open.looked || !openMinigameChallenge(open)) return;
+    // Nothing gets anyone past the Woods Monster without playing (84, section 3.1).
+    if (open.replaced) return;
     open.looked = true;
     const here = challengeHikers(state, open);
     if (!fireMinigameOpen(state, here, open.tileId)) return;

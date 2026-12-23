@@ -160,6 +160,8 @@ export interface MusicScene {
    * card finishes flipping.
    */
   immediate?: true;
+  /** With `immediate`: what's playing stops at once, with no fade (the Woods Monster; 84, section 6). */
+  cut?: true;
 }
 
 /**
@@ -297,8 +299,9 @@ function tierPiece(game: string, category: MinigameCategory, tier: Tier = 1): st
 }
 
 /**
- * The pieces a minigame could play, best first: its own, Big Trouble for the
- * Woods Monster, its tier's, then its group's.
+ * The pieces a minigame could play, best first: its own, The Woods Await for
+ * the Woods Monster (84-woods-monster-entrance-gift-and-song.md, section 6),
+ * its tier's, then its group's.
  */
 export function minigamePieces(game: string, boss = false, tier?: Tier): string[] {
   if (SILENT_GAMES.includes(game)) return [];
@@ -306,7 +309,7 @@ export function minigamePieces(game: string, boss = false, tier?: Tier): string[
   const byTier = category ? tierPiece(game, category, tier) : undefined;
   return [
     ...(OWN_PIECE[game] ?? []),
-    ...(boss && game === 'dodge' ? ['bigTrouble'] : []),
+    ...(boss && game === 'dodge' ? ['woodsAwait'] : []),
     ...(byTier ? [byTier] : []),
     ...(category ? [GROUP_PIECE[category]] : []),
   ];

@@ -1,52 +1,123 @@
 /**
- * The Woods Monster (53-dec-7-fixes-games-and-dodge-weather.md, section 17):
- * a rare surprise. When hikers land on a tile whose challenge nobody has
- * seen, Dodge's boss may be waiting there instead.
+ * The Woods Monster (53-dec-7-fixes-games-and-dodge-weather.md, section 17;
+ * 84-woods-monster-entrance-gift-and-song.md, sections 1 and 3): a rare
+ * surprise. When hikers land on a tile whose card nobody has seen, he may be
+ * waiting there instead.
  *
- * - **How rare:** `BALANCE.woodsMonster.chance`, by day or at night. The roll
- *   is the tile's own, from a stream of its own (the run's seed, the section
- *   and the tile), so a reload gives the same and no other roll moves.
- * - **At most once per biome** (`section.monsterMet`).
- * - **Never on** opportunities, Mystery spaces or extreme spaces, nor on a
- *   card the party has seen (`cardSeen`). Claude's calls: never on a Choice
- *   space (its two cards deal side by side) or a card whose punishment comes
- *   from its own game (`replaceable`).
- * - **When he comes:** his card opens one tier higher than the card's (at
- *   most Tier V), with that card's punishment worked out at his tier, and the
- *   open challenge keeps the card he replaced (`replaced`).
+ * - **Two versions, by the biome's Abundance** (84, section 1.1): up to
+ *   `challengeUpTo` he takes a challenge (Dodge's boss); from `gift.from` he
+ *   takes an opportunity, and gives the party a gift (woodsMonsterGift.ts).
+ * - **How rare:** the challenge, `BALANCE.woodsMonster.chance` by day or at
+ *   night, more as Abundance runs low, times the level's; the gift, a chance
+ *   that rises with Abundance. The roll is the tile's own, from a stream of
+ *   its own (the run's seed, the section and the tile), so a reload gives the
+ *   same and no other roll moves.
+ * - **He rests** `restDays` days after he comes, either version
+ *   (`state.woodsMonsterDay`; 84, section 1.4).
+ * - **Never on** Mystery, extreme or Choice spaces, nor on a card the party
+ *   has seen (`cardSeen`), so he can't be scouted. Claude's calls: never on a
+ *   card whose punishment comes from its own game (`replaceable`), nor on
+ *   Hot Springs, which stays on its tile for later soaks (`giftable`).
+ * - **His Dodge** opens one tier higher than the card's (at most Tier V),
+ *   with that card's punishment worked out at his tier, and the open
+ *   challenge keeps the card he took (`replaced`). Every active hiker plays,
+ *   wherever they are, and nothing lets one sit it out (84, section 3.1).
  *
- * The debug panel can make him take the next challenge he could
- * (`state.debugMonster`), whatever the odds.
+ * The debug panel can make him take the next card he could
+ * (`state.debugMonster`), whatever the odds, the Abundance or the rest.
  */
 import { BALANCE } from '../../config/balance';
 import { difficultyOf, WOODS_MONSTER_MAX } from '../../config/difficulty';
 import { CARDS } from '../../content/challenges';
 import { WOODS_MONSTER, WOODS_MONSTER_ID } from '../../content/minigameChallenges';
 import { hashText, nextFloat, seedRng } from '../rng';
-import type { GameState, OpenChallenge, SpecialSpace, Tile, TileId } from '../types';
+import type {
+  GameState,
+  Hiker,
+  OpenChallenge,
+  RngState,
+  SpecialSpace,
+  Tile,
+  TileId,
+} from '../types';
 import { TOP_TIER } from './pick';
 import type { CardDef, ChallengeDef } from './types';
 
 const WM = BALANCE.woodsMonster;
 
-/** Spaces he never takes: the spec's three, and a Choice space (Claude's call). */
-const NEVER_ON: readonly SpecialSpace[] = ['opportunity', 'mystery', 'extreme', 'choice'];
+/** What he does with the card he takes: his Dodge, or his gift. */
+export type MonsterVersion = 'dodge' | 'gift';
 
-/** This tile's own roll, 0 to 1: the same every time for the run, the section and the tile. */
+/** Spaces he never takes; for his Dodge, an opportunity space too. */
+const NEVER_ON: readonly SpecialSpace[] = ['mystery', 'extreme', 'choice'];
+
+/** A stream of this tile's own: the same every time for the run, the section and the tile. */
+export const monsterStream = (
+  state: Pick<GameState, 'seed' | 'sectionIndex'>,
+  tileId: TileId,
+  what: 'monster' | 'gift',
+): RngState => seedRng(hashText(`${state.seed}|${state.sectionIndex}|${tileId}|${what}`));
+
+/** This tile's own roll, 0 to 1. */
 export function monsterRoll(state: Pick<GameState, 'seed' | 'sectionIndex'>, tileId: TileId) {
-  return nextFloat(seedRng(hashText(`${state.seed}|${state.sectionIndex}|${tileId}|monster`)));
+  return nextFloat(monsterStream(state, tileId, 'monster'));
 }
 
-/** The chance he's there: more at night, times the level's (at most `WOODS_MONSTER_MAX`; 54, section 2). */
-export const monsterChance = (state: Pick<GameState, 'phase' | 'difficulty'>): number =>
+/** The biome's Abundance in whole points, as its bar shows it. */
+const abundanceOf = (state: Pick<GameState, 'abundance'>): number => Math.floor(state.abundance);
+
+/** What the biome's Abundance multiplies his challenge's chance by (0: his gift's range). */
+export function abundanceTimes(abundance: number): number {
+  const a = Math.floor(abundance);
+  if (a > WM.challengeUpTo) return 0;
+  if (a <= 0) return WM.byAbundance.empty;
+  return a <= WM.byAbundance.lowUpTo ? WM.byAbundance.low : 1;
+}
+
+/**
+ * The chance he takes a challenge: more at night and with Abundance low,
+ * times the level's, at most `WOODS_MONSTER_MAX` (54, section 2; 84, section 1.2).
+ */
+export const monsterChance = (
+  state: Pick<GameState, 'phase' | 'difficulty' | 'abundance'>,
+): number =>
   Math.min(
     WOODS_MONSTER_MAX,
     (state.phase === 'night' ? WM.chance.night : WM.chance.day) *
+      abundanceTimes(state.abundance) *
       difficultyOf(state).woodsMonsterMultiplier,
   );
 
-/** His tier: one higher than the card he replaced, at most Tier V. */
+/**
+ * The chance he takes an opportunity and gives a gift: none below
+ * `gift.from`, then rising evenly to the most at the top of the bar. Claude's
+ * call: the level doesn't change it (84, section 1.2).
+ */
+export function giftChance(state: Pick<GameState, 'abundance'>): number {
+  const { from, chance } = WM.gift;
+  const a = abundanceOf(state);
+  if (a < from) return 0;
+  const share = Math.min(1, (a - from) / (BALANCE.abundance.max - from));
+  return chance[0] + (chance[1] - chance[0]) * share;
+}
+
+/** Is he resting: did he come in the last `restDays` days (84, section 1.4)? */
+export const monsterRests = (state: Pick<GameState, 'day' | 'woodsMonsterDay'>): boolean =>
+  state.woodsMonsterDay !== undefined && state.day < state.woodsMonsterDay + WM.restDays;
+
+/** His tier: one higher than the card he took, at most Tier V. */
 export const monsterTier = (tier: number): number => Math.min(TOP_TIER, tier + WM.tierUp);
+
+/**
+ * How long he stays, times Dodge's length: `atEmpty` with no Abundance,
+ * falling evenly to `atTop` at the most he can still take a challenge at
+ * (84, section 3.2).
+ */
+export function monsterClock(abundance: number): number {
+  const { atEmpty, atTop } = WM.clock;
+  const share = Math.max(0, Math.min(1, abundance / WM.challengeUpTo));
+  return atEmpty + (atTop - atEmpty) * share;
+}
 
 /**
  * Has the party seen this tile's card? Revealed face up (an Overlook, a
@@ -64,10 +135,10 @@ export function cardSeen(state: GameState, tile: Tile): boolean {
 }
 
 /**
- * Can he take this card's place? A challenge (not an opportunity or a
- * Trial), and not one whose punishment comes from its own game: what Squirrel
- * Theft stole, Fly Swatter's flies, Sketchy Bridge's breaker, Coastal Cliff's
- * edge. TODO(wyatt): Claude's call; those cards keep their own game.
+ * Can he take this challenge's place? Not an opportunity or a Trial, and not
+ * one whose punishment comes from its own game: what Squirrel Theft stole,
+ * Fly Swatter's flies, Sketchy Bridge's breaker, Coastal Cliff's edge.
+ * TODO(wyatt): Claude's call; those cards keep their own game.
  */
 export function replaceable(card: CardDef): boolean {
   if (card.kind !== 'challenge' || card.id === WOODS_MONSTER_ID) return false;
@@ -75,29 +146,44 @@ export function replaceable(card: CardDef): boolean {
   return card.penalty.length > 0 && !game?.keepsPays && !game?.perFly && !game?.hurt && !game?.fall;
 }
 
+/** Can he take this opportunity and give a gift instead? Any but Hot Springs (Claude's call). */
+export const giftable = (card: CardDef): boolean => card.kind === 'opportunity' && !card.soaks;
+
 /**
- * Is the Woods Monster waiting on this tile, in place of its card? Ask
- * before the card leaves the tile (a card shown there counts as seen).
+ * Is the Woods Monster waiting on this tile, in place of its card, and with
+ * what? Ask before the card leaves the tile (a card shown there counts as seen).
  */
 export function monsterWaits(
   state: GameState,
   tile: Tile,
   card: CardDef,
   alternative?: string,
-): boolean {
-  if (!replaceable(card) || alternative) return false;
-  if (tile.opportunity || (tile.special && NEVER_ON.includes(tile.special))) return false;
-  if (cardSeen(state, tile)) return false;
-  if (state.debugMonster) return true;
-  if (state.section.monsterMet) return false;
-  return monsterRoll(state, tile.id) < monsterChance(state);
+): MonsterVersion | undefined {
+  if (alternative || (tile.special && NEVER_ON.includes(tile.special))) return undefined;
+  let version: MonsterVersion;
+  if (giftable(card)) version = 'gift';
+  else if (replaceable(card) && !tile.opportunity && tile.special !== 'opportunity')
+    version = 'dodge';
+  else return undefined;
+  if (cardSeen(state, tile)) return undefined;
+  if (state.debugMonster) return version;
+  if (monsterRests(state)) return undefined;
+  const chance = version === 'gift' ? giftChance(state) : monsterChance(state);
+  return monsterRoll(state, tile.id) < chance ? version : undefined;
 }
 
-/** He came: not again in this biome, and the debug panel's push is used up. */
+/** He came: he rests from today, and the debug panel's push is used up. */
 export function meetMonster(state: GameState): void {
-  state.section.monsterMet = true;
+  state.woodsMonsterDay = state.day;
   delete state.debugMonster;
 }
+
+/**
+ * Who he comes for, either version: every active hiker in the party, wherever
+ * they are (not passed out, checked in or gone; 84, sections 3.1 and 4.2).
+ */
+export const monsterHikers = (state: Pick<GameState, 'hikers'>): Hiker[] =>
+  state.hikers.filter((h) => h.status === 'active');
 
 /**
  * His card on a tile: his own, with the punishment of the card he replaced,

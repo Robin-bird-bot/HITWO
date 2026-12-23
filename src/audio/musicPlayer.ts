@@ -380,6 +380,7 @@ export class MusicPlayer {
     if (plan.kind !== 'start') return;
     const piece = this.manifest.pieces[plan.piece];
     if (!piece) return;
+    const cut = !!this.scene.cut;
     this.starting = plan.piece;
     if (this.preloaded?.piece === plan.piece) {
       clearTimeout(this.preloaded.timer);
@@ -425,7 +426,7 @@ export class MusicPlayer {
         source.start(at);
         versions.set(name, { gain, source });
       });
-      const fade = plan.fade || M.fade.piece;
+      const fade = plan.fade || (cut ? M.fade.cut : M.fade.piece);
       if (this.playing) this.fadeOut(c, at, fade);
       this.playing = { piece: plan.piece, version: plan.version, startedAt: at, out, versions };
       // Every other song goes once the old piece's fade has ended.

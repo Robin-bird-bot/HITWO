@@ -260,6 +260,7 @@
       }
     },
     "opportunity": { "bpm": 127.5, "beatsPerBar": 4, "bars": 8, "firstBeat": 0.2782, "loopStart": 9.69, "loopEnd": 24.7488, "versions": { "main": "ut-its-showtime" } },
-    "spooky": { "bpm": 121.906, "beatsPerBar": 4, "bars": 12, "firstBeat": 0.1, "loopStart": 23.7248, "loopEnd": 47.3495, "versions": { "main": "ut-spookwave" } }
+    "spooky": { "bpm": 121.906, "beatsPerBar": 4, "bars": 12, "firstBeat": 0.1, "loopStart": 23.7248, "loopEnd": 47.3495, "versions": { "main": "ut-spookwave" } },
+    "woodsAwait": { "bpm": 71.003, "beatsPerBar": 4, "bars": 48, "firstBeat": 0.2842, "loopStart": 18.875, "loopEnd": 181.1221, "versions": { "main": "the-woods-await" } }
   }
 }

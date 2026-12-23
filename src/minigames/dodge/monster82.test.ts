@@ -288,10 +288,10 @@ describe('82 §1.6: Tier III steps up', () => {
   });
 });
 
-describe('82 §1.7: four candles from Tier IV', () => {
-  it('two below it, four from it, and the wisps take turns between them', () => {
-    expect(TIERS.map(candlesAt)).toEqual([2, 2, 2, 4, 4]);
-    expect(CANDLES).toHaveLength(4);
+describe('82 §1.7: four candles from Tier IV (and six at Tier V: 84 §5.1)', () => {
+  it('two below it, four from it, six at V, and the wisps take turns between them', () => {
+    expect(TIERS.map(candlesAt)).toEqual([2, 2, 2, 4, 6]);
+    expect(CANDLES).toHaveLength(6);
     for (const tier of TIERS) {
       const s = game(tier);
       const used = new Set<number>();
