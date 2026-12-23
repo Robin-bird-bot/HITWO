@@ -542,7 +542,7 @@ All of them are 384 × 384, fitted like the other wrappings (from Wyatt's 750 ×
 - **`docs/ASSETS.md`:** add the new art.
 - `npm run lint`, `npx tsc -b` and `npm test` pass.
 - **Check by eye:**
-  - a hike with the four: Grammy wraps each color, Lelf opens a Red one (flips and keeps), the Grinch opens a Quality 1 Present and gets a Black one;
+  - a hike with the four: Grammy wraps each color, Lelf opens a Red one (flips and keeps), the Grinch opens a Present above Quality 1 and gets a Black one (**Wyatt, Dec 23:** never from a Quality 1 Present);
   - Redolph's red `!`s at the start of a phase;
   - Lelf's morning chocolate.
 

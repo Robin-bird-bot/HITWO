@@ -5,10 +5,11 @@
  */
 import { useEffect, useState } from 'react';
 import { asset } from '../../../config/assets';
+import { greyLevel } from '../grey';
 
 const made = new Map<string, string>();
 
-function tint(img: HTMLImageElement, color: string): string {
+function tint(img: HTMLImageElement, color: string, grey?: number): string {
   const canvas = document.createElement('canvas');
   canvas.width = img.naturalWidth;
   canvas.height = img.naturalHeight;
@@ -25,16 +26,32 @@ function tint(img: HTMLImageElement, color: string): string {
       data.data[i + 1] = g ?? 255;
       data.data[i + 2] = b ?? 255;
     }
+    // A knocked-out hiker's copy: grey all over, as grayscale(1) brightness(grey) drew it.
+    if (grey !== undefined && data.data[i + 3]! > 0) {
+      const v = greyLevel(data.data[i]!, data.data[i + 1]!, data.data[i + 2]!, grey);
+      data.data[i] = v;
+      data.data[i + 1] = v;
+      data.data[i + 2] = v;
+    }
   }
   ctx.putImageData(data, 0, 0);
   return canvas.toDataURL();
 }
 
-/** The tinted sprites for these colors (missing ones fall back to the plain sprite until ready). */
+/** A knocked-out hiker's sprite in `useTinted`: the tint in grey (86-phone-lag-fixes.md, section 2). */
+export const outKey = (color: string): string => `${color}~out`;
+/** The grey's brightness: what the slots' filter used. */
+const OUT_BRIGHTNESS = 0.7;
+
+/** The tinted sprites for these colors (and each one's grey, under `outKey`) (missing ones fall back to the plain sprite until ready). */
 export function useTinted(colors: readonly string[]): Readonly<Record<string, string>> {
   const key = [...new Set(colors)].join(',');
   const [tints, setTints] = useState<Record<string, string>>(() =>
-    Object.fromEntries(colors.flatMap((c) => (made.has(c) ? [[c, made.get(c)!]] : []))),
+    Object.fromEntries(
+      colors
+        .flatMap((c) => [c, outKey(c)])
+        .flatMap((k) => (made.has(k) ? [[k, made.get(k)!]] : [])),
+    ),
   );
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -44,7 +61,9 @@ export function useTinted(colors: readonly string[]): Readonly<Record<string, st
       for (const c of key.split(',')) {
         if (!c) continue;
         if (!made.has(c)) made.set(c, tint(img, c));
+        if (!made.has(outKey(c))) made.set(outKey(c), tint(img, c, OUT_BRIGHTNESS));
         out[c] = made.get(c)!;
+        out[outKey(c)] = made.get(outKey(c))!;
       }
       setTints(out);
     };

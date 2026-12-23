@@ -82,8 +82,15 @@
   box-shadow: 0 0 0 1px #d3dfaf;
 }
 
+/* Out: grey, in the colors grayscale(1) brightness(0.75) drew, set once (86-phone-lag-fixes.md,
+   section 2; a filter was redone every frame in a moving game). HikerToken greys the fill. */
 .token[data-state='out'] {
-  filter: grayscale(1) brightness(0.75);
+  border-color: #121212;
+  color: #121212;
+}
+
+.token[data-state='out'] .slash {
+  background: #464646;
 }
 
 .check {

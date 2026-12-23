@@ -1,0 +1,37 @@
+game (#debug-minigame),tier,seed,build,web process CPU ms per frame
+dodge animal=monster hikers=6,5,3,before,114.4
+dodge animal=monster hikers=6,5,4,before,27.4
+dodge animal=monster hikers=6,5,5,before,15.9
+dodge animal=monster hikers=6,5,6,before,42.9
+dodge animal=monster hikers=6,5,3,filter removed (CSS),2.9
+dodge animal=monster hikers=6,5,4,filter removed (CSS),8.4
+dodge animal=monster hikers=6,5,5,filter removed (CSS),3.0
+dodge animal=monster hikers=6,5,6,filter removed (CSS),3.4
+dodge animal=monster hikers=6,5,3,prototype,3.6
+dodge animal=monster hikers=6,5,4,prototype,5.8
+dodge animal=monster hikers=6,5,5,prototype,3.3
+dodge animal=monster hikers=6,5,6,prototype,4.5
+rafting,5,3,before,17.7
+rafting,5,4,before,142.6
+rafting,5,3,filter removed (CSS),12.9
+rafting,5,4,filter removed (CSS),13.4
+rafting,5,3,prototype,12.0
+rafting,5,4,prototype,10.8
+abandonedStation (Bountiful),3,3,before,50.5
+abandonedStation (Bountiful),3,3,"before, repeat",45.9
+abandonedStation (Bountiful),3,3,"before, repeat",43.0
+abandonedStation (Bountiful),3,3,mask hidden (CSS),9.1
+abandonedStation (Bountiful),3,3,prototype,17.2
+abandonedStation (Bountiful),3,4,prototype,17.4
+abandonedStation (Bountiful),3,3,"prototype, run 2",16.2
+abandonedStation (Bountiful),3,4,"prototype, run 2",15.4
+abandonedStation (Bountiful),3,3,"prototype, no dark at all",12.4
+abandonedStation (Bountiful),3,4,"prototype, no dark at all",12.3
+creepyStation (Abandoned),3,3,before,28.8
+creepyStation (Abandoned),3,3,before (sweep),22.9
+creepyStation (Abandoned),3,3,prototype,13.2
+creepyStation (Abandoned),3,4,prototype,11.0
+resourceMemory,4,3,as is (flashlight),4.3
+resourceMemory,4,4,as is (flashlight),3.9
+resourceMemory,5,3,as is (flashlight),4.3
+resourceMemory,5,4,as is (flashlight),4.5

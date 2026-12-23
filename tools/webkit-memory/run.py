@@ -57,11 +57,29 @@ if scen.get('css'):
     ucm.add_style_sheet(WebKit2.UserStyleSheet(scen['css'], WebKit2.UserContentInjectedFrames.ALL_FRAMES, WebKit2.UserStyleLevel.USER, None, None))
 if scen.get('prejs'):
     ucm.add_script(WebKit2.UserScript(scen['prejs'], WebKit2.UserContentInjectedFrames.TOP_FRAME, WebKit2.UserScriptInjectionTime.START, None, None))
+CLK = os.sysconf('SC_CLK_TCK')
+def cpu_ticks():
+    tot = 0
+    for pid in web_pids():
+        try:
+            f = open(f'/proc/{pid}/stat').read().rsplit(')', 1)[1].split()
+            tot += int(f[11]) + int(f[12])
+        except Exception: pass
+    return tot
+cpu0 = {}
 def on_mark(_m, res):
     try: msg = res.get_js_value().to_string()
     except Exception:
         try: msg = res.to_string()
         except Exception: msg = str(res)
+    if msg.startswith('cpu-start:'):
+        cpu0[msg[10:]] = (cpu_ticks(), time.time()); return
+    if msg.startswith('cpu-end:'):
+        name, frames = msg[8:].rsplit('|', 1)
+        t, w = cpu0.pop(name, (cpu_ticks(), time.time()))
+        cpu_s = (cpu_ticks() - t) / CLK; wall = time.time() - w
+        log(f'CPU {json.dumps({"name": name, "cpu_pct": round(100 * cpu_s / wall), "cpu_ms_per_frame": round(1000 * cpu_s / max(1, int(frames)), 1)})}')
+        return
     r = rss_mb()
     log(f'MARK {msg}  rss={r:.0f}MB  (segment "{seg["name"]}" peak {seg["peak"]:.0f}MB)')
     seg['name'] = msg; seg['peak'] = r

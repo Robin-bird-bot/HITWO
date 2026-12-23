@@ -7,6 +7,7 @@
  */
 import type { CSSProperties, PointerEvent } from 'react';
 import type { MinigameHiker } from '../../minigames/types';
+import { greyOf } from './grey';
 import ui from './gpsUi.module.css';
 import { useMinigameColor } from './useMinigameColor';
 
@@ -36,7 +37,8 @@ export function HikerToken({
       style={{
         width: size,
         height: size,
-        background: color,
+        // Out: the grey worked out once, not a filter (86-phone-lag-fixes.md, section 2).
+        background: state === 'out' ? greyOf(color, 0.75) : color,
         fontSize: size * 0.48,
         ...style,
       }}
