@@ -15,6 +15,7 @@ import {
   moveAllCost,
   moveCost,
   offTrailTargets,
+  rideTargets,
   STAT_NAMES,
   validateAction,
   type Action,
@@ -25,7 +26,10 @@ import {
 } from '../../engine';
 import { STAT_META, tileName, type BarStat } from '../panels/hikerInfo';
 
-export type MoveMode = { kind: 'move' } | { kind: 'moveAll'; bring: HikerId[] };
+export type MoveMode =
+  | { kind: 'move' }
+  /** `ride`: a SLEIGH RIDE, 2 lines at once (Sleigh Puller IV; 85, section 5.1). */
+  | { kind: 'moveAll'; bring: HikerId[]; ride?: true };
 
 export interface MoveTarget {
   tileId: TileId;
@@ -36,7 +40,13 @@ export interface MoveTarget {
 function actionFor(hiker: Hiker, mode: MoveMode, toTileId: TileId): Action {
   return mode.kind === 'move'
     ? { type: 'move', hikerId: hiker.id, toTileId }
-    : { type: 'moveAll', hikerId: hiker.id, toTileId, bring: mode.bring };
+    : {
+        type: 'moveAll',
+        hikerId: hiker.id,
+        toTileId,
+        bring: mode.bring,
+        ...(mode.ride ? { ride: true } : {}),
+      };
 }
 
 /**
@@ -46,6 +56,12 @@ function actionFor(hiker: Hiker, mode: MoveMode, toTileId: TileId): Action {
  * the tiles up to that many lines away.
  */
 export function moveTargets(state: GameState, hiker: Hiker, mode: MoveMode): MoveTarget[] {
+  if (mode.kind === 'moveAll' && mode.ride) {
+    return rideTargets(state.section, hiker.tileId).map((tileId) => ({
+      tileId,
+      reason: validateAction(state, actionFor(hiker, mode, tileId)),
+    }));
+  }
   const lined = adjacentTileIds(state.section, hiker.tileId);
   const off = offTrailTargets(state, hiker, mode.kind).filter((id) => !lined.includes(id));
   const far =
@@ -109,7 +125,7 @@ export function movePreview(
   const costs =
     mode.kind === 'move'
       ? [{ hikerId: hiker.id, cost: moveCost(state, hiker.id, tileId) }]
-      : (moveAllCost(state, hiker.id, tileId, mode.bring) ?? []);
+      : (moveAllCost(state, hiker.id, tileId, mode.bring, mode.ride) ?? []);
 
   const rows: CostRow[] = costs.map(({ hikerId, cost }) => {
     const h = state.hikers.find((x) => x.id === hikerId);
@@ -134,7 +150,7 @@ export function movePreview(
     };
   });
 
-  const verb = mode.kind === 'moveAll' ? 'MOVE ALL' : 'MOVE';
+  const verb = mode.kind === 'move' ? 'MOVE' : mode.ride ? 'SLEIGH RIDE' : 'MOVE ALL';
   const direction = to.row === from.row ? 'SIDEWAYS ' : to.row < from.row ? 'BACK ' : '';
   return {
     tileId,
@@ -163,10 +179,17 @@ export function movePreview(
 /**
  * What a hiker's step costs, for the chip on the tile under them as they're
  * dragged: "−1 Appetite · −1 Energy", or "No cost". The hike's map and the
- * booklet's Movement page both use it (83, section 1.1).
+ * booklet's Movement page both use it (83, section 1.1). With Move All or a
+ * Sleigh Ride picked, it's what the mover pays to bring everyone who's ready
+ * (85, section 5.1): their savings, and tiles with no line to them, count.
  */
-export function dragCostText(state: GameState, hiker: Hiker, tileId: TileId): string {
-  const row = movePreview(state, hiker, { kind: 'move' }, tileId)?.rows[0];
+export function dragCostText(
+  state: GameState,
+  hiker: Hiker,
+  tileId: TileId,
+  mode: MoveMode = { kind: 'move' },
+): string {
+  const row = movePreview(state, hiker, mode, tileId)?.rows[0];
   const parts = (row?.changes ?? []).map((c) => `−${c.from - c.to} ${STAT_META[c.stat].label}`);
   return parts.length ? parts.join(' · ') : 'No cost';
 }
@@ -225,7 +248,12 @@ export function bringOptions(state: GameState, mover: Hiker): BringOption[] {
  * The move pop-up's Move all list (Nov 14 update): every other active hiker
  * on the mover's tile, and whether they can come to this tile.
  */
-export function bringChoices(state: GameState, mover: Hiker, tileId: TileId): BringOption[] {
+export function bringChoices(
+  state: GameState,
+  mover: Hiker,
+  tileId: TileId,
+  ride = false,
+): BringOption[] {
   return (
     hikersOnTile(state, mover.tileId)
       // Pass and play: the other player's hikers too, after their yes (74, section 1.2).
@@ -237,6 +265,7 @@ export function bringChoices(state: GameState, mover: Hiker, tileId: TileId): Br
           hikerId: mover.id,
           toTileId: tileId,
           bring: [h.id],
+          ...(ride ? { ride: true } : {}),
         }),
       }))
   );
@@ -247,10 +276,17 @@ export function popupAction(
   mover: Hiker,
   tileId: TileId,
   bring: readonly HikerId[] | null,
+  ride = false,
 ): Action {
-  return bring === null
+  return bring === null && !ride
     ? { type: 'move', hikerId: mover.id, toTileId: tileId }
-    : { type: 'moveAll', hikerId: mover.id, toTileId: tileId, bring: [...bring] };
+    : {
+        type: 'moveAll',
+        hikerId: mover.id,
+        toTileId: tileId,
+        bring: [...(bring ?? [])],
+        ...(ride ? { ride: true } : {}),
+      };
 }
 
 /**
@@ -276,9 +312,12 @@ export function bringWithout(
   tileId: TileId,
   bring: readonly HikerId[],
   theirs: readonly HikerId[],
-): Action {
+  ride = false,
+): Action | null {
   const left = bring.filter((id) => !theirs.includes(id));
-  return popupAction(mover, tileId, left.length ? left : null);
+  // A sleigh ride goes 2 tiles: nobody moves alone on one.
+  if (!left.length && ride) return null;
+  return popupAction(mover, tileId, left.length ? left : null, ride);
 }
 
 /** The next hiker who still has their action this phase, after the given one. */

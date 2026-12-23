@@ -58,19 +58,16 @@ export const tapTile = (step: MoveStep, tile: TileId): AskStep => ({
 /** Wyatt dropped on a tile: always a plain move to start with, as in a hike. */
 export const dropOn = (tile: TileId): AskStep => ({ kind: 'ask', tile, all: false });
 
+/** Walking alone, or with everyone who's ready. */
+function modeNow(state: GameState, step: MoveStep): MoveMode {
+  if (step.kind !== 'aim' || !step.all) return { kind: 'move' };
+  const ready = bringOptions(state, demoHiker(state, 'wyatt')).filter((o) => o.reason === null);
+  return { kind: 'moveAll', bring: ready.map((o) => o.hiker.id) };
+}
+
 /** Each tile beside his, and whether he can go there: alone, or with everyone who's ready. */
 export function targetsNow(state: GameState, step: MoveStep): MoveTarget[] {
-  const wyatt = demoHiker(state, 'wyatt');
-  const mode: MoveMode =
-    step.kind === 'aim' && step.all
-      ? {
-          kind: 'moveAll',
-          bring: bringOptions(state, wyatt)
-            .filter((o) => o.reason === null)
-            .map((o) => o.hiker.id),
-        }
-      : { kind: 'move' };
-  return moveTargets(state, wyatt, mode);
+  return moveTargets(state, demoHiker(state, 'wyatt'), modeNow(state, step));
 }
 
 /** The cost on each tile he can reach, once Move or Move All is pressed. */
@@ -81,7 +78,8 @@ export function costsNow(
 ): Record<TileId, string> | null {
   if (step.kind !== 'aim') return null;
   const wyatt = demoHiker(state, 'wyatt');
-  return Object.fromEntries(reachable.map((id) => [id, dragCostText(state, wyatt, id)]));
+  const mode = modeNow(state, step);
+  return Object.fromEntries(reachable.map((id) => [id, dragCostText(state, wyatt, id, mode)]));
 }
 
 /** What the hike gives its move pop-up, for this tile. */

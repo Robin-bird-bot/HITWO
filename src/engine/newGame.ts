@@ -3,7 +3,7 @@ import { makeItem, withDefaults } from './items/make';
 import { ITEMS, isOfferedOn } from '../content/items';
 import { PARTY_COLORS } from '../content/partyColors';
 import type { PlayerColorId } from '../content/playerColors';
-import { fireBiomeStart, fireRunStart, wrapsPresents } from './effects';
+import { fireBiomeStart } from './effects';
 import { makePresent } from './items/presents';
 import { scoutAround } from './traits/reveal';
 import { rollDailyTraits } from './traits/daily';
@@ -43,6 +43,7 @@ import type {
   Inventory,
   ItemId,
   PartyXp,
+  PresentTier,
   ItemTypeName,
   ResourceId,
   Section,
@@ -65,8 +66,8 @@ import { coopAfter, newCoop, type CoopOrder, type CoopPlayer, type PlayerIndex }
  */
 export interface StartingBag {
   blueprints?: { count: number; tier: 1; type?: ItemTypeName };
-  /** Plain Presents (Grammy Clause, the Grinch), each with a random wrapping. */
-  presents?: number;
+  /** Red Presents (Grammy Clause, the Grinch; 85, section 1), made by nobody in the party. */
+  presents?: readonly { tier: PresentTier; quality: 1 | 2 | 3 | 4 | 5 }[];
 }
 
 export interface HikerSetup {
@@ -319,7 +320,6 @@ export function createGame({
   if (!given) startBiomePopup(state);
   // The run begins (Gift Wrapper rolls the wish lists), then the first day's daily
   // traits, then the first biome begins (Prepared, Tactical), and Scouts see around the trailhead.
-  fireRunStart(state);
   rollDailyTraits(state);
   fireBiomeStart(state);
   scoutAround(state);
@@ -354,13 +354,8 @@ export function startingParty(difficulty?: DifficultyId, custom?: CustomRules): 
  * learned, each one they don't know yet.
  */
 function giveStartingBag(state: GameState, h: Hiker, bag: StartingBag): void {
-  // Starting Presents: a wrapper's own count as hers (Season of Giving); anyone else's
-  // were wrapped by nobody in the party. TODO(wyatt): first guess.
-  const own = wrapsPresents(state, h);
-  for (let i = 0; i < (bag.presents ?? 0); i++) {
-    h.inventory.bag.push(
-      makePresent(state, 'plain', { prefix: 'start', ...(own ? { wrappedBy: h.id } : {}) }),
-    );
+  for (const p of bag.presents ?? []) {
+    h.inventory.bag.push(makePresent(state, { color: 'red', ...p }, 'start'));
   }
   const want = bag.blueprints;
   if (!want) return;

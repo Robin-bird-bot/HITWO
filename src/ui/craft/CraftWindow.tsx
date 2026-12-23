@@ -21,10 +21,14 @@ import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content';
 import {
   autoPay,
+  bagSlots,
+  craftCost,
   craftPool,
   craftTier,
+  flipQuality,
   flipsOf,
   paymentReason,
+  presentRecipesFor,
   spaceParts,
   stepRecipesFor,
   teachCost,
@@ -59,12 +63,14 @@ import { learnedSince, recipeWords, resName } from './craftWords';
 import { keyEnough, swapInto, swapOptions } from './craftSwap';
 import type { DropProps } from '../drag/drag';
 import { HikerPortrait } from '../hikers/HikerPortrait';
+import { MakePresents } from '../presents/MakePresents';
+import { PRESENT_LOOK, presentName } from '../../content/items/presents';
 import { dealKey } from './dealKey';
-import { revealedDeal, revealOrder } from './reveal';
+import { lastKeep, revealedDeal, revealOrder } from './reveal';
 import { useSkipCraftReveal } from './craftSettings';
 import { useReducedMotion } from '../app/useReducedMotion';
 
-export type CraftTab = 'craft' | 'teach';
+export type CraftTab = 'craft' | 'teach' | 'presents';
 
 interface CraftWindowProps {
   state: GameState;
@@ -132,6 +138,11 @@ export function CraftWindow(props: CraftWindowProps) {
       : undefined;
   const tierLearned = madeFrom !== null ? learnedSince(state, madeFrom, hikerId) : undefined;
   const teaching = tab === 'teach' && !pending && !made;
+  // The PRESENTS tab, for a hiker whose steps teach any (85, section 2.1).
+  const makesPresents = presentRecipesFor(state, hiker).length > 0;
+  const wrapping = tab === 'presents' && makesPresents && !pending && !made && !only;
+  /** A Present being opened: its deal is crafting's own window (85, section 2.2). */
+  const present = pending?.present;
   // Taking a card, or crafting from a blueprint, makes the item: show it.
   const dispatch = (action: Action) => {
     const from = state.nextEventId;
@@ -139,8 +150,9 @@ export function CraftWindow(props: CraftWindowProps) {
     // A step's recipe for one item makes it too (Mindy's First Aid).
     const oneItem = (id: string | undefined) =>
       !!id && !!stepRecipesFor(state, hiker).find((r) => r.id === id)?.itemId;
+    // What comes out of a Present isn't crafted: nothing to show after it.
     const makes =
-      action.type === 'craftTake' ||
+      (action.type === 'craftTake' && !present) ||
       (action.type === 'craft' && (!!action.blueprint || oneItem(action.stepRecipe)));
     if (ok && makes) setMadeFrom(from);
   };
@@ -151,24 +163,41 @@ export function CraftWindow(props: CraftWindowProps) {
         ref={ref}
         className={styles.window}
         data-edge-window="Craft"
-        style={{ '--accent': TYPE_LOOK[type].accent, translate } as CSSProperties}
+        style={
+          {
+            '--accent': present
+              ? PRESENT_LOOK[present.color].color
+              : TYPE_LOOK[wrapping ? 'present' : type].accent,
+            translate,
+          } as CSSProperties
+        }
         data-look={look}
         data-only={only ? (pending ? 'deal' : 'bench') : undefined}
         role="dialog"
         aria-modal="true"
-        aria-label={teaching ? 'Teach a blueprint' : 'Craft'}
+        aria-label={
+          present
+            ? 'Open the Present'
+            : teaching
+              ? 'Teach a blueprint'
+              : wrapping
+                ? 'Make a Present'
+                : 'Craft'
+        }
         tabIndex={-1}
         {...windowProps}
       >
         <header className={styles.head} data-drag-handle>
-          <h2 className={styles.windowTitle}>{teaching ? 'TEACH' : 'CRAFT'}</h2>
+          <h2 className={styles.windowTitle}>
+            {present ? 'OPEN THE PRESENT' : teaching ? 'TEACH' : 'CRAFT'}
+          </h2>
           {!pending && !made && !only && (
             <div className={styles.tabs} role="tablist">
               <button
                 type="button"
                 role="tab"
                 className={styles.tab}
-                aria-selected={!teaching}
+                aria-selected={!teaching && !wrapping}
                 onClick={() => onTab('craft')}
               >
                 <Icon name="hammer" size={16} /> CRAFT
@@ -182,6 +211,17 @@ export function CraftWindow(props: CraftWindowProps) {
               >
                 <Icon name="book" size={16} /> TEACH
               </button>
+              {makesPresents && (
+                <button
+                  type="button"
+                  role="tab"
+                  className={styles.tab}
+                  aria-selected={wrapping}
+                  onClick={() => onTab('presents')}
+                >
+                  <Icon name="package" size={16} /> PRESENTS
+                </button>
+              )}
             </div>
           )}
           <span className={styles.crafter}>
@@ -194,14 +234,18 @@ export function CraftWindow(props: CraftWindowProps) {
             </button>
           )}
         </header>
-        {(teaching || pending || made) && (
+        {(teaching || wrapping || pending || made) && (
           <div className={styles.kindBar}>
             <span>
-              {teaching
-                ? 'BLUEPRINTS · A FREE ACTION, PAID IN MORALE'
-                : atStation
-                  ? 'CRAFTING AT THE WORKBENCH · FREE HERE'
-                  : `CRAFTING · USES ${hiker.name.toUpperCase()}’S ACTION`}
+              {present
+                ? `${presentName(present).toUpperCase()} · TIER ${NUMERAL[present.tier]} · QUALITY ${present.quality}`
+                : teaching
+                  ? 'BLUEPRINTS · A FREE ACTION, PAID IN MORALE'
+                  : atStation
+                    ? 'CRAFTING AT THE WORKBENCH · FREE HERE'
+                    : wrapping
+                      ? `PRESENTS · USES ${hiker.name.toUpperCase()}’S ACTION AND ${craftCost(state, hiker)} ENERGY`
+                      : `CRAFTING · USES ${hiker.name.toUpperCase()}’S ACTION`}
             </span>
             <span className={styles.kindRight}>
               <Icon name="users" size={15} /> {craftPool(state, hiker).length} ON THIS TILE
@@ -229,6 +273,13 @@ export function CraftWindow(props: CraftWindowProps) {
             onTake={(index, node) =>
               dispatch({ type: 'craftTake', index, ...(node ? { node } : {}) })
             }
+          />
+        ) : wrapping ? (
+          <MakePresents
+            state={state}
+            hiker={hiker}
+            onDispatch={props.onDispatch}
+            onDone={onClose}
           />
         ) : teaching ? (
           <TeachBody state={state} hiker={hiker} simple={simple} onTeach={props.onDispatch} />
@@ -525,7 +576,12 @@ export function PickBody({
   const tired = (i: number) => !!open.tired?.includes(i);
   const pick = chosen !== null && up(chosen) ? cards[chosen] : undefined;
   const pickDef = pick ? ITEMS[pick.itemId] : undefined;
-  const needsNode = !!pickDef?.madeWithNode && !node;
+  /** Opening a Present (85, section 2.2): more than one card may be kept, one at a time. */
+  const present = open.present;
+  const keeps = present ? present.keeps + present.taken.length : 1;
+  const kept = (i: number) => !!present?.taken.includes(i);
+  // A Present's item finds its own node: only a craft asks.
+  const needsNode = !present && !!pickDef?.madeWithNode && !node;
   // The tier this deal is (any up to the crafter's: 44-phase-12g.md, section 7.1).
   const tier = open.tier ?? craftTier(state, hiker, open.type);
   const quality = (q?: number) => (q ? ` · Quality ${q}` : '');
@@ -544,12 +600,14 @@ export function PickBody({
     >
       <div className={styles.dealSide}>
         <span className={styles.dealTitle}>
-          {open.type === 'trinket'
-            ? TYPE_LOOK[open.type].label.toUpperCase()
-            : `${TYPE_LOOK[open.type].label.toUpperCase()} · TIER ${NUMERAL[tier]}`}
+          {present
+            ? presentName(present).toUpperCase()
+            : open.type === 'trinket'
+              ? TYPE_LOOK[open.type].label.toUpperCase()
+              : `${TYPE_LOOK[open.type].label.toUpperCase()} · TIER ${NUMERAL[tier]}`}
         </span>
         <p className={styles.words}>
-          Flip {own} card{own === 1 ? '' : 's'}, then keep 1.
+          Flip {own} card{own === 1 ? '' : 's'}, then keep {keeps}.
         </p>
       </div>
       <div
@@ -565,8 +623,11 @@ export function PickBody({
           const higher = open.type !== 'trinket' && (ITEMS[c.itemId]?.tier ?? 1) > tier;
           const grey = tired(i);
           const canFlip = !isUp && flipsLeft > 0 && !grey && !after;
-          const gone = !!after && after.taken !== i;
-          const back = dealBack(c, open.type);
+          const gone = !!after && after.taken !== i && !kept(i);
+          const back = dealBack(c, open.type, !!present);
+          // A Purple Present's next flip can be a Quality less.
+          const flipsTo =
+            present && c.quality ? flipQuality(present, flipped.length + 1) : c.quality;
           return (
             <button
               key={`${c.itemId}-${i}`}
@@ -580,8 +641,8 @@ export function PickBody({
               data-tired={grey || undefined}
               data-gone={gone || undefined}
               title={grey && !after ? 'FATIGUED' : undefined}
-              disabled={(!isUp && !canFlip) || !!after}
-              aria-pressed={after ? after.taken === i : chosen === i}
+              disabled={(!isUp && !canFlip) || !!after || kept(i)}
+              aria-pressed={kept(i) || (after ? after.taken === i : chosen === i)}
               aria-label={
                 grey && !isUp
                   ? 'Fatigued: greyed out'
@@ -597,7 +658,7 @@ export function PickBody({
                   onFlip(i);
                   // A card flips; Quality 4 and 5 shimmer (Claude's idea).
                   sfx('card.flip');
-                  if ((c.quality ?? 0) >= 4) sfx('card.rare', { delay: 0.12 });
+                  if ((flipsTo ?? 0) >= 4) sfx('card.rare', { delay: 0.12 });
                 } else {
                   setChosen(i);
                   setNode(null);
@@ -634,12 +695,12 @@ export function PickBody({
                   />
                 </span>
               </Previewable>
-              {isUp && higher && !gone && !after && (
+              {isUp && higher && !gone && !after && !kept(i) && (
                 <span className={styles.higher}>A TIER HIGHER!</span>
               )}
               {/* Art Gallery (77, section 2.2): it started face up, and took no flip. */}
               {c.faceUp && !gone && <span className={styles.artRibbon}>ART GALLERY</span>}
-              {after?.taken === i && <span className={styles.keptTag}>KEPT</span>}
+              {(after?.taken === i || kept(i)) && <span className={styles.keptTag}>KEPT</span>}
               {grey && !isUp && (
                 <span className={styles.tiredMark} aria-hidden="true">
                   z
@@ -655,6 +716,7 @@ export function PickBody({
             <Kept
               hiker={hiker}
               card={cards[after.taken]}
+              full={hiker.inventory.bag.length >= bagSlots(state, hiker).total}
               continueRef={continueRef}
               onContinue={() => onTake(after.taken, after.node)}
             />
@@ -672,12 +734,16 @@ export function PickBody({
             {flipsLeft}
           </span>
           <p className={styles.words}>
-            {open.type === 'trinket'
-              ? 'Each card is a random trinket of any tier; the higher ones are rarer.'
-              : `Each card is a random ${ONE_OF[open.type]} at Tier ${NUMERAL[tier]}.`}{' '}
+            {present
+              ? present.color === 'purple'
+                ? 'Each card is a random item. Quality can fall with each flip.'
+                : `Each card is a random Tier ${NUMERAL[tier]} item.`
+              : open.type === 'trinket'
+                ? 'Each card is a random trinket of any tier; the higher ones are rarer.'
+                : `Each card is a random ${ONE_OF[open.type]} at Tier ${NUMERAL[tier]}.`}{' '}
             Quality shows as green lights.
           </p>
-          {pickDef?.madeWithNode && (
+          {!present && pickDef?.madeWithNode && (
             <div className={styles.nodePick}>
               <span className={styles.label}>MADE FOR WHICH NODE?</span>
               {NODES.map((n) => (
@@ -697,9 +763,11 @@ export function PickBody({
           <span className={styles.dealSummary}>
             {pick
               ? `${pickDef?.name ?? 'Item'}${quality(pick.quality)}${needsNode ? ' · pick its node' : ''}`
-              : flipped.length
-                ? 'Pick a face-up card to keep.'
-                : 'Tap a card to flip it.'}
+              : present && present.taken.length > 0 && present.keeps > 0
+                ? `Keep ${present.keeps} more.`
+                : flipped.length
+                  ? 'Pick a face-up card to keep.'
+                  : 'Tap a card to flip it.'}
           </span>
           <button
             ref={keepRef}
@@ -708,9 +776,11 @@ export function PickBody({
             disabled={!pick || needsNode || !!after}
             onClick={() => {
               if (chosen === null || after) return;
-              // Settings → Skip crafting's reveal: the card is taken at once.
-              if (skipReveal) {
+              // Settings → Skip crafting's reveal: the card is taken at once. So is
+              // one of a Present's while there's another to keep.
+              if (skipReveal || !lastKeep(open, chosen)) {
                 onTake(chosen, node ?? undefined);
+                setChosen(null);
                 return;
               }
               setAfter({
@@ -735,11 +805,14 @@ export function PickBody({
 function Kept({
   hiker,
   card,
+  full,
   continueRef,
   onContinue,
 }: {
   hiker: Hiker;
   card: PendingCraft['options'][number] | undefined;
+  /** Their bag has no room: it waits on the tile (a Present's second item). */
+  full: boolean;
   continueRef: RefObject<HTMLButtonElement>;
   onContinue(): void;
 }) {
@@ -751,7 +824,8 @@ function Kept({
         <span>
           <b>{def?.name.toUpperCase() ?? 'ITEM'}</b>
           <small>
-            {card?.quality ? `Quality ${card.quality} · ` : ''}into {hiker.name}’s bag
+            {card?.quality ? `Quality ${card.quality} · ` : ''}
+            {full ? 'waits on the tile' : `into ${hiker.name}’s bag`}
           </small>
         </span>
       </div>

@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { TRAIT_LIST, TRAITS } from '../../content/traits';
-import { HOLIDAY_TRAITS } from '../../content/traits/holiday';
+import { FIXED_TRAITS } from '../../content/traits/fixed';
 import { iconFile, kebabName } from '../../content/traits/icons';
 import { fixtureGame, fixtureHiker, hiker } from '../../engine/test/fixtures';
 import { BADGE_COLORS, traitBadges, type BadgeInfo } from './badges';
@@ -15,10 +15,10 @@ const ON_DISK = Object.keys(import.meta.glob('/public/assets/traits/*.png')).map
 );
 
 describe('trait icon files', () => {
-  /** The holiday hikers' traits: no art yet, so their badges show initials (holiday-hikers-2). */
-  const AWAITING_ART = HOLIDAY_TRAITS.map((d) => d.id);
+  /** Traits built into a hiker: no art yet, so their badges show initials (85, section 6.1). */
+  const AWAITING_ART = FIXED_TRAITS.map((d) => d.id);
 
-  it('every trait has an icon file, except the holiday traits and new Skill Trails steps', () => {
+  it('every trait has an icon file, except the built-in traits and new Skill Trails steps', () => {
     // Skill Trails steps with no icon yet draw their class glyph (Phase 10.7; Wyatt is painting them).
     const missing = TRAIT_LIST.filter((def) => !ON_DISK.includes(iconFile(def)))
       .filter((d) => !d.area)
@@ -30,10 +30,7 @@ describe('trait icon files', () => {
       }
     }
     // When Wyatt sends them, they're named after the trait.
-    expect(iconFile(TRAITS.giftWrapper!)).toBe('gift-wrapper');
-    expect(iconFile(TRAITS.downTheChimney!)).toBe('down-the-chimney');
-    expect(iconFile(TRAITS.checkingItTwice!)).toBe('checking-it-twice');
-    expect(iconFile(TRAITS.wreckTheHalls!)).toBe('wreck-the-halls');
+    expect(iconFile(TRAITS.twoSizesTooSmall!)).toBe('two-sizes-too-small');
   });
 
   it('every icon file belongs to a trait', () => {

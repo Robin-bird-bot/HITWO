@@ -8,7 +8,7 @@
  * it's tested.
  */
 import { ITEMS } from '../../content';
-import { presentName } from '../../content/items/presents';
+import { insideOf, presentName } from '../../content/items/presents';
 import {
   choiceOfUse,
   hikersOnTile,
@@ -58,7 +58,7 @@ export function packClick(state: GameState, hiker: Hiker, itemUid: string): Pack
     case 'present':
       return now(
         { type: 'openPresent', hikerId: hiker.id, itemUid },
-        `Opened the ${presentName(item.grade)}.`,
+        `Opened the ${presentName(insideOf(item))}.`,
       );
     case 'food': {
       const last = (item.bitesLeft ?? 1) <= 1;

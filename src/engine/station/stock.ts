@@ -172,9 +172,13 @@ export function pickFrom(
 
 /** Rocco's log: all of it if it fits, otherwise the least used or lost (ties at random). */
 export function fromUsedOrLost(state: GameState, slots: number): ItemId[] {
-  // Never a Present (they're only wrapped by Gift Wrapper), even from an older log.
+  // Never a Present or a chocolate (only the holiday hikers make them), even from an older log.
   const log = Object.entries(state.usedOrLost ?? {}).filter(
-    ([id]) => !!ITEMS[id] && ITEMS[id]?.type !== 'present' && !state.custom?.itemsOff.includes(id),
+    ([id]) =>
+      !!ITEMS[id] &&
+      ITEMS[id]?.type !== 'present' &&
+      !ITEMS[id]?.notSold &&
+      !state.custom?.itemsOff.includes(id),
   );
   // Shuffled first, so the stable sort breaks ties at random.
   const order = shuffle(state.rng, log).sort((a, b) => a[1] - b[1]);

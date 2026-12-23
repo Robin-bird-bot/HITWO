@@ -29,6 +29,8 @@ import {
   fireTileEat,
   fireAction,
   bitesAtOnce,
+  keepsBite,
+  sparedBadChocolate,
   eatBonusParts,
   lastBiteParts,
 } from '../effects';
@@ -36,7 +38,7 @@ import { biteAppetiteFor, type NumberWhy } from '../items/effective';
 import type { EatContext } from '../effects';
 import { hikersOnTile } from '../map';
 import { pushEvent } from '../log';
-import { qualityOf } from '../items/make';
+import { fullBitesOf, qualityOf } from '../items/make';
 import { valueAt } from '../items/quality';
 import { removeItem } from '../items/wear';
 import { noteGone } from '../items/gone';
@@ -88,7 +90,7 @@ export function applyEat(state: GameState, action: EatAction): void {
   const def = item && ITEMS[item.itemId];
   if (!item || !def) return;
   const quality = qualityOf(item);
-  const fullBites = Math.max(1, valueAt(def.bites ?? 1, quality));
+  const fullBites = fullBitesOf(item, def);
   const bitesLeft = Math.max(1, item.bitesLeft ?? fullBites);
   let keep = false;
   let ateAppetite = false;
@@ -98,7 +100,7 @@ export function applyEat(state: GameState, action: EatAction): void {
   let counting = false;
   // The eater's bonuses, each added once to the next Appetite this eat gives:
   // Food Fiend's each time, and the last bite's (59, section 16).
-  let extras: NumberWhy[] = eatBonusParts(state, hiker);
+  let extras: NumberWhy[] = eatBonusParts(state, hiker, item);
   const takeExtras = () => {
     const now = extras;
     extras = [];
@@ -121,6 +123,8 @@ export function applyEat(state: GameState, action: EatAction): void {
   const madeValue = (key: string) => made.find((m) => m.values?.[key] !== undefined)?.values?.[key];
   const e: EatContext = {
     hiker,
+    item,
+    spared: () => sparedBadChocolate(state, hiker),
     v: (key) => madeValue(key) ?? valueAt(def.values?.[key], quality),
     bitesLeft,
     firstBite: bitesLeft >= fullBites,
@@ -233,9 +237,11 @@ export function applyEat(state: GameState, action: EatAction): void {
   }
   if (def.oneBiteADay) item.lastBiteDay = state.day;
 
+  // Feaster IV: now and then this bite isn't used up.
+  if (keepsBite(state, hiker, item)) keep = true;
   const ctx = effectContext(state, hiker);
   for (const source of effectSourcesFor(state, hiker))
-    source.hooks.onEat?.({ itemId: item.itemId, drink: !!def.drink, gave }, ctx);
+    source.hooks.onEat?.({ itemId: item.itemId, item, drink: !!def.drink, gave }, ctx);
   // Which bites these were: a kept bite (Costco Sample) isn't used up, so it's never the last.
   const finished = !keep && bitesLeft - 1 - extra <= 0;
   fireTileEat(
@@ -255,6 +261,8 @@ export function applyEat(state: GameState, action: EatAction): void {
   noteEat(state, hiker);
 
   if (keep) {
+    // As many left as before, whatever the bite did to its Quality.
+    item.bitesLeft = bitesLeft;
     pushEvent(state, { kind: 'biteKept', hikerId: hiker.id, itemId: item.itemId });
     return;
   }

@@ -66,14 +66,7 @@ import {
 } from './actions/craft';
 import { applyAbandon, validateAbandon } from './actions/abandon';
 import { applyFound, validateFound } from './actions/found';
-import {
-  applyOpen,
-  applyPresentTake,
-  applyWrap,
-  validateOpen,
-  validatePresentTake,
-  validateWrap,
-} from './actions/presents';
+import { applyOpen, applyWrap, validateOpen, validateWrap } from './actions/presents';
 import { applyTactical, validateTactical } from './actions/tactical';
 import { scoutAround } from './traits/reveal';
 import { applyPick, pickReason } from './traits/levelUp';
@@ -137,6 +130,7 @@ import {
   validateOpenGeoCache,
   validatePickCapsule,
 } from './challenges/geoCache';
+import { pickUpWaiting } from './items/waiting';
 
 /** What can happen while a scavenge is open (plus the debug tools). */
 const SCAVENGE_STEPS = new Set<Action['type']>([
@@ -258,11 +252,9 @@ export function validateAction(state: GameState, action: Action): string | null 
     action.type !== 'craftFlip' &&
     action.type !== 'debug'
   ) {
-    return 'Finish crafting first: keep one of the cards.';
-  }
-  // So does a Choosy hiker's Present.
-  if (state.presentPick && action.type !== 'presentTake' && action.type !== 'debug') {
-    return 'Pick an item from the Present first.';
+    return state.crafting.present
+      ? 'Finish opening the Present first: keep one of the cards.'
+      : 'Finish crafting first: keep one of the cards.';
   }
   // Pass and play (72, section 3.4): only the hikers who are up act.
   const turn = turnReason(state, action);
@@ -324,8 +316,6 @@ export function validateAction(state: GameState, action: Action): string | null 
       return validateWrap(state, action) ?? null;
     case 'openPresent':
       return validateOpen(state, action) ?? null;
-    case 'presentTake':
-      return validatePresentTake(state, action) ?? null;
     case 'buy':
       return validateBuy(state, action) ?? null;
     case 'sell':
@@ -487,9 +477,6 @@ export function applyAction(state: GameState, action: Action): GameState {
       break;
     case 'openPresent':
       applyOpen(draft, action);
-      break;
-    case 'presentTake':
-      applyPresentTake(draft, action);
       break;
     case 'foundPlace':
       applyFound(draft, action);
@@ -653,6 +640,8 @@ export function applyAction(state: GameState, action: Action): GameState {
   }
   // The results table's running totals by hiker (55, section 7.3).
   countAction(draft, state, action);
+  // Something left on a tile for want of room goes in a bag that has it now (85, section 2.2).
+  pickUpWaiting(draft);
   // A minigame challenge that just opened: Minigame Master may pass it without playing.
   passIfMastered(draft);
   // Scouts see the nodes around wherever they are now.

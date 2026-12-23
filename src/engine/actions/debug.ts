@@ -10,7 +10,6 @@ import { rollStock } from '../station/stock';
 import { fullCounters, makeItem, qualityOf } from '../items/make';
 import { makePresent } from '../items/presents';
 import { presentName } from '../../content/items/presents';
-import { rollWishLists } from '../items/wishLists';
 import { BALANCE } from '../../config/balance';
 import { injuryLimit, rulesFor, sectionRowsFor } from '../../config/difficulty';
 import { CARDS } from '../../content/challenges';
@@ -34,7 +33,7 @@ import { addInjury, changeStat } from '../stats';
 import { resourceCount, resourceLimit } from '../inventory';
 import { pushEvent } from '../log';
 import { adjacentTileIds } from '../map';
-import type { BiomeId, DebugOp, GameState, ItemInstance, NodeType } from '../types';
+import type { BiomeId, DebugOp, GameState, ItemInstance, NodeType, PresentInside } from '../types';
 import { canAddSlot } from '../traits/slots';
 import { setDaily } from '../traits/daily';
 import { biomeOfSection, lastSectionIndex, sectionShape } from '../run';
@@ -644,20 +643,16 @@ export function applyDebug(state: GameState, op: DebugOp): void {
     case 'givePresent': {
       const hiker = state.hikers.find((h) => h.id === op.hikerId);
       if (!hiker) return;
-      const colorway = Math.min(BALANCE.presents.colorways, Math.max(1, Math.round(op.colorway)));
-      hiker.inventory.bag.push(makePresent(state, op.grade, { colorway, prefix: 'debug' }));
-      pushEvent(state, { kind: 'debug', note: `Gave ${hiker.name} a ${presentName(op.grade)}` });
-      break;
-    }
-    case 'setWishLists': {
-      const hiker = state.hikers.find((h) => h.id === op.hikerId);
-      if (!hiker) return;
-      hiker.wishLists = op.lists
-        ? { small: [...op.lists.small], big: [...op.lists.big] }
-        : rollWishLists(state.rng);
+      const inside: PresentInside = {
+        color: op.color,
+        tier: op.tier,
+        quality: op.quality,
+        ...(op.color === 'green' ? { type: op.itemType ?? 'food' } : {}),
+      };
+      hiker.inventory.bag.push(makePresent(state, inside, 'debug'));
       pushEvent(state, {
         kind: 'debug',
-        note: `${hiker.name}’s wish lists ${op.lists ? 'set' : 'rolled again'}`,
+        note: `Gave ${hiker.name} a Tier ${op.tier} ${presentName(inside)}`,
       });
       break;
     }

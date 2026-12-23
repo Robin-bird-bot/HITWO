@@ -15,6 +15,8 @@ export function foodAppetiteEstimate(def: ItemDef, quality: Quality): number {
   for (let left = bites; left >= 1; left--) {
     const e: EatContext = {
       hiker: { family: 'human' } as Hiker,
+      item: { uid: '', itemId: def.id, quality },
+      spared: () => false,
       v: (key) => valueAt(def.values?.[key], quality),
       bitesLeft: left,
       firstBite: left === bites,

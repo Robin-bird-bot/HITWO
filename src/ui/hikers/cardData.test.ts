@@ -2,7 +2,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { CLASS_COLORS } from '../../content/classes';
-import { ROSTER, type RosterHiker } from '../../content/roster';
+import { ROSTER } from '../../content/roster';
+import { addWipHiker, NEW_HIKER } from '../../content/wipHiker.testkit';
 import { TREES_BY_HIKER } from '../../content/trails/trees';
 import { CLASS_IDS } from '../../engine/types';
 import {
@@ -90,26 +91,26 @@ describe('the front', () => {
   });
 
   it('a locked hiker shows nothing but “Locked”', () => {
-    // Lelf is still WIP (Mitchell has trees since Dec 9, 58).
-    const locked = card('lelf');
+    addWipHiker();
+    const locked = card(NEW_HIKER);
     expect(locked).toMatchObject({ name: 'Locked', locked: true, roles: [], badges: [], bag: '' });
     expect(locked.title).toBeUndefined();
   });
 
-  it('the old cards (for the locked hikers’ later trees): an open slot, a setting', () => {
-    const unlocked = (id: string, extra?: RosterHiker['slots'][number]) => {
-      const h = ROSTER.find((x) => x.id === id)!;
-      const rest = { ...h, slots: [...h.slots, ...(extra ? [extra] : [])] };
-      delete rest.wip;
-      return hikerCardData(rest);
-    };
-    expect(
-      unlocked('lelf', { type: 'T/U', traitId: null }).badges.find((b) => b.shape === 'empty'),
-    ).toMatchObject({
+  it('the old cards (a hiker with slots and no Skill Trails; none since Dec 22): an open slot', () => {
+    const old = hikerCardData({
+      ...ROSTER.find((x) => x.id === 'lelf')!,
+      id: 'someoneNew',
+      slots: [
+        { type: 'T', traitId: 'alphaDog' },
+        { type: 'T/U', traitId: null },
+      ],
+    });
+    expect(old.badges.find((b) => b.shape === 'empty')).toMatchObject({
       name: 'Open slot',
       kindWord: 'Trail or Utility slot',
     });
-    expect(unlocked('lelf').rows.at(-1)?.name).toBeTruthy();
+    expect(old.rows.at(-1)?.name).toBeTruthy();
   });
 
   it('titles use a plain apostrophe, for the pixel font', () => {
@@ -123,7 +124,8 @@ describe('the starting bag in words', () => {
     expect(card('ellie').bag).toBe('');
     expect(card('mom').bag).toBe('1 random Tier 1 blueprint');
     expect(card('gdog').bag).toBe('2 random Tier 1 food blueprints');
-    expect(bagWords({ presents: 2 })).toBe('2 Presents');
+    expect(card('grammyClause').bag).toBe('2 Red Presents');
+    expect(card('grinch').bag).toBe('1 Red Present');
     expect(bagWords({})).toBe('');
   });
 });
@@ -192,7 +194,6 @@ describe('the card', () => {
     expect(card('kai').collector).toEqual({ no: 18, of });
     expect(card('bossGracie').collector).toEqual({ no: 19, of });
     expect(card('loki').collector).toEqual({ no: 20, of });
-    expect(card('lelf').collector).toBeUndefined();
     expect(card('coco').collector).toEqual({ no: 27, of });
     expect(card('muffin').collector).toEqual({ no: 28, of });
     expect(card('pepper').collector).toEqual({ no: 32, of });
@@ -204,7 +205,11 @@ describe('the card', () => {
     expect(['showqueenGdog', 'modernArtErin'].map((id) => card(id).collector)).toEqual(
       [38, 39].map((no) => ({ no, of })),
     );
-    expect(of).toBe(39);
+    // Dec 22 (85, section 1): No. 40 to 43.
+    expect(['grammyClause', 'lelf', 'redolf', 'grinch'].map((id) => card(id).collector)).toEqual(
+      [40, 41, 42, 43].map((no) => ({ no, of })),
+    );
+    expect(of).toBe(43);
   });
 
   it('in a spot, the path rows pick the starting trait; the picked one is marked', () => {
@@ -271,7 +276,8 @@ describe('the card', () => {
   });
 
   it('a locked hiker can be lifted and turned: the back says their paths come later', () => {
-    const out = html({ hikerId: 'lelf', turn: 180, onPress: () => {} });
+    addWipHiker();
+    const out = html({ hikerId: NEW_HIKER, turn: 180, onPress: () => {} });
     expect(out).toContain('Their paths come in a later update.');
     expect(out).toContain('role="button"');
   });
@@ -285,11 +291,11 @@ describe('the card', () => {
   });
 
   it('a WIP card: no button, no name, no back; its banner says WIP (49, section 3.2)', () => {
-    // Lelf is still WIP (Mitchell has trees since Dec 9, 58).
-    const out = html({ hikerId: 'lelf' });
+    addWipHiker();
+    const out = html({ hikerId: NEW_HIKER });
     expect(out).toContain('>WIP<');
     expect(out).not.toContain('role="button"');
-    expect(out).not.toContain('LELF');
+    expect(out).not.toContain('SOMEONE');
     expect(out).not.toContain('STARTING BAG');
   });
 

@@ -1,4 +1,4 @@
-/* Opening a Present, picking from one (Choosy), and smashing one (Wreck the Halls). Stage pixels. */
+/* Opening a Yellow or Black Present. Stage pixels. */
 
 .screen {
   position: absolute;
@@ -15,7 +15,6 @@
 
 .veil {
   position: absolute;
-  inset: 0;
   background: rgba(17, 22, 20, 0.78);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
@@ -94,22 +93,6 @@
   align-items: center;
 }
 
-.pick {
-  padding: 0;
-  border: 0;
-  border-radius: 18px;
-  background: none;
-  cursor: pointer;
-  transition: transform 0.15s ease-out;
-}
-
-.pick:hover,
-.pick:focus-visible {
-  transform: translateY(-8px) scale(1.03);
-  outline: 3px solid #e9b44c;
-  outline-offset: 4px;
-}
-
 .footer {
   position: relative;
   display: flex;
@@ -145,47 +128,51 @@
   outline-offset: 3px;
 }
 
+/* The phone stage is 440 tall: everything smaller, and closer together. */
+.screen[data-phone] {
+  gap: 10px;
+}
+
+.screen[data-phone] .title {
+  font-size: 24px;
+}
+
+.screen[data-phone] .stack {
+  min-height: 262px;
+}
+
+.screen[data-phone] .box {
+  width: 200px;
+  height: 200px;
+}
+
+.screen[data-phone] .glow {
+  width: 260px;
+  height: 260px;
+  margin: -130px 0 0 -130px;
+}
+
+.screen[data-phone] .cards {
+  gap: 18px;
+}
+
+.screen[data-phone] .footer {
+  gap: 6px;
+  min-height: 72px;
+}
+
+.screen[data-phone] .hint {
+  font-size: 15px;
+}
+
+.screen[data-phone] .nice {
+  height: 46px;
+}
+
 /* Skipped, or reduced motion: everything at its end, right away. */
 .screen[data-still] *,
 .screen[data-still] .footer {
   animation: none !important;
-}
-
-/* ── Wreck the Halls ── */
-
-.smash {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: calc(var(--layer-windows) + 15);
-  width: 0;
-  height: 0;
-  pointer-events: none;
-}
-
-.smashBox {
-  position: absolute;
-  left: -130px;
-  top: -130px;
-  width: 260px;
-  height: 260px;
-  object-fit: contain;
-  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.45));
-  animation:
-    shake calc(var(--smash) * 0.35) ease-in-out both,
-    burst calc(var(--smash) * 0.4) ease-out calc(var(--smash) * 0.35) forwards;
-}
-
-.confetti {
-  position: absolute;
-  left: -6px;
-  top: -6px;
-  width: 12px;
-  height: 8px;
-  border-radius: 2px;
-  opacity: 0;
-  animation: confetti calc(var(--smash) * 0.65) cubic-bezier(0.15, 0.7, 0.3, 1)
-    calc(var(--smash) * 0.35) both;
 }
 
 @keyframes fade {
@@ -242,27 +229,6 @@
     opacity: 0;
     transform: scale(0.85);
     visibility: hidden;
-  }
-}
-
-@keyframes burst {
-  to {
-    opacity: 0;
-    transform: scale(1.5);
-  }
-}
-
-@keyframes confetti {
-  0% {
-    opacity: 1;
-    transform: translate(0, 0) rotate(0);
-  }
-  80% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(var(--dx), var(--dy)) rotate(var(--spin));
   }
 }
 

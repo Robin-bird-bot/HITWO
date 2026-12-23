@@ -359,6 +359,19 @@ export const MapTile = memo(function MapTile({
       {tile.scan && !tile.visited && !(tile.scan.seeker && cardOut) && (
         <ScanBadge scan={tile.scan} />
       )}
+      {/* Red Nose: a red ! until the challenge is known, where its poster's icon would be, or on
+          the edge when the tile has another icon there (85, section 5.2). */}
+      {tile.challengeSensed && !tile.visited && !cardOut && !tile.scan?.has && (
+        <div
+          className={rowCount > 0 ? styles.scan : styles.sensed}
+          data-sensed=""
+          data-has="true"
+          style={{ background: SCAN_LOOK.challenge.bg }}
+          {...tipProps('Red Nose: a challenge here.')}
+        >
+          <span className={styles.scanBang}>!</span>
+        </div>
+      )}
 
       {tile.shelters?.length && illustrated ? (
         // Illustrated: a small tent stamp beside the hex (Phase 10.6).
@@ -675,7 +688,11 @@ function ScanBadge({ scan }: { scan: NonNullable<Tile['scan']> }) {
   }
   if (!scan.has) {
     return (
-      <div className={styles.scan} data-has="false" {...tipProps('Scouted: no challenge here.')}>
+      <div
+        className={styles.scan}
+        data-has="false"
+        {...tipProps(`${scan.sensed ? 'Red Nose' : 'Scouted'}: no challenge here.`)}
+      >
         <Icon name="check" size={13} strokeWidth={3} />
       </div>
     );

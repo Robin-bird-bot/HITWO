@@ -23,13 +23,16 @@
  *   a faint light glow; hovering it says why ("+1 from Meatball Soup").
  *
  * Every size comes from the card's width (the mock is 220 wide). A Present
- * keeps its wrapping: its picture in full color, its grade in the strip.
+ * keeps its wrapping: its picture in full color, with its own tier, Quality
+ * and what's inside. So does an Advent Chocolate (85, sections 2 and 4.5).
  */
 import { useState, type CSSProperties } from 'react';
 import { ASSETS } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content';
-import { GRADE_TAG, presentArt } from '../../content/items/presents';
+import { ADVENT_CHOCOLATE, chocolateLine } from '../../content/items/adventChocolate';
+import { artOf } from '../../content/items/artOf';
+import { insideOf, presentExtras, presentLine, presentName } from '../../content/items/presents';
 import {
   counterRange,
   hasMana,
@@ -126,17 +129,22 @@ export function ItemCard({
   const def = ITEMS[itemId];
   const look = def ? deviceLook(def) : null;
   const isPresent = def?.type === 'present';
-  const artName = def ? (isPresent ? presentArt(item) : def.art) : undefined;
+  /** A Present's own color, tier and Quality (85-holiday-hikers-skill-trails.md, section 2). */
+  const inside = isPresent ? insideOf(item) : undefined;
+  /** Its picture in full color: its wrapping is its own. */
+  const fullColor = isPresent || itemId === ADVENT_CHOCOLATE;
+  const artName = def ? artOf(def, item) : undefined;
   // The greens use the pixel version where there is one (59, section 15).
   const green = useGreenArt(
-    artName && !isPresent ? ASSETS.itemPixelSource(artName) : undefined,
+    artName && !fullColor ? ASSETS.itemPixelSource(artName) : undefined,
     GREEN_PX,
   );
 
   // An item with a fixed Quality (or none) has nothing left to roll.
   const unrolled = !!def && unrolledProp && hasQuality(def) && !def.fixedQuality;
-  const quality =
-    def && hasQuality(def)
+  const quality = inside
+    ? inside.quality
+    : def && hasQuality(def)
       ? unrolled
         ? undefined
         : (shown ?? qualityOf({ itemId, ...(item ?? {}) }))
@@ -158,20 +166,29 @@ export function ItemCard({
   }
 
   if (!def || !look) return null;
-  const parts = unrolled
-    ? [itemRangeText(def, nodeOfItem(item))]
-    : itemTextParts(def, quality, nodeOfItem(item), numbers && numberChanges(numbers));
+  // A Present and a chocolate say what's in them; every other item says what its kind does.
+  const own = inside
+    ? [presentLine(inside), ...presentExtras(inside)].join(' ')
+    : itemId === ADVENT_CHOCOLATE
+      ? chocolateLine(item)
+      : undefined;
+  const name = item?.present ? presentName(inside) : def.name;
+  const parts = own
+    ? [own]
+    : unrolled
+      ? [itemRangeText(def, nodeOfItem(item))]
+      : itemTextParts(def, quality, nodeOfItem(item), numbers && numberChanges(numbers));
   const effect = parts.map((p) => (typeof p === 'string' ? p : p.text)).join('');
   const H = Math.round(W * 1.4);
-  const tier = isPresent ? null : TIER_LOOK[def.tier];
-  const gradeTag = isPresent ? GRADE_TAG[item?.grade ?? 'plain'] : null;
+  const tierNo = inside?.tier ?? def.tier;
+  const tier = TIER_LOOK[tierNo];
   const shell = {
     '--l': look.light,
     '--d': look.dark,
     '--a': look.bright,
   } as CSSProperties;
 
-  const label = `${def.name}${gradeTag ? `, ${gradeTag}` : !isPresent && def.tier > 1 ? `, Tier ${TIER_LOOK[def.tier]?.numeral ?? def.tier}` : ''}${
+  const label = `${name}${tierNo > 1 ? `, Tier ${tier?.numeral ?? tierNo}` : ''}${
     unrolled ? ', Quality not rolled yet' : quality ? `, Quality ${quality}` : ''
   }${
     countWord && max
@@ -183,7 +200,7 @@ export function ItemCard({
 
   /** The art on the screen: green pixels, a full-color Present, or the type's icon until then. */
   const art = (size: number, top: number, left0: number) =>
-    isPresent && artName ? (
+    fullColor && artName ? (
       <img
         className={styles.present}
         src={ASSETS.itemArt(artName)}
@@ -226,11 +243,11 @@ export function ItemCard({
     return (
       <div
         className={`${styles.mini} ${className ?? ''}`}
-        data-tier={tier ? def.tier : undefined}
+        data-tier={tier ? tierNo : undefined}
         style={{ ...shell, width: W, height: H, borderRadius: 10 * m, ...style }}
         role="img"
         aria-label={label}
-        title={`${def.name}: ${effect}`}
+        title={`${name}: ${effect}`}
       >
         <div
           className={styles.face}
@@ -255,7 +272,7 @@ export function ItemCard({
 
   // ── The full card (220 × 308 in the mock). ──
   const k = W / CARD.width;
-  const fit = cardFit(def.name, effect);
+  const fit = cardFit(name, effect);
   const brackets = { w: fit.art + 14, h: fit.art + 4 };
   const screenW = W - 34 * k;
   const nubs = [
@@ -266,7 +283,7 @@ export function ItemCard({
   return (
     <div
       className={`${styles.card} ${className ?? ''}`}
-      data-tier={tier ? def.tier : undefined}
+      data-tier={tier ? tierNo : undefined}
       style={
         {
           ...shell,
@@ -328,11 +345,6 @@ export function ItemCard({
                 {tier.numeral}
               </span>
             )}
-            {gradeTag && (
-              <span className={styles.chip} style={{ padding: `${1 * k}px ${5 * k}px` }}>
-                {gradeTag}
-              </span>
-            )}
           </div>
           <div
             className={styles.brackets}
@@ -358,7 +370,7 @@ export function ItemCard({
               fontSize: fit.nameSize * k,
             }}
           >
-            {def.name.toUpperCase()}
+            {name.toUpperCase()}
           </div>
           <div
             className={styles.text}
@@ -402,7 +414,7 @@ export function ItemCard({
                     ))}
                   </div>
                 </>
-              ) : isPresent ? null : (
+              ) : (
                 'NO QUALITY'
               )}
             </div>

@@ -3454,6 +3454,117 @@ export const BALANCE = {
     },
 
     /**
+     * Grammy Clause (85-holiday-hikers-skill-trails.md, sections 3 and 7).
+     * Wyatt's numbers but where it says TODO. Each list is a value a level.
+     */
+    grammyClause: {
+      /** Red Present: resources of one type, and the Quality added on every tier. */
+      red: { cost: [5, 4, 4, 3, 3], quality: [0, 0, 1, 1, 2] },
+      /** Red Present II and III: the cost at Tier II and III, and the highest Quality. */
+      redII: { cost: [6, 5, 4, 3], limit: [2, 3, 4, 5] },
+      redIII: { cost: [7, 6, 5, 4], limit: [2, 3, 4, 5] },
+      /** Red Present IV: how many of the deal's outer rows are another type. */
+      redIV: { rows: [1, 2] },
+      /** Yellow Present: how many of the same resource, and pairs for Tiers II and III. */
+      yellow: {
+        same: 3,
+        /** An item's chance to be a tier higher. TODO(wyatt): [25%], [50%]. */
+        higherChance: [0, 0.25, 0.25, 0.5],
+        /** The opener's Morale it takes. */
+        atMorale: [10, 10, 8, 8],
+      },
+      yellowII: { pairs: 2, atMorale: [10, 8] },
+      yellowIII: { pairs: 3, atMorale: [10, 8] },
+      /** Yellow Present IV: the deal's cards are one type, then a type a row. */
+      yellowIV: { grid: ['one', 'rows'] },
+      /** Purple Present: different resources, the Quality added, and the flips that don't lose any. */
+      purple: {
+        cost: [5, 5, 5, 4, 4],
+        quality: [0, 1, 1, 1, 1],
+        keep2nd: [false, false, true, true, true],
+        keep3rd: [false, false, false, false, true],
+      },
+      purpleII: { cost: [6, 6, 5, 5, 4], limit: [3, 4, 4, 5, 5] },
+      purpleIII: { cost: [7, 7, 6, 6, 5], limit: [3, 4, 4, 5, 5] },
+      /** Purple Present IV: how long the opener's good condition lasts. */
+      purpleIV: {
+        last: [
+          { n: 1, unit: 'phases' },
+          { n: 2, unit: 'phases' },
+          { n: 1, unit: 'days' },
+        ],
+      },
+    },
+    /** Lelf (85, sections 4 and 7). Wyatt's numbers but where it says TODO. */
+    lelf: {
+      /** Present Peeker: the Energy to open one, her Morale, and her tile's. */
+      peeker: { energy: [1, 0, 0, 0, 0], morale: [0, 0, 1, 2, 2], tile: [0, 0, 0, 0, 1] },
+      peekerII: { xp: [5, 10, 15] },
+      peekerIII: { flips: [1, 2, 3] },
+      peekerIV: { keeps: 1 },
+      /** Little Labourer: Choice cards are this much likelier. TODO(wyatt): [×2], [×3]. */
+      labourer: { choiceWeight: [2, 3, 3], pickOfTheWild: [false, false, true] },
+      /** Little Labourer II, off: what she picks comes doubled, or tripled. TODO(wyatt): the chances. */
+      labourerII: { times: 2, tripleChance: [0, 0.25, 0.5, 0.75] },
+      /** Wittle Workshop: the Quality a Green Present loses, and the resources it saves. */
+      workshop: { qualityDrop: [2, 1, 1, 0], lessCost: [0, 0, 1, 1] },
+      labourerIII: { resources: [1, 2] },
+      /** Advent Calendar: a Quality 1, 2 and 5 chocolate's Appetite. */
+      advent: { q1: [0, 1, 2, 2], q2: [1, 1, 2, 2], q5: [1, 1, 1, 2] },
+      /** Advent Calendar II: 1 more bite, and how long a chocolate's condition lasts. */
+      adventII: {
+        bites: 1,
+        last: [
+          { n: 1, unit: 'phases' },
+          { n: 2, unit: 'phases' },
+          { n: 1, unit: 'days' },
+        ],
+      },
+      /** Advent Calendar III: who gets no bad conditions from them. */
+      adventIII: { who: ['self', 'tile', 'party'] },
+      /** Advent Calendar IV: who else gets one each morning. */
+      adventIV: { who: ['tile', 'party'] },
+    },
+    /** Redolph (85, sections 5 and 7). Wyatt's numbers but where it says TODO. */
+    redolf: {
+      /** Sleigh Puller: Appetite off a Move All with this many others. */
+      sleigh: { less: [1, 2], with: 3 },
+      /** Sleigh Puller III: whether the move again costs no Appetite, and how far it goes. */
+      sleighIII: { free: [false, true, true], reach: [1, 1, 2] },
+      /** Sleigh Puller IV: how far the ride goes, and how often. */
+      sleighIV: { reach: 2, per: ['biome', 'day'] },
+      /** Red Nose: a tile's chance each phase. TODO(wyatt): [45%] to 100%. */
+      noseChance: [0.45, 0.55, 0.65, 0.75, 1],
+      /** Red Nose II: a red ! tile's chance to show its challenge. TODO(wyatt): [25%] to [85%]. */
+      noseIIChance: [0.25, 0.45, 0.65, 0.85],
+      /** Stuffed Stocking: more items and resources. */
+      stocking: { items: [1, 1, 2, 2], resources: [0, 2, 2, 5] },
+      /** Express Delivery: 1 tile, then Express Delivery III's. */
+      express: 1,
+      expressReach: [2, 3, Infinity],
+    },
+    /** The Grinch (85, sections 6 and 7). Wyatt's numbers but where it says TODO. */
+    grinch: {
+      feaster: { appetite: 2, energy: [0, 1] },
+      /** Feaster II: more from food of Quality 1; III: up to this Quality. */
+      feasterII: { appetite: [1, 1, 2], energy: [0, 1, 1], upTo: 1 },
+      feasterIII: { upTo: [2, 3] },
+      /** Feaster IV: the chance a bite isn't used up. TODO(wyatt): [15%], [25%], [35%]. */
+      feasterIV: { quality: 1, keepBite: [0, 0.15, 0.25, 0.35] },
+      slop: { quality: [3, 4, 5] },
+      slopII: { morale: [1, 2, 3] },
+      black: { quality: [1, 2, 3] },
+      grouch: { atLeast: [10, 9, 8] },
+      grouchII: { atMost: [0, 1, 2] },
+      /** Rotten: Luck at Morale 0 and at 10. TODO(wyatt): Levels 3 and 4 (85, section 6.5). */
+      rotten: {
+        atZero: [2, 3, 3, 3],
+        atTen: [-2, -2, -1, -1],
+        floorFromFive: [false, false, false, true],
+      },
+      pheromones: { morale: [0, 1, 2, 2], energy: [0, 0, 0, 1] },
+    },
+    /**
      * Modern Art Erin (77, section 2): Scout (Beautiful View), Moneymaker (Art
      * Gallery), Crafter (Up to Interpretation). Wyatt's numbers but where it
      * says TODO.
@@ -4768,62 +4879,37 @@ export const BALANCE = {
      * resource taken, and cards with no resources (caps, items) get none.
      */
     copier: { appetiteEach: 1 },
-    // ── Holiday hikers (Nov 20 update, holiday-hikers-2) ──
-    /** Season of Giving: +1 when someone opens a Present she wrapped; −1 after a day she wrapped none. */
-    seasonOfGiving: { opened: 1, noneWrapped: -1 },
-    /** Holiday Spirit: +1 when a hiker on the tile opens a Present; −1 after a day nobody opened one. */
-    holidaySpirit: { opened: 1, noneOpened: -1 },
-    /** Bah Humbug: +1 each time she opens a Present; −1 when another hiker on her tile Sits by the Fire. */
-    bahHumbug: { opened: 1, fire: -1 },
-    /** Toy Maker: Tools are this many times as likely in the Presents she opens. TODO(wyatt): [3×]. */
-    toyMaker: { toolWeight: 3 },
-    /** Treat Sniffer: Food is this many times as likely in the Presents he opens. TODO(wyatt): [3×]. */
-    treatSniffer: { foodWeight: 3 },
-    /** Choosy: she sees this many items and keeps 1. */
-    choosy: { choices: 3 },
-    /** Spare Parts: resources of her choice for one Present. TODO(wyatt): [2]. */
-    spareParts: { resources: 2 },
-    /** Wreck the Halls: a random whole number of Morale, all equally likely. TODO(wyatt): [3–8]. */
-    wreckTheHalls: { min: 3, max: 8 },
-    /** Present Muncher: a random whole number of Appetite, all equally likely. TODO(wyatt): [0–5]. */
-    presentMuncher: { min: 0, max: 5 },
   },
 
   /**
-   * Presents (Nov 20 update, holiday-hikers-2; 03-items.md, "Presents"): only
-   * Grammy Clause makes them (Gift Wrapper), and they're never in a random pool.
+   * Presents (85-holiday-hikers-skill-trails.md, section 2): only the holiday
+   * hikers' steps make them, and they're never in a random pool. Their
+   * recipes are in `trails.grammyClause` and `trails.lelf`.
    */
   presents: {
-    /** Opening one costs the opener's action and this much Energy. */
-    openEnergy: 1,
-    /**
-     * Which tier is inside, by grade, in percent (the biome's tier doesn't
-     * limit it; 37-item-tiers.md, section 2). TODO(wyatt): plain I [40] II [30]
-     * III [20] IV [10]; the 3-resource wish list III [70] IV [30]. The
-     * 5-resource wish list is always IV (80, section 4).
-     */
-    tierOdds: {
-      plain: { 1: 40, 2: 30, 3: 20, 4: 10 },
-      tier2plus: { 3: 70, 4: 30 },
-      tier3: { 4: 100 },
-    } as Readonly<
-      Record<'plain' | 'tier2plus' | 'tier3', Readonly<Partial<Record<1 | 2 | 3 | 4, number>>>>
-    >,
+    /** Opening one costs the opener's action and this much Energy (Wyatt's 2; Green is Claude's call). */
+    openEnergy: 2,
+    /** A Black Present's (Wyatt, Dec 22). */
+    blackOpenEnergy: 1,
     /** Stations buy Presents. TODO(wyatt): [first guess] they won't. */
     sellable: false,
-    /** Wrapping colorways (1 candy cane, 2 holly, 3 lilac, 4 midnight, 5 berry). */
-    colorways: 5,
-    /** Gift Wrapper's plain recipes: this many of one resource, or of one node's resources, any mix. */
-    sameResource: 3,
-    sameType: 5,
-    /** Grammy's two wish lists: specific resources (repeats allowed), rolled from all 16. */
-    smallWishList: 3,
-    bigWishList: 5,
+    /** Opening one with cards: how many are flipped, and how many are kept (crafting's own). */
+    flips: 3,
+    keeps: 1,
     /**
-     * Crafting XP for a Present, as an item of this tier (action XP, under the
-     * row rule). TODO(wyatt): first guess; a Present has no tier of its own.
+     * A Green Present: how much Quality it loses from the Present it's made
+     * from, never below 1, and what each type takes. TODO(wyatt): the [2].
      */
-    xpTier: 1,
+    green: {
+      qualityDrop: 2,
+      cost: { food: 2, clothes: 2, tool: 2, shelter: 3 },
+    },
+    /**
+     * Advent Chocolates (section 4.5): each bite's Appetite by Quality 1 to 5
+     * before Lelf's levels, and how long its condition lasts before Advent
+     * Calendar II. TODO(wyatt): the [1 phase]. `wrappers`: Wyatt's six.
+     */
+    chocolate: { phases: 1, appetite: [0, 1, 1, 0, 1], bites: 1, wrappers: 6 },
   },
 
   /**
@@ -12243,7 +12329,7 @@ export const BALANCE = {
      * the item flips in like a Mystery Item (520 ms). Choosy's cards are dealt
      * a little apart. Wreck the Halls' confetti burst. TODO(wyatt): first guesses.
      */
-    presentOpen: { shakeMs: 700, popMs: 350, flipMs: 520, dealGapMs: 150, smashMs: 900 },
+    presentOpen: { shakeMs: 700, popMs: 350, flipMs: 520, dealGapMs: 150 },
     /**
      * The reward crates' screen (49-tutorial-gallery-and-rewards.md, section
      * 6.2): the trail blurred and darkened behind; the crates drop in one

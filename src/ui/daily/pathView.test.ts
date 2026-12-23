@@ -68,7 +68,7 @@ describe('the badges (1.2)', () => {
       expect(v.tree?.cls).toBe('hardy');
       expect(html).toContain(`data-tree="${v.tree!.id}"`);
     }
-    expect(html).toContain('aria-label="Nathan’s path"');
+    expect(html).toContain('aria-label="Cody’s path"');
   });
 
   it('Pick: the picked path, else the first', () => {

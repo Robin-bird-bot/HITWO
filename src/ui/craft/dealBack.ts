@@ -11,7 +11,8 @@
  * - **Up to Interpretation's** card (77-new-hikers-citro-tub-and-sounds.md,
  *   section 2.3): its type's back, with "CHANGED".
  *
- * Every other card shows the deal's type.
+ * Every other card shows the deal's type, and each card of a Present its own
+ * (85-holiday-hikers-skill-trails.md, section 2.2; Claude's call).
  */
 import { ITEMS } from '../../content';
 import type { ItemId, ItemType, ItemTypeName } from '../../engine';
@@ -30,8 +31,10 @@ const asNoun = (label: string) => (label === 'Clothes' ? 'CLOTHES' : `A ${label.
 export function dealBack(
   card: { itemId: ItemId; changed?: true; interpreted?: true },
   dealType: ItemTypeName,
+  fromPresent = false,
 ): DealBack {
   const def = ITEMS[card.itemId];
+  if (fromPresent && def) return { type: def.type, ...(def.drink ? { drink: true as const } : {}) };
   if (!card.changed || !def) return { type: dealType };
   const look = def.drink ? DRINK_LOOK : TYPE_LOOK[def.type];
   if (card.interpreted) {

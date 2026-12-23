@@ -224,6 +224,7 @@ export const MORALE_COLORS: Readonly<Record<MoraleTypeId, string>> = {
   energetic: '#4E9A5F',
   wanderlust: '#2F8F9D',
   homebody: '#8A6A3E',
+  stinky: '#6F8F3A',
 };
 const NOT_SET = { key: 'none', name: 'Not set yet', color: '#6B6F78' };
 
@@ -440,7 +441,8 @@ export function pickCount(
   lock: LockFn = WIP_ONLY,
 ): string {
   const locked = list.filter((h) => lock(h.id) !== 'open').length;
-  return `${list.length - locked} to pick from, ${locked} locked${showLocked ? '' : ' (hidden)'}`;
+  const open = `${list.length - locked} to pick from`;
+  return locked ? `${open}, ${locked} locked${showLocked ? '' : ' (hidden)'}` : open;
 }
 
 /** The sidebar's heading: GROUP BY's word (CLASS, MORALE, SPECIES…). */

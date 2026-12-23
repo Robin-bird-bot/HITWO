@@ -16,7 +16,7 @@ The roster: each character's classes, trait slots and starting traits, plus new 
 | Dogs | Ellie, Finn, Cody, Pearl, Brutus | Duke, Scarlet, Sinjon, Hershal, Kai, Boss & Gracie (Duo) |
 | Cats |  | Loki, Coco, Muffin |
 | Plush |  | Pepper, Goldie |
-| Variants |  | Follower Finn (removed Dec 21, spec 79), Agility Finn, Ellie the Devourer (removed Dec 21, spec 79), Nosework Ellie, Prepared Wink, Graduate Mom, Showqueen Gdog, Wywee, Grammy Clause, Lelf, Grinch, Redolf |
+| Variants |  | Follower Finn (removed Dec 21, spec 79), Agility Finn, Ellie the Devourer (removed Dec 21, spec 79), Nosework Ellie, Prepared Wink, Graduate Mom, Showqueen Gdog, Wywee, Grammy Clause, Lelf, Grinch, Redolph |
 
 ## Classes
 
@@ -531,67 +531,30 @@ Variants are costumes or alternate versions of a hiker with a different focus.
 
 ## Holiday hikers
 
-Christmas variants of Gdog, Leah, Ellie and Cody, built to play together. **Grammy Clause** is the heart of the group: she's the only way to make Presents, and the other three each get something special out of opening them. Like every variant, each one can't join with their base hiker (no cloning). In the Family sort they get their own **Holiday** ribbon.
+Christmas variants of Gdog, Leah, Ellie and Cody, built to play together: Grammy Clause makes Presents, Lelf opens them best, Redolph brings them to whoever needs them, and the Grinch eats them. Like every variant, each one can't join with their base hiker (no cloning). In the Family sort they get their own **Holiday** ribbon.
 
-**Presents** are a new item only Grammy Clause can make (see Items). Opening one costs a hiker their action and 1 Energy, and gives a random item from any tier.
+Their old traits, and the old Presents, went on Dec 22 (`85-holiday-hikers-skill-trails.md`).
 
 ### Grammy Clause "The Festive"
 
-Gdog in a Santa suit. She can't craft normal items, only Presents, and she can't open them herself, so she needs the party around her.
-
-- **Variant of:** Gdog. **Class:** Crafter and Support.
-- **Slots:** U, U, U, M.
-
-| Slot | Trait | Kind | Effect |
-| --- | --- | --- | --- |
-| U | Gift Wrapper | *New*, unique | She can only craft Presents, never other items, and can't open Presents. A plain Present costs 3 of the same resource, or 5 resources of the same type (Forest, River, Mountain or Wildlife). Her two **wish lists** make better ones: 3 specific resources for a Tier 2 or 3 Present, or 5 specific resources for a Tier 3 Present. Both lists change after every Present she wraps. |
-| U | Down the Chimney | *New*, unique, usable | Once per day, as a free action, sends a Present from her pack to any hiker, anywhere on the map. |
-| U | Checking It Twice | *New*, unique, usable | Once per day, as a free action, rerolls both of her wish lists. |
-| M | Season of Giving | *New*, open to all | +1 Morale each time someone opens a Present she wrapped. −1 at the start of a day if she wrapped none the day before. |
+- **Variant of:** Gdog. **Class:** Crafter and Jack. **Morale type:** Ambivert.
+- **Skill Trails: spec 85.** Red Present (Crafter), Yellow Present (Crafter), Purple Present (Jack).
 
 ### Lelf "The Little Helper"
 
-Leah as one of Santa's elves. She turns Presents into tools, or back into the resources Grammy needs.
-
-- **Variant of:** Leah. **Class:** Crafter and Support.
-- **Slots:** T, U, U, M.
-
-| Slot | Trait | Kind | Effect |
-| --- | --- | --- | --- |
-| T | Short | Existing, Tier I | Moving costs 1 less Appetite (never below 0). −1 item slot. |
-| U | Toy Maker | *New*, special | Presents she opens hold a Tool \[3×\] as often. |
-| U | Spare Parts | *New*, unique, usable | As a free action, takes apart a Present for \[2\] resources of her choice. |
-| M | Holiday Spirit | *New*, open to all | +1 Morale each time a hiker on her tile opens a Present. −1 at the start of a day after nobody opened one. |
+- **Variant of:** Leah. **Class:** Support, Scavenger and Chef. **Morale type:** Ambivert.
+- **Skill Trails: spec 85.** Present Peeker (Support), Little Labourer (Scavenger), Advent Calendar (Chef).
 
 ### Grinch "The Grumpy"
 
-Ellie, dyed green. She gets the best out of every Present, never shares, and would rather smash a Present than give it away.
+- **Variant of:** Ellie. **Class:** Hardy. **Morale type:** Stinky, hers alone.
+- **Skill Trails: spec 85.** Feaster (Hardy), Slop Lover (Hardy), Grouch (Hardy).
+- **Built in:** Two Sizes Too Small.
 
-- **Variant of:** Ellie. **Class:** Scavenger and Jack.
-- **Slots:** U, U, T/U, M.
+### Redolph "The Rednose Retriever"
 
-| Slot | Trait | Kind | Effect |
-| --- | --- | --- | --- |
-| U | Choosy | *New*, unique | When she opens a Present, she sees 3 random items and keeps 1. |
-| U | Two Sizes Too Small | *New*, unique | She can't give or trade items to other hikers, only receive them. She can still use, drop or sell them. |
-| T/U | Wreck the Halls | *New*, unique, usable | As a free action, destroys a Present in her pack for a random \[3–8\] Morale. |
-| M | Bah Humbug | *New*, special | +1 Morale each time she opens a Present. −1 each time a hiker on her tile Sits by the Fire. |
-
-### Redolf "The Rednose Retriever"
-
-Cody with antlers and a glowing nose. He leads the group through the dark, and eats the wrapping paper.
-
-- **Variant of:** Cody. **Class:** Tank and Scout.
-- **Slots:** T, U, U, M.
-
-| Slot | Trait | Kind | Effect |
-| --- | --- | --- | --- |
-| T | Rednose | *New*, unique | Moving the group at night costs nothing extra, and Fog never hides the tiles next to him. |
-| U | Treat Sniffer | *New*, special | Presents he opens hold Food \[3×\] as often. |
-| U | Present Muncher | *New*, unique, usable | As a free action, eats a Present for a random \[0–5\] Appetite. |
-| M | Holiday Spirit | *New*, open to all | +1 Morale each time a hiker on his tile opens a Present. −1 at the start of a day after nobody opened one. |
-
-**How they play together:** Grammy wraps Presents and sends them anywhere with Down the Chimney. Lelf takes spare ones apart for the resources Grammy needs next (or opens them for tools), Redolf eats them when the group is hungry (or opens them for food), and the Grinch picks the best of 3, though whatever she gets stays with her. When her Morale runs low, she can smash a Present instead.
+- **Variant of:** Cody. **Class:** Leader, Scout and Packer. **Morale type:** Foody.
+- **Skill Trails: spec 85.** Sleigh Puller (Leader), Red Nose (Scout), Express Delivery (Packer).
 
 ## Groups
 
@@ -631,9 +594,8 @@ No group traits for now. Instead, characters who belong together have traits tha
 | Muffin | 1 random Tier 1 tool blueprint |
 | Catie | 1 random Tier 1 blueprint |
 | Erin | 1 random Tier 1 shelter blueprint |
-| Grammy Clause | 2 Presents |
-| Lelf | 1 random Tier 1 tool blueprint |
-| Grinch | 1 Present |
+| Grammy Clause | 2 Red Presents (Tier I, Quality 3) |
+| Grinch | 1 Red Present (Tier I, Quality 1) |
 
 **The old starting items (before Nov 27), kept for reference:** Wyatt, Rain Jacket; Mom, Dog Food; Ellie, Mystery Meat; Finn, Leash; Grandpa Wink, Hiking Stick; Cody, Dill Rolls; Grandpa Sherman, Hardhat; Pearl, Binoculars; Brutus, Pajamas; Duke, Stuffed Animal; Scarlet, Snack Pack; Sinjon, Heavy Jacket; Hershal, Postcard; Kai, Citro Drink; Boss & Gracie, Fanny Pack; Pepper, Light-Up Skechers; Goldie, Cozy Sweater; Loki, Backpack; Coco, Camping Lamp; Melissa, Trail Shoes; Leah, Bandaid; Jackson, Trowel; Anni, Supply Map; Mitchell, Flannel; Nathan, Ukulele; Ben, Survival Kit; Mindy, Hello Kitty Bandaid; Madeline, Wine; Follower Finn, Sack; Agility Finn, Jogging Shoes; Ellie the Devourer, 2 Dog Food; Nosework Ellie, Treasure Map; Prepared Wink, Tent, Binoculars and Scanner; Graduate Mom, Diploma and Wallet; Showqueen Gdog, Fancy Attire; Wywee, Trooper Mask; Redolf, Camping Lamp.
 
@@ -702,10 +664,10 @@ Each hiker has a difficulty rating from 1 to 10: how complicated they are to pla
 | Wyatt | 7 | Hard | Quirky changes every day |
 | Boss & Gracie | 8 | Expert | Duo with a daily switch |
 | Pepper | 9 | Expert | Plush who moves when no one looks |
-| Lelf | 4 | Medium | Presents in, tools or resources out |
-| Redolf | 4 | Medium | Mostly passive; eats spare Presents |
-| Grinch | 5 | Medium | Great opener, but can’t pass items on |
-| Grammy Clause | 6 | Hard | Can only make Presents; the group revolves around her |
+| Lelf | 4 | Medium | Opens Presents best; hands out Advent Chocolates |
+| Redolph | 4 | Medium | Moves the group, and takes Presents to them |
+| Grinch | 5 | Medium | Eats Presents, but can’t pass items on |
+| Grammy Clause | 6 | Hard | Makes Presents; the group revolves around her |
 
 ## Sorting the hiker selection screen
 
@@ -724,7 +686,7 @@ The sort buttons, in order: Default, Family, Class, Traits, Difficulty.
 | Brooks | #3D7EA6 | Mom, Gdog, Grandpa Wink, Pepper, Melissa, Muffin, Coco |
 | Sherman | #D08A2E | Grandpa Sherman, Pearl, Kai, Catie, Mitchell, Nathan, Madeline |
 | Leichty | #4E8F5A | Erin, Jackson, Anni, Boss & Gracie |
-| Holiday | #A8233A | Grammy Clause, Lelf, Grinch, Redolf |
+| Holiday | #A8233A | Grammy Clause, Lelf, Grinch, Redolph |
 | Other | #6B6F78 | Everyone else, including every variant not listed above |
 
 ## Open questions

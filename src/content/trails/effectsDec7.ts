@@ -799,7 +799,7 @@ function surplusSeller(tier: 1 | 2): Hooks {
 const logistics: Hooks = {
   onDrop: (e, ctx) => {
     const def = ITEMS[e.item.itemId];
-    if (!def || (def.type === 'present' && !BALANCE.presents.sellable)) return;
+    if (!def || def.notBought || (def.type === 'present' && !BALANCE.presents.sellable)) return;
     const caps = Math.max(0, ctx.sellPrice(e.item) - atLv(ctx, LOGISTICS, GM.logistics.less));
     if (caps > 0) {
       ctx.gainCaps(caps, 'Long Distance Logistics', (got) => `+${got} caps for the ${def.name}.`);

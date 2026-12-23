@@ -9,12 +9,19 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ITEMS } from '../../content';
+import { ADVENT_CHOCOLATE, chocolateArt } from '../../content/items/adventChocolate';
+import { insideOf, presentExtras, presentLine, presentName } from '../../content/items/presents';
 import { counterRange, fullCounters, itemRangeText, itemText, QUALITIES } from '../../engine';
 import { ItemBack } from '../scavenge/ItemBack';
 import { counterOf, type Counters } from './cardCounter';
 import { CARD, cardFit, fits } from './cardFit';
 import { ItemCard } from './ItemCard';
 import { deviceLook } from './itemLook';
+import type { PresentInside } from '../../engine/types';
+
+const CHOCOLATE_ART = Object.keys(
+  import.meta.glob('/public/assets/items/advent-chocolate/*.png'),
+).map((p) => p.slice('/public/assets/items/'.length));
 
 const card = (
   itemId: string,
@@ -157,7 +164,11 @@ describe('art', () => {
   it('every item has its art (turned green on the card), or the type’s icon instead', () => {
     for (const def of ALL) {
       const look = deviceLook(def);
-      if (def.art && def.type !== 'present') {
+      if (def.id === ADVENT_CHOCOLATE) {
+        // Its wrappers, in their own folder, in full color (85, section 4.4).
+        for (let w = 1; w <= 6; w++)
+          expect(CHOCOLATE_ART).toContain(`${chocolateArt({ colorway: w })}.png`);
+      } else if (def.art && def.type !== 'present') {
         expect(ITEM_ART, def.id).toContain(`${def.art}.png`);
       } else if (def.type !== 'present') {
         expect(look.icon, def.id).toBeTruthy();
@@ -242,5 +253,33 @@ describe('59 §16: changed numbers on the card', () => {
     expect(rule('.changed')).toContain('#b3261e');
     expect(rule('.changed')).toContain('text-shadow');
     expect(rule('.changed[data-up]')).toContain('#0b7a2a');
+  });
+});
+
+describe('every Present’s words fit its card (85, section 2)', () => {
+  it('at every tier, with the most its maker can put in it', () => {
+    const higher = [8, 10].map((morale) => ({ chance: 0.25, morale }));
+    const long: Partial<PresentInside>[] = [
+      { color: 'red', kept: { rows: 1 } },
+      { color: 'red', kept: { rows: 2 } },
+      ...(['food', 'clothes', 'tool', 'shelter'] as const).map((type) => ({
+        color: 'green' as const,
+        type,
+      })),
+      ...higher.map((h) => ({ color: 'yellow' as const, kept: { higher: h, extras: [8, 10] } })),
+      ...(['one', 'rows'] as const).map((grid) => ({
+        color: 'yellow' as const,
+        kept: { higher: higher[0]!, extras: [8, 8], grid },
+      })),
+      { color: 'purple', kept: { steady: [2, 3], good: { n: 2, unit: 'phases' } } },
+      { color: 'black' },
+    ];
+    for (const kind of long) {
+      for (const tier of [1, 2, 3] as const) {
+        const inside = insideOf({ present: { color: 'red', quality: 3, ...kind, tier } });
+        const text = [presentLine(inside), ...presentExtras(inside)].join(' ');
+        expect(fits(cardFit(presentName(inside), text)), text).toBe(true);
+      }
+    }
   });
 });

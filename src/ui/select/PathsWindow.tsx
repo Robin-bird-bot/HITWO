@@ -13,7 +13,7 @@ import { useOpenSound } from '../../audio/uiSounds';
 import { cardFor } from '../hikers/cardData';
 import { HikerCard } from '../hikers/HikerCard';
 import { TrailsBody } from '../trails/SkillTrails';
-import { previewView } from '../trails/trailsView';
+import { fixedLines, previewView } from '../trails/trailsView';
 import { useCoverBackground } from './background/cover';
 import styles from './PathsWindow.module.css';
 
@@ -113,6 +113,7 @@ export function PathsWindow({
             <TrailsBody
               key={hikerId}
               view={previewView(hikerId)}
+              fixed={fixedLines(hikerId)}
               width={TRAILS.width}
               height={TRAILS.height}
               hikerName={data.name}

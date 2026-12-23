@@ -22,6 +22,7 @@
  * Shift- or Ctrl-click (or Select, on touch) picks hikers for a group
  * instead. Pack things dropped on a tag give, eat or feed, as before.
  */
+import { artOf } from '../../content/items/artOf';
 import { isUp, ownerOf, playerUp } from '../../engine/coop';
 import { actedCount, theirHikerLabel } from '../coop/coopWords';
 import coopStyles from '../coop/coopTrail.module.css';
@@ -363,6 +364,7 @@ function Frame({
               value={b.value}
               max={b.max}
               stacks={b.stacks}
+              luck={b.luck}
               forecast={b.stat === 'morale' ? forecast : undefined}
             />
           ))}
@@ -417,6 +419,7 @@ function FrameBar({
   value,
   max,
   stacks = 0,
+  luck,
   forecast,
 }: {
   stat: BarStat;
@@ -424,6 +427,8 @@ function FrameBar({
   max: number;
   /** Energized's stacks: gold segments past the Energy, spent first. */
   stacks?: number | undefined;
+  /** Morale's Luck, when a trait bends it (Rotten). */
+  luck?: number | undefined;
   forecast?: 1 | -1 | 0 | 'unknown' | undefined;
 }) {
   const shown = useBarChange(value);
@@ -440,7 +445,7 @@ function FrameBar({
     <span
       className={styles.bar}
       data-stat={stat}
-      data-penalty={barPenalty(stat, value) || undefined}
+      data-penalty={barPenalty(stat, value, luck) || undefined}
       role="img"
       aria-label={`${meta.label} ${value}/${max}.${energized}${coming}`}
       title={`${meta.label} ${value}/${max}${energized ? `.${energized}` : ''}`}
@@ -519,7 +524,7 @@ function More({
               {b.value}/{b.max}
             </b>
             <span className={styles.statNote}>
-              {b.stacks ? energizedNote(b.stacks) : statNote(b.stat, b.value)}
+              {b.stacks ? energizedNote(b.stacks) : statNote(b.stat, b.value, b.luck)}
             </span>
           </span>
         ))}
@@ -573,7 +578,7 @@ function More({
           const def = item && ITEMS[item.itemId];
           return def ? (
             <span key={slot} className={styles.gear} data-full title={def.name}>
-              <img src={ASSETS.itemArt(def.art ?? def.id)} alt={def.name} />
+              <img src={ASSETS.itemArt(artOf(def, item) ?? def.id)} alt={def.name} />
             </span>
           ) : (
             <span key={slot} className={styles.gear} title={`${SLOT_NAME[slot]}: empty`}>

@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { addWipHiker, NEW_HIKER } from '../../content/wipHiker.testkit';
 import { PathsContext } from '../hikers/pathsContext';
 import { HikerCard } from '../hikers/HikerCard';
 import { PathsWindow } from './PathsWindow';
@@ -53,7 +54,7 @@ describe('the Paths window (41-phase-12d.md, section 2)', () => {
         ),
       );
     expect(inSelect('finn')).toContain('PATHS');
-    // Lelf is still WIP (Mitchell has trees since Dec 9, 58).
-    expect(inSelect('lelf')).not.toContain('PATHS');
+    addWipHiker();
+    expect(inSelect(NEW_HIKER)).not.toContain('PATHS');
   });
 });

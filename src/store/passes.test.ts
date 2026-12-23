@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../config/balance';
 import { BIOME_IDS } from '../content/biomes';
 import { ROSTER } from '../content/roster';
+import { makeWip } from '../content/wipHiker.testkit';
 import { isHikeOver, serialize, type GameState } from '../engine';
 import { fixtureGame } from '../engine/test/fixtures';
 import { hikeScore } from '../engine/score';
@@ -409,8 +410,11 @@ describe('46 section 3.4: HIKERS n / N', () => {
     expect(total).toBe(ROSTER.length);
     expect(n).toBe(10);
     expect(passHikers({ record: { unlocked: ['duke', 'scarlet'] } }).n).toBe(12);
-    // A WIP hiker in the list doesn't count (Lelf; Mitchell has trees since Dec 9, 58).
+    expect(passHikers({ record: { unlocked: ['lelf'] } }).n).toBe(11);
+    // A WIP hiker in the list doesn't count (nobody is since Dec 22, 85).
+    const undo = makeWip('lelf');
     expect(passHikers({ record: { unlocked: ['lelf'] } }).n).toBe(10);
+    undo();
   });
 });
 

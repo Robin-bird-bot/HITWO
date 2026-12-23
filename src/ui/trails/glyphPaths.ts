@@ -74,4 +74,7 @@ export const MORALE_GLYPHS: Readonly<Record<MoraleTypeId, string>> = {
   wanderlust: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M15.5 8.5l-2 5-5 2 2-5z',
   // A house.
   homebody: 'M4 11l8-7 8 7M6 9v11h12V9M10 20v-5h4v5',
+  // Three wavy lines of smell.
+  stinky:
+    'M6 20c-2.5-3 2.5-5 0-8s2.5-5 0-8M12 20c-2.5-3 2.5-5 0-8s2.5-5 0-8M18 20c-2.5-3 2.5-5 0-8s2.5-5 0-8',
 };

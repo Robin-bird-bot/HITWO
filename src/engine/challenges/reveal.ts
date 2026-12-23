@@ -19,6 +19,7 @@ import {
   hikerHas,
   sitOutChance,
   skipsChallenges,
+  moraleLuckOf,
 } from '../effects';
 import { pushEvent } from '../log';
 import { pick, roll, weightedPick } from '../rng';
@@ -440,7 +441,8 @@ export function openCard(
   const tile = state.section.tiles[tileId];
   // A challenge's numbers follow the tile's tier (24-challenges-reset.md, sections 2 and 4).
   const at = picked.shownTier ?? picked.tier;
-  const rolls = rollCard(state.rng, card, here, picked.scale, undefined, at);
+  const own = (h: Hiker) => moraleLuckOf(state, h);
+  const rolls = rollCard(state.rng, card, here, picked.scale, undefined, at, own);
   // Hot Springs: its soaks, rolled as it's found ("4 SOAKS" on the card).
   const soaks = card.kind === 'opportunity' && card.soaks ? rollSoaks(state.rng) : undefined;
   if (soaks !== undefined) rolls.x = { ...rolls.x, soaks };
@@ -469,7 +471,7 @@ export function openCard(
       ? {
           alternative: {
             cardId: other.id,
-            rolls: rollCard(state.rng, other, here, picked.scale, undefined, at),
+            rolls: rollCard(state.rng, other, here, picked.scale, undefined, at, own),
           },
         }
       : {}),

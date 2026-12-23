@@ -6,6 +6,7 @@
  */
 import { ITEMS } from '../../content';
 import {
+  giveTag,
   bagSlots,
   findOffer,
   mapTargets,
@@ -120,6 +121,21 @@ export function portraitDrop(state: GameState, p: DragPayload, toId: HikerId): P
     if (ok(state, campEat)) return { kind: 'eat', action: campEat };
   }
   return { kind: 'no', why: shortWhy(why) };
+}
+
+/**
+ * The tag on a frame a trait reaches from another tile while something it can
+ * take is dragged: EXPRESS (Express Delivery; 85, section 5.3).
+ */
+export function reachTag(state: GameState, p: DragPayload, toId: HikerId): string | undefined {
+  if (p.kind !== 'resource' && p.kind !== 'item') return undefined;
+  const from = hikerOf(state, p.hikerId);
+  const to = hikerOf(state, toId);
+  if (!from || !to || from.tileId === to.tileId) return undefined;
+  if (portraitDrop(state, p, toId)?.kind !== 'give') return undefined;
+  const what =
+    p.kind === 'resource' ? 'resource' : defOf(state, p)?.type === 'present' ? 'present' : 'item';
+  return giveTag(state, from, to, what);
 }
 
 /**

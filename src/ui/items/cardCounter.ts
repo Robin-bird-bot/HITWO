@@ -17,7 +17,8 @@ export type Counters = Pick<
   | 'node'
   | 'everyNode'
   | 'colorway'
-  | 'grade'
+  | 'present'
+  | 'chocolate'
 >;
 
 /** What's left and the most there can be, for the counter. */
@@ -28,8 +29,8 @@ export function counterOf(
 ): { left: number; max: number } {
   const def = ITEMS[itemId];
   if (!def) return { left: 0, max: 0 };
-  // Shelters (Phase 10.6): the times it can still be set up.
-  const full = fullCounters(def, quality);
+  // Shelters (Phase 10.6): the times it can still be set up. An Advent Chocolate's bites are its own.
+  const full = item?.chocolate ? { bitesLeft: item.chocolate.bites } : fullCounters(def, quality);
   // A tool made with more uses (Beautiful View II) shows them in its most.
   const made = full.usesLeft !== undefined ? (item?.madeUses ?? 0) : 0;
   const max =

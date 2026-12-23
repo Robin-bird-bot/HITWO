@@ -16,6 +16,7 @@ import { canPlace, EMPTY_PARTY, fillRandom, members } from './selection';
 import { canUnlock, lockOf, openHikerIds, readyHikerIds } from '../../content/hikerLocks';
 import { ROSTER } from '../../content/roster';
 import { TREES_BY_HIKER } from '../../content/trails/trees';
+import { makeWip } from '../../content/wipHiker.testkit';
 
 const names = (ids: readonly string[]) =>
   ids.map((id) => ROSTER.find((h) => h.id === id)!.name).sort();
@@ -44,7 +45,7 @@ describe('who’s locked (3.1)', () => {
     );
   });
 
-  it('every other hiker with Skill Trails is Locked: the spec’s 18, the five of 55 (section 26), the four of 58', () => {
+  it('every other hiker with Skill Trails is Locked: the spec’s 18, the five of 55 (section 26), the four of 58, the two of 77, the four of 85', () => {
     expect(names(withLock('locked'))).toEqual(
       [
         ...['Duke', 'Scarlet', 'Hershal'],
@@ -55,44 +56,53 @@ describe('who’s locked (3.1)', () => {
         ...['Nathan', 'Mitchell', 'Leah', 'Prepared Wink'],
         // Dec 21, part 2 (77-new-hikers-citro-tub-and-sounds.md, sections 1 and 2).
         ...['Showqueen Gdog', 'Modern Art Erin'],
+        // Dec 22 (85-holiday-hikers-skill-trails.md, section 1).
+        ...['Grammy Clause', 'Lelf', 'Redolph', 'Grinch'],
       ].sort(),
     );
   });
 
   it('WIP is worked out from the trees: every hiker without Skill Trails', () => {
-    const wip = withLock('wip');
-    // The four holiday hikers. Follower Finn and Ellie the Devourer were the other two (out of
-    // the game since Dec 21; 79, section 1).
-    expect(wip).toEqual(['grammyClause', 'lelf', 'grinch', 'redolf']);
-    expect(wip.every((id) => !TREES_BY_HIKER.has(id))).toBe(true);
-    expect(ROSTER.filter((h) => !TREES_BY_HIKER.has(h.id)).map((h) => h.id)).toEqual(wip);
+    // Nobody since Dec 22 (85, section 1): the four holiday hikers were the last.
+    expect(withLock('wip')).toEqual([]);
+    expect(ROSTER.every((h) => TREES_BY_HIKER.has(h.id))).toBe(true);
+    for (const id of ['grammyClause', 'lelf', 'grinch', 'redolf'])
+      expect(lockOf(id, [], false), id).toBe('locked');
     expect(lockOf('no-such-hiker', [], true)).toBe('wip');
   });
 
   it('dev mode opens every Locked hiker, but WIP stay WIP', () => {
     expect(withLock('locked', [], true)).toEqual([]);
-    expect(withLock('wip', [], true)).toEqual(withLock('wip'));
-    expect(openHikerIds([], true)).toHaveLength(ROSTER.length - 4);
+    expect(openHikerIds([], true)).toHaveLength(ROSTER.length);
+    const undo = makeWip('lelf');
+    expect(withLock('wip', [], true)).toEqual(['lelf']);
+    expect(openHikerIds([], true)).toHaveLength(ROSTER.length - 1);
+    undo();
   });
 
   it('a key only opens a Locked hiker', () => {
     expect(canUnlock('duke', [], false)).toBe(true);
     expect(canUnlock('mom', [], false)).toBe(false);
     expect(canUnlock('cody', [], false)).toBe(false);
-    // Lelf is still WIP; Mitchell is Locked since Dec 9 (58).
-    expect(canUnlock('lelf', [], false)).toBe(false);
+    // Mitchell is Locked since Dec 9 (58), Lelf since Dec 22 (85).
+    expect(canUnlock('lelf', [], false)).toBe(true);
     expect(canUnlock('mitchell', [], false)).toBe(true);
     expect(canUnlock('duke', ['duke'], false)).toBe(false);
-    // An unlocked WIP id does nothing.
+    // A WIP hiker can't be unlocked, and an unlocked WIP id does nothing.
+    const undo = makeWip('lelf');
+    expect(canUnlock('lelf', [], false)).toBe(false);
     expect(lockOf('lelf', ['lelf'], false)).toBe('wip');
+    undo();
     expect(lockOf('duke', ['duke'], false)).toBe('open');
   });
 
   it('a pass’s favorite can be any hiker who isn’t WIP', () => {
-    expect(readyHikerIds()).toHaveLength(ROSTER.length - 4);
+    expect(readyHikerIds()).toHaveLength(ROSTER.length);
     expect(readyHikerIds()).toContain('cody');
     expect(readyHikerIds()).toContain('mitchell');
+    const undo = makeWip('lelf');
     expect(readyHikerIds()).not.toContain('lelf');
+    undo();
   });
 });
 
@@ -164,7 +174,9 @@ describe('Hiker Select (3.2, 3.3)', () => {
   });
 
   it('Locked cards have a padlock and their tooltip; WIP cards a stamp and theirs', () => {
+    const undo = makeWip('lelf');
     const html = screen();
+    undo();
     expect(html).toContain('data-lock="locked"');
     expect(html).toContain('title="Locked. Use a key to unlock this hiker."');
     expect(html).toContain('data-lock="wip"');

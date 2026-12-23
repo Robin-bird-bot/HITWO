@@ -88,6 +88,11 @@ export function fullCounters(
   return {};
 }
 
+/** A food's bites when it's whole: its own (an Advent Chocolate's), or its kind's at its Quality. */
+export function fullBitesOf(item: ItemInstance, def: ItemDef | undefined): number {
+  return Math.max(1, item.chocolate?.bites ?? valueAt(def?.bites ?? 1, qualityOf(item)));
+}
+
 /** A trinket that works while carried has Mana; one-use and permanent ones don't. */
 export const hasMana = (def: ItemDef): boolean =>
   def.type === 'trinket' && def.trinket === 'keep' && !def.retired;

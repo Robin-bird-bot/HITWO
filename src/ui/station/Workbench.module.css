@@ -82,6 +82,16 @@
   cursor: pointer;
 }
 
+/* With PRESENTS under the five types (85, section 2.3): shorter, so all six fit. */
+.types[data-presents] {
+  gap: 4px;
+}
+
+.types[data-presents] .type {
+  min-height: 44px;
+  padding: 3px 12px;
+}
+
 .type svg:first-child {
   grid-row: span 2;
 }
@@ -119,6 +129,11 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* `display` above would keep it showing. */
+.main[hidden] {
+  display: none;
 }
 
 .recipe {

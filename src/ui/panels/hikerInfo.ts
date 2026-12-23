@@ -12,11 +12,14 @@ import {
   blockedByStatus,
   stackEnergy,
   bringReach,
+  farMoveAll,
   firesFree,
+  rideTargets,
   tileDistance,
   sleepEnergyFor,
   sittersOn,
   moraleLuck,
+  moraleLuckOf,
   moveCost,
   scavengeCost,
   STAT_NAMES,
@@ -102,14 +105,18 @@ export function barColor(stat: BarStat, value: number): string {
 export function hikerBars(
   state: GameState,
   h: Hiker,
-): { stat: BarStat; value: number; max: number; stacks?: number }[] {
+): { stat: BarStat; value: number; max: number; stacks?: number; luck?: number }[] {
   // Energized's stacks show past the Energy (48-hikers-games-and-gallery.md, section 3).
   const stacks = stackEnergy(h);
+  // Rotten turns Morale's Luck around (85-holiday-hikers-skill-trails.md, section 6.4).
+  const luck = moraleLuckOf(state, h);
+  const bent = luck !== moraleLuck(h.stats.morale);
   const bar = (stat: StatName) => ({
     stat,
     value: h.stats[stat],
     max: statMax(state, h, stat),
     ...(stat === 'energy' && stacks > 0 ? { stacks } : {}),
+    ...(stat === 'morale' && bent ? { luck } : {}),
   });
   if (h.family !== 'plush') return STAT_NAMES.map(bar);
   // Stuffing is kept in both Energy and Appetite; they always match.
@@ -119,8 +126,8 @@ export function hikerBars(
 /** The Energy bar's Energized line: "ENERGIZED ×2 (pays first)". */
 export const energizedNote = (stacks: number): string => `ENERGIZED ×${stacks} (pays first)`;
 
-/** The next threshold for a stat, or the state it's in. */
-export function statNote(stat: BarStat, value: number): string {
+/** The next threshold for a stat, or the state it's in (`luck`: Morale's Luck, when a trait bends it). */
+export function statNote(stat: BarStat, value: number, luck = moraleLuck(value)): string {
   if (stat === 'stuffing') {
     if (value <= P.veryLow) return 'Very low: can only sleep';
     if (value <= P.low) return `Very low at ${P.veryLow}`;
@@ -137,7 +144,6 @@ export function statNote(stat: BarStat, value: number): string {
     return `Hungry at ${T.hungry}`;
   }
   // Morale: no injury at 0 (Wyatt, Nov 5); it sets the hiker's base Luck instead.
-  const luck = moraleLuck(value);
   return luck === 0 ? 'Luck 0' : `Luck ${luck > 0 ? '+' : '−'}${Math.abs(luck)}`;
 }
 
@@ -147,10 +153,9 @@ export function statNote(stat: BarStat, value: number): string {
  * worse one (Exhausted, Famished, very low Stuffing, worse Luck); 0 otherwise.
  * The bar turns yellow, then red.
  */
-export function barPenalty(stat: BarStat, value: number): 0 | 1 | 2 {
+export function barPenalty(stat: BarStat, value: number, luck = moraleLuck(value)): 0 | 1 | 2 {
   if (stat === 'morale') {
     // Morale's penalty is bad Luck.
-    const luck = moraleLuck(value);
     return luck <= -2 ? 2 : luck < 0 ? 1 : 0;
   }
   const level = barLevel(stat, value);
@@ -336,7 +341,16 @@ export function tileName(tile: Tile): string {
 // ── Actions ────────────────────────────────────────────────────────────────
 
 export type ActionId =
-  'move' | 'moveAll' | 'scavenge' | 'craft' | 'fire' | 'tend' | 'sleep' | 'watch';
+  | 'move'
+  | 'moveAll'
+  /** Sleigh Puller IV's Move All of 2 lines, while there's one left (85, section 5.1). */
+  | 'sleighRide'
+  | 'scavenge'
+  | 'craft'
+  | 'fire'
+  | 'tend'
+  | 'sleep'
+  | 'watch';
 
 export interface ActionState {
   id: ActionId;
@@ -367,7 +381,14 @@ export interface ActionState {
  * three on top and the rest below; the side grid keeps the same order.
  */
 export const NIGHT_MAIN: readonly ActionId[] = ['sleep', 'watch', 'fire'];
-export const NIGHT_REST: readonly ActionId[] = ['scavenge', 'craft', 'tend', 'move', 'moveAll'];
+export const NIGHT_REST: readonly ActionId[] = [
+  'scavenge',
+  'craft',
+  'tend',
+  'move',
+  'moveAll',
+  'sleighRide',
+];
 
 /** Whether taking this action tonight costs Energy (the hiker won't sleep). */
 function costsEnergyTonight(state: GameState, h: Hiker, id: ActionId): boolean {
@@ -479,6 +500,35 @@ export function actionStates(state: GameState, h: Hiker): ActionState[] {
     ),
   };
 
+  // SLEIGH RIDE (85, section 5.1): only while there's one left this biome, or day.
+  const far = farMoveAll(state, h);
+  const rides = far?.left
+    ? rideTargets(state.section, h.tileId).flatMap((t) =>
+        company.map((o): Action => ({
+          type: 'moveAll',
+          hikerId: h.id,
+          toTileId: t,
+          bring: [o.id],
+          ride: true,
+        })),
+      )
+    : [];
+  const sleighRide: ActionState | undefined = far?.left
+    ? {
+        id: 'sleighRide',
+        label: 'Sleigh ride',
+        icon: 'chevronsUp',
+        sub: '−1 per hiker',
+        ...judge(
+          state,
+          rides,
+          company.length
+            ? 'Nowhere 2 tiles away to go.'
+            : 'Nobody else on this tile can come along.',
+        ),
+      }
+    : undefined;
+
   // Tend: ready if this tile has a resource node and Abundance isn't full.
   const tends: Action[] = [{ type: 'tend', hikerId: h.id }];
   const tend: ActionState = {
@@ -517,6 +567,7 @@ export function actionStates(state: GameState, h: Hiker): ActionState[] {
   const all = [
     move,
     moveAll,
+    ...(sleighRide ? [sleighRide] : []),
     scavenge,
     craftAction(state, h),
     fireAction(state, h),

@@ -120,6 +120,32 @@ function farRoute(state: GameState, hiker: Hiker, toTileId: TileId): Line | unde
   };
 }
 
+/**
+ * SLEIGH RIDE (Sleigh Puller IV; 85-holiday-hikers-skill-trails.md, section
+ * 5.1): the way to a tile exactly 2 lines away, along lines, as the two lines
+ * it crosses: the cheapest pair. The tile between isn't visited.
+ */
+export function rideRoute(
+  section: Section,
+  fromTileId: TileId,
+  toTileId: TileId,
+): { mid: TileId; lines: [Line, Line] } | undefined {
+  if (distancesFrom(section, fromTileId, 2).get(toTileId) !== 2) return undefined;
+  let best: { mid: TileId; lines: [Line, Line]; cost: number } | undefined;
+  for (const mid of adjacentTileIds(section, fromTileId)) {
+    const a = lineBetween(section, fromTileId, mid);
+    const b = lineBetween(section, mid, toTileId);
+    if (!a || !b) continue;
+    const cost = kindCost(a.kind) + kindCost(b.kind);
+    if (!best || cost < best.cost) best = { mid, lines: [a, b], cost };
+  }
+  return best && { mid: best.mid, lines: best.lines };
+}
+
+/** The tiles a SLEIGH RIDE can go to from here: exactly 2 lines away. */
+export const rideTargets = (section: Section, fromTileId: TileId): TileId[] =>
+  [...distancesFrom(section, fromTileId, 2)].filter(([, d]) => d === 2).map(([id]) => id);
+
 /** The tiles 2 or more lines away this hiker's Move reaches (Shifty II), for the map. */
 export function farMoveTargets(state: GameState, hiker: Hiker): TileId[] {
   const reach = moveReach(state, hiker);

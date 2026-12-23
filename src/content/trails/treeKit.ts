@@ -75,6 +75,13 @@ export interface TrailStep {
    * paths' Tier 3.
    */
   joins?: string;
+  /**
+   * The step that has to be at its last level before this one can be learned
+   * (Red Nose IV: Red Nose III at Level 3; 85, section 5.2).
+   */
+  needsFull?: string;
+  /** Learning this ends one of the hiker's fixed traits (Unshriveled Heart; 85, section 6.1). */
+  ends?: string;
 }
 
 /** A step's next level: what it does then, the words that changed, and its cost. */
@@ -201,12 +208,26 @@ export interface HikerTrees {
   moraleType: MoraleTypeId;
   /** 2 or 3 paths. A path can be shared with another hiker (Nose for Trouble). */
   trees: readonly Tree[];
+  /**
+   * Traits built into the hiker, always on, not steps: their ids, shown at the
+   * top of their Skill Trails (Two Sizes Too Small; 85, section 6.1).
+   */
+  fixed?: readonly string[];
 }
 
-export const tree = (id: string, cls: ClassId, steps: readonly TrailStep[]): Tree => ({
+/**
+ * A path, named for its class. Where a hiker has two or three of one class,
+ * each is named for its first step instead (Feaster Path; 85, section 1).
+ */
+export const tree = (
+  id: string,
+  cls: ClassId,
+  steps: readonly TrailStep[],
+  name: string = treeName(cls),
+): Tree => ({
   id,
   cls,
-  name: treeName(cls),
+  name,
   steps,
 });
 

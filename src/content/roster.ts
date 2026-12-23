@@ -10,7 +10,7 @@
  */
 import { BALANCE } from '../config/balance';
 import type { HikerSetup, StartingBag } from '../engine/newGame';
-import type { ClassId, Family, SlotType, TraitSetting } from '../engine/types';
+import type { ClassId, Family } from '../engine/types';
 import { DESIGNED_HIKERS } from './trails/trees';
 
 /** Real-life families, for the selection screen's Family sort ("household" in code). */
@@ -46,18 +46,6 @@ export interface RosterHiker extends HikerSetup {
   /** The file in public/assets/portraits/, or none yet. */
   portrait?: string;
   startingBag: StartingBag;
-}
-
-/** "T leader", "M location:river/mountain", "T/U -" (open). */
-function slots(...specs: string[]): HikerSetup['slots'] {
-  return specs.map((spec) => {
-    const [type = 'W', written = '-'] = spec.split(' ');
-    if (written === '-') return { type: type as SlotType, traitId: null };
-    const [traitId = '', set] = written.split(':');
-    const [x, y] = set ? set.split('/') : [];
-    const setting: TraitSetting | undefined = x ? { x, ...(y ? { y } : {}) } : undefined;
-    return { type: type as SlotType, traitId, ...(setting ? { setting } : {}) };
-  });
 }
 
 type Entry = Omit<RosterHiker, 'id' | 'characterId' | 'households'> & {
@@ -441,39 +429,47 @@ const ENTRIES: RosterHiker[] = [
     startingBag: NO_KIT,
   }),
 
-  // ── Holiday hikers (07-characters.md, "Holiday hikers"): variants in their own Holiday group ──
-  hiker('grammyClause', 'Grammy Clause', 'human', ['crafter', 'support'], {
+  // ── Holiday hikers: variants in their own Holiday group, with Skill Trails since Dec 22
+  // (85-holiday-hikers-skill-trails.md). Their starting Presents are Claude's call. ──
+  hiker('grammyClause', 'Grammy Clause', 'human', ['crafter', 'jack'], {
     title: 'The Festive',
     variantOf: 'gdog',
     households: ['holiday'],
-    slots: slots('U giftWrapper', 'U downTheChimney', 'U checkingItTwice', 'M seasonOfGiving'),
+    slots: [],
     difficulty: 6,
     portrait: 'grammy-clause',
-    startingBag: { presents: 2 },
+    startingBag: {
+      presents: [
+        { tier: 1, quality: 3 },
+        { tier: 1, quality: 3 },
+      ],
+    },
   }),
-  hiker('lelf', 'Lelf', 'human', ['crafter', 'support'], {
+  hiker('lelf', 'Lelf', 'human', ['support', 'scavenger', 'chef'], {
     title: 'The Little Helper',
     variantOf: 'leah',
     households: ['holiday'],
-    slots: slots('T short', 'U toyMaker', 'U spareParts', 'M holidaySpirit'),
+    slots: [],
     difficulty: 4,
     portrait: 'lelf',
-    startingBag: { blueprints: { count: 1, tier: 1, type: 'tool' } },
+    startingBag: NO_KIT,
   }),
-  hiker('grinch', 'Grinch', 'dog', ['scavenger', 'jack'], {
+  hiker('grinch', 'Grinch', 'dog', ['hardy'], {
     title: 'The Grumpy',
     variantOf: 'ellie',
     households: ['holiday'],
-    slots: slots('U choosy', 'U twoSizesTooSmall', 'T/U wreckTheHalls', 'M bahHumbug'),
+    slots: [],
     difficulty: 5,
     portrait: 'grinch',
-    startingBag: { presents: 1 },
+    // Quality 1, so Slop Lover has something to work on.
+    startingBag: { presents: [{ tier: 1, quality: 1 }] },
   }),
-  hiker('redolf', 'Redolf', 'dog', ['leader', 'scout'], {
+  // TODO(wyatt): 85, section 1: Redolph as Wyatt writes it now (the id stays); was Redolf right?
+  hiker('redolf', 'Redolph', 'dog', ['leader', 'scout', 'packer'], {
     title: 'The Rednose Retriever',
     variantOf: 'cody',
     households: ['holiday'],
-    slots: slots('T rednose', 'U treatSniffer', 'U presentMuncher', 'M holidaySpirit'),
+    slots: [],
     difficulty: 4,
     portrait: 'redolf',
     startingBag: NO_KIT,

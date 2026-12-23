@@ -9,9 +9,10 @@ import type { CSSProperties } from 'react';
 import { BALANCE } from '../../config/balance';
 import { Icon } from '../icons/Icon';
 import type { PackCountShown } from './frameParts';
+import styles from './PackBadge.module.css';
 
 export function PackBadge({
-  count: { count, on },
+  count: { count, on, tag },
   className,
 }: {
   count: PackCountShown;
@@ -25,11 +26,12 @@ export function PackBadge({
       data-on={on || undefined}
       data-full={count.full || undefined}
       aria-hidden={!on}
-      aria-label={`${what}: ${count.held} of ${count.limit}${count.full ? ', full' : ''}`}
+      aria-label={`${what}: ${count.held} of ${count.limit}${count.full ? ', full' : ''}${tag ? `. ${tag}` : ''}`}
       style={{ '--fade': `${BALANCE.ui.dragCounts.fade}s` } as CSSProperties}
     >
       <Icon name="bag" size={14} strokeWidth={2.5} />
       {count.held}/{count.limit}
+      {tag && <span className={styles.tag}>{tag}</span>}
     </span>
   );
 }

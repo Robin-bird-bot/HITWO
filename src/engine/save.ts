@@ -16,7 +16,7 @@ import { STARTING_PARTY } from '../content/characters';
 import { PARTY_COLORS } from '../content/partyColors';
 import { TEST_HIKERS } from '../content/testHikers';
 import { levelCount, STEPS, TREES_BY_HIKER } from '../content/trails/trees';
-import { syncTrailSlots } from './trails';
+import { startTrails, syncTrailSlots } from './trails';
 import { findableItems, ITEMS, RENAMED_ITEMS, type ItemsView } from '../content/items';
 import type { ItemType } from './effects';
 import { hashText, pick, seedRng } from './rng';
@@ -28,6 +28,7 @@ import {
   type ActiveTrial,
   type ClassId,
   type GameState,
+  type Hiker,
   type ItemInstance,
   type NodeType,
   type Tile,
@@ -52,7 +53,7 @@ import {
 } from '../config/difficulty';
 import { readCustomRules } from './custom';
 
-export const SAVE_VERSION = 73;
+export const SAVE_VERSION = 74;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -392,7 +393,85 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // the Woods Monster rests by days (`woodsMonsterDay`), not once a biome. An
   // older save has none, so no rest is running; `monsterMet` is left unread.
   72: (save) => save,
+  // Dec 22, part 4 (85-holiday-hikers-skill-trails.md, section 8): Presents
+  // are remade, and the holiday hikers' old traits are Skill Trails now.
+  73: (save) => holidayTrails(redPresents(save)),
 };
+
+/** This, without these keys. */
+const without = (v: Record<string, unknown>, ...keys: string[]): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(v).filter(([k]) => !keys.includes(k)));
+
+/** An older Present's grade, as the tier it has now. */
+const GRADE_TIER: Readonly<Record<string, 1 | 2 | 3>> = { plain: 1, tier2plus: 2, tier3: 3 };
+
+/**
+ * Every Present in a save (a bag, a tile, the log) becomes a Red one of its
+ * grade's tier at Quality 3 (85, section 8). One already opened, with its
+ * items waiting for a Choosy pick, goes back in that hiker's bag unopened.
+ */
+function redPresents(save: SaveData): SaveData {
+  const inside = (grade: unknown) => ({
+    color: 'red',
+    tier: GRADE_TIER[isString(grade) ? grade : ''] ?? 1,
+    quality: 3,
+  });
+  const fix = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(fix);
+    if (!isRecord(v)) return v;
+    if (v.itemId === 'present' && isString(v.uid)) {
+      const { grade, ...rest } = without(v, 'wrappedBy', 'colorway');
+      return { ...rest, present: rest.present ?? inside(grade) };
+    }
+    if (v.kind === 'wrapped' || v.kind === 'presentOpened') {
+      const { grade, itemId, ...rest } = without(v, 'recipe', 'wrappedBy', 'colorway');
+      return {
+        ...rest,
+        ...inside(grade),
+        ...(v.kind === 'wrapped' ? { paid: rest.paid ?? [] } : {}),
+        ...(isString(itemId) ? { items: [{ itemId }] } : {}),
+      };
+    }
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fix(x)]));
+  };
+  const { presentPick, ...rest } = without(save, 'lastPresentDay');
+  const out = fix(rest) as SaveData;
+  if (isRecord(presentPick) && Array.isArray(out.hikers)) {
+    const n = isNumber(out.nextItemId) ? out.nextItemId : 0;
+    const h = out.hikers.find(
+      (x: unknown): x is SaveData => isRecord(x) && x.id === presentPick.hikerId,
+    );
+    if (h && isRecord(h.inventory) && Array.isArray(h.inventory.bag)) {
+      h.inventory.bag.push({
+        uid: `present-back-${n}`,
+        itemId: 'present',
+        present: inside(presentPick.grade),
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * The holiday hikers' traits are gone (85, section 1): one in a hike from
+ * before starts their first Skill Trail, free, with the classes they have now.
+ */
+function holidayTrails(save: SaveData): SaveData {
+  const state = save as unknown as GameState & { hikers: (Hiker & Record<string, unknown>)[] };
+  for (const h of state.hikers ?? []) {
+    delete h.wishLists;
+    delete h.lastWrapDay;
+    const who = h.characterId ?? h.id;
+    if (!['grammyClause', 'lelf', 'grinch', 'redolf'].includes(who)) continue;
+    const trees = TREES_BY_HIKER.get(who);
+    if (!trees || h.trails) continue;
+    h.characterId = who;
+    h.classes = [...new Set(trees.trees.map((t) => t.cls))];
+    delete h.moraleType;
+    startTrails(state, h);
+  }
+  return save;
+}
 
 /** The Tier V placeholders that went (80, section 4). The clothes were a Body one. */
 const TIER_FIVE_ITEMS: Readonly<Record<string, { type: ItemType; slot?: 'body' }>> = {

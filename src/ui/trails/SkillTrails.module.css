@@ -212,6 +212,50 @@
   flex: none;
 }
 
+/* A trait built into the hiker, over the map (85, section 6.1). */
+.fixed {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  box-sizing: border-box;
+  padding: 0 24px;
+  background: #1c211f;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.fixedTag {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: #e5624a;
+  color: #1d2220;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
+.fixedName {
+  flex: none;
+  color: #f1eadb;
+  font-size: 16px;
+}
+
+.fixedText {
+  color: #c9c2b2;
+  font-size: 15px;
+}
+
+.fixed[data-off] .fixedTag {
+  background: #3a403d;
+  color: #c9c2b2;
+}
+
+.fixed[data-off] .fixedName {
+  color: #9c9585;
+  text-decoration: line-through;
+}
+
 .map {
   position: relative;
   flex: none;

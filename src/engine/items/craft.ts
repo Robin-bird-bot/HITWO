@@ -281,7 +281,13 @@ export function autoPay(state: GameState, crafter: Hiker, recipe: Recipe): (Paid
           take((id) => id === best) ?? (part.subs ? take((id) => !!part.subs?.includes(id)) : null),
       );
     } else {
-      filled[i] = Array.from({ length: part.n }, () => take((id) => fitsPart(part, id)));
+      // A Purple Present's are all different (85, section 3.3).
+      const got = new Set<ResourceId>();
+      filled[i] = Array.from({ length: part.n }, () => {
+        const slot = take((id) => fitsPart(part, id) && !(part.different && got.has(id)));
+        if (slot) got.add(slot.resource);
+        return slot;
+      });
     }
   }
   return filled.flat();
@@ -380,6 +386,10 @@ export function paymentReason(
         slots.filter((s, k) => parts[k] === i && !!s).map((s) => nodeOf(s!.resource)),
       );
       if (nodes.size > 1) return 'They all have to come from the same node.';
+    }
+    if (part.different) {
+      const paid = slots.filter((s, k) => parts[k] === i && !!s).map((s) => s!.resource);
+      if (new Set(paid).size < paid.length) return 'They all have to be different.';
     }
   }
   // A key part is 2 (or more) of the same resource (Wyatt, Nov 13). Stand-ins can mix in.

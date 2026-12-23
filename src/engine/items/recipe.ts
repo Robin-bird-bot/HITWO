@@ -14,6 +14,8 @@ export interface RecipePart {
   nodes?: readonly NodeType[];
   /** Any resource. */
   any?: true;
+  /** `any`, but every one of them different (a Purple Present; 85, section 3.3). */
+  different?: true;
   /**
    * Resources this crafter may use in place of `ids` (Garbage Connoisseur:
    * Metal, Stone or Flint for Meat, Fish or Mushroom). Each one swapped in can

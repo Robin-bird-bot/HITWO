@@ -5,7 +5,7 @@
  */
 import type { TraitDef } from '../../engine/effects';
 import { FAMILY_TRAITS } from './family';
-import { HOLIDAY_TRAITS } from './holiday';
+import { FIXED_TRAITS } from './fixed';
 import { MORALE_TRAITS } from './morale';
 import { SPECIAL_TRAITS } from './special';
 import { TRAIL_TRAITS } from './trail';
@@ -18,7 +18,7 @@ export const TRAIT_LIST: readonly TraitDef[] = [
   ...MORALE_TRAITS,
   ...FAMILY_TRAITS,
   ...SPECIAL_TRAITS,
-  ...HOLIDAY_TRAITS,
+  ...FIXED_TRAITS,
   ...TREE_TRAITS,
 ];
 

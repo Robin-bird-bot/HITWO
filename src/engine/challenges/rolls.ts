@@ -19,10 +19,8 @@ import type { CardRolls, Hiker, ItemInstance, RngState } from '../types';
 export type { CardRolls };
 import type { Amount, CardDef, Chance, RollDef } from './types';
 
-/** A hiker's Luck for challenges: Morale's base Luck, for now. */
-export function challengeLuck(hiker: Hiker): number {
-  return moraleLuck(hiker.stats.morale);
-}
+/** A hiker's Luck for challenges: Morale's base Luck, for now (their own curve comes with `luckOf`). */
+const challengeLuck = (hiker: Hiker): number => moraleLuck(hiker.stats.morale);
 
 /** A roll's range one tier higher (×TIER_SCALE), or shrunk if it runs backwards. */
 export function scaledRange(def: RollDef, scale: number): [number, number] {
@@ -85,14 +83,16 @@ export function rollCard(
   scale = 1,
   fixedLuck?: number,
   at?: number,
+  /** Each hiker's own Luck (Rotten's Morale curve): the game passes `moraleLuckOf`. */
+  ownLuck: (h: Hiker) => number = challengeLuck,
 ): CardRolls {
   // With the tile's tier, a challenge's numbers follow rangeAt (Nov 26 evening).
   const rangeOf = (def: RollDef) =>
     at !== undefined && card.kind === 'challenge' ? rangeAt(def, card.tier, at) : undefined;
-  const luckOf = (h: Hiker) => fixedLuck ?? challengeLuck(h);
+  const luckOf = (h: Hiker) => fixedLuck ?? ownLuck(h);
   const luck =
     fixedLuck ??
-    (hikers.length ? hikers.reduce((sum, h) => sum + challengeLuck(h), 0) / hikers.length : 0);
+    (hikers.length ? hikers.reduce((sum, h) => sum + ownLuck(h), 0) / hikers.length : 0);
   const rolls: CardRolls = { x: {}, y: {}, includes: {}, luck };
   const defs = Object.entries(card.rolls ?? {});
   for (const [name, def] of defs) {

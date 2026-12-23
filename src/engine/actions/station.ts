@@ -186,6 +186,9 @@ export function validateSell(state: GameState, action: SellAction): string | und
     if (ITEMS[item.itemId]?.type === 'present' && !BALANCE.presents.sellable) {
       return 'The station doesn’t buy Presents.';
     }
+    if (ITEMS[item.itemId]?.notBought) {
+      return `The station doesn’t buy ${ITEMS[item.itemId]?.name}s.`;
+    }
     return boundItemReason(state, hiker, item);
   }
   const r = action.resource;

@@ -27,7 +27,7 @@ import {
 } from '../effects';
 import type { GameState, Hiker, ItemInstance } from '../types';
 import { FROM_BEFORE } from './foodChange';
-import { qualityOf } from './make';
+import { fullBitesOf, qualityOf } from './make';
 import { valueAt } from './quality';
 
 /** One reason a number changed: "+1 from Meatball Soup". */
@@ -109,12 +109,12 @@ export function biteAppetiteFor(
 export function eatExtras(state: GameState, eater: Hiker, item: ItemInstance): NumberWhy[] {
   const def = ITEMS[item.itemId];
   if (!def) return [];
-  const full = Math.max(1, valueAt(def.bites ?? 1, qualityOf(item)));
+  const full = fullBitesOf(item, def);
   const left = Math.max(1, item.bitesLeft ?? full);
   // Food Fiend eats 2 at once: the second is the last one then.
   const twice = bitesAtOnce(state, eater) >= 2 && left >= 2 && !def.oneBiteADay ? 1 : 0;
   return [
-    ...eatBonusParts(state, eater),
+    ...eatBonusParts(state, eater, item),
     ...(left - twice <= 1 ? lastBiteParts(state, eater) : []),
   ];
 }

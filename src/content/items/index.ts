@@ -6,6 +6,7 @@ import type { ItemDef, ItemType } from '../../engine/effects';
 import { CLOTHES } from './clothes';
 import { FOOD } from './food';
 import { TO_PLACE } from './others';
+import { ADVENT_CHOCOLATE_ITEM } from './adventChocolate';
 import { PRESENT } from './presents';
 import { SHELTERS } from './shelters';
 import { TOOLS } from './tools';
@@ -18,8 +19,9 @@ const ALL: readonly ItemDef[] = [
   ...SHELTERS,
   ...TRINKETS,
   ...TO_PLACE,
-  // Not in TABLE_ITEMS, so never in a random pool (only Gift Wrapper makes them).
+  // Not in TABLE_ITEMS, so never in a random pool (only the holiday hikers' steps make them).
   PRESENT,
+  ADVENT_CHOCOLATE_ITEM,
 ];
 
 export const ITEMS: Readonly<Record<string, ItemDef>> = Object.fromEntries(

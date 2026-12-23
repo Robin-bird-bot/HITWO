@@ -73,3 +73,9 @@ export function countCraftedTier(
     crafted: counts[tier] ?? 0,
   });
 }
+
+/** Counts a Present this hiker made, under `present` (85, section 2.1): it teaches no tier. */
+export function countCraftedPresent(hiker: Hiker, tier: number): void {
+  const counts = ((hiker.crafted ??= {}).present ??= {});
+  counts[tier] = (counts[tier] ?? 0) + 1;
+}

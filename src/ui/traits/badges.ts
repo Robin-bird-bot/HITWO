@@ -303,7 +303,6 @@ export const blockingWindow = (state: GameState): boolean =>
     state.scavenge ||
     state.crafting ||
     state.challenge ||
-    state.presentPick ||
     state.traitPick ||
     state.crates ||
     state.geoCache

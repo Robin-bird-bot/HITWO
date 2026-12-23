@@ -33,7 +33,14 @@ import { bagSlots } from './inventory';
 import { pushEvent } from './log';
 import { ownTier } from './items/learnTier';
 import { visibleTile } from './smog';
-import { hikersOnTile, isAlone, isSheltered, lineBetween, tileDistance } from './map';
+import {
+  besideTileIds,
+  hikersOnTile,
+  isAlone,
+  isSheltered,
+  lineBetween,
+  tileDistance,
+} from './map';
 import { int, pick, roll } from './rng';
 import { changeStat, cureInjuries, shiftStat, statMax } from './stats';
 import { levelLuckSource, thresholdSources, traitsOff } from './thresholds';
@@ -44,8 +51,10 @@ import { loseDurability, removeItem } from './items/wear';
 import { noteGone } from './items/gone';
 import { revealAhead, tilesAhead } from './traits/reveal';
 import { gainXp } from './xp';
+import { moraleLuck } from './scavenge/rarity';
 import { switchToggle, toggleOn } from './trails';
-import { rollWishLists } from './items/wishLists';
+import { giveOrLeave } from './items/waiting';
+import { insideOf } from '../content/items/presents';
 import { valueAt, type QualityValues } from './items/quality';
 import type { Recipe } from './items/recipe';
 import { knownInDemand, nextInDemand, showNextInDemand } from './station/stock';
@@ -66,6 +75,10 @@ import type {
   ItemId,
   ItemInstance,
   PlacedShelter,
+  PresentColor,
+  PresentInside,
+  PresentKept,
+  PresentTier,
   Line,
   LineId,
   LineKind,
@@ -167,6 +180,9 @@ export interface AmountQuery<K extends string> {
 
 export type CostQuery = AmountQuery<CostKey>;
 export type GainQuery = AmountQuery<GainKey>;
+
+/** What's being handed over: a Present counts as an item, and can go farther (Express Delivery). */
+export type GiveKind = 'item' | 'present' | 'resource';
 
 /**
  * How much a hiker can hold. Flat modifiers only. `market.high`: how many
@@ -279,6 +295,13 @@ export interface ScavengeModifier {
    * hiker keep more cards, or gives Appetite.
    */
   takeBonus?: { resource: ResourceId; keep?: number; appetite?: number };
+  /** Choice cards let the hiker pick from all 16 resources, as Pick of the Wild (Little Labourer). */
+  choiceWild?: true;
+  /**
+   * A Choice card's (or a Pick of the Wild's) resource comes this many times
+   * over, or one more time than that, this often (Little Labourer II, off).
+   */
+  pickTimes?: { times: number; more: number };
 }
 
 /** A hiker about to craft an item of this type on a tile. */
@@ -406,6 +429,8 @@ export interface QueryContext {
   moveForReason(hiker: Hiker, toTileId: TileId): string | undefined;
   /** A stat's maximum for a hiker right now: "full" (Restless). */
   statMax(hiker: Hiker, stat: StatName): number;
+  /** The tiles beside this one on the grid, whether or not a line joins them (Red Nose). */
+  beside(tileId: TileId): TileId[];
   /** The line between two tiles, if one joins them (Super Trooper: a paved one). */
   lineBetween(a: TileId, b: TileId): Line | undefined;
   /** What a ranger station would pay for a bag item now (Long Distance Logistics). */
@@ -554,6 +579,14 @@ export interface EffectContext extends QueryContext {
   seekTile(tileId: TileId, withTier: boolean): { challenge: boolean; tier?: number } | undefined;
   /** A Seeker mark goes from a tile (left behind). */
   clearSeek(tileId: TileId): void;
+  /** An item's Quality goes up, never past 5; one with a fixed Quality keeps it (Feaster IV). */
+  raiseQuality(item: ItemInstance, by: number): void;
+  /**
+   * Red Nose (85, section 5.2): learns whether a tile holds a challenge and
+   * marks it, a red `!` or Nose for Trouble's safe mark, and shows one of its
+   * hidden nodes. True when it's a challenge.
+   */
+  senseTile(tileId: TileId): boolean;
   /**
    * A tile's challenge gets its one roll, ever, to drop a tier at this
    * chance (Prepper II: each challenge rolls once).
@@ -612,15 +645,21 @@ export interface EffectContext extends QueryContext {
   ): boolean;
   /** Sends a bag item to another hiker anywhere on the map, if it fits (Down the Chimney). */
   sendItem(from: Hiker, to: Hiker, itemUid: string, cause: string): void;
-  /** A Present in the hiker's bag is gone: taken apart, eaten or smashed by a trait. */
-  usePresent(
+  /** A Present in the hiker's bag is eaten whole by a step (Feaster; 85, section 6.3). */
+  eatPresent(hiker: Hiker, itemUid: string, trait: string): void;
+  /**
+   * Puts an item made for a hiker in their bag, or leaves it on their tile for
+   * them when it's full (85, section 2.2): a Black Present, an Advent
+   * Chocolate. `how` is what's its own (what's inside, its Quality).
+   */
+  hand(
     hiker: Hiker,
-    itemUid: string,
-    how: 'parts' | 'eaten' | 'smashed',
-    trait: string,
+    itemId: ItemId,
+    how: Partial<
+      Pick<ItemInstance, 'present' | 'chocolate' | 'colorway' | 'quality' | 'bitesLeft' | 'madeBy'>
+    >,
+    cause: string,
   ): void;
-  /** Rolls a hiker's wish lists again (Gift Wrapper, Checking It Twice). */
-  rollWishLists(hiker: Hiker): void;
   /** Moves a resource or a bag item from one hiker to another, if it fits (Fetch). */
   take(
     from: Hiker,
@@ -878,6 +917,11 @@ export interface Hooks {
    * (Trespasser, Trespasser III; 42-phase-12e.md, section 15).
    */
   crossesOffTrail?(via: 'move' | 'moveAll', ctx: QueryContext): number | undefined;
+  /**
+   * This hiker's Move All can go this many lines at once, so often (Sleigh
+   * Puller IV's SLEIGH RIDE; 85, section 5.1). `key` counts its uses.
+   */
+  movesAllFar?(ctx: QueryContext): FarMoveAll | undefined;
   /** Moving alone onto a tile with a challenge: true when it doesn't set it off (Trespasser II). */
   slipsPast?(e: { tileId: TileId }, ctx: EffectContext): boolean;
   /** Each hiker this one brings onto a challenge has this chance not to face it (Alpha Dog II). */
@@ -893,12 +937,12 @@ export interface Hooks {
   waiveAppetite?(e: { cause: string }, ctx: EffectContext): boolean;
   /**
    * How many tiles away this hiker can hand things over (Manager: items, 1
-   * tile; Carrier Pigeon: sending anything, anywhere).
+   * tile; Carrier Pigeon: sending anything, anywhere; Express Delivery:
+   * Presents first, then items, then resources).
    */
-  giveReach?(
-    q: { what: 'item' | 'resource'; role: 'sender' | 'receiver' },
-    ctx: QueryContext,
-  ): number;
+  giveReach?(q: { what: GiveKind; role: 'sender' | 'receiver' }, ctx: QueryContext): number;
+  /** The tag on a frame this reaches while something is dragged (Express Delivery's EXPRESS). */
+  giveTag?: string;
   /** The nodes of every tile next to this hiker's are shown (Scout). */
   revealsAdjacent?(ctx: QueryContext): boolean;
   /** A new biome began (a new section of the trail, and the first) (Prepared, Tactical). */
@@ -1065,8 +1109,8 @@ export interface Hooks {
   eatsBites?(ctx: QueryContext): number;
   /** More Appetite from a food's last bite (Food Fiend level 3). */
   lastBiteBonus?(ctx: QueryContext): number;
-  /** More Appetite each time this hiker eats (Food Fiend). */
-  eatBonus?(ctx: QueryContext): number;
+  /** More Appetite each time this hiker eats (Food Fiend), or eats this food (Feaster II). */
+  eatBonus?(ctx: QueryContext, item?: ItemInstance): number;
   /** Energy from sleeping in the day, with or without a shelter (Day Napper). */
   dayNapEnergy?(ctx: QueryContext): number;
   /** More Morale for each hiker who gains it by the fire here (Fire Kindling's boost). */
@@ -1075,26 +1119,33 @@ export interface Hooks {
   onTileSitByFire?(e: { sitterId: HikerId }, ctx: EffectContext): void;
 
   // ── Holiday hikers (Nov 20 update; src/engine/items/presents.ts) ──
-  /** A new run began: everyone in the party hears of it once (Gift Wrapper rolls the wish lists). */
-  onRunStart?(ctx: EffectContext): void;
   /** A Skill Trails step that gives something gives it when learned (Family Cookbook, Packed Toolbox). */
   onLearn?(ctx: EffectContext, how: { start: boolean }): void;
-  /** Crafts only Presents, with Gift Wrapper's recipes (Gift Wrapper). */
-  wrapsPresents?(ctx: QueryContext): boolean;
-  /** How much more likely each item type is in the Presents this hiker opens (Toy Maker, Treat Sniffer). */
-  presentWeights?(ctx: QueryContext): Partial<Record<ItemType, number>> | undefined;
-  /** Opening a Present shows this many items to keep 1 of (Choosy). */
-  presentChoices?(ctx: QueryContext): number | undefined;
+  // Presents and the four's trees: 85-holiday-hikers-skill-trails.md.
+  /** The Presents this hiker's steps teach them to make (Red Present and the rest). */
+  presentRecipes?(ctx: QueryContext): readonly PresentRecipe[] | undefined;
   /**
-   * Someone in the party opened a Present: who, where, and who wrapped it
-   * (Holiday Spirit, Season of Giving, Bah Humbug). Every active hiker hears of it.
+   * How this hiker opens a Present: for less Energy, with more flips, keeping
+   * more cards (Present Peeker), at a better Quality (Slop Lover), or not at
+   * all (the Grinch, a Black one).
    */
-  onPresentOpened?(
-    e: { openerId: HikerId; tileId: TileId; wrappedBy?: HikerId },
-    ctx: EffectContext,
-  ): void;
-  /** Why this hiker won't give or trade items to other hikers (Two Sizes Too Small). */
-  keepsItems?(ctx: QueryContext): string | undefined;
+  opensPresent?(q: { present: PresentInside }, ctx: QueryContext): PresentOpening | undefined;
+  /** This hiker opened a Present: what it was when it was made. */
+  onPresentOpened?(e: { present: PresentInside }, ctx: EffectContext): void;
+  /** Why this hiker won't give or trade this item to other hikers (Two Sizes Too Small). */
+  keepsItems?(item: ItemInstance, ctx: QueryContext): string | undefined;
+  /** The bite this hiker is eating isn't used up (Feaster IV's chance). Rolls now. */
+  keepsBite?(e: { item: ItemInstance }, ctx: EffectContext): boolean;
+  /** Anyone in the party: this eater gets no bad condition from an Advent Chocolate (Advent Calendar III). */
+  sparesBadChocolate?(eater: Hiker, ctx: QueryContext): boolean;
+  /** The Luck this hiker's Morale gives them, in place of the usual (Rotten). */
+  bendsMoraleLuck?(morale: number, ctx: QueryContext): number;
+  /**
+   * What a Stinky hiker gives each other hiker on their tile at the end of a
+   * phase, in place of taking 1 Morale; they gain nothing from them then
+   * (Pheromones, on).
+   */
+  sweetensStink?(ctx: QueryContext): { morale: number; energy: number } | undefined;
 
   // ── Dec 5 hikers, group A (48-hikers-games-and-gallery.md, section 4) ──
   /** A cost about to be paid: true waives its Energy (Boss Mode II, off: a chance scavenging is free). */
@@ -1226,6 +1277,51 @@ export interface Hooks {
   easesFail?(e: { hikerId: HikerId }, ctx: QueryContext): FailEase | undefined;
 }
 
+/**
+ * What a Present's recipe takes (85-holiday-hikers-skill-trails.md, sections
+ * 3 and 4.3): resources of one node (Red), the same one or pairs (Yellow), all
+ * different ones (Purple), or a Present and a few resources (Green).
+ */
+export type PresentCost =
+  | { kind: 'oneNode'; n: number }
+  | { kind: 'same'; n: number; groups: number }
+  | { kind: 'different'; n: number }
+  /** `less`: this many fewer resources than the type's usual cost. */
+  | { kind: 'green'; less: number };
+
+/** A Present a step teaches: its recipe, and what its Quality does. */
+export interface PresentRecipe {
+  /** The step's name, for the crafting window. */
+  source: string;
+  color: Exclude<PresentColor, 'black'>;
+  /** Null: the tier of the Present it's made from (Green). */
+  tier: PresentTier | null;
+  cost: PresentCost;
+  /** Added to the rolled Quality, before the limit. */
+  quality: number;
+  /** The highest Quality it's made at, applied last. */
+  limit: number;
+  /** Always this Quality (Yellow). */
+  fixedQuality?: 5;
+  /** Green: the Quality it loses from the Present it's made from. */
+  drop?: number;
+  /** What the maker's steps put in it, for whoever opens it. */
+  kept?: PresentKept;
+}
+
+/** How a hiker's steps change opening a Present. */
+export interface PresentOpening {
+  /** It costs this much Energy at most. */
+  energy?: number;
+  /** More flips in its deal, and more cards kept from it. */
+  flips?: number;
+  keeps?: number;
+  /** What's inside is this Quality instead. */
+  quality?: PresentInside['quality'];
+  /** Why they can't open it. */
+  blocked?: string;
+}
+
 /** Hikers beat a challenge of this tier (I to V) on this tile (Soccer Player). */
 export interface ChallengeBeatenEvent {
   hikerIds: readonly HikerId[];
@@ -1267,6 +1363,8 @@ export type NightGuard = 'resources' | 'items' | 'injuries' | 'conditions' | 'ev
  */
 export interface EatHookEvent {
   itemId: ItemId;
+  /** The food itself, before this bite is taken off it (Feaster IV raises its Quality). */
+  item: ItemInstance;
   drink?: boolean;
   gave?: { appetite: number; energy: number };
 }
@@ -1308,6 +1406,8 @@ export interface ChallengeResultEvent {
 
 /** A trait's move that doesn't use the action, and what it does to the cost. */
 export interface TraitFreeMove {
+  /** The wheel's tag for it, in place of FREE MOVE (Sleigh Puller III's MOVE AGAIN). */
+  label?: string;
   /** The tally key that counts its uses, and how often they come back. */
   key: string;
   per: 'phase' | 'day';
@@ -1319,6 +1419,13 @@ export interface TraitFreeMove {
   unlimited?: true;
   /** How many it gives each `per` (1 when left out; Super Trooper: 3 a phase). */
   uses?: number;
+}
+
+/** A Move All that goes farther than one line (SLEIGH RIDE): how far, and how often. */
+export interface FarMoveAll {
+  key: string;
+  per: 'day' | 'biome';
+  reach: number;
 }
 
 export type EventHookName = 'onStartOfDay' | 'onEndOfDay' | 'onSleep';
@@ -1343,11 +1450,6 @@ export interface AbilityDef {
   choices?: readonly AbilityChoice[];
   /** Choices that depend on the moment (Supportive: who to help, and with what). */
   choicesFor?(ctx: QueryContext): AbilityChoice[];
-  /**
-   * After the choice, the player also picks this many resources (any of the
-   * 16, repeats allowed): the choice is sent as `choice|wood,fish` (Spare Parts).
-   */
-  resourcePick?: number;
   /** Used in the scavenge window to reroll a card (Gambler), not from the Abilities panel. */
   scavengeReroll?: true;
   /** Uses the hiker's action, like crafting (Fur Trade). */
@@ -1682,6 +1784,8 @@ export interface ItemDef {
   notCrafted?: true;
   /** Never sold at a station or by a Merchant (Tier V). */
   notSold?: true;
+  /** No station buys it (an Advent Chocolate). */
+  notBought?: true;
   /** Never found by scavenging either (Puked Nuggets: only from the Nugget Puker). */
   notFound?: true;
   /**
@@ -1757,6 +1861,10 @@ export interface ItemDef {
 /** What a food's onEat can do (src/engine/actions/eat.ts). */
 export interface EatContext {
   hiker: Hiker;
+  /** The food itself (an Advent Chocolate's own Appetite and condition). */
+  item: ItemInstance;
+  /** Someone keeps the eater from an Advent Chocolate's bad condition (Advent Calendar III). */
+  spared(): boolean;
   /** A value at this food's Quality. */
   v(key: string): number;
   /** Bites left, counting this one (Din Tai Fung). */
@@ -1885,7 +1993,7 @@ function freeItemAt(state: GameState, by: Hiker, tileId: TileId, cause: string):
 
 /** Every source affecting a hiker right now, the weather included (its scavenging boost). */
 export function effectSourcesFor(state: GameState, hiker: Hiker): EffectSource[] {
-  const sources = thresholdSources(hiker);
+  const sources = thresholdSources(hiker, moraleLuckOf(state, hiker));
   const level = levelLuckSource(state);
   if (level) sources.push(level);
   // Luck for a phase (Singer III; 58, section 1), until it runs out.
@@ -2100,6 +2208,7 @@ export function queryContext(state: GameState, self: Hiker): QueryContext {
     moveCostFor: (hiker, toTileId) => moveCost(state, hiker.id, toTileId),
     moveForReason: (hiker, toTileId) => movedForReason(state, hiker, toTileId),
     statMax: (hiker, stat) => statMax(state, hiker, stat),
+    beside: (tileId) => besideTileIds(state.section, tileId),
     lineBetween: (a, b) => lineBetween(state.section, a, b),
     sellPrice: (item) => sellPrice(item),
     nextDemand: () =>
@@ -2281,20 +2390,33 @@ export function effectContext(state: GameState, self: Hiker): EffectContext {
         text: `${from.name} sent it to ${to.name}.`,
       });
     },
-    usePresent: (hiker, itemUid, how, trait) => {
+    eatPresent: (hiker, itemUid, trait) => {
       const item = hiker.inventory.bag.find((x) => x.uid === itemUid);
       if (!item || ITEMS[item.itemId]?.type !== 'present') return;
       removeItem(hiker, itemUid);
       pushEvent(state, {
         kind: 'presentGone',
         hikerId: hiker.id,
-        how,
+        how: 'eaten',
         trait,
-        ...(item.colorway ? { colorway: item.colorway } : {}),
+        color: insideOf(item).color,
       });
     },
-    rollWishLists: (hiker) => {
-      hiker.wishLists = rollWishLists(state.rng);
+    hand: (hiker, itemId, how, cause) => {
+      const { quality, ...own } = how;
+      const made = makeItem(state, itemId, {
+        prefix: 'gift',
+        ...(quality ? { quality } : {}),
+      });
+      if (giveOrLeave(state, hiker, { ...made, ...own }, cause)) {
+        pushEvent(state, {
+          kind: 'gained',
+          hikerId: hiker.id,
+          resources: [],
+          items: [itemId],
+          cause,
+        });
+      }
     },
     take: (from, to, thing, cause) => {
       if ('resource' in thing) {
@@ -2420,9 +2542,28 @@ export function effectContext(state: GameState, self: Hiker): EffectContext {
         : { has: false, seeker: true };
       return { challenge, ...(tier ? { tier } : {}) };
     },
+    raiseQuality: (item, by) => {
+      const def = ITEMS[item.itemId];
+      if (!def || def.fixedQuality || item.quality === undefined) return;
+      item.quality = Math.min(5, item.quality + by) as ItemInstance['quality'];
+    },
     clearSeek: (tileId) => {
       const tile = state.section.tiles[tileId];
       if (tile?.scan?.seeker) delete tile.scan;
+    },
+    senseTile: (tileId) => {
+      const tile = state.section.tiles[tileId];
+      if (!tile) return false;
+      // A card already face up says what it is: only a node is left to learn.
+      const shown = !!tile.revealedCard && !tile.revealedCard.hidden;
+      const seen = shown ? { has: false, kind: undefined } : peekTile(state, tileId);
+      // As Seeker reads it: a Trial counts, an opportunity doesn't.
+      const challenge = seen.has && !!seen.kind && seen.kind !== 'opportunity';
+      if (challenge) tile.challengeSensed = true;
+      else if (!shown && !tile.scan) tile.scan = { has: false, sensed: true };
+      const hidden = tile.nodes.filter((n) => !n.revealed);
+      if (hidden.length) pick(state.rng, hidden).revealed = true;
+      return challenge;
     },
     lowerOnce: (tileId, chance, cause) => {
       const tile = state.section.tiles[tileId];
@@ -2848,6 +2989,19 @@ export function offTrailExtra(
   return best;
 }
 
+/** The farther Move All this hiker has (Sleigh Puller IV), and whether it's still to be used. */
+export function farMoveAll(
+  state: GameState,
+  hiker: Hiker,
+): { source: string; ride: FarMoveAll; left: boolean } | undefined {
+  const ctx = queryContext(state, hiker);
+  for (const s of effectSourcesFor(state, hiker)) {
+    const ride = s.hooks.movesAllFar?.(ctx);
+    if (ride) return { source: s.name, ride, left: ctx.used(hiker, ride.key, ride.per) < 1 };
+  }
+  return undefined;
+}
+
 /** Moving alone onto a challenge: the trait that lets this hiker slip past it, if one does (Trespasser II). */
 export function slipsPast(state: GameState, hiker: Hiker, tileId: TileId): string | undefined {
   const ctx = effectContext(state, hiker);
@@ -3053,7 +3207,7 @@ export function waivesForGroup(
 export function giveReach(
   state: GameState,
   hiker: Hiker,
-  what: 'item' | 'resource',
+  what: GiveKind,
   role: 'sender' | 'receiver',
 ): number {
   const ctx = queryContext(state, hiker);
@@ -3062,6 +3216,28 @@ export function giveReach(
     best = Math.max(best, s.hooks.giveReach?.({ what, role }, ctx) ?? 0);
   }
   return best;
+}
+
+/** The tag of what lets `from` hand this to `to` from another tile, if it has one (EXPRESS). */
+export function giveTag(
+  state: GameState,
+  from: Hiker,
+  to: Hiker,
+  what: GiveKind,
+): string | undefined {
+  if (from.tileId === to.tileId) return undefined;
+  const away = tileDistance(state.section, from.tileId, to.tileId);
+  for (const [hiker, role] of [
+    [from, 'sender'],
+    [to, 'receiver'],
+  ] as const) {
+    const ctx = queryContext(state, hiker);
+    const found = effectSourcesFor(state, hiker).find(
+      (s) => s.hooks.giveTag && (s.hooks.giveReach?.({ what, role }, ctx) ?? 0) >= away,
+    );
+    if (found) return found.hooks.giveTag;
+  }
+  return undefined;
 }
 
 /** The largest of a numeric hook across a hiker's sources (0 when none). */
@@ -3282,8 +3458,11 @@ function sourcedAmounts(
 const sum = (parts: readonly SourcedAmount[]) => parts.reduce((n, p) => n + p.n, 0);
 
 /** More Appetite each time this hiker eats (Food Fiend), by source. */
-export const eatBonusParts = (state: GameState, hiker: Hiker): SourcedAmount[] =>
-  sourcedAmounts(state, hiker, (hooks, ctx) => hooks.eatBonus?.(ctx));
+export const eatBonusParts = (
+  state: GameState,
+  hiker: Hiker,
+  item?: ItemInstance,
+): SourcedAmount[] => sourcedAmounts(state, hiker, (hooks, ctx) => hooks.eatBonus?.(ctx, item));
 
 /** More Appetite from a food's last bite (Food Fiend level 3, Garfield III), by source. */
 export const lastBiteParts = (state: GameState, hiker: Hiker): SourcedAmount[] =>
@@ -3392,60 +3571,96 @@ export function partyGetsFreeItem(state: GameState): boolean {
 
 // ── Holiday hikers (Nov 20 update) ─────────────────────────────────────────
 
-/** A new run began: everyone in the party hears of it once (Gift Wrapper's wish lists). */
-export function fireRunStart(state: GameState): void {
-  for (const hiker of state.hikers) {
-    const ctx = effectContext(state, hiker);
-    for (const source of effectSourcesFor(state, hiker)) source.hooks.onRunStart?.(ctx);
-  }
+/** Does something keep the bite this hiker is eating from being used up (Feaster IV)? Rolls now. */
+export function keepsBite(state: GameState, hiker: Hiker, item: ItemInstance): boolean {
+  const ctx = effectContext(state, hiker);
+  return effectSourcesFor(state, hiker).some((s) => s.hooks.keepsBite?.({ item }, ctx));
 }
 
-/** Does this hiker craft only Presents (Gift Wrapper)? */
-export function wrapsPresents(state: GameState, hiker: Hiker): boolean {
-  const ctx = queryContext(state, hiker);
-  return effectSourcesFor(state, hiker).some((s) => s.hooks.wrapsPresents?.(ctx));
+/** Does anyone keep this eater from an Advent Chocolate's bad condition (Advent Calendar III)? */
+export function sparedBadChocolate(state: GameState, eater: Hiker): boolean {
+  return state.hikers.some((h) => {
+    if (h.status === 'abandoned') return false;
+    const ctx = queryContext(state, h);
+    return effectSourcesFor(state, h).some((s) => s.hooks.sparesBadChocolate?.(eater, ctx));
+  });
 }
 
-/** How much more likely each item type is in a Present this hiker opens (multiplied together). */
-export function presentWeights(state: GameState, hiker: Hiker): Partial<Record<ItemType, number>> {
+/** What a Stinky hiker gives the others on their tile instead of taking Morale (Pheromones, on). */
+export function sweetStink(
+  state: GameState,
+  hiker: Hiker,
+): { source: string; morale: number; energy: number } | undefined {
   const ctx = queryContext(state, hiker);
-  const out: Partial<Record<ItemType, number>> = {};
   for (const s of effectSourcesFor(state, hiker)) {
-    for (const [type, w] of Object.entries(s.hooks.presentWeights?.(ctx) ?? {})) {
-      const t = type as ItemType;
-      out[t] = (out[t] ?? 1) * (w ?? 1);
-    }
+    const gives = s.hooks.sweetensStink?.(ctx);
+    if (gives) return { source: s.name, ...gives };
+  }
+  return undefined;
+}
+
+/**
+ * The Luck a hiker's Morale gives them: the usual, or their own curve
+ * (Rotten). Read from their traits alone, since every other source is worked
+ * out after it.
+ */
+export function moraleLuckOf(state: GameState, hiker: Hiker): number {
+  const usual = moraleLuck(hiker.stats.morale);
+  if (!hiker.slots.some((s) => s.traitId && TRAITS[s.traitId]?.hooks?.bendsMoraleLuck)) {
+    return usual;
+  }
+  if (traitsOff(hiker)) return usual;
+  const ctx = queryContext(state, hiker);
+  for (const s of traitSourcesFor(state, hiker)) {
+    const own = s.hooks.bendsMoraleLuck?.(hiker.stats.morale, ctx);
+    if (own !== undefined) return own;
+  }
+  return usual;
+}
+
+/** The Presents this hiker's steps teach them to make, in the steps' order (85, section 2.1). */
+export function presentRecipesFor(state: GameState, hiker: Hiker): PresentRecipe[] {
+  const ctx = queryContext(state, hiker);
+  return effectSourcesFor(state, hiker).flatMap((s) => [...(s.hooks.presentRecipes?.(ctx) ?? [])]);
+}
+
+/** How this hiker opens this Present: every source's say, added up (the least Energy, the best Quality). */
+export function presentOpening(
+  state: GameState,
+  hiker: Hiker,
+  present: PresentInside,
+): PresentOpening & { flips: number; keeps: number } {
+  const ctx = queryContext(state, hiker);
+  const out: PresentOpening & { flips: number; keeps: number } = { flips: 0, keeps: 0 };
+  for (const s of effectSourcesFor(state, hiker)) {
+    const o = s.hooks.opensPresent?.({ present }, ctx);
+    if (!o) continue;
+    out.flips += o.flips ?? 0;
+    out.keeps += o.keeps ?? 0;
+    if (o.energy !== undefined) out.energy = Math.min(out.energy ?? Infinity, o.energy);
+    if (o.quality && o.quality > (out.quality ?? 0)) out.quality = o.quality;
+    if (o.blocked) out.blocked ??= o.blocked;
   }
   return out;
 }
 
-/** How many items a Present shows this hiker to keep 1 of (1, or Choosy's 3). */
-export function presentChoices(state: GameState, hiker: Hiker): number {
-  const ctx = queryContext(state, hiker);
-  let most = 1;
-  for (const s of effectSourcesFor(state, hiker)) {
-    most = Math.max(most, s.hooks.presentChoices?.(ctx) ?? 1);
+/** This hiker opened a Present: their own sources hear of it (Present Peeker, Slop Lover II). */
+export function firePresentOpened(state: GameState, hiker: Hiker, present: PresentInside): void {
+  const ctx = effectContext(state, hiker);
+  for (const source of effectSourcesFor(state, hiker)) {
+    source.hooks.onPresentOpened?.({ present }, ctx);
   }
-  return most;
 }
 
-/** Someone opened a Present: every active hiker hears of it (Holiday Spirit, Season of Giving). */
-export function firePresentOpened(
+/** Why this hiker won't give or trade this item to other hikers, if they won't (Two Sizes Too Small). */
+export function keepsItemsReason(
   state: GameState,
-  e: { openerId: HikerId; tileId: TileId; wrappedBy?: HikerId },
-): void {
-  for (const hiker of state.hikers) {
-    if (hiker.status !== 'active') continue;
-    const ctx = effectContext(state, hiker);
-    for (const source of effectSourcesFor(state, hiker)) source.hooks.onPresentOpened?.(e, ctx);
-  }
-}
-
-/** Why this hiker won't give or trade items to other hikers, if they won't (Two Sizes Too Small). */
-export function keepsItemsReason(state: GameState, hiker: Hiker): string | undefined {
+  hiker: Hiker,
+  item: ItemInstance,
+): string | undefined {
   const ctx = queryContext(state, hiker);
   for (const s of effectSourcesFor(state, hiker)) {
-    const reason = s.hooks.keepsItems?.(ctx);
+    const reason = s.hooks.keepsItems?.(item, ctx);
     if (reason) return reason;
   }
   return undefined;

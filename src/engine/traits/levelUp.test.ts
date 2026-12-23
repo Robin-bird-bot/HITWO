@@ -132,14 +132,17 @@ describe('what can be offered', () => {
 
   it('special and unique traits only for their owners', () => {
     const who: Who = { classes: ['support'], slots: [{ type: 'U' }] };
-    // Lelf is still locked, with his unique trait (Mitchell has trees since Dec 9).
-    const owner = traitsIn(offers({ ...who, characterId: 'lelf' }, 1, 300)).map((d) => d.id);
-    const other = traitsIn(offers({ ...who, characterId: 'leah' }, 1, 300)).map((d) => d.id);
-    expect(owner).toContain('spareParts');
-    expect(other).not.toContain('spareParts');
-    expect(other.some((id) => TRAITS[id]?.owners && !TRAITS[id]?.owners?.includes('leah'))).toBe(
-      false,
-    );
+    // Every real hiker has Skill Trails since Dec 22 (85, section 1), so two made-up ones,
+    // one of them an owner of Stylish.
+    const owners = TRAITS.stylish!.owners as string[];
+    owners.push('someoneNew');
+    const owner = traitsIn(offers({ ...who, characterId: 'someoneNew' }, 1, 300)).map((d) => d.id);
+    owners.pop();
+    const other = traitsIn(offers({ ...who, characterId: 'someoneElse' }, 1, 300)).map((d) => d.id);
+    expect(owner).toContain('stylish');
+    expect(other).not.toContain('stylish');
+    expect(other.length).toBeGreaterThan(0);
+    expect(other.some((id) => TRAITS[id]?.owners)).toBe(false);
   });
 
   it('a new slot sometimes, never past 6', () => {

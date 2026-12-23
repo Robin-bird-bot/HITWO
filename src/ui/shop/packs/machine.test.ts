@@ -351,8 +351,9 @@ describe('55 §11.2 and §13.4: sold out', () => {
     for (const c of typeChoices(pass, 'family'))
       expect(c.offered).toBe(c.total >= BALANCE.packs.minType);
     const holiday = typeChoices(pass, 'family').find((c) => c.type.id === 'family:holiday')!;
-    expect(holiday.total).toBe(0);
-    expect(holiday.offered).toBe(false);
+    // The Holiday Pack has its four since Dec 22 (85, section 1).
+    expect(holiday.total).toBe(4);
+    expect(holiday.offered).toBe(true);
     // Leave two Leichtys in the pool: the pack draws those two.
     const leichtys = poolFor(pass, 'randomFamily', 'family:leichty').map((h) => h.id);
     const used = Object.fromEntries(leichtys.slice(2).map((id) => [id, BALANCE.packs.repeats]));
@@ -379,18 +380,19 @@ describe('55 §11.2 and §13.4: sold out', () => {
     expect(BALANCE.keys.openFromStart).toHaveLength(10);
   });
 
-  it('holds the spec’s 23 with Part C, the 4 of 58, the 2 of 77 and the ten starters as Common: 17 Common, 12 Rare, 8 Epic and 2 Legendary (13.3)', () => {
+  it('holds the spec’s 23 with Part C, the 4 of 58, the 2 of 77, the 4 of 85 and the ten starters as Common: 17 Common, 12 Rare, 8 Epic and 6 Legendary (13.3)', () => {
     const pool = packPool(newPass());
     const count = (r: string) => pool.filter((h) => rarityOf(h.id) === r).length;
     // Dec 9 (58): Nathan, Mitchell and Leah Rare, Prepared Wink Epic, as 55 §12's table
     // says; the ten starters join as Common (58, section 14).
     // Dec 21 (77): Showqueen Gdog and Modern Art Erin, variants, so Epic.
-    expect(pool).toHaveLength(29 + 10);
+    // Dec 22 (85): the holiday hikers, 4 keys each (55, section 12), so Legendary.
+    expect(pool).toHaveLength(33 + 10);
     expect([count('common'), count('rare'), count('epic'), count('legendary')]).toEqual([
       7 + 10,
       12,
       8,
-      2,
+      6,
     ]);
   });
 });
@@ -405,7 +407,7 @@ describe('55 §12: keys', () => {
         ...['mitchell', 'nathan', 'leah'],
       ],
       3: ['bossGracie', 'agilityFinn', 'noseworkEllie', 'graduateMom', 'wywee', 'preparedWink'],
-      4: ['pepper', 'goldie'],
+      4: ['pepper', 'goldie', 'grammyClause', 'lelf', 'grinch', 'redolf'],
     };
     for (const [n, ids] of Object.entries(TABLE))
       for (const id of ids) expect([id, keyCost(id)]).toEqual([id, Number(n)]);
