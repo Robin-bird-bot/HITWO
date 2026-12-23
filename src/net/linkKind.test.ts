@@ -3,7 +3,7 @@
  * from made-up stats like `RTCPeerConnection.getStats()` gives.
  */
 import { describe, expect, it } from 'vitest';
-import { linkKind } from './linkKind';
+import { countWays, linkKind } from './linkKind';
 
 type Stat = Record<string, unknown> & { id: string };
 const stats = (...list: Stat[]) => new Map(list.map((s) => [s.id, s]));
@@ -104,5 +104,22 @@ describe('the kind', () => {
         stats({ id: 'CP1', type: 'candidate-pair', state: 'in-progress', localCandidateId: 'L1' }),
       ),
     ).toBeNull();
+  });
+});
+
+describe('the ways found (65-play-together-fix.md, section 5)', () => {
+  it('counts this device’s candidates by kind, and not the other one’s', () => {
+    const report = stats(
+      candidate('L0', true, 'host'),
+      candidate('L1', true, 'host'),
+      candidate('L2', true, 'srflx'),
+      candidate('L3', true, 'prflx'),
+      candidate('L4', true, 'relay'),
+      candidate('R0', false, 'host'),
+      candidate('R1', false, 'relay'),
+      { id: 'T1', type: 'transport' },
+    );
+    expect(countWays(report)).toEqual({ wifi: 2, internet: 2, relay: 1 });
+    expect(countWays(stats())).toEqual({ wifi: 0, internet: 0, relay: 0 });
   });
 });

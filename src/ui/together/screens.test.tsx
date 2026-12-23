@@ -169,8 +169,9 @@ describe('Joining (§6.4)', () => {
   it('joining: the code, a spinner, a line and CANCEL', () => {
     const html = show('connecting');
     expect(html).toContain('Joining MAPLE 42');
-    expect(html).toContain('Finding the host’s computer. This takes a few seconds.');
-    expect(html).toContain('role="status"');
+    expect(html).toMatch(/role="status"[^>]*>FINDING THE ROOM…</);
+    expect(show('connectingFound')).toMatch(/role="status"[^>]*>FOUND IT. CONNECTING…</);
+    expect(show('connectingStill')).toMatch(/role="status"[^>]*>STILL CONNECTING…</);
     expect(html).toContain('CANCEL');
     expect(html).not.toContain('<input');
   });
@@ -331,7 +332,7 @@ describe('Where it lives (§6.1)', () => {
   it('Settings → TESTING: Play Together and its small line, where debug is on', () => {
     const html = settings();
     expect(html).toContain('>Play Together<');
-    expect(html).toContain('· Test the connection between two computers.');
+    expect(html).toContain('· Test the connection between two devices.');
     expect(html.indexOf('Play Together')).toBeGreaterThan(html.indexOf('TESTING'));
     vi.stubEnv('DEV', false);
     expect(settings()).not.toContain('Play Together');
@@ -381,12 +382,14 @@ describe('Where it lives (§6.1)', () => {
       quiet: 3,
       show: null,
       hover: null,
+      details: false,
     });
-    expect(togetherParams('#debug-together?show=lobbyJoiner&hover=host')).toMatchObject({
+    expect(togetherParams('#debug-together?show=lobbyJoiner&hover=host&details=1')).toMatchObject({
       pretend: false,
       quiet: null,
       show: 'lobbyJoiner',
       hover: 'host',
+      details: true,
     });
   });
 });

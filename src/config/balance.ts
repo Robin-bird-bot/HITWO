@@ -4316,8 +4316,33 @@ export const BALANCE = {
     code: { words: 48, min: 10, max: 99 },
     /** A join asks for a window on this computer this long before trying PeerJS (s, §1, §4). TODO(wyatt): [0.4]. */
     localWaitSec: 0.4,
-    /** Joining gives up after this long (s, §6.4): "Couldn't reach the room". TODO(wyatt): [10]. */
-    joinGiveUpSec: 10,
+    /** Joining gives up after this long (s, 65 §4): a relay can take a few seconds more on a phone. TODO(wyatt): [20]. */
+    joinGiveUpSec: 20,
+    /** The room server has this long to answer a join before "Couldn't reach the room server" (s, 65 §4). TODO(wyatt): [6]. */
+    serverWaitSec: 6,
+    /** Found the room but not linked for this long: STILL CONNECTING (s, 65 §4). TODO(wyatt): [6]. */
+    stillConnectingSec: 6,
+    /** Watching a new link: this often until its connection is there (ms, 65 §4). */
+    watchEveryMs: 100,
+    /**
+     * Losing the room server (65 §3): try again after the first, then every
+     * second (s). A code the server still holds from before is asked for
+     * again for the third, then the room gets a new one.
+     * TODO(wyatt): [2], [3], [30].
+     */
+    reconnectSec: { first: 2, every: 3, keepCode: 30 },
+    /** Always asked, to find a direct way between two devices (65 §2). */
+    stun: [
+      'stun:stun.l.google.com:19302',
+      'stun:stun1.l.google.com:19302',
+      'stun:stun.cloudflare.com:3478',
+    ] as const,
+    /** The relay's settings, when they come from an address, get this long (s, 65 §2). TODO(wyatt): [4]. */
+    turnFetchSec: 4,
+    /** The relay check waits this long for the relay (s, 65 §5). TODO(wyatt): [5]. */
+    relayCheckSec: 5,
+    /** COPY DETAILS says COPIED for this long (s, 65 §5). TODO(wyatt): [1.5]. */
+    copiedSec: 1.5,
     /** No message at all for this long is a lost connection (s, §4). TODO(wyatt): [5]. */
     lostAfterSec: 5,
     /** Each side pings this often (s), and the chip averages the last `pingKeep` (§4). TODO(wyatt): [1] and [5]. */

@@ -1,9 +1,11 @@
 /**
  * Play Together's words (61-play-together-test.md, section 7): every one
- * from 61-62-game-text.md, "Play Together", used exactly.
+ * from 61-62-game-text.md, "Play Together", used exactly; and
+ * 65-game-text.md's, which wins where the two disagree.
  */
 import { describe, expect, it } from 'vitest';
 import gameText from '../../../docs/design/61-62-game-text.md?raw';
+import fixText from '../../../docs/design/65-game-text.md?raw';
 import { PRETEND_NAME } from '../../net/pretend';
 import { computerWords } from '../app/device';
 import {
@@ -19,17 +21,31 @@ import {
   openLine,
   playerName,
   ribbonWords,
+  ROOM_LINES,
   roomLine,
+  STEP_LINES,
   TOGETHER_WORDS,
   waitingFor,
   youChip,
 } from './togetherWords';
 
+/** The words 65-game-text.md changed: what each was, and is now. */
+const CHANGED: readonly (readonly [string, string])[] = [
+  ['· Test the connection between two computers.', '· Test the connection between two devices.'],
+  [
+    'Couldn’t reach the room. Check that this computer is online.',
+    'Couldn’t reach the room. Check that this device is online.',
+  ],
+];
+
 /** The game text's Play Together section, its apostrophes as the game writes them (’). */
 const SECTION = (() => {
   const from = gameText.indexOf('## Play Together');
   const to = gameText.indexOf('\n---', from);
-  return gameText.slice(from, to).replace(/'/g, '’');
+  return CHANGED.reduce(
+    (text, [was, now]) => text.replace(was, now),
+    gameText.slice(from, to).replace(/'/g, '’'),
+  );
 })();
 
 /** Every string in the word list. */
@@ -118,5 +134,33 @@ describe('Play Together’s words (61-62-game-text.md)', () => {
   it('on a phone, the test’s bottom line has no keys', () => {
     expect(computerWords(moveLine(true))).toEqual([]);
     expect(moveLine(false)).toBe('MOVE WITH WASD OR THE ARROWS · ESC TO LEAVE');
+  });
+});
+
+describe('Play Together across devices (65-game-text.md)', () => {
+  it('the room server’s line, and how far joining is', () => {
+    for (const line of [...Object.values(ROOM_LINES), ...Object.values(STEP_LINES)]) {
+      expect(fixText).toContain(`| \`${line}\` |`);
+    }
+  });
+
+  it('why joining failed, with the relay and without', () => {
+    for (const line of [
+      joinErrorLine('serverDown', 'MAPLE 42'),
+      joinErrorLine('noPath', 'MAPLE 42', true),
+      joinErrorLine('noPath', 'MAPLE 42', false),
+      joinErrorLine('unreachable', 'MAPLE 42'),
+    ]) {
+      expect(fixText).toContain(`| ${line} |`);
+    }
+    expect(joinErrorLine('noPath', 'MAPLE 42', true)).not.toContain('relay');
+    expect(joinErrorLine('noPath', 'MAPLE 42', false)).toContain('the relay isn’t set up yet');
+  });
+
+  it('the changed words', () => {
+    for (const [was, now] of CHANGED) {
+      expect(gameText.replace(/'/g, '’')).toContain(was);
+      expect(fixText.replace(/'/g, '’')).toContain(now);
+    }
   });
 });

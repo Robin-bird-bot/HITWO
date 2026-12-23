@@ -2,12 +2,12 @@
  * Play Together's words (61-62-game-text.md, "Play Together"). Edit Undo
  * unless a line says DM Sans. `{name}` and the like are filled in here.
  */
-import type { LinkKind } from '../../net/transport';
-import type { JoinError } from '../../net/session';
+import type { LinkKind, RoomState } from '../../net/transport';
+import type { JoinError, JoinStep } from '../../net/session';
 
 export const TOGETHER_WORDS = {
   /** In the main menu's Settings → TESTING. */
-  menu: { button: 'Play Together', small: '· Test the connection between two computers.' },
+  menu: { button: 'Play Together', small: '· Test the connection between two devices.' },
 
   /** HOST or JOIN. */
   pick: {
@@ -42,8 +42,6 @@ export const TOGETHER_WORDS = {
     under: 'It’s on the host’s screen: a word and a number.',
     back: '‹ BACK',
     join: 'JOIN',
-    /** DM Sans. */
-    finding: 'Finding the host’s computer. This takes a few seconds.',
     /** In a red circle before why joining failed. */
     bang: '!',
     cancel: 'CANCEL',
@@ -90,13 +88,33 @@ export const joiningHeading = (code: string): string => `Joining ${code}`;
 /** PLAY TOGETHER · ROOM {CODE}. */
 export const roomLine = (code: string): string => `PLAY TOGETHER · ROOM ${code}`;
 
-/** When joining fails (DM Sans, after a red !). */
-export function joinErrorLine(why: JoinError, code: string): string {
+/** Hosting: the line under the code (65-game-text.md). */
+export const ROOM_LINES: Readonly<Record<RoomState, string>> = {
+  starting: 'GETTING THE ROOM READY…',
+  ready: 'READY. TYPE THIS CODE ON THE OTHER DEVICE.',
+  retrying: 'CAN’T REACH THE ROOM SERVER. TRYING AGAIN…',
+};
+
+/** Connecting: the step (65-game-text.md). */
+export const STEP_LINES: Readonly<Record<JoinStep, string>> = {
+  finding: 'FINDING THE ROOM…',
+  found: 'FOUND IT. CONNECTING…',
+  still: 'STILL CONNECTING…',
+};
+
+/** When joining fails (DM Sans, after a red !). `relay`: this build has one set up (65 §4). */
+export function joinErrorLine(why: JoinError, code: string, relay = false): string {
   switch (why) {
     case 'noRoom':
       return `No room called ${code}. Check the code on the host’s screen, and that the host is still waiting.`;
+    case 'serverDown':
+      return 'Couldn’t reach the room server. Check that this device is online, then try again.';
+    case 'noPath':
+      return relay
+        ? 'Found the room, but the two devices couldn’t connect. Try again, or try another network.'
+        : 'Found the room, but the two devices couldn’t connect directly, and the relay isn’t set up yet.';
     case 'unreachable':
-      return 'Couldn’t reach the room. Check that this computer is online. A VPN or an ad blocker can get in the way too.';
+      return 'Couldn’t reach the room. Check that this device is online. A VPN or an ad blocker can get in the way too.';
     case 'full':
       return 'That room already has two players.';
     case 'version':

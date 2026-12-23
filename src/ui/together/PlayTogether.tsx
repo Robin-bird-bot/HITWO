@@ -15,7 +15,7 @@ import type { PlayerCard } from '../../net/protocol';
 import { usePlayTogether } from '../../net/session';
 import { usePasses } from '../app/gameStore';
 import { debugEnabled } from '../debug/debugEnabled';
-import { cannedState, isCanned, type Canned } from './canned';
+import { CANNED_DETAILS, cannedState, isCanned, type Canned } from './canned';
 import { openAddress, togetherParams, type TogetherParams } from './togetherRoute';
 import { cardOf, PRETEND_COLORS, showsTest } from './togetherState';
 import { TogetherScreens } from './TogetherScreens';
@@ -38,6 +38,7 @@ export function PlayTogether({ hash, onClose }: { hash: string; onClose(): void 
         debug={debug}
         address={address}
         lit={params.hover}
+        details={params.details}
         onClose={onClose}
       />
     );
@@ -124,6 +125,7 @@ function CannedTogether({
   debug,
   address,
   lit,
+  details,
   onClose,
 }: {
   show: Canned;
@@ -132,6 +134,8 @@ function CannedTogether({
   address: string | null;
   /** HOST or JOIN's lit half (`hover=`). */
   lit: 'host' | 'join' | null;
+  /** The Details panel open (`details=1`). */
+  details: boolean;
   onClose(): void;
 }) {
   const state = cannedState(show, me.card, me.colors);
@@ -149,6 +153,7 @@ function CannedTogether({
       debug={debug}
       address={address}
       hover={lit}
+      cannedDetails={{ ...CANNED_DETAILS, open: details }}
       act={() => undefined}
       type={setTyped}
       onClose={onClose}

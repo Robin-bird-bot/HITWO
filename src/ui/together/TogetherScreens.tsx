@@ -8,17 +8,21 @@
  * over the Who's Hiking backdrop.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { PlayerCard } from '../../net/protocol';
 import { averagePing, signalBars } from '../../net/ping';
 import { formatRoomCode, readRoomCode } from '../../net/roomCode';
 import type { SessionAction, SessionState } from '../../net/session';
 import { playerColor } from '../../content/playerColors';
+import { useIsPhone } from '../app/device';
 import { colorBar } from '../cosmetics/playerColorBar';
 import { PixelIcon } from '../device/PixelIcon';
 import { SelectBackground } from '../select/background/SelectBackground';
 import { portraitSrc } from '../who/passWords';
 import { paintHiker, paintTent, walkerOf } from './pixelArt';
 import { showsTest } from './togetherState';
+import { DetailsPanel } from './Details';
+import { useDetails, type CannedDetails, type DetailsBox } from './useDetails';
 import {
   hostLeftWhy,
   joinErrorLine,
@@ -28,7 +32,9 @@ import {
   openLine,
   playerName,
   ribbonWords,
+  ROOM_LINES,
   roomLine,
+  STEP_LINES,
   TOGETHER_WORDS as W,
   waitingFor,
 } from './togetherWords';
@@ -52,20 +58,28 @@ export interface TogetherScreensProps {
   onClose(): void;
   /** The test, when it's showing (and under Lost the connection when it was lost there). */
   test?: ReactNode;
+  /** The Details panel as it looks, with nothing asked (canned.ts). */
+  cannedDetails?: CannedDetails | null;
 }
+
+/** A panel's: the screens', and the Details panel at its bottom. */
+type PanelProps = TogetherScreensProps & { box: DetailsBox };
 
 export function TogetherScreens(props: TogetherScreensProps) {
   const { state } = props;
+  const box = useDetails(state, props.cannedDetails ?? null);
   return (
     <div className={styles.screen} data-together={state.screen}>
       {showsTest(state) ? props.test : <SelectBackground preset="who" />}
       {state.screen === 'pick' ? (
         <Pick {...props} />
-      ) : state.screen === 'test' ? null : (
+      ) : state.screen === 'test' ? (
+        <TestDetails box={box} />
+      ) : (
         <>
           <div className={styles.dim} />
           <div className={styles.center}>
-            <Panel {...props} />
+            <Panel {...props} box={box} />
           </div>
         </>
       )}
@@ -129,7 +143,18 @@ function Pick({ debug, hover: shown = null, act, onClose }: TogetherScreensProps
   );
 }
 
-function Panel(props: TogetherScreensProps) {
+/** DETAILS in the test: in the corner, and on a phone over the controls, which cover the screen. */
+function TestDetails({ box }: { box: DetailsBox }) {
+  const phone = useIsPhone();
+  const corner = (
+    <div className={styles.corner} data-phone={phone ? '' : undefined}>
+      <DetailsPanel box={box} />
+    </div>
+  );
+  return phone ? createPortal(corner, document.body) : corner;
+}
+
+function Panel(props: PanelProps) {
   switch (props.state.screen) {
     case 'hosting':
       return <Hosting {...props} />;
@@ -173,12 +198,15 @@ function Waiting() {
 }
 
 /** Hosting (§6.3): the code, the steps for the other computer, and waiting. */
-function Hosting({ state, address, act }: TogetherScreensProps) {
+function Hosting({ state, address, act, box }: PanelProps) {
   return (
     <div className={styles.panel}>
       <small>{W.hosting.small}</small>
       <h1>{W.hosting.heading}</h1>
       {state.code && <CodeTiles code={formatRoomCode(state.code)} />}
+      <div className={styles.room} data-room={state.room ?? 'starting'} role="status">
+        {ROOM_LINES[state.room ?? 'starting']}
+      </div>
       <p>
         {W.hosting.stepsBefore}
         <b>{W.hosting.stepsPath}</b>
@@ -197,12 +225,13 @@ function Hosting({ state, address, act }: TogetherScreensProps) {
         </button>
       </div>
       <div className={styles.note}>{W.hosting.note}</div>
+      <DetailsPanel box={box} />
     </div>
   );
 }
 
 /** Joining (§6.4): the box, then Joining MAPLE 42 with a spinner; a red line when it fails. */
-function Joining({ state, act, type }: TogetherScreensProps) {
+function Joining({ state, act, type, box }: PanelProps) {
   const input = useRef<HTMLInputElement>(null);
   const typing = state.screen === 'joining';
   useEffect(() => {
@@ -213,8 +242,10 @@ function Joining({ state, act, type }: TogetherScreensProps) {
       <div className={styles.panel}>
         <small>{W.joining.small}</small>
         <h1>{joiningHeading(state.code ? formatRoomCode(state.code) : state.typed)}</h1>
-        <div className={styles.spin} role="status" />
-        <p>{W.joining.finding}</p>
+        <div className={styles.spin} />
+        <div className={styles.room} role="status">
+          {STEP_LINES[state.joinStep]}
+        </div>
         <div className={styles.buttons}>
           <button
             type="button"
@@ -225,6 +256,7 @@ function Joining({ state, act, type }: TogetherScreensProps) {
             {W.joining.cancel}
           </button>
         </div>
+        <DetailsPanel box={box} />
       </div>
     );
   }
@@ -259,7 +291,7 @@ function Joining({ state, act, type }: TogetherScreensProps) {
       {state.joinError && (
         <div className={styles.error} role="alert">
           <b>{W.joining.bang}</b>
-          <span>{joinErrorLine(state.joinError, tried)}</span>
+          <span>{joinErrorLine(state.joinError, tried, state.details.relay === 'set')}</span>
         </div>
       )}
       <div className={styles.buttons}>
@@ -281,6 +313,7 @@ function Joining({ state, act, type }: TogetherScreensProps) {
           {W.joining.join}
         </button>
       </div>
+      <DetailsPanel box={box} />
     </form>
   );
 }
@@ -324,7 +357,7 @@ function PlayerCardView({ n, card, who }: { n: 1 | 2; card: PlayerCard; who: str
 }
 
 /** The lobby (§6.5): both cards, the link chip, and START TEST for the host. */
-function Lobby({ state, act }: TogetherScreensProps) {
+function Lobby({ state, act, box }: PanelProps) {
   const host = state.role === 'host';
   const p1 = host ? state.me : state.other;
   const p2 = host ? state.other : state.me;
@@ -376,12 +409,13 @@ function Lobby({ state, act }: TogetherScreensProps) {
           </button>
         )}
       </div>
+      <DetailsPanel box={box} />
     </div>
   );
 }
 
 /** Lost the connection, or The host left (§6.6). */
-function Lost({ state, act }: TogetherScreensProps) {
+function Lost({ state, act, box }: PanelProps) {
   const other = state.other ?? { name: '' };
   const theirs = playerName(other, state.role === 'host' ? 2 : 1);
   if (state.screen === 'hostLeft') {
@@ -401,6 +435,7 @@ function Lost({ state, act }: TogetherScreensProps) {
             {W.lost.ok}
           </button>
         </div>
+        <DetailsPanel box={box} />
       </div>
     );
   }
@@ -428,6 +463,7 @@ function Lost({ state, act }: TogetherScreensProps) {
           {W.lost.leave}
         </button>
       </div>
+      <DetailsPanel box={box} />
     </div>
   );
 }

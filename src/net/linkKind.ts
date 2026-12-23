@@ -11,7 +11,7 @@
  *
  * Pure: it's given a stats-like object (a `Map` in tests).
  */
-import type { LinkKind } from './transport';
+import type { LinkKind, Ways } from './transport';
 
 /** What `RTCStatsReport` offers that this reads. */
 export interface StatsLike {
@@ -63,4 +63,21 @@ export function linkKind(via: 'channel' | StatsLike): LinkKind | null {
   if (here === 'host') return 'lan';
   if (here === 'srflx' || here === 'prflx') return 'internet';
   return null;
+}
+
+/**
+ * This device's ways to the other one (65-play-together-fix.md, section 5):
+ * its ICE candidates by kind, `host` on the Wi-Fi, `srflx` and `prflx` over
+ * the internet, and `relay`.
+ */
+export function countWays(stats: StatsLike): Ways {
+  const ways: Ways = { wifi: 0, internet: 0, relay: 0 };
+  for (const v of stats.values()) {
+    const s = asStat(v);
+    if (s?.type !== 'local-candidate') continue;
+    if (s.candidateType === 'host') ways.wifi += 1;
+    else if (s.candidateType === 'srflx' || s.candidateType === 'prflx') ways.internet += 1;
+    else if (s.candidateType === 'relay') ways.relay += 1;
+  }
+  return ways;
 }

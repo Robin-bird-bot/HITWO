@@ -36,7 +36,7 @@ export function closeTogether(): void {
  *   (Lost the connection 5 seconds after);
  * - `show=…` shows one screen as it looks, with made-up players and no link
  *   (canned.ts lists them), and `hover=host` or `hover=join` lights a half
- *   of the first one.
+ *   of the first one; `details=1` opens the Details panel on it, filled in.
  */
 export interface TogetherParams {
   pretend: boolean;
@@ -45,6 +45,7 @@ export interface TogetherParams {
   quiet: number | null;
   show: string | null;
   hover: 'host' | 'join' | null;
+  details: boolean;
 }
 
 export function togetherParams(hash: string): TogetherParams {
@@ -58,6 +59,7 @@ export function togetherParams(hash: string): TogetherParams {
     quiet: p.has('quiet') && Number.isFinite(quiet) && quiet >= 0 ? quiet : null,
     show: p.get('show'),
     hover: hover === 'host' || hover === 'join' ? hover : null,
+    details: p.get('details') === '1',
   };
 }
 

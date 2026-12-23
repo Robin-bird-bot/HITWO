@@ -14,7 +14,13 @@ import { PRETEND_NAME, PRETEND_PORTRAIT, startPretend } from './pretend';
 import { formatRoomCode, type RoomCode } from './roomCode';
 import { createSession, initialSession, posDue, reduce, type Links, type Session } from './session';
 import { testBox } from './testBox';
-import { JoinFailure, memoryPair, type Transport } from './transport';
+import {
+  JoinFailure,
+  memoryPair,
+  type JoinFailReason,
+  type LinkNews,
+  type Transport,
+} from './transport';
 
 const T = BALANCE.together;
 
@@ -377,6 +383,35 @@ describe('lost, and leaving', () => {
   });
 });
 
+describe('the room server (65-play-together-fix.md, section 3)', () => {
+  it('the host hears it’s starting, ready or lost, and keeps its code', () => {
+    const news: Required<LinkNews>[] = [];
+    const links: Links = {
+      host: (_code, on) => {
+        news.push(on as unknown as Required<LinkNews>);
+        return { close() {}, alive: () => true };
+      },
+      join: () => ({ result: new Promise(() => {}), cancel() {} }),
+    };
+    const host = make(WYATT, links);
+    expect(host.get().room).toBeNull();
+    host.act('host');
+    const { code } = host.get();
+    expect(host.get().room).toBe('starting');
+    news[0]!.room('ready', null);
+    expect(host.get().room).toBe('ready');
+    news[0]!.room('retrying', 'socket-closed');
+    expect(host.get()).toMatchObject({ room: 'retrying', roomError: 'socket-closed', code });
+    news[0]!.room('ready', null);
+    expect(host.get()).toMatchObject({ screen: 'hosting', room: 'ready', roomError: null, code });
+    // Left: what that room says next is nothing to do with this screen.
+    host.act('leave');
+    news[0]!.room('retrying', null);
+    news[0]!.details({ ice: 'closed' });
+    expect(host.get()).toMatchObject({ screen: 'pick', room: null, details: { ice: null } });
+  });
+});
+
 describe('joining fails', () => {
   it('with no room by that code', async () => {
     const net = memoryNet();
@@ -393,7 +428,8 @@ describe('joining fails', () => {
     });
   });
 
-  it('gives up after 10 s', async () => {
+  it('gives up after 20 s', async () => {
+    expect(T.joinGiveUpSec).toBe(20);
     const net = memoryNet({ hang: true });
     const joiner = make(MOM, net.links);
     joiner.act('join');
@@ -403,6 +439,81 @@ describe('joining fails', () => {
     expect(joiner.get().screen).toBe('connecting');
     await wait(2000);
     expect(joiner.get()).toMatchObject({ screen: 'joining', joinError: 'unreachable' });
+  });
+
+  /** A joiner whose link says what the test tells it to. */
+  function told() {
+    const news: Required<LinkNews>[] = [];
+    let fail: (why: JoinFailReason) => void = () => {};
+    const links: Links = {
+      host: () => ({ close() {}, alive: () => true }),
+      join: (_code, on) => {
+        news.push(on as Required<LinkNews>);
+        return {
+          result: new Promise<Transport>((_, reject) => {
+            fail = (why) => reject(new JoinFailure(why));
+          }),
+          cancel() {},
+        };
+      },
+    };
+    const joiner = make(MOM, links);
+    joiner.act('join');
+    joiner.type('MAPLE 24');
+    joiner.act('submit');
+    return { joiner, news, fail: (why: JoinFailReason) => fail(why) };
+  }
+
+  it('tells its steps: finding, found, still connecting', async () => {
+    const { joiner, news } = told();
+    expect(joiner.get()).toMatchObject({ screen: 'connecting', joinStep: 'finding' });
+    await wait(4000);
+    expect(joiner.get().joinStep).toBe('finding');
+    news[0]!.found();
+    expect(joiner.get().joinStep).toBe('found');
+    await wait(T.stillConnectingSec * 1000 - 1000);
+    expect(joiner.get().joinStep).toBe('found');
+    await wait(2000);
+    expect(joiner.get().joinStep).toBe('still');
+  });
+
+  it('giving up after the room was found is no way between the two', async () => {
+    const { joiner, news } = told();
+    news[0]!.found();
+    await wait(T.joinGiveUpSec * 1000 + 1500);
+    expect(joiner.get()).toMatchObject({ screen: 'joining', joinError: 'noPath' });
+  });
+
+  it('serverDown and noPath reach the screen; trying again starts over', async () => {
+    const { joiner, news, fail } = told();
+    news[0]!.room('retrying', 'network');
+    news[0]!.details({ relay: 'set', ice: 'failed' });
+    fail('serverDown');
+    await wait(0);
+    expect(joiner.get()).toMatchObject({
+      screen: 'joining',
+      joinError: 'serverDown',
+      typed: 'MAPLE 24',
+      room: 'retrying',
+      roomError: 'network',
+      details: { relay: 'set', ice: 'failed' },
+    });
+    joiner.act('submit');
+    expect(joiner.get()).toMatchObject({
+      screen: 'connecting',
+      joinError: null,
+      joinStep: 'finding',
+      room: null,
+      details: { relay: null, ice: null, ways: null },
+    });
+    // The first try's news is old now.
+    news[0]!.found();
+    news[0]!.details({ ice: 'closed' });
+    expect(joiner.get()).toMatchObject({ joinStep: 'finding', details: { ice: null } });
+    news[1]!.found();
+    fail('noPath');
+    await wait(0);
+    expect(joiner.get()).toMatchObject({ screen: 'joining', joinError: 'noPath' });
   });
 
   it('CANCEL while joining goes back to HOST or JOIN', async () => {
