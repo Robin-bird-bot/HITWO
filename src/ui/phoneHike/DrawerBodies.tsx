@@ -4,6 +4,7 @@
  * today's pieces (TurnPanel's, SimpleTurn's, the frames' and TrailLog's),
  * laid out for a drawer about 400 wide.
  */
+import { artOf } from '../../content/items/artOf';
 import { useMemo, type ComponentProps, type CSSProperties } from 'react';
 import { injuryLimit } from '../../config/difficulty';
 import { ASSETS } from '../../config/assets';
@@ -208,7 +209,7 @@ export function DetailsBody({
                   <i style={{ width: pct }} />
                 </span>
                 <small className={styles.statNote}>
-                  {b.stacks ? energizedNote(b.stacks) : statNote(b.stat, b.value)}
+                  {b.stacks ? energizedNote(b.stacks) : statNote(b.stat, b.value, b.luck)}
                 </small>
               </div>
             );
@@ -267,7 +268,7 @@ export function DetailsBody({
           const def = item && ITEMS[item.itemId];
           return def ? (
             <span key={slot} className={styles.gear} data-full title={def.name}>
-              <img src={ASSETS.itemArt(def.art ?? def.id)} alt={def.name} />
+              <img src={ASSETS.itemArt(artOf(def, item) ?? def.id)} alt={def.name} />
             </span>
           ) : (
             <span key={slot} className={styles.gear} title={`${SLOT_NAME[slot]}: empty`}>

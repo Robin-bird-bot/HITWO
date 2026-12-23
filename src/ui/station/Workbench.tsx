@@ -31,7 +31,7 @@ import {
   ownCraftTier,
   spaceParts,
   validateAction,
-  wrapsPresents,
+  presentRecipesFor,
   CRAFT_TYPES,
   type Action,
   type GameState,
@@ -49,7 +49,7 @@ import { useDrop, type DragPayload } from '../drag/drag';
 import { swapAll, swapInto } from '../craft/craftSwap';
 import { TYPE_ICON, TYPE_LOOK } from '../items/itemLook';
 import { NODE_IMAGE, NODE_NAME } from '../map/looks';
-import { WrapBody } from '../presents/WrapWindow';
+import { MakePresents } from '../presents/MakePresents';
 import { benchArt, benchVars } from '../cosmetics/tableSkin';
 import { useTableSkin } from '../cosmetics/useTableSkin';
 import { DEFAULT_TABLE_SKIN } from '../../content/tableSkins';
@@ -104,43 +104,6 @@ export function Workbench({
   }
   // A deal waiting for its pick shows in the Craft window over the station
   // (StationScreen), centered and at full size (50, section 3.2).
-  // Gift Wrapper: Presents only, here too.
-  if (wrapsPresents(state, crafter)) {
-    return (
-      <>
-        <div className={styles.side}>
-          <span className={styles.kicker}>WHO’S CRAFTING?</span>
-          <div className={styles.crafters}>
-            {here.map((h) => (
-              <button
-                key={h.id}
-                type="button"
-                className={styles.crafter}
-                aria-pressed={h.id === crafter.id}
-                aria-label={`${h.name} crafts`}
-                title={h.name}
-                onClick={() => setCrafterId(h.id)}
-              >
-                <Face id={h.id} size={34} />
-              </button>
-            ))}
-          </div>
-          <span className={styles.kicker}>PRESENTS ONLY</span>
-          <p className={styles.small}>{crafter.name} wraps Presents, free at the Workbench.</p>
-        </div>
-        <div className={styles.main}>
-          <WrapBody
-            key={crafter.id}
-            state={state}
-            hiker={crafter}
-            onDispatch={onDispatch}
-            onDone={() => {}}
-            compact
-          />
-        </div>
-      </>
-    );
-  }
   return (
     <CraftHere
       key={crafter.id}
@@ -150,6 +113,7 @@ export function Workbench({
       simple={simple}
       onCrafter={setCrafterId}
       onCraft={dispatch}
+      onDispatch={onDispatch}
     />
   );
 }
@@ -161,6 +125,7 @@ function CraftHere({
   simple,
   onCrafter,
   onCraft,
+  onDispatch,
 }: {
   state: GameState;
   crafter: Hiker;
@@ -168,8 +133,13 @@ function CraftHere({
   simple: boolean;
   onCrafter(id: string): void;
   onCraft(action: Action): void;
+  /** Making a Present: true when it went through. */
+  onDispatch(action: Action): boolean;
 }) {
   const [type, setType] = useState<ItemTypeName>('tool');
+  /** The Presents this hiker's steps teach, in place of a recipe (85, section 2.1). */
+  const [presents, setPresents] = useState(false);
+  const makesPresents = presentRecipesFor(state, crafter).length > 0;
   /** The tier chip picked for the basic recipe (none: the highest). */
   const [pickedTier, setPickedTier] = useState<number | null>(null);
   const [blueprint, setBlueprint] = useState<ItemId | null>(null);
@@ -253,14 +223,15 @@ function CraftHere({
             </button>
           ))}
         </div>
-        <ul className={styles.types}>
+        <ul className={styles.types} data-presents={makesPresents || undefined}>
           {CRAFT_TYPES.map((t) => (
             <li key={t}>
               <button
                 type="button"
                 className={styles.type}
-                aria-pressed={t === type && !bp}
+                aria-pressed={t === type && !bp && !presents}
                 onClick={() => {
+                  setPresents(false);
                   setType(t);
                   setPickedTier(null);
                   setBlueprint(null);
@@ -276,10 +247,46 @@ function CraftHere({
               </button>
             </li>
           ))}
+          {makesPresents && (
+            <li>
+              <button
+                type="button"
+                className={styles.type}
+                aria-pressed={presents}
+                onClick={() => {
+                  setPresents(true);
+                  setBlueprint(null);
+                  reset();
+                }}
+              >
+                <Icon name="package" size={20} />
+                <span>PRESENTS</span>
+              </button>
+            </li>
+          )}
         </ul>
       </div>
 
-      <div className={styles.main} style={{ '--accent': TYPE_LOOK[type].accent } as CSSProperties}>
+      {presents && (
+        <div
+          className={styles.main}
+          style={{ '--accent': TYPE_LOOK.present.accent } as CSSProperties}
+        >
+          <span className={styles.kicker}>PRESENTS · FREE HERE</span>
+          <MakePresents
+            state={state}
+            hiker={crafter}
+            onDispatch={onDispatch}
+            onDone={() => {}}
+            compact
+          />
+        </div>
+      )}
+      <div
+        className={styles.main}
+        hidden={presents}
+        style={{ '--accent': TYPE_LOOK[type].accent } as CSSProperties}
+      >
         <span className={styles.kicker}>
           {bp
             ? `BLUEPRINT · EXACTLY A ${bp.name.toUpperCase()}`
@@ -419,7 +426,7 @@ function CraftHere({
         <span className={styles.kicker}>EVERYONE’S RESOURCES</span>
         {!simple && (
           <p className={styles.small}>
-            At the station every pack is shared. Gold ones pay for this recipe.
+            At the station every pack is shared.{presents ? '' : ' Gold ones pay for this recipe.'}
           </p>
         )}
         <ul className={styles.poolList}>
@@ -432,7 +439,10 @@ function CraftHere({
                 <span className={styles.poolRes}>
                   {res.length === 0 && <span className={styles.small}>Nothing</span>}
                   {res.map(([id, n]) => {
-                    const used = slots.filter((s) => s?.from === h.id && s.resource === id).length;
+                    // Presents have their own rows of spaces, so nothing is marked for them.
+                    const used = presents
+                      ? 0
+                      : slots.filter((s) => s?.from === h.id && s.resource === id).length;
                     return (
                       <span
                         key={id}

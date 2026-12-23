@@ -12,7 +12,7 @@ import { inStorm, type GameState, type Hiker, type HikerId } from '../../engine'
 import { moraleLuck } from '../../engine/scavenge/rarity';
 import type { ConditionLook } from '../conditions/conditionLook';
 import { useDragState, useLastDrag } from '../drag/drag';
-import { packCount, type PackCount } from '../drag/dropRules';
+import { packCount, reachTag, type PackCount } from '../drag/dropRules';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { BAR_LEVELS, type BarStat } from './hikerInfo';
 
@@ -123,6 +123,8 @@ export function useBarChange(value: number): { ghost: number; floats: readonly B
 export interface PackCountShown {
   count: PackCount | null;
   on: boolean;
+  /** A trait reaches them from here: EXPRESS (85, section 5.3). */
+  tag?: string | undefined;
 }
 
 /**
@@ -134,7 +136,11 @@ export function usePackCount(state: GameState, hikerId: HikerId): PackCountShown
   const drag = useDragState();
   const last = useLastDrag();
   const payload = drag?.payload ?? last;
-  return { count: payload ? packCount(state, payload, hikerId) : null, on: !!drag };
+  return {
+    count: payload ? packCount(state, payload, hikerId) : null,
+    on: !!drag,
+    tag: payload ? reachTag(state, payload, hikerId) : undefined,
+  };
 }
 
 /** A frame refuses a drop with a short shake (55, section 4): each new refusal's note shakes it once. */

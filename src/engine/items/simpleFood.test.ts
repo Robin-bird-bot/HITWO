@@ -54,7 +54,9 @@ describe('33 foods and drinks are on (37-item-tiers.md, section 7)', () => {
   it('every other food is switched off (Puked Nuggets stay, but are never found)', () => {
     const foods = Object.values(ITEMS).filter((d) => d.type === 'food');
     for (const d of foods) {
-      if (ON.has(d.id) || d.id === 'pukedNuggets') expect(d.enabled, d.id).toBeUndefined();
+      // Advent Chocolates (85, section 4.4) are only ever given by Lelf.
+      if (ON.has(d.id) || d.id === 'pukedNuggets' || d.id === 'adventChocolate')
+        expect(d.enabled, d.id).toBeUndefined();
       else expect(d.enabled, d.id).toBe(false);
     }
     expect(FOODS_ON).toHaveLength(33);

@@ -7,19 +7,21 @@ import {
   broughtWaivers,
   canActReason,
   effectSourcesFor,
+  farMoveAll,
   fireMove,
   keepsActionWhenBrought,
   moveAllKeeps,
   queryContext,
   hikerHas,
+  tally,
   waivesForGroup,
 } from '../effects';
 import { pushEvent } from '../log';
 import { checkInArrivals } from '../station/checkIn';
 import { tileDistance } from '../map';
-import { routeBetween } from '../offTrail';
+import { rideRoute, routeBetween } from '../offTrail';
 import { noteMove } from '../trailRecord';
-import type { Action, GameState } from '../types';
+import type { Action, GameState, Line } from '../types';
 import { bringCarried, carryMoveReason } from './carry';
 import {
   enterTile,
@@ -39,7 +41,14 @@ export function validateMoveAll(state: GameState, action: MoveAllAction): string
   const reason = phaseActionReason(state, mover, action);
   if (reason || !mover) return reason;
   if (!state.section.tiles[action.toTileId]) return 'That tile isn’t on the map.';
-  if (!routeBetween(state, mover, action.toTileId, 'moveAll')) {
+  if (action.ride) {
+    const far = farMoveAll(state, mover);
+    if (!far) return `${mover.name} can’t take a sleigh ride.`;
+    if (!far.left) return `${mover.name} already took a sleigh ride this ${far.ride.per}.`;
+    if (!rideRoute(state.section, mover.tileId, action.toTileId)) {
+      return `Pick a tile ${far.ride.reach} tiles away.`;
+    }
+  } else if (!routeBetween(state, mover, action.toTileId, 'moveAll')) {
     return 'That tile isn’t connected to this one.';
   }
   const entry = tileEntryReason(state, action.toTileId);
@@ -71,8 +80,13 @@ export function validateMoveAll(state: GameState, action: MoveAllAction): string
   const carry = carryMoveReason(state, group);
   if (carry) return carry;
   // Rough lines cost each crosser Morale; nobody at 0 Morale can pay it.
-  for (const { hikerId, cost } of moveAllCost(state, mover.id, action.toTileId, action.bring) ??
-    []) {
+  for (const { hikerId, cost } of moveAllCost(
+    state,
+    mover.id,
+    action.toTileId,
+    action.bring,
+    action.ride,
+  ) ?? []) {
     const h = findHiker(state, hikerId);
     const why = h && moraleCostReason(h, cost.morale);
     if (why) return why;
@@ -82,8 +96,18 @@ export function validateMoveAll(state: GameState, action: MoveAllAction): string
 
 export function applyMoveAll(state: GameState, action: MoveAllAction): void {
   const mover = mustFindHiker(state, action.hikerId);
-  const line = routeBetween(state, mover, action.toTileId, 'moveAll');
-  const costs = moveAllCost(state, mover.id, action.toTileId, action.bring);
+  const way = action.ride ? rideRoute(state.section, mover.tileId, action.toTileId) : undefined;
+  // SLEIGH RIDE: one line made for the move, of its 2 real ones.
+  const line: Line | undefined = way
+    ? {
+        id: `ride:${mover.tileId}:${action.toTileId}`,
+        a: mover.tileId,
+        b: action.toTileId,
+        kind: way.lines[0].kind,
+        far: { lines: way.lines.map((l) => l.id) },
+      }
+    : routeBetween(state, mover, action.toTileId, 'moveAll');
+  const costs = moveAllCost(state, mover.id, action.toTileId, action.bring, action.ride);
   if (!line || !costs) throw new Error('applyMoveAll: not adjacent');
 
   const from = mover.tileId;
@@ -93,6 +117,9 @@ export function applyMoveAll(state: GameState, action: MoveAllAction): void {
   const opens = !!target && opensOnArrival(target);
   // A Move All paints the line in the mover's color, if nobody crossed it first (Phase 10.5).
   line.walkedBy ??= mover.id;
+  for (const real of way?.lines ?? []) real.walkedBy ??= mover.id;
+  const far = way ? farMoveAll(state, mover) : undefined;
+  if (far) tally(state, mover, far.ride.key, 1, far.ride.per);
   const group = [mover, ...action.bring.map((id) => mustFindHiker(state, id))];
   // Lifted Boots: bringing exactly 1 hiker leaves them their action.
   const ctx = queryContext(state, mover);

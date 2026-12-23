@@ -89,10 +89,21 @@ export function heldTraits(h: Hiker): string[] {
   return held;
 }
 
-/** Keeps `slots` in step with the trails: one `trail` slot per trait held. */
+/** The hiker's fixed traits, without any a learned step has ended (Unshriveled Heart; 85, section 6.1). */
+export function fixedTraits(h: Hiker): string[] {
+  const trees = treesOf(h);
+  if (!trees?.fixed) return [];
+  const ended = new Set(h.trails?.learned.map((id) => STEPS.get(id)?.step.ends));
+  return trees.fixed.filter((id) => !ended.has(id));
+}
+
+/** Keeps `slots` in step with the trails: the fixed traits, then one `trail` slot per trait held. */
 export function syncTrailSlots(h: Hiker): void {
   if (!h.trails) return;
-  h.slots = heldTraits(h).map((traitId) => ({ type: 'trail', traitId }));
+  h.slots = [
+    ...fixedTraits(h).map((traitId) => ({ type: 'U' as const, traitId })),
+    ...heldTraits(h).map((traitId) => ({ type: 'trail' as const, traitId })),
+  ];
 }
 
 /** Is this toggle on? Every toggle starts on. */
@@ -191,6 +202,8 @@ export function learnReason(
   // A shared Tier 4 needs the other path's Tier 3 too.
   const other = joinedThird(trees, place.step);
   if (other && !hasLearned(h, other.id)) return `Learn ${other.name} first.`;
+  const full = needsFullReason(h, place.step);
+  if (full) return full;
   const party = partyOf(state);
   const level = unlockLevel(place.step);
   if (party.level < level) return `Needs party level ${level}.`;
@@ -200,6 +213,19 @@ export function learnReason(
   if (party.points < cost) return `Needs ${cost} point${cost === 1 ? '' : 's'}.`;
   if (!anyTime && !canSpendNow(state)) return SPEND_WHEN;
   return undefined;
+}
+
+/** "Needs Red Nose III at Level 3." until the step it waits for is at its last level (85, section 5.2). */
+export function needsFullReason(h: Hiker, step: TrailStep): string | undefined {
+  const needs = step.needsFull ? STEPS.get(step.needsFull)?.step : undefined;
+  if (!needs || stepLevelOf(h, needs.id) >= levelCount(needs)) return undefined;
+  return needsFullWords(step);
+}
+
+/** The words of that lock, for a step that has one. */
+export function needsFullWords(step: TrailStep): string | undefined {
+  const needs = step.needsFull ? STEPS.get(step.needsFull)?.step : undefined;
+  return needs && `Needs ${needs.name} at Level ${levelCount(needs)}.`;
 }
 
 /** The step's own reason it can't be learned or raised now (Golden Crafter: no type left to roll). */

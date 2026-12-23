@@ -93,6 +93,10 @@ export interface DealInput {
   lost?: { chance: number; becomes?: ScavengeCardType };
   /** Each Caps card rolls its caps twice and keeps the higher (MBA). */
   capsRollTwice?: true;
+  /** Choice cards pick from all 16 resources, as Pick of the Wild (Little Labourer). */
+  choiceWild?: true;
+  /** A Choice card's or Pick of the Wild's resource comes more times over (Little Labourer II). */
+  pickTimes?: { times: number; more: number };
 }
 
 interface Spot {
@@ -141,9 +145,30 @@ export function dealCards(rng: RngState, input: DealInput): ScavengeCard[] {
       input.itemsOff,
       input.findHigher,
     );
-    cards.push(maybeEmpty(rng, card, input));
+    cards.push(maybeEmpty(rng, labouredPick(rng, card, input), input));
   }
   return cards;
+}
+
+/**
+ * Little Labourer (85, section 4.2) on a card the hiker picks a resource from:
+ * a Choice card becomes a Pick of the Wild, or what's picked comes ×2 (or ×3).
+ * Rolled as it's dealt, so the card says what it gives (Claude's call).
+ */
+function labouredPick(
+  rng: RngState,
+  card: ScavengeCard,
+  { choiceWild, pickTimes }: Pick<DealInput, 'choiceWild' | 'pickTimes'>,
+): ScavengeCard {
+  const choice = card.type === 'choice' || card.type === 'choiceX2';
+  if (!card.pick || !(choice || card.type === 'pickOfTheWild')) return card;
+  const out = { ...card, pick: { ...card.pick } };
+  if (choiceWild && choice) {
+    out.type = 'pickOfTheWild';
+    out.pick.from = 'all';
+  }
+  if (pickTimes) out.pick.each *= pickTimes.times + (roll(rng, pickTimes.more) ? 1 : 0);
+  return out;
 }
 
 /**
@@ -185,7 +210,7 @@ function guaranteedCard(
     input.itemsOff,
     input.findHigher,
   );
-  return multiplied(rng, card, input.multiply);
+  return multiplied(rng, labouredPick(rng, card, input), input.multiply);
 }
 
 /** Caps cards and item cards are never Empty; every other card is a resource card. */
@@ -219,7 +244,11 @@ export function dealCard(rng: RngState, input: DealInput, forced?: ScavengeCardT
     card.lost = true;
     return card;
   }
-  const card = withCapsBonus(dealContents(rng, input, forced), input.capsBonus);
+  const card = labouredPick(
+    rng,
+    withCapsBonus(dealContents(rng, input, forced), input.capsBonus),
+    input,
+  );
   // MBA: a Caps card rolls twice and keeps the higher.
   if (input.capsRollTwice && card.caps !== undefined && !forced) {
     card.caps = Math.max(

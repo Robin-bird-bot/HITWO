@@ -1,4 +1,4 @@
-/* Grammy Clause's crafting window: the four Present recipes. Stage pixels. */
+/* The PRESENTS tab: a row for each Present a hiker can make. Stage pixels. */
 
 .list {
   flex: 1;
@@ -17,7 +17,7 @@
 }
 
 .list[data-compact] .row {
-  grid-template-columns: 170px 1fr 120px;
+  grid-template-columns: 44px 170px 1fr 110px;
   gap: 12px;
   padding: 8px 12px;
 }
@@ -31,21 +31,15 @@
   height: 42px;
 }
 
-.lead {
-  margin: 0 0 4px;
-  font-size: 16px;
-  color: #c9c2b2;
-}
-
 .row {
   display: grid;
-  grid-template-columns: 230px 1fr 150px;
+  grid-template-columns: 72px 240px 1fr 140px;
   align-items: center;
   gap: 18px;
   padding: 16px 18px;
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+  background: var(--fill);
 }
 
 .row[data-ready] {
@@ -60,33 +54,32 @@
 }
 
 .name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-family: var(--font-pixel);
   font-size: 18px;
   letter-spacing: 0.05em;
 }
 
-.makes {
-  align-self: flex-start;
+.tier {
+  flex: none;
   padding: 2px 8px;
   border-radius: 6px;
-  font-family: var(--font-pixel);
   font-size: 12px;
-  letter-spacing: 0.05em;
   color: #2b1d12;
   background: #c9c2b2;
 }
 
-.makes[data-grade='tier2plus'] {
-  background: linear-gradient(160deg, #f1f5f8, #9aa8b4);
-}
-
-.makes[data-grade='tier3'] {
-  background: linear-gradient(160deg, #ffe08a, #d79a1e);
+.box {
+  width: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.4));
 }
 
 .small {
   font-size: 14px;
-  color: #9c9585;
+  color: var(--text-muted);
 }
 
 .middle {
@@ -108,12 +101,34 @@
   display: grid;
   place-items: center;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line);
+  background: var(--fill);
   cursor: pointer;
 }
 
 .choice[aria-checked='true'] {
+  border-color: #e9b44c;
+  background: rgba(233, 180, 76, 0.18);
+  box-shadow: 0 0 0 2px rgba(233, 180, 76, 0.4);
+}
+
+.chip {
+  height: 34px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--fill);
+  color: var(--text);
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.chip[aria-checked='true'] {
   border-color: #e9b44c;
   background: rgba(233, 180, 76, 0.18);
   box-shadow: 0 0 0 2px rgba(233, 180, 76, 0.4);
@@ -132,14 +147,20 @@
   display: grid;
   place-items: center;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: var(--fill);
+  border: 1px solid var(--line);
 }
 
 /* A space nobody here can fill: the icon dims, the outline dashes. */
 .space[data-empty] {
   background: transparent;
-  border: 2px dashed rgba(255, 255, 255, 0.22);
+  border: 2px dashed var(--line);
+}
+
+.space img {
+  width: 65%;
+  height: 65%;
+  object-fit: contain;
 }
 
 .space[data-empty] img {
@@ -154,7 +175,7 @@
 
 .why {
   font-size: 14px;
-  color: #e5624a;
+  color: var(--warn-text);
 }
 
 .wrap {
@@ -180,6 +201,6 @@
 
 .wrap:not(:disabled):hover,
 .wrap:focus-visible {
-  outline: 3px solid #f1eadb;
+  outline: 3px solid var(--text);
   outline-offset: 2px;
 }

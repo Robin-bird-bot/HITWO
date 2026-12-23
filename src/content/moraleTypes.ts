@@ -50,6 +50,13 @@ export const MORALE_TYPES: Readonly<Record<MoraleTypeId, MoraleTypeDef>> = {
   },
   wanderlust: { id: 'wanderlust', name: 'Wanderlust', up: 'Moved this phase', down: 'Didn’t move' },
   homebody: { id: 'homebody', name: 'Homebody', up: 'Didn’t move this phase', down: 'Moved' },
+  // The Grinch's alone (85-holiday-hikers-skill-trails.md, section 6.2).
+  stinky: {
+    id: 'stinky',
+    name: 'Stinky',
+    up: 'Other hikers on the tile (they lose 1)',
+    down: 'Alone',
+  },
 };
 
 /** "+1: 3 or more hikers on the tile. −1: Alone." */

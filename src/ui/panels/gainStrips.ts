@@ -131,12 +131,16 @@ export function stripsFrom(state: GameState, events: readonly GameEvent[]): Stri
         break;
       }
       case 'presentOpened':
-        if (e.itemId) {
+        if (e.items?.length) {
           out.push({
             key: `${e.id}`,
             hikerId: e.hikerId,
             source: 'PRESENT',
-            chips: chipsOf([], [e.itemId], 1),
+            chips: chipsOf(
+              [],
+              e.items.map((i) => i.itemId),
+              1,
+            ),
             loss: false,
           });
         }

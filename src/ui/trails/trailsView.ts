@@ -38,7 +38,8 @@ import {
   type GameState,
   type Hiker,
 } from '../../engine';
-import { levelUpCost } from '../../engine/trails';
+import { fixedTraits, levelUpCost, needsFullReason, needsFullWords } from '../../engine/trails';
+import { TRAITS } from '../../content/traits';
 import { stepLook, type StepLook } from './stepLook';
 
 export type StepState = 'learned' | 'open' | 'notYet';
@@ -55,6 +56,8 @@ export interface StepView {
   cost: number;
   /** The party level it needs, when the party isn't there yet. */
   needLevel?: number;
+  /** The step it waits for, at its last level: "Needs Red Nose III at Level 3." (85, section 5.2). */
+  needs?: string;
   /** Why Learn (or the next level) is greyed out right now, if it is. */
   reason?: string;
   /** Its levels: the hiker's (0 before it's learned) and how many it has. */
@@ -70,6 +73,29 @@ export interface TreeView {
   tree: Tree;
   color: string;
   steps: StepView[];
+}
+
+/** A trait built into a hiker, shown as a line over their trails (85, section 6.1). */
+export interface FixedLine {
+  id: string;
+  name: string;
+  text: string;
+  /** The step that ended it (Unshriveled Heart), when it's off. */
+  endedBy?: string;
+}
+
+/** The traits built into this hiker; with a hiker on a hike, whether a step has ended one. */
+export function fixedLines(hikerId: string, hiker?: Hiker): FixedLine[] {
+  const trees = TREES_BY_HIKER.get(hikerId);
+  const on = hiker ? fixedTraits(hiker) : (trees?.fixed ?? []);
+  return (trees?.fixed ?? []).flatMap((id): FixedLine[] => {
+    const t = TRAITS[id];
+    if (!t) return [];
+    const ender = on.includes(id)
+      ? undefined
+      : trees?.trees.flatMap((tree) => tree.steps).find((s) => s.ends === id);
+    return [{ id, name: t.name, text: t.text, ...(ender ? { endedBy: ender.name } : {}) }];
+  });
 }
 
 export function trailsView(state: GameState, hiker: Hiker): TreeView[] {
@@ -108,7 +134,8 @@ export function trailsView(state: GameState, hiker: Hiker): TreeView[] {
       const cost = stepCost(base);
       const below = tree.steps[i - 1];
       const need = unlockLevel(step);
-      const open = (!below || hasLearned(hiker, below.id)) && party.level >= need;
+      const needs = needsFullReason(hiker, base);
+      const open = (!below || hasLearned(hiker, below.id)) && party.level >= need && !needs;
       const reason = learnReason(state, hiker, step.id);
       return {
         step,
@@ -120,6 +147,7 @@ export function trailsView(state: GameState, hiker: Hiker): TreeView[] {
         level,
         levels,
         ...(party.level < need ? { needLevel: need } : {}),
+        ...(needs ? { needs } : {}),
         ...(reason ? { reason } : {}),
         ...(note ? { note } : {}),
       };
@@ -141,6 +169,7 @@ export function previewView(hikerId: string): TreeView[] {
     steps: tree.steps.map((base, i): StepView => {
       const step = worded(base, 1);
       const need = unlockLevel(step);
+      const needs = needsFullWords(base);
       return {
         step,
         base,
@@ -151,6 +180,7 @@ export function previewView(hikerId: string): TreeView[] {
         level: 0,
         levels: levelCount(base),
         ...(need > 0 ? { needLevel: need } : {}),
+        ...(needs ? { needs } : {}),
       };
     }),
   }));

@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
 import { ROSTER } from '../../content/roster';
+import { addWipHiker, NEW_HIKER } from '../../content/wipHiker.testkit';
 import { startsDrag } from '../drag/drag';
 import { toggleStart } from '../select/selection';
 import { cardArtFor, cardFor, DESIGNED, stepReadout } from './cardData';
@@ -102,8 +103,8 @@ describe('43 test 1: the Trail Post front', () => {
   });
 
   it('a locked hiker: a flat grey stamp, no tabs, no morale and no postmark', () => {
-    // Lelf is still WIP (Mitchell has trees since Dec 9, 58).
-    const out = html({ hikerId: 'lelf' });
+    addWipHiker();
+    const out = html({ hikerId: NEW_HIKER });
     expect(out).toContain('--sc:#55524C');
     expect(out).not.toContain('_tabs_');
     expect(out).not.toContain('_mor_');

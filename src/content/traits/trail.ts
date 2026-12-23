@@ -92,7 +92,7 @@ export const TRAIL_TRAITS: readonly TraitDef[] = [
     hooks: { modifyCapacity: bagSlots('Strong', N.strong.slots) },
   }),
   trail(1, 'manager', 'Manager', 'Can trade items with hikers on adjacent tiles.', {
-    hooks: { giveReach: (q) => (q.what === 'item' ? N.manager.reach : 0) },
+    hooks: { giveReach: (q) => (q.what !== 'resource' ? N.manager.reach : 0) },
   }),
   trail(
     1,

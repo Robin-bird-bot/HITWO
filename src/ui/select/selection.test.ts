@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PARTY_COLORS } from '../../content/partyColors';
 import { baseOf, ROSTER } from '../../content/roster';
+import { makeWip } from '../../content/wipHiker.testkit';
 import { createGame } from '../../engine/newGame';
 import { nextFloat, seedRng } from '../../engine/rng';
 import {
@@ -50,7 +51,7 @@ describe('starting a hike', () => {
   });
 
   it('locked hikers can’t be placed, and RANDOM never picks one', () => {
-    // Lelf is still WIP (Mitchell has trees since Dec 9, 58).
+    const undo = makeWip('lelf');
     expect(canPlace(EMPTY_PARTY, 'lelf', 0)).toBe(false);
     expect(add(EMPTY_PARTY, 'lelf')).toEqual(EMPTY_PARTY);
     for (let seed = 1; seed <= 30; seed++) {
@@ -58,6 +59,7 @@ describe('starting a hike', () => {
       const p = fillRandom(EMPTY_PARTY, () => nextFloat(rng));
       expect(members(p).every((id) => !ROSTER.find((h) => h.id === id)?.wip)).toBe(true);
     }
+    undo();
   });
 
   it('the run gets the hikers in spot order, each in their spot color, with their blueprints', () => {

@@ -11,8 +11,8 @@
  *   hiker or item (TODO(phase N) notes say where).
  */
 import { gainXp, loseXp } from '../xp';
-import { durabilityLeft, makeItem, qualityOf } from '../items/make';
-import { valueAt, type Quality } from '../items/quality';
+import { durabilityLeft, fullBitesOf, makeItem } from '../items/make';
+import { type Quality } from '../items/quality';
 import { loseDurability, loseUses, removeItem } from '../items/wear';
 import { noteGone } from '../items/gone';
 import { changeFoodAppetite, FROM_A_CHALLENGE } from '../items/foodChange';
@@ -616,7 +616,7 @@ function applyToHiker(
         }
         const item = pick(state.rng, food);
         const def = ITEMS[item.itemId];
-        const full = Math.max(1, valueAt(def?.bites ?? 1, qualityOf(item)));
+        const full = fullBitesOf(item, def);
         const left = Math.max(1, item.bitesLeft ?? full) - 1;
         if (left > 0) {
           item.bitesLeft = left;

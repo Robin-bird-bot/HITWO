@@ -28,6 +28,7 @@ import {
 } from '../../engine';
 import { NODE_NAME } from '../map/looks';
 import { nameFor } from '../../engine/challenges/minigame';
+import { tierLabel } from '../../minigames/types';
 import { cardText } from '../challenge/cardText';
 import { tileName } from '../panels/hikerInfo';
 import { resourceName, resourcesTitle } from '../scavenge/cardLook';
@@ -535,27 +536,41 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
       case 'wrapped': {
         lines.push({
           id: e.id,
-          text: `${name(e.hikerId)} wrapped a ${presentName(e.grade)}.`,
+          text: `${name(e.hikerId)} made a Tier ${tierLabel(e.tier)} ${presentName(e)}.`,
           tone: 'scavenge',
         });
         break;
       }
       case 'presentOpened': {
-        const got = e.itemId ? ITEMS[e.itemId]?.name : undefined;
+        const got = (e.items ?? []).map((i) => ITEMS[i.itemId]?.name ?? i.itemId).join(' and ');
         lines.push({
           id: e.id,
           text: got
-            ? `${name(e.hikerId)} opened a ${presentName(e.grade)}: ${got}!`
-            : `${name(e.hikerId)} opened a ${presentName(e.grade)}.`,
+            ? `${name(e.hikerId)} opened a ${presentName(e)}: ${got}!`
+            : `${name(e.hikerId)} opened a ${presentName(e)}.`,
           tone: 'scavenge',
         });
         break;
       }
+      case 'leftHere':
+        lines.push({
+          id: e.id,
+          text: `${name(e.hikerId)}’s bag is full: the ${ITEMS[e.itemId]?.name ?? 'item'} waits on the tile (${e.cause}).`,
+          tone: 'scavenge',
+        });
+        break;
+      case 'pickedUp':
+        lines.push({
+          id: e.id,
+          text: `${name(e.hikerId)} picked up the ${ITEMS[e.itemId]?.name ?? 'item'}.`,
+          tone: 'scavenge',
+        });
+        break;
       case 'presentGone': {
         const did = { parts: 'took apart', eaten: 'ate', smashed: 'smashed' }[e.how];
         lines.push({
           id: e.id,
-          text: `${name(e.hikerId)} ${did} a Present (${e.trait}).`,
+          text: `${name(e.hikerId)} ${did} a ${e.color ? presentName({ color: e.color }) : 'Present'} (${e.trait}).`,
           tone: 'scavenge',
         });
         break;

@@ -526,7 +526,12 @@ describe('83 §1: Movement moves as a hike does', () => {
         aim,
         open.map((t) => t.tileId),
       );
-      expect(costs).toEqual({ 't-a': '−1 Appetite', 't-b': 'No cost' });
+      // Move All: Wyatt pays for everyone who comes, as the pop-up says.
+      expect(costs).toEqual(
+        id === 'moveAll'
+          ? { 't-a': '−4 Appetite', 't-b': '−3 Appetite' }
+          : { 't-a': '−1 Appetite', 't-b': 'No cost' },
+      );
       const asked = tapTile(aim, TILE);
       expect(asked).toEqual({ kind: 'ask', tile: TILE, all: id === 'moveAll' });
       expect(popupFor(s, asked).startWithAll).toBe(id === 'moveAll');

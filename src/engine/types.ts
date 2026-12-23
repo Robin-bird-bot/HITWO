@@ -178,6 +178,8 @@ export interface Tile {
      * the tile behind.
      */
     seeker?: true;
+    /** Redolph's Red Nose smelled no challenge here (85, section 5.2): just the mark. */
+    sensed?: true;
   };
   /**
    * Marked safe by Nose for Trouble, kept when the smog forgot the scan that
@@ -209,6 +211,17 @@ export interface Tile {
   overlooked?: true;
   /** A Camping Lamp keeps watch here tonight. */
   lampTonight?: true;
+  /**
+   * Items that didn't fit in a bag (85, section 2.2): each waits here for the
+   * hiker it was for, and goes in their bag once there's room (then in anyone
+   * else's here, once they've gone).
+   */
+  waiting?: { item: ItemInstance; for: HikerId }[];
+  /**
+   * Red Nose sensed a challenge here (85, section 5.2): the map shows a red
+   * `!` until the card is known.
+   */
+  challengeSensed?: true;
   /**
    * Forgotten in the smog (56-custom-black-diamond-and-shop.md, section 14.3):
    * what was revealed here was put back (nodes to `?`, a scouted card face
@@ -463,9 +476,18 @@ export const CLASS_IDS: readonly ClassId[] = [
 /**
  * Morale types (09-hikers.md; Phase 10.7): one per hiker, checked at the end
  * of every phase for +1, −1 or nothing. They replace the Morale traits.
+ * Stinky is the Grinch's alone (85-holiday-hikers-skill-trails.md, section
+ * 6.2): nothing rolls or offers it to anyone else.
  */
 export type MoraleTypeId =
-  'extrovert' | 'introvert' | 'ambivert' | 'foody' | 'energetic' | 'wanderlust' | 'homebody';
+  | 'extrovert'
+  | 'introvert'
+  | 'ambivert'
+  | 'foody'
+  | 'energetic'
+  | 'wanderlust'
+  | 'homebody'
+  | 'stinky';
 export const MORALE_TYPE_IDS: readonly MoraleTypeId[] = [
   'extrovert',
   'introvert',
@@ -474,6 +496,7 @@ export const MORALE_TYPE_IDS: readonly MoraleTypeId[] = [
   'energetic',
   'wanderlust',
   'homebody',
+  'stinky',
 ];
 
 /** A class's area: what its tree is named for (Leader Path, Moneymaker Path, Challenger Path). */
@@ -655,10 +678,11 @@ export interface ItemInstance {
   maxDurability?: number;
   /** Clothes a Stylish hiker has put on: their extra days were given (once per item). */
   styled?: true;
-  /** A Present's wrapping (1–5), picked at random when it's wrapped (holiday hikers). */
+  /**
+   * A small look of its own: an Advent Chocolate's wrapper (1–6; 85-holiday-
+   * hikers-skill-trails.md, section 4.5), picked at random when it's made.
+   */
   colorway?: number;
-  /** A Present: who wrapped it (Season of Giving). None for a starting bag's. */
-  wrappedBy?: HikerId;
   /**
    * Who crafted it (58, section 2; missing on items made before Dec 9): a
    * maker's steps can change what it does (Mitchell's Wine). Puked Nuggets a
@@ -666,39 +690,69 @@ export interface ItemInstance {
    * until Nugget Puker III, and anyone else who eats them hears of it.
    */
   madeBy?: HikerId;
-  /** A Present: what's inside, set by the recipe it was wrapped with. */
-  grade?: PresentGrade;
+  /** A Present: its color, tier and Quality, and what its maker's steps put in it (85, section 2). */
+  present?: PresentInside;
+  /** An Advent Chocolate: what each bite does, set when it's made (85, section 4.5). */
+  chocolate?: ChocolateInside;
 }
 
 /**
- * A Present's grade (03-items.md, "Presents"): a plain one holds Tier 1–3, a
- * Tier 2+ one Tier 2 or 3, a Tier 3 one Tier 3.
+ * A Present's color (85-holiday-hikers-skill-trails.md, section 2): it says
+ * how it's made, its wrapping, and how it opens.
  */
-export type PresentGrade = 'plain' | 'tier2plus' | 'tier3';
-export const PRESENT_GRADES: readonly PresentGrade[] = ['plain', 'tier2plus', 'tier3'];
-
-/** Gift Wrapper's four recipes (07-characters.md, Grammy Clause). */
-export type PresentRecipe = 'sameResource' | 'sameType' | 'smallWish' | 'bigWish';
-export const PRESENT_RECIPES: readonly PresentRecipe[] = [
-  'sameResource',
-  'sameType',
-  'smallWish',
-  'bigWish',
+export type PresentColor = 'red' | 'yellow' | 'purple' | 'green' | 'black';
+export const PRESENT_COLORS: readonly PresentColor[] = [
+  'red',
+  'yellow',
+  'purple',
+  'green',
+  'black',
 ];
 
-/** Grammy's two wish lists: specific resources, repeats allowed, rolled from all 16. */
-export interface WishLists {
-  small: ResourceId[];
-  big: ResourceId[];
+/** A Present's tier, set when it's made. Everything inside is at this tier. */
+export type PresentTier = 1 | 2 | 3;
+
+/** What a Red or a Green Present can be full of. */
+export type PresentType = 'food' | 'clothes' | 'tool' | 'shelter';
+export const PRESENT_TYPES: readonly PresentType[] = ['food', 'clothes', 'tool', 'shelter'];
+
+export interface PresentInside {
+  color: PresentColor;
+  tier: PresentTier;
+  /** 1 to 5; a Yellow's is always 5. */
+  quality: 1 | 2 | 3 | 4 | 5;
+  /** A Green Present's: what it's full of. */
+  type?: PresentType;
+  /** Who made it. None for one nobody in the party made. */
+  maker?: HikerId;
+  /** The maker's steps at the levels they had when it was made, for whoever opens it (section 2.3). */
+  kept?: PresentKept;
 }
 
-/** A Present opened by a hiker who picks 1 of several (Choosy), waiting for the pick. */
-export interface PresentPick {
-  hikerId: HikerId;
-  /** The items rolled, Quality and all. The one picked goes in the bag. */
-  options: ItemInstance[];
-  grade: PresentGrade;
-  wrappedBy?: HikerId;
+export interface PresentKept {
+  /** Red Present IV: the deal's bottom row is another type (1), and its top row too (2). */
+  rows?: 1 | 2;
+  /** Yellow Present: each item's chance to be a tier higher, for an opener with this much Morale. */
+  higher?: { chance: number; morale: number };
+  /** Yellow Present II and III: 1 more item for each of these the opener's Morale reaches. */
+  extras?: number[];
+  /** Yellow Present IV: it opens as a deal of one type, or with a type for each row. */
+  grid?: 'one' | 'rows';
+  /** Purple Present: the flips (2 is the second) that don't lose Quality. */
+  steady?: number[];
+  /** Purple Present IV: the opener's random good condition, for this long. */
+  good?: { n: number; unit: 'phases' | 'days' };
+}
+
+/** What each bite of an Advent Chocolate does. */
+export interface ChocolateInside {
+  appetite: number;
+  /** The condition it gives, if any, and for how long. */
+  condition?: string;
+  n: number;
+  unit: 'phases' | 'days';
+  /** How many bites it was made with (Advent Calendar II). */
+  bites: number;
 }
 
 export interface Inventory {
@@ -749,7 +803,7 @@ export interface Hiker {
    * and-crafters.md, section 12.2): enough of a tier teach the next
    * (items/learnTier.ts). Save v61; a hike from before counts from the update.
    */
-  crafted?: Partial<Record<ItemTypeName, Partial<Record<number, number>>>>;
+  crafted?: Partial<Record<ItemTypeName | 'present', Partial<Record<number, number>>>>;
   /** Strikes toward passing out. */
   injuries: number;
   /**
@@ -833,10 +887,6 @@ export interface Hiker {
   lastMovedDay?: number;
   /** The last day they faced a challenge (Thrill-Seeker: "facing no challenge the day before"). */
   lastChallengeDay?: number;
-  /** Gift Wrapper: the two wish lists, rolled at the start of the run and after every Present. */
-  wishLists?: WishLists;
-  /** The last day they wrapped a Present (Season of Giving). */
-  lastWrapDay?: number;
 }
 
 // ── Scavenging ─────────────────────────────────────────────────────────────
@@ -1009,6 +1059,22 @@ export interface PendingCraft {
    * card is swapped, as it's turned over, for this one a tier higher.
    */
   swapUp?: { flip: number; card: PendingCraft['options'][number] };
+  /** The deal is a Present being opened, not a craft (85, section 2.2). */
+  present?: OpenPresent;
+}
+
+/** A Present's deal: whose cards, how many are still to keep, and the ones kept so far. */
+export interface OpenPresent {
+  color: PresentColor;
+  tier: PresentTier;
+  /** The Quality it's opened at (Slop Lover raises a Quality 1 one's). */
+  quality: 1 | 2 | 3 | 4 | 5;
+  /** Cards still to keep: 1, and more with Present Peeker IV or a Yellow's extra items. */
+  keeps: number;
+  /** The cards kept so far (by index): the rest of the deal stays open. */
+  taken: number[];
+  /** Purple: the flips (2 is the second) that don't lose Quality. */
+  steady?: number[];
 }
 
 /** An open scavenge: dealt, waiting for the hiker to take a card. */
@@ -1475,7 +1541,8 @@ export type RngState = [number, number, number, number];
 
 export type Action =
   | { type: 'move'; hikerId: HikerId; toTileId: TileId }
-  | { type: 'moveAll'; hikerId: HikerId; toTileId: TileId; bring: HikerId[] }
+  /** `ride`: a SLEIGH RIDE, 2 lines at once (Sleigh Puller IV; 85, section 5.1). */
+  | { type: 'moveAll'; hikerId: HikerId; toTileId: TileId; bring: HikerId[]; ride?: true }
   | { type: 'sleep'; hikerId: HikerId }
   /** Night: every hiker who hasn't acted and can sleep goes to sleep, in party order (42, section 6). */
   | { type: 'sleepAll' }
@@ -1598,23 +1665,29 @@ export type Action =
   /** Turn one of a basic craft's cards face up (it uses a flip). */
   | { type: 'craftFlip'; index: number }
   /**
-   * Gift Wrapper (uses the action, like crafting): wrap a Present with one of
-   * the four recipes. `slots` says who gives what, as for a craft; left out,
-   * the game fills them. `resource` or `node` picks which one for the plain
-   * recipes (3 of one resource, 5 of one node).
+   * Make a Present (85, section 2.1; a craft: the action and its Energy) with
+   * a recipe the hiker's steps teach. `slots` says who gives what, as for a
+   * craft; left out, the game fills them. `node` picks a Red one's type of
+   * resource, `resources` a Yellow one's (one for each pair), and `itemType`
+   * and `presentUid` what a Green one is full of and the Present it's made from.
    */
   | {
       type: 'wrapPresent';
       hikerId: HikerId;
-      recipe: PresentRecipe;
-      slots?: PaidSlot[];
-      resource?: ResourceId;
+      color: PresentColor;
+      tier: PresentTier;
       node?: NodeType;
+      resources?: ResourceId[];
+      itemType?: PresentType;
+      presentUid?: string;
+      slots?: PaidSlot[];
     }
-  /** Open a Present in the hiker's own bag: their action and 1 Energy, for a random item. */
+  /**
+   * Open a Present in the hiker's own bag: their action and its Energy (85,
+   * section 2.2). A Yellow or Black one gives its item; the rest deal cards
+   * (`craftFlip`, then `craftTake`).
+   */
   | { type: 'openPresent'; hikerId: HikerId; itemUid: string }
-  /** Choosy: keep one of the items a Present held. */
-  | { type: 'presentTake'; index: number }
   /**
    * The illustrated map painted a named place for the first time (Phase 10.5):
    * the trail log says "Found …". Only a look: it changes nothing else.
@@ -1877,10 +1950,15 @@ export type DebugOp =
   | { kind: 'setCraftTier'; hikerId: HikerId; itemType: ItemTypeName; tier: number }
   /** Teaches a hiker a blueprint, for free. */
   | { kind: 'learnBlueprint'; hikerId: HikerId; itemId: ItemId }
-  /** Puts a Present in a hiker's bag (even past the limit), with this wrapping and grade. */
-  | { kind: 'givePresent'; hikerId: HikerId; colorway: number; grade: PresentGrade }
-  /** Gift Wrapper's wish lists: rolled again, or set by hand. */
-  | { kind: 'setWishLists'; hikerId: HikerId; lists?: WishLists };
+  /** Puts a Present in a hiker's bag (even past the limit). */
+  | {
+      kind: 'givePresent';
+      hikerId: HikerId;
+      color: PresentColor;
+      tier: PresentTier;
+      quality: 1 | 2 | 3 | 4 | 5;
+      itemType?: PresentType;
+    };
 
 export type ActionType = Action['type'];
 
@@ -2065,34 +2143,37 @@ export type GameEventBody =
   | { kind: 'blueprints'; hikerId: HikerId; itemIds: ItemId[]; cause: string }
   /** A named place on the illustrated map was painted for the first time. */
   | { kind: 'found'; name: string }
-  /** A hiker wrapped a Present (Gift Wrapper). */
+  /** A hiker made a Present (85, section 2.1). */
   | {
       kind: 'wrapped';
       hikerId: HikerId;
-      grade: PresentGrade;
-      recipe: PresentRecipe;
+      color: PresentColor;
+      tier: PresentTier;
+      quality: 1 | 2 | 3 | 4 | 5;
+      itemType?: PresentType;
       paid: PaidSlot[];
     }
-  /** A hiker opened a Present and got an item (or, Choosy, the items to pick from). */
+  /** A hiker opened a Present: what they got, or nothing yet while its cards are dealt. */
   | {
       kind: 'presentOpened';
       hikerId: HikerId;
-      grade: PresentGrade;
-      /** What they got; none yet while a Choosy pick waits. */
-      itemId?: ItemId;
-      wrappedBy?: HikerId;
-      /** Its wrapping, for the opening on screen. */
-      colorway?: number;
+      color: PresentColor;
+      tier: PresentTier;
+      quality: 1 | 2 | 3 | 4 | 5;
+      items?: { itemId: ItemId; quality?: 1 | 2 | 3 | 4 | 5 }[];
     }
-  /** A Present taken apart, eaten or smashed by a trait (Spare Parts, Present Muncher, Wreck the Halls). */
+  /** A Present eaten whole by a trait (Feaster). Older logs hold ones taken apart or smashed. */
   | {
       kind: 'presentGone';
       hikerId: HikerId;
       how: 'parts' | 'eaten' | 'smashed';
       trait: string;
-      /** Its wrapping, for the smash on screen. */
-      colorway?: number;
+      color?: PresentColor;
     }
+  /** An item that didn't fit in a hiker's bag waits on their tile (85, section 2.2). */
+  | { kind: 'leftHere'; hikerId: HikerId; tileId: TileId; itemId: ItemId; cause: string }
+  /** A hiker with room again picked up an item waiting on their tile. */
+  | { kind: 'pickedUp'; hikerId: HikerId; tileId: TileId; itemId: ItemId }
   /** A hiker ate a bite of food; bitesLeft is what's left after it. */
   | {
       kind: 'ate';
@@ -2839,14 +2920,10 @@ export interface GameState {
    * until the end of the phase `until` (a phase number), then it's forgotten.
    */
   smogSeen?: { tileId: TileId; until: number }[];
-  /** A Present opened by a Choosy hiker: the items to pick 1 from. Everything else waits for it. */
-  presentPick?: PresentPick;
   /** Reward crates after a passed challenge space (49, section 6). Everything else waits for them. */
   crates?: CrateOffer;
   /** An open Geocache's capsules (76, section 3). */
   geoCache?: GeoCacheOffer;
-  /** The last day anyone in the party opened a Present (Holiday Spirit). */
-  lastPresentDay?: number;
   /** The trinket recipe's random different resources, longest first; a new set after each trinket. */
   trinketRecipe?: ResourceId[];
   /** Debug only: card types the next scavenge deals first. */

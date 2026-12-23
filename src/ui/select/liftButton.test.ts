@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
 import { lockOf } from '../../content/hikerLocks';
 import { ROSTER, ROSTER_BY_ID } from '../../content/roster';
+import { makeWip } from '../../content/wipHiker.testkit';
 import { TREES_BY_HIKER } from '../../content/trails/trees';
 import { DEVICE_SETTING } from '../app/device';
 import gameText from '../../../docs/design/68-69-game-text.md?raw';
@@ -161,10 +162,12 @@ describe('ADD TO PARTY (69, section 2)', () => {
 
   it('Locked and WIP cards have no button', () => {
     const locked = ROSTER.find((h) => !h.wip && lockOf(h.id, [], false) === 'locked');
+    const undo = makeWip('lelf');
     const wip = ROSTER.find((h) => h.wip);
     expect(locked && wip).toBeTruthy();
     expect(liftButtonFor(party(), locked!.id, 'locked', open)).toBeNull();
     expect(liftButtonFor(party(), wip!.id, 'wip', open)).toBeNull();
+    undo();
     expect(button({ button: null, minWidth: B.minWidthPx, onAdd: noop, onTakeOut: noop })).toBe('');
   });
 });

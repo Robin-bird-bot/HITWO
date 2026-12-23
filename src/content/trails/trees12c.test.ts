@@ -14,6 +14,8 @@ import { learnStep } from '../../engine/trails';
 import type { GameState } from '../../engine/types';
 import { isPlayable } from '../roster';
 import { treeName } from '../classes';
+import { makeWip } from '../wipHiker.testkit';
+import { TREES_DEC22 } from './treesDec22';
 import { HIKER_TREES, STEPS, stepLevelOf } from './trees';
 
 const B = BALANCE.trails;
@@ -64,7 +66,10 @@ describe('every tree (38-hiker-trees.md)', () => {
         // A shared path (Nose for Trouble) is checked once.
         if (HIKER_TREES.slice(0, i).some((o) => o.trees.some((x) => x.id === t.id))) continue;
         // Every tree is a Path (rule 6).
-        expect(t.name).toBe(treeName(t.cls));
+        // The holiday hikers' two or three of one class: each named for its first step
+        // (85, section 1).
+        const twins = TREES_DEC22.includes(h) && h.trees.filter((o) => o.cls === t.cls).length > 1;
+        expect(t.name).toBe(twins ? `${t.steps[0]?.name} Path` : treeName(t.cls));
         expect(t.name.endsWith(' Path'), t.name).toBe(true);
         for (const st of t.steps) {
           expect(ids.has(st.id), st.id).toBe(false);
@@ -85,9 +90,12 @@ describe('every tree (38-hiker-trees.md)', () => {
   it('the 4 Phase 12c hikers can be picked, and Duke and Brutus since Phase 12e', () => {
     for (const id of ['cody', 'grandpaSherman', 'pearl', 'scarlet', 'duke', 'brutus'])
       expect(isPlayable(id), id).toBe(true);
-    // A hiker without Skill Trails can't be (Muffin got his on Dec 6, 52 section 8).
+    // A hiker without Skill Trails can't be (Muffin got his on Dec 6, 52 section 8; everyone
+    // has them since Dec 22, 85).
     expect(isPlayable('muffin')).toBe(true);
+    const undo = makeWip('lelf');
     expect(isPlayable('lelf')).toBe(false);
+    undo();
   });
 
   it('Gdog: Chef, Crafter and (since Phase 12e) Tailor', () => {

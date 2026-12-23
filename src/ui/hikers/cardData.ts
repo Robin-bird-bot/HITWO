@@ -292,6 +292,9 @@ const LATER: readonly string[] = [
   // Dec 21, part 2 (77-new-hikers-citro-tub-and-sounds.md, sections 1 and 2), in the spec's
   // order: No. 38 and 39. TODO(wyatt): 77 gives them no numbers; they follow the rule above.
   ...['showqueenGdog', 'modernArtErin'],
+  // Dec 22 (85-holiday-hikers-skill-trails.md, section 1), in the spec's order: No. 40 to 43.
+  // TODO(wyatt): 85 gives them no numbers; they follow the rule above.
+  ...['grammyClause', 'lelf', 'redolf', 'grinch'],
 ];
 export const DESIGNED: readonly string[] = [
   ...ROSTER.filter((h) => !h.wip && TREES_BY_HIKER.has(h.id) && !LATER.includes(h.id)).map(
@@ -309,7 +312,8 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 export function bagWords(bag: StartingBag): string {
   const parts: string[] = [];
   // The holiday hikers' Presents.
-  if (bag.presents) parts.push(bag.presents === 1 ? 'Present' : `${bag.presents} Presents`);
+  const n = bag.presents?.length ?? 0;
+  if (n) parts.push(plural(n, 'Red Present'));
   const bp = bag.blueprints;
   if (bp && bp.count > 0) {
     const kind = bp.type ? `${bp.type} blueprint` : 'blueprint';

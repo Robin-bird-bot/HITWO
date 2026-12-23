@@ -128,7 +128,6 @@ export function somethingOpen(state: GameState): boolean {
     state.crates ||
     state.geoCache ||
     state.station ||
-    state.presentPick ||
     state.summitChoice ||
     state.tacticalPicks?.length
   );
@@ -209,7 +208,6 @@ const ACTORS: Record<Action['type'], Actors> = {
   sitByFire: byHiker,
   wrapPresent: byHiker,
   openPresent: byHiker,
-  presentTake: party,
   teach: byHiker,
   dropItem: byHiker,
   foundPlace: party,

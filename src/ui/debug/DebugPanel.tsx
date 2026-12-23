@@ -21,7 +21,7 @@ import { WEATHERS, WEATHER_IDS } from '../../content/weather';
 import { RESOURCES } from '../../content/resources';
 import { WONDER_BY_ID } from '../../content/wonders';
 import { STATION_THEMES } from '../../content/stations';
-import { PRESENT_WRAPPINGS, presentName } from '../../content/items/presents';
+import { presentName, PRESENT_TYPE_NAME } from '../../content/items/presents';
 import { NIGHT_CREATURES, NIGHT_CREATURE_BY_ID } from '../../content/nightEvents';
 import { BALANCE } from '../../config/balance';
 import { injuryLimit } from '../../config/difficulty';
@@ -35,7 +35,8 @@ import {
   wonderTile,
   STAT_NAMES,
   CRAFT_TYPES,
-  PRESENT_GRADES,
+  PRESENT_COLORS,
+  PRESENT_TYPES,
   SPECIAL_SPACES,
   type Action,
   type BiomeId,
@@ -46,7 +47,9 @@ import {
   type StationThemeId,
   type Hiker,
   type ItemTypeName,
-  type PresentGrade,
+  type PresentColor,
+  type PresentTier,
+  type PresentType,
   type ScavengeCardType,
   type SpecialSpace,
 } from '../../engine';
@@ -1071,138 +1074,99 @@ function ItemGiver({ hikers, onApply }: { hikers: Hiker[]; onApply(action: Actio
   );
 }
 
-/**
- * Presents (holiday hikers): give any hiker one, with a wrapping and a grade;
- * roll a Gift Wrapper's wish lists again, or set them by hand.
- */
+/** Presents (85-holiday-hikers-skill-trails.md): give any hiker one, of any color, tier and Quality. */
 function PresentDebug({ hikers, onApply }: { hikers: Hiker[]; onApply(action: Action): void }) {
   const [hikerId, setHikerId] = useState(hikers[0]?.id ?? '');
-  const [colorway, setColorway] = useState(1);
-  const [grade, setGrade] = useState<PresentGrade>('plain');
-  const wrapper = hikers.find((h) => h.wishLists) ?? hikers[0];
-  const [listsFor, setListsFor] = useState(wrapper?.id ?? '');
-  const lists = hikers.find((h) => h.id === listsFor)?.wishLists;
-  const [small, setSmall] = useState<string[]>(
-    lists?.small ?? Array.from({ length: BALANCE.presents.smallWishList }, () => 'wood'),
-  );
-  const [big, setBig] = useState<string[]>(
-    lists?.big ?? Array.from({ length: BALANCE.presents.bigWishList }, () => 'wood'),
-  );
-  const resourceSelect = (list: string[], set: (l: string[]) => void, label: string) =>
-    list.map((id, i) => (
+  const [color, setColor] = useState<PresentColor>('red');
+  const [tier, setTier] = useState<PresentTier>(1);
+  const [quality, setQuality] = useState<1 | 2 | 3 | 4 | 5>(3);
+  const [itemType, setItemType] = useState<PresentType>('food');
+  return (
+    <div className={styles.row}>
       <select
-        key={`${label}-${i}`}
         className={styles.button}
-        value={id}
-        onChange={(e) => set(list.map((x, k) => (k === i ? e.target.value : x)))}
-        aria-label={`${label} ${i + 1}`}
+        value={hikerId}
+        onChange={(e) => setHikerId(e.target.value)}
+        aria-label="Hiker to give a Present"
       >
-        {RESOURCES.map((r) => (
-          <option key={r.id} value={r.id}>
-            {r.name}
+        {hikers.map((h) => (
+          <option key={h.id} value={h.id}>
+            {h.name}
           </option>
         ))}
       </select>
-    ));
-  return (
-    <>
-      <div className={styles.row}>
+      <select
+        className={styles.button}
+        value={color}
+        onChange={(e) => setColor(e.target.value as PresentColor)}
+        aria-label="Color"
+      >
+        {PRESENT_COLORS.map((c) => (
+          <option key={c} value={c}>
+            {presentName({ color: c })}
+          </option>
+        ))}
+      </select>
+      <select
+        className={styles.button}
+        value={tier}
+        onChange={(e) => setTier(Number(e.target.value) as PresentTier)}
+        aria-label="Present tier"
+      >
+        {[1, 2, 3].map((t) => (
+          <option key={t} value={t}>
+            Tier {t}
+          </option>
+        ))}
+      </select>
+      <select
+        className={styles.button}
+        value={quality}
+        onChange={(e) => setQuality(Number(e.target.value) as 1 | 2 | 3 | 4 | 5)}
+        aria-label="Present Quality"
+      >
+        {[1, 2, 3, 4, 5].map((q) => (
+          <option key={q} value={q}>
+            Quality {q}
+          </option>
+        ))}
+      </select>
+      {color === 'green' && (
         <select
           className={styles.button}
-          value={hikerId}
-          onChange={(e) => setHikerId(e.target.value)}
-          aria-label="Hiker to give a Present"
+          value={itemType}
+          onChange={(e) => setItemType(e.target.value as PresentType)}
+          aria-label="Full of"
         >
-          {hikers.map((h) => (
-            <option key={h.id} value={h.id}>
-              {h.name}
+          {PRESENT_TYPES.map((t) => (
+            <option key={t} value={t}>
+              {PRESENT_TYPE_NAME[t]}
             </option>
           ))}
         </select>
-        <select
-          className={styles.button}
-          value={colorway}
-          onChange={(e) => setColorway(Number(e.target.value))}
-          aria-label="Wrapping"
-        >
-          {PRESENT_WRAPPINGS.map((w, i) => (
-            <option key={w.file} value={i + 1}>
-              {w.name}
-            </option>
-          ))}
-        </select>
-        <select
-          className={styles.button}
-          value={grade}
-          onChange={(e) => setGrade(e.target.value as PresentGrade)}
-          aria-label="Grade"
-        >
-          {PRESENT_GRADES.map((g) => (
-            <option key={g} value={g}>
-              {presentName(g)}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          className={styles.button}
-          onClick={() =>
-            onApply({ type: 'debug', op: { kind: 'givePresent', hikerId, colorway, grade } })
-          }
-        >
-          Give Present
-        </button>
-      </div>
-      <div className={styles.row}>
-        <select
-          className={styles.button}
-          value={listsFor}
-          onChange={(e) => setListsFor(e.target.value)}
-          aria-label="Whose wish lists"
-        >
-          {hikers.map((h) => (
-            <option key={h.id} value={h.id}>
-              {h.name}
-              {h.wishLists ? '' : ' (no lists)'}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          className={styles.button}
-          onClick={() =>
-            onApply({ type: 'debug', op: { kind: 'setWishLists', hikerId: listsFor } })
-          }
-        >
-          Roll wish lists again
-        </button>
-      </div>
-      {lists && (
-        <div className={styles.row}>
-          Now: {lists.small.map(resName).join(', ')} · {lists.big.map(resName).join(', ')}
-        </div>
       )}
-      <div className={styles.row}>{resourceSelect(small, setSmall, 'Small wish list')}</div>
-      <div className={styles.row}>
-        {resourceSelect(big, setBig, 'Big wish list')}
-        <button
-          type="button"
-          className={styles.button}
-          onClick={() =>
-            onApply({
-              type: 'debug',
-              op: { kind: 'setWishLists', hikerId: listsFor, lists: { small, big } },
-            })
-          }
-        >
-          Set wish lists
-        </button>
-      </div>
-    </>
+      <button
+        type="button"
+        className={styles.button}
+        onClick={() =>
+          onApply({
+            type: 'debug',
+            op: {
+              kind: 'givePresent',
+              hikerId,
+              color,
+              tier,
+              quality,
+              ...(color === 'green' ? { itemType } : {}),
+            },
+          })
+        }
+      >
+        Give Present
+      </button>
+    </div>
   );
 }
-
-const resName = (id: string) => RESOURCES.find((r) => r.id === id)?.name ?? id;
 
 /** Give a hiker any condition for a while, or clear them all. */
 function ConditionEditor({ hikers, onApply }: { hikers: Hiker[]; onApply(action: Action): void }) {

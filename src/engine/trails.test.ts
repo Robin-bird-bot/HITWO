@@ -189,11 +189,11 @@ describe('saves', () => {
     });
   });
 
-  it('a v20 save with a locked hiker carries on: they keep their old traits', () => {
+  it('a v20 save with a holiday hiker: her first trail, in place of her old traits (85, section 8)', () => {
     const s = trailGame(['finn']);
     const old = JSON.parse(serialize(s));
     old.saveVersion = 20;
-    // Lelf is still locked (Mitchell has trees since Dec 9).
+    // Lelf had no Skill Trails until Dec 22.
     old.hikers.push({
       ...old.hikers[0],
       id: 'lelf',
@@ -205,7 +205,8 @@ describe('saves', () => {
     const loaded = deserialize(JSON.stringify(old));
     expect(loaded.ok).toBe(true);
     if (!loaded.ok) return;
-    expect(loaded.state.hikers[1]?.slots).toEqual([{ type: 'T', traitId: 'alphaDog' }]);
-    expect(loaded.state.hikers[1]?.trails).toBeUndefined();
+    const lelf = loaded.state.hikers[1];
+    expect(lelf?.trails?.learned).toHaveLength(1);
+    expect(lelf?.slots).toEqual([{ type: 'trail', traitId: lelf?.trails?.learned[0] }]);
   });
 });

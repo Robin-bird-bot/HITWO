@@ -207,6 +207,7 @@ function Tile({
               value={b.value}
               max={b.max}
               past={(bars.length - 1 - i) * 12 + 12}
+              luck={b.luck}
             />
           ))}
         </span>
@@ -256,11 +257,14 @@ function StripBar({
   value,
   max,
   past,
+  luck,
 }: {
   stat: BarStat;
   value: number;
   max: number;
   past: number;
+  /** Morale's Luck, when a trait bends it (Rotten). */
+  luck?: number | undefined;
 }) {
   const shown = useBarChange(value);
   const pct = (v: number) => `${Math.max(0, Math.min(100, (v / max) * 100))}%`;
@@ -269,7 +273,7 @@ function StripBar({
     <span
       className={styles.bar}
       data-stat={stat}
-      data-penalty={barPenalty(stat, value) || undefined}
+      data-penalty={barPenalty(stat, value, luck) || undefined}
       role="img"
       aria-label={`${meta.label} ${value}/${max}`}
     >

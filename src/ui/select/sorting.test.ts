@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CLASS_COLORS } from '../../content/classes';
 import { ROSTER, ROSTER_BY_ID } from '../../content/roster';
+import { makeWip } from '../../content/wipHiker.testkit';
 import { DESIGNED_HIKERS, TREES_BY_HIKER } from '../../content/trails/trees';
 import type { StorageLike } from '../../store/autosave';
 import { SHOW_DIFFICULTY } from '../debug/debugFlags';
@@ -49,14 +50,17 @@ const DESIGNED_ORDER = [
   ...DESIGNED.slice(17),
 ];
 const OPEN = DESIGNED_ORDER.length;
-const LOCKED = ROSTER.length - OPEN;
 
 describe('the bar (42-phase-12e.md, section 18)', () => {
   it('counts who can be picked and who’s locked', () => {
-    expect(pickCount(ROSTER)).toBe(`${OPEN} to pick from, ${LOCKED} locked`);
+    expect(ROSTER).toHaveLength(OPEN);
+    expect(pickCount(ROSTER)).toBe(`${OPEN} to pick from`);
+    const undo = makeWip('lelf');
+    expect(pickCount(ROSTER)).toBe(`${OPEN - 1} to pick from, 1 locked`);
+    undo();
   });
 
-  it('the collector’s number counts the designed hikers: Duke No. 11, Catie No. 17, Prepared Wink last', () => {
+  it('the collector’s number counts the designed hikers: Duke No. 11, Catie No. 17, the holiday hikers last', () => {
     const of = OPEN;
     expect(cardFor('duke')?.collector).toEqual({ no: 11, of });
     expect(cardFor('brutus')?.collector).toEqual({ no: 12, of });
@@ -74,8 +78,11 @@ describe('the bar (42-phase-12e.md, section 18)', () => {
     expect(cardFor('preparedWink')?.collector).toEqual({ no: 37, of });
     // Dec 21, part 2 (77, sections 1 and 2), after them in the spec's order.
     expect(cardFor('showqueenGdog')?.collector).toEqual({ no: 38, of });
-    expect(cardFor('modernArtErin')?.collector).toEqual({ no: of, of });
-    expect(of).toBe(39);
+    expect(cardFor('modernArtErin')?.collector).toEqual({ no: 39, of });
+    // Dec 22 (85, section 1).
+    expect(cardFor('grammyClause')?.collector).toEqual({ no: 40, of });
+    expect(cardFor('grinch')?.collector).toEqual({ no: of, of });
+    expect(of).toBe(43);
   });
 });
 
@@ -141,7 +148,8 @@ describe('GROUP BY', () => {
     });
   });
 
-  it('Morale type: Extrovert to Homebody, then Not set yet for the locked hikers', () => {
+  it('Morale type: Extrovert to Stinky, then Not set yet for a WIP hiker', () => {
+    const undo = makeWip('lelf');
     const { categories } = list({ group: 'morale' });
     expect(categories.map((c) => c.name)).toEqual([
       'Extrovert',
@@ -151,13 +159,17 @@ describe('GROUP BY', () => {
       'Energetic',
       'Wanderlust',
       'Homebody',
+      'Stinky',
       'Not set yet',
     ]);
     expect(ids(group({ group: 'morale' }, 'ambivert'))).toContain('duke');
     expect(ids(group({ group: 'morale' }, 'homebody'))).toContain('brutus');
     const notSet = group({ group: 'morale' }, 'none');
     expect(notSet?.cards.every((c) => c.hiker.wip)).toBe(true);
-    expect(notSet?.cards).toHaveLength(LOCKED);
+    expect(notSet?.cards.map((c) => c.hiker.id)).toEqual(['lelf']);
+    undo();
+    expect(list({ group: 'morale' }).categories.map((c) => c.name)).not.toContain('Not set yet');
+    expect(ids(group({ group: 'morale' }, 'stinky'))).toEqual(['grinch']);
   });
 
   it('Species: Humans, Dogs, Cats, Plush; Difficulty in four bands; Family shows Mom twice', () => {
@@ -181,7 +193,9 @@ describe('GROUP BY', () => {
   });
 
   it('each chip counts its hikers and its locked ones', () => {
+    const undo = makeWip('redolf');
     const leader = list().categories.find((c) => c.key === 'leader');
+    undo();
     expect(leader && categoryCount(leader)).toMatch(/^\d+ hikers? · \d+ locked$/);
     expect(categoryCount({ hikers: 1, locked: 0 })).toBe('1 hiker');
     expect(categoryCount({ hikers: 0, locked: 3 })).toBe('3 locked');
@@ -288,7 +302,7 @@ describe('the screen', () => {
 
   it('has the bar’s count, the two drop-downs, the checkbox and the strip’s line', () => {
     const html = screen();
-    expect(html).toContain(`${OPEN} to pick from, ${LOCKED} locked`);
+    expect(html).toContain(`${OPEN} to pick from`);
     expect(html).toContain('UNLOCK ORDER');
     expect(html).toContain('ONE CARD PER PATH');
     expect(html).toContain('SHOW LOCKED');

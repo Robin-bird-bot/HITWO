@@ -18,10 +18,12 @@ import {
   fireDrop,
   fireGive,
   giveReach,
+  type GiveKind,
   keepsItemsReason,
   tradesAnywhere,
 } from '../effects';
 import { tileDistance } from '../map';
+import { isPresent } from '../items/presents';
 import { bagSlots, resourceCount, resourceLimit } from '../inventory';
 import { pushEvent } from '../log';
 import type { Action, GameState, Hiker, ResourceId } from '../types';
@@ -46,12 +48,17 @@ export function validateGive(state: GameState, action: GiveAction): string | und
   const count = action.count ?? 1;
   if (!Number.isInteger(count) || count < 1) return 'Pick how many to give.';
   if (count > 1 && !action.resource) return 'Pick one thing to give.';
+  const item = action.itemUid
+    ? from.inventory.bag.find((i) => i.uid === action.itemUid)
+    : undefined;
   // Two Sizes Too Small: no giving items (taking from her while she's passed out still works).
-  if (action.itemUid && !takeFromOut) {
-    const keeps = keepsItemsReason(state, from);
+  if (item && !takeFromOut) {
+    const keeps = keepsItemsReason(state, from, item);
     if (keeps) return keeps;
   }
-  if (!takeFromOut && !canHandOver(state, from, to, action.itemUid ? 'item' : 'resource')) {
+  // Express Delivery reaches for Presents before anything else (85, section 5.3).
+  const what = !action.itemUid ? 'resource' : item && isPresent(item) ? 'present' : 'item';
+  if (!takeFromOut && !canHandOver(state, from, to, what)) {
     return `${to.name} isn’t on this tile.`;
   }
   if (takeFromOut && from.tileId !== to.tileId) return `${to.name} isn’t on this tile.`;
@@ -65,7 +72,6 @@ export function validateGive(state: GameState, action: GiveAction): string | und
       return `${to.name}’s resources are full.`;
   }
   if (action.itemUid) {
-    const item = from.inventory.bag.find((i) => i.uid === action.itemUid);
     if (!item) return `${from.name} doesn’t have that.`;
     // Puked Nuggets stay with their maker until Nugget Puker III (44-phase-12g.md, section 13).
     const bound = boundItemReason(state, from, item);
@@ -78,14 +84,10 @@ export function validateGive(state: GameState, action: GiveAction): string | und
 /**
  * Can `from` hand this kind of thing to `to` where they stand? On the same
  * tile always; farther with a Walkie-Talkie (either one, anywhere) or a trait
- * (Manager: items to and from the next tile; Carrier Pigeon: sending anywhere).
+ * (Manager: items to and from the next tile; Carrier Pigeon: sending anywhere;
+ * Express Delivery: Presents, then items, then resources).
  */
-export function canHandOver(
-  state: GameState,
-  from: Hiker,
-  to: Hiker,
-  what: 'item' | 'resource',
-): boolean {
+export function canHandOver(state: GameState, from: Hiker, to: Hiker, what: GiveKind): boolean {
   if (from.tileId === to.tileId) return true;
   if (tradesAnywhere(state, from) || tradesAnywhere(state, to)) return true;
   const reach = Math.max(

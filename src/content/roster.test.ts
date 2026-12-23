@@ -3,6 +3,7 @@ import { createGame } from '../engine/newGame';
 import { deserialize, serialize } from '../engine/save';
 import { familyCanHave, fitsSlot } from '../engine/traits/slots';
 import { ITEMS } from './items';
+import { insideOf } from './items/presents';
 import { PARTY_COLORS } from './partyColors';
 import {
   blockedBy,
@@ -14,6 +15,7 @@ import {
   type RosterHiker,
 } from './roster';
 import { TRAIT_LIST, TRAITS } from './traits';
+import { makeWip } from './wipHiker.testkit';
 import { DESIGNED_HIKERS } from './trails/trees';
 import DOC from '../../docs/design/07-characters.md?raw';
 import UPDATE from '../../docs/UPDATE-2026-11-20-phase-10b.md?raw';
@@ -160,7 +162,8 @@ describe('the roster matches 07-characters.md', () => {
 
   it('each hiker with a section: classes, slots and traits in order', () => {
     const hikers = docHikers();
-    expect(hikers.length).toBe(33);
+    // The holiday hikers' tables went with their old traits (85, section 1.1).
+    expect(hikers.length).toBe(29);
     for (const d of hikers) {
       const h = hikerNamed(d.name);
       // Phase 10.7: the 6 designed hikers have Skill Trails instead (09-hikers.md wins).
@@ -289,12 +292,12 @@ describe('the roster matches 07-characters.md', () => {
           blueprints = { count: Number(bp[1]), ...(bp[2] ? { type: bp[2] } : {}) };
           continue;
         }
-        // "2 Presents", "1 Present" (the holiday hikers): plain ones.
-        const gift = /^(\d+) Presents?$/.exec(part);
+        // "2 Red Presents", "1 Red Present" (the holiday hikers).
+        const gift = /^(\d+) Red Presents?$/.exec(part);
         expect(gift, `${name}: ${part}`).not.toBeNull();
         presents = Number(gift?.[1] ?? 0);
       }
-      expect(h.startingBag.presents ?? 0, name).toBe(presents);
+      expect(h.startingBag.presents?.length ?? 0, name).toBe(presents);
       if (blueprints) {
         expect(h.startingBag.blueprints, name).toEqual({ ...blueprints, tier: 1 });
       } else {
@@ -446,10 +449,15 @@ describe('the roster’s rules', () => {
         'wyatt',
       ]),
     );
-    // Muffin since Dec 6 (52, section 8), Mitchell since Dec 9 (58); Lelf has no Skill Trails yet.
+    // Muffin since Dec 6 (52, section 8), Mitchell since Dec 9 (58), Lelf since Dec 22 (85): everyone.
     expect(canJoin([], 'muffin')).toBe(true);
     expect(canJoin([], 'mitchell')).toBe(true);
+    expect(canJoin([], 'lelf')).toBe(true);
+    expect(open).toHaveLength(ROSTER.length);
+    // One without them can't.
+    const undo = makeWip('lelf');
     expect(canJoin([], 'lelf')).toBe(false);
+    undo();
     expect(canJoin([], 'duke')).toBe(true);
     expect(canJoin([], 'finn')).toBe(true);
     expect(canJoin(['finn'], 'finn')).toBe(false);
@@ -504,22 +512,28 @@ describe('starting a run with real hikers', () => {
     expect(nosework!.inventory.bag).toEqual([]);
   });
 
-  it('holiday hikers start with their Presents: Grammy’s are hers, the Grinch’s nobody’s', () => {
+  it('holiday hikers start with their Red Presents: Grammy 2, the Grinch 1 (85, section 1)', () => {
     const s = createGame({
       seed: 5,
       hikers: pick('grammyClause', 'lelf', 'grinch', 'redolf'),
       startingResources: false,
     });
     const [grammy, lelf, grinch, redolf] = s.hikers;
-    expect(grammy!.inventory.bag.map((i) => [i.itemId, i.grade, i.wrappedBy])).toEqual([
-      ['present', 'plain', 'grammyClause'],
-      ['present', 'plain', 'grammyClause'],
+    const presents = (h: typeof grammy) =>
+      h!.inventory.bag.map((i) => [
+        i.itemId,
+        insideOf(i).color,
+        insideOf(i).tier,
+        insideOf(i).quality,
+      ]);
+    expect(presents(grammy)).toEqual([
+      ['present', 'red', 1, 3],
+      ['present', 'red', 1, 3],
     ]);
-    expect(grammy!.wishLists?.small).toHaveLength(3);
-    expect(grinch!.inventory.bag.map((i) => [i.itemId, i.grade, i.wrappedBy])).toEqual([
-      ['present', 'plain', undefined],
-    ]);
-    expect(lelf!.blueprints?.every((id) => ITEMS[id]?.type === 'tool')).toBe(true);
+    // Quality 1, for Slop Lover.
+    expect(presents(grinch)).toEqual([['present', 'red', 1, 1]]);
+    expect(lelf!.inventory.bag).toEqual([]);
+    expect(lelf!.blueprints ?? []).toEqual([]);
     expect(redolf!.inventory.bag).toEqual([]);
   });
 
@@ -576,8 +590,13 @@ describe('starting a run with real hikers', () => {
     ]);
     expect([gdog?.id, gdog?.name]).toEqual(['showqueenGdog', 'Showqueen Gdog']);
     expect(loaded.state.counters.passed).toEqual({ preparedWink: 2 });
-    // The first holiday zip's stuffed Present is a Tier 2+ one.
-    expect(finn?.inventory.bag.at(-1)).toMatchObject({ itemId: 'present', grade: 'tier2plus' });
+    // The first holiday zip's stuffed Present was a Tier 2+ one: a Red Tier II now (85, section 2.4).
+    expect(finn?.inventory.bag.at(-1)).toMatchObject({
+      itemId: 'present',
+      present: { color: 'red', tier: 2 },
+    });
+    expect(insideOf(finn!.inventory.bag.at(-1)!).quality).toBe(3);
+    expect(finn?.inventory.bag.at(-1)).not.toHaveProperty('grade');
     expect(finn?.inventory.bag.at(-1)).not.toHaveProperty('stuffed');
   });
 });

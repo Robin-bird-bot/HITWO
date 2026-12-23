@@ -12,6 +12,7 @@
  *   or a resource onto a Workbench space (the shared drag, Nov 14 update).
  * - Drag a counter card onto a pack to buy it for that hiker.
  */
+import { artOf } from '../../content/items/artOf';
 import { useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 import { ASSETS } from '../../config/assets';
 import { hikerColor } from '../../content/characters';
@@ -358,6 +359,7 @@ function PackItem({
   menuOpen: boolean;
   onClick(): void;
 }) {
+  const def = ITEMS[item.itemId];
   const caps = `${price} cap${price === 1 ? '' : 's'}`;
   const preview = usePreview({
     kind: 'item',
@@ -377,7 +379,7 @@ function PackItem({
       aria-label={`${ITEMS[item.itemId]?.name ?? 'Item'}: sell for ${caps}, or give`}
       {...mergeHandlers({ onClick }, preview, drag)}
     >
-      <img src={ASSETS.itemArt(ITEMS[item.itemId]?.art ?? '')} alt="" draggable={false} />
+      <img src={ASSETS.itemArt((def && artOf(def, item)) ?? '')} alt="" draggable={false} />
     </button>
   );
 }

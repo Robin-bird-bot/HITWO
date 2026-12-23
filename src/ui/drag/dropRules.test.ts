@@ -245,7 +245,7 @@ describe('Presents on portraits (holiday hikers)', () => {
     const { s } = trail();
     const p = run(s, {
       type: 'debug',
-      op: { kind: 'givePresent', hikerId: 'ash', colorway: 3, grade: 'plain' },
+      op: { kind: 'givePresent', hikerId: 'ash', color: 'red', tier: 1, quality: 3 },
     });
     const uid = hiker(p, 'ash').inventory.bag.at(-1)!.uid;
     expect(portraitDrop(p, itemFrom(uid), 'ash')).toEqual({
@@ -264,10 +264,17 @@ describe('Presents on portraits (holiday hikers)', () => {
     hiker(s, 'ash').slots.push({ type: 'U', traitId: 'twoSizesTooSmall' });
     const p = run(s, {
       type: 'debug',
-      op: { kind: 'givePresent', hikerId: 'ash', colorway: 1, grade: 'tier3' },
+      op: { kind: 'givePresent', hikerId: 'ash', color: 'red', tier: 3, quality: 3 },
     });
     const uid = hiker(p, 'ash').inventory.bag.at(-1)!.uid;
     expect(portraitDrop(p, itemFrom(uid), 'birch')?.kind).toBe('no');
+    // A Black Present does (85, section 6.1).
+    const b = run(p, {
+      type: 'debug',
+      op: { kind: 'givePresent', hikerId: 'ash', color: 'black', tier: 1, quality: 3 },
+    });
+    const black = hiker(b, 'ash').inventory.bag.at(-1)!.uid;
+    expect(portraitDrop(b, itemFrom(black), 'birch')?.kind).toBe('give');
     // Her resources still go.
     expect(portraitDrop(p, wood, 'birch')?.kind).toBe('give');
   });

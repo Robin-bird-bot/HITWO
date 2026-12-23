@@ -86,6 +86,7 @@ function revealedOf(tile: Tile): number {
     tile.nodes.filter((n) => n.revealed).length +
     (tile.revealedCard && !tile.revealedCard.hidden ? 1 : 0) +
     (tile.scan ? 1 : 0) +
+    (tile.challengeSensed ? 1 : 0) +
     (tile.guess?.length ? 1 : 0)
   );
 }
@@ -104,6 +105,7 @@ function forget(tile: Tile): void {
   }
   if (tile.scan?.nose) tile.noseSafe = true;
   delete tile.scan;
+  delete tile.challengeSensed;
   delete tile.guess;
   tile.fogged = true;
 }

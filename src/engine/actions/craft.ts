@@ -31,7 +31,6 @@ import {
   recipeSubs,
   stepRecipesFor,
   tiredCards,
-  wrapsPresents,
 } from '../effects';
 import { shuffle } from '../rng';
 import { bagSlots } from '../inventory';
@@ -69,6 +68,7 @@ import {
   spendAction,
 } from './common';
 import { customHelper } from '../custom';
+import { flipPresentCard, presentCardReason, takePresentCard } from './presents';
 
 type CraftAction = Extract<Action, { type: 'craft' }>;
 type TakeAction = Extract<Action, { type: 'craftTake' }>;
@@ -103,11 +103,7 @@ function slotsFor(state: GameState, hiker: Hiker, action: CraftAction): (PaidSlo
  * Inept, Exhausted… At a station's Workbench crafting is free.
  */
 export function craftOpenReason(state: GameState, hiker: Hiker): string | undefined {
-  // Gift Wrapper's window wraps Presents instead.
-  const probe: Action = wrapsPresents(state, hiker)
-    ? { type: 'wrapPresent', hikerId: hiker.id, recipe: 'sameResource' }
-    : { type: 'craft', hikerId: hiker.id, itemType: 'tool' };
-  return craftGate(state, hiker, probe);
+  return craftGate(state, hiker, { type: 'craft', hikerId: hiker.id, itemType: 'tool' });
 }
 
 function craftGate(state: GameState, hiker: Hiker | undefined, action: Action) {
@@ -119,8 +115,6 @@ export function validateCraft(state: GameState, action: CraftAction): string | u
   const hiker = findHiker(state, action.hikerId);
   const reason = craftGate(state, hiker, action);
   if (reason || !hiker) return reason;
-  // Gift Wrapper: Presents only, even at a station's Workbench.
-  if (wrapsPresents(state, hiker)) return `${hiker.name} only wraps Presents.`;
   if (!CRAFT_TYPES.includes(action.itemType)) return 'That isn’t something to craft.';
   // A daily's No Shelters (74, section 4.5).
   if (action.itemType === 'shelter' && dailyRule(state, 'noShelters')) return NO_SHELTERS;
@@ -312,6 +306,7 @@ export function validateCraftFlip(state: GameState, action: FlipAction): string 
   const open = state.crafting;
   if (!open) return 'Nobody is crafting right now.';
   if (!open.options[action.index]) return 'That card isn’t on the table.';
+  // Once a card is kept from a Present, the rest is for picking the next one.
   const { flipped, flips } = flipsOf(open);
   if (flipped.includes(action.index)) return 'That card is already face up.';
   if (open.tired?.includes(action.index)) return 'Fatigued: that card is greyed out.';
@@ -329,6 +324,8 @@ export function applyCraftFlip(state: GameState, action: FlipAction): void {
     delete open.swapUp;
   }
   open.flipped = [...(open.flipped ?? []), action.index];
+  // A Purple Present's cards lose Quality as they're flipped (85, section 2.2).
+  if (open.present) flipPresentCard(open, action.index);
   pushEvent(state, {
     kind: 'craftFlipped',
     hikerId: open.hikerId,
@@ -344,6 +341,8 @@ export function validateCraftTake(state: GameState, action: TakeAction): string 
   if (open.tired?.includes(action.index)) return 'Fatigued: that card is greyed out.';
   // KEEP works once a card is face up (37-item-tiers.md, section 4).
   if (!flipsOf(open).flipped.includes(action.index)) return 'Flip that card over first.';
+  // A Present's items aren't made here: a node-made one comes with a random node.
+  if (open.present) return presentCardReason(open, action.index);
   const def = ITEMS[option.itemId];
   if (def?.madeWithNode && !action.node) return `Pick a node for the ${def.name}.`;
   return undefined;
@@ -353,6 +352,10 @@ export function applyCraftTake(state: GameState, action: TakeAction): void {
   const open = state.crafting;
   const option = open?.options[action.index];
   if (!open || !option) throw new Error('applyCraftTake: no card');
+  if (open.present) {
+    takePresentCard(state, open, action.index);
+    return;
+  }
   const hiker = mustFindHiker(state, open.hikerId);
   delete state.crafting;
   finishCraft(state, hiker, option.itemId, option.quality, {

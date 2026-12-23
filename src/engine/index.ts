@@ -92,7 +92,7 @@ export {
   type ThresholdState,
 } from './thresholds';
 export { adjacentTileIds, hikersOnTile, isAlone, lineBetween } from './map';
-export { farMoveTargets, offTrailTargets } from './offTrail';
+export { farMoveTargets, offTrailTargets, rideTargets } from './offTrail';
 export { isSheltered } from './actions/sleep';
 export { sleepEnergyFor } from './items/shelters';
 export { SAVE_VERSION, serialize, deserialize, type LoadResult, type LoadFailure } from './save';
@@ -275,7 +275,7 @@ export {
 } from './items/craft';
 export { craftCost, craftOpenReason, teachCost } from './actions/craft';
 export { craftedAt, learnedCraftTier, TIER_TYPES } from './items/learnTier';
-export { keepsItemsReason, wrapsPresents } from './effects';
+export { farMoveAll, giveTag, moraleLuckOf, keepsItemsReason, presentRecipesFor } from './effects';
 // Dec 5 (Truffle Food, Speed Racer).
 export {
   dodgeSpeeds,
@@ -285,15 +285,21 @@ export {
   type StepRecipe,
 } from './effects';
 export { stepRecipeKey, swapRecipe, swapRecipeKey } from './items/craft';
+export type { PresentRecipe } from './effects';
+export type { PresentPicks } from './items/presents';
 export {
+  flipQuality,
+  greenCost,
+  greenSources,
   isPresent,
+  noPicksReason,
+  oneNodeChoices,
+  presentParts,
   presentRecipe,
-  RECIPE_GRADE,
+  presentSlots,
   sameResourceChoices,
-  sameTypeChoices,
-  wishParts,
-  wrapSlots,
 } from './items/presents';
+export { openCost } from './actions/presents';
 export type { CraftModifier } from './effects';
 export { mapTargets } from './items/scout';
 export { deploymentsOf, shelterDeployments, shelterOn } from './items/shelters';

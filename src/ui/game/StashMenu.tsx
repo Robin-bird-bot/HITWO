@@ -12,7 +12,7 @@ import { CONDITIONS } from '../../content/conditions';
 import { RESOURCES } from '../../content/resources';
 import { WEATHERS } from '../../content/weather';
 import { ASSETS } from '../../config/assets';
-import { BALANCE } from '../../config/balance';
+import { insideOf } from '../../content/items/presents';
 import {
   bagSlots,
   biteAppetite,
@@ -29,6 +29,7 @@ import {
   choiceOfUse,
   WEATHER_CHOICES,
   keepsItemsReason,
+  openCost,
   copyChoices,
   readCopy,
   workingTrait,
@@ -172,7 +173,7 @@ function PackMenu({ state, hiker, pick, onDispatch, onClose, onMapTool }: StashM
     onDispatch(action);
     onClose();
   };
-  const keeps = item && !out ? keepsItemsReason(state, hiker) : undefined;
+  const keeps = item && !out ? keepsItemsReason(state, hiker, item) : undefined;
 
   return (
     <Popout
@@ -527,7 +528,7 @@ function UseSection({
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
- * A Present: Open it (the hiker's action and 1 Energy, for a random item).
+ * A Present: Open it (the hiker's action, and its Energy for this hiker).
  */
 function OpenSection({
   state,
@@ -544,7 +545,7 @@ function OpenSection({
   if (!item || ITEMS[item.itemId]?.type !== 'present') return null;
   const action: Action = { type: 'openPresent', hikerId: hiker.id, itemUid };
   const reason = validateAction(state, action);
-  const energy = BALANCE.presents.openEnergy;
+  const energy = openCost(state, hiker, insideOf(item));
 
   return (
     <button
@@ -557,7 +558,9 @@ function OpenSection({
       <Icon name="package" size={16} />
       <span className={styles.useText}>
         Open
-        <span className={styles.effect}>{reason ?? `Your action and ${energy} Energy.`}</span>
+        <span className={styles.effect}>
+          {reason ?? (energy ? `Your action and ${energy} Energy.` : 'Your action.')}
+        </span>
       </span>
     </button>
   );

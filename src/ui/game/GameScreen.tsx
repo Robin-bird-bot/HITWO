@@ -63,7 +63,6 @@ import {
   wonderTile,
   tendAmount,
   tendCost,
-  wrapsPresents,
   stormTomorrow,
   stormRowsADay,
   stormFast,
@@ -163,7 +162,6 @@ import { CrateScreen } from '../crates/CrateScreen';
 import { GeoCacheScreen } from '../geocache/GeoCacheScreen';
 import { geoCacheOpener } from '../../engine/challenges/geoCache';
 import { PresentFx } from '../presents/PresentFx';
-import { WrapWindow } from '../presents/WrapWindow';
 import { OPEN_WONDER_EVENT, WonderWindow } from '../wonder/WonderWindow';
 import { StormNotice } from '../weather/StormNotice';
 import { areaCorner, areaMarks, areaShown, lastBanner, paletteBandsFor } from '../map/areaLook';
@@ -326,7 +324,7 @@ type Mode =
   | { kind: 'idle' }
   /** The wheel's Move (35-ui-overhaul.md, section 4): a click on a glowing tile walks there. */
   | { kind: 'walk' }
-  | { kind: 'moveAll'; bring: HikerId[] }
+  | { kind: 'moveAll'; bring: HikerId[]; ride?: true }
   | { kind: 'sleep' }
   | { kind: 'watch' }
   | { kind: 'fire' }
@@ -697,6 +695,8 @@ export function GameScreen({
     bring: HikerId[];
     theirs: HikerId[];
     where: string;
+    /** A SLEIGH RIDE (85, section 5.1). */
+    ride: boolean;
   } | null>(null);
   const [traitCheck, setTraitCheck] = useState<{ action: Action; losses: MoraleLoss[] } | null>(
     null,
@@ -1372,8 +1372,7 @@ export function GameScreen({
     ) {
       return [];
     }
-    const moveMode: MoveMode =
-      mode.kind === 'moveAll' ? { kind: 'moveAll', bring: mode.bring } : { kind: 'move' };
+    const moveMode: MoveMode = mode.kind === 'moveAll' ? mode : { kind: 'move' };
     return moveTargets(state, selected, moveMode);
   }, [state, tactical, abilityTile, selected, toolMap, toolItem, groupMove, group, mode]);
   // Dragging a hiker: the tiles they can be dropped on.
@@ -1613,9 +1612,13 @@ export function GameScreen({
             )
           : deviceLine('Click a tile with a gold ring to move there.', isPhone()),
       );
-    } else if (id === 'moveAll') {
+    } else if (id === 'moveAll' || id === 'sleighRide') {
       const ready = bringOptions(state, selected).filter((o) => o.reason === null);
-      setMode({ kind: 'moveAll', bring: ready.map((o) => o.hiker.id) });
+      setMode({
+        kind: 'moveAll',
+        bring: ready.map((o) => o.hiker.id),
+        ...(id === 'sleighRide' ? { ride: true } : {}),
+      });
       setNote(deviceLine('Click a tile with a gold ring, then check who comes along.', isPhone()));
     } else if (id === 'sleep') {
       setMode({ kind: 'sleep' });
@@ -1645,8 +1648,6 @@ export function GameScreen({
   };
   // A basic craft waiting for its pick keeps the window open on its crafter.
   const crafter = state.crafting?.hikerId ?? craftOpen?.hikerId;
-  const crafterHiker = crafter ? state.hikers.find((h) => h.id === crafter) : undefined;
-  const wrapper = !!crafterHiker && wrapsPresents(state, crafterHiker);
 
   const onAbility = (abilityId: string, choice?: string) => {
     if (!selected) return false;
@@ -2279,6 +2280,8 @@ export function GameScreen({
     if (selected) toggleTrait(selected.id, traitId);
   });
   const order = useMemo(() => orderNumbers(group), [group]);
+  /** Picking a SLEIGH RIDE's tile, 2 tiles away (Sleigh Puller IV). */
+  const riding = mode.kind === 'moveAll' && !!mode.ride;
   const activeAction =
     mode.kind === 'moveAll' ||
     mode.kind === 'sleep' ||
@@ -2489,7 +2492,12 @@ export function GameScreen({
                       costs: Object.fromEntries(
                         targets
                           .filter((t) => t.reason === null)
-                          .map((t) => [t.tileId, hikerDrag.costOn(selected.id, t.tileId)]),
+                          .map((t) => [
+                            t.tileId,
+                            mode.kind === 'moveAll'
+                              ? dragCostText(state, selected, t.tileId, mode)
+                              : hikerDrag.costOn(selected.id, t.tileId),
+                          ]),
                       ),
                     }
                   : {})}
@@ -2908,13 +2916,17 @@ export function GameScreen({
                   <MovePopover
                     key={`${selected.id}-${pendingTile}-${mode.kind}`}
                     hiker={selected}
-                    choices={bringChoices(state, selected, pendingTile)}
+                    choices={bringChoices(state, selected, pendingTile, riding)}
                     startWithAll={mode.kind === 'moveAll'}
                     previewFor={(bring) =>
                       movePreview(
                         state,
                         selected,
-                        bring ? { kind: 'moveAll', bring } : { kind: 'move' },
+                        riding
+                          ? { kind: 'moveAll', bring: bring ?? [], ride: true }
+                          : bring
+                            ? { kind: 'moveAll', bring }
+                            : { kind: 'move' },
                         pendingTile,
                       )
                     }
@@ -2934,18 +2946,23 @@ export function GameScreen({
                       const theirs = theirBring(state, selected, bring);
                       if (bring && theirs.length) {
                         const where =
-                          movePreview(state, selected, { kind: 'moveAll', bring }, pendingTile)
-                            ?.where ?? '';
+                          movePreview(
+                            state,
+                            selected,
+                            { kind: 'moveAll', bring, ...(riding ? { ride: true } : {}) },
+                            pendingTile,
+                          )?.where ?? '';
                         setAskBring({
                           moverId: selected.id,
                           tileId: pendingTile,
                           bring,
                           theirs,
                           where,
+                          ride: riding,
                         });
                         return;
                       }
-                      dispatch(popupAction(selected, pendingTile, bring));
+                      dispatch(popupAction(selected, pendingTile, bring, riding));
                     }}
                     onPreview={setPopoverAction}
                     playerOf={(id) => {
@@ -2991,19 +3008,8 @@ export function GameScreen({
                 />
               )}
 
-              {/* At a station, its Workbench crafts instead. Gift Wrapper only wraps Presents. */}
-              {crafter && !state.challenge && !state.station && wrapper && (
-                <ComputerBox z="var(--layer-windows)">
-                  <WrapWindow
-                    key={crafter}
-                    state={state}
-                    hikerId={crafter}
-                    onDispatch={dispatch}
-                    onClose={() => setCraftOpen(null)}
-                  />
-                </ComputerBox>
-              )}
-              {crafter && !state.challenge && !state.station && !wrapper && (
+              {/* At a station, its Workbench crafts instead. A Present's deal shows here too. */}
+              {crafter && !state.challenge && !state.station && (
                 <ComputerBox z="var(--layer-windows)">
                   <CraftWindow
                     key={crafter}
@@ -3357,7 +3363,7 @@ export function GameScreen({
                 />
               )}
               {/* Opening a Present (and Choosy's pick), or smashing one. */}
-              {!state.station && <PresentFx state={state} onAction={dispatch} />}
+              {!state.station && <PresentFx state={state} />}
               {wonderOpen && !state.challenge && !state.scavenge && !result && (
                 <ComputerBox z="calc(var(--layer-windows) + 2)">
                   <WonderWindow
@@ -3569,15 +3575,23 @@ export function GameScreen({
                   onYes={() => {
                     const mover = hikers.find((h) => h.id === askBring.moverId);
                     setAskBring(null);
-                    if (mover) dispatch(popupAction(mover, askBring.tileId, askBring.bring));
+                    if (mover)
+                      dispatch(popupAction(mover, askBring.tileId, askBring.bring, askBring.ride));
                   }}
                   onNo={() => {
                     const mover = hikers.find((h) => h.id === askBring.moverId);
                     setAskBring(null);
-                    if (mover)
-                      dispatch(
-                        bringWithout(mover, askBring.tileId, askBring.bring, askBring.theirs),
+                    const without =
+                      mover &&
+                      bringWithout(
+                        mover,
+                        askBring.tileId,
+                        askBring.bring,
+                        askBring.theirs,
+                        askBring.ride,
                       );
+                    if (without) dispatch(without);
+                    else reset();
                   }}
                   onDontMove={() => {
                     setAskBring(null);

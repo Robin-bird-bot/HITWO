@@ -73,7 +73,7 @@ export function countDodgeClean(state: GameState, hikerIds: readonly HikerId[]):
   for (const s of sharesFor(state, hikerIds)) s.dodgeClean += 1;
 }
 
-/** An item crafted: its type, its tier (none for a Present) and its id. */
+/** An item crafted: its type, its tier and its id. */
 export function countStampCraft(
   state: GameState,
   hikerId: HikerId,

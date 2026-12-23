@@ -17,7 +17,7 @@ import {
   type Role,
 } from './effects';
 import { freeMoveFor } from './items/freeMoves';
-import { routeBetween } from './offTrail';
+import { rideRoute, routeBetween } from './offTrail';
 import type { GameState, Hiker, HikerId, Line, StatAmounts, TileId } from './types';
 
 export interface HikerCost {
@@ -120,13 +120,44 @@ export function moveAllCost(
   moverId: HikerId,
   toTileId: TileId,
   bring: readonly HikerId[],
+  /** SLEIGH RIDE: 2 lines at once, at a Move All's cost for each (85, section 5.1). */
+  ride = false,
 ): HikerCost[] | undefined {
   const mover = find(state, moverId);
-  const line = mover && routeBetween(state, mover, toTileId, 'moveAll');
-  if (!mover || !line) return undefined;
+  if (!mover) return undefined;
+  if (ride) {
+    const way = rideRoute(state.section, mover.tileId, toTileId);
+    if (!way) return undefined;
+    const first = groupMoveCost(state, mover, way.lines[0], mover.tileId, way.mid, bring);
+    const second = groupMoveCost(state, mover, way.lines[1], way.mid, toTileId, bring);
+    return first.map((c, i) => ({
+      hikerId: c.hikerId,
+      cost: addCosts(c.cost, second[i]!.cost),
+      share: (c.share ?? 0) + (second[i]!.share ?? 0),
+    }));
+  }
+  const line = routeBetween(state, mover, toTileId, 'moveAll');
+  return line && groupMoveCost(state, mover, line, mover.tileId, toTileId, bring);
+}
+
+const addCosts = (a: StatAmounts, b: StatAmounts): StatAmounts => ({
+  energy: a.energy + b.energy,
+  appetite: a.appetite + b.appetite,
+  morale: a.morale + b.morale,
+});
+
+/** What each hiker pays for the group to cross one line. */
+function groupMoveCost(
+  state: GameState,
+  mover: Hiker,
+  line: Line,
+  fromTileId: TileId,
+  toTileId: TileId,
+  bring: readonly HikerId[],
+): HikerCost[] {
   const brought = bring.map((id) => find(state, id)).filter((h): h is Hiker => !!h);
   const group = [mover.id, ...brought.map((b) => b.id)];
-  const crossing: Crossing = { line, from: mover.tileId, to: toTileId, via: 'moveAll', group };
+  const crossing: Crossing = { line, from: fromTileId, to: toTileId, via: 'moveAll', group };
 
   const own = crossingCost(state, mover, mover, crossing, 'actor');
   let groupCost = 0;
@@ -144,7 +175,7 @@ export function moveAllCost(
         line,
         via: 'moveAll',
         // Where the group goes (Hike and Seek II: onto Wywee's tile).
-        fromTileId: mover.tileId,
+        fromTileId,
         toTileId,
         size: brought.length + 1,
         group,
@@ -165,7 +196,7 @@ export function moveAllCost(
       phase: state.phase,
       line,
       via: 'moveAll',
-      fromTileId: mover.tileId,
+      fromTileId,
       toTileId,
       group,
     },

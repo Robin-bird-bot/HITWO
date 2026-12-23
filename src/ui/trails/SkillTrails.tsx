@@ -31,9 +31,11 @@ import { shade, type StepLook } from './stepLook';
 import { nameSize, trailMap } from './trailMap';
 import {
   firstStep,
+  fixedLines,
   levelCards,
   marked,
   trailsView,
+  type FixedLine,
   type StepView,
   type TreeView,
 } from './trailsView';
@@ -45,6 +47,8 @@ import styles from './SkillTrails.module.css';
 const WINDOW = { width: 1440, height: 900 };
 const HEADER = 92;
 const SIDE = 300;
+/** A built-in trait's line over the map. */
+const FIXED = 50;
 
 export function SkillTrails({
   state,
@@ -168,6 +172,7 @@ export function SkillTrails({
         <TrailsBody
           key={hiker.id}
           view={view}
+          fixed={fixedLines(hiker.id, hiker)}
           width={width}
           height={height - HEADER}
           onLearn={(stepId) => {
@@ -228,6 +233,7 @@ export function RolledPopup({ event, onOk }: { event: RolledEvent; onOk(): void 
  */
 export function TrailsBody({
   view,
+  fixed = [],
   width,
   height,
   onLearn,
@@ -235,6 +241,8 @@ export function TrailsBody({
   lookOnly = false,
 }: {
   view: readonly TreeView[];
+  /** Traits built into the hiker, over the map (Two Sizes Too Small; 85, section 6.1). */
+  fixed?: readonly FixedLine[];
   /** The map and the side panel together. */
   width: number;
   height: number;
@@ -244,7 +252,7 @@ export function TrailsBody({
 }) {
   const [picked, setPicked] = useState<string | undefined>(undefined);
   const mapW = width - SIDE;
-  const mapH = height;
+  const mapH = height - fixed.length * FIXED;
   const columns = view.length;
   const tiers = Math.max(3, ...view.map((t) => t.steps.length));
   const join = view.some((t) => t.steps.some((s) => s.step.joins));
@@ -262,7 +270,7 @@ export function TrailsBody({
   const all = view.flatMap((t) => t.steps);
   const selectedId = all.some((s) => s.step.id === picked) ? picked : firstStep(view);
   const selected = all.find((s) => s.step.id === selectedId);
-  return (
+  const trails = (
     <div className={styles.body} style={{ height: mapH }}>
       <div
         className={styles.map}
@@ -369,6 +377,26 @@ export function TrailsBody({
         />
       )}
     </div>
+  );
+  if (!fixed.length) return trails;
+  return (
+    <>
+      {fixed.map((f) => (
+        <div
+          key={f.id}
+          className={styles.fixed}
+          data-off={f.endedBy ? '' : undefined}
+          style={{ height: FIXED }}
+        >
+          <span className={styles.fixedTag}>{f.endedBy ? 'OFF' : 'ALWAYS ON'}</span>
+          <b className={styles.fixedName}>{f.name}</b>
+          <span className={styles.fixedText}>
+            {f.endedBy ? `${f.endedBy} ended this.` : f.text}
+          </span>
+        </div>
+      ))}
+      {trails}
+    </>
   );
 }
 
@@ -601,10 +629,11 @@ function SidePanel({
           // The Paths window: nothing to buy, only when it opens.
           <span className={styles.why}>
             {step.needLevel
-              ? `Opens at party level ${step.needLevel}.`
-              : step.step.tier === 1
-                ? 'A starting trait.'
-                : 'Opens once the step before it is learned.'}
+              ? `Opens at party level ${step.needLevel}.${step.needs ? ` ${step.needs}` : ''}`
+              : (step.needs ??
+                (step.step.tier === 1
+                  ? 'A starting trait.'
+                  : 'Opens once the step before it is learned.'))}
           </span>
         ) : next && why === ALL_KNOWN ? (
           // A repeat with nothing left to learn (Follows the Instructions; 58, section 4).

@@ -98,6 +98,8 @@ export function scavengeSetup(state: GameState, hiker: Hiker): ScavengeSetup {
   let autoKeepDraws = 0;
   let resourceSwap: DealInput['resourceSwap'];
   let multiply: DealInput['multiply'];
+  let choiceWild: true | undefined;
+  let pickTimes: DealInput['pickTimes'];
   let keeps = 0;
   let rerolls = 0;
   let adjacent = false;
@@ -128,6 +130,8 @@ export function scavengeSetup(state: GameState, hiker: Hiker): ScavengeSetup {
     autoKeepDraws = Math.max(autoKeepDraws, m.autoKeepDraws ?? 0);
     resourceSwap ??= m.resourceSwap;
     multiply ??= m.multiply;
+    if (m.choiceWild) choiceWild = true;
+    pickTimes ??= m.pickTimes;
     dropChance = Math.max(dropChance, m.dropChance ?? 0);
     keeps += m.keep ?? 0;
     rerolls += m.rerolls ?? 0;
@@ -216,6 +220,8 @@ export function scavengeSetup(state: GameState, hiker: Hiker): ScavengeSetup {
     ...(capsBonus ? { capsBonus } : {}),
     ...(resourceSwap ? { resourceSwap } : {}),
     ...(multiply ? { multiply } : {}),
+    ...(choiceWild ? { choiceWild } : {}),
+    ...(pickTimes ? { pickTimes } : {}),
     ...(autoKeep ? { autoKeep } : {}),
     ...(autoKeepDraws ? { autoKeepDraws } : {}),
     ...(lost ? { lost } : {}),

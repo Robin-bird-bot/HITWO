@@ -87,7 +87,11 @@ const usesAction = (q: ActQuery) => q.role === 'brought' || !FREE.includes(q.act
 const isSleep = (q: ActQuery) => q.role === 'actor' && q.action.type === 'sleep';
 const canBeBrought = BALANCE.rules.exhaustedOrFatiguedCanBeBrought;
 
-export function thresholdSources(h: Hiker): EffectSource[] {
+export function thresholdSources(
+  h: Hiker,
+  /** The Luck their Morale gives (Rotten turns it around). */
+  luck: number = moraleLuck(h.stats.morale),
+): EffectSource[] {
   const sources: EffectSource[] = [];
 
   if (isVeryLowStuffing(h)) {
@@ -205,7 +209,6 @@ export function thresholdSources(h: Hiker): EffectSource[] {
   }
 
   // Morale sets a base Luck (Wyatt, Nov 5: −2 at 0, 0 at 5, +2 at 10).
-  const luck = moraleLuck(h.stats.morale);
   if (luck !== 0) {
     const high = luck > 0;
     sources.push({

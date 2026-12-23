@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { addCondition } from '../../engine/conditions';
-import { fixtureGame, fixtureHiker, hiker, place, toNight } from '../../engine/test/fixtures';
+import {
+  fixtureGame,
+  fixtureHiker,
+  hiker,
+  place,
+  toNight,
+  trailGame,
+} from '../../engine/test/fixtures';
+import { learnStep } from '../../engine/trails';
+import { DEC22 } from '../../content/trails/treesDec22';
 import {
   bringChoices,
   bringOptions,
   bringWithout,
+  dragCostText,
   movePreview,
   moveTargets,
   nextReadyHiker,
@@ -210,5 +220,35 @@ describe('74 section 1.2: Move all with the other player’s hikers', () => {
       hikerId: 'ash',
       toTileId: 'L',
     });
+  });
+});
+
+describe('the cost on a tile', () => {
+  const others = ['mom', 'wyatt', 'finn'];
+  const sleigh = () => {
+    const s = trailGame([['redolf', 'redolf-leader'], ...others]);
+    const r = hiker(s, 'redolf');
+    for (const id of [DEC22.sleigh, DEC22.sleighII, DEC22.sleighIII, DEC22.sleighIV]) {
+      learnStep(s, r, id);
+    }
+    for (const h of s.hikers) place(s, h.id, 'L', { energy: 9, appetite: 9, morale: 5 });
+    return s;
+  };
+  const cost = (s: ReturnType<typeof sleigh>, tile: string, extra: { ride?: true } = {}) =>
+    dragCostText(s, hiker(s, 'redolf'), tile, { kind: 'moveAll', bring: others, ...extra });
+  const paid = (s: ReturnType<typeof sleigh>, tile: string, extra: { ride?: true } = {}) => {
+    const mode = { kind: 'moveAll' as const, bring: others, ...extra };
+    const change = movePreview(s, hiker(s, 'redolf'), mode, tile)!.rows[0]!.changes[0]!;
+    expect(change.stat).toBe('appetite');
+    return `−${change.from - change.to} Appetite`;
+  };
+
+  it('is what the pop-up will say, with no line between them and for a sleigh ride (85, 5.1)', () => {
+    const s = sleigh();
+    // R is beside L with no line: a plain walk there can't be made.
+    expect(cost(s, 'R')).toBe(paid(s, 'R'));
+    // 4 hikers, less 2 (Sleigh Puller at Level 2: the path's hiker starts with it).
+    expect(cost(s, 'R')).toBe('−2 Appetite');
+    expect(cost(s, 'R', { ride: true })).toBe(paid(s, 'R', { ride: true }));
   });
 });

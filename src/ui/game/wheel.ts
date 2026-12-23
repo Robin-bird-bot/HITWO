@@ -69,6 +69,7 @@ export interface WheelAction {
 export const DOES: Readonly<Record<WheelId, string>> = {
   move: 'Walk to a connected tile.',
   moveAll: 'Bring the hikers on this tile along.',
+  sleighRide: 'Move all, 2 tiles in one go.',
   scavenge: 'Draw cards from this tile and keep 1.',
   craft: 'Make an item from your resources.',
   tend: 'Raise the biome’s Abundance.',
@@ -87,6 +88,7 @@ const DAY_RING: readonly WheelId[] = [
   'abilities',
   'fire',
   'moveAll',
+  'sleighRide',
 ];
 const NIGHT_RING: readonly WheelId[] = [
   'sleep',
@@ -97,6 +99,7 @@ const NIGHT_RING: readonly WheelId[] = [
   'tend',
   'move',
   'moveAll',
+  'sleighRide',
 ];
 /** What a purple night action adds to its line. */
 const NO_SLEEP = ' Costs Energy tonight: no sleep.';
@@ -150,27 +153,40 @@ const ENDS = { phase: 'Ends at the end of the phase.', day: 'Ends at the end of 
  * trait's limited free move to a tile next to the hiker (Wanderer III,
  * Stalker, Fast…). Never Alone's, which is never used up, isn't limited.
  */
-export function freeMoveBonus(state: GameState, hiker: Hiker): string | undefined {
+export function freeMoveBonus(
+  state: GameState,
+  hiker: Hiker,
+): { tag: string; text: string } | undefined {
   const shoes = freeMoveFor(state, hiker);
   if (shoes?.itemId) {
     const def = ITEMS[shoes.itemId];
     const each = def?.freeMove === 'eachPhase';
-    return `${def?.name ?? 'Shoes'}: one free move that doesn’t use an action. ${each ? ENDS.phase : ENDS.day}`;
+    return {
+      tag: 'FREE MOVE',
+      text: `${def?.name ?? 'Shoes'}: one free move that doesn’t use an action. ${each ? ENDS.phase : ENDS.day}`,
+    };
   }
   const next = adjacentTileIds(state.section, hiker.tileId);
-  const found = new Map<string, { per: 'phase' | 'day'; tiles: number }>();
+  const found = new Map<string, { per: 'phase' | 'day'; tiles: number; tag?: string }>();
   for (const to of next) {
     for (const { source, move } of traitFreeMoves(state, hiker, hiker.tileId, to)) {
       if (move.unlimited) continue;
-      const f = found.get(source) ?? { per: move.per, tiles: 0 };
+      const f = found.get(source) ?? {
+        per: move.per,
+        tiles: 0,
+        ...(move.label ? { tag: move.label } : {}),
+      };
       found.set(source, { ...f, tiles: f.tiles + 1 });
     }
   }
   const [first] = found;
   if (!first) return undefined;
-  const [source, { per, tiles }] = first;
+  const [source, { per, tiles, tag }] = first;
   const where = tiles < next.length ? ', to some tiles' : '';
-  return `${source}: one move that doesn’t use an action${where}. ${ENDS[per]}`;
+  return {
+    tag: tag ?? 'FREE MOVE',
+    text: `${source}: one move that doesn’t use an action${where}. ${ENDS[per]}`,
+  };
 }
 
 /**
@@ -233,7 +249,7 @@ export function wheelActions(
     if (!a) return [];
     const action: WheelAction = { ...fromState(a), size };
     const free = id === 'move' && action.ready && alone ? freeMoveBonus(state, hiker) : undefined;
-    return [free ? { ...action, bonus: 'FREE MOVE', text: free } : action];
+    return [free ? { ...action, bonus: free.tag, text: free.text } : action];
   });
 }
 

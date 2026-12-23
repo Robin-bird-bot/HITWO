@@ -1,0 +1,16 @@
+/* EXPRESS under the pack count: a trait reaches this hiker from another tile (85, section 5.3). */
+.tag {
+  position: absolute;
+  left: -2px;
+  top: calc(100% + 4px);
+  padding: 2px 6px;
+  border: 2px solid var(--ink);
+  border-radius: 7px;
+  background: #c8352b;
+  color: #fff8ef;
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
