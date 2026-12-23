@@ -40,6 +40,7 @@ import { FOLDED_STAT_CAUSES } from '../../content/trails/effectsDec21';
 import { ROMAN } from '../levels/howHard';
 import { STATION_THEME_BY_ID } from '../../content/stations';
 import { tierLearnedLog } from '../craft/craftWords';
+import { giftLine } from '../reveal/monsterGifts';
 
 export interface LogLine {
   /** The event it describes. */
@@ -965,6 +966,25 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
         });
         break;
       }
+      // His Dodge and his gift (84-woods-monster-entrance-gift-and-song.md, sections 3.3 and 4).
+      case 'monsterTook': {
+        const was = cardName(e.replaced.cardId, e.replaced.version) ?? 'a challenge';
+        // A name that ends in "!" needs no full stop.
+        const took = `The Woods Monster took ${was}${/[!?]$/.test(was) ? '' : '.'}`;
+        const who = listNames(e.failed.map((f) => name(f.hikerId)));
+        const up = e.to - e.from;
+        lines.push({
+          id: e.id,
+          text: !e.failed.length
+            ? `${took} Everyone passed.`
+            : `${took} ${who} failed${up > 0 ? `: +${up} Abundance` : ''}.`,
+          tone: 'challenge',
+        });
+        break;
+      }
+      case 'monsterGift':
+        lines.push({ id: e.id, text: giftLine(e.gift), tone: 'challenge' });
+        break;
       case 'revealedCard': {
         const tile = state.section.tiles[e.tileId];
         const where = tile ? tileName(tile) : 'A tile';

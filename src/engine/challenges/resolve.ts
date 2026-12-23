@@ -85,13 +85,19 @@ export function openCardDef(open: OpenChallenge): ChallengeDef | undefined {
   return card && card.kind !== 'trial' ? card : undefined;
 }
 
-/** The hikers it opened for who are still on the tile. */
+/**
+ * The hikers it opened for who are still on the tile. The Woods Monster's
+ * are the party's active hikers, on any tile (84, section 3.1).
+ */
 export function challengeHikers(state: GameState, open: OpenChallenge): Hiker[] {
   // Airlift picks hikers on any tile.
   if (openCardDef(open)?.anyTile) return state.hikers.filter((h) => h.status !== 'abandoned');
   return open.hikerIds
     .map((id) => state.hikers.find((h) => h.id === id))
-    .filter((h): h is Hiker => !!h && h.tileId === open.tileId && h.status !== 'abandoned');
+    .filter(
+      (h): h is Hiker =>
+        !!h && (h.tileId === open.tileId || !!open.replaced) && h.status !== 'abandoned',
+    );
 }
 
 const wearsClothes = (h: Hiker) =>

@@ -485,13 +485,13 @@ describe('the Woods Monster (save v46 → v47)', () => {
     return run(s, { type: 'move', hikerId: 'ash', toTileId: 'L' });
   }
 
-  it('round-trips a game with him open, and the biome that met him', () => {
+  it('round-trips a game with him open, and the day he came', () => {
     const s = metHim();
     expect(s.challenge).toMatchObject({
       cardId: 'woods-monster',
       replaced: { cardId: 'bee-attack', tier: 2 },
     });
-    expect(s.section.monsterMet).toBe(true);
+    expect(s.woodsMonsterDay).toBe(s.day);
     expect(deserialize(serialize(s))).toEqual({ ok: true, state: s });
   });
 
@@ -842,5 +842,34 @@ describe('the unlocks’ counts (save v63 → v64, 58-hikers-unlocks-and-crafter
     const counters = { ...(raw.counters as Record<string, unknown>), minigameFails: 2 };
     const loaded = deserialize(JSON.stringify({ ...raw, counters, saveVersion: 63 }));
     expect(loaded.ok && loaded.state.counters.minigameFails).toBe(2);
+  });
+});
+
+describe('84 section 7: the Woods Monster’s days of rest', () => {
+  it('round-trips the day he came, and the three gifts on an open card', () => {
+    const s = fixtureGame();
+    s.woodsMonsterDay = 2;
+    s.challenge = {
+      cardId: 'woods-monster-gift',
+      tileId: 'L',
+      hikerIds: ['ash', 'birch'],
+      tier: 2,
+      scale: 1,
+      rolls: { x: {}, y: {}, includes: {}, luck: 0 },
+      replaced: { cardId: 'nap-time', tier: 2 },
+      gifts: [{ kind: 'heal' }, { kind: 'condition', condition: 'lucky' }, { kind: 'item' }],
+    };
+    expect(deserialize(serialize(s))).toEqual({ ok: true, state: s });
+  });
+
+  it('a v72 save loads with no rest running, and keeps playing', () => {
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(73);
+    const raw = JSON.parse(serialize(fixtureGame())) as Record<string, unknown>;
+    const section = { ...(raw.section as Record<string, unknown>), monsterMet: true };
+    const loaded = deserialize(JSON.stringify({ ...raw, section, saveVersion: 72 }));
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.state.saveVersion).toBe(SAVE_VERSION);
+    expect(loaded.state.woodsMonsterDay).toBeUndefined();
+    expect(run(loaded.state, END).phase).toBe('afternoon');
   });
 });

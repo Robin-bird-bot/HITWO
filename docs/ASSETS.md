@@ -268,6 +268,11 @@ The sky is a CSS gradient that changes with the phase (see "UI patterns" in the 
 - **The pamphlet** (`assets/booklet/pamphlet-page-175.png`, `-176.png`): two pages of the card game's pamphlet, the booklet's look.
 - **Also used:** `backgrounds/239-forest-misty.webp` (the backdrop's pines) and `title/title-cursor-acorn.png` (the secret line's acorn).
 
+## Dec 22: the Woods Monster's entrance
+
+- **His pixel art** (`84-woods-monster-entrance-gift-and-song.md`, section 2.4), in `public/assets/woods-monster/`, made from his Dodge art by `tools/woods-monster/` (`sprites.py`, `body.py`, `tomes.py`): his head and its blink, his body under a cape of leaves, his arms and hands (right, and mirrored `-l`), and the gift's tomes, shut and `-open`, one a gift (`tome-item-` has five colors). Drawn at 8 (arms) and 10 (him) stage px a pixel.
+- **His song, The Woods Await** (section 6): Wyatt's recording, looped by `tools/audio/woods-await-loop.py`: `public/assets/audio/music/the-woods-await.ogg` and `.mp3`.
+
 ## Still missing
 
 - **Bigger icon:** a hi-res mushroom.

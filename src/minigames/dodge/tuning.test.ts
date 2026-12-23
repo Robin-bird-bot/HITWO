@@ -173,7 +173,8 @@ describe('pacing and overlaps', () => {
     for (const animal of ANIMAL_IDS) {
       for (const tier of [1, 2, 3, 4] as const) {
         const end = play(atTier(animal, tier, {}, tier * 7));
-        expect(end.starts.length).toBeGreaterThan(5);
+        // The Woods Monster's fire goes round the box from Tier III (84, section 5.2), so he fits fewer.
+        expect(end.starts.length).toBeGreaterThan(animal === 'monster' ? 4 : 5);
         expect(end.starts.some((x) => x.overlapped)).toBe(false);
       }
     }

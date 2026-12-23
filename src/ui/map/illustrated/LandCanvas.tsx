@@ -21,6 +21,7 @@ import type { MapGeometry } from './geometry';
 import type { LandResult } from './generate';
 import { createLandGl, type Grade, type LandGl } from './landGl';
 import { landLoopRuns } from './landLoop';
+import { addLandSource } from './landSnapshot';
 import {
   easeOut,
   maskGrid,
@@ -203,11 +204,14 @@ export function LandCanvas({
     };
     gl?.uploadMask(mask.alpha, mask.w, { x0: 0, y0: 0, x1: mask.w - 1, y1: mask.h - 1 });
     engine.current = e;
+    const shown = gl ? glc : flat;
+    const unlist = shown ? addLandSource({ canvas: shown, draw: () => e.draw() }) : undefined;
     e.draw();
     live.current.onDrawn?.();
     live.current.onMask?.((x, y) => paintAt(mask, x, y), mask);
     return () => {
       cancelAnimationFrame(e.frame);
+      unlist?.();
       gl?.dispose();
       engine.current = null;
     };

@@ -35,6 +35,7 @@ import {
   openMinigameCard,
   prepPack,
 } from '../../engine/challenges/minigame';
+import { monsterClock } from '../../engine/challenges/woodsMonster';
 import { MINIGAME_BY_ID } from '../../minigames/catalog';
 import type { Spent } from '../../minigames/prepare';
 import type { MinigameHiker, MinigameResult, Tier } from '../../minigames/types';
@@ -58,6 +59,14 @@ export function sitOutLine(state: GameState, open: OpenChallenge): string | unde
   });
   return lines.length ? lines.join(' ') : undefined;
 }
+
+/**
+ * How long the Woods Monster's Dodge lasts (s): Dodge's length at his tier,
+ * times what the biome's Abundance makes it (84-woods-monster-entrance-gift-and-song.md,
+ * section 3.2).
+ */
+export const monsterSecs = (state: Pick<GameState, 'abundance'>, tier: Tier): number =>
+  Math.round(BALANCE.minigames.dodge.tiers[tier].lengthSec * monsterClock(state.abundance));
 
 /** The open challenge as the pop-up shows it, or undefined if it isn't a minigame. */
 export function popupFor(state: GameState, open: OpenChallenge): MinigameChallenge | undefined {
@@ -116,6 +125,8 @@ export function popupFor(state: GameState, open: OpenChallenge): MinigameChallen
       // An opportunity's resource prizes come from this biome's resources (47, section 5.4).
       ...(opportunity ? { resources: biomeResourceIds(state).join(',') } : {}),
       ...(faster ? { faster } : {}),
+      // How long the Woods Monster stays: the less Abundance, the longer (84, section 3.2).
+      ...(monster ? { length: monsterSecs(state, tier) } : {}),
       // Who plays, as the Gallery passes it, so the pop-up's numbers that
       // grow with the party (Leaf Raker's clock) are this party's.
       hikers: here.map((h) => h.id),

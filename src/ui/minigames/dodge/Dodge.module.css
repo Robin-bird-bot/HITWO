@@ -44,6 +44,17 @@
   overflow: hidden;
 }
 
+/* The Woods Monster's: a shorter bar, with its seconds beside it. */
+.survive[data-secs] .bar {
+  width: 84px;
+  margin-left: auto;
+}
+
+.secs {
+  width: 17px;
+  text-align: right;
+}
+
 .bar > span {
   position: absolute;
   left: 0;

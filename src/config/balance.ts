@@ -2049,17 +2049,67 @@ export const BALANCE = {
   },
 
   /**
-   * The Woods Monster (53-dec-7-fixes-games-and-dodge-weather.md, section
-   * 17): when a hiker lands on a tile whose challenge hasn't been revealed,
-   * this chance that Dodge's boss takes its place, one tier higher (at most
-   * Tier V), at most once per biome. Difficulty will scale these later; they
-   * stay here so there's one place to change them.
-   * TODO(wyatt): [4%] by day and [12%] at night, [1] tier up.
+   * The Woods Monster (53-dec-7-fixes-games-and-dodge-weather.md, section 17;
+   * 84-woods-monster-entrance-gift-and-song.md): when a hiker lands on a tile
+   * whose card nobody has seen, he may be waiting instead. With Abundance at
+   * `challengeUpTo` or below he takes a challenge (Dodge's boss, one tier
+   * higher); from `gift.from` up he takes an opportunity and gives the party
+   * a gift. The level scales the challenge's chance (`woodsMonsterMultiplier`).
    */
   woodsMonster: {
+    /** TODO(wyatt): a challenge: [4%] by day and [12%] at night… */
     chance: { day: 0.04, night: 0.12 },
-    /** Tiers he plays above the card he replaced (never above Tier V). */
+    /** …times this with Abundance at `lowUpTo` or below, and with none. TODO(wyatt): [×1.5], [×2.5]. */
+    byAbundance: { lowUpTo: 5, low: 1.5, empty: 2.5 },
+    /** The most Abundance he takes a challenge at: where each biome starts (Claude's call). */
+    challengeUpTo: 15,
+    /** His gift: from this Abundance, rising evenly to the top of the bar. TODO(wyatt): [3%] to [12%]. */
+    gift: { from: 16, chance: [0.03, 0.12] as const },
+    /** Days before he can come again, either version, counted from the day he came. TODO(wyatt): [3]. */
+    restDays: 3,
+    /** Tiers he plays above the card he took (never above Tier V). */
     tierUp: 1,
+    /** How long his Dodge is, times Dodge's length: with no Abundance, and at `challengeUpTo`. TODO(wyatt): [×1.5], [×1]. */
+    clock: { atEmpty: 1.5, atTop: 1.0 },
+    /**
+     * Abundance becomes his clock (84, section 3.2), in seconds from the
+     * static clearing: the bar drops in, its empty part glows, flies into the
+     * time meter, the meter fills, and the count-in starts. TODO(wyatt): the
+     * mock-up's times.
+     */
+    clockIntro: {
+      drop: [0.45, 0.75] as const,
+      glow: [1.0, 1.7] as const,
+      fly: [1.9, 2.6] as const,
+      fill: [2.5, 3.0] as const,
+      endSec: 3.2,
+    },
+    /** The Abundance each hiker who fails his Dodge gives back. */
+    perFail: 4,
+    /**
+     * The burst into nature, back on the trail (84, section 3.3): after
+     * `startSec`, each hiker who failed bursts `everySec` after the last. The
+     * bits fly out for `outSec` and to the Abundance bar in `flySec`; the
+     * hiker forms again from `backSec` over `formSec`. TODO(wyatt): [0.6] is
+     * the spec's; the rest are Claude's guesses.
+     */
+    burst: {
+      startSec: 0.5,
+      everySec: 0.6,
+      outSec: 0.4,
+      flySec: 0.6,
+      backSec: 1.1,
+      formSec: 0.5,
+      bits: 22,
+      bitsLighter: 10,
+    },
+    /** What his tomes hold (84, section 4.2). TODO(wyatt): [3] days, these five, Tier IV, every weight [1]. */
+    gifts: {
+      conditionDays: 3,
+      conditions: ['inspired', 'lucky', 'happy', 'refreshed', 'full'] as const,
+      itemTier: 4 as const,
+      weights: { appetite: 1, energy: 1, morale: 1, heal: 1, condition: 1, item: 1 },
+    },
   },
 
   /** Opportunities (Nov 6 update). TODO(wyatt): first guesses where the doc gives no number. */
@@ -7974,11 +8024,16 @@ export const BALANCE = {
        * from the ceiling and then from the floor (82, section 1.5), the second
        * rising this long after the first has sunk by tier (I to V); this many
        * columns never burn by tier, and one is always within this reach of the
-       * sprite. Rise, flicker and sink as before.
+       * sprite. Rise, flicker and sink as before. From Tier III two more waves
+       * come from the walls, left then right, in this many rows by tier (84,
+       * section 5.2), by the same rules.
        */
-      // TODO(wyatt): the columns, width, fullFor, safe and reachToSafe are spec 76's bracketed numbers, waveGapSec spec 82's.
+      // TODO(wyatt): the columns, width, fullFor, safe and reachToSafe are spec 76's bracketed numbers, waveGapSec spec 82's, rows spec 84's.
       fire: {
         columns: { low: [10, 12] as const, high: [12, 14] as const },
+        rows: { 3: [7, 8], 4: [8, 9], 5: [8, 9] } as Readonly<
+          Partial<Record<MgTier, readonly [number, number]>>
+        >,
         width: 0.85,
         fullFor: 0.75,
         safe: [3, 2, 2, 1, 1] as const,
@@ -8015,7 +8070,8 @@ export const BALANCE = {
        * this far apart in time (my guess), drifting at this speed and turning
        * at most this fast (my guess), gone after this long. Hit radius: my
        * guess. From this tier two more cultists stand by the box's bottom, so
-       * the wisps come from four candles (82, section 1.7).
+       * the wisps come from four candles (82, section 1.7), and from this one
+       * two more by its middle: six (84, section 5.1).
        */
       wisps: {
         count: [
@@ -8026,6 +8082,7 @@ export const BALANCE = {
           [6, 9],
         ] as readonly (readonly [number, number])[],
         fourFrom: 4,
+        sixFrom: 5,
         everySec: 0.3,
         speed: 35,
         turnDegPerSec: 90,
@@ -11105,7 +11162,8 @@ export const BALANCE = {
      * last [10 s] at [1.06]; [−3 dB] and [−6 dB].
      */
     music: {
-      fade: { dayNight: 8, weather: 4, piece: 2 },
+      /** `cut`: a scene that stops the old piece at once (the Woods Monster; 84, section 6). */
+      fade: { dayNight: 8, weather: 4, piece: 2, cut: 0.03 },
       /**
        * Only what plays stays decoded (75-phone-memory-for-real.md, section 1):
        * a piece that faded out goes this long (s) after its fade, and a
@@ -11376,14 +11434,89 @@ export const BALANCE = {
       bobSec: 2.4,
       shakePx: 3,
       /**
-       * The Woods Monster's beat (53-dec-7, section 17): after the deal the
-       * card waits face down this long, trembling this many px, then turns
-       * into his black card over `turnSec`. His sting plays as it finishes,
-       * and Big Trouble `musicAfterSec` after that. Under Reduced Motion the
-       * swap is instant. TODO(wyatt): Claude's guesses: [0.7 s], [3 px],
-       * [0.45 s], [0.9 s].
+       * The Woods Monster's entrance (84-woods-monster-entrance-gift-and-song.md,
+       * section 2; its mock-up's numbers, docs/mockups/dec22c/entrance.html),
+       * in seconds from the landing. Each version's steps, from and to: the
+       * VHS screen comes (`vhs`) and his song starts, the card trembles, his
+       * arms reach in, the hand closes (`grab`) and pulls (the card off the
+       * right side; the gift's: torn in two), he rises, blinks and finishes
+       * rising, his eyes flare, his two lines slam in, and then he waits for
+       * a press (`wait`) or makes room for the tomes (`hold`, `tomes`, each
+       * [0.12] s after the last).
+       * TODO(wyatt): every number here is spec 84's or its mock-up's.
        */
-      monster: { holdSec: 0.7, shakePx: 3, turnSec: 0.45, musicAfterSec: 0.9 },
+      monster: {
+        dodge: {
+          vhs: [2.45, 3.05] as const,
+          tremble: 2.45,
+          reach: [2.9, 3.25] as const,
+          grab: 3.25,
+          pull: [3.6, 4.05] as const,
+          rise1: [4.7, 6.8] as const,
+          blink: [7.0, 7.14] as const,
+          rise2: [7.25, 8.5] as const,
+          flare: [8.5, 8.9] as const,
+          line1: 8.75,
+          line2: 9.15,
+          wait: 10.3,
+        },
+        gift: {
+          vhs: [2.2, 2.8] as const,
+          tremble: 2.2,
+          reach: [2.6, 2.95] as const,
+          grab: 2.95,
+          pull: [3.25, 3.85] as const,
+          rise1: [4.3, 6.1] as const,
+          blink: [6.25, 6.38] as const,
+          rise2: [6.5, 7.6] as const,
+          flare: [7.6, 8.0] as const,
+          line1: 7.85,
+          line2: 8.2,
+          wait: 9.6,
+        },
+        /** The words: how long a line slams in, and each color shows. */
+        slamSec: 0.16,
+        colorSec: 0.3,
+        /** PRESS ANY BUTTON blinks: on, then off. */
+        promptOnSec: 0.5,
+        promptOffSec: 0.5,
+        /** The press: the screen glitches out, then the static clears over his Dodge. */
+        glitchSec: 0.5,
+        clearSec: 0.4,
+        /**
+         * The gift: each tome rises over `tomeSec`, `tomeGapSec` apart, while
+         * he looms up `loomPx`. After a pick: it glides to the middle, the
+         * result shows, and then he sinks and the VHS clears (from and how long).
+         */
+        gifts: {
+          loomPx: 170,
+          tomeSec: 0.7,
+          tomeGapSec: 0.12,
+          glideSec: 0.3,
+          resultSec: 0.45,
+          sink: [2.25, 0.8] as const,
+          vhsOut: [2.55, 0.8] as const,
+        },
+        /**
+         * The VHS screen (section 2.4): the map's copy blurred, greyed and
+         * tinted, in slices that wobble, a band rolling down it, grain and
+         * scan lines. It's drawn at `scale` of the stage's size, this often.
+         */
+        vhsLook: {
+          tint: { dodge: '#B3261E', gift: '#2F6FA8' },
+          blurPx: 3,
+          grey: 0.7,
+          dark: 0.38,
+          slicePx: 8,
+          band: { px: 90, pxPerSec: 150 },
+          grain: 0.16,
+          grainFps: 15,
+          scanLines: 0.32,
+          scale: 0.5,
+          fps: 30,
+          lighterFps: 12,
+        },
+      },
     },
     /**
      * The crash guard (68-hike-lag-and-crashes.md, section 5): a busy marker

@@ -233,10 +233,16 @@ describe('levels: Luck, rare finds, night events and the Woods Monster (54, sect
 
   it('the Woods Monster: × the level’s, at most 50 %', () => {
     const { day, night } = BALANCE.woodsMonster.chance;
-    expect(monsterChance({ phase: 'morning', difficulty: 'easy' })).toBeCloseTo(day * 0.5);
-    expect(monsterChance({ phase: 'night', difficulty: 'hard' })).toBeCloseTo(night * 1.5);
-    expect(monsterChance({ phase: 'night', difficulty: 'blackDiamond' })).toBeCloseTo(night);
-    expect(monsterChance({ phase: 'night' })).toBeCloseTo(night);
+    expect(monsterChance({ phase: 'morning', difficulty: 'easy', abundance: 10 })).toBeCloseTo(
+      day * 0.5,
+    );
+    expect(monsterChance({ phase: 'night', difficulty: 'hard', abundance: 10 })).toBeCloseTo(
+      night * 1.5,
+    );
+    expect(
+      monsterChance({ phase: 'night', difficulty: 'blackDiamond', abundance: 10 }),
+    ).toBeCloseTo(night);
+    expect(monsterChance({ phase: 'night', abundance: 10 })).toBeCloseTo(night);
   });
 });
 

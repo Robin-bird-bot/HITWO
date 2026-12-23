@@ -74,6 +74,7 @@ import { Portraits } from './Portraits';
 import { floatOffset } from './portraitMotion';
 import { useTinted } from './tint';
 import { useDemoBot, useDemoMode } from '../demo';
+import { SurviveMeter } from './SurviveMeter';
 import styles from './Dodge.module.css';
 import { FireWalls } from './FireWalls';
 import { stripOrder } from '../quick/strip';
@@ -391,17 +392,15 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
         <div className={`${ui.box} ${styles.name}`}>
           {animal === 'eagle' ? EAGLE_NAMES[game.eagle] : ANIMALS[animal].hud}
         </div>
-        <div className={`${ui.box} ${styles.survive}`}>
-          <span>SURVIVE</span>
+        <SurviveMeter
+          share={left / game.lengthSec}
+          {...(animal === 'monster' ? { secs: Math.ceil(left) } : {})}
+        >
           {game.coop && game.coop.parts.length > 1 ? (
             // Pass and play: cut into the players' parts, filling as it goes (72, section 7.3).
             <CoopTimerBar run={game.coop} at={game.lengthSec - left} />
-          ) : (
-            <span className={styles.bar}>
-              <span style={{ width: `${(left / game.lengthSec) * 100}%` }} />
-            </span>
-          )}
-        </div>
+          ) : undefined}
+        </SurviveMeter>
         <div className={`${ui.box} ${styles.tier}`}>TIER {TIER_LABELS[game.hudTier]}</div>
 
         {/* The Woods Monster's long arms reach out from behind his head. */}

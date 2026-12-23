@@ -118,11 +118,6 @@ describe('68 §5: the reveal rests once it’s still', () => {
       expect(f.hint).toBeCloseTo(1, 9);
       expect(f.bang).toBeNull();
     }
-    // The Woods Monster's music comes after his card turns.
-    const monster = { ...plain, monster: true };
-    expect(stillAt(monster, false)).toBeGreaterThanOrEqual(
-      faceUpAt(monster) + R.monster.musicAfterSec,
-    );
     // A Split Path's second card is face up too.
     expect(revealFrame(stillAt(plain, true) - R.splitGapSec, plain).settled).toBe(true);
   });

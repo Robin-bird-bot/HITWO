@@ -62,7 +62,7 @@ Every place in the game that needs music, in priority order, with a Suno prompt 
 | 13–14 | Alpine, Day and Night | The last biome | The same. |
 | 15 | The Summit | Winning a hike | Rare, but the biggest moment. |
 | 16 | Pack It In | A hike that's over | Rare, short. |
-| 17 | Big Trouble | Dodge bosses | Higher tiers only. |
+| 17 | Big Trouble | Dodge bosses | Higher tiers only. The Woods Monster has his own song now: The Woods Await (spec 84, section 6). |
 | **Later** | | | |
 | 18–20 | Meadow, Boreal Forest and Alpine, Rain | Rainy days | The rain ambience covers it until then. |
 | 21–23 | Uninvited: Nuisance, Danger, Eerie | Night events | Short and occasional. |

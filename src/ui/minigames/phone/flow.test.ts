@@ -23,7 +23,7 @@ describe('the kit in the minigame flow', () => {
     expect(flowSource).toMatch(
       /phone && turned && \(\s*<PhoneGameLayer \{\.\.\.stopFor\(testMode, stage, onStop\)\}>\{playStage\}<\/PhoneGameLayer>/,
     );
-    expect(flowSource).toContain('{!phone && slot && (');
+    expect(flowSource).toContain('{!phone && (slot || straight) && (');
   });
 
   it('PLAY on a phone goes straight to playing, so the layer opens with the game in it (63, section 8)', () => {

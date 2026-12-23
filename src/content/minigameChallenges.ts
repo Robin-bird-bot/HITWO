@@ -19,7 +19,7 @@ import { BALANCE } from '../config/balance';
 import type { ChallengeDef, Effect, MinigameCard } from '../engine/challenges/types';
 import { item, type Option } from '../minigames/prepare';
 import type { MinigameSettings, Tier } from '../minigames/types';
-import { F, M, R, W, P, Y, cond, fromTier, listed, lose, upToTier } from './cardBuilders';
+import { F, M, R, W, P, Y, ch, cond, fromTier, listed, lose, upToTier } from './cardBuilders';
 
 export interface MinigameChallenge {
   id: string;
@@ -931,8 +931,8 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
 export const WOODS_MONSTER_ID = 'woods-monster';
 
 /**
- * The Woods Monster (53, section 17): Dodge's boss, a rare surprise who takes
- * the place of a challenge nobody has seen yet. He's in no biome's pool (he
+ * The Woods Monster (53, section 17; his entrance: 84): Dodge's boss, a rare
+ * surprise who takes the place of a challenge nobody has seen yet. He's in no biome's pool (he
  * isn't in MINIGAME_CHALLENGES, only in CARDS), so only a reveal opens him.
  * On a tile he plays one tier higher than the card he replaced, with that
  * card's punishment worked out at his tier (engine/challenges/woodsMonster.ts).
@@ -951,11 +951,32 @@ export const WOODS_MONSTER: ChallengeDef = mg({
   text: 'Something big was waiting where the challenge should have been.',
 });
 
+/** The Woods Monster's gift, as a card (84-woods-monster-entrance-gift-and-song.md, section 4). */
+export const WOODS_MONSTER_GIFT_ID = 'woods-monster-gift';
+
+/**
+ * His gift: with Abundance high he takes an opportunity's place and holds out
+ * three tomes. In no pool, like his Dodge: only a reveal opens it, and what
+ * the tomes hold is on the open card (`gifts`, engine/challenges/woodsMonsterGift.ts).
+ */
+export const WOODS_MONSTER_GIFT: ChallengeDef = ch({
+  kind: 'opportunity',
+  name: 'The Woods Monster’s Gift',
+  id: WOODS_MONSTER_GIFT_ID,
+  tier: 1,
+  nodes: 'any',
+  scope: 'each',
+  art: false,
+  cost: [],
+  penalty: [],
+  reward: [],
+  costText: [],
+  penaltyText: [],
+  rewardText: ['Pick one gift for the whole party.'],
+});
+
 /** His card's line, on his pop-up (`card:woods-monster:line`). */
 export const WOODS_MONSTER_LINE = 'Dodge’s boss, one tier higher than the card it replaced.';
-
-/** What his card says as it turns (`card:woods-monster:reveal`). */
-export const WOODS_MONSTER_REVEAL = 'IT’S THE WOODS MONSTER!';
 
 /** Prepare options a challenge adds to its game's (Gun Bear Attack!'s SKIP IT). */
 export const CHALLENGE_OPTIONS: Readonly<Record<string, readonly Option[]>> = {

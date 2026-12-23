@@ -34,8 +34,11 @@ import { floatOffset } from './portraitMotion';
 
 const P = BALANCE.minigames.dodge.portraits;
 
-/** The cultists' middles (x): the top two as in mockup 17, the bottom two clear of the box's sides. */
-const CULTIST_X = [60, 260, 57, 263] as const;
+/**
+ * The cultists' middles (x): the top two as in mockup 17, the bottom two
+ * clear of the box's sides, and Tier V's middle two like them (84, section 5.1).
+ */
+const CULTIST_X = [60, 260, 57, 263, 57, 263] as const;
 
 /**
  * Whether a portrait has its eyes shut now: every few seconds at random
@@ -73,7 +76,7 @@ export function Portraits({
   motion: boolean;
   time: number;
   seed: number;
-  /** The challenge's tier (from IV, two more cultists), and the box as it is now. */
+  /** The challenge's tier (from IV, two more cultists; at V, two more), and the box as it is now. */
   tier: Tier;
   box: Box;
   /** Glare is warning: the Woods Monster's eyes flash red. */
@@ -121,13 +124,21 @@ export function Portraits({
         ))}
       {CULTIST_X.slice(0, candlesAt(tier)).map((x, k) => {
         const candle = candleAt(k, box);
-        // The bottom two's feet are at the box's bottom edge.
-        const feet = k < 2 ? at.y + p.h : box.cy + box.h / 2;
+        // The bottom two's feet are at the box's bottom edge, and the middle two's halfway up to the top two's.
+        const top = at.y + p.h;
+        const bottom = box.cy + box.h / 2;
+        const feet = k < 2 ? top : k < 4 ? bottom : (top + bottom) / 2;
+        // The middle two are a beat off their neighbours: each side bobs in turn, down it.
+        const beat = k < 4 ? k : k + 1;
         return (
           <span key={k} data-cultist={k}>
             <img
               className={`${ui.sprite} ${styles.animal}`}
-              src={file(c.file, motion && bobbed(time, k), motion && blinking(time, seed, k + 1))}
+              src={file(
+                c.file,
+                motion && bobbed(time, beat),
+                motion && blinking(time, seed, k + 1),
+              )}
               alt=""
               draggable={false}
               style={{ left: x - c.w / 2, top: feet - c.h, width: c.w, height: c.h }}

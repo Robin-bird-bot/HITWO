@@ -1,13 +1,16 @@
 /**
  * The Woods Monster (53-dec-7-fixes-games-and-dodge-weather.md, section 17):
  * a rare surprise in place of a challenge nobody has seen, [4%] by day and
- * [12%] at night, at most once per biome, one tier higher (at most V), with
- * the replaced card's punishment at his tier. Seeded by the tile.
+ * [12%] at night, more as Abundance runs low, one tier higher (at most V),
+ * with the replaced card's punishment at his tier. Seeded by the tile. Then
+ * he rests [3] days, and with Abundance high he gives a gift instead
+ * (84-woods-monster-entrance-gift-and-song.md; its own tests are in
+ * `woodsMonsterGift.test.ts`).
  */
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
 import { CARDS, CHALLENGES } from '../../content/challenges';
-import { WOODS_MONSTER_ID } from '../../content/minigameChallenges';
+import { WOODS_MONSTER_GIFT_ID, WOODS_MONSTER_ID } from '../../content/minigameChallenges';
 import { createGame } from '../newGame';
 import { deserialize, serialize } from '../save';
 import { fixtureGame, fixtureHiker, hiker, place, run } from '../test/fixtures';
@@ -17,7 +20,15 @@ import { playable } from './pick';
 import { revealTile } from './reveal';
 import { rangeAt } from './rolls';
 import type { ChallengeDef } from './types';
-import { monsterChance, monsterRoll, monsterTier, monsterWaits } from './woodsMonster';
+import {
+  abundanceTimes,
+  giftChance,
+  monsterChance,
+  monsterClock,
+  monsterRoll,
+  monsterTier,
+  monsterWaits,
+} from './woodsMonster';
 
 const WM = BALANCE.woodsMonster;
 const roll = (seed: number, tileId = 'L') => monsterRoll({ seed, sectionIndex: 0 }, tileId);
@@ -45,9 +56,17 @@ function game(
     shownTier = 2,
     night = false,
     force = false,
-  }: { cardId?: string; shownTier?: number; night?: boolean; force?: boolean } = {},
+    abundance = 10,
+  }: {
+    cardId?: string;
+    shownTier?: number;
+    night?: boolean;
+    force?: boolean;
+    abundance?: number;
+  } = {},
 ): GameState {
   const s = fixtureGame({ seed, challenges: true });
+  s.abundance = abundance;
   if (night) s.phase = 'night';
   if (force) s.debugMonster = true;
   const { tier, scale } = playable(shownTier);
@@ -78,9 +97,50 @@ const passAll = (s: GameState) =>
 describe('53 section 17: how rare', () => {
   it('[4%] by day and [12%] at night, in one place', () => {
     expect(WM.chance).toEqual({ day: 0.04, night: 0.12 });
-    expect(monsterChance({ phase: 'morning' })).toBe(0.04);
-    expect(monsterChance({ phase: 'afternoon' })).toBe(0.04);
-    expect(monsterChance({ phase: 'night' })).toBe(0.12);
+    expect(monsterChance({ phase: 'morning', abundance: 10 })).toBe(0.04);
+    expect(monsterChance({ phase: 'afternoon', abundance: 10 })).toBe(0.04);
+    expect(monsterChance({ phase: 'night', abundance: 10 })).toBe(0.12);
+  });
+
+  it('84 §1.2: more as Abundance runs low, and never from 16 up', () => {
+    const at = (abundance: number, phase: 'morning' | 'night') =>
+      monsterChance({ phase, abundance });
+    expect([0, 3, 5, 6, 10, 15, 16, 20].map(abundanceTimes)).toEqual([
+      2.5, 1.5, 1.5, 1, 1, 1, 0, 0,
+    ]);
+    expect(at(0, 'morning')).toBeCloseTo(0.1);
+    expect(at(3, 'morning')).toBeCloseTo(0.06);
+    expect(at(15, 'morning')).toBeCloseTo(0.04);
+    expect(at(0, 'night')).toBeCloseTo(0.3);
+    expect(at(3, 'night')).toBeCloseTo(0.18);
+    expect(at(15, 'night')).toBeCloseTo(0.12);
+    expect(at(16, 'night')).toBe(0);
+    // Part points count down: 15.9 on the bar is still 15.
+    expect(at(15.9, 'night')).toBeCloseTo(0.12);
+  });
+
+  it('84 §1.2: the level multiplies it, at most 50 %', () => {
+    expect(monsterChance({ phase: 'night', abundance: 0, difficulty: 'hard' })).toBeCloseTo(0.45);
+    expect(monsterChance({ phase: 'morning', abundance: 0, difficulty: 'easy' })).toBeCloseTo(0.05);
+    for (const difficulty of ['easy', 'medium', 'hard', 'blackDiamond'] as const)
+      for (let abundance = 0; abundance <= 20; abundance++)
+        expect(monsterChance({ phase: 'night', abundance, difficulty })).toBeLessThanOrEqual(0.5);
+  });
+
+  it('84 §1.2: his gift from 16, rising evenly from [3%] to [12%] at 20', () => {
+    const at = (abundance: number) => giftChance({ abundance });
+    expect(at(0)).toBe(0);
+    expect(at(15)).toBe(0);
+    expect(at(16)).toBeCloseTo(0.03);
+    expect(at(18)).toBeCloseTo(0.075);
+    expect(at(20)).toBeCloseTo(0.12);
+  });
+
+  it('no challenge is his at 16 or more, whatever its roll', () => {
+    expect(land(game(ALWAYS, { night: true, abundance: 16 })).challenge?.cardId).toBe('bee-attack');
+    expect(land(game(ALWAYS, { night: true, abundance: 15 })).challenge?.cardId).toBe(
+      WOODS_MONSTER_ID,
+    );
   });
 
   it('each tile’s roll lands under the chance about that often', () => {
@@ -97,10 +157,10 @@ describe('53 section 17: how rare', () => {
   it('a tile between the two odds has him at night only', () => {
     const day = land(game(NIGHT_ONLY));
     expect(day.challenge?.cardId).toBe('bee-attack');
-    expect(day.section.monsterMet).toBeUndefined();
+    expect(day.woodsMonsterDay).toBeUndefined();
     const night = land(game(NIGHT_ONLY, { night: true }));
     expect(night.challenge?.cardId).toBe(WOODS_MONSTER_ID);
-    expect(night.section.monsterMet).toBe(true);
+    expect(night.woodsMonsterDay).toBe(1);
   });
 
   it('a tile under both has him by day too; one over both never does', () => {
@@ -110,33 +170,111 @@ describe('53 section 17: how rare', () => {
   });
 });
 
-describe('53 section 17: at most once per biome', () => {
+describe('84 section 1.4: he rests 3 days', () => {
   it('after he comes, another tile under the odds opens its own card', () => {
     let s = land(game(BOTH));
     expect(s.challenge?.cardId).toBe(WOODS_MONSTER_ID);
-    expect(s.section.monsterMet).toBe(true);
+    expect(s.woodsMonsterDay).toBe(1);
     s = passAll(s);
     expect(s.challenge).toBeUndefined();
     land(s, 'M');
     expect(s.challenge?.cardId).toBe('bee-attack');
   });
 
-  it('the flag is the section’s, so a new biome starts without it', () => {
-    const hikers = ['finn', 'mom'].map((id) => fixtureHiker(id));
-    expect(createGame({ seed: 3, hikers, startingResources: false }).section.monsterMet).toBe(
-      undefined,
-    );
-    const met = land(game(ALWAYS));
-    const next = { ...met, section: { ...game(BOTH).section } };
-    expect(next.section.monsterMet).toBeUndefined();
+  it('he came on day 4: nothing brings him on days 4 to 6, and day 7 can', () => {
+    const on = (day: number, cardId: string, abundance: number) => {
+      const s = game(ALWAYS, { cardId, night: true, abundance });
+      s.woodsMonsterDay = 4;
+      s.day = day;
+      return land(s).challenge?.cardId;
+    };
+    for (const day of [4, 5, 6]) {
+      expect(on(day, 'bee-attack', 0), `day ${day}`).toBe('bee-attack');
+      expect(on(day, 'nap-time', 20), `day ${day}`).toBe('nap-time');
+    }
+    expect(on(7, 'bee-attack', 0)).toBe(WOODS_MONSTER_ID);
+    expect(on(7, 'nap-time', 20)).toBe(WOODS_MONSTER_GIFT_ID);
   });
 
-  it('the debug panel’s push brings him even after he came', () => {
+  it('his rest is the hike’s: a new biome doesn’t bring him back sooner', () => {
+    const s = game(ALWAYS);
+    s.woodsMonsterDay = 1;
+    s.sectionIndex = 0;
+    s.day = 2;
+    expect(land(s).challenge?.cardId).toBe('bee-attack');
+  });
+
+  it('the debug panel’s push brings him even while he rests', () => {
     let s = passAll(land(game(BOTH)));
     s = run(s, { type: 'debug', op: { kind: 'forceMonster', on: true } });
     land(s, 'M');
     expect(s.challenge?.cardId).toBe(WOODS_MONSTER_ID);
     expect(s.debugMonster).toBeUndefined();
+  });
+});
+
+describe('84 section 3: his Dodge is the whole party’s', () => {
+  /** Cedar and Finn hike elsewhere: he comes for them too. */
+  const met = (change: (s: GameState) => void = () => {}, abundance = 6) => {
+    const s = game(ALWAYS, { abundance });
+    change(s);
+    return land(s);
+  };
+  const everyone = (s: GameState) => s.hikers.filter((h) => h.status === 'active').map((h) => h.id);
+  const failAll = (s: GameState) =>
+    run(s, { type: 'resolveMinigameChallenge', outcome: { passed: [] }, spent: [] });
+
+  it('every active hiker plays, wherever they are; one who passed out doesn’t', () => {
+    const s = met();
+    expect(s.challenge!.hikerIds).toEqual(everyone(s));
+    expect(s.challenge!.hikerIds.length).toBeGreaterThan(2);
+    const other = s.hikers.find((h) => !['ash', 'birch'].includes(h.id))!.id;
+    const without = met((g) => (hiker(g, other).status = 'passedOut'));
+    expect(without.challenge!.hikerIds).not.toContain(other);
+  });
+
+  it('he stays [1.5]× as long with no Abundance, falling evenly to [1]× at 15', () => {
+    expect(monsterClock(0)).toBe(1.5);
+    expect(monsterClock(6)).toBeCloseTo(1.3);
+    expect(monsterClock(7.5)).toBeCloseTo(1.25);
+    expect(monsterClock(15)).toBe(1);
+    expect(monsterClock(20)).toBe(1);
+  });
+
+  it('+4 Abundance for each hiker who fails, and the log keeps the card he took', () => {
+    const s = met();
+    const ids = s.challenge!.hikerIds;
+    const after = run(s, {
+      type: 'resolveMinigameChallenge',
+      outcome: { passed: ids.slice(2) },
+      spent: [],
+    });
+    expect(after.abundance).toBe(6 + 2 * WM.perFail);
+    expect(after.log.find((e) => e.kind === 'monsterTook')).toMatchObject({
+      replaced: { cardId: 'bee-attack', tier: 2 },
+      failed: ids.slice(0, 2).map((hikerId) => ({ hikerId, abundance: 4 })),
+      from: 6,
+      to: 14,
+    });
+    expect(after.challenge).toBeUndefined();
+  });
+
+  it('never past the top of the bar', () => {
+    const s = met(undefined, 15);
+    const after = failAll(s);
+    expect(after.abundance).toBe(BALANCE.abundance.max);
+    const took = after.log.find((e) => e.kind === 'monsterTook')!;
+    if (took.kind !== 'monsterTook') throw new Error();
+    expect(took.failed.map((f) => f.abundance)).toEqual(
+      took.failed.map((_, i) => (i === 0 ? 4 : i === 1 ? 1 : 0)),
+    );
+    expect(took.to).toBe(20);
+  });
+
+  it('nobody failing leaves the Abundance alone', () => {
+    const after = passAll(met());
+    expect(after.abundance).toBe(6);
+    expect(after.log.find((e) => e.kind === 'monsterTook')).toMatchObject({ failed: [], to: 6 });
   });
 });
 
@@ -232,6 +370,9 @@ describe('53 section 17: the replaced card’s punishment, at his tier', () => {
       results: [
         { hikerId: 'ash', passed: false },
         { hikerId: 'birch', passed: true },
+        // The whole party plays (84, section 3.1): Cedar and Dot, off on their own, failed too.
+        { hikerId: 'cedar', passed: false },
+        { hikerId: 'dot', passed: false },
       ],
     });
     expect(s.challenge).toBeUndefined();
@@ -251,8 +392,13 @@ describe('53 section 17: seeded', () => {
 
   it('his roll is the tile’s own: it never moves the game’s stream', () => {
     // The same game with him and without (NIGHT_ONLY by day): the main stream ends the same.
-    const without = land(game(NIGHT_ONLY));
-    const withHim = land(game(NIGHT_ONLY, { force: true }));
+    // Just Ash and Birch are hiking, so his Dodge rolls its punishment for the same two.
+    const two = (s: GameState) => {
+      for (const id of ['cedar', 'dot']) hiker(s, id).status = 'passedOut';
+      return s;
+    };
+    const without = land(two(game(NIGHT_ONLY)));
+    const withHim = land(two(game(NIGHT_ONLY, { force: true })));
     expect(without.challenge?.cardId).toBe('bee-attack');
     expect(withHim.challenge?.cardId).toBe(WOODS_MONSTER_ID);
     expect(withHim.rng).toEqual(without.rng);
@@ -271,7 +417,7 @@ describe('53 section 17: never on', () => {
   }
   const specials: SpecialSpace[] = ['opportunity', 'mystery', 'extreme', 'choice'];
 
-  it('opportunities, Mystery, extreme and Choice spaces', () => {
+  it('a challenge on an opportunity, Mystery, extreme or Choice space', () => {
     for (const special of specials) {
       const s = forced((g) => {
         const t = g.section.tiles.L!;
@@ -283,8 +429,9 @@ describe('53 section 17: never on', () => {
       // The push waits for a challenge he can take.
       expect(s.debugMonster, special).toBe(true);
     }
-    // An opportunity card on a plain tile, and a plain tile that holds opportunities.
-    expect(forced(() => {}, 'mysterious-berries').challenge?.cardId).toBe('mysterious-berries');
+    // An opportunity he takes for his gift instead (84, section 1.1); a plain tile that holds
+    // opportunities never has his Dodge.
+    expect(forced(() => {}, 'mysterious-berries').challenge?.cardId).toBe(WOODS_MONSTER_GIFT_ID);
     expect(forced((g) => (g.section.tiles.L!.opportunity = true)).debugMonster).toBe(true);
   });
 
@@ -332,9 +479,9 @@ describe('53 section 17: never on', () => {
   it('asks before the card leaves the tile', () => {
     const s = game(ALWAYS);
     const tile = s.section.tiles.L!;
-    expect(monsterWaits(s, tile, CARDS['bee-attack']!)).toBe(true);
-    expect(monsterWaits(s, tile, CARDS['bee-attack']!, 'squirrel-attack')).toBe(false);
-    expect(monsterWaits(s, tile, CARDS[WOODS_MONSTER_ID]!)).toBe(false);
+    expect(monsterWaits(s, tile, CARDS['bee-attack']!)).toBe('dodge');
+    expect(monsterWaits(s, tile, CARDS['bee-attack']!, 'squirrel-attack')).toBeUndefined();
+    expect(monsterWaits(s, tile, CARDS[WOODS_MONSTER_ID]!)).toBeUndefined();
   });
 });
 
@@ -374,6 +521,6 @@ describe('53 section 17: the debug panel', () => {
     land(s);
     expect(s.challenge?.cardId).toBe(WOODS_MONSTER_ID);
     expect(s.debugMonster).toBeUndefined();
-    expect(s.section.monsterMet).toBe(true);
+    expect(s.woodsMonsterDay).toBe(1);
   });
 });

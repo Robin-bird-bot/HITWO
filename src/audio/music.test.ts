@@ -162,7 +162,8 @@ describe('the music player (32-audio-system.md, section 5)', () => {
     expect(chooseMusic({ place: 'minigame', game: 'raccoonShuffle' }, FAKE)?.piece).toBe(
       'quickDraw',
     );
-    expect(minigamePieces('dodge', true)).toEqual(['bigTrouble', 'dodgeI', 'runForIt']);
+    // The Woods Monster's own song comes first (84, section 6); Dodge's stand in without it.
+    expect(minigamePieces('dodge', true)).toEqual(['woodsAwait', 'dodgeI', 'runForIt']);
     expect(chooseMusic({ place: 'minigame', game: 'dodge', boss: true }, FAKE)?.piece).toBe(
       'runForIt',
     );
@@ -274,7 +275,7 @@ describe('the UNDERTALE placeholders (40-music-placeholders.md)', () => {
       REAL,
     )?.piece;
 
-  it('45 test 1 (and 47): reads all 25 pieces with their loop points (Ruins out, the biome songs and 47’s two in)', () => {
+  it('45 test 1 (47 and 84): reads all 26 pieces with their loop points (Ruins out, the biome songs, 47’s two and The Woods Await in)', () => {
     expect(Object.keys(REAL.pieces).sort()).toEqual(
       [
         'meadow',
@@ -288,6 +289,7 @@ describe('the UNDERTALE placeholders (40-music-placeholders.md)', () => {
         'marshland',
         'opportunity',
         'spooky',
+        'woodsAwait',
         'weatherRain',
         'weatherRainHigh',
         'weatherSnow',
@@ -410,8 +412,13 @@ describe('the UNDERTALE placeholders (40-music-placeholders.md)', () => {
       'dodgeIV',
       'dodgeIV',
     ]);
-    // The Woods Monster plays Dodge's tier song until Big Trouble has one.
-    expect(game('dodge', 5, true)).toBe('dodgeIV');
+    // The Woods Monster plays his own song at every tier (84, section 6)…
+    for (const t of [1, 2, 3, 4, 5] as const) expect(game('dodge', t, true)).toBe('woodsAwait');
+    // …and Dodge's tier song if its files are gone.
+    expect(
+      chooseMusic({ place: 'minigame', game: 'dodge', tier: 5, boss: true }, without('woodsAwait'))
+        ?.piece,
+    ).toBe('dodgeIV');
     // No tier counts as Tier I.
     expect(game('dodge')).toBe('dodgeI');
   });

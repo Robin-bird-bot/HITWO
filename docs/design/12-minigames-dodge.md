@@ -421,7 +421,7 @@ Right after a pounce lands, a row of claws bursts out from the landing spot in o
 - See `mockups/9-stampede.png`.
 
 ## 12. The Woods Monster (boss)
-The monster from the night events, with the cultists as his helpers. **He's meant to be really hard.** See `mockups/14-woods-monster-fire.png` and `15-woods-monster-ritual.png`.
+The monster from the night events, with the cultists as his helpers. **He's meant to be really hard.** See `mockups/14-woods-monster-fire.png` and `15-woods-monster-ritual.png`. His entrance, his song, his gift and the changes to his attacks: spec 84.
 
 - **The look:**
   - **Portrait:** `woods-monster.png`, a tree spirit with branch antlers, dark eye holes with glowing eyes, and a jagged grin.

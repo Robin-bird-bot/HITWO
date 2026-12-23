@@ -116,7 +116,8 @@ describe('running totals by hiker', () => {
 
   it('a real challenge failed counts for no one, and its line says what it took', () => {
     const s = fixtureGame({ seed: 5, challenges: true });
-    s.section.monsterMet = true;
+    // The Woods Monster rests (84, section 1.4), so the tile's own card opens.
+    s.woodsMonsterDay = s.day;
     s.section.tiles.L!.revealedCard = {
       cardId: 'bee-attack',
       tier: 2,

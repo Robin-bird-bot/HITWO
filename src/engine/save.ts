@@ -52,7 +52,7 @@ import {
 } from '../config/difficulty';
 import { readCustomRules } from './custom';
 
-export const SAVE_VERSION = 72;
+export const SAVE_VERSION = 73;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -388,6 +388,10 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // at the section it's on, with no moves (Claude's call). Item tiers stop at
   // IV: a Tier V placeholder becomes a Tier IV item of its type (section 4).
   71: (save) => trailFromHere(tierFourItems(save)),
+  // Dec 22, part 3 (84-woods-monster-entrance-gift-and-song.md, section 7):
+  // the Woods Monster rests by days (`woodsMonsterDay`), not once a biome. An
+  // older save has none, so no rest is running; `monsterMet` is left unread.
+  72: (save) => save,
 };
 
 /** The Tier V placeholders that went (80, section 4). The clothes were a Body one. */

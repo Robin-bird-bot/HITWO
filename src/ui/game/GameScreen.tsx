@@ -28,6 +28,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { BALANCE } from '../../config/balance';
 import { injuryLimit } from '../../config/difficulty';
 import { ordinalWord } from '../app/ordinal';
@@ -142,6 +143,10 @@ import { TrialDetails } from '../challenge/TrialWindow';
 import { showsResult, type ResultToShow } from '../challenge/showsResult';
 import { ChallengeWindow } from '../challenge/ChallengeWindow';
 import { CardReveal } from '../reveal/CardReveal';
+import { HIS_SONG } from '../reveal/monsterSong';
+import { WoodsMonsterEntrance, type MonsterEntrance } from '../reveal/WoodsMonsterEntrance';
+import { NatureBurst } from '../burst/NatureBurst';
+import type { MonsterTook } from '../burst/burstPlan';
 import {
   busyGuard,
   CHALLENGE_MOMENT,
@@ -1093,10 +1098,35 @@ export function GameScreen({
   // Hot Springs from the encounter button (no card open).
   const [springsTile, setSpringsTile] = useState<TileId | null>(null);
   const [revealGone, setRevealGone] = useState<string | null>(null);
+  // The Woods Monster (84-woods-monster-entrance-gift-and-song.md): his own entrance in place
+  // of the reveal. His gift is no minigame, so auto-pass leaves it to the player.
+  const [monsterCovers, setMonsterCovers] = useState(false);
+  // His gift's pick closes the open card, so the entrance is held here until he has left.
+  const [giftLeaving, setGiftLeaving] = useState<MonsterEntrance | null>(null);
+  // After his Dodge: each hiker who failed bursts into nature on the map, with his song still on.
+  const [burst, setBurst] = useState<MonsterTook | null>(null);
+  useMusic(burst ? HIS_SONG : null, MUSIC_LAYER.window);
+  const monsterBusy = !!giftLeaving || !!burst;
   const reveals =
-    !!openChallenge && revealCards.length > 0 && (!autoPass || !!openChallenge.alternative);
-  const revealShows = reveals && revealGone !== revealKey;
-  const windowShows = !reveals || revealOpened === revealKey || revealGone === revealKey;
+    !!openChallenge &&
+    revealCards.length > 0 &&
+    (!autoPass || !!openChallenge.alternative || !!openChallenge.gifts);
+  const revealShows = reveals && revealGone !== revealKey && !monsterBusy;
+  const windowShows =
+    !monsterBusy && (!reveals || revealOpened === revealKey || revealGone === revealKey);
+  const entrance: MonsterEntrance | null =
+    giftLeaving ??
+    (revealShows && openChallenge && revealKey && revealCards[0]?.monster
+      ? {
+          key: revealKey,
+          card: revealCards[0],
+          version: revealCards[0].monster,
+          ...(openChallenge.gifts ? { gifts: openChallenge.gifts } : {}),
+          ...((openChallenge.leaderId ?? openChallenge.hikerIds[0])
+            ? { hikerId: openChallenge.leaderId ?? openChallenge.hikerIds[0] }
+            : {}),
+        }
+      : null);
   // Minigame Master passed it as it opened: the reveal still plays (47, section 3.1).
   const [passed, setPassed] = useState<PassedOpening | null>(null);
   const [seenEvents, setSeenEvents] = useState(state.nextEventId);
@@ -1104,6 +1134,8 @@ export function GameScreen({
     setSeenEvents(state.nextEventId);
     const found = passedAsOpened(state, seenEvents);
     if (found.length && !autoPass) setPassed(found[found.length - 1]!);
+    const took = state.log.findLast((e) => e.id >= seenEvents && e.kind === 'monsterTook');
+    if (took?.kind === 'monsterTook' && took.failed.length && !autoPass) setBurst(took);
   }
   const showPlaced = useShowPlaced();
   const testing = {
@@ -2191,6 +2223,7 @@ export function GameScreen({
   const injuryHold =
     mainWindow ||
     revealShows ||
+    monsterBusy ||
     !!passed ||
     !bigOk ||
     stormNoticeUp ||
@@ -2208,6 +2241,7 @@ export function GameScreen({
     minigame: minigameUp,
     minigamePlaying,
     recap: camp?.step === 'recap',
+    monster: monsterCovers,
   });
   const mapCovered = cover.paused;
   const partyPlate = (style: CSSProperties, phone = false) => (
@@ -3029,6 +3063,15 @@ export function GameScreen({
                         onPass: (player: 0 | 1) => dispatch({ type: 'passDevice', player }),
                       }
                     : {})}
+                  // The Woods Monster: straight in, with the Abundance as his clock (84, section 3).
+                  {...(state.challenge.replaced
+                    ? {
+                        straight: {
+                          abundance: state.abundance,
+                          secs: Number(minigame.challenge.settings?.length),
+                        },
+                      }
+                    : {})}
                   // After a crash its demo waits for PLAY; twice in a row, there's none (68, section 5).
                   {...(crashed ? { lightDemo: demoAfterCrash(crashed) } : {})}
                   onFinish={(result, spent, skipped) =>
@@ -3060,18 +3103,56 @@ export function GameScreen({
                   />
                 </ComputerBox>
               )}
-              {state.challenge && !minigame && windowShows && !oneButton && (
-                <ComputerBox z="var(--layer-windows)">
-                  <ChallengeWindow
-                    state={state}
-                    simple={simple}
-                    onResolve={resolveChallenge}
-                    onAccept={() => dispatch({ type: 'acceptTrial' })}
-                    onPress={(action) => dispatch(action)}
+              {state.challenge &&
+                !minigame &&
+                windowShows &&
+                !oneButton &&
+                !state.challenge.gifts && (
+                  <ComputerBox z="var(--layer-windows)">
+                    <ChallengeWindow
+                      state={state}
+                      simple={simple}
+                      onResolve={resolveChallenge}
+                      onAccept={() => dispatch({ type: 'acceptTrial' })}
+                      onPress={(action) => dispatch(action)}
+                    />
+                  </ComputerBox>
+                )}
+              {entrance && (
+                <ComputerBox z="calc(var(--layer-windows) + 20)">
+                  <WoodsMonsterEntrance
+                    key={entrance.key}
+                    card={entrance.card}
+                    version={entrance.version}
+                    {...(entrance.gifts ? { gifts: entrance.gifts } : {})}
+                    {...(entrance.hikerId ? { hikerId: entrance.hikerId } : {})}
+                    biome={state.section.biome}
+                    landDelaySec={BALANCE.audio.walkSec}
+                    resumed={entrance.key === resumedKey || !!crashed}
+                    pickedUp={!!crashed}
+                    onCovers={setMonsterCovers}
+                    onOpen={() => setRevealOpened(entrance.key)}
+                    onPick={(pick) => {
+                      // Held first: the store's change shows at once, before a plain state's would.
+                      flushSync(() => setGiftLeaving(entrance));
+                      if (!dispatch({ type: 'takeMonsterGift', pick })) setGiftLeaving(null);
+                    }}
+                    onDone={() => {
+                      setRevealGone(entrance.key);
+                      setGiftLeaving(null);
+                    }}
                   />
                 </ComputerBox>
               )}
-              {revealShows && openChallenge && revealKey && (
+              {burst && (
+                <NatureBurst
+                  key={burst.id}
+                  took={burst}
+                  biome={state.section.biome}
+                  onDone={() => setBurst(null)}
+                />
+              )}
+              {revealShows && !entrance && openChallenge && revealKey && (
                 <ComputerBox z="calc(var(--layer-windows) + 20)">
                   <CardReveal
                     key={revealKey}

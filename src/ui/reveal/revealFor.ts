@@ -2,8 +2,9 @@
  * What the card reveal shows (47-opportunities-and-new-challenges.md,
  * section 3.1): the open challenge's card (or a Split Path's two), whether it
  * was face up before, and the challenges Minigame Master passed as they
- * opened (the reveal still plays for them). The Woods Monster's card deals
- * as the card he replaced first (53-dec-7, section 17).
+ * opened (the reveal still plays for them). The Woods Monster's shows the
+ * card he's about to take, just as it would have been dealt
+ * (84-woods-monster-entrance-gift-and-song.md, section 2.1).
  */
 import type { MusicScene } from '../../audio/music';
 import { CARDS } from '../../content';
@@ -60,6 +61,12 @@ export function revealCard(card: ChallengeDef, tier: number, version?: number): 
 
 /** The open challenge's card, or a Split Path's two. Trials don't reveal. */
 export function revealCardsFor(open: OpenChallenge): RevealCard[] {
+  if (open.replaced) {
+    const { cardId, tier, version } = open.replaced;
+    const card = CARDS[cardId];
+    if (!card || card.kind === 'trial') return [];
+    return [{ ...revealCard(card, tier, version), monster: open.gifts ? 'gift' : 'dodge' }];
+  }
   const tier = open.shownTier ?? open.tier;
   const ids = [open.cardId, ...(open.alternative ? [open.alternative.cardId] : [])];
   return ids.flatMap((id) => {
@@ -70,14 +77,11 @@ export function revealCardsFor(open: OpenChallenge): RevealCard[] {
     const soaks = card.soaks && id === open.cardId ? open.soaks : undefined;
     // An extreme space's card says so, and by how much (49, section 7).
     const tag = id === open.cardId ? extremeTag(open) : undefined;
-    // The Woods Monster deals as the card he replaced, then shows (53-dec-7, section 17).
-    const replaced = id === open.cardId ? open.replaced : undefined;
     return [
       {
         ...shown,
         ...(soaks !== undefined ? { badge: `${soaks} SOAKS` } : {}),
         ...(tag ? { tag } : {}),
-        ...(replaced ? { monster: { dealTier: replaced.tier } } : {}),
       },
     ];
   });
@@ -104,7 +108,8 @@ export function passedAsOpened(state: GameState, sinceId: number): PassedOpening
   const fresh = state.log.filter((e) => e.id >= sinceId);
   const out: PassedOpening[] = [];
   fresh.forEach((e, i) => {
-    if (e.kind !== 'challengeOpened') return;
+    // Nothing passes the Woods Monster as he comes (84, section 3.1).
+    if (e.kind !== 'challengeOpened' || e.replaced) return;
     const card = CARDS[e.cardId];
     if (!card || card.kind === 'trial' || !card.minigame) return;
     if (state.challenge?.tileId === e.tileId && state.challenge.cardId === e.cardId) return;
@@ -113,10 +118,9 @@ export function passedAsOpened(state: GameState, sinceId: number): PassedOpening
       .find((x) => x.kind === 'challenge' && x.cardId === e.cardId && x.tileId === e.tileId);
     if (done?.kind !== 'challenge') return;
     const hikerId = done.results[0]?.hikerId;
-    const shown = revealCard(card, e.tier ?? card.tier, e.version);
     out.push({
       id: e.id,
-      card: e.replaced ? { ...shown, monster: { dealTier: e.replaced.tier } } : shown,
+      card: revealCard(card, e.tier ?? card.tier, e.version),
       tileId: e.tileId,
       faceUp: !!e.faceUp,
       ...(hikerId ? { hikerId } : {}),

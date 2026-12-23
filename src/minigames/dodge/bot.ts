@@ -39,18 +39,33 @@ const D = BALANCE.minigames.dodge;
 
 /**
  * Where the Woods Monster's fire leaves room now: the middle of every column
- * with no flame (76, section 9.1). A narrow column can fall between the
- * bot's usual spots, so it tries these too.
+ * with no flame (76, section 9.1), and of every row while it comes from the
+ * walls (84, section 5.2). A narrow one can fall between the bot's usual
+ * spots, so it tries these too.
  */
-export function fireGaps(parts: readonly Part[], box: Box): number[] {
+export function fireGaps(parts: readonly Part[], box: Box): { xs: number[]; ys: number[] } {
   const flames = parts.flatMap((p) => (p.kind === 'flame' ? [p] : []));
-  if (!flames.length) return [];
-  const n = Math.round(D.fire.width / flames[0]!.uw);
-  const burning = new Set(flames.map((p) => Math.round(p.u * n - 0.5)));
   const e = edges(box);
-  return Array.from({ length: n }, (_, c) => c)
-    .filter((c) => !burning.has(c))
-    .map((c) => e.left + ((c + 0.5) * box.w) / n);
+  const gaps = (of: typeof flames, start: number, size: number): number[] => {
+    if (!of.length) return [];
+    const n = Math.round(D.fire.width / of[0]!.uw);
+    const burning = new Set(of.map((p) => Math.round(p.u * n - 0.5)));
+    return Array.from({ length: n }, (_, c) => c)
+      .filter((c) => !burning.has(c))
+      .map((c) => start + ((c + 0.5) * size) / n);
+  };
+  return {
+    xs: gaps(
+      flames.filter((p) => !p.wall),
+      e.left,
+      box.w,
+    ),
+    ys: gaps(
+      flames.filter((p) => p.wall),
+      e.top,
+      box.h,
+    ),
+  };
 }
 
 /** Whether the straight way from `a` to `b` runs through any of these shapes (past its first few units). */
@@ -151,11 +166,12 @@ export function dodgeBot(
           : [],
       ),
     ];
+    const columns = Array.from({ length: 9 }, (_, i) => e.left + 8 + ((box.w - 16) * i) / 8);
+    const gaps = fireGaps(s.parts, box);
     const places: Point[] = [
-      ...Array.from({ length: 9 }, (_, i) => e.left + 8 + ((box.w - 16) * i) / 8).flatMap((x) =>
-        rows.map((y) => ({ x, y })),
-      ),
-      ...fireGaps(s.parts, box).flatMap((x) => rows.map((y) => ({ x, y }))),
+      ...columns.flatMap((x) => rows.map((y) => ({ x, y }))),
+      ...gaps.xs.flatMap((x) => rows.map((y) => ({ x, y }))),
+      ...gaps.ys.flatMap((y) => [s.pos.x, ...columns, ...gaps.xs].map((x) => ({ x, y }))),
       ...s.parts.flatMap((p) =>
         p.kind === 'ritual' && p.color === 'blue' ? [{ x: p.cx, y: p.cy }] : [],
       ),

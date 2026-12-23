@@ -17,10 +17,9 @@
  *   starts at the pick (Claude's call: neither is the game until then).
  * - **Reduced motion:** the face-up card fades in where it would settle, and
  *   the lift is a crossfade.
- * - **The Woods Monster** (53-dec-7, section 17): the card he replaced deals
- *   face down (its back, "!" and sting), trembles, and turns into his black
- *   card with two eyes and IT'S THE WOODS MONSTER!; his sting, then Big
- *   Trouble. Reduced motion: a plain swap.
+ * - **The Woods Monster** takes the card with an entrance of its own
+ *   (`WoodsMonsterEntrance.tsx`; 84-woods-monster-entrance-gift-and-song.md,
+ *   section 2), which borrows the "!" and the card's face from here.
  *
  * Its timing is `revealTimeline.ts`.
  *
@@ -53,8 +52,8 @@ import type { MusicScene } from '../../audio/music';
 import { MUSIC_LAYER, useMusic } from '../../audio/useMusic';
 import { asset } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
+import type { MonsterVersion } from '../../engine/challenges/woodsMonster';
 import { tierLabel } from '../../minigames/types';
-import { WOODS_MONSTER_REVEAL } from '../../content/minigameChallenges';
 import { isPhone } from '../app/device';
 import { decodeFirst } from '../app/decodeFirst';
 import { loadImages } from '../loading/decode';
@@ -72,8 +71,6 @@ import {
   cuesOnSkip,
   faceUpAt,
   liftAt,
-  MONSTER_LOOK,
-  MONSTER_STING,
   revealCues,
   revealFrame,
   revealKey,
@@ -115,14 +112,11 @@ export interface RevealCard {
   /** An extreme space's tag over the card's top, back and face: "EXTREME · +3 TIERS" (49, section 7). */
   tag?: string;
   /**
-   * The Woods Monster took the place of a card of this tier (53-dec-7,
-   * section 17): its back, "!" and sting deal first, then his card.
+   * The Woods Monster takes this card as it's dealt, for his Dodge or to give
+   * a gift: his entrance plays instead of this reveal (84, section 2).
    */
-  monster?: { dealTier: number };
+  monster?: MonsterVersion;
 }
-
-/** The tier a card deals as: the replaced card's for the Woods Monster, else its own. */
-const dealTier = (card: RevealCard): number => card.monster?.dealTier ?? card.tier;
 
 interface Point {
   x: number;
@@ -134,7 +128,7 @@ interface Box extends Point {
 }
 
 /** The "!" or the opportunity's white star. */
-function Bang({ kind, tier }: { kind: RevealKind; tier: number }) {
+export function Bang({ kind, tier }: { kind: RevealKind; tier: number }) {
   if (kind === 'opportunity') {
     return (
       <svg className={styles.star} viewBox="0 0 48 48" aria-hidden>
@@ -151,41 +145,6 @@ function Bang({ kind, tier }: { kind: RevealKind; tier: number }) {
   return (
     <span className={styles.bangGlyph} style={{ color: bangColor(kind, tier) }}>
       !
-    </span>
-  );
-}
-
-/**
- * The Woods Monster's card: the back he replaced turning black, two eyes
- * opening, and IT'S THE WOODS MONSTER! (`turn` 0 to 1).
- */
-export function MonsterCard({ back, turn }: { back: string; turn: number }) {
-  const eyes = Math.max(0, Math.min(1, (turn - 0.45) / 0.4));
-  const words = Math.max(0, Math.min(1, (turn - 0.6) / 0.4));
-  return (
-    <span
-      className={styles.monster}
-      style={
-        {
-          '--monster-bg': MONSTER_LOOK.bg,
-          '--monster-line': MONSTER_LOOK.line,
-          '--monster-eye': MONSTER_LOOK.eye,
-        } as CSSProperties
-      }
-    >
-      {turn < 1 && <img className={styles.back} src={back} alt="" draggable={false} />}
-      <span className={styles.monsterFace} style={{ opacity: turn }}>
-        <span className={styles.monsterEyes} style={{ transform: `scaleY(${eyes})` }} aria-hidden>
-          <span className={styles.monsterEye} />
-          <span className={styles.monsterEye} />
-        </span>
-        <span
-          className={styles.monsterWords}
-          style={{ opacity: words, transform: `scale(${0.85 + 0.15 * words})` }}
-        >
-          {WOODS_MONSTER_REVEAL}
-        </span>
-      </span>
     </span>
   );
 }
@@ -256,9 +215,7 @@ export function CardReveal({
   const fit = useStage();
   const split = cards.length > 1;
   const first = cards[0]!;
-  // The Woods Monster's extra beat (one card only: he never takes a Split Path).
-  const monster = !split && !!first.monster;
-  const opts = { faceUp: faceUp && !monster, reduced, monster };
+  const opts = { faceUp, reduced };
   const rootRef = useRef<HTMLDivElement>(null);
   // Resumed: where the reveal leaves it, from the first frame.
   const [frame, setFrame] = useState<RevealFrame>(() =>
@@ -282,7 +239,7 @@ export function CardReveal({
   useEffect(() => {
     let live = true;
     const srcs = cards.flatMap((c) => [
-      asset(backFile(c.kind, dealTier(c))),
+      asset(backFile(c.kind, c.tier)),
       ...(c.poster ? [c.poster] : []),
     ]);
     void loadImages(srcs).then(() => live && setArtIn(true));
@@ -334,8 +291,7 @@ export function CardReveal({
     const fire = (cue: Cue) => {
       const { cards: cs, picked: p } = latest.current;
       const card = cs[p ?? 0]!;
-      if (cue === 'sting') sfx(stingFor(card.kind, dealTier(card)));
-      else if (cue === 'monsterSting') sfx(MONSTER_STING);
+      if (cue === 'sting') sfx(stingFor(card.kind, card.tier));
       else if (cue === 'deal') sfx('card.deal');
       else if (cue === 'flip') sfx('card.flip');
       else if (cue === 'musicStop') setMusic({ place: 'none', stopSec: R.musicStopSec });
@@ -409,8 +365,7 @@ export function CardReveal({
     for (const cue of cuesOnSkip(opts, fired.current)) {
       fired.current.add(cue);
       const card = cards[0]!;
-      if (cue === 'sting') sfx(stingFor(card.kind, dealTier(card)));
-      if (cue === 'monsterSting') sfx(MONSTER_STING);
+      if (cue === 'sting') sfx(stingFor(card.kind, card.tier));
       if (cue === 'musicStart' && !split && card.music)
         setMusic({ ...card.music, immediate: true });
     }
@@ -514,9 +469,7 @@ export function CardReveal({
 
   const label = split
     ? `Split Path: pick one. ${cards.map((c) => c.name).join(' or ')}.`
-    : monster
-      ? `${WOODS_MONSTER_REVEAL} ${touch ? 'Tap' : 'Click'} to open.`
-      : `${first.kind === 'opportunity' ? 'Opportunity' : 'Challenge'}: ${first.name}${/[.!?]$/.test(first.name) ? '' : '.'} ${touch ? 'Tap' : 'Click'} to open.`;
+    : `${first.kind === 'opportunity' ? 'Opportunity' : 'Challenge'}: ${first.name}${/[.!?]$/.test(first.name) ? '' : '.'} ${touch ? 'Tap' : 'Click'} to open.`;
 
   return (
     <div
@@ -562,14 +515,14 @@ export function CardReveal({
             transform: `translate(${bangAt.x + frame.bang.shakeX}px, ${bangAt.y - 6}px) translate(-50%, -100%) scale(${frame.bang.scale})`,
           }}
         >
-          <Bang kind={first.kind} tier={dealTier(first)} />
+          <Bang kind={first.kind} tier={first.tier} />
         </div>
       )}
       {cards.map((card, i) => {
         const f = i === 0 ? frame : frame2;
         const c = backColors(card.kind, card.tier);
-        const glow = monster ? MONSTER_LOOK.glow : tierOf(card.tier) >= 4 ? c.line : c.bg;
-        const back = asset(backFile(card.kind, dealTier(card)));
+        const glow = tierOf(card.tier) >= 4 ? c.line : c.bg;
+        const back = asset(backFile(card.kind, card.tier));
         return (
           <div key={card.cardId}>
             <button
@@ -593,15 +546,8 @@ export function CardReveal({
               }}
             >
               <span className={styles.bob}>
-                <span
-                  className={styles.flipper}
-                  style={{
-                    transform: `translateX(${f.card.shakeX ?? 0}px) scaleX(${f.card.scaleX})`,
-                  }}
-                >
-                  {monster ? (
-                    <MonsterCard back={back} turn={f.card.turn ?? 0} />
-                  ) : f.card.front ? (
+                <span className={styles.flipper} style={{ transform: `scaleX(${f.card.scaleX})` }}>
+                  {f.card.front ? (
                     <CardFace card={card} />
                   ) : (
                     <img className={styles.back} src={back} alt="" draggable={false} />

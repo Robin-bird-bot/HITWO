@@ -77,7 +77,7 @@ describe('68 §3: covered, both canvases stop', () => {
     expect(gameScreenSource).toMatch(/const cover = mapCover\(\{\s*injuryHold,/);
     expect(gameScreenSource).toContain('const mapCovered = cover.paused;');
     expect(gameScreenSource).toMatch(
-      /const injuryHold =\s*mainWindow \|\|\s*revealShows \|\|\s*!!passed \|\|/,
+      /const injuryHold =\s*mainWindow \|\|\s*revealShows \|\|\s*monsterBusy \|\|\s*!!passed \|\|/,
     );
     expect(gameScreenSource).toMatch(/const mainWindow =\s*windowOpen \|\|/);
     expect(gameScreenSource).toMatch(/!!loadingBiome \|\|/);

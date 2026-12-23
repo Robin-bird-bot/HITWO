@@ -46,11 +46,20 @@ import { rollCard } from './rolls';
 import { revealWonder } from '../wonders/wonders';
 import { pickTrialTargets } from './trials';
 import type { CardDef, ChallengeDef } from './types';
-import { meetMonster, monsterCard, monsterTier, monsterWaits } from './woodsMonster';
+import {
+  meetMonster,
+  monsterCard,
+  monsterHikers,
+  monsterTier,
+  monsterWaits,
+  type MonsterVersion,
+} from './woodsMonster';
+import { drawGifts } from './woodsMonsterGift';
+import { WOODS_MONSTER_GIFT } from '../../content/minigameChallenges';
 import { customHelper } from '../custom';
 
 /** Hikers on a tile who can be affected (not abandoned). */
-function hikersHere(state: GameState, tileId: TileId, only?: readonly HikerId[]) {
+function hikersHere(state: GameState, tileId: TileId, only?: readonly HikerId[]): Hiker[] {
   return state.hikers.filter(
     (h) =>
       h.tileId === tileId &&
@@ -134,7 +143,18 @@ export function revealTile(
     if (!fresh.length) return;
     // The Woods Monster may be waiting instead (53-dec-7, section 17): asked
     // while the card is still on the tile, since a card shown there was seen.
+    // Hidden and Tiny don't keep anyone from him (84, section 3.1).
     const monster = monsterWaits(state, tile, stored, early.alternative);
+    if (monster && stored.kind !== 'trial') {
+      delete tile.revealedCard;
+      const replaced = {
+        cardId: stored.id,
+        tier: early.shownTier ?? early.tier,
+        ...(early.version !== undefined ? { version: early.version } : {}),
+      };
+      openMonster(state, monster, replaced, stored, tileId, leaderId);
+      return;
+    }
     // Everyone here hides from it (Hidden): it stays, face up, for whoever comes next.
     if (stored.kind === 'challenge' && fresh.every((h) => hidesFrom(state, h))) {
       leaveShown(state, tileId, fresh, { ...early });
@@ -148,16 +168,6 @@ export function revealTile(
     }
     const facing = fresh.filter((h) => !tiny.some((t) => t.hikerId === h.id));
     delete tile.revealedCard;
-    if (monster && stored.kind === 'challenge') {
-      const shownTier = early.shownTier ?? early.tier;
-      const replaced = {
-        cardId: stored.id,
-        tier: shownTier,
-        ...(early.version !== undefined ? { version: early.version } : {}),
-      };
-      openMonster(state, replaced, stored, tileId, facing, leaderId, tiny);
-      return;
-    }
     const faced = sitOut(state, stored, facing, leaderId);
     const out = [...tiny, ...faced.sitOut];
     openCard(state, stored, tileId, faced.ids, {
@@ -189,6 +199,12 @@ export function revealTile(
   const picked = pickForTile(state, state.rng, tile, here);
   const card = picked && CARDS[picked.cardId];
   if (!picked || !card) return;
+  const monster = monsterWaits(state, tile, card, picked.alternative);
+  if (monster && card.kind !== 'trial') {
+    const replaced = { cardId: card.id, tier: picked.shownTier };
+    openMonster(state, monster, replaced, card, tileId, leaderId);
+    return;
+  }
   if (card.kind === 'challenge' && here.every((h) => hidesFrom(state, h))) {
     for (const id of [card.id, ...(picked.alternative ? [picked.alternative] : [])]) {
       if (!state.usedCards.includes(id)) state.usedCards.push(id);
@@ -219,11 +235,6 @@ export function revealTile(
     return;
   }
   const facing = here.filter((h) => !tiny.some((t) => t.hikerId === h.id));
-  if (monsterWaits(state, tile, card, picked.alternative) && card.kind === 'challenge') {
-    const replaced = { cardId: card.id, tier: picked.shownTier };
-    openMonster(state, replaced, card, tileId, facing, leaderId, tiny);
-    return;
-  }
   const faced = sitOut(state, card, facing, leaderId);
   const out = [...tiny, ...faced.sitOut];
   openCard(state, card, tileId, faced.ids, {
@@ -280,32 +291,32 @@ function leaveWaiting(
 }
 
 /**
- * The Woods Monster opens in place of a card (53-dec-7, section 17): one tier
- * higher (at most V), with its punishment, for the same hikers. His rolls use
- * the card's numbers, so the game's main stream moves just as the card's would.
+ * The Woods Monster opens in place of a card (53-dec-7, section 17; 84), for
+ * every active hiker in the party, wherever they are, and nobody sits it out.
+ *
+ * - **His Dodge:** one tier higher than the card (at most V), with its
+ *   punishment. His rolls use the card's numbers.
+ * - **His gift:** three gifts, drawn now from the tile's own stream.
  */
 function openMonster(
   state: GameState,
+  version: MonsterVersion,
   replaced: ReplacedCard,
   card: ChallengeDef,
   tileId: TileId,
-  here: readonly Hiker[],
   leaderId: HikerId | undefined,
-  /** Who sat it out already (Tiny). */
-  tiny: SitOut = [],
 ): void {
-  const monster = monsterCard(card);
-  const { tier, scale, shownTier } = playable(monsterTier(replaced.tier));
-  const faced = sitOut(state, monster, here, leaderId);
-  const out = [...tiny, ...faced.sitOut];
+  const party = monsterHikers(state).map((h) => h.id);
   meetMonster(state);
-  openCard(state, monster, tileId, faced.ids, {
-    tier,
-    scale,
-    shownTier,
-    ...(out.length ? { sitOut: out } : {}),
-    replaced,
-  });
+  if (version === 'gift') {
+    const { tier, scale, shownTier } = playable(replaced.tier);
+    openCard(state, WOODS_MONSTER_GIFT, tileId, party, { tier, scale, shownTier, replaced });
+    const open: OpenChallenge | undefined = state.challenge;
+    if (open) open.gifts = drawGifts(state, tileId);
+    return;
+  }
+  const { tier, scale, shownTier } = playable(monsterTier(replaced.tier));
+  openCard(state, monsterCard(card), tileId, party, { tier, scale, shownTier, replaced });
   markLeader(state, tileId, leaderId);
 }
 
@@ -422,7 +433,10 @@ export function openCard(
     replaced?: ReplacedCard;
   },
 ): void {
-  const here = hikersHere(state, tileId, hikerIds);
+  // The Woods Monster comes for the hikers he's told, wherever they are (84, section 3.1).
+  const here = picked.replaced
+    ? state.hikers.filter((h) => hikerIds.includes(h.id))
+    : hikersHere(state, tileId, hikerIds);
   const tile = state.section.tiles[tileId];
   // A challenge's numbers follow the tile's tier (24-challenges-reset.md, sections 2 and 4).
   const at = picked.shownTier ?? picked.tier;
