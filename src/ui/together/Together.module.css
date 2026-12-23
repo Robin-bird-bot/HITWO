@@ -305,6 +305,57 @@
   border: none;
 }
 
+/* The room server, under the code; or how far joining is (65-play-together-fix.md). */
+.room {
+  margin-top: 2.2vh;
+  font-size: max(12px, 2vh);
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.room[data-room='ready'] {
+  color: #8fe3a8;
+}
+
+.room[data-room='retrying'] {
+  color: #ffb9a8;
+}
+
+/* The test: DETAILS sits in the corner, over the space beside the game, dark on its light green. */
+.corner {
+  --details-button: #1d2818;
+  --details-back: #141c13;
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 3;
+  max-width: 94vw;
+  color: #fff;
+}
+
+.corner > div {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+}
+
+/* On a phone: the top left, above the controls' layer (8000) and clear of the stick. */
+.corner[data-phone] {
+  position: fixed;
+  left: max(8px, var(--safe-left));
+  top: calc(8px + var(--safe-top));
+  bottom: auto;
+  z-index: 8001;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+}
+
+.corner[data-phone] > div {
+  flex-direction: column;
+}
+
 .open {
   margin-top: 1.6vh;
   font-size: max(11px, 1.7vh);

@@ -4,6 +4,7 @@
  * state. The live screens reach the same states through `session.ts`.
  */
 import type { PlayerCard } from '../../net/protocol';
+import type { CannedDetails } from './useDetails';
 import { PRETEND_NAME, PRETEND_PORTRAIT } from '../../net/pretend';
 import type { RoomCode } from '../../net/roomCode';
 import { initialSession, type SessionState } from '../../net/session';
@@ -11,10 +12,18 @@ import { initialSession, type SessionState } from '../../net/session';
 export const CANNED = [
   'pick',
   'hosting',
+  'hostStarting',
+  'hostRetrying',
   'joining',
   'joinTyped',
   'joinError',
+  'serverDown',
+  'noPath',
+  'noPathNoRelay',
+  'unreachable',
   'connecting',
+  'connectingFound',
+  'connectingStill',
   'lobby',
   'lobbyJoiner',
   'lobbyEmpty',
@@ -28,10 +37,20 @@ export type Canned = (typeof CANNED)[number];
 export const isCanned = (v: string | null): v is Canned =>
   v !== null && (CANNED as readonly string[]).includes(v);
 
+/** Made-up addresses, for how many the row counts. */
+const CANNED_RELAY = [1, 2, 3, 4].map((n) => `turn:relay${n}.example`);
+
 const CODE: RoomCode = { word: 'MAPLE', n: 42 };
 
 /** The other player in a canned screen: the pretend player, in the next default color. */
 const OTHER: PlayerCard = { name: PRETEND_NAME, portrait: PRETEND_PORTRAIT, colorId: 'blue' };
+
+/** The Details panel's own part: a made-up relay that answered, on this device. */
+export const CANNED_DETAILS: CannedDetails = {
+  open: false,
+  setup: { iceServers: [], relayServers: [{ urls: CANNED_RELAY }], relay: 'set' },
+  check: 'works',
+};
 
 /** The session state that shows `show`, for this computer's card and colors. */
 export function cannedState(
@@ -42,14 +61,33 @@ export function cannedState(
   const s = initialSession(card, colors);
   const host = { ...s, role: 'host' as const, code: CODE };
   const joiner = { ...s, role: 'joiner' as const };
-  const linked = { conn: 1, kind: 'lan' as const, pings: [9, 8, 10], pingLow: 7, pingHigh: 14 };
+  const typed = { ...joiner, code: CODE, typed: 'MAPLE 42' };
+  /** Found the room through the room server, with these ways to it. */
+  const found = {
+    room: 'ready' as const,
+    details: { relay: 'set' as const, ice: 'checking', ways: { wifi: 2, internet: 1, relay: 4 } },
+  };
+  const link = { ...found, details: { ...found.details, ice: 'connected' } };
+  const linked = {
+    ...link,
+    conn: 1,
+    kind: 'lan' as const,
+    pings: [9, 8, 10],
+    pingLow: 7,
+    pingHigh: 14,
+  };
+  const dropped = { ...link, details: { ...link.details, ice: 'disconnected' } };
   // The other color, moved off a clash as the host would (protocol.ts).
   const other = { ...OTHER, colorId: card.colorId === 'blue' ? 'orange' : 'blue' };
   switch (show) {
     case 'pick':
       return s;
     case 'hosting':
-      return { ...host, screen: 'hosting' };
+      return { ...host, screen: 'hosting', room: 'ready' };
+    case 'hostStarting':
+      return { ...host, screen: 'hosting', room: 'starting' };
+    case 'hostRetrying':
+      return { ...host, screen: 'hosting', room: 'retrying', roomError: 'socket-closed' };
     case 'joining':
       return { ...joiner, screen: 'joining' };
     case 'joinTyped':
@@ -62,8 +100,32 @@ export function cannedState(
         code: { word: 'MAPLE', n: 24 },
         joinError: 'noRoom',
       };
+    case 'serverDown':
+      return {
+        ...typed,
+        screen: 'joining',
+        joinError: 'serverDown',
+        room: 'retrying',
+        roomError: 'network',
+      };
+    case 'noPath':
+    case 'noPathNoRelay': {
+      const relay = show === 'noPath';
+      const details = {
+        relay: relay ? ('set' as const) : ('none' as const),
+        ice: 'failed',
+        ways: { wifi: 2, internet: 1, relay: relay ? 4 : 0 },
+      };
+      return { ...typed, screen: 'joining', joinError: 'noPath', room: 'ready', details };
+    }
+    case 'unreachable':
+      return { ...typed, screen: 'joining', joinError: 'unreachable', room: 'ready' };
     case 'connecting':
-      return { ...joiner, screen: 'connecting', typed: 'MAPLE 42', code: CODE };
+      return { ...typed, screen: 'connecting', room: 'starting' };
+    case 'connectingFound':
+      return { ...typed, ...found, screen: 'connecting', joinStep: 'found' };
+    case 'connectingStill':
+      return { ...typed, ...found, screen: 'connecting', joinStep: 'still' };
     case 'lobby':
       return { ...host, ...linked, screen: 'lobby', other };
     case 'lobbyJoiner':
@@ -71,9 +133,9 @@ export function cannedState(
     case 'lobbyEmpty':
       return { ...host, screen: 'lobby', other: null };
     case 'lostLobby':
-      return { ...host, screen: 'lost', lostOver: 'lobby', other };
+      return { ...host, ...dropped, screen: 'lost', lostOver: 'lobby', other };
     case 'lost':
-      return { ...host, screen: 'lost', lostOver: null, other };
+      return { ...host, ...dropped, screen: 'lost', lostOver: null, other };
     case 'hostLeft':
       return { ...joiner, code: CODE, screen: 'hostLeft', other };
   }

@@ -105,8 +105,45 @@ export function memoryPair(opts: MemoryPairOptions = {}): [Transport, Transport]
   return [make(0, opts.a ?? {}), make(1, opts.b ?? {})];
 }
 
-/** Why a join failed before the host answered (§6.4); `full` and `version` come from the host. */
-export type JoinFailReason = 'noRoom' | 'unreachable';
+/**
+ * Why a join failed before the host answered (§6.4; 65 §4): no room with that
+ * code; the room server couldn't be reached; the room was found but the two
+ * devices couldn't link; or anything else. `full` and `version` come from the
+ * host.
+ */
+export type JoinFailReason = 'noRoom' | 'serverDown' | 'noPath' | 'unreachable';
+
+/**
+ * This device and the room server (PeerJS's, which introduces the two; 65
+ * §3): no answer yet, connected (a host's code can be found), or lost and
+ * trying again.
+ */
+export type RoomState = 'starting' | 'ready' | 'retrying';
+
+/** This device's ways to the other one, by kind (65 §5). */
+export interface Ways {
+  wifi: number;
+  internet: number;
+  relay: number;
+}
+
+/** What the Details panel shows of a link through PeerJS (65 §5). */
+export interface LinkDetails {
+  /** Whether this build has a relay; null until it's been read. */
+  relay: 'set' | 'none' | 'failed' | null;
+  /** The link's ICE state, or null before one starts. */
+  ice: string | null;
+  ways: Ways | null;
+}
+
+/** What a link through PeerJS tells the session as it goes (65 §3–5). */
+export interface LinkNews {
+  /** The room server; `error` is PeerJS's word for what went wrong. */
+  room?(state: RoomState, error: string | null): void;
+  details?(now: Partial<LinkDetails>): void;
+  /** The joiner: the room was found, and the two are connecting. */
+  found?(): void;
+}
 
 /** A join that couldn't reach a host. */
 export class JoinFailure extends Error {

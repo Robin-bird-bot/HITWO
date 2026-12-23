@@ -28,7 +28,15 @@ import {
   type PlayerCard,
 } from './protocol';
 import { makeRoomCode, readRoomCode, sameRoom, type RoomCode } from './roomCode';
-import { JoinFailure, type JoinFailReason, type LinkKind, type Transport } from './transport';
+import {
+  JoinFailure,
+  type JoinFailReason,
+  type LinkDetails,
+  type LinkKind,
+  type LinkNews,
+  type RoomState,
+  type Transport,
+} from './transport';
 
 const T = BALANCE.together;
 
@@ -37,8 +45,11 @@ export type Screen =
 
 export type Role = 'host' | 'joiner';
 
-/** Why joining failed (§6.4): no room, couldn't reach it (or gave up), full, or another version. */
+/** Why joining failed (§6.4; 65 §4): see `JoinFailReason`; or the room was full, or has another version. */
 export type JoinError = JoinFailReason | 'full' | 'version';
+
+/** Where joining is (65 §4): finding the room, found it, or connecting for a while. */
+export type JoinStep = 'finding' | 'found' | 'still';
 
 export interface SessionState {
   screen: Screen;
@@ -65,9 +76,19 @@ export interface SessionState {
   lostOver: 'lobby' | 'test' | null;
   /** When the join started (ms), to give up after `joinGiveUpSec`. */
   joinSince: number;
+  joinStep: JoinStep;
+  /** When the room was found (ms), for STILL CONNECTING. */
+  foundSince: number;
+  /** This device and the room server (65 §3), and what went wrong; null before HOST or JOIN reaches for it. */
+  room: RoomState | null;
+  roomError: string | null;
+  /** The Details panel's relay and link (65 §5). */
+  details: LinkDetails;
   /** The room is the pretend player's (§9). */
   pretend: boolean;
 }
+
+const NO_DETAILS: LinkDetails = { relay: null, ice: null, ways: null };
 
 export type SessionEvent =
   // The player.
@@ -84,6 +105,9 @@ export type SessionEvent =
   | { type: 'taken'; code: RoomCode }
   | { type: 'connected'; conn: number }
   | { type: 'joinFailed'; why: JoinFailReason }
+  | { type: 'roomState'; room: RoomState; error: string | null }
+  | { type: 'found'; now: number }
+  | { type: 'details'; now: Partial<LinkDetails> }
   | { type: 'msg'; conn: number; msg: Msg; now: number }
   | { type: 'closed'; conn: number }
   | { type: 'kind'; kind: LinkKind | null }
@@ -124,6 +148,11 @@ export function initialSession(card: PlayerCard, colors: readonly string[]): Ses
     pingHigh: null,
     lostOver: null,
     joinSince: 0,
+    joinStep: 'finding',
+    foundSince: 0,
+    room: null,
+    roomError: null,
+    details: NO_DETAILS,
     pretend: false,
   };
 }
@@ -141,8 +170,37 @@ const linked = (s: SessionState, conn: number): SessionState => ({
   lostOver: null,
 });
 
+/** Whether `now` says anything new. */
+function changes(was: LinkDetails, now: Partial<LinkDetails>): boolean {
+  if (now.relay !== undefined && now.relay !== was.relay) return true;
+  if (now.ice !== undefined && now.ice !== was.ice) return true;
+  const w = now.ways;
+  if (w === undefined || w === was.ways) return false;
+  return (
+    !w ||
+    !was.ways ||
+    w.wifi !== was.ways.wifi ||
+    w.internet !== was.ways.internet ||
+    w.relay !== was.ways.relay
+  );
+}
+
 const isLinked = (s: SessionState): boolean =>
   (s.screen === 'lobby' || s.screen === 'test') && s.conn !== null;
+
+/** Joining starts from finding the room (65 §4). */
+const finding = (s: SessionState, code: RoomCode, now: number): SessionState => ({
+  ...s,
+  screen: 'connecting',
+  code,
+  joinError: null,
+  joinSince: now,
+  joinStep: 'finding',
+  foundSince: 0,
+  room: null,
+  roomError: null,
+  details: NO_DETAILS,
+});
 
 /** Says `bye` and closes the link, if there is one. */
 const byeAndClose = (s: SessionState): Effect[] =>
@@ -160,7 +218,7 @@ export function reduce(s: SessionState, e: SessionEvent): Step {
     case 'host':
       if (s.screen !== 'pick') return same;
       return to(
-        { ...fresh(s), screen: 'hosting', role: 'host', code: e.code },
+        { ...fresh(s), screen: 'hosting', role: 'host', code: e.code, room: 'starting' },
         { do: 'openHost', code: e.code },
       );
     case 'pretend':
@@ -178,10 +236,7 @@ export function reduce(s: SessionState, e: SessionEvent): Step {
     case 'submit': {
       const code = s.screen === 'joining' ? readRoomCode(s.typed) : null;
       if (!code) return same;
-      return to(
-        { ...s, screen: 'connecting', code, joinError: null, joinSince: e.now },
-        { do: 'join', code },
-      );
+      return to(finding(s, code, e.now), { do: 'join', code });
     }
     case 'start':
       if (s.role !== 'host' || s.screen !== 'lobby' || s.conn === null) return same;
@@ -196,14 +251,18 @@ export function reduce(s: SessionState, e: SessionEvent): Step {
           s.pretend ? { do: 'openPretend' } : { do: 'openHost', code: s.code },
         );
       }
-      return to(
-        { ...s, screen: 'connecting', other: null, conn: null, lostOver: null, joinSince: e.now },
-        { do: 'join', code: s.code },
-      );
+      return to(finding({ ...s, other: null, conn: null, lostOver: null }, s.code, e.now), {
+        do: 'join',
+        code: s.code,
+      });
     case 'taken':
       // PeerJS says the code is in use: quietly another.
       if (s.screen !== 'hosting' || s.pretend) return same;
-      return to({ ...s, code: e.code }, { do: 'closeHost' }, { do: 'openHost', code: e.code });
+      return to(
+        { ...s, code: e.code, room: 'starting', roomError: null },
+        { do: 'closeHost' },
+        { do: 'openHost', code: e.code },
+      );
     case 'connected':
       if (s.screen !== 'connecting' || s.conn !== null) {
         return to(s, { do: 'close', conn: e.conn });
@@ -215,6 +274,16 @@ export function reduce(s: SessionState, e: SessionEvent): Step {
     case 'joinFailed':
       if (s.screen !== 'connecting') return same;
       return to({ ...s, screen: 'joining', joinError: e.why, conn: null });
+    case 'roomState':
+      if (s.screen === 'pick' || (e.room === s.room && e.error === s.roomError)) return same;
+      return to({ ...s, room: e.room, roomError: e.error });
+    case 'found':
+      if (s.screen !== 'connecting' || s.joinStep !== 'finding') return same;
+      return to({ ...s, joinStep: 'found', foundSince: e.now });
+    case 'details':
+      return s.screen !== 'pick' && changes(s.details, e.now)
+        ? to({ ...s, details: { ...s.details, ...e.now } })
+        : same;
     case 'msg':
       return onMsg(s, e.conn, e.msg, e.now);
     case 'closed':
@@ -231,10 +300,23 @@ export function reduce(s: SessionState, e: SessionEvent): Step {
     case 'tick':
       if (s.screen === 'connecting' && e.now - s.joinSince >= T.joinGiveUpSec * 1000) {
         return to(
-          { ...s, screen: 'joining', joinError: 'unreachable', conn: null },
+          {
+            ...s,
+            screen: 'joining',
+            // Found, but never linked; one that linked and said nothing is something else.
+            joinError: s.joinStep !== 'finding' && s.conn === null ? 'noPath' : 'unreachable',
+            conn: null,
+          },
           { do: 'cancelJoin' },
           ...(s.conn === null ? [] : [{ do: 'close', conn: s.conn } as const]),
         );
+      }
+      if (
+        s.screen === 'connecting' &&
+        s.joinStep === 'found' &&
+        e.now - s.foundSince >= T.stillConnectingSec * 1000
+      ) {
+        return to({ ...s, joinStep: 'still' });
       }
       if (!isLinked(s) || s.conn === null) return same;
       if (e.quietMs >= T.lostAfterSec * 1000) {
@@ -359,9 +441,9 @@ export interface Room {
 
 /** How the session hosts and joins: the real links, or memory ones in tests. */
 export interface Links {
-  host(code: RoomCode, on: { join(t: Transport): void; taken(): void }): Room;
+  host(code: RoomCode, on: { join(t: Transport): void; taken(): void } & LinkNews): Room;
   /** Fails with a `JoinFailure` when no host answers. */
-  join(code: RoomCode): { result: Promise<Transport>; cancel(): void };
+  join(code: RoomCode, on: LinkNews): { result: Promise<Transport>; cancel(): void };
 }
 
 export interface SessionDeps {
@@ -418,6 +500,8 @@ export function createSession(deps: SessionDeps): Session {
   let room: Room | null = null;
   let roomCode: RoomCode | null = null;
   let joining: { cancel(): void } | null = null;
+  /** The join whose news still counts: it goes on telling how its link is doing once it's up. */
+  let joinToken: object | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
   let lastHeard = 0;
   let sent: number[] = [];
@@ -473,6 +557,19 @@ export function createSession(deps: SessionDeps): Session {
     return conn;
   };
 
+  /** What a link tells as it goes, while it's still the one. */
+  const newsWhile = (mine: () => boolean): Required<LinkNews> => ({
+    room: (room, error) => {
+      if (mine()) dispatch({ type: 'roomState', room, error });
+    },
+    details: (d) => {
+      if (mine()) dispatch({ type: 'details', now: d });
+    },
+    found: () => {
+      if (mine()) dispatch({ type: 'found', now: now() });
+    },
+  });
+
   const run = (fx: Effect) => {
     switch (fx.do) {
       case 'openHost': {
@@ -488,6 +585,7 @@ export function createSession(deps: SessionDeps): Session {
           taken: () => {
             if (mine === token) dispatch({ type: 'taken', code: makeRoomCode(random) });
           },
+          ...newsWhile(() => mine === token),
         });
         room = {
           close: () => {
@@ -509,7 +607,12 @@ export function createSession(deps: SessionDeps): Session {
         return;
       case 'join': {
         joining?.cancel();
-        const attempt = deps.links.join(fx.code);
+        const token = {};
+        joinToken = token;
+        const attempt = deps.links.join(
+          fx.code,
+          newsWhile(() => joinToken === token),
+        );
         joining = attempt;
         attempt.result.then(
           (t) => {
@@ -534,6 +637,7 @@ export function createSession(deps: SessionDeps): Session {
       case 'cancelJoin':
         joining?.cancel();
         joining = null;
+        joinToken = null;
         return;
       case 'send': {
         const link = links.get(fx.conn);
@@ -646,6 +750,7 @@ export function createSession(deps: SessionDeps): Session {
       for (const fx of byeAndClose(state)) run(fx);
       joining?.cancel();
       joining = null;
+      joinToken = null;
       closeRoom();
       closeAll();
       const before = state;
@@ -668,23 +773,31 @@ export function realLinks(): Links {
       const local = hostLocal(code, on.join);
       let peer: Room | null = null;
       let closed = false;
-      import('./peerLink')
-        .then((m) => {
-          if (!closed) peer = m.hostPeer(code, on);
-        })
-        .catch(() => {
-          // PeerJS didn't load (offline): two windows still work.
-        });
+      let again: ReturnType<typeof setTimeout> | undefined;
+      const load = () => {
+        import('./peerLink')
+          .then((m) => {
+            if (!closed) peer = m.hostPeer(code, on);
+          })
+          .catch(() => {
+            // PeerJS didn't load (offline): two windows still work, and it's asked for again.
+            if (closed) return;
+            on.room?.('retrying', 'offline');
+            again = setTimeout(load, T.reconnectSec.every * 1000);
+          });
+      };
+      load();
       return {
         close() {
           closed = true;
+          clearTimeout(again);
           local.close();
           peer?.close();
         },
         alive: () => !closed && local.alive() && (peer?.alive() ?? true),
       };
     },
-    join(code) {
+    join(code, on) {
       const signal = { cancelled: false };
       let cancelPeer = () => {};
       const result = (async () => {
@@ -695,7 +808,7 @@ export function realLinks(): Links {
           throw new JoinFailure('unreachable');
         });
         if (signal.cancelled) throw new JoinFailure('unreachable');
-        const attempt = m.joinPeer(code);
+        const attempt = m.joinPeer(code, on);
         cancelPeer = attempt.cancel;
         return attempt.result;
       })();

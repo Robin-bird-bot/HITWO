@@ -30,7 +30,11 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm test
+      # Play Together's relay (docs/design/65-play-together-fix.md): secrets, so nothing is in the repo.
       - run: npm run build
+        env:
+          VITE_ICE_SERVERS: ${{ secrets.ICE_SERVERS }}
+          VITE_TURN_URL: ${{ secrets.TURN_URL }}
 
       - name: Upload the site for Pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
