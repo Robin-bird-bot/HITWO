@@ -3,7 +3,14 @@
  * without a page. `{player}` and `{hiker}` names show in capitals where the
  * Edit Undo text around them does.
  */
-import { nextTurn, playerUp, type CoopOrder, type PlayerIndex } from '../../engine/coop';
+import {
+  isOnline,
+  nextTurn,
+  playerAt,
+  playerUp,
+  type CoopOrder,
+  type PlayerIndex,
+} from '../../engine/coop';
 import type { CoopColumn } from '../../engine/coopScore';
 import type { RowId } from '../../engine/score';
 import type { GameState, Hiker } from '../../engine/types';
@@ -24,7 +31,7 @@ export function orderLine(order: CoopOrder, p1: string, p2: string): string {
 }
 
 /** Who goes first in each of four phases from Morning, for the order pictures (0: player 1). */
-export function orderPicture(order: 'normal' | 'serpentine'): PlayerIndex[] {
+export function orderPicture(order: 'normal' | 'serpentine'): (0 | 1)[] {
   return order === 'normal' ? [0, 0, 0, 0] : [0, 1, 0, 1];
 }
 
@@ -32,7 +39,7 @@ export function orderPicture(order: 'normal' | 'serpentine'): PlayerIndex[] {
 export function turnChip(state: GameState): string {
   const c = state.coop;
   if (!c) return '';
-  return `${up(c.players[playerUp(state)].name)}’S TURN`;
+  return `${up(playerAt(c, playerUp(state)).name)}’S TURN`;
 }
 
 /**
@@ -43,7 +50,7 @@ export function doneLabel(state: GameState): string | undefined {
   const c = state.coop;
   const next = nextTurn(state);
   if (!c || !next) return undefined;
-  return `DONE · ${up(c.players[next.player].name)}’S TURN`;
+  return `DONE · ${up(playerAt(c, next.player).name)}’S TURN`;
 }
 
 /** The END check's words when a turn ends with hikers who haven't acted. */
@@ -69,7 +76,7 @@ export function endTurnCheck(names: readonly string[]): {
 export function theirHikerLabel(state: GameState, hiker: Pick<Hiker, 'id'>): string {
   const c = state.coop;
   if (!c) return '';
-  return `${up(c.players[c.owner[hiker.id] ?? 0].name)}’S HIKER`;
+  return `${up(playerAt(c, c.owner[hiker.id] ?? 0).name)}’S HIKER`;
 }
 
 /**
@@ -77,14 +84,15 @@ export function theirHikerLabel(state: GameState, hiker: Pick<Hiker, 'id'>): str
  * `{HIKER}’S TURN`; pass and play names the picked hiker alone.
  */
 export function panelHeader(state: GameState, name: string): string {
-  return state.coop ? up(name) : `${up(name)}’S TURN`;
+  return state.coop && !isOnline(state) ? up(name) : `${up(name)}’S TURN`;
 }
 
 /** The acted count: the current player's hikers (single player: the party's). */
 export function actedCount(state: GameState): { acted: number; of: number } {
   const c = state.coop;
   const able = state.hikers.filter((h) => h.status === 'active');
-  const mine = c ? able.filter((h) => (c.owner[h.id] ?? 0) === c.turn.player) : able;
+  const mine =
+    c && !isOnline(state) ? able.filter((h) => (c.owner[h.id] ?? 0) === c.turn.player) : able;
   return { acted: mine.filter((h) => h.acted).length, of: mine.length };
 }
 
@@ -146,16 +154,19 @@ export function bringAsk({
 
 /** The handoff's big line: `MOM’S TURN`. */
 export const handoffTitle = (state: GameState, player: PlayerIndex): string =>
-  `${up(state.coop?.players[player].name ?? '')}’S TURN`;
+  `${up(state.coop?.players[player]?.name ?? '')}’S TURN`;
 
 // ----------------------------------------------------------------- The score
 
 /** The team's column head on the board (72-game-text.md, "The score"). */
 export const PARTY_HEAD = 'THE PARTY';
 
-/** A player's column head: `WYATT · 3 HIKERS` (`HIKER` for one). */
-export const columnHead = (c: Pick<CoopColumn, 'name' | 'hikers'>): string =>
-  `${up(c.name)} · ${c.hikers} ${c.hikers === 1 ? 'HIKER' : 'HIKERS'}`;
+/**
+ * A player's column head: `WYATT · 3 HIKERS` (`HIKER` for one). With 3 or 4
+ * players the columns are narrow, so only the name (87, section 7).
+ */
+export const columnHead = (c: Pick<CoopColumn, 'name' | 'hikers'>, players = 2): string =>
+  players > 2 ? up(c.name) : `${up(c.name)} · ${c.hikers} ${c.hikers === 1 ? 'HIKER' : 'HIKERS'}`;
 
 /** Under the board (DM Sans). */
 export const BOARD_NOTE = 'Each player’s column counts their own hikers.';

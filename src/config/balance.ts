@@ -4304,6 +4304,24 @@ export const BALANCE = {
     },
   },
   /**
+   * Online co-op: one hike on 2 to 4 devices (87-online-co-op.md). The links
+   * and rooms are `together`'s.
+   */
+  online: {
+    /** Players in a room, the host too (87, section 2). TODO(wyatt): [4]. */
+    players: 4,
+    /**
+     * Hikers each, by how many players (87, section 1): the host's first; with
+     * 3 the host can give the second hiker away. Wyatt's table.
+     */
+    spots: { 2: [0, 0, 1, 1], 3: [0, 0, 1, 2], 4: [0, 1, 2, 3] } as Readonly<
+      Record<2 | 3 | 4, readonly number[]>
+    >,
+    /** The lobby's pings go out to every device this often (s). TODO(wyatt): 2, Claude's call. */
+    lobbyEverySec: 2,
+  },
+
+  /**
    * Play Together, the multiplayer test (61-play-together-test.md). Nothing
    * here is saved; `src/net/` reads it.
    */

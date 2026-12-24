@@ -2,14 +2,21 @@
  * Pass and play (72-pass-and-play.md, sections 3 and 5): two players on one
  * device. Each hiker belongs to a player; a phase is split into turns, and
  * only the hikers who are up can act. The engine checks this, so a save can't
- * get out of step, and online play can reuse it later.
+ * get out of step.
+ *
+ * Online co-op (87-online-co-op.md) reuses it with `mode: 'online'`: 2 to 4
+ * players on their own devices, with no turns. Every check on `turn`,
+ * `holder` and `passDevice` is pass and play's alone.
  *
  * Single player has no `state.coop` and nothing here changes anything.
  */
 import type { PlayerColorId } from '../content/playerColors';
 import type { Action, GameState, Hiker, HikerId } from './types';
 
-export type PlayerIndex = 0 | 1;
+/** A player, by their place in `players` (pass and play has two). */
+export type PlayerIndex = 0 | 1 | 2 | 3;
+/** One device passed around, or a device each (87). */
+export type CoopMode = 'pass' | 'online';
 export type CoopOrder = 'normal' | 'serpentine';
 
 export interface CoopPlayer {
@@ -20,8 +27,13 @@ export interface CoopPlayer {
   colorId: PlayerColorId;
 }
 
+/** 2 players, or up to 4 online. */
+export type CoopPlayers = [CoopPlayer, CoopPlayer, ...CoopPlayer[]];
+
 export interface CoopState {
-  players: [CoopPlayer, CoopPlayer];
+  /** Missing on hikes from before online co-op: pass and play. */
+  mode?: CoopMode;
+  players: CoopPlayers;
   order: CoopOrder;
   /** Who plays each hiker. */
   owner: Record<HikerId, PlayerIndex>;
@@ -38,14 +50,42 @@ export interface CoopState {
   holder: PlayerIndex;
 }
 
-/** A new pass and play hike's co-op state: player 1 goes first and holds the device. */
+/** A new co-op hike's state: in pass and play, player 1 goes first and holds the device. */
 export function newCoop(
-  players: [CoopPlayer, CoopPlayer],
+  players: CoopPlayers,
   order: CoopOrder,
   owner: Record<HikerId, PlayerIndex>,
+  mode: CoopMode = 'pass',
 ): CoopState {
-  return { players, order, owner, turn: { player: 0, first: 0, at: '' }, holder: 0 };
+  return { mode, players, order, owner, turn: { player: 0, first: 0, at: '' }, holder: 0 };
 }
+
+/** An online hike (87, section 4.1): a device each and no turns. */
+export const isOnline = (state: Pick<GameState, 'coop'>): boolean => state.coop?.mode === 'online';
+
+/** The player at this place (their own, always there: `owner` only names real players). */
+export const playerAt = (c: Pick<CoopState, 'players'>, p: PlayerIndex): CoopPlayer =>
+  c.players[p] ?? c.players[0];
+
+/** `Ana`, `Ana and Bo`, `Ana, Bo and Cy`. */
+export const andNames = (names: readonly string[]): string =>
+  names.length <= 1
+    ? (names[0] ?? '')
+    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+
+/**
+ * PLAY ON ALONE (87, section 7): the host takes every hiker, and it's a
+ * single-player hike from here on.
+ */
+export const validatePlayOnAlone = (state: GameState): string | undefined =>
+  isOnline(state) ? undefined : 'Only on an online hike.';
+
+export function applyPlayOnAlone(state: GameState): void {
+  delete state.coop;
+}
+
+/** Pass and play's other player. */
+const otherOf = (p: PlayerIndex): PlayerIndex => (p === 0 ? 1 : 0);
 
 const phaseKey = (state: GameState) => `${state.day}-${state.phase}`;
 
@@ -62,10 +102,10 @@ export function ableHikers(state: GameState, player: PlayerIndex): Hiker[] {
   return state.hikers.filter((h) => able(h) && ownerOf(state, h.id) === player);
 }
 
-/** The hikers who may act now: the player's whose turn it is (everyone's, outside co-op). */
+/** The hikers who may act now: the player's whose turn it is (everyone's, outside co-op and online). */
 export function upHikers(state: GameState): Hiker[] {
   const c = state.coop;
-  if (!c) return state.hikers.filter(able);
+  if (!c || isOnline(state)) return state.hikers.filter(able);
   return ableHikers(state, c.turn.player);
 }
 
@@ -78,9 +118,9 @@ export function isUp(state: GameState, hikerId: HikerId): boolean {
 /** What comes after this turn: the next player, or undefined at the last turn. */
 export function nextTurn(state: GameState): { player: PlayerIndex } | undefined {
   const c = state.coop;
-  if (!c) return undefined;
+  if (!c || isOnline(state)) return undefined;
   if (c.turn.player !== c.turn.first) return undefined;
-  const other = (1 - c.turn.player) as PlayerIndex;
+  const other = otherOf(c.turn.player);
   return ableHikers(state, other).length ? { player: other } : undefined;
 }
 
@@ -101,11 +141,10 @@ export function playerUp(state: GameState): PlayerIndex {
  */
 export function startPhaseTurns(state: GameState): void {
   const c = state.coop;
-  if (!c) return;
-  const first: PlayerIndex =
-    c.order === 'serpentine' && c.turn.at ? ((1 - c.turn.first) as PlayerIndex) : 0;
+  if (!c || isOnline(state)) return;
+  const first: PlayerIndex = c.order === 'serpentine' && c.turn.at ? otherOf(c.turn.first) : 0;
   c.turn = { player: first, first, at: phaseKey(state) };
-  if (!ableHikers(state, first).length) c.turn.player = (1 - first) as PlayerIndex;
+  if (!ableHikers(state, first).length) c.turn.player = otherOf(first);
 }
 
 /** The turn passes on to the next player. */
@@ -140,7 +179,7 @@ export function somethingOpen(state: GameState): boolean {
  */
 export function coopAfter(state: GameState): void {
   const c = state.coop;
-  if (!c) return;
+  if (!c || isOnline(state)) return;
   if (c.turn.at !== phaseKey(state)) startPhaseTurns(state);
   if (somethingOpen(state)) return;
   // Pass on as many turns as are already done (a player whose hikers all acted early).
@@ -230,6 +269,7 @@ const ACTORS: Record<Action['type'], Actors> = {
   endPhase: party,
   endTurn: party,
   passDevice: party,
+  playOnAlone: party,
   resolveChallenge: party,
   resolveMinigameChallenge: party,
   resolveMinigameOpportunity: party,
@@ -273,13 +313,13 @@ export function turnReason(state: GameState, action: Action): string | undefined
   for (const id of actors) {
     if (up.some((h) => h.id === id)) continue;
     if (!state.hikers.some((h) => h.id === id)) continue;
-    return `That’s ${c.players[ownerOf(state, id)].name}’s hiker.`;
+    return `That’s ${playerAt(c, ownerOf(state, id)).name}’s hiker.`;
   }
   return undefined;
 }
 
 export function validateEndTurn(state: GameState): string | undefined {
-  if (!state.coop) return 'Only in pass and play.';
+  if (!state.coop || isOnline(state)) return 'Only in pass and play.';
   return undefined;
 }
 

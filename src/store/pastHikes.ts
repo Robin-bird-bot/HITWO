@@ -30,6 +30,7 @@ import {
   type Hiker,
   type TrailRecord,
 } from '../engine';
+import type { PlayerIndex } from '../engine/coop';
 import { coopColumns, type CoopColumn } from '../engine/coopScore';
 import { customHardness, shownHardness } from '../engine/custom';
 import { runBiomes } from '../engine/run';
@@ -564,11 +565,14 @@ function stampsField(v: unknown): Pick<PastHike, 'stamps'> {
   return stamps ? { stamps } : {};
 }
 
-/** A kept pass and play mark and its columns, read leniently: none unless both columns read. */
+/** A kept co-op mark and its columns (2, or up to 4 online), read leniently: none unless every column reads. */
 function coopFrom(v: Record<string, unknown>): Pick<PastHike, 'coopWith' | 'coop'> {
   const coopWith = str(v.coopWith).trim().slice(0, COOP_NAME_MAX);
   const cols = Array.isArray(v.coop) ? v.coop.map(columnFrom) : [];
-  const coop = cols.length === 2 && cols.every((c) => !!c) ? (cols as CoopColumn[]) : null;
+  const coop =
+    cols.length >= 2 && cols.length <= BALANCE.online.players && cols.every((c) => !!c)
+      ? (cols as CoopColumn[])
+      : null;
   return { ...(coopWith ? { coopWith } : {}), ...(coop ? { coop } : {}) };
 }
 
@@ -579,7 +583,7 @@ function columnFrom(v: unknown, i: number): CoopColumn | null {
   if (!isRecord(v) || typeof v.name !== 'string' || !isPlayerColorId(v.colorId)) return null;
   const whole = (x: unknown) => Math.max(0, Math.round(num(x)));
   return {
-    player: i === 0 ? 0 : 1,
+    player: Math.min(i, 3) as PlayerIndex,
     name: v.name.slice(0, COOP_NAME_MAX),
     colorId: v.colorId,
     hikers: whole(v.hikers),

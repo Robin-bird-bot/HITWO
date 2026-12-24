@@ -7,7 +7,7 @@ import type { PlayerCard } from '../../net/protocol';
 import type { CannedDetails } from './useDetails';
 import { PRETEND_NAME, PRETEND_PORTRAIT } from '../../net/pretend';
 import type { RoomCode } from '../../net/roomCode';
-import { initialSession, type SessionState } from '../../net/session';
+import { initialSession, type Seat, type SessionState } from '../../net/session';
 
 export const CANNED = [
   'pick',
@@ -26,6 +26,7 @@ export const CANNED = [
   'connectingStill',
   'lobby',
   'lobbyJoiner',
+  'lobbyFull',
   'lobbyEmpty',
   'lostLobby',
   'lost',
@@ -44,6 +45,10 @@ const CODE: RoomCode = { word: 'MAPLE', n: 42 };
 
 /** The other player in a canned screen: the pretend player, in the next default color. */
 const OTHER: PlayerCard = { name: PRETEND_NAME, portrait: PRETEND_PORTRAIT, colorId: 'blue' };
+
+/** Two more, for a full room. */
+const THIRD: PlayerCard = { name: 'Mom', portrait: 'mom', colorId: 'yellow' };
+const FOURTH: PlayerCard = { name: '', portrait: 'ellie', colorId: 'purple' };
 
 /** The Details panel's own part: a made-up relay that answered, on this device. */
 export const CANNED_DETAILS: CannedDetails = {
@@ -79,6 +84,16 @@ export function cannedState(
   const dropped = { ...link, details: { ...link.details, ice: 'disconnected' } };
   // The other color, moved off a clash as the host would (protocol.ts).
   const other = { ...OTHER, colorId: card.colorId === 'blue' ? 'orange' : 'blue' };
+  const seat = (c: PlayerCard, kind: Seat['kind'], ping: number | null): Seat => ({
+    card: c,
+    conn: null,
+    kind,
+    pings: [],
+    ping,
+    unlocked: [],
+  });
+  const mine = seat(card, null, null);
+  const theirs = { ...seat(other, 'lan', 9), conn: 1 };
   switch (show) {
     case 'pick':
       return s;
@@ -127,11 +142,28 @@ export function cannedState(
     case 'connectingStill':
       return { ...typed, ...found, screen: 'connecting', joinStep: 'still' };
     case 'lobby':
-      return { ...host, ...linked, screen: 'lobby', other };
+      return { ...host, ...linked, screen: 'lobby', other, seats: [mine, theirs] };
     case 'lobbyJoiner':
-      return { ...joiner, ...linked, code: CODE, screen: 'lobby', me: card, other };
+      return {
+        ...joiner,
+        ...linked,
+        code: CODE,
+        screen: 'lobby',
+        me: card,
+        other,
+        seats: [seat(other, null, null), seat(card, 'lan', 9)],
+        mySeat: 1,
+      };
+    case 'lobbyFull':
+      return {
+        ...host,
+        ...linked,
+        screen: 'lobby',
+        other,
+        seats: [mine, theirs, seat(THIRD, 'internet', 48), seat(FOURTH, 'relay', 96)],
+      };
     case 'lobbyEmpty':
-      return { ...host, screen: 'lobby', other: null };
+      return { ...host, screen: 'lobby', other: null, seats: [mine] };
     case 'lostLobby':
       return { ...host, ...dropped, screen: 'lost', lostOver: 'lobby', other };
     case 'lost':

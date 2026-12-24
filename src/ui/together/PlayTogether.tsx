@@ -12,18 +12,31 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PlayerCard } from '../../net/protocol';
-import { usePlayTogether } from '../../net/session';
+import { canStartHike, initialSession, type Session, type SessionState } from '../../net/session';
+import type { TrailPass } from '../../store/passes';
 import { usePasses } from '../app/gameStore';
 import { debugEnabled } from '../debug/debugEnabled';
+import type { OnlineHike } from '../online/onlineHike';
+import { OnlineSetup } from '../online/OnlineSetup';
+import { onlineStore, useOnlineRoom } from '../online/onlineStore';
 import { CANNED_DETAILS, cannedState, isCanned, type Canned } from './canned';
 import { openAddress, togetherParams, type TogetherParams } from './togetherRoute';
-import { cardOf, PRETEND_COLORS, showsTest } from './togetherState';
+import { cardOf, PRETEND_COLORS, showsTest, unlockedOf } from './togetherState';
 import { TogetherScreens } from './TogetherScreens';
 import { TogetherTest } from './TogetherTest';
 
 const here = () => (typeof window === 'undefined' ? null : openAddress(window.location));
 
-export function PlayTogether({ hash, onClose }: { hash: string; onClose(): void }) {
+export function PlayTogether({
+  hash,
+  onClose,
+  onHike,
+}: {
+  hash: string;
+  onClose(): void;
+  /** The host's: an online hike to start (87-online-co-op.md, section 3). */
+  onHike(hike: OnlineHike): void;
+}) {
   const params = useMemo(() => togetherParams(hash), [hash]);
   const { active } = usePasses();
   // Read when it opens: switching passes isn't possible from here anyway.
@@ -43,21 +56,35 @@ export function PlayTogether({ hash, onClose }: { hash: string; onClose(): void 
       />
     );
   }
-  return <LiveTogether me={me} debug={debug} address={address} params={params} onClose={onClose} />;
+  return (
+    <LiveTogether
+      me={me}
+      pass={active}
+      debug={debug}
+      address={address}
+      params={params}
+      onClose={onClose}
+      onHike={onHike}
+    />
+  );
 }
 
 function LiveTogether({
   me,
+  pass,
   debug,
   address,
   params,
   onClose,
+  onHike,
 }: {
   me: { card: PlayerCard; colors: readonly string[] };
+  pass: TrailPass | null;
   debug: boolean;
   address: string | null;
   params: TogetherParams;
   onClose(): void;
+  onHike(hike: OnlineHike): void;
 }) {
   const [pretend] = useState(() =>
     debug
@@ -67,12 +94,65 @@ function LiveTogether({
         }
       : null,
   );
-  const { state, session } = usePlayTogether({ card: me.card, colors: me.colors, pretend });
+  const [unlocked] = useState(() => unlockedOf(pass, debug));
+  // The room is the app's (onlineStore.ts): it goes on into the hike when these screens close.
+  useEffect(() => {
+    onlineStore.open({ card: me.card, colors: me.colors, unlocked, pretend });
+    return () => onlineStore.release();
+  }, [me, unlocked, pretend]);
+  const state = useOnlineRoom();
+  const session = onlineStore.get();
+  if (!state || !session) {
+    // The first draw, before the room opens: HOST or JOIN already.
+    return (
+      <TogetherScreens
+        state={initialSession(me.card, me.colors)}
+        debug={debug}
+        address={address}
+        act={() => undefined}
+        type={() => undefined}
+        onClose={onClose}
+      />
+    );
+  }
+  return (
+    <LiveRoom
+      state={state}
+      session={session}
+      pass={pass}
+      debug={debug}
+      address={address}
+      params={params}
+      onClose={onClose}
+      onHike={onHike}
+    />
+  );
+}
 
+function LiveRoom({
+  state,
+  session,
+  pass,
+  debug,
+  address,
+  params,
+  onClose,
+  onHike,
+}: {
+  state: SessionState;
+  session: Session;
+  pass: TrailPass | null;
+  debug: boolean;
+  address: string | null;
+  params: TogetherParams;
+  onClose(): void;
+  onHike(hike: OnlineHike): void;
+}) {
   // Esc: a step back; on the first screen, back to the menu.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      // Hiker Select and How Hard? have their own Esc.
+      if (e.key !== 'Escape' || session.get().screen === 'select') return;
       e.preventDefault();
       if (session.get().screen === 'pick') onClose();
       else session.act('leave');
@@ -88,13 +168,16 @@ function LiveTogether({
   }, [session, withPretend]);
   // …and into the test the first time the lobby is full.
   const tested = useRef(false);
-  const full = state.screen === 'lobby' && state.role === 'host' && state.conn !== null;
+  const full = state.screen === 'lobby' && state.role === 'host' && canStartHike(state);
   useEffect(() => {
     if (!params.test || !full || tested.current) return;
     tested.current = true;
     session.act('start');
   }, [params.test, full, session]);
 
+  if (state.screen === 'select') {
+    return <OnlineSetup state={state} session={session} pass={pass} onHike={onHike} />;
+  }
   return (
     <TogetherScreens
       state={state}

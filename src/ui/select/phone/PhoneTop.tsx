@@ -36,7 +36,13 @@ export function PhoneTop({
     wallet: { gold: number; prism: number } | null;
     onClick(): void;
   };
-  start: { disabled: boolean; title: string | undefined; onClick(): void };
+  start: {
+    /** Online (87): READY, or who it waits for; null for START HIKE ▸. */
+    label?: string | null;
+    disabled: boolean;
+    title: string | undefined;
+    onClick(): void;
+  };
 }) {
   return (
     <header
@@ -109,10 +115,11 @@ export function PhoneTop({
         style={{ width: TOP.start }}
         disabled={start.disabled}
         data-sound="select.go"
+        data-long={(start.label?.length ?? 0) > 12 || undefined}
         title={start.title}
         onClick={start.onClick}
       >
-        START HIKE ▸
+        {start.label ?? 'START HIKE ▸'}
       </button>
     </header>
   );

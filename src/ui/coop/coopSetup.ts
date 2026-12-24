@@ -113,8 +113,8 @@ export function eachHasHiker(
 /** The spots' colors: each spot wears its player's. */
 export const spotColorsOf = (
   owners: readonly PlayerIndex[],
-  colors: readonly [PlayerColorId, PlayerColorId],
-): PlayerColorId[] => owners.map((o) => colors[o]);
+  colors: readonly PlayerColorId[],
+): PlayerColorId[] => owners.map((o) => colors[o] ?? 'orange');
 
 /** The run's hikers with their players: `startingParty` skips empty spots, so each is found by its spot. */
 export function withPlayers(
@@ -142,7 +142,7 @@ export const takenBy = (
   colors: readonly [PlayerColorId, PlayerColorId],
   player: PlayerIndex,
   id: PlayerColorId,
-): boolean => colors[(1 - player) as PlayerIndex] === id;
+): boolean => colors.some((c, p) => p !== player && c === id);
 
 /**
  * The hike's co-op setup from the passes and the run's hikers: each player's

@@ -3,6 +3,7 @@
  * pass, bad shapes and unknown `t` are dropped (never thrown), the version
  * check, and the joiner's color when it clashes.
  */
+import { newSelect } from './selectRules';
 import { describe, expect, it } from 'vitest';
 import {
   fixJoinerColor,
@@ -22,14 +23,25 @@ const wire = (v: unknown): unknown => JSON.parse(JSON.stringify(v));
 
 describe('good messages', () => {
   const good: Msg[] = [
-    helloOf(mom, ['blue', 'orange']),
-    { t: 'welcome', host: wyatt, joiner: mom },
+    helloOf(mom, ['blue', 'orange'], ['loki']),
+    { t: 'welcome', you: 1, cards: [wyatt, mom] },
+    {
+      t: 'lobby',
+      you: 1,
+      spots: [
+        { card: wyatt, kind: null, ping: null },
+        { card: mom, kind: 'relay', ping: 48 },
+      ],
+    },
+    { t: 'select', n: 3, op: { op: 'color', colorId: 'teal' } },
+    { t: 'selected', state: newSelect(['orange', 'blue', 'yellow']) },
     { t: 'full' },
     { t: 'version', v: 1 },
     { t: 'start' },
     { t: 'back' },
     { t: 'pos', seq: 0, x: 160.5, y: 114, moving: true },
     { t: 'pos', seq: 12, x: -3, y: 0, moving: false },
+    { t: 'pos', seq: 12, x: -3, y: 0, moving: false, p: 2 },
     { t: 'ping', id: 1700000000000 },
     { t: 'pong', id: 5 },
     { t: 'bye' },
@@ -38,21 +50,22 @@ describe('good messages', () => {
     for (const m of good) expect(parseMsg(wire(m)), m.t).toEqual(m);
   });
 
-  it('a hello without its colors reads them as none', () => {
+  it('a hello without its colors or unlocked hikers reads them as none', () => {
     expect(parseMsg({ t: 'hello', v: PROTOCOL_VERSION, card: mom })).toEqual({
       t: 'hello',
       v: PROTOCOL_VERSION,
       card: mom,
       colors: [],
+      unlocked: [],
     });
   });
 
   it('extra fields are left behind', () => {
     expect(parseMsg({ t: 'start', extra: 1 })).toEqual({ t: 'start' });
-    expect(parseMsg({ t: 'welcome', host: { ...wyatt, hat: 'x' }, joiner: mom })).toEqual({
+    expect(parseMsg({ t: 'welcome', you: 1, cards: [{ ...wyatt, hat: 'x' }, mom] })).toEqual({
       t: 'welcome',
-      host: wyatt,
-      joiner: mom,
+      you: 1,
+      cards: [wyatt, mom],
     });
   });
 });
@@ -81,8 +94,15 @@ describe('bad shapes and unknown kinds', () => {
     { t: 'hello', v: PROTOCOL_VERSION, card: { name: 'Mom', portrait: 'coco' } },
     { t: 'hello', v: PROTOCOL_VERSION, card: mom, colors: 'blue' },
     { t: 'hello', v: PROTOCOL_VERSION, card: mom, colors: ['blue', 3] },
-    { t: 'welcome', host: wyatt },
-    { t: 'welcome', host: wyatt, joiner: null },
+    { t: 'hello', v: PROTOCOL_VERSION, card: mom, unlocked: [1] },
+    { t: 'welcome', cards: [wyatt, mom] },
+    { t: 'welcome', you: 2, cards: [wyatt, mom] },
+    { t: 'welcome', you: 1, cards: [wyatt, null] },
+    { t: 'lobby', you: 0, spots: [{ card: null }] },
+    { t: 'select', op: { op: 'ready', on: true } },
+    { t: 'select', n: 1, op: { op: 'ready' } },
+    { t: 'select', n: 1, op: { op: 'mine', party: ['nobody', null, null, null], starts: {} } },
+    { t: 'selected', state: { ...newSelect(['orange', 'blue']), owners: [0, 1, 2, 3] } },
     { t: 'version' },
     { t: 'pos', seq: 1, x: 1, y: 2 },
     { t: 'pos', seq: -1, x: 1, y: 2, moving: true },
@@ -104,47 +124,41 @@ describe('bad shapes and unknown kinds', () => {
 });
 
 describe('the version', () => {
-  it('is 1, and only the same version matches', () => {
-    expect(PROTOCOL_VERSION).toBe(1);
+  it('is 2 (up to four players), and only the same version matches', () => {
+    expect(PROTOCOL_VERSION).toBe(2);
     expect(sameVersion(PROTOCOL_VERSION)).toBe(true);
     expect(sameVersion(PROTOCOL_VERSION + 1)).toBe(false);
     expect(sameVersion(0)).toBe(false);
   });
 
   it("another version's hello still reads, so the host can answer with its own", () => {
-    expect(parseMsg({ t: 'hello', v: 2 })).toEqual({ t: 'hello', v: 2, card: null, colors: [] });
-    expect(parseMsg({ t: 'hello', v: 2, card: { name: 1 } })).toEqual({
-      t: 'hello',
-      v: 2,
-      card: null,
-      colors: [],
-    });
+    const read = { t: 'hello', v: 1, card: null, colors: [], unlocked: [] };
+    expect(parseMsg({ t: 'hello', v: 1 })).toEqual(read);
+    expect(parseMsg({ t: 'hello', v: 1, card: { name: 1 } })).toEqual(read);
   });
 
   it('a hello carries this version', () => {
-    expect(helloOf(mom, ['blue'])).toEqual({
+    expect(helloOf(mom, ['blue'], ['loki'])).toEqual({
       t: 'hello',
       v: PROTOCOL_VERSION,
       card: mom,
       colors: ['blue'],
+      unlocked: ['loki'],
     });
   });
 });
 
-describe("the joiner's color", () => {
-  it('stays when it differs from the host', () => {
-    expect(fixJoinerColor(mom, ['blue', 'orange'], 'orange')).toEqual(mom);
+describe("a joiner's color", () => {
+  it('stays when nobody in the room has it', () => {
+    expect(fixJoinerColor(mom, ['orange'])).toEqual(mom);
   });
 
-  it("moves to their second spot's color when it's the host's", () => {
+  it('becomes the first of the four defaults that is free', () => {
     const clash = { ...mom, colorId: 'orange' };
-    expect(fixJoinerColor(clash, ['orange', 'pink', 'blue'], 'orange').colorId).toBe('pink');
-  });
-
-  it('else the first other color in their list that is free', () => {
-    const clash = { ...mom, colorId: 'orange' };
-    expect(fixJoinerColor(clash, ['orange'], 'orange').colorId).toBe('orange');
-    expect(fixJoinerColor(clash, ['orange', 'orange', 'teal'], 'orange').colorId).toBe('teal');
-    expect(fixJoinerColor(clash, [], 'orange')).toEqual(clash);
+    expect(fixJoinerColor(clash, ['orange']).colorId).toBe('blue');
+    expect(fixJoinerColor(clash, ['orange', 'blue']).colorId).toBe('yellow');
+    expect(fixJoinerColor({ ...mom, colorId: 'pink' }, ['orange', 'blue', 'pink']).colorId).toBe(
+      'yellow',
+    );
   });
 });

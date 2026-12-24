@@ -329,8 +329,10 @@
   color: #6b5b49;
 }
 
-/* A pass and play hike's partner, on its own line under the name (72, section 1). */
-.meta[data-coop-with] {
+/* A pass and play hike's partner (72, section 1) or an online hike's players (87, section 7), on
+   their own line under the name. */
+.meta[data-coop-with],
+.meta[data-online] {
   display: block;
   color: #2b2520;
 }

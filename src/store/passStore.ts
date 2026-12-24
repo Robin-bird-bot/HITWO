@@ -6,7 +6,7 @@
  * old single autosave into the first pass's Slot 1, and reads and adds save
  * codes.
  */
-import type { CoopOrder } from '../engine/coop';
+import { isOnline, type CoopOrder } from '../engine/coop';
 import type { DifficultyId, HikeLength } from '../config/difficulty';
 import type { GameState, LoadResult } from '../engine';
 import type { CustomRules } from '../engine/custom';
@@ -42,6 +42,7 @@ import {
 import type { StampId } from '../content/stamps';
 import type { UnlockId } from '../content/unlocks';
 import {
+  playedOnAlone,
   adoptWaiting,
   backfillPastHikes,
   clearSlot,
@@ -306,7 +307,7 @@ export function createPassStore({
     const state = partnerDue;
     partnerDue = null;
     const partner = state?.coop?.players[1];
-    if (!state || !partner) return;
+    if (!state || !partner || isOnline(state)) return;
     update(partner.passId, (p) => {
       const ended = recordCoopEnd(p, state, now());
       keepPaid(p, ended, state);
@@ -548,7 +549,8 @@ export function createPassStore({
         logFrom.set(key, state.nextEventId);
         update(passId, (was) => {
           // A minigame was played: the Gallery unlocks it.
-          const met = played ? meetGame(was, played) : was;
+          const here = playedOnAlone(was, slot, state);
+          const met = played ? meetGame(here, played) : here;
           const saw = revealed.length ? seeCards(met, revealed) : met;
           // The Art gallery's ITEMS and RANGERS (76, section 5.6): what's held, the station.
           const held = seeItems(saw, heldItemIds(state));

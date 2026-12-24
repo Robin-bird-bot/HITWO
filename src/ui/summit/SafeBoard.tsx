@@ -183,7 +183,7 @@ export function ScoreBoard({
   coop?: readonly CoopColumn[] | undefined;
 }) {
   return (
-    <div ref={boardRef} className={styles.board} data-coop={coop ? '' : undefined}>
+    <div ref={boardRef} className={styles.board} data-coop={coop?.length}>
       {coop && <CoopHead cols={coop} />}
       {card.rows.map((row) => (
         <div key={row.id} className={styles.row} data-row={row.id}>

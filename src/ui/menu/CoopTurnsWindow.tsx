@@ -7,7 +7,7 @@
  */
 import { useState, type CSSProperties } from 'react';
 import { playerColor, type PlayerColorId } from '../../content/playerColors';
-import type { CoopOrder, PlayerIndex } from '../../engine/coop';
+import type { CoopOrder } from '../../engine/coop';
 import { orderLine, orderPicture } from '../coop/coopWords';
 import { ParchWindow } from '../parchment/ParchWindow';
 import parch from '../parchment/parchment.module.css';
@@ -38,7 +38,7 @@ export function CoopTurnsWindow({
 }) {
   const [order, setOrder] = useState<CoopOrder>(start);
   const [p1, p2] = players;
-  const chip = (p: PlayerIndex, key?: string) => {
+  const chip = (p: 0 | 1, key?: string) => {
     const c = playerColor(players[p].colorId);
     return (
       <span
@@ -50,7 +50,7 @@ export function CoopTurnsWindow({
       </span>
     );
   };
-  const pill = (p: PlayerIndex) => {
+  const pill = (p: 0 | 1) => {
     const c = playerColor(players[p].colorId);
     return (
       <span
@@ -93,7 +93,7 @@ export function CoopTurnsWindow({
                   <span className={styles.phase}>{PHASES[i]}</span>
                   {chip(first, 'a')}
                   <span className={styles.arrow}>→</span>
-                  {chip((1 - first) as PlayerIndex, 'b')}
+                  {chip(first === 0 ? 1 : 0, 'b')}
                 </span>
               ))}
             </span>

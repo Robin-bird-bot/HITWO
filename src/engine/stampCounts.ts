@@ -28,7 +28,7 @@ function partyLowMorale(state: GameState): number {
 /** The hike's stamp counts, started the first time anything counts (an older save: from when it loaded). */
 export function stampCounts(state: GameState): StampCounts {
   const c = (state.counters.stamps ??= { ...freshStampShare(), lowMorale: partyLowMorale(state) });
-  if (state.coop) c.byPlayer ??= [freshStampShare(), freshStampShare()];
+  if (state.coop) c.byPlayer ??= state.coop.players.map(freshStampShare);
   return c;
 }
 
@@ -37,7 +37,7 @@ function sharesFor(state: GameState, hikerIds: readonly HikerId[]): StampShare[]
   const c = stampCounts(state);
   if (!state.coop || !c.byPlayer) return [c];
   const players = new Set(hikerIds.map((id) => state.coop?.owner[id] ?? 0));
-  return [c, ...[...players].map((p) => c.byPlayer![p])];
+  return [c, ...[...players].flatMap((p) => c.byPlayer![p] ?? [])];
 }
 
 const tierIndex = (tier: number): number => Math.max(0, Math.min(4, Math.round(tier) - 1));

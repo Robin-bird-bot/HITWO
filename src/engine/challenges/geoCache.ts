@@ -19,7 +19,7 @@
  */
 import { BALANCE } from '../../config/balance';
 import { findableItems, ITEMS } from '../../content/items';
-import { ownerOf } from '../coop';
+import { isOnline, ownerOf, playerAt } from '../coop';
 import { bagSlots } from '../inventory';
 import { makeItem } from '../items/make';
 import { hasQuality, type Quality } from '../items/quality';
@@ -147,9 +147,9 @@ const nameOf = (state: GameState, id: HikerId) => state.hikers.find((h) => h.id 
 /** Pass and play: the opener's player holds the device (72-game-text.md's words). */
 function holderReason(state: GameState, opener: HikerId): string | undefined {
   const c = state.coop;
-  if (!c) return undefined;
+  if (!c || isOnline(state)) return undefined;
   const owner = ownerOf(state, opener);
-  return c.holder === owner ? undefined : `That’s ${c.players[owner].name}’s hiker.`;
+  return c.holder === owner ? undefined : `That’s ${playerAt(c, owner).name}’s hiker.`;
 }
 
 type OpenGeoCache = Extract<Action, { type: 'openGeoCache' }>;

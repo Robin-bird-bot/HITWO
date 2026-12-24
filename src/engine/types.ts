@@ -1379,7 +1379,7 @@ export interface StampCounts extends StampShare {
   /** The lowest Morale any hiker reached (it starts at the party's lowest). */
   lowMorale: number;
   /** Pass and play: each player's share, by the owner of the hikers who did it. */
-  byPlayer?: [StampShare, StampShare];
+  byPlayer?: StampShare[];
 }
 
 /** A tile a hiker landed on while a challenge was open: it opens next. */
@@ -1754,7 +1754,9 @@ export type Action =
   /** Pass and play (72, section 3.4): this player's turn ends. */
   | { type: 'endTurn' }
   /** Pass and play (72, section 4): the device is handed to this player. Only a look. */
-  | { type: 'passDevice'; player: 0 | 1 }
+  | { type: 'passDevice'; player: import('./coop').PlayerIndex }
+  /** An online hike reopened without the others (87, section 7): it's a single-player hike from here on. */
+  | { type: 'playOnAlone' }
   /** Finishes the open challenge: every section's pay-or-penalty, and what was handed in. */
   | { type: 'resolveChallenge'; sections: ChallengeSection[] }
   /** Finishes a minigame challenge (25-challenges-on-the-map.md, section 3): how it went, and what Prepare spent. */

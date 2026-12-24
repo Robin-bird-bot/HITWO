@@ -11,7 +11,7 @@
  *
  * T–L normal, T–M steep, T–R paved, L–M muddy, M–R rough, and L/M/R–C normal.
  */
-import type { CoopOrder, CoopPlayer, PlayerIndex } from '../coop';
+import type { CoopOrder, CoopPlayer, CoopPlayers, PlayerIndex } from '../coop';
 import { ROSTER_BY_ID } from '../../content/roster';
 import { applyAction } from '../applyAction';
 import { createGame, type HikerSetup } from '../newGame';
@@ -94,12 +94,21 @@ export interface FixtureOptions {
    * order; `owners` says whose each hiker is, in party order.
    */
   coop?: { order: CoopOrder; owners: readonly PlayerIndex[] };
+  /** Online co-op (87): Ana, Bo, Cy and Di, as many as the owners name, in party order. */
+  online?: readonly PlayerIndex[];
 }
 
 /** The two test players of a pass and play fixture. */
 export const COOP_PLAYERS: [CoopPlayer, CoopPlayer] = [
   { passId: 'pass-ana', name: 'Ana', colorId: 'orange' },
   { passId: 'pass-bo', name: 'Bo', colorId: 'blue' },
+];
+
+/** The players of an online fixture. */
+export const ONLINE_PLAYERS: readonly CoopPlayer[] = [
+  ...COOP_PLAYERS,
+  { passId: 'pass-cy', name: 'Cy', colorId: 'yellow' },
+  { passId: 'pass-di', name: 'Di', colorId: 'purple' },
 ];
 
 /** Four placeholder hikers on the trailhead, Day 1 Morning. */
@@ -110,14 +119,27 @@ export function fixtureGame({
   weather = false,
   nightEvents = false,
   coop,
+  online,
 }: FixtureOptions = {}): GameState {
   const setups = hikers ?? ['ash', 'birch', 'cedar', 'dot'].map((id) => fixtureHiker(id));
+  const owners = online ?? coop?.owners;
   const state = createGame({
     seed,
     section: fixtureSection(),
-    hikers: coop ? setups.map((h, i) => ({ ...h, player: coop.owners[i] ?? 0 })) : setups,
+    hikers: owners ? setups.map((h, i) => ({ ...h, player: owners[i] ?? 0 })) : setups,
     startingResources: false,
     ...(coop ? { coop: { players: structuredClone(COOP_PLAYERS), order: coop.order } } : {}),
+    ...(online
+      ? {
+          coop: {
+            players: structuredClone(
+              ONLINE_PLAYERS.slice(0, Math.max(...online) + 1),
+            ) as unknown as CoopPlayers,
+            order: 'normal',
+            mode: 'online',
+          },
+        }
+      : {}),
   });
   if (!challenges) state.noChallenges = true;
   if (!weather) state.weather.hold = true;

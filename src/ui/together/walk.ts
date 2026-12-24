@@ -6,7 +6,6 @@
 import { BALANCE } from '../../config/balance';
 import type { Box } from '../../minigames/dodge/geometry';
 import { clampToBox, type Point } from '../../minigames/dodge/logic';
-import type { Role } from '../../net/session';
 
 /** Where a hiker is after `dt` seconds of `input` (a vector up to 1: the keys, or the stick). */
 export function walk(pos: Point, input: Point, dt: number, box: Box): Point {
@@ -16,8 +15,14 @@ export function walk(pos: Point, input: Point, dt: number, box: Box): Point {
   return clampToBox({ x: pos.x + dir.x * speed * dt, y: pos.y + dir.y * speed * dt }, box);
 }
 
-/** Where each starts: the host left of the middle, the joiner right of it. */
-export function startPlace(role: Role | null, box: Box): Point {
-  const d = BALANCE.together.startFromMiddle * (role === 'joiner' ? 1 : -1);
-  return clampToBox({ x: box.cx + d, y: box.cy }, box);
+/** Where each starts, by seat: the host left of the middle, then right of it, above and below. */
+export function startPlace(seat: number, box: Box): Point {
+  const d = BALANCE.together.startFromMiddle;
+  const [x, y] = [
+    [-d, 0],
+    [d, 0],
+    [0, -d],
+    [0, d],
+  ][seat % 4]!;
+  return clampToBox({ x: box.cx + x!, y: box.cy + y! }, box);
 }

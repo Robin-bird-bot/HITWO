@@ -2,7 +2,16 @@
  * The one way the game changes (CLAUDE.md rule 1): applyAction(state, action)
  * returns a new state and never touches the one passed in.
  */
-import { applyEndTurn, applyPassDevice, coopAfter, turnReason, validateEndTurn } from './coop';
+import {
+  applyEndTurn,
+  applyPassDevice,
+  applyPlayOnAlone,
+  coopAfter,
+  isOnline,
+  turnReason,
+  validateEndTurn,
+  validatePlayOnAlone,
+} from './coop';
 import { applyEndHike, applyKeepGoing, validateEndHike, validateKeepGoing } from './endless';
 import { smogAfterAction } from './smog';
 import { scoreCaps } from './score';
@@ -188,7 +197,10 @@ export function validateAction(state: GameState, action: Action): string | null 
   // Stars are favorites, any time: they change no rules.
   if (action.type === 'star') return null;
   // Handing the device over is only a look (72, section 4).
-  if (action.type === 'passDevice') return state.coop ? null : 'Only in pass and play.';
+  if (action.type === 'passDevice')
+    return state.coop && !isOnline(state) ? null : 'Only in pass and play.';
+  // PLAY ON ALONE (87, section 7), as the hike reopens.
+  if (action.type === 'playOnAlone') return validatePlayOnAlone(state) ?? null;
   // The camp recap only marks what the party bar showed.
   if (action.type === 'campRecap') return null;
   // The storm's notice only marks that it was shown.
@@ -623,6 +635,9 @@ export function applyAction(state: GameState, action: Action): GameState {
       break;
     case 'passDevice':
       applyPassDevice(draft, action.player);
+      break;
+    case 'playOnAlone':
+      applyPlayOnAlone(draft);
       break;
     case 'debug':
       applyDebug(draft, action.op);

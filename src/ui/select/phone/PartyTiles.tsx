@@ -23,6 +23,7 @@ import { HikerPortrait } from '../../hikers/HikerPortrait';
 import { Icon } from '../../icons/Icon';
 import { CLASS_GLYPHS } from '../../trails/glyphPaths';
 import { Glyph } from '../../trails/classGlyphs';
+import { waitingForName } from '../../online/onlineSelect';
 import { SpotColorTag } from '../parts';
 import { TAP_A_HIKER } from './words';
 import styles from './PhoneSelect.module.css';
@@ -97,7 +98,10 @@ export function PartyTiles({
   swept,
   onTap,
   tag,
+  theirs,
 }: {
+  /** Online (87, section 3): each spot's player, by name, when it isn't this one's. */
+  theirs?: readonly (string | null)[];
   /** Pass and play (72, section 2): a spot's player tag, in place of its color tag. */
   tag?: (spot: number) => ReactNode;
   party: readonly (string | null)[];
@@ -145,6 +149,7 @@ export function PartyTiles({
           sweep={!!id && swept === id}
           onTap={() => onTap(i)}
           tag={tag?.(i)}
+          theirs={theirs?.[i] ?? null}
         />
       ))}
     </div>
@@ -167,8 +172,10 @@ function PartyTile({
   sweep,
   onTap,
   tag,
+  theirs,
 }: {
   tag?: ReactNode;
+  theirs: string | null;
   index: number;
   hikerId: string | null;
   start: string | undefined;
@@ -186,9 +193,10 @@ function PartyTile({
 }) {
   const color = playerColor(colorId).shade;
   const name = hikerId ? (cardFor(hikerId)?.name ?? hikerId) : null;
+  const mine = theirs === null;
   const drag = useDrag(
-    hikerId ? { kind: 'pick', hikerId, spot: index } : null,
-    hikerId ? <TileGhost hikerId={hikerId} start={start} /> : null,
+    hikerId && mine ? { kind: 'pick', hikerId, spot: index } : null,
+    hikerId && mine ? <TileGhost hikerId={hikerId} start={start} /> : null,
   );
   return (
     <div
@@ -196,7 +204,7 @@ function PartyTile({
       style={{ '--c': color } as CSSProperties}
       // A chosen hiker and their color keep moving with Lighter effects on (68, section 3).
       data-keep-moving=""
-      data-glow={dragging || undefined}
+      data-glow={(dragging && mine) || undefined}
       data-hovered={hovered || undefined}
       data-full={!!hikerId || undefined}
       // Where ADD TO PARTY's card lands (69, section 2).
@@ -219,6 +227,8 @@ function PartyTile({
         >
           <TileFace hikerId={hikerId} start={start} />
         </button>
+      ) : !mine ? (
+        <div className={styles.empty}>{waitingForName(theirs)}</div>
       ) : (
         <div className={styles.empty}>
           <span className={styles.plus}>

@@ -40,8 +40,8 @@ import { MINIGAME_BY_ID } from '../../minigames/catalog';
 import type { Spent } from '../../minigames/prepare';
 import type { MinigameHiker, MinigameResult, Tier } from '../../minigames/types';
 import { minigameHiker } from '../../minigames/hikers';
-import type { CoopTeams } from '../../minigames/coop';
-import { ownerOf, playerUp } from '../../engine/coop';
+import type { CoopTeams, Side } from '../../minigames/coop';
+import { isOnline, ownerOf, playerAt, playerUp } from '../../engine/coop';
 import { playerColor } from '../../content/playerColors';
 import { cardText } from './cardText';
 import { extremeTag } from './extremeTag';
@@ -232,14 +232,15 @@ export function coopTeamsFor(
   hikers: readonly MinigameHiker[],
 ): CoopTeams | undefined {
   const coop = state.coop;
-  if (!coop) return undefined;
-  const player = (i: 0 | 1) => ({
-    name: coop.players[i].name,
-    color: playerColor(coop.players[i].colorId).shade,
+  // Online, every hiker's own player plays them, on their own device: no handing over.
+  if (!coop || isOnline(state)) return undefined;
+  const player = (i: Side) => ({
+    name: playerAt(coop, i).name,
+    color: playerColor(playerAt(coop, i).colorId).shade,
   });
   return {
-    owners: Object.fromEntries(hikers.map((h) => [h.id, ownerOf(state, h.id)])),
-    first: playerUp(state),
+    owners: Object.fromEntries(hikers.map((h) => [h.id, ownerOf(state, h.id) as Side])),
+    first: playerUp(state) as Side,
     players: [player(0), player(1)],
   };
 }

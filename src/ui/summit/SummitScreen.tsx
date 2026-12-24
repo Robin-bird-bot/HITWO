@@ -436,7 +436,7 @@ export function SummitScreen({
         ref={boardRef}
         className={styles.board}
         data-black-diamond={bd ? '' : undefined}
-        data-coop={cols ? '' : undefined}
+        data-coop={cols?.length}
       >
         {cols && <CoopHead cols={cols} />}
         {bd && (

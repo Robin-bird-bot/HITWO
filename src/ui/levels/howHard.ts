@@ -15,7 +15,8 @@ import {
   type HikeLength,
 } from '../../config/difficulty';
 import { AREAS } from '../../content/areas';
-import type { PassRecord } from '../../store/passes';
+import type { CoopPlayers } from '../../engine/coop';
+import type { PassRecord, SlotIndex } from '../../store/passes';
 import { nth } from '../app/ordinal';
 
 /** A new hike's level and length, picked on How Hard?. */
@@ -29,6 +30,8 @@ export interface LevelPick {
   custom?: { rules: CustomRules; preset: string | null };
   /** Pass and play (72, section 1): player 2's pass and how the players take turns. */
   coop?: CoopPick;
+  /** Online co-op (87, section 3): everyone, the host first, and the host's slot it goes in. */
+  online?: { players: CoopPlayers; slot: SlotIndex };
   /** The Daily Challenge (74, section 4.6): the try's `state.daily`; it goes in the daily slot. */
   daily?: DailyState;
 }

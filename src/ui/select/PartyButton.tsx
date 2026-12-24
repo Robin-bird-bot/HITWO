@@ -8,6 +8,7 @@ import type { CSSProperties } from 'react';
 import { ROSTER_BY_ID } from '../../content/roster';
 import { Icon } from '../icons/Icon';
 import type { IconName } from '../icons/paths';
+import { hasThem } from '../online/onlineSelect';
 import styles from './HikerSelect.module.css';
 import {
   ADD_TO_PARTY,
@@ -44,6 +45,13 @@ function lookOf(button: NonNullable<LiftButton>): {
       return {
         label: spotsFullWords(button.player),
         line: TAKE_SOMEONE_OUT,
+        icon: 'users',
+        color: '#53636F',
+        dim: true,
+      };
+    case 'theirs':
+      return {
+        label: hasThem(button.player),
         icon: 'users',
         color: '#53636F',
         dim: true,

@@ -178,7 +178,7 @@ describe('Joining (§6.4)', () => {
 });
 
 describe('The lobby (§6.5)', () => {
-  it('the host’s: both cards, the link chip and START TEST', () => {
+  it('the host’s: a card each, the link chip, START HIKE and START TEST', () => {
     const html = show('lobby');
     expect(html).toContain('PLAY TOGETHER · ROOM MAPLE 42');
     expect(html).toContain('You’re connected!');
@@ -186,10 +186,14 @@ describe('The lobby (§6.5)', () => {
     expect(t).toContain('PLAYER 1 P1 Wyatt THIS COMPUTER · HOST');
     expect(t).toContain(`PLAYER 2 P2 ${PRETEND_NAME} JOINED`);
     expect(t).toContain('DIRECT ON YOUR WI-FI · 9 MS');
+    // Two spots left (87-online-co-op.md, section 2).
+    expect(t.match(/WAITING FOR A PLAYER…/g)).toHaveLength(2);
     expect(html).toContain('In the test, you each move your own hiker in Dodge’s box');
     expect(html).toContain('LEAVE');
-    expect(html).toMatch(/data-go=""[^>]*>START TEST</);
-    expect(html).not.toMatch(/disabled=""[^>]*>START TEST/);
+    expect(html).toMatch(/data-go=""[^>]*>START HIKE</);
+    expect(html).toMatch(/>START TEST</);
+    expect(html).not.toMatch(/disabled=""[^>]*>START/);
+    expect(html).not.toContain('Needs at least one more player.');
   });
 
   it('the joiner’s: the host first, and a dim WAITING FOR {HOST} TO START', () => {
@@ -198,6 +202,7 @@ describe('The lobby (§6.5)', () => {
     expect(t).toContain('PLAYER 2 P2 Wyatt THIS COMPUTER');
     expect(show('lobbyJoiner')).toMatch(/disabled="">WAITING FOR PRETEND TO START</);
     expect(t).not.toContain('START TEST');
+    expect(t).not.toContain('START HIKE');
   });
 
   it('the ribbons in each player’s color (colorBar), the portraits of their favorites', () => {
@@ -213,9 +218,17 @@ describe('The lobby (§6.5)', () => {
     expect(lava).not.toContain('background:#E0457A');
   });
 
-  it('the joiner left: their spot empty, waiting, and no START TEST yet', () => {
+  it('full: four cards, and nobody waited for', () => {
+    const t = text(show('lobbyFull'));
+    expect(t).toContain('PLAYER 4 P4');
+    expect(t).not.toContain('WAITING FOR A PLAYER…');
+  });
+
+  it('the joiner left: their spot empty, waiting, and no START HIKE yet', () => {
     const html = show('lobbyEmpty');
-    expect(html).toContain('WAITING FOR PLAYER 2...');
+    expect(text(html).match(/WAITING FOR A PLAYER…/g)).toHaveLength(3);
+    expect(html).toMatch(/disabled=""[^>]*>START HIKE/);
+    expect(html).toContain('Needs at least one more player.');
     expect(html).toMatch(/disabled=""[^>]*>START TEST/);
     expect(html).not.toContain('DIRECT ON');
   });
@@ -295,8 +308,8 @@ describe('The test (§8)', () => {
   });
 
   it('the host starts left of the middle, the joiner right', () => {
-    expect(startPlace('host', box).x).toBeLessThan(box.cx);
-    expect(startPlace('joiner', box).x).toBeGreaterThan(box.cx);
+    expect(startPlace(0, box).x).toBeLessThan(box.cx);
+    expect(startPlace(1, box).x).toBeGreaterThan(box.cx);
   });
 
   it('on a phone: Dodge’s MOVE stick, always, and LEAVE', () => {
@@ -365,7 +378,13 @@ describe('Where it lives (§6.1)', () => {
 
   it('#debug-together opens on HOST or JOIN; show=… shows one screen as it looks', () => {
     const open = (hash: string) =>
-      renderToStaticMarkup(createElement(PlayTogether, { hash, onClose: () => undefined }));
+      renderToStaticMarkup(
+        createElement(PlayTogether, {
+          hash,
+          onClose: () => undefined,
+          onHike: () => undefined,
+        }),
+      );
     const pick = open('#debug-together');
     expect(pick).toContain('data-together="pick"');
     // npm run dev (and the tests) have the debug tools on: the pretend player is there.

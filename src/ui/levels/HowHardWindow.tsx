@@ -47,6 +47,8 @@ const STANDARD = '#2E7D6B';
 interface Props {
   /** The slot the new hike goes in. */
   slot: number;
+  /** The kicker's word: an online hike's is ONLINE (87, section 3). */
+  mode?: string;
   record: Pick<PassRecord, 'lastDifficulty' | 'lastLength' | 'summitsBy'>;
   /** Black Diamond's best and tries on this pass. */
   tracker: BlackDiamondTracker;
@@ -61,6 +63,7 @@ interface Props {
 
 export function HowHardWindow({
   slot,
+  mode = 'STANDARD',
   record,
   tracker,
   openAll,
@@ -89,7 +92,7 @@ export function HowHardWindow({
 
   return (
     <ParchWindow
-      kicker={`STANDARD · SLOT ${slot + 1}`}
+      kicker={`${mode} · SLOT ${slot + 1}`}
       kickerColor={STANDARD}
       title="How Hard?"
       box={WIN}

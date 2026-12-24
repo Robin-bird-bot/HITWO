@@ -4,6 +4,7 @@
  * colors, and when the test shows.
  */
 import { DEFAULT_PLAYER_COLORS } from '../../content/playerColors';
+import { readyHikerIds } from '../../content/hikerLocks';
 import type { PlayerCard } from '../../net/protocol';
 import type { SessionState } from '../../net/session';
 import type { TrailPass } from '../../store/passes';
@@ -23,6 +24,13 @@ export function cardOf(pass: TrailPass | null): { card: PlayerCard; colors: stri
  * The pretend player's spots (§9): the four defaults starting from the
  * second, so a clash with the host's color moves it to the next free one.
  */
+/**
+ * The Locked hikers this pass can pick, for the host to check (87, section
+ * 3): the ones it opened, or in dev mode every ready hiker.
+ */
+export const unlockedOf = (pass: TrailPass | null, dev: boolean): string[] =>
+  dev ? readyHikerIds() : [...(pass?.record.unlocked ?? [])];
+
 export const PRETEND_COLORS: readonly string[] = [
   ...DEFAULT_PLAYER_COLORS.slice(1),
   ...DEFAULT_PLAYER_COLORS.slice(0, 1),
