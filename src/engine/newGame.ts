@@ -56,7 +56,14 @@ import { placePool } from './challenges/pool';
 import { revealWholeMap } from './challenges/reveal';
 import { pushEvent } from './log';
 import { recordSection } from './trailRecord';
-import { coopAfter, newCoop, type CoopOrder, type CoopPlayer, type PlayerIndex } from './coop';
+import {
+  coopAfter,
+  newCoop,
+  type CoopMode,
+  type CoopOrder,
+  type CoopPlayers,
+  type PlayerIndex,
+} from './coop';
 
 /**
  * What a character brings (07-characters.md, "Starting bags"): random
@@ -133,8 +140,11 @@ export interface NewGameOptions {
   custom?: CustomRules;
   /** The preset it was started from, if one was loaded and unchanged (Past Hikes). */
   customPreset?: string;
-  /** Pass and play (72-pass-and-play.md): the two players and how they take turns. */
-  coop?: { players: [CoopPlayer, CoopPlayer]; order: CoopOrder };
+  /**
+   * Pass and play (72-pass-and-play.md): the two players and how they take
+   * turns. Online co-op (87-online-co-op.md): `mode` online, 2 to 4 players.
+   */
+  coop?: { players: CoopPlayers; order: CoopOrder; mode?: CoopMode };
   /**
    * A Daily Challenge try (74-stamps-daily-and-pass-and-play.md, section
    * 4.6), with `custom` as the rules underneath. Never with `coop` (no pass
@@ -228,6 +238,7 @@ export function createGame({
             coop.players,
             coop.order,
             Object.fromEntries(hikers.map((h) => [h.id, h.player ?? 0])),
+            coop.mode,
           ),
         }
       : {}),

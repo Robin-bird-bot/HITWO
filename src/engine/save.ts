@@ -53,7 +53,7 @@ import {
 } from '../config/difficulty';
 import { readCustomRules } from './custom';
 
-export const SAVE_VERSION = 74;
+export const SAVE_VERSION = 75;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -396,6 +396,9 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // Dec 22, part 4 (85-holiday-hikers-skill-trails.md, section 8): Presents
   // are remade, and the holiday hikers' old traits are Skill Trails now.
   73: (save) => holidayTrails(redPresents(save)),
+  // Dec 24 (87-online-co-op.md, section 4.1): co-op hikes say how they're played;
+  // every one so far is pass and play.
+  74: (save) => (isRecord(save.coop) ? { ...save, coop: { mode: 'pass', ...save.coop } } : save),
 };
 
 /** This, without these keys. */
@@ -1754,7 +1757,9 @@ function looksLikeCoop(v: unknown): boolean {
   return (
     isRecord(v) &&
     Array.isArray(v.players) &&
-    v.players.length === 2 &&
+    // Two players, or up to four online (87, section 4.1).
+    v.players.length >= 2 &&
+    v.players.length <= (v.mode === 'online' ? BALANCE.online.players : 2) &&
     v.players.every((p) => isRecord(p) && isString(p.name)) &&
     isRecord(v.owner) &&
     isRecord(v.turn) &&

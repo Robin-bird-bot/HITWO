@@ -7,6 +7,12 @@ export const SpotColorsContext = createContext<readonly PlayerColorId[]>(DEFAULT
 /** Pass and play (72, section 2): each spot's player name, in place of `HIKER n`. */
 export const SpotLabelsContext = createContext<readonly string[] | null>(null);
 
+/**
+ * Online (87-online-co-op.md, section 3): each spot's `{NAME} HAS THEM` when
+ * it's another player's, for the list's cards; null outside online.
+ */
+export const TakenSpotsContext = createContext<readonly (string | null)[] | null>(null);
+
 /** A player who has a hiker, for the card's chip. */
 export interface WhoHasPlayer {
   name: string;
@@ -23,15 +29,21 @@ export const WhoHasContext = createContext<((id: string) => readonly WhoHasPlaye
 export function SpotInfo({
   labels,
   whoHas,
+  taken = null,
   children,
 }: {
   labels: readonly string[] | null;
   whoHas: ((id: string) => readonly WhoHasPlayer[]) | null;
+  taken?: readonly (string | null)[] | null;
   children: ReactNode;
 }) {
   return createElement(
     SpotLabelsContext.Provider,
     { value: labels },
-    createElement(WhoHasContext.Provider, { value: whoHas }, children),
+    createElement(
+      WhoHasContext.Provider,
+      { value: whoHas },
+      createElement(TakenSpotsContext.Provider, { value: taken }, children),
+    ),
   );
 }

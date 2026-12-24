@@ -1,6 +1,6 @@
 /**
- * Play Together's words (61-62-game-text.md, "Play Together"). Edit Undo
- * unless a line says DM Sans. `{name}` and the like are filled in here.
+ * Play Together's words (61-62-game-text.md, "Play Together";
+ * 87-89-game-text.md, "The lobby"). Edit Undo unless a line says DM Sans. `{name}` and the like are filled in here.
  */
 import type { LinkKind, RoomState } from '../../net/transport';
 import type { JoinError, JoinStep } from '../../net/session';
@@ -52,8 +52,11 @@ export const TOGETHER_WORDS = {
     /** DM Sans. */
     test: 'In the test, you each move your own hiker in Dodge’s box, with nothing to dodge. You’ll see the other hiker too, a little see-through.',
     leave: 'LEAVE',
+    hike: 'START HIKE',
     start: 'START TEST',
-    empty: 'WAITING FOR PLAYER 2...',
+    empty: 'WAITING FOR A PLAYER…',
+    /** DM Sans, under a dim START HIKE. */
+    alone: 'Needs at least one more player.',
     thisHost: 'THIS COMPUTER · HOST',
     host: 'HOST',
     joined: 'JOINED',
@@ -116,7 +119,7 @@ export function joinErrorLine(why: JoinError, code: string, relay = false): stri
     case 'unreachable':
       return 'Couldn’t reach the room. Check that this device is online. A VPN or an ad blocker can get in the way too.';
     case 'full':
-      return 'That room already has two players.';
+      return 'This room already has four players.';
     case 'version':
       return 'The two computers have different versions of the game. Reload the game on both.';
   }
@@ -138,13 +141,13 @@ export function linkLine(kind: LinkKind | null, ms: number | null): string {
 }
 
 /** The card ribbon: PLAYER 1 … P1. */
-export const ribbonWords = (n: 1 | 2) => ({ left: `PLAYER ${n}`, right: `P${n}` });
+export const ribbonWords = (n: number) => ({ left: `PLAYER ${n}`, right: `P${n}` });
 
 /** A player with no pass. */
-export const noPassName = (n: 1 | 2): string => `Player ${n}`;
+export const noPassName = (n: number): string => `Player ${n}`;
 
 /** The test's top right chip. */
-export const youChip = (host: boolean): string => (host ? 'YOU: P1 · HOST' : 'YOU: P2');
+export const youChip = (n: number): string => (n === 1 ? 'YOU: P1 · HOST' : `YOU: P${n}`);
 
 /** The test's bottom line, by device. */
 export const moveLine = (phone: boolean): string =>
@@ -177,5 +180,5 @@ export function numbersLines(n: {
   ].filter(Boolean);
 }
 
-/** A player's name: their pass's, or `Player 1` / `Player 2` without a pass (their card's name is empty). */
-export const playerName = (card: { name: string }, n: 1 | 2): string => card.name || noPassName(n);
+/** A player's name: their pass's, or `Player 1` to `Player 4` without a pass (their card's name is empty). */
+export const playerName = (card: { name: string }, n: number): string => card.name || noPassName(n);

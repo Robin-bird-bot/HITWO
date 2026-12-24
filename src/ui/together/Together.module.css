@@ -534,16 +534,29 @@
   }
 }
 
-/* The lobby: two player cards. */
+/* The lobby's four spots, two to a row (87, section 2). */
 .players {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, min(30vw, 370px));
   justify-content: center;
-  gap: 2vw;
-  margin-top: 3.4vh;
+  gap: 1.8vh 1.6vw;
+  margin-top: 2.6vh;
+}
+
+.panel[data-lobby] {
+  padding-top: 3.4vh;
+  padding-bottom: 3vh;
+}
+
+.panel[data-lobby] .buttons {
+  margin-top: 2.8vh;
+}
+
+.panel p.alone {
+  margin-top: 1.4vh;
 }
 
 .card {
-  width: min(28vw, 340px);
   background: rgba(255, 255, 255, 0.06);
   border: 2px solid rgba(255, 255, 255, 0.2);
   border-radius: 18px;
@@ -566,7 +579,7 @@
   display: flex;
   gap: 1.1vw;
   align-items: center;
-  padding: 2vh 1.2vw 2.2vh;
+  padding: 1.5vh 1.2vw;
 }
 
 .body img {
@@ -599,24 +612,22 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 15vh;
+  min-height: max(92px, 17vh);
   color: rgba(255, 255, 255, 0.55);
   font-size: max(12px, 1.9vh);
   letter-spacing: 0.14em;
 }
 
-/* The link chip. */
+/* A joiner's link to the host, along the bottom of their spot. */
 .link {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 0.8vw;
-  margin-top: 3vh;
-  padding: 1vh 1.4vw;
-  border-radius: 99px;
+  padding: 0.7vh 1.2vw;
   background: rgba(87, 196, 120, 0.16);
-  border: 2px solid rgba(120, 220, 150, 0.5);
-  font-size: max(11px, 1.8vh);
-  letter-spacing: 0.14em;
+  border-top: 2px solid rgba(120, 220, 150, 0.5);
+  font-size: max(10px, 1.6vh);
+  letter-spacing: 0.1em;
 }
 
 .bars {
@@ -634,6 +645,40 @@
 
 .bars i:not([data-lit]) {
   opacity: 0.25;
+}
+
+/* A phone held sideways: four spots, the buttons and DETAILS all fit. */
+@media (max-height: 480px) {
+  .panel[data-lobby] {
+    padding-top: 8px;
+    padding-bottom: 6px;
+  }
+
+  .panel[data-lobby] .players,
+  .panel[data-lobby] .buttons {
+    margin-top: 7px;
+  }
+
+  .panel[data-lobby] .ribbon {
+    height: 22px;
+  }
+
+  .panel[data-lobby] .body {
+    padding: 3px 12px;
+  }
+
+  .panel[data-lobby] .body img {
+    width: 46px;
+    height: 46px;
+  }
+
+  .panel[data-lobby] .name {
+    font-size: 19px;
+  }
+
+  .panel[data-lobby] .card[data-empty] {
+    min-height: 76px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

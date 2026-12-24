@@ -1,7 +1,8 @@
 /**
  * Two windows on one computer (61-play-together-test.md, section 10), over
  * Node's own `BroadcastChannel`: two links on one channel reach each other,
- * and a third gets `full`. Skipped where `BroadcastChannel` doesn't exist.
+ * and four windows share a room, a fifth gets `full` (87-online-co-op.md,
+ * section 8). Skipped where `BroadcastChannel` doesn't exist.
  * Real timers: the channel delivers on Node's own loop.
  */
 import { afterEach, describe, expect, it } from 'vitest';
@@ -84,7 +85,7 @@ describe.skipIf(!HAS_CHANNEL)('localLink', () => {
     expect(Date.now() - t0).toBeGreaterThanOrEqual(100);
   });
 
-  it('the first hello gets in and a third window gets full', async () => {
+  it('four windows share a room, and a fifth gets full', async () => {
     const sessions: Session[] = [];
     const make = (card: PlayerCard) => {
       const s = createSession({
@@ -106,16 +107,28 @@ describe.skipIf(!HAS_CHANNEL)('localLink', () => {
       s.type(typed);
       s.act('submit');
     };
-    const first = make(MOM);
-    join(first);
-    await until(() => first.get().screen === 'lobby');
-    expect(host.get()).toMatchObject({ screen: 'lobby', other: MOM, kind: 'local' });
-    expect(first.get().other).toEqual(WYATT);
+    const names = ['Mom', 'Ellie', 'Finn'];
+    const joiners: Session[] = [];
+    for (const [i, name] of names.entries()) {
+      const s = make({ ...MOM, name });
+      joiners.push(s);
+      join(s);
+      await until(() => s.get().screen === 'lobby');
+      expect(s.get().mySeat).toBe(i + 1);
+    }
+    const everyone = ['Wyatt', ...names];
+    await until(() => joiners.every((s) => s.get().seats.length === 4));
+    for (const s of [host, ...joiners]) {
+      expect(s.get().seats.map((x) => x.card.name)).toEqual(everyone);
+      // Four players, four colors.
+      expect(new Set(s.get().seats.map((x) => x.card.colorId)).size).toBe(4);
+    }
+    expect(host.get()).toMatchObject({ screen: 'lobby', kind: 'local' });
 
-    const third = make({ ...MOM, name: 'Ellie' });
-    join(third);
-    await until(() => third.get().screen === 'joining');
-    expect(third.get().joinError).toBe('full');
-    expect(host.get().other).toEqual(MOM);
+    const fifth = make({ ...MOM, name: 'Loki' });
+    join(fifth);
+    await until(() => fifth.get().screen === 'joining');
+    expect(fifth.get().joinError).toBe('full');
+    expect(host.get().seats.map((x) => x.card.name)).toEqual(everyone);
   });
 });

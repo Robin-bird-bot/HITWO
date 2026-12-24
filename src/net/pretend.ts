@@ -8,7 +8,9 @@
  */
 import { BALANCE } from '../config/balance';
 import type { Box } from '../minigames/dodge/geometry';
+import { TREES_BY_HIKER } from '../content/trails/trees';
 import { helloOf, type Msg } from './protocol';
+import { pickedAll, spotsOf, takenBy, type SelectShared } from './selectRules';
 import { testBox } from './testBox';
 import { memoryPair, type Transport } from './transport';
 
@@ -93,9 +95,43 @@ export function startPretend(opts: PretendOptions): PretendPlayer {
     stopWalking();
   };
 
+  /** Which player it is (the host's `welcome`). */
+  let seat = 1;
+  /** Hiker Select (87, section 3): its spots filled with hikers nobody else has, then READY. */
+  const pick = (s: SelectShared) => {
+    const spots = spotsOf(s, seat);
+    if (s.stage !== 'hikers' || !spots.length) return;
+    if (pickedAll(s, seat)) {
+      if (!s.ready[seat]) say({ t: 'select', n: ++picks, op: { op: 'ready', on: true } });
+      return;
+    }
+    const party = [...s.party];
+    for (const spot of spots) {
+      party[spot] ??=
+        BALANCE.keys.openFromStart.find(
+          (id) => !party.includes(id) && takenBy(s, id, seat) === null,
+        ) ?? null;
+    }
+    const starts: Record<string, string> = {};
+    for (const spot of spots) {
+      const id = party[spot];
+      const tree = id && TREES_BY_HIKER.get(id)?.trees[0];
+      if (id && tree) starts[id] = tree.id;
+    }
+    const want = JSON.stringify([spots.map((i) => party[i]), starts]);
+    // The host didn't have it: asking again wouldn't change that.
+    if (want === asked) return;
+    asked = want;
+    say({ t: 'select', n: ++picks, op: { op: 'mine', party, starts } });
+  };
+  let picks = 0;
+  let asked = '';
+
   bot.onMessage((msg) => {
     if (quiet) return;
     if (msg.t === 'ping') say({ t: 'pong', id: msg.id });
+    else if (msg.t === 'welcome' || msg.t === 'lobby') seat = msg.you;
+    else if (msg.t === 'selected') pick(msg.state);
     else if (msg.t === 'start') startWalking();
     else if (msg.t === 'back') stopWalking();
     else if (msg.t === 'bye' || msg.t === 'full' || msg.t === 'version') {

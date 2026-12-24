@@ -14,6 +14,7 @@ import {
   type LoadFailure,
   type LoadResult,
 } from '../../engine';
+import { isOnline } from '../../engine/coop';
 import { customHardness, shownHardness } from '../../engine/custom';
 import { runBiomes } from '../../engine/run';
 import { hikeScore } from '../../engine/score';
@@ -270,6 +271,21 @@ export function slotViews(pass: TrailPass, peek: (slot: SlotIndex) => LoadResult
     return { slot, kind: 'broken', state: null, problem: read.reason, info };
   });
 }
+
+/** An online hike's players (87-online-co-op.md, section 7), the host first; null for any other. */
+export const onlineNames = (
+  v: Pick<SlotView, 'info' | 'state'> & Partial<Pick<SlotView, 'kind'>>,
+): readonly string[] | null =>
+  v.info?.online ??
+  (v.state && isOnline(v.state) ? v.state.coop!.players.map((p) => p.name) : null);
+
+/** Continuing an online hike without the others (87, section 7; WAIT FOR PLAYERS comes with its room). */
+export const PLAY_ALONE = {
+  title: 'Play on alone?',
+  message: 'You take every hiker, and it becomes a single-player hike.',
+  yes: 'PLAY ON ALONE',
+  no: 'Back',
+} as const;
 
 /**
  * The one of the 3 slots Continue starts on: the last-played unfinished one,

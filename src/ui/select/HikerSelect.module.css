@@ -21,6 +21,10 @@
   gap: 6px;
 }
 
+.top[data-online] {
+  top: 8px;
+}
+
 .heading {
   margin: 0;
   font-family: var(--font-pixel);

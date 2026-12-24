@@ -149,3 +149,40 @@ describe('72 section 8: both passes get the hike', () => {
     expect(list[0]!.record.pastHikes.map((h) => h.coopWith)).toEqual(['Mom']);
   });
 });
+
+describe('87 section 7: an online hike in its slot', () => {
+  it('says ONLINE with every player’s name, in the slot and after a reload', () => {
+    const storage = memoryStorage();
+    const make = () => createPassStore({ storage, now: () => NOW, rand: counting() });
+    const passes = make();
+    const store = createGameStore({ storage, hooks: passes.gameHooks });
+    const a = passes.make({ name: 'Ana', color: 'orange', favorite: 'finn' });
+    const b = passes.make({ name: 'Bo', color: 'blue', favorite: 'finn' });
+    if (!a.ok || !b.ok) throw new Error('no pass');
+    store.open(a.pass.id, 1);
+    const game = fixtureGame({ online: [0, 1, 2, 3] });
+    // Bo's pass happens to be on this device too: online, each device keeps its own.
+    game.coop!.players[1]!.passId = b.pass.id;
+    store.newGame(game);
+    const names = ['Ana', 'Bo', 'Cy', 'Di'];
+    const slotOf = (p: typeof passes) =>
+      p.getSnapshot().list.passes.find((x) => x.id === a.pass.id)!.slots[1];
+    expect(slotOf(passes)?.online).toEqual(names);
+    expect(slotOf(passes)?.coop).toBeUndefined();
+    expect(slotOf(make())?.online).toEqual(names);
+    expect(passes.getSnapshot().list.passes.find((x) => x.id === b.pass.id)!.record.hikes).toBe(0);
+    // PLAY ON ALONE: a plain hike from then on.
+    expect(store.dispatch({ type: 'playOnAlone' }).ok).toBe(true);
+    expect(slotOf(passes)?.online).toBeUndefined();
+  });
+
+  it('at the end, the pass’s Past Hike names the others', () => {
+    const { p1 } = twoPasses();
+    const end = fixtureGame({ online: [0, 0, 1, 2] });
+    end.coop!.players[0].passId = p1.id;
+    end.summit = true;
+    const done = recordEnd(recordStart(p1, 0, end, NOW), 0, end, NOW);
+    expect(done.record.pastHikes[0]?.coopWith).toBe('Bo and Cy');
+    expect(done.record.pastHikes[0]?.coop?.map((c) => c.name)).toEqual(['Ana', 'Bo', 'Cy']);
+  });
+});

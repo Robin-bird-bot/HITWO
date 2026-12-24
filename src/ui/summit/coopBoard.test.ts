@@ -53,6 +53,8 @@ describe('72-game-text: the score’s words', () => {
   it('the heads, the cells and the marks', () => {
     expect(columnHead(col({}))).toBe('WYATT · 3 HIKERS');
     expect(columnHead(col({ name: 'Mom', hikers: 1 }))).toBe('MOM · 1 HIKER');
+    // Online with 3 or 4 players, only the name fits.
+    expect(columnHead(col({}), 3)).toBe('WYATT');
     expect(coopCell(col({}), 'challenges')).toEqual({ main: '31', small: '/36' });
     expect(coopCell(col({}), 'caps')).toEqual({ main: '68', small: '+5 shared' });
     expect(coopCell(col({ shared: 0 }), 'caps')).toEqual({ main: '68' });
@@ -78,7 +80,7 @@ describe('72 section 8: the board', () => {
         onTitle: noop,
       }),
     );
-    expect(out).toContain('data-coop=""');
+    expect(out).toContain('data-coop="2"');
     expect(out).toContain('THE PARTY');
     expect(out).toContain('ANA · 3 HIKERS');
     expect(out).toContain('BO · 1 HIKER');

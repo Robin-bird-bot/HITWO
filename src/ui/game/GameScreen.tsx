@@ -296,7 +296,15 @@ import { rulesLines } from '../custom/customWindow';
 import { LevelRow, PerfectionTrackerWindow } from '../perfection/PerfectionTracker';
 import { trackerOn } from '../../engine/perfection';
 import { boxOf } from '../app/fromScreen';
-import { isLastTurn, isUp, ownerOf, playerUp, turnReason } from '../../engine/coop';
+import {
+  isLastTurn,
+  isOnline,
+  isUp,
+  ownerOf,
+  playerAt,
+  playerUp,
+  turnReason,
+} from '../../engine/coop';
 import { TurnChip } from '../coop/TurnChip';
 import { HandoffScreen } from '../coop/HandoffScreen';
 import { BringAskDialog } from '../coop/BringAskHead';
@@ -1792,7 +1800,9 @@ export function GameScreen({
     geoOpener ??
     (state.coop && trailsHikerId && partyProgress(state).points > 0 ? trailsHikerId : undefined);
   const wantHolder = state.coop ? (perHikerId ? ownerOf(state, perHikerId) : playerUp(state)) : 0;
-  const coopQuiet = !!state.coop && !isHikeOver(state) && bigOk && !nightShown && !weatherShown;
+  // Online (87) nobody hands anything over.
+  const coopQuiet =
+    !!state.coop && !isOnline(state) && !isHikeOver(state) && bigOk && !nightShown && !weatherShown;
   const handoffTo =
     coopQuiet &&
     wantHolder !== state.coop?.holder &&
@@ -2968,7 +2978,7 @@ export function GameScreen({
                     playerOf={(id) => {
                       const c = state.coop;
                       if (!c || ownerOf(state, id) === ownerOf(state, selected.id)) return null;
-                      return c.players[ownerOf(state, id)];
+                      return playerAt(c, ownerOf(state, id));
                     }}
                   />
                 </FollowCamera>
@@ -3356,8 +3366,8 @@ export function GameScreen({
               {/* Pass and play (72, section 4): the handoff. */}
               {handoffTo !== null && state.coop && (
                 <HandoffScreen
-                  name={state.coop.players[handoffTo].name}
-                  colorId={state.coop.players[handoffTo].colorId}
+                  name={playerAt(state.coop, handoffTo).name}
+                  colorId={playerAt(state.coop, handoffTo).colorId}
                   phone={phoneLayout}
                   onContinue={() => dispatch({ type: 'passDevice', player: handoffTo })}
                 />

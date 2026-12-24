@@ -960,7 +960,7 @@ describe('saves (8)', () => {
   }
 
   it('an old Present loads as a Red one of its tier at Quality 3', () => {
-    expect(SAVE_VERSION).toBe(74);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(74);
     const s = older(trailGame(['mom', 'finn']), (raw) => {
       const [mom] = raw.hikers as RawHiker[];
       mom!.inventory.bag.push(

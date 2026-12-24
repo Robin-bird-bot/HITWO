@@ -1,0 +1,15 @@
+/* Online co-op's own pieces (87-online-co-op.md). Stage pixels. */
+.waiting {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 80px;
+  font-family: var(--font-pixel);
+  font-size: 44px;
+  letter-spacing: 0.06em;
+  text-align: center;
+  color: #f1eadb;
+  text-shadow: 4px 4px 0 rgba(0, 0, 0, 0.5);
+}

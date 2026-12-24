@@ -158,7 +158,12 @@ import {
 import { useSelectPrefs } from './selectPrefs';
 import { boxOf, fromScreen, fromScreenBox } from '../app/fromScreen';
 import { CategoryIcon, ColorTag, KeyIcon, Padlock, SpotColorTag } from './parts';
-import { SpotColorsContext, SpotInfo, SpotLabelsContext } from './spotColorsContext';
+import {
+  SpotColorsContext,
+  SpotInfo,
+  SpotLabelsContext,
+  TakenSpotsContext,
+} from './spotColorsContext';
 import { WhoHasChips } from './WhoHasChips';
 import { OwnerTag, PlayersBar, type SelectPlayer } from '../coop/PlayersBar';
 import coopStyles from '../coop/coop.module.css';
@@ -174,6 +179,21 @@ import {
   type HasHiker,
 } from '../coop/coopSetup';
 import type { PlayerIndex } from '../../engine/coop';
+import {
+  canGiveSpot,
+  colorsOf,
+  GIVE_HINT,
+  hasThem,
+  mergeStarts,
+  mineOp,
+  onlineButton,
+  ownStarts,
+  spotTakes,
+  takenName,
+  theirName,
+  waitingForName,
+  type OnlineSelect,
+} from '../online/onlineSelect';
 import { ComputerBox } from '../stage/ComputerBox';
 import { usePhoneStage, useStage, useStageSize } from '../stage/StageContext';
 import { LIFT, listWidth, phoneCard, phoneColumns, sortWords, tileTap } from './phone/layout';
@@ -205,6 +225,10 @@ export interface Selection {
 export interface CoopSelect {
   players: readonly [SelectPlayer, SelectPlayer];
 }
+
+/** A pass and play player (`PlayerIndex` reaches 3 for online; pass and play has two). */
+const coopPlayer = (coop: CoopSelect | undefined, p: PlayerIndex): SelectPlayer | undefined =>
+  (coop?.players as readonly SelectPlayer[] | undefined)?.[p];
 
 /**
  * What Hiker Select needs from the pass: its unlocks, dev mode, its keys and
@@ -255,6 +279,7 @@ export function HikerSelect({
   team = NO_TEAM,
   colors,
   coop,
+  online,
   onStart,
   onBack,
 }: {
@@ -265,6 +290,8 @@ export function HikerSelect({
   colors?: SpotColors;
   /** Pass and play (72, section 2): the players bar and spots that belong to players. */
   coop?: CoopSelect;
+  /** Online co-op (87, section 3): the room's four spots, on every device at once. */
+  online?: OnlineSelect | undefined;
   /** The run's hikers, in spot order, in their spot colors. */
   onStart(hikers: HikerSetup[], selection: Selection): void;
   onBack(): void;
@@ -282,6 +309,7 @@ export function HikerSelect({
           team={team}
           colors={colors}
           coop={coop}
+          online={online}
           onStart={onStart}
           onBack={onBack}
         />
@@ -352,6 +380,7 @@ function SelectScreen({
   team,
   colors,
   coop,
+  online,
   onStart,
   onBack,
 }: {
@@ -360,6 +389,7 @@ function SelectScreen({
   team: Team;
   colors: SpotColors | undefined;
   coop: CoopSelect | undefined;
+  online: OnlineSelect | undefined;
   onStart(hikers: HikerSetup[], selection: Selection): void;
   onBack(): void;
 }) {
@@ -374,27 +404,81 @@ function SelectScreen({
   const lock = useCallback((id: string) => lockOf(id, unlocked, dev), [unlocked, dev]);
   const isOpen = useCallback((id: string) => lock(id) === 'open', [lock]);
   // Pass and play (72, section 2): each spot's player, and each player's one color.
-  const [owners, setOwners] = useState<PlayerIndex[]>(() => [
+  const [ownOwners, setOwners] = useState<PlayerIndex[]>(() => [
     ...(remembered?.owners ?? START_OWNERS),
   ]);
+  const owners = online ? (online.shared.owners as PlayerIndex[]) : ownOwners;
   // Pass and play (74, section 1.3): each player has their own pass's hikers (and the
   // starters), and a hiker goes only in a spot whose player has them.
   const has = useCallback<HasHiker>(
-    (p, id) => !coop || lockOf(id, coop.players[p].unlocked ?? [], dev) === 'open',
+    (p, id) => !coop || lockOf(id, coopPlayer(coop, p)?.unlocked ?? [], dev) === 'open',
     [coop, dev],
   );
+  // Online (87, section 3): only this player's own spots, and nobody another player has.
+  const shared = online?.shared;
+  const seat = online?.seat ?? 0;
   const fits = useMemo<Fits | undefined>(
-    () => (coop ? spotFitsOf(owners, has) : undefined),
-    [coop, owners, has],
+    () =>
+      shared
+        ? (id, spot) => spotTakes(shared, seat, id, spot)
+        : coop
+          ? spotFitsOf(owners, has)
+          : undefined,
+    [shared, seat, coop, owners, has],
   );
   // A remembered party (TRY AGAIN) keeps only hikers this pass (in pass and play, the
   // spot's player) can pick.
-  const [party, setParty] = useState<Party>(
+  const [ownParty, setOwnParty] = useState<Party>(
     () =>
       remembered?.party.map((id, i) => (id && isOpen(id) && (!fits || fits(id, i)) ? id : null)) ??
       EMPTY_PARTY,
   );
-  const [starts, setStarts] = useState<Starts>(remembered?.starts ?? {});
+  const [ownPicks, setStarts] = useState<Starts>(
+    () =>
+      remembered?.starts ??
+      // Back in the room (from How Hard? or packing): the paths it has.
+      (shared ? ownStarts(shared.party, shared, seat, shared.starts) : {}),
+  );
+  /**
+   * Online, the party is the room's: a change is sent, and shows at once
+   * (session.ts, `shownSelect`). The paths are picked here, on any hiker, and
+   * sent with this player's own.
+   */
+  const party = shared ? shared.party : ownParty;
+  const starts = useMemo<Starts>(
+    () => (shared ? mergeStarts(shared, seat, ownPicks) : ownPicks),
+    [shared, seat, ownPicks],
+  );
+  const room = useRef({ online, picks: ownPicks });
+  useEffect(() => {
+    room.current = { online, picks: ownPicks };
+  });
+  const setParty = useCallback((change: Party | ((p: Party) => Party)) => {
+    const { online: o, picks } = room.current;
+    if (!o) {
+      setOwnParty(change);
+      return;
+    }
+    const now = o.now();
+    if (!now) return;
+    const next = typeof change === 'function' ? change(now.party) : change;
+    const op = mineOp(now, o.seat, next, picks);
+    if (op) o.send(op);
+  }, []);
+  // A path picked for one of this player's hikers: sent once (one the host won't have isn't sent again).
+  const wantStarts = shared ? JSON.stringify(ownStarts(shared.party, shared, seat, ownPicks)) : '';
+  const haveStarts = shared
+    ? JSON.stringify(ownStarts(shared.party, shared, seat, shared.starts))
+    : '';
+  const sentStarts = useRef('');
+  useEffect(() => {
+    const { online: o, picks } = room.current;
+    if (!o || wantStarts === haveStarts || wantStarts === sentStarts.current) return;
+    sentStarts.current = wantStarts;
+    const now = o.now();
+    const op = now && mineOp(now, o.seat, now.party, picks);
+    if (op) o.send(op);
+  }, [wantStarts, haveStarts]);
   // The spots' player colors (19.3): the pass's, or the defaults swapped here (the tutorial).
   const [ownColors, setOwnColors] = useState<readonly PlayerColorId[]>(DEFAULT_PLAYER_COLORS);
   const [coopColors, setCoopColors] = useState<[PlayerColorId, PlayerColorId]>(
@@ -404,17 +488,23 @@ function SelectScreen({
         coop?.players[1].colorId ?? 'blue',
       ],
   );
-  const coopPlayers = useMemo(
+  const roomPlayers = online?.players;
+  const coopPlayers = useMemo<readonly SelectPlayer[] | null>(
     () =>
-      coop
-        ? ([
+      roomPlayers ??
+      (coop
+        ? [
             { ...coop.players[0], colorId: coopColors[0] },
             { ...coop.players[1], colorId: coopColors[1] },
-          ] as const)
-        : null,
-    [coop, coopColors],
+          ]
+        : null),
+    [roomPlayers, coop, coopColors],
   );
-  const spotColors = coop ? spotColorsOf(owners, coopColors) : (colors?.spots ?? ownColors);
+  const spotColors = shared
+    ? spotColorsOf(owners, colorsOf(shared))
+    : coop
+      ? spotColorsOf(owners, coopColors)
+      : (colors?.spots ?? ownColors);
   const ownedColors = colors?.owned ?? DEFAULT_PLAYER_COLORS;
   const pickColor = (spot: number, id: PlayerColorId) => {
     if (colors) colors.onPick(spot, id);
@@ -433,14 +523,14 @@ function SelectScreen({
   const hidden = useMemo(() => hiddenFor(hiddenJson, grouping), [hiddenJson, grouping]);
   const groupPlayers = useMemo(
     () =>
-      coopPlayers
-        ? ([0, 1] as const).map((p) => ({
-            name: coopPlayers[p].name,
-            color: playerColor(coopPlayers[p].colorId).shade,
-            has: (id: string) => has(p, id),
+      coopPlayers && !online
+        ? coopPlayers.map((who, p) => ({
+            name: who.name,
+            color: playerColor(who.colorId).shade,
+            has: (id: string) => has(p as PlayerIndex, id),
           }))
         : null,
-    [coopPlayers, has],
+    [coopPlayers, online, has],
   );
   const { groups, categories } = useMemo(
     () =>
@@ -487,7 +577,9 @@ function SelectScreen({
     const pick = pickTeam(lineup, isOpen, Math.random, fits);
     setParty(pick.party);
     setStarts(pick.starts);
-    const lines = [...new Set(pick.missing.map((m) => noneFit(m.cls)))];
+    // Online, only this player's own spots are theirs to fill.
+    const missing = pick.missing.filter((m) => !online || owners[m.spot] === seat);
+    const lines = [...new Set(missing.map((m) => noneFit(m.cls)))];
     if (lines.length) setTeamNote((t) => ({ lines, n: (t?.n ?? 0) + 1 }));
   };
   useEffect(() => () => unlockTimers.current.forEach((t) => window.clearTimeout(t)), []);
@@ -519,6 +611,7 @@ function SelectScreen({
     sfx('ui.unlock');
     const done = () => {
       onUnlock(id, key);
+      online?.send({ op: 'unlocked', ids: [id] });
       setUnlocking(null);
       setJoined((j) => ({ text: `${nameOf(id)} has joined your hikers!`, n: (j?.n ?? 0) + 1 }));
     };
@@ -705,7 +798,13 @@ function SelectScreen({
    * hiker from another spot stays put instead of leaving the party.
    */
   const refusal = (id: string, spot: number) =>
-    coop ? refusalOf(party, owners, id, spot, has) : null;
+    online && fits
+      ? canPlace(party, id, spot, isOpen, fits)
+        ? null
+        : { hiker: id, player: owners[spot] ?? 0 }
+      : coop
+        ? refusalOf(party, owners, id, spot, has)
+        : null;
   const [refused, setRefused] = useState<{ spot: number; n: number } | null>(null);
   useEffect(() => {
     if (!refused) return;
@@ -714,7 +813,7 @@ function SelectScreen({
   }, [refused]);
   const notUnlocked = (hikerId: string, player: PlayerIndex) =>
     setTeamNote((t) => ({
-      lines: [notUnlockedWords(nameOf(hikerId), coop?.players[player].name ?? '')],
+      lines: [notUnlockedWords(nameOf(hikerId), coopPlayer(coop, player)?.name ?? '')],
       n: (t?.n ?? 0) + 1,
     }));
   const spots = useDrop('spot', {
@@ -728,7 +827,8 @@ function SelectScreen({
       if (why) {
         sfx('ui.error');
         setRefused((r) => ({ spot: Number(arg), n: (r?.n ?? 0) + 1 }));
-        notUnlocked(why.hiker, why.player);
+        // Online, another player's spot only shakes: its tag says whose it is.
+        if (!online) notUnlocked(why.hiker, why.player);
         return;
       }
       if (p.spot === null) sfx('select.add');
@@ -762,12 +862,17 @@ function SelectScreen({
   /** Enter, a double-click or a double tap: into the first open spot, with the drop's sweep (69). */
   const addHiker = useCallback(
     (id: string, start?: string) => {
+      const o = room.current.online;
+      if (o && takenName(o, id) !== null) {
+        sfx('ui.error');
+        return;
+      }
       sfx('select.add');
       setParty((q) => add(q, id, isOpen, fits));
       withStart(id, start);
       setSwept({ id, to: 'spot' });
     },
-    [isOpen, fits, withStart],
+    [isOpen, fits, withStart, setParty],
   );
   /**
    * The lifted card's button (69, section 2): ADD TO PARTY puts the hiker in
@@ -775,16 +880,22 @@ function SelectScreen({
    * there; TAKE OUT takes them out, and the card goes back to its list card.
    * Each gives where the card lands (null: its own place).
    */
-  const liftButton: LiftButton = lifted
-    ? liftButtonFor(
-        party,
-        lifted.hikerId,
-        lock(lifted.hikerId),
-        isOpen,
-        fits,
-        coop?.players.find((_, p) => has(p as PlayerIndex, lifted.hikerId))?.name,
-      )
-    : null;
+  const liftedTaken = lifted && online ? takenName(online, lifted.hikerId) : null;
+  const liftButton: LiftButton =
+    liftedTaken !== null
+      ? { kind: 'theirs', player: liftedTaken }
+      : lifted
+        ? liftButtonFor(
+            party,
+            lifted.hikerId,
+            lock(lifted.hikerId),
+            isOpen,
+            fits,
+            online
+              ? online.players[seat]?.name
+              : coop?.players.find((_, p) => has(p as PlayerIndex, lifted.hikerId))?.name,
+          )
+        : null;
   const addLifted = (): Rect | null => {
     if (!lifted || liftButton?.kind !== 'add') return null;
     const next = addFromLift(party, starts, lifted.hikerId, lifted.start, perPath, isOpen, fits);
@@ -829,19 +940,52 @@ function SelectScreen({
   // Pass and play (74, section 1.3): who has each hiker, for the cards' chips.
   const whoHas = useMemo(
     () =>
-      coopPlayers ? (id: string) => coopPlayers.filter((_, p) => has(p as PlayerIndex, id)) : null,
-    [coopPlayers, has],
+      coopPlayers && !online
+        ? (id: string) => coopPlayers.filter((_, p) => has(p as PlayerIndex, id))
+        : null,
+    [coopPlayers, online, has],
   );
   const startTitle = members(party).some((id) => needsStart(id, starts))
     ? 'Pick a starting trait for each hiker first.'
     : undefined;
   // The phone's picked cards name their player (72, section 2).
   const spotLabels = useMemo(
-    () => (coopPlayers ? owners.map((o) => coopPlayers[o].name.toUpperCase()) : null),
+    () => (coopPlayers ? owners.map((o) => (coopPlayers[o]?.name ?? '').toUpperCase()) : null),
     [coopPlayers, owners],
+  );
+  // Online: whose each spot is, when it's another player's (their hikers can't be picked).
+  const theirSpots = useMemo(
+    () => (online ? owners.map((_, i) => theirName(online, i)) : null),
+    [online, owners],
+  );
+  const takenTags = useMemo(
+    () => theirSpots?.map((name) => (name === null ? null : hasThem(name))) ?? null,
+    [theirSpots],
   );
   const coopReady = !coop || eachHasHiker(party, owners);
   const startTitle2 = coopReady ? startTitle : 'Each player needs a hiker.';
+  /** An empty spot this player can fill. */
+  const anyEmpty = party.some((id, i) => !id && !theirSpots?.[i]);
+  // Online: READY for a joiner, GO for the host once everyone is (87, section 3).
+  const roomGo = online ? onlineButton(online) : null;
+  const pressRoomGo = () => {
+    if (!online || !roomGo?.act) return;
+    if (roomGo.act === 'go') online.send({ op: 'stage', stage: 'level' });
+    else online.send({ op: 'ready', on: roomGo.act === 'ready' });
+  };
+  const startButton = roomGo
+    ? {
+        label: roomGo.label,
+        disabled: !roomGo.act,
+        title: roomGo.act ? undefined : startTitle,
+        onClick: pressRoomGo,
+      }
+    : {
+        label: startLabel(party),
+        disabled: !canStart(party, starts) || !coopReady,
+        title: startTitle2,
+        onClick: () => startHike(),
+      };
   const startHike = () =>
     coop
       ? onStart(withPlayers(startingParty(party, starts, spotColors), party, owners), {
@@ -858,15 +1002,22 @@ function SelectScreen({
         hikerName={party[i] ? nameOf(party[i]) : null}
         owner={owners[i] ?? 0}
         players={coopPlayers}
-        onOwner={(p) => {
-          // A player who doesn't have the spot's hiker: they come out (74, section 1.3).
-          const next = handOver(party, owners, i, p, has);
-          setOwners(next.owners);
-          if (next.out) {
-            setParty(next.party);
-            notUnlocked(next.out, p);
-          }
-        }}
+        {...(online ? { hint: GIVE_HINT } : {})}
+        onOwner={
+          online
+            ? canGiveSpot(online, i)
+              ? (p) => online.send({ op: 'owner', spot: i, player: p })
+              : undefined
+            : (p) => {
+                // A player who doesn't have the spot's hiker: they come out (74, section 1.3).
+                const next = handOver(party, owners, i, p, has);
+                setOwners(next.owners);
+                if (next.out) {
+                  setParty(next.party);
+                  notUnlocked(next.out, p);
+                }
+              }
+        }
         {...(className ? { className } : {})}
       />
     ) : undefined;
@@ -875,7 +1026,12 @@ function SelectScreen({
       <PlayersBar
         players={coopPlayers}
         compact={compact}
-        onColor={(p, id) => setCoopColors((c) => (p === 0 ? [id, c[1]] : [c[0], id]))}
+        onColor={(p, id) =>
+          online
+            ? online.send({ op: 'color', colorId: id })
+            : setCoopColors((c) => (p === 0 ? [id, c[1]] : [c[0], id]))
+        }
+        {...(online ? { mine: seat, ready: online.shared.ready, line: null } : {})}
       />
     ) : null;
   /**
@@ -944,7 +1100,7 @@ function SelectScreen({
   return (
     <PathsContext.Provider value={opener}>
       <SpotColorsContext.Provider value={spotColors}>
-        <SpotInfo labels={spotLabels} whoHas={whoHas}>
+        <SpotInfo labels={spotLabels} whoHas={whoHas} taken={takenTags}>
           <div
             ref={screenRef}
             className={styles.screen}
@@ -963,7 +1119,7 @@ function SelectScreen({
                 <PhoneTop
                   width={stage.width}
                   onBack={onBack}
-                  random={{ disabled: !party.includes(null), onClick: fillEmpty }}
+                  random={{ disabled: !anyEmpty, onClick: fillEmpty }}
                   onTeam={openTeam}
                   keys={{
                     on: keyMode,
@@ -971,11 +1127,7 @@ function SelectScreen({
                     wallet: dev || !wallet ? null : wallet,
                     onClick: () => setKeyMode((k) => !k),
                   }}
-                  start={{
-                    disabled: !canStart(party, starts) || !coopReady,
-                    title: startTitle2,
-                    onClick: startHike,
-                  }}
+                  start={{ ...startButton, label: roomGo ? roomGo.label : null }}
                 />
                 <PartyTiles
                   party={party}
@@ -993,6 +1145,7 @@ function SelectScreen({
                   {...(coopPlayers
                     ? { tag: (i: number) => ownerTag(i, coopStyles.ownerInline) }
                     : {})}
+                  {...(theirSpots ? { theirs: theirSpots } : {})}
                   onTap={(i) => {
                     const tap = tileTap(party, i);
                     if (!tap) return;
@@ -1057,7 +1210,7 @@ function SelectScreen({
               </>
             ) : (
               <>
-                <header className={styles.top}>
+                <header className={styles.top} data-online={online ? '' : undefined}>
                   <h1 className={styles.heading}>CHOOSE YOUR HIKERS</h1>
                   {playersBar(false) ?? (
                     <p className={styles.help}>
@@ -1074,7 +1227,7 @@ function SelectScreen({
                   <button
                     type="button"
                     className={styles.random}
-                    disabled={!party.includes(null)}
+                    disabled={!anyEmpty}
                     onClick={fillEmpty}
                   >
                     RANDOM
@@ -1125,12 +1278,13 @@ function SelectScreen({
                   <button
                     type="button"
                     className={styles.start}
-                    disabled={!canStart(party, starts) || !coopReady}
+                    disabled={startButton.disabled}
                     data-sound="select.go"
-                    title={startTitle2}
-                    onClick={startHike}
+                    data-waiting={roomGo?.act === 'unready' || undefined}
+                    title={startButton.title}
+                    onClick={startButton.onClick}
                   >
-                    {startLabel(party)}
+                    {startButton.label}
                   </button>
                 </div>
 
@@ -1165,6 +1319,7 @@ function SelectScreen({
                         })
                       }
                       tag={ownerTag(i)}
+                      theirs={theirSpots?.[i] ?? null}
                     />
                   ))}
                 </div>
@@ -1850,15 +2005,18 @@ export const ListCard = memo(function ListCard({
     window.clearTimeout(wait.current);
     onAdd(hikerId, start);
   };
+  const spot = spotOf(party, hikerId);
+  const takenTags = useContext(TakenSpotsContext);
+  // Online (87, section 3): another player's hiker stays put.
+  const still = locked || (spot >= 0 && !!takenTags?.[spot]);
   const drag = useDrag(
-    locked ? null : { kind: 'pick', hikerId, spot: null, copy, ...(start ? { start } : {}) },
-    locked ? null : phoneStage ? (
+    still ? null : { kind: 'pick', hikerId, spot: null, copy, ...(start ? { start } : {}) },
+    still ? null : phoneStage ? (
       <TileGhost hikerId={hikerId} start={start} />
     ) : (
       <SelectGhost hikerId={hikerId} start={start} />
     ),
   );
-  const spot = spotOf(party, hikerId);
   const spotColors = useContext(SpotColorsContext);
   const spotLabels = useContext(SpotLabelsContext);
   // Built only near the screen (66, section 3); always while dragged, lifted, sweeping, focused or chosen.
@@ -1871,6 +2029,9 @@ export const ListCard = memo(function ListCard({
     },
   };
   const inWay = spot < 0 && !locked ? blocker(party, hikerId) : undefined;
+  // Online (87, section 3): another player has them (or another version of them).
+  const takenSpot = spot >= 0 ? spot : inWay ? spotOf(party, inWay) : -1;
+  const taken = takenTags?.[takenSpot] ?? null;
   // One card per path: once the hiker is in, their other starts grey out.
   const otherStart = spot >= 0 && !!start && starts[hikerId] !== start;
   const corner = difficulty !== undefined && (
@@ -1937,7 +2098,7 @@ export const ListCard = memo(function ListCard({
   }
   const startTree = start ? cardFor(hikerId)?.paths.find((p) => p.id === start) : undefined;
   // The phone's chosen look (71, section 10.3): the spot's tag and outline, not dimmed.
-  const picked = phoneStage && spot >= 0 && !otherStart;
+  const picked = phoneStage && spot >= 0 && !otherStart && !taken;
   return (
     <div
       ref={nearRef}
@@ -1951,7 +2112,9 @@ export const ListCard = memo(function ListCard({
     >
       <div
         className={styles.cellCard}
-        data-dim={(phoneStage ? otherStart : spot >= 0) || !!inWay || keyMode || undefined}
+        data-dim={
+          (phoneStage ? otherStart : spot >= 0) || !!inWay || !!taken || keyMode || undefined
+        }
         data-lifted={dragged || undefined}
         data-sweep={sweep || undefined}
         data-lift-key={liftKey}
@@ -1976,8 +2139,14 @@ export const ListCard = memo(function ListCard({
           {startTree.name.replace(/ (Path|Trail|Loop)$/, '').toUpperCase()} START
         </span>
       )}
+      {taken && (
+        <ColorTag className={styles.tag} colorId={spotColors[takenSpot]}>
+          {taken}
+        </ColorTag>
+      )}
       {spot >= 0 &&
         !otherStart &&
+        !taken &&
         (phoneStage ? (
           <ColorTag className={styles.pickedTag} colorId={spotColors[spot]}>
             {spotLabels?.[spot] ?? `HIKER ${spot + 1}`}
@@ -1987,7 +2156,7 @@ export const ListCard = memo(function ListCard({
             IN PARTY
           </ColorTag>
         ))}
-      {inWay && <span className={styles.tag}>{inWayWords(nameOf(inWay))}</span>}
+      {inWay && !taken && <span className={styles.tag}>{inWayWords(nameOf(inWay))}</span>}
       {!up && <WhoHasChips hikerId={hikerId} phone={phoneStage} />}
       {dragged && <span className={styles.outline} />}
       {corner}
@@ -2371,10 +2540,13 @@ export function Spot({
   up,
   onLift,
   tag,
+  theirs = null,
 }: {
   index: number;
   /** Pass and play (72, section 2): the spot's player tag, in place of its color tag. */
   tag?: ReactNode;
+  /** Online (87, section 3): another player's spot, by name, only to look at. */
+  theirs?: string | null;
   /** The spot's player color (19.3). */
   colorId: PlayerColorId;
   ownedColors: readonly PlayerColorId[];
@@ -2400,9 +2572,10 @@ export function Spot({
   const color = playerColor(colorId).shade;
   const data = hikerId ? cardFor(hikerId) : undefined;
   const phone = useIsPhone();
+  const mine = theirs === null;
   const drag = useDrag(
-    hikerId ? { kind: 'pick', hikerId, spot: index } : null,
-    hikerId ? <SelectGhost hikerId={hikerId} start={start} /> : null,
+    hikerId && mine ? { kind: 'pick', hikerId, spot: index } : null,
+    hikerId && mine ? <SelectGhost hikerId={hikerId} start={start} /> : null,
   );
   return (
     <div
@@ -2410,8 +2583,9 @@ export function Spot({
       style={{ '--c': color } as CSSProperties}
       // A chosen card and its color keep moving with Lighter effects on (68, section 3).
       data-keep-moving=""
-      data-glow={dragging || undefined}
+      data-glow={(dragging && mine) || undefined}
       data-full={!!data || undefined}
+      data-theirs={!mine || undefined}
       // Where ADD TO PARTY's card lands before the spot's own card is drawn (69, section 2).
       data-spot={index}
       data-leaving={leaving || undefined}
@@ -2445,27 +2619,34 @@ export function Spot({
             onPress={onLift}
             className={styles.spotCard}
             tips
-            {...(data.trees ? { pick: { start, onPick: onPickStart, urge: true } } : {})}
+            {...(data.trees && mine ? { pick: { start, onPick: onPickStart, urge: true } } : {})}
+            {...(!mine && start ? { start } : {})}
           />
-          <button
-            type="button"
-            className={styles.removeButton}
-            aria-label={`Take ${data.name} out of the party`}
-            title="Take out of the party"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={onRemove}
-          >
-            <Icon name="x" size={14} strokeWidth={3} />
-          </button>
-          {data.trees && !start && <span className={styles.pickHint}>PICK A STARTING TRAIT</span>}
+          {mine && (
+            <button
+              type="button"
+              className={styles.removeButton}
+              aria-label={`Take ${data.name} out of the party`}
+              title="Take out of the party"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={onRemove}
+            >
+              <Icon name="x" size={14} strokeWidth={3} />
+            </button>
+          )}
+          {data.trees && !start && mine && (
+            <span className={styles.pickHint}>PICK A STARTING TRAIT</span>
+          )}
         </div>
-      ) : (
+      ) : mine ? (
         <div className={styles.empty}>
           <span className={styles.plus}>
             <Icon name="plus" size={24} strokeWidth={2.6} />
           </span>
           {emptySpotWords(phone)}
         </div>
+      ) : (
+        <div className={styles.empty}>{waitingForName(theirs)}</div>
       )}
       {hovered && <div className={styles.dropHere}>{data ? 'DROP TO SWAP' : 'DROP TO ADD'}</div>}
     </div>

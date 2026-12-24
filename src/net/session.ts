@@ -1,33 +1,46 @@
 /**
- * Play Together's state (61-play-together-test.md, sections 4 to 6): a pure
- * reducer whose states are the screens, a driver that runs it with links and
- * timers, and `usePlayTogether()`, the hook the screens use.
+ * Play Together's state (61-play-together-test.md, sections 4 to 6;
+ * 87-online-co-op.md, sections 2 and 3): a pure reducer whose states are the
+ * screens, a driver that runs it with links and timers, and the online
+ * store's hook (onlineStore.ts).
  *
  * The flow: `pick` → `hosting` (the code shown, waiting) or `joining`
- * (typing) → `connecting` → `lobby` (both in) → `test` → back to `lobby`;
- * `lost` from a linked state; `hostLeft` for the joiner when the host says
- * `bye`. LEAVE and CANCEL say `bye` and go back to `pick`, except the host's
- * LEAVE in the test, which ends it for both (`back`).
+ * (typing) → `connecting` → `lobby` (2 to 4 in) → `test` or `select`
+ * (Hiker Select online) → back to `lobby`; `lost` from a linked state;
+ * `hostLeft` for a joiner when the host says `bye`. LEAVE and CANCEL say
+ * `bye` and go back to `pick`, except the host's LEAVE in the test and BACK
+ * in Hiker Select, which end those for everyone (`back`).
+ *
+ * The room is a star (87, section 2): the host has a link to each joiner and
+ * passes on what each needs. `seats` are the players, the host first; `conn`
+ * and its pings are this device's main link (a joiner's to the host, the
+ * host's to the first joiner).
  *
  * The reducer returns the next state and what to do (send, close, open a
  * room, join): the driver does those. `pos` messages skip the reducer (30 a
  * second would redraw the screens for nothing): the test reads them through
  * `onPos`.
  */
-import { useEffect, useState, useSyncExternalStore } from 'react';
 import { BALANCE } from '../config/balance';
 import { hostLocal, joinLocal } from './localLink';
 import { addRoundTrip, averagePing } from './ping';
-import { startPretend, type PretendOptions } from './pretend';
 import {
   fixJoinerColor,
   helloOf,
   sameVersion,
   PROTOCOL_VERSION,
+  type LobbySpot,
   type Msg,
   type PlayerCard,
 } from './protocol';
 import { makeRoomCode, readRoomCode, sameRoom, type RoomCode } from './roomCode';
+import {
+  applySelect,
+  hearSelect,
+  newSelect,
+  type SelectOp,
+  type SelectShared,
+} from './selectRules';
 import {
   JoinFailure,
   type JoinFailReason,
@@ -39,9 +52,10 @@ import {
 } from './transport';
 
 const T = BALANCE.together;
+const O = BALANCE.online;
 
 export type Screen =
-  'pick' | 'hosting' | 'joining' | 'connecting' | 'lobby' | 'test' | 'lost' | 'hostLeft';
+  'pick' | 'hosting' | 'joining' | 'connecting' | 'lobby' | 'test' | 'select' | 'lost' | 'hostLeft';
 
 export type Role = 'host' | 'joiner';
 
@@ -51,6 +65,20 @@ export type JoinError = JoinFailReason | 'full' | 'version';
 /** Where joining is (65 §4): finding the room, found it, or connecting for a while. */
 export type JoinStep = 'finding' | 'found' | 'still';
 
+/** A player in the room (87, section 2). */
+export interface Seat {
+  card: PlayerCard;
+  /** The host's link to them; null on a joiner's device (but the host's own link), and for this device. */
+  conn: number | null;
+  kind: LinkKind | null;
+  /** The last round trips (ms), the host's own measure. */
+  pings: readonly number[];
+  /** Their average ping, as the chip shows it. */
+  ping: number | null;
+  /** The Locked hikers their pass has opened (the host knows everyone's; a joiner its own). */
+  unlocked: readonly string[];
+}
+
 export interface SessionState {
   screen: Screen;
   role: Role | null;
@@ -58,14 +86,18 @@ export interface SessionState {
   /** The joining box's text. */
   typed: string;
   joinError: JoinError | null;
-  /** This computer's card as the pass gives it, and its spots' colors. */
+  /** This device's card as the pass gives it, its spots' colors and its unlocked hikers. */
   myCard: PlayerCard;
   myColors: readonly string[];
-  /** This computer's card in the room: the joiner's color as the host fixed it. */
+  myUnlocked: readonly string[];
+  /** Everyone in the room, the host first; and which is this device. */
+  seats: readonly Seat[];
+  mySeat: number;
+  /** This device's card in the room: the joiner's color as the host fixed it. */
   me: PlayerCard;
-  /** The other player (kept through Lost the connection and The host left, for their name). */
+  /** The main link's player (kept through Lost the connection and The host left, for their name). */
   other: PlayerCard | null;
-  /** The link to the other player. */
+  /** The main link. */
   conn: number | null;
   kind: LinkKind | null;
   /** The last round trips (ms), and the lowest and highest since the link opened. */
@@ -86,6 +118,11 @@ export interface SessionState {
   details: LinkDetails;
   /** The room is the pretend player's (§9). */
   pretend: boolean;
+  /** Hiker Select online as the host has it (87, section 3), and this device's changes not heard yet. */
+  select: SelectShared | null;
+  asked: readonly { n: number; op: SelectOp }[];
+  /** When the lobby last went out (ms). */
+  lobbySent: number;
 }
 
 const NO_DETAILS: LinkDetails = { relay: null, ice: null, ways: null };
@@ -98,6 +135,12 @@ export type SessionEvent =
   | { type: 'type'; text: string }
   | { type: 'submit'; now: number }
   | { type: 'start' }
+  /** START HIKE: Hiker Select opens on every device. */
+  | { type: 'startHike' }
+  /** A change in Hiker Select. */
+  | { type: 'select'; op: SelectOp }
+  /** The host's: everyone back to the lobby. */
+  | { type: 'toLobby' }
   /** LEAVE, CANCEL, ‹ BACK, OK and Esc: wherever it is, a step back. */
   | { type: 'leave' }
   | { type: 'retry'; now: number }
@@ -110,9 +153,9 @@ export type SessionEvent =
   | { type: 'details'; now: Partial<LinkDetails> }
   | { type: 'msg'; conn: number; msg: Msg; now: number }
   | { type: 'closed'; conn: number }
-  | { type: 'kind'; kind: LinkKind | null }
-  // The clock, every `pingEverySec`: how long the link has been quiet.
-  | { type: 'tick'; now: number; quietMs: number };
+  | { type: 'kind'; conn: number; kind: LinkKind | null }
+  // The clock, every `pingEverySec`: how long each link has been quiet (ms).
+  | { type: 'tick'; now: number; quiet: (conn: number) => number };
 
 /** What the driver does for the reducer. */
 export type Effect =
@@ -130,7 +173,11 @@ export interface Step {
   effects: Effect[];
 }
 
-export function initialSession(card: PlayerCard, colors: readonly string[]): SessionState {
+export function initialSession(
+  card: PlayerCard,
+  colors: readonly string[],
+  unlocked: readonly string[] = [],
+): SessionState {
   return {
     screen: 'pick',
     role: null,
@@ -139,6 +186,9 @@ export function initialSession(card: PlayerCard, colors: readonly string[]): Ses
     joinError: null,
     myCard: card,
     myColors: [...colors],
+    myUnlocked: [...unlocked],
+    seats: [],
+    mySeat: 0,
     me: card,
     other: null,
     conn: null,
@@ -154,21 +204,48 @@ export function initialSession(card: PlayerCard, colors: readonly string[]): Ses
     roomError: null,
     details: NO_DETAILS,
     pretend: false,
+    select: null,
+    asked: [],
+    lobbySent: 0,
   };
 }
 
-/** Back to the start, keeping this computer's card. */
-const fresh = (s: SessionState): SessionState => initialSession(s.myCard, s.myColors);
+/** Back to the start, keeping this device's card. */
+const fresh = (s: SessionState): SessionState => initialSession(s.myCard, s.myColors, s.myUnlocked);
 
-/** A new link: its pings start over. */
+/** The host's own seat, as a room opens. */
+const hostSeat = (s: SessionState): Seat => ({
+  card: s.myCard,
+  conn: null,
+  kind: null,
+  pings: [],
+  ping: null,
+  unlocked: s.myUnlocked,
+});
+
+/** A new main link: its pings start over. */
 const linked = (s: SessionState, conn: number): SessionState => ({
   ...s,
   conn,
+  kind: null,
   pings: [],
   pingLow: null,
   pingHigh: null,
   lostOver: null,
 });
+
+/** The seat a link is, or -1. */
+const seatOfConn = (s: SessionState, conn: number): number =>
+  s.seats.findIndex((x) => x.conn === conn);
+
+/** The host's main link follows the first joiner still in. */
+function withMain(s: SessionState): SessionState {
+  if (s.role !== 'host') return s;
+  const first = s.seats.find((x) => x.conn !== null);
+  if (!first) return { ...s, conn: null };
+  if (first.conn === s.conn) return { ...s, other: first.card };
+  return { ...linked(s, first.conn!), kind: first.kind, pings: first.pings, other: first.card };
+}
 
 /** Whether `now` says anything new. */
 function changes(was: LinkDetails, now: Partial<LinkDetails>): boolean {
@@ -185,9 +262,6 @@ function changes(was: LinkDetails, now: Partial<LinkDetails>): boolean {
   );
 }
 
-const isLinked = (s: SessionState): boolean =>
-  (s.screen === 'lobby' || s.screen === 'test') && s.conn !== null;
-
 /** Joining starts from finding the room (65 §4). */
 const finding = (s: SessionState, code: RoomCode, now: number): SessionState => ({
   ...s,
@@ -202,14 +276,73 @@ const finding = (s: SessionState, code: RoomCode, now: number): SessionState => 
   details: NO_DETAILS,
 });
 
-/** Says `bye` and closes the link, if there is one. */
+/** Every link this device has in the room. */
+const links = (s: SessionState): number[] =>
+  s.role === 'host'
+    ? s.seats.flatMap((x) => (x.conn === null ? [] : [x.conn]))
+    : s.conn === null
+      ? []
+      : [s.conn];
+
+/** Says `bye` and closes every link, if there are any. */
 const byeAndClose = (s: SessionState): Effect[] =>
-  s.conn === null
-    ? []
-    : [
-        { do: 'send', conn: s.conn, msg: { t: 'bye' } },
-        { do: 'close', conn: s.conn },
-      ];
+  links(s).flatMap((conn): Effect[] => [
+    { do: 'send', conn, msg: { t: 'bye' } },
+    { do: 'close', conn },
+  ]);
+
+/** The host says the same to every joiner. */
+const toAll = (s: SessionState, msg: Msg): Effect[] =>
+  links(s).map((conn) => ({ do: 'send', conn, msg }));
+
+/** The lobby to every joiner, each with their own seat (87, section 5.1). */
+function lobbyOut(s: SessionState): Effect[] {
+  const spots: LobbySpot[] = s.seats.map((x) => ({ card: x.card, kind: x.kind, ping: x.ping }));
+  return s.seats.flatMap((x, you): Effect[] =>
+    x.conn === null ? [] : [{ do: 'send', conn: x.conn, msg: { t: 'lobby', you, spots } }],
+  );
+}
+
+/** Whether the host has anyone to play with. */
+export const canStartHike = (s: SessionState): boolean =>
+  s.role === 'host' && s.screen === 'lobby' && s.seats.length > 1;
+
+/**
+ * Hiker Select as this device shows it: the host's word, with this player's
+ * own changes that haven't been heard yet on top, so a pick lands at once.
+ */
+export function shownSelect(s: SessionState): SelectShared | null {
+  const base = s.select;
+  if (!base) return null;
+  const heard = base.heard[s.mySeat] ?? 0;
+  const locks = s.seats.map((x) => x.unlocked);
+  return s.asked
+    .filter((a) => a.n > heard)
+    .reduce((at, a) => applySelect(at, s.mySeat, a.op, locks), base);
+}
+
+/** More unlocked hikers on a player's list (a key used while picking). */
+const withUnlocked = (s: SessionState, seat: number, ids: readonly string[]): SessionState => ({
+  ...s,
+  seats: s.seats.map((x, i) =>
+    i === seat ? { ...x, unlocked: [...new Set([...x.unlocked, ...ids])] } : x,
+  ),
+});
+
+/** The host hears a change in Hiker Select, its own or a joiner's, and tells everyone. */
+function hear(s0: SessionState, seat: number, n: number, op: SelectOp): Step {
+  if (s0.role !== 'host' || s0.screen !== 'select' || !s0.select) return { state: s0, effects: [] };
+  const s = op.op === 'unlocked' ? withUnlocked(s0, seat, op.ids) : s0;
+  const select = hearSelect(
+    s0.select,
+    seat,
+    n,
+    op,
+    s.seats.map((x) => x.unlocked),
+  );
+  const state = { ...s, select };
+  return { state, effects: toAll(state, { t: 'selected', state: select }) };
+}
 
 export function reduce(s: SessionState, e: SessionEvent): Step {
   const to = (state: SessionState, ...effects: Effect[]): Step => ({ state, effects });
@@ -218,13 +351,27 @@ export function reduce(s: SessionState, e: SessionEvent): Step {
     case 'host':
       if (s.screen !== 'pick') return same;
       return to(
-        { ...fresh(s), screen: 'hosting', role: 'host', code: e.code, room: 'starting' },
+        {
+          ...fresh(s),
+          screen: 'hosting',
+          role: 'host',
+          code: e.code,
+          room: 'starting',
+          seats: [hostSeat(s)],
+        },
         { do: 'openHost', code: e.code },
       );
     case 'pretend':
       if (s.screen !== 'pick') return same;
       return to(
-        { ...fresh(s), screen: 'hosting', role: 'host', code: e.code, pretend: true },
+        {
+          ...fresh(s),
+          screen: 'hosting',
+          role: 'host',
+          code: e.code,
+          pretend: true,
+          seats: [hostSeat(s)],
+        },
         { do: 'openPretend' },
       );
     case 'join':
@@ -240,14 +387,43 @@ export function reduce(s: SessionState, e: SessionEvent): Step {
     }
     case 'start':
       if (s.role !== 'host' || s.screen !== 'lobby' || s.conn === null) return same;
-      return to({ ...s, screen: 'test' }, { do: 'send', conn: s.conn, msg: { t: 'start' } });
+      return to({ ...s, screen: 'test' }, ...toAll(s, { t: 'start' }));
+    case 'startHike': {
+      if (!canStartHike(s)) return same;
+      const select = newSelect(s.seats.map((x) => x.card.colorId));
+      return to(
+        { ...s, screen: 'select', select, asked: [] },
+        ...toAll(s, { t: 'selected', state: select }),
+      );
+    }
+    case 'select': {
+      if (s.screen !== 'select' || !s.select) return same;
+      if (s.role === 'host') return hear(s, 0, 0, e.op);
+      if (s.conn === null) return same;
+      const n = Math.max(s.select.heard[s.mySeat] ?? 0, s.asked.at(-1)?.n ?? 0) + 1;
+      const mine = e.op.op === 'unlocked' ? withUnlocked(s, s.mySeat, e.op.ids) : s;
+      return to(
+        { ...mine, asked: [...s.asked, { n, op: e.op }] },
+        { do: 'send', conn: s.conn, msg: { t: 'select', n, op: e.op } },
+      );
+    }
+    case 'toLobby':
+      if (s.role !== 'host' || (s.screen !== 'test' && s.screen !== 'select')) return same;
+      return to({ ...s, screen: 'lobby', select: null, asked: [] }, ...toAll(s, { t: 'back' }));
     case 'leave':
       return leave(s);
     case 'retry':
       if (s.screen !== 'lost' || !s.code) return same;
       if (s.role === 'host') {
         return to(
-          { ...s, screen: 'hosting', other: null, conn: null, lostOver: null },
+          {
+            ...s,
+            screen: 'hosting',
+            other: null,
+            conn: null,
+            lostOver: null,
+            seats: s.seats.slice(0, 1),
+          },
           s.pretend ? { do: 'openPretend' } : { do: 'openHost', code: s.code },
         );
       }
@@ -269,7 +445,7 @@ export function reduce(s: SessionState, e: SessionEvent): Step {
       }
       return to(
         { ...s, conn: e.conn },
-        { do: 'send', conn: e.conn, msg: helloOf(s.myCard, s.myColors) },
+        { do: 'send', conn: e.conn, msg: helloOf(s.myCard, s.myColors, s.myUnlocked) },
       );
     case 'joinFailed':
       if (s.screen !== 'connecting') return same;
@@ -287,46 +463,113 @@ export function reduce(s: SessionState, e: SessionEvent): Step {
     case 'msg':
       return onMsg(s, e.conn, e.msg, e.now);
     case 'closed':
+      if (s.role === 'host') return seatOfConn(s, e.conn) < 0 ? same : dropSeat(s, e.conn, 'lost');
       if (e.conn !== s.conn) return same;
       if (s.screen === 'connecting') {
         return to({ ...s, screen: 'joining', joinError: 'unreachable', conn: null });
       }
-      if (s.screen === 'lobby' || s.screen === 'test') {
-        return to({ ...s, screen: 'lost', lostOver: s.screen, conn: null });
-      }
-      return to({ ...s, conn: null });
-    case 'kind':
-      return e.kind === s.kind ? same : to({ ...s, kind: e.kind });
+      return isIn(s) ? to(lose(s)) : to({ ...s, conn: null });
+    case 'kind': {
+      const seat = seatOfConn(s, e.conn);
+      const main = e.conn === s.conn && e.kind !== s.kind;
+      if (!main && (seat < 0 || s.seats[seat]!.kind === e.kind)) return same;
+      return to({
+        ...s,
+        ...(e.conn === s.conn ? { kind: e.kind } : {}),
+        seats: s.seats.map((x, i) => (i === seat ? { ...x, kind: e.kind } : x)),
+      });
+    }
     case 'tick':
-      if (s.screen === 'connecting' && e.now - s.joinSince >= T.joinGiveUpSec * 1000) {
-        return to(
-          {
-            ...s,
-            screen: 'joining',
-            // Found, but never linked; one that linked and said nothing is something else.
-            joinError: s.joinStep !== 'finding' && s.conn === null ? 'noPath' : 'unreachable',
-            conn: null,
-          },
-          { do: 'cancelJoin' },
-          ...(s.conn === null ? [] : [{ do: 'close', conn: s.conn } as const]),
-        );
-      }
-      if (
-        s.screen === 'connecting' &&
-        s.joinStep === 'found' &&
-        e.now - s.foundSince >= T.stillConnectingSec * 1000
-      ) {
-        return to({ ...s, joinStep: 'still' });
-      }
-      if (!isLinked(s) || s.conn === null) return same;
-      if (e.quietMs >= T.lostAfterSec * 1000) {
-        return to(
-          { ...s, screen: 'lost', lostOver: s.screen === 'test' ? 'test' : 'lobby', conn: null },
-          { do: 'close', conn: s.conn },
-        );
-      }
-      return to(s, { do: 'send', conn: s.conn, msg: { t: 'ping', id: e.now } });
+      return tick(s, e.now, e.quiet);
   }
+}
+
+/** In the room with everyone: the lobby, the test or Hiker Select. */
+const isIn = (s: SessionState): boolean =>
+  s.screen === 'lobby' || s.screen === 'test' || s.screen === 'select';
+
+/** Lost the connection, over the test when it was lost there. */
+const lose = (s: SessionState): SessionState => ({
+  ...s,
+  screen: 'lost',
+  lostOver: s.screen === 'test' ? 'test' : 'lobby',
+  conn: null,
+  select: null,
+  asked: [],
+});
+
+/**
+ * The host: a joiner is gone, by leaving (`bye`) or losing the link. The
+ * others move up a spot and carry on; Hiker Select goes back to the lobby,
+ * as its spots were shared out for one more. Losing the only one shows Lost
+ * the connection.
+ */
+function dropSeat(s: SessionState, conn: number, how: 'bye' | 'lost'): Step {
+  const seats = s.seats.filter((x) => x.conn !== conn);
+  const gone = s.seats.find((x) => x.conn === conn)?.card ?? null;
+  const alone = seats.length < 2;
+  const close: Effect[] = how === 'bye' ? [{ do: 'close', conn }] : [];
+  if (!isIn(s)) return { state: withMain({ ...s, seats }), effects: close };
+  if (alone && how === 'lost') {
+    return { state: { ...lose(s), seats, other: gone }, effects: [] };
+  }
+  const base: SessionState = { ...s, seats, ...(alone ? { conn: null, other: null } : {}) };
+  const next = withMain(base);
+  const home = alone || s.screen === 'select';
+  const state: SessionState = home ? { ...next, screen: 'lobby', select: null, asked: [] } : next;
+  return {
+    state,
+    effects: [
+      ...close,
+      ...(s.screen === 'select' ? toAll(state, { t: 'back' }) : []),
+      ...lobbyOut(state),
+    ],
+  };
+}
+
+function tick(s0: SessionState, now: number, quiet: (conn: number) => number): Step {
+  const to = (state: SessionState, ...effects: Effect[]): Step => ({ state, effects });
+  if (s0.screen === 'connecting') {
+    if (now - s0.joinSince >= T.joinGiveUpSec * 1000) {
+      return to(
+        {
+          ...s0,
+          screen: 'joining',
+          // Found, but never linked; one that linked and said nothing is something else.
+          joinError: s0.joinStep !== 'finding' && s0.conn === null ? 'noPath' : 'unreachable',
+          conn: null,
+        },
+        { do: 'cancelJoin' },
+        ...(s0.conn === null ? [] : [{ do: 'close', conn: s0.conn } as const]),
+      );
+    }
+    if (s0.joinStep === 'found' && now - s0.foundSince >= T.stillConnectingSec * 1000) {
+      return to({ ...s0, joinStep: 'still' });
+    }
+    return to(s0);
+  }
+  if (!isIn(s0)) return to(s0);
+  const tooQuiet = links(s0).filter((c) => quiet(c) >= T.lostAfterSec * 1000);
+  if (s0.role !== 'host') {
+    const [conn] = tooQuiet;
+    if (conn !== undefined) return to(lose(s0), { do: 'close', conn });
+    return to(s0, ...toAll(s0, { t: 'ping', id: now }));
+  }
+  // The host: a quiet joiner is dropped, the others are pinged, and the lobby goes out now and then.
+  let s = s0;
+  const effects: Effect[] = [];
+  for (const conn of tooQuiet) {
+    const step = dropSeat(s, conn, 'lost');
+    s = step.state;
+    effects.push({ do: 'close', conn }, ...step.effects);
+  }
+  if (!isIn(s)) return { state: s, effects };
+  effects.push(...toAll(s, { t: 'ping', id: now }));
+  if (now - s.lobbySent >= O.lobbyEverySec * 1000 && s.screen === 'lobby') {
+    s = { ...s, lobbySent: now };
+    effects.push(...lobbyOut(s));
+  }
+  return { state: s, effects };
 }
 
 /** LEAVE, CANCEL, ‹ BACK, OK or Esc, on each screen. */
@@ -343,13 +586,9 @@ function leave(s: SessionState): Step {
     case 'connecting':
       return { state: home, effects: [{ do: 'cancelJoin' }, ...byeAndClose(s)] };
     case 'test':
-      // The host's ends the test for both; the joiner's leaves the room.
-      if (s.role === 'host' && s.conn !== null) {
-        return {
-          state: { ...s, screen: 'lobby' },
-          effects: [{ do: 'send', conn: s.conn, msg: { t: 'back' } }],
-        };
-      }
+    case 'select':
+      // The host's ends it for everyone; a joiner's leaves the room.
+      if (s.role === 'host' && links(s).length) return reduce(s, { type: 'toLobby' });
       return { state: home, effects: byeAndClose(s) };
     case 'lobby':
     case 'lost':
@@ -360,72 +599,142 @@ function leave(s: SessionState): Step {
   }
 }
 
+/** The host: a hello from anyone who reached the room. */
+function onHello(s: SessionState, conn: number, msg: Extract<Msg, { t: 'hello' }>): Step {
+  const same: Step = { state: s, effects: [] };
+  const close: Effect = { do: 'close', conn };
+  const answer = (m: Msg): Step => ({
+    state: s,
+    effects: [{ do: 'send', conn, msg: m }, close],
+  });
+  if (s.role !== 'host' || seatOfConn(s, conn) >= 0) return same;
+  if (!sameVersion(msg.v) || !msg.card) return answer({ t: 'version', v: PROTOCOL_VERSION });
+  if (s.seats.length >= O.players) return answer({ t: 'full' });
+  if (s.screen !== 'hosting' && s.screen !== 'lobby' && s.screen !== 'lost') {
+    return { state: s, effects: [close] };
+  }
+  const seat: Seat = {
+    card: fixJoinerColor(
+      msg.card,
+      s.seats.map((x) => x.card.colorId),
+    ),
+    conn,
+    kind: null,
+    pings: [],
+    ping: null,
+    unlocked: msg.unlocked,
+  };
+  const seats = [...s.seats, seat];
+  const state = withMain({ ...s, screen: 'lobby', lostOver: null, seats });
+  return {
+    state,
+    effects: [
+      {
+        do: 'send',
+        conn,
+        msg: { t: 'welcome', you: seats.length - 1, cards: seats.map((x) => x.card) },
+      },
+      ...lobbyOut(state).filter((fx) => fx.do === 'send' && fx.conn !== conn),
+    ],
+  };
+}
+
+/** A joiner's seats as the host's lobby says: this device's own list and the host's link kept. */
+const seatsFrom = (s: SessionState, spots: readonly LobbySpot[], you: number): Seat[] =>
+  spots.map((x, i) => ({
+    card: x.card,
+    conn: i === 0 ? s.conn : null,
+    kind: x.kind,
+    pings: [],
+    ping: x.ping,
+    unlocked: i === you ? (s.seats[s.mySeat]?.unlocked ?? s.myUnlocked) : [],
+  }));
+
 function onMsg(s: SessionState, conn: number, msg: Msg, now: number): Step {
   const to = (state: SessionState, ...effects: Effect[]): Step => ({ state, effects });
   const same: Step = { state: s, effects: [] };
-  const send = (m: Msg): Effect => ({ do: 'send', conn, msg: m });
   const close: Effect = { do: 'close', conn };
 
-  // The host: a hello from anyone who reached the room.
-  if (msg.t === 'hello') {
-    if (s.role !== 'host' || conn === s.conn) return same;
-    if (!sameVersion(msg.v) || !msg.card) {
-      return to(s, send({ t: 'version', v: PROTOCOL_VERSION }), close);
-    }
-    if (s.conn !== null) return to(s, send({ t: 'full' }), close);
-    if (s.screen !== 'hosting' && s.screen !== 'lobby' && s.screen !== 'lost') {
-      return to(s, close);
-    }
-    const joiner = fixJoinerColor(msg.card, msg.colors, s.me.colorId);
-    return to(
-      { ...linked(s, conn), screen: 'lobby', other: joiner },
-      send({ t: 'welcome', host: s.me, joiner }),
-    );
-  }
-  if (conn !== s.conn) return same;
+  if (msg.t === 'hello') return onHello(s, conn, msg);
+  const seat = seatOfConn(s, conn);
+  if (conn !== s.conn && (s.role !== 'host' || seat < 0)) return same;
+  const joiner = s.role === 'joiner';
 
   switch (msg.t) {
-    case 'welcome':
-      if (s.role !== 'joiner' || s.screen !== 'connecting') return same;
+    case 'welcome': {
+      if (!joiner || s.screen !== 'connecting') return same;
+      const seats = seatsFrom(
+        s,
+        msg.cards.map((card) => ({ card, kind: null, ping: null })),
+        msg.you,
+      );
       return to({
         ...linked(s, conn),
         screen: 'lobby',
-        me: msg.joiner,
-        other: msg.host,
+        seats,
+        mySeat: msg.you,
+        me: msg.cards[msg.you]!,
+        other: msg.cards[0]!,
         joinError: null,
       });
+    }
+    case 'lobby': {
+      if (!joiner || !isIn(s)) return same;
+      return to({
+        ...s,
+        seats: seatsFrom(s, msg.spots, msg.you),
+        mySeat: msg.you,
+        me: msg.spots[msg.you]!.card,
+        other: msg.spots[0]!.card,
+      });
+    }
     case 'full':
     case 'version':
       if (s.screen !== 'connecting') return same;
       return to({ ...s, screen: 'joining', joinError: msg.t, conn: null }, close);
     case 'start':
-      if (s.role !== 'joiner' || s.screen !== 'lobby') return same;
+      if (!joiner || s.screen !== 'lobby') return same;
       return to({ ...s, screen: 'test' });
     case 'back':
-      if (s.role !== 'joiner' || s.screen !== 'test') return same;
-      return to({ ...s, screen: 'lobby' });
+      if (!joiner || (s.screen !== 'test' && s.screen !== 'select')) return same;
+      return to({ ...s, screen: 'lobby', select: null, asked: [] });
+    case 'select':
+      return hear(s, seat, msg.n, msg.op);
+    case 'selected': {
+      if (!joiner || (s.screen !== 'lobby' && s.screen !== 'select')) return same;
+      const heard = msg.state.heard[s.mySeat] ?? 0;
+      return to({
+        ...s,
+        screen: 'select',
+        select: msg.state,
+        asked: s.screen === 'select' ? s.asked.filter((a) => a.n > heard) : [],
+      });
+    }
     case 'ping':
-      return to(s, send({ t: 'pong', id: msg.id }));
+      return to(s, { do: 'send', conn, msg: { t: 'pong', id: msg.id } });
     case 'pong': {
       const ms = now - msg.id;
       if (ms < 0) return same;
+      const seats = s.seats.map((x, i) => {
+        if (i !== seat) return x;
+        const pings = addRoundTrip(x.pings, ms);
+        return { ...x, pings, ping: averagePing(pings) };
+      });
+      if (conn !== s.conn) return to({ ...s, seats });
       return to({
         ...s,
+        seats,
         pings: addRoundTrip(s.pings, ms),
         pingLow: Math.min(s.pingLow ?? ms, ms),
         pingHigh: Math.max(s.pingHigh ?? ms, ms),
       });
     }
     case 'bye':
-      if (s.role === 'host') {
-        // The joiner left: the lobby, with their spot empty.
-        if (s.screen !== 'lobby' && s.screen !== 'test') return to({ ...s, conn: null }, close);
-        return to({ ...s, screen: 'lobby', other: null, conn: null }, close);
-      }
+      if (s.role === 'host') return dropSeat(s, conn, 'bye');
       if (s.screen === 'connecting') {
         return to({ ...s, screen: 'joining', joinError: 'noRoom', conn: null }, close);
       }
-      return to({ ...s, screen: 'hostLeft', conn: null, lostOver: null }, close);
+      return to({ ...lose(s), screen: 'hostLeft', lostOver: null }, close);
     case 'pos':
       return same;
   }
@@ -449,6 +758,8 @@ export interface Links {
 export interface SessionDeps {
   card: PlayerCard;
   colors: readonly string[];
+  /** The Locked hikers this device's pass has opened. */
+  unlocked?: readonly string[];
   links: Links;
   /** The pretend player's link (where debug is on). */
   pretend?: () => Transport;
@@ -468,9 +779,11 @@ export interface NetNumbers {
   kind: LinkKind | null;
 }
 
-export type PosListener = (pos: Extract<Msg, { t: 'pos' }>, at: number) => void;
+/** A hiker's place in the test, whose it is (their seat), and when it arrived (ms). */
+export type PosListener = (pos: Extract<Msg, { t: 'pos' }>, at: number, seat: number) => void;
 
-export type SessionAction = 'host' | 'pretend' | 'join' | 'submit' | 'start' | 'leave' | 'retry';
+export type SessionAction =
+  'host' | 'pretend' | 'join' | 'submit' | 'start' | 'startHike' | 'toLobby' | 'leave' | 'retry';
 
 export interface Session {
   get(): SessionState;
@@ -478,9 +791,11 @@ export interface Session {
   act(a: SessionAction): void;
   /** The joining box's text. */
   type(text: string): void;
-  /** In the test: where this computer's hiker is (scene units). */
+  /** A change in Hiker Select online. */
+  select(op: SelectOp): void;
+  /** In the test: where this device's hiker is (scene units). */
   sendPos(x: number, y: number, moving: boolean): void;
-  /** In the test: each place the other hiker reports, with when it arrived (ms). */
+  /** In the test: each place another hiker reports. */
   onPos(fn: PosListener): () => void;
   numbers(): NetNumbers;
   /** Starts the clock. */
@@ -492,10 +807,10 @@ export interface Session {
 export function createSession(deps: SessionDeps): Session {
   const random = deps.random ?? Math.random;
   const now = () => Date.now();
-  let state = initialSession(deps.card, deps.colors);
+  let state = initialSession(deps.card, deps.colors, deps.unlocked);
   const subs = new Set<() => void>();
   const posFns = new Set<PosListener>();
-  const links = new Map<number, { t: Transport; off: () => void }>();
+  const links = new Map<number, { t: Transport; off: () => void; heard: number }>();
   let nextConn = 1;
   let room: Room | null = null;
   let roomCode: RoomCode | null = null;
@@ -503,7 +818,6 @@ export function createSession(deps: SessionDeps): Session {
   /** The join whose news still counts: it goes on telling how its link is doing once it's up. */
   let joinToken: object | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
-  let lastHeard = 0;
   let sent: number[] = [];
   let got: number[] = [];
   let seq = 0;
@@ -532,13 +846,11 @@ export function createSession(deps: SessionDeps): Session {
     const conn = nextConn++;
     const offMsg = t.onMessage((msg) => {
       const at = now();
-      if (conn === state.conn) {
-        lastHeard = at;
-        got = [...recent(got, at), at];
-      }
+      const link = links.get(conn);
+      if (link) link.heard = at;
+      if (conn === state.conn) got = [...recent(got, at), at];
       if (msg.t === 'pos') {
-        if (conn === state.conn && state.screen === 'test')
-          for (const fn of [...posFns]) fn(msg, at);
+        if (state.screen === 'test') onPlace(conn, msg, at);
         return;
       }
       dispatch({ type: 'msg', conn, msg, now: at });
@@ -553,8 +865,22 @@ export function createSession(deps: SessionDeps): Session {
         offMsg();
         offClose();
       },
+      heard: now(),
     });
     return conn;
+  };
+
+  /** A place in the test: the host passes a joiner's on to the other joiners, with their seat. */
+  const onPlace = (conn: number, msg: Extract<Msg, { t: 'pos' }>, at: number) => {
+    const host = state.role === 'host';
+    const seat = host ? state.seats.findIndex((x) => x.conn === conn) : (msg.p ?? 0);
+    if (seat < 0 || seat === state.mySeat) return;
+    if (host) {
+      for (const x of state.seats) {
+        if (x.conn !== null && x.conn !== conn) links.get(x.conn)?.t.send({ ...msg, p: seat });
+      }
+    }
+    for (const fn of [...posFns]) fn(msg, at, seat);
   };
 
   /** What a link tells as it goes, while it's still the one. */
@@ -674,16 +1000,13 @@ export function createSession(deps: SessionDeps): Session {
         state = step.state;
         for (const fx of step.effects) run(fx);
         if (state.conn !== was) {
-          // A new link (or none): its quiet time and counts start now.
-          lastHeard = now();
+          // A new main link (or none): its counts start now.
           sent = [];
           got = [];
         }
-        // The kind follows the link; with none (Lost), the frozen test keeps showing the last one.
-        if (state.conn !== null) {
-          const kind = links.get(state.conn)?.t.kind ?? null;
-          if (kind !== state.kind) state = reduce(state, { type: 'kind', kind }).state;
-        }
+        // The kinds follow the links; with none (Lost), the frozen test keeps showing the last one.
+        for (const [conn, { t }] of links)
+          state = reduce(state, { type: 'kind', conn, kind: t.kind }).state;
       }
     } finally {
       busy = false;
@@ -698,6 +1021,8 @@ export function createSession(deps: SessionDeps): Session {
         return dispatch({ type: a, code: makeRoomCode(random) });
       case 'join':
       case 'start':
+      case 'startHike':
+      case 'toLobby':
       case 'leave':
         return dispatch({ type: a });
       case 'submit':
@@ -714,10 +1039,13 @@ export function createSession(deps: SessionDeps): Session {
     },
     act,
     type: (text) => dispatch({ type: 'type', text }),
+    select: (op) => dispatch({ type: 'select', op }),
     sendPos(x, y, moving) {
-      if (state.screen !== 'test' || state.conn === null) return;
+      if (state.screen !== 'test') return;
       seq += 1;
-      run({ do: 'send', conn: state.conn, msg: { t: 'pos', seq, x, y, moving } });
+      const msg: Msg = { t: 'pos', seq, x, y, moving, ...(state.role === 'host' ? { p: 0 } : {}) };
+      const to = state.role === 'host' ? state.seats.map((x) => x.conn) : [state.conn];
+      for (const conn of to) if (conn !== null) run({ do: 'send', conn, msg });
     },
     onPos(fn) {
       posFns.add(fn);
@@ -730,7 +1058,7 @@ export function createSession(deps: SessionDeps): Session {
       return {
         sentPerSec: sent.length,
         gotPerSec: got.length,
-        lastAgoMs: state.conn === null ? null : at - lastHeard,
+        lastAgoMs: state.conn === null ? null : at - (links.get(state.conn)?.heard ?? at),
         pingLow: state.pingLow,
         pingAvg: averagePing(state.pings),
         pingHigh: state.pingHigh,
@@ -741,7 +1069,11 @@ export function createSession(deps: SessionDeps): Session {
       if (timer) return;
       timer = setInterval(() => {
         const at = now();
-        dispatch({ type: 'tick', now: at, quietMs: at - lastHeard });
+        dispatch({
+          type: 'tick',
+          now: at,
+          quiet: (conn) => at - (links.get(conn)?.heard ?? at),
+        });
       }, T.pingEverySec * 1000);
     },
     stop() {
@@ -821,46 +1153,6 @@ export function realLinks(): Links {
       };
     },
   };
-}
-
-// ── The hook ───────────────────────────────────────────────────────────────
-
-export interface PlayTogetherOptions {
-  /** This computer's card (the pass's name, favorite and first color) and its spots' colors. */
-  card: PlayerCard;
-  colors: readonly string[];
-  /** Where debug is on: the pretend player (§9). */
-  pretend?: PretendOptions | null;
-}
-
-/**
- * Play Together with real links and timers. Read when the screen opens; the
- * session leaves (saying `bye`) when it closes or the window goes.
- */
-export function usePlayTogether(opts: PlayTogetherOptions): {
-  state: SessionState;
-  session: Session;
-} {
-  const [session] = useState(() => {
-    const pretend = opts.pretend;
-    return createSession({
-      card: opts.card,
-      colors: opts.colors,
-      links: realLinks(),
-      ...(pretend ? { pretend: () => startPretend(pretend).transport } : {}),
-    });
-  });
-  useEffect(() => {
-    session.run();
-    const bye = () => session.stop();
-    window.addEventListener('pagehide', bye);
-    return () => {
-      window.removeEventListener('pagehide', bye);
-      session.stop();
-    };
-  }, [session]);
-  const state = useSyncExternalStore(session.subscribe, session.get, session.get);
-  return { state, session };
 }
 
 /** When the test's next `pos` is due (§8): 30 a second while moving, 4 standing still. */

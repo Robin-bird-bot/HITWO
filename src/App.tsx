@@ -55,8 +55,9 @@ import { debugEnabled } from './ui/debug/debugEnabled';
 import { GameScreen } from './ui/game/GameScreen';
 import { Stage } from './ui/stage/Stage';
 import { DebugMinigame } from './ui/debug/DebugMinigame';
+import { onlineStore } from './ui/online/onlineStore';
 import { PlayTogether } from './ui/together/PlayTogether';
-import { closeTogether, isTogetherHash } from './ui/together/togetherRoute';
+import { closeTogether, isTogetherHash, openTogether } from './ui/together/togetherRoute';
 import { ShopBackground } from './ui/shop/ShopBackground';
 import { TradingPost } from './ui/shop/TradingPost';
 import type { CosmeticCategory } from './ui/shop/shopWords';
@@ -208,6 +209,12 @@ function Screens({
     // While hiker select is up: the packing machine's sheets load (59, section 7).
     if (screen === 'select') preloadSheets();
   }, [screen]);
+  // Back on the menu: this device leaves its room (87), unless the room's screens are up over it.
+  useEffect(() => {
+    if ((screen === 'menu' || screen === 'who') && !isTogetherHash(window.location.hash)) {
+      onlineStore.close();
+    }
+  }, [screen]);
   /**
    * The crash guard (68-hike-lag-and-crashes.md, section 5; Wyatt, Dec 14): the page
    * closed during a heavy moment in a hike, so after the device pick that hike opens by
@@ -246,17 +253,11 @@ function Screens({
   if (hash.startsWith('#debug-green-sheet') && debugEnabled()) return <GreenSheet />;
   if (hash.startsWith('#debug-challenges') && debugEnabled()) return <DebugChallenges />;
   if (hash.startsWith('#debug-minigame') && debugEnabled()) return <DebugMinigame hash={hash} />;
-  // Play Together (61-play-together-test.md, section 6.1): from the menu's Settings → TESTING.
-  if (isTogetherHash(hash) && debugEnabled())
-    return <PlayTogether hash={hash} onClose={closeTogether} />;
   if (hash.startsWith('#mockup-conditions') && debugEnabled()) return <ConditionsMockup />;
   if (hash.startsWith('#mockup-jumpscare') && debugEnabled()) return <JumpscareMockup />;
   if (hash.startsWith('#mockup-crafting') && debugEnabled()) return <CraftingMockup />;
   if (hash.startsWith('#mockup-station-extras') && debugEnabled()) return <StationExtrasMockup />;
   if (hash.startsWith('#mockup-hiker-cards') && debugEnabled()) return <HikerCardsMockup />;
-
-  // How are you playing? (60, section 1): first, every launch, before Who's Hiking and its deal.
-  if (!devicePicked) return <DevicePick onPicked={pickedDevice} />;
 
   /**
    * A new hike starts in its slot (section 3.2): the chosen one, else the open
@@ -269,7 +270,9 @@ function Screens({
     picked: LevelPick | null = null,
   ) => {
     // A daily's try goes in the pass's daily slot (74, section 4.6).
-    const slot = picked?.daily ? 'daily' : (newSlot ?? gameStore.where()?.slot ?? 0);
+    const slot = picked?.daily
+      ? 'daily'
+      : (picked?.online?.slot ?? newSlot ?? gameStore.where()?.slot ?? 0);
     if (active) gameStore.open(active.id, slot);
     // A hike without a level (the dev test hikes) is today's: 3 biomes of 5 rows, Medium's dials.
     gameStore.newGame(
@@ -281,6 +284,10 @@ function Screens({
         // Pass and play (72): the two players, each in the color their hikers wear.
         ...(picked?.coop && active
           ? { coop: coopStart(active, picked.coop, hikers, partner) }
+          : {}),
+        // Online co-op (87, section 3): everyone in the room, the host first.
+        ...(picked?.online
+          ? { coop: { players: picked.online.players, order: 'normal', mode: 'online' } }
           : {}),
         // A Custom hike (56, section 9.1): its rules, and the preset's name when one was loaded.
         ...(picked?.custom
@@ -298,6 +305,7 @@ function Screens({
     setLevel(null);
     // Packing → the hike's loading screen → the map.
     go(() => {
+      if (picked?.online) closeTogether();
       setPacking(null);
       setSelection(null);
       setEntering(true);
@@ -321,6 +329,8 @@ function Screens({
       );
     } else {
       go(() => {
+        // An online hike starts from the room's screens (87, section 3), which the room outlives.
+        if (picked?.online) closeTogether();
         setPacking({ seed, hikers, level: picked });
         setScreen('pack');
       });
@@ -454,11 +464,12 @@ function Screens({
     });
   };
   /** Continue: the slot opens on its loading screen (a finished hike, straight onto its end). */
-  const continueSlot = (slot: SlotPlace) => {
+  const continueSlot = (slot: SlotPlace, alone = false) => {
     if (!active) return;
     const peek = passStore.peekSlot(active.id, slot);
     go(() => {
       gameStore.open(active.id, slot);
+      if (alone) gameStore.dispatch({ type: 'playOnAlone' });
       setEntering(peek.ok && !isHikeOver(peek.state));
       setMenuStart(null);
       setScreen('game');
@@ -475,6 +486,23 @@ function Screens({
   /** Dev only: a hike with test hikers (Phase 10a). */
   const testHikers = (ids: string[]) =>
     ids.flatMap((id) => TEST_HIKERS.find((h) => h.id === id) ?? []);
+
+  // Play Together (61-play-together-test.md, section 6.1): from the menu's Settings → TESTING.
+  // After what starts a hike: the host's starts from here (87-online-co-op.md, section 3).
+  if (isTogetherHash(hash) && debugEnabled())
+    return (
+      <PlayTogether
+        hash={hash}
+        onClose={closeTogether}
+        onHike={({ hikers, level: picked }) => {
+          setLevel(picked);
+          pack(hikers, picked);
+        }}
+      />
+    );
+
+  // How are you playing? (60, section 1): first, every launch, before Who's Hiking and its deal.
+  if (!devicePicked) return <DevicePick onPicked={pickedDevice} />;
 
   if (screen === 'game' && game) {
     return (
@@ -634,10 +662,20 @@ function Screens({
                   setMenuStart('daily');
                   setScreen('menu');
                 })
-              : go(() => {
-                  setPacking(null);
-                  setScreen('select');
-                })
+              : packing.level?.online
+                ? // An online hike's: the room's Hiker Select again.
+                  go(() => {
+                    setPacking(null);
+                    setMenuIntro(false);
+                    setMenuStart(null);
+                    onlineStore.get()?.select({ op: 'stage', stage: 'hikers' });
+                    openTogether();
+                    setScreen('menu');
+                  })
+                : go(() => {
+                    setPacking(null);
+                    setScreen('select');
+                  })
           }
           onTitle={() => {
             setSelection(null);

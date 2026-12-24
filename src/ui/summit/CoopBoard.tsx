@@ -26,7 +26,7 @@ export function CoopHead({ cols }: { cols: readonly CoopColumn[] }) {
       <span className={styles.coopParty}>{PARTY_HEAD}</span>
       {cols.map((c) => (
         <span key={c.player} className={styles.coopChip} style={chipStyle(c)}>
-          {columnHead(c)}
+          {columnHead(c, cols.length)}
         </span>
       ))}
     </div>

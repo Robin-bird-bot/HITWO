@@ -6,14 +6,15 @@
  *
  * - **Your hiker:** Dodge's person sprite in your color, moved exactly like
  *   Dodge's (walk.ts): WASD or the arrows, or on a phone Dodge's MOVE stick.
- * - **The other hiker:** the same sprite in their color, see-through, drawn
- *   where `smooth.ts` says from the places their computer sends.
+ * - **The other hikers** (up to 3; 87, section 2): the same sprite in their
+ *   colors, see-through, drawn where `smooth.ts` says from the places their
+ *   computers send.
  * - **Sending:** your place [30] times a second while you move, [4] while
  *   you stand still.
  * - **`N`** shows the numbers in a corner, and hides them again.
  *
  * Esc (PlayTogether.tsx) or, on a phone, the strip's LEAVE: the host's ends
- * the test for both, the joiner's leaves the room.
+ * the test for everyone, a joiner's leaves the room.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BALANCE } from '../../config/balance';
@@ -22,8 +23,13 @@ import { SPRITE_HALF } from '../../minigames/dodge/geometry';
 import { keysToVector, type Point } from '../../minigames/dodge/logic';
 import { SCREEN_GREEN } from '../../minigames/greens';
 import { averagePing } from '../../net/ping';
-import type { PlayerCard } from '../../net/protocol';
-import { posDue, type NetNumbers, type Session, type SessionState } from '../../net/session';
+import {
+  posDue,
+  type NetNumbers,
+  type Seat,
+  type Session,
+  type SessionState,
+} from '../../net/session';
 import { addPlace, emptySmooth, placeAt, type Place, type Smooth } from '../../net/smooth';
 import { testBox } from '../../net/testBox';
 import { useIsPhone } from '../app/device';
@@ -106,12 +112,23 @@ export interface TogetherTestProps {
   onLeave(): void;
 }
 
+/** Each other player's places, by seat. */
+type Smooths = Map<number, Smooth>;
+
+/** Where each other player's hiker is now. */
+const placesNow = (all: Smooths, now: number): Map<number, Place> =>
+  new Map(
+    [...all].flatMap(([seat, s]) =>
+      [[seat, placeAt(s, now)]].filter((x): x is [number, Place] => !!x[1]),
+    ),
+  );
+
 export function TogetherTest(props: TogetherTestProps) {
   const phone = useIsPhone();
   const [box] = useState(testBox);
   // Kept here, so a phone's frozen test (out of the phone layer, under Lost) keeps its places.
-  const pos = useRef<Point>(startPlace(props.state.role, box));
-  const smooth = useRef<Smooth>(emptySmooth());
+  const pos = useRef<Point>(startPlace(props.state.mySeat, box));
+  const smooth = useRef<Smooths>(new Map());
   const [numbers, setNumbers] = useState(props.numbersOpen ?? false);
   const onNumbers = useCallback(() => setNumbers((n) => !n), []);
   const scene = (
@@ -129,6 +146,45 @@ export function TogetherTest(props: TogetherTestProps) {
   return <WindowFit>{scene}</WindowFit>;
 }
 
+/** A player's hiker in their color, with their name over it. */
+function Walker({
+  at,
+  card,
+  opacity,
+  tag,
+}: {
+  at: Point;
+  card: Seat['card'];
+  opacity: number;
+  tag: string;
+}) {
+  const color = useMinigameColor(colored(card.colorId));
+  const tints = useTinted([color]);
+  return (
+    <>
+      <img
+        className={`${ui.sprite} ${dodge.person}`}
+        src={tints[color] ?? art('person.png')}
+        alt=""
+        draggable={false}
+        style={{ left: at.x - SPRITE_HALF.w, top: at.y - SPRITE_HALF.h, opacity }}
+      />
+      <span
+        className={styles.tag}
+        style={{
+          left: at.x,
+          top: at.y - SPRITE_HALF.h - 1,
+          background: color,
+          color: playerColor(card.colorId).light ? '#1d2220' : '#ffffff',
+          opacity,
+        }}
+      >
+        {tag}
+      </span>
+    </>
+  );
+}
+
 function TestScene({
   state,
   link,
@@ -142,16 +198,11 @@ function TestScene({
 }: TogetherTestProps & {
   box: ReturnType<typeof testBox>;
   pos: { current: Point };
-  smooth: { current: Smooth };
+  smooth: { current: Smooths };
   numbers: boolean;
   onNumbers(): void;
 }) {
-  const host = state.role !== 'joiner';
   const me = state.me;
-  const other: PlayerCard | null = state.other;
-  const myColor = useMinigameColor(colored(me.colorId));
-  const otherColor = useMinigameColor(colored(other?.colorId));
-  const tints = useTinted([myColor, otherColor]);
   const phone = usePhoneInput(PHONE_TEST, { active: colored(me.colorId) });
   const onPhone = useIsPhone();
   const phoneRef = useRef(phone);
@@ -164,19 +215,19 @@ function TestScene({
   });
   const speed = useGameSpeedRef();
   const keys = useRef(new Set<string>());
-  const [view, setView] = useState<{ me: Point; other: Place | null }>(() => ({
+  const [view, setView] = useState<{ me: Point; others: Map<number, Place> }>(() => ({
     me: pos.current,
-    other: placeAt(smooth.current, Date.now()),
+    others: placesNow(smooth.current, Date.now()),
   }));
 
-  // The other's places, as they arrive.
-  useEffect(
-    () =>
-      link.onPos((msg, at) => {
-        smooth.current = addPlace(smooth.current, msg, at);
-      }),
-    [link, smooth],
-  );
+  // The others' places, as they arrive. Someone leaving moves the others up a seat: start over.
+  const players = state.seats.length;
+  useEffect(() => {
+    if (live) smooth.current.clear();
+    return link.onPos((msg, at, seat) => {
+      smooth.current.set(seat, addPlace(smooth.current.get(seat) ?? emptySmooth(), msg, at));
+    });
+  }, [link, smooth, live, players]);
 
   // The keyboard: Dodge's keys held down, and `N` for the numbers.
   useEffect(() => {
@@ -226,7 +277,7 @@ function TestScene({
         lastSent = now;
       }
       wasMoving = moving;
-      setView({ me: to, other: placeAt(smooth.current, Date.now()) });
+      setView({ me: to, others: placesNow(smooth.current, Date.now()) });
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
@@ -243,30 +294,6 @@ function TestScene({
   }, [numbers, link]);
 
   const ping = averagePing(state.pings);
-  const ink = (id: string | undefined) => (playerColor(id).light ? '#1d2220' : '#ffffff');
-  const sprite = (at: Point, color: string, opacity: number, tag: string, tagInk: string) => (
-    <>
-      <img
-        className={`${ui.sprite} ${dodge.person}`}
-        src={tints[color] ?? art('person.png')}
-        alt=""
-        draggable={false}
-        style={{ left: at.x - SPRITE_HALF.w, top: at.y - SPRITE_HALF.h, opacity }}
-      />
-      <span
-        className={styles.tag}
-        style={{
-          left: at.x,
-          top: at.y - SPRITE_HALF.h - 1,
-          background: color,
-          color: tagInk,
-          opacity,
-        }}
-      >
-        {tag}
-      </span>
-    </>
-  );
 
   return (
     <PixelScreen measure>
@@ -276,22 +303,26 @@ function TestScene({
           <Bars ms={ping} className={styles.bars} />
           <span>{linkLine(state.kind, ping)}</span>
         </div>
-        <div className={`${ui.box} ${styles.chip} ${styles.you}`}>{youChip(host)}</div>
+        <div className={`${ui.box} ${styles.chip} ${styles.you}`}>{youChip(state.mySeat + 1)}</div>
 
         <div
           className={dodge.box}
           style={{ left: box.cx - box.w / 2, top: box.cy - box.h / 2, width: box.w, height: box.h }}
         />
-        {view.other &&
-          other &&
-          sprite(
-            view.other,
-            otherColor,
-            T.otherOpacity,
-            playerName(other, host ? 2 : 1),
-            ink(other.colorId),
-          )}
-        {sprite(view.me, myColor, 1, W.test.you, ink(me.colorId))}
+        {state.seats.map((seat, i) => {
+          const at = view.others.get(i);
+          if (!at || i === state.mySeat) return null;
+          return (
+            <Walker
+              key={i}
+              at={at}
+              card={seat.card}
+              opacity={T.otherOpacity}
+              tag={playerName(seat.card, i + 1)}
+            />
+          );
+        })}
+        <Walker at={view.me} card={me} opacity={1} tag={W.test.you} />
 
         {numbers && nums && (
           <div className={`${ui.box} ${styles.numbers}`} data-numbers="">

@@ -9,10 +9,10 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import type { PlayerCard } from '../../net/protocol';
-import { averagePing, signalBars } from '../../net/ping';
+import { signalBars } from '../../net/ping';
 import { formatRoomCode, readRoomCode } from '../../net/roomCode';
-import type { SessionAction, SessionState } from '../../net/session';
+import { canStartHike, type Seat, type SessionAction, type SessionState } from '../../net/session';
+import { BALANCE } from '../../config/balance';
 import { playerColor } from '../../content/playerColors';
 import { useIsPhone } from '../app/device';
 import { colorBar } from '../cosmetics/playerColorBar';
@@ -330,8 +330,12 @@ export function Bars({ ms, className }: { ms: number | null; className?: string 
   );
 }
 
-/** A player's card (§6.5): the ribbon in their color, their favorite's portrait, their name and who they are. */
-function PlayerCardView({ n, card, who }: { n: 1 | 2; card: PlayerCard; who: string }) {
+/**
+ * A player's spot (§6.5; 87, section 2): the ribbon in their color, their
+ * favorite's portrait, their name, who they are, and their link to the host.
+ */
+function PlayerCardView({ n, seat, who }: { n: number; seat: Seat; who: string }) {
+  const { card } = seat;
   const c = playerColor(card.colorId);
   const bar = colorBar(c.id);
   const ribbon = ribbonWords(n);
@@ -352,37 +356,44 @@ function PlayerCardView({ n, card, who }: { n: 1 | 2; card: PlayerCard; who: str
           <div className={styles.who}>{who}</div>
         </div>
       </div>
+      {n > 1 && (seat.kind || seat.ping !== null) && (
+        <div className={styles.link} data-kind={seat.kind ?? undefined}>
+          <Bars ms={seat.ping} />
+          <span>{linkLine(seat.kind, seat.ping)}</span>
+        </div>
+      )}
     </div>
   );
 }
 
-/** The lobby (§6.5): both cards, the link chip, and START TEST for the host. */
+/**
+ * The lobby (§6.5; 87, section 2): four spots, the host first, then START
+ * HIKE and START TEST for the host.
+ */
 function Lobby({ state, act, box }: PanelProps) {
   const host = state.role === 'host';
-  const p1 = host ? state.me : state.other;
-  const p2 = host ? state.other : state.me;
-  const ping = averagePing(state.pings);
+  const spots = Array.from({ length: BALANCE.online.players }, (_, i) => state.seats[i] ?? null);
+  const who = (i: number): string => {
+    const mine = i === state.mySeat;
+    if (i === 0) return mine ? W.lobby.thisHost : W.lobby.host;
+    return mine ? W.lobby.thisJoiner : W.lobby.joined;
+  };
+  const ready = canStartHike(state);
   return (
-    <div className={styles.panel}>
+    <div className={styles.panel} data-lobby="">
       <small>{state.code ? roomLine(formatRoomCode(state.code)) : W.lost.small}</small>
       <h1>{W.lobby.heading}</h1>
       <div className={styles.players}>
-        {p1 && <PlayerCardView n={1} card={p1} who={host ? W.lobby.thisHost : W.lobby.host} />}
-        {p2 ? (
-          <PlayerCardView n={2} card={p2} who={host ? W.lobby.joined : W.lobby.thisJoiner} />
-        ) : (
-          <div className={styles.card} data-empty="">
-            {W.lobby.empty}
-          </div>
+        {spots.map((seat, i) =>
+          seat ? (
+            <PlayerCardView key={i} n={i + 1} seat={seat} who={who(i)} />
+          ) : (
+            <div key={i} className={styles.card} data-empty="">
+              {W.lobby.empty}
+            </div>
+          ),
         )}
       </div>
-      {state.conn !== null && (
-        <div className={styles.link} data-kind={state.kind ?? undefined}>
-          <Bars ms={ping} />
-          <span>{linkLine(state.kind, ping)}</span>
-        </div>
-      )}
-      <p>{W.lobby.test}</p>
       <div className={styles.buttons}>
         <button
           type="button"
@@ -393,22 +404,35 @@ function Lobby({ state, act, box }: PanelProps) {
           {W.lobby.leave}
         </button>
         {host ? (
-          <button
-            type="button"
-            className={styles.button}
-            data-go=""
-            data-sound="ui.confirm"
-            disabled={state.conn === null}
-            onClick={() => act('start')}
-          >
-            {W.lobby.start}
-          </button>
+          <>
+            <button
+              type="button"
+              className={styles.button}
+              data-sound="ui.confirm"
+              disabled={!ready}
+              title={W.lobby.test}
+              onClick={() => act('start')}
+            >
+              {W.lobby.start}
+            </button>
+            <button
+              type="button"
+              className={styles.button}
+              data-go=""
+              data-sound="ui.confirm"
+              disabled={!ready}
+              onClick={() => act('startHike')}
+            >
+              {W.lobby.hike}
+            </button>
+          </>
         ) : (
           <button type="button" className={styles.button} disabled>
-            {waitingFor(playerName(state.other ?? { name: '' }, 1))}
+            {waitingFor(playerName(state.seats[0]?.card ?? { name: '' }, 1))}
           </button>
         )}
       </div>
+      {host && !ready && <p className={styles.alone}>{W.lobby.alone}</p>}
       <DetailsPanel box={box} />
     </div>
   );

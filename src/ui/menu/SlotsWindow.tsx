@@ -37,6 +37,7 @@ import { Tri } from '../icons/Tri';
 import { Icon } from '../icons/Icon';
 import { LevelMark } from '../levels/LevelMark';
 import { portraitSrc } from '../who/passWords';
+import { andNames } from '../../engine/coop';
 import { possessive } from '../who/passActions';
 import { FADE_IN, fadeStyle } from '../loading/fade';
 import { loadPicture, MAP_STILLS, pictureReady } from './menuMaps';
@@ -48,6 +49,8 @@ import {
   dailyTag,
   LOAD_NOTICES,
   mainAction,
+  onlineNames,
+  PLAY_ALONE,
   MODES,
   slotArtBiome,
   slotCard,
@@ -104,7 +107,7 @@ export function SlotsWindow({
   views: readonly SlotView[];
   mode: SlotMode;
   /** A new hike's mode, for the kicker: Standard, or Custom (56, section 1). */
-  newMode?: 'standard' | 'custom' | 'coop';
+  newMode?: 'standard' | 'custom' | 'coop' | 'online';
   /** Continue: the daily slot's unfinished try, a card of its own (82, section 5). */
   daily?: DailyTry | null;
   /** The map stills' tile centers, to place each slot's art. */
@@ -112,7 +115,8 @@ export function SlotsWindow({
   now: Date;
   onBack(): void;
   onClose(): void;
-  onContinue(slot: SlotPlace): void;
+  /** `alone`: an online hike's PLAY ON ALONE. */
+  onContinue(slot: SlotPlace, alone?: boolean): void;
   /** A new hike in this slot (after Replace's question, if it asked). */
   onStart(slot: SlotIndex): void;
   /** Deletes this slot's hike (after its question). */
@@ -124,6 +128,8 @@ export function SlotsWindow({
   );
   const [asking, setAsking] = useState(false);
   const [deleting, setDeleting] = useState<SlotView | null>(null);
+  /** An online hike picked: PLAY ON ALONE? */
+  const [alone, setAlone] = useState<SlotIndex | null>(null);
   const dailyOn = sel === 'daily' && !!open;
   const view = sel === null || sel === 'daily' ? undefined : views[sel];
   const action = dailyOn ? 'continue' : mainAction(view, mode);
@@ -144,7 +150,9 @@ export function SlotsWindow({
     if (dailyOn && !v) return onContinue('daily');
     const what = mainAction(v, mode);
     if (!v || !what) return;
-    if (what === 'continue') onContinue(v.slot);
+    // An online hike without the others (87, section 7).
+    if (what === 'continue' && onlineNames(v)) setAlone(v.slot);
+    else if (what === 'continue') onContinue(v.slot);
     else if (what === 'start') onStart(v.slot);
     else setAsking(true);
   };
@@ -174,21 +182,21 @@ export function SlotsWindow({
         kicker={
           mode === 'continue'
             ? `CONTINUE · ${name} HIKES`
-            : `NEW HIKE · ${newMode === 'custom' ? 'CUSTOM' : newMode === 'coop' ? 'PASS AND PLAY' : 'STANDARD'} · ${name} SLOTS`
+            : `NEW HIKE · ${newMode === 'custom' ? 'CUSTOM' : newMode === 'coop' ? 'PASS AND PLAY' : newMode === 'online' ? 'ONLINE' : 'STANDARD'} · ${name} SLOTS`
         }
         kickerColor={
           mode === 'continue'
             ? '#C1502E'
             : newMode === 'custom'
               ? CUSTOM_GREY
-              : newMode === 'coop'
+              : newMode === 'coop' || newMode === 'online'
                 ? COOP_PURPLE
                 : STANDARD
         }
         title="Pick a Trail Slot"
         box={open ? WIN_FOUR : WIN}
         onClose={onClose}
-        holdEscape={asking || !!deleting}
+        holdEscape={asking || !!deleting || alone !== null}
       >
         <div
           ref={list}
@@ -268,6 +276,19 @@ export function SlotsWindow({
             onStart(view.slot);
           }}
           onCancel={() => setAsking(false)}
+        />
+      )}
+      {alone !== null && (
+        <ParchConfirm
+          title={PLAY_ALONE.title}
+          message={PLAY_ALONE.message}
+          confirmLabel={PLAY_ALONE.yes}
+          cancelLabel={PLAY_ALONE.no}
+          onConfirm={() => {
+            setAlone(null);
+            onContinue(alone, true);
+          }}
+          onCancel={() => setAlone(null)}
         />
       )}
       {deleting && (
@@ -434,7 +455,9 @@ export function SlotTile({
   const hardness = slotHardness(view);
   // Pass and play (72, section 1.5): player 2's pass, and whether it's still on this device.
   const { list } = usePasses();
-  const partner = view.info?.coop ?? (s?.coop ? s.coop.players[1] : undefined);
+  // Online co-op (87, section 7): ONLINE, and every player's name.
+  const online = onlineNames(view);
+  const partner = online ? undefined : (view.info?.coop ?? s?.coop?.players[1]);
   const partnerGone = !!partner && !list.passes.some((p) => p.id === partner.passId);
   const label = `Slot ${view.slot + 1}: ${view.kind === 'empty' ? 'empty' : card.title}`;
   return (
@@ -480,6 +503,11 @@ export function SlotTile({
             {partner && (
               <span className={`${styles.pix} ${styles.meta}`} data-coop-with="">
                 CO-OP WITH {partner.name.toUpperCase()}
+              </span>
+            )}
+            {online && (
+              <span className={`${styles.pix} ${styles.meta}`} data-online="">
+                ONLINE · {andNames(online).toUpperCase()}
               </span>
             )}
             <span className={`${styles.pix} ${styles.meta}`}>{card.line}</span>

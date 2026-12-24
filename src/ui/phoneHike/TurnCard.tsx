@@ -8,7 +8,7 @@
  * - While the bag drawer is closed, the bag and resources numbers are where
  *   things fly to the bag land (TakeFly looks for `data-pack-of`).
  */
-import { playerUp } from '../../engine/coop';
+import { isOnline, playerAt, playerUp } from '../../engine/coop';
 import { playerColor } from '../../content/playerColors';
 import { useRef, type CSSProperties } from 'react';
 import { BALANCE } from '../../config/balance';
@@ -56,6 +56,8 @@ export function TurnCard({
     );
   }
   const out = hiker.status !== 'active';
+  // Pass and play's turns (72); online (87) there are none.
+  const turns = isOnline(state) ? undefined : state.coop;
   const slots = bagSlots(state, hiker);
   // Where flown things land while the drawer is shut (TakeFly).
   const pack = (which: 'bag' | 'resources') =>
@@ -83,16 +85,16 @@ export function TurnCard({
           className={styles.turnPhase}
           // Pass and play: the line is in the player's color (72, section 3.3).
           style={
-            state.coop && !out
-              ? { color: playerColor(state.coop.players[playerUp(state)].colorId).shade }
+            turns && !out
+              ? { color: playerColor(playerAt(turns, playerUp(state)).colorId).shade }
               : undefined
           }
         >
           {out
             ? (OUT_LINE[hiker.status] ?? '')
-            : state.coop
+            : turns
               ? // Pass and play: whose turn it is (72, section 3.3).
-                `${state.coop.players[playerUp(state)].name.toUpperCase()}’S TURN`
+                `${playerAt(turns, playerUp(state)).name.toUpperCase()}’S TURN`
               : PHASE_TURN[state.phase]}
         </small>
         <span className={styles.turnMinis}>

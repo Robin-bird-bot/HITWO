@@ -7,7 +7,7 @@
  */
 import type { CSSProperties } from 'react';
 import { playerColor, type PlayerColorId } from '../../content/playerColors';
-import { ownerOf } from '../../engine/coop';
+import { ownerOf, playerAt } from '../../engine/coop';
 import type { GameState, HikerId } from '../../engine/types';
 import { ConfirmDialog } from '../game/ConfirmDialog';
 import { HikerPortrait } from '../hikers/HikerPortrait';
@@ -102,14 +102,14 @@ export function BringAskDialog({
   const phone = usePhoneStage();
   const c = state.coop;
   if (!c || !theirs.length) return null;
-  const player = c.players[ownerOf(state, theirs[0]!)];
+  const player = playerAt(c, ownerOf(state, theirs[0]!));
   const hikers = theirs.map((id) => ({
     id,
     name: state.hikers.find((h) => h.id === id)?.name ?? id,
   }));
   const words = bringAsk({
     player: player.name,
-    mover: c.players[ownerOf(state, moverId)].name,
+    mover: playerAt(c, ownerOf(state, moverId)).name,
     hikers: hikers.map((h) => h.name),
     tile: where,
     phase: state.phase,

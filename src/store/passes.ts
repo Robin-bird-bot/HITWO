@@ -7,7 +7,7 @@
  * functions over a `StorageLike`, like `autosave.ts`: every storage call is
  * in try/catch, so a private window or full storage never crashes the game.
  */
-import type { CoopOrder } from '../engine/coop';
+import { andNames, isOnline, type CoopOrder, type PlayerIndex } from '../engine/coop';
 import { BALANCE } from '../config/balance';
 import {
   DIFFICULTY,
@@ -161,6 +161,8 @@ export interface SlotInfo {
   recorded: boolean;
   /** Pass and play (72, section 1.5): player 2's pass, shown `CO-OP WITH {name}`. */
   coop?: { passId: string; name: string };
+  /** Online co-op (87, section 3): every player's name, the host's first; shown `ONLINE`. */
+  online?: string[];
 }
 
 /** A best score: the overall's average and its letter. */
@@ -582,6 +584,11 @@ function slotInfoFrom(v: unknown): SlotInfo | null {
     recorded: v.recorded === true,
     ...(isRecord(v.coop) && typeof v.coop.passId === 'string' && typeof v.coop.name === 'string'
       ? { coop: { passId: v.coop.passId, name: v.coop.name } }
+      : {}),
+    ...(Array.isArray(v.online) &&
+    v.online.length > 1 &&
+    v.online.every((n) => typeof n === 'string')
+      ? { online: v.online.slice(0, BALANCE.online.players) as string[] }
       : {}),
   };
 }
@@ -1461,9 +1468,11 @@ export const slotInfoFor = (state: GameState, started: string): SlotInfo => ({
   seed: state.seed,
   over: isHikeOver(state),
   recorded: false,
-  ...(state.coop
-    ? { coop: { passId: state.coop.players[1].passId, name: state.coop.players[1].name } }
-    : {}),
+  ...(isOnline(state)
+    ? { online: state.coop!.players.map((p) => p.name) }
+    : state.coop
+      ? { coop: { passId: state.coop.players[1].passId, name: state.coop.players[1].name } }
+      : {}),
 });
 
 /** A place's slot info: one of the 3 slots', or the daily slot's. */
@@ -1513,6 +1522,15 @@ export function recordStart(
     ...(state.daily ? { daily: countTry(started.daily ?? {}, state.daily.dayKey) } : {}),
     record: { ...touched.record, hikes: touched.record.hikes + 1 },
   };
+}
+
+/** PLAY ON ALONE (87-online-co-op.md, section 7): the slot stops saying ONLINE. */
+export function playedOnAlone(pass: TrailPass, slot: SlotPlace, state: GameState): TrailPass {
+  const info = slot === 'daily' ? null : pass.slots[slot];
+  if (!info?.online || isOnline(state)) return pass;
+  const alone = { ...info };
+  delete alone.online;
+  return withSlotInfo(pass, slot, alone);
 }
 
 /** A pass's path picks for a day (76, section 1.4): none kept from another day. */
@@ -1576,7 +1594,9 @@ export function recordEnd(
  */
 export function recordCoopEnd(pass: TrailPass, state: GameState, now: string): TrailPass {
   const coop = state.coop;
-  if (!coop || !isHikeOver(state) || coop.players[1].passId !== pass.id) return pass;
+  // Online, each player's own device records it (87, section 3).
+  if (!coop || isOnline(state) || !isHikeOver(state)) return pass;
+  if (coop.players[1].passId !== pass.id) return pass;
   if (pass.record.pastHikes.some((h) => h.seed === state.seed && h.coopWith !== undefined)) {
     return pass;
   }
@@ -1589,17 +1609,28 @@ export function recordCoopEnd(pass: TrailPass, state: GameState, now: string): T
   });
 }
 
-/** Pass and play (72, section 8): the other player's name, kept with this pass's Past Hike. */
-const coopMark = (passId: string, state: GameState): { coopWith?: string } => {
-  const other = state.coop?.players.find((p) => p.passId !== passId);
-  return other ? { coopWith: other.name } : {};
+/**
+ * Co-op (72, section 8; 87, section 3): the other players' names, kept with
+ * this pass's Past Hike. `player` is this pass's place.
+ */
+const coopMark = (passId: string, state: GameState, player: PlayerIndex): { coopWith?: string } => {
+  const players = state.coop?.players ?? [];
+  const others = isOnline(state)
+    ? players.filter((_, i) => i !== player)
+    : players.filter((p) => p.passId !== passId).slice(0, 1);
+  return others.length ? { coopWith: andNames(others.map((p) => p.name)) } : {};
 };
 
 /**
  * A hike's end on a pass, before its slot and unlocks: its caps, record,
  * Past Hike and stamps. `player` is this pass's player in pass and play.
  */
-function hikeRecorded(pass: TrailPass, state: GameState, now: string, player: 0 | 1): TrailPass {
+function hikeRecorded(
+  pass: TrailPass,
+  state: GameState,
+  now: string,
+  player: PlayerIndex,
+): TrailPass {
   const level = state.difficulty ?? 'medium';
   const r = pass.record;
   // Black Diamond keeps its own record and leaves the letter bests alone (54, section 7.4).
@@ -1639,7 +1670,10 @@ function hikeRecorded(pass: TrailPass, state: GameState, now: string, player: 0 
       : pass.record.summitsBy;
   const biomes = [...pass.record.biomes];
   for (const b of biomesReached(state)) if (!biomes.includes(b)) biomes.push(b);
-  const hike = { ...pastHikeOf(state, now, r.bestBlackDiamond), ...coopMark(pass.id, state) };
+  const hike = {
+    ...pastHikeOf(state, now, r.bestBlackDiamond),
+    ...coopMark(pass.id, state, player),
+  };
   const earned = capsEarned(earnInputOf(state, hike));
   // A Daily Challenge try (74, sections 4.7 and 4.8): the day's bonus once, on top, and the best today.
   const daily = state.daily ? dailyEnded(pass.daily ?? {}, state, score, summit, now) : null;
@@ -1728,7 +1762,8 @@ export function backfillPastHikes(storage: StorageLike | undefined, list: PassLi
       const ended = pass.lastSlot === slot && pass.lastPlayed ? pass.lastPlayed : info.started;
       hikes = addPastHike(hikes, {
         ...pastHikeOf(read.state, ended),
-        ...coopMark(pass.id, read.state),
+        // A slot's hike is its host's, or player 1's.
+        ...coopMark(pass.id, read.state, 0),
       });
     }
     // Newest first, whatever order the slots were in.

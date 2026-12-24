@@ -53,6 +53,8 @@ export type LiftButton =
   | { kind: 'full' }
   /** Pass and play: an empty spot, but none whose player has them (`player`, who does): dimmed. */
   | { kind: 'spotsFull'; player: string }
+  /** Online (87): another player has them, or another version of them: dimmed. */
+  | { kind: 'theirs'; player: string }
   /** Kept out by `by` (a variant, or their base hiker): dimmed. */
   | { kind: 'blocked'; by: string }
   | null;

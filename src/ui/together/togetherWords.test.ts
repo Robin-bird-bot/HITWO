@@ -1,11 +1,13 @@
 /**
  * Play Together's words (61-play-together-test.md, section 7): every one
  * from 61-62-game-text.md, "Play Together", used exactly; and
- * 65-game-text.md's, which wins where the two disagree.
+ * 65-game-text.md's and 87-89-game-text.md's ("The lobby"), which win
+ * where they disagree.
  */
 import { describe, expect, it } from 'vitest';
 import gameText from '../../../docs/design/61-62-game-text.md?raw';
 import fixText from '../../../docs/design/65-game-text.md?raw';
+import onlineText from '../../../docs/design/87-89-game-text.md?raw';
 import { PRETEND_NAME } from '../../net/pretend';
 import { computerWords } from '../app/device';
 import {
@@ -38,11 +40,27 @@ const CHANGED: readonly (readonly [string, string])[] = [
   ],
 ];
 
+/** The lobby's words 87 changed, or added: four players, and START HIKE. */
+const LOBBY = (() => {
+  const from = onlineText.indexOf('### The lobby');
+  return onlineText.slice(from, onlineText.indexOf('###', from + 5)).replace(/'/g, '’');
+})();
+const FOR_FOUR: readonly (readonly [string, string])[] = [
+  // Only the lobby's: the host still waits for Player 2 before it.
+  [
+    'An empty spot (the joiner left) | `WAITING FOR PLAYER 2...`',
+    'An empty spot | `WAITING FOR A PLAYER…`',
+  ],
+  ['`LEAVE` · `START TEST`', '`LEAVE` · `START HIKE` · `START TEST`'],
+  ['That room already has two players.', 'This room already has four players.'],
+  ['Player 1` · `Player 2` |', 'Player 1` · `Player 2` | Needs at least one more player.'],
+];
+
 /** The game text's Play Together section, its apostrophes as the game writes them (’). */
 const SECTION = (() => {
   const from = gameText.indexOf('## Play Together');
   const to = gameText.indexOf('\n---', from);
-  return CHANGED.reduce(
+  return [...CHANGED, ...FOR_FOUR].reduce(
     (text, [was, now]) => text.replace(was, now),
     gameText.slice(from, to).replace(/'/g, '’'),
   );
@@ -55,10 +73,8 @@ const flat = (v: unknown): string[] =>
 const OURS = [
   ...flat(TOGETHER_WORDS),
   ...Object.values(KIND_WORDS),
-  ...[1, 2].flatMap((n) => [...Object.values(ribbonWords(n as 1 | 2)), noPassName(n as 1 | 2)]),
+  ...[1, 2].flatMap((n) => [...Object.values(ribbonWords(n)), noPassName(n), youChip(n)]),
   PRETEND_NAME,
-  youChip(true),
-  youChip(false),
   moveLine(true),
   moveLine(false),
   `${TOGETHER_WORDS.hosting.waiting}${TOGETHER_WORDS.hosting.dots}`,
@@ -123,6 +139,20 @@ describe('Play Together’s words (61-62-game-text.md)', () => {
     expect(SECTION).toContain(
       '`SENT {n}/S` · `GOT {n}/S` · `LAST {n} MS AGO` · `PING {low}–{high} MS, {avg} AVERAGE` · the kind',
     );
+  });
+
+  it('the lobby for four, as 87-89-game-text.md has it', () => {
+    const L = TOGETHER_WORDS.lobby;
+    expect(LOBBY).toContain(`\`${L.empty}\``);
+    expect(LOBBY).toContain(`\`${L.hike}\` · \`${L.start}\``);
+    expect(LOBBY).toContain(L.alone);
+    expect(LOBBY).toContain(joinErrorLine('full', 'MAPLE 42'));
+  });
+
+  it('Players 3 and 4 read like Player 2', () => {
+    expect(ribbonWords(4)).toEqual({ left: 'PLAYER 4', right: 'P4' });
+    expect(noPassName(3)).toBe('Player 3');
+    expect(youChip(3)).toBe('YOU: P3');
   });
 
   it('no pass: Player 1 or Player 2', () => {

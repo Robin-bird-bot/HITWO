@@ -11,6 +11,7 @@ import { BIOME_IDS } from '../content/biomes';
 import { STAMPS, STAMP_IDS, isStampId, type StampId, type StampTier } from '../content/stamps';
 import { DESIGNED_HIKERS, TREES_BY_HIKER } from '../content/trails/trees';
 import { summitReached, type GameState, type StampShare } from '../engine';
+import type { PlayerIndex } from '../engine/coop';
 import { runBiomes } from '../engine/run';
 import { blackDiamondScore, trailLength } from '../engine/score';
 import type { Family } from '../engine/types';
@@ -508,13 +509,13 @@ const areaOf = (state: GameState): number =>
 
 /**
  * What a finished hike adds to a pass (section 3.3). Nothing for a Custom
- * hike or Minigame testing. In pass and play, `player` (0 or 1) gets the
- * counts that belong to their own hikers; the hike's feats go to both.
+ * hike or Minigame testing. In co-op, `player` (their place) gets the
+ * counts that belong to their own hikers; the hike's feats go to everyone.
  * `asMedium` reads the hike as Medium (the Daily Challenge, section 4.9).
  */
 export function stampsFor(
   state: GameState,
-  { player, asMedium: medium = false }: { player?: 0 | 1; asMedium?: boolean } = {},
+  { player, asMedium: medium = false }: { player?: PlayerIndex; asMedium?: boolean } = {},
 ): StampAdds | null {
   // A daily is a Custom hike underneath, and counts as Medium (section 4.9).
   if ((state.custom && !state.daily) || state.testing?.minigamesOnly) return null;
