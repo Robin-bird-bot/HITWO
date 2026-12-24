@@ -1,5 +1,5 @@
 import { ownerLeft } from '../items/shelters';
-import { opensOnArrival, revealTile } from '../challenges/reveal';
+import { opensFor, revealTile } from '../challenges/reveal';
 import { noteArrival } from '../challenges/trials';
 import { moveAllCost } from '../costs';
 import {
@@ -114,7 +114,7 @@ export function applyMoveAll(state: GameState, action: MoveAllAction): void {
   const target = state.section.tiles[action.toTileId];
   const firstHere = !target?.visited;
   // A card still waiting on a visited tile opens too (a Prepper went there alone).
-  const opens = !!target && opensOnArrival(target);
+  const opens = opensFor(state, target);
   // A Move All paints the line in the mover's color, if nobody crossed it first (Phase 10.5).
   line.walkedBy ??= mover.id;
   for (const real of way?.lines ?? []) real.walkedBy ??= mover.id;

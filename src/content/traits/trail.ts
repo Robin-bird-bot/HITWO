@@ -384,7 +384,9 @@ export const TRAIL_TRAITS: readonly TraitDef[] = [
     {
       hooks: {
         freeMove: (q, ctx) =>
-          someoneOn(ctx, q.toTileId) ? { key: 'stalker', per: 'day', discount: 'all' } : undefined,
+          someoneOn(ctx, q.toTileId)
+            ? { key: 'stalker', per: 'day', discount: 'all', follows: true }
+            : undefined,
       },
     },
   ),

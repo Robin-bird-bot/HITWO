@@ -1181,6 +1181,8 @@ export interface OpenChallenge {
   replaced?: ReplacedCard;
   /** The Woods Monster's gift: what his three tomes hold, from the left (84, section 4). */
   gifts?: MonsterGift[];
+  /** Online: the hiker who met him, whose player settles a tie over the gifts (87, section 4.7). */
+  metBy?: HikerId;
 }
 
 /**
@@ -1757,6 +1759,27 @@ export type Action =
   | { type: 'passDevice'; player: import('./coop').PlayerIndex }
   /** An online hike reopened without the others (87, section 7): it's a single-player hike from here on. */
   | { type: 'playOnAlone' }
+  // --- Online co-op (87, section 4), through `applyAs` only.
+  /** The hiker's move waits for everyone's DONE. `bring`: their Move All, with the player's own hikers. */
+  | { type: 'planMove'; hikerId: HikerId; path: TileId[]; bring?: HikerId[]; ride?: true }
+  | { type: 'cancelPlan'; hikerId: HikerId }
+  /** This player is done planning; `undone` takes it back. */
+  | { type: 'done'; player: import('./coop').PlayerIndex }
+  | { type: 'undone'; player: import('./coop').PlayerIndex }
+  /** Asks another player's hiker (`hikerId`) to come along with `by`'s planned Move All. */
+  | { type: 'requestMove'; hikerId: HikerId; path: TileId[]; by: HikerId }
+  | { type: 'answerRequest'; hikerId: HikerId; yes: boolean }
+  | { type: 'cancelRequest'; hikerId: HikerId }
+  /** CONTINUE on one of the party's windows: the last player's closes it. `window` says which. */
+  | { type: 'partyContinue'; player: import('./coop').PlayerIndex; window?: string }
+  /** AGREE or NOT YET on the open vote. */
+  | { type: 'vote'; player: import('./coop').PlayerIndex; yes: boolean }
+  /** The next tile hikers landed on opens. The game's own, between a round's moves and its end. */
+  | { type: 'openLanded' }
+  /** The host plays a missing player's hikers, gives them back, or keeps them for good. */
+  | { type: 'playFor'; player: import('./coop').PlayerIndex }
+  | { type: 'handBack'; player: import('./coop').PlayerIndex }
+  | { type: 'leaveHike'; player: import('./coop').PlayerIndex }
   /** Finishes the open challenge: every section's pay-or-penalty, and what was handed in. */
   | { type: 'resolveChallenge'; sections: ChallengeSection[] }
   /** Finishes a minigame challenge (25-challenges-on-the-map.md, section 3): how it went, and what Prepare spent. */
@@ -2329,6 +2352,14 @@ export type GameEventBody =
       safe: NightSafe[];
       /** The events from this id up to this one are what it did (the log folds them in). */
       from: number;
+    }
+  /** Online (87, section 4.3): a planned move that couldn't happen, and why. */
+  | {
+      kind: 'calledOff';
+      hikerId: HikerId;
+      why: string;
+      /** They'd used their action already (it was a free move). */
+      acted?: true;
     }
   /** A condition made this action free (Motivated). */
   | {

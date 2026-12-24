@@ -87,6 +87,12 @@ function titleCase(text: string): string {
   return text.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase());
 }
 
+/** A move planned online that couldn't happen (87-89-game-text.md). */
+function calledOffLine(who: string, why: string, acted: boolean): string {
+  const reason = /[.!?]$/.test(why) ? why : `${why}.`;
+  return `${who}’s move was called off: ${reason}${acted ? '' : ' They can still act.'}`;
+}
+
 function listNames(names: string[]): string {
   if (names.length <= 1) return names[0] ?? '';
   return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
@@ -422,6 +428,13 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
         });
         break;
       }
+      case 'calledOff':
+        lines.push({
+          id: e.id,
+          text: calledOffLine(name(e.hikerId), e.why, !!e.acted),
+          tone: 'rest',
+        });
+        break;
       case 'freeAction':
         lines.push({
           id: e.id,

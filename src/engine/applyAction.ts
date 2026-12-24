@@ -3,6 +3,7 @@
  * returns a new state and never touches the one passed in.
  */
 import {
+  anyoneBusy,
   applyEndTurn,
   applyPassDevice,
   applyPlayOnAlone,
@@ -123,6 +124,7 @@ import {
   validateResolveMinigame,
 } from './challenges/minigame';
 import { applyInfoboard, validateInfoboard } from './challenges/infoboard';
+import { openNext } from './challenges/reveal';
 import {
   applyClaimCrates,
   applyPickCrate,
@@ -180,6 +182,22 @@ const GEO_STEPS = new Set<Action['type']>([
   'debug',
 ]);
 
+/** Online co-op's planning, windows and votes (87, section 4): `engine/online/` takes them. */
+const ONLINE_ONLY = new Set<Action['type']>([
+  'planMove',
+  'cancelPlan',
+  'done',
+  'undone',
+  'requestMove',
+  'answerRequest',
+  'cancelRequest',
+  'partyContinue',
+  'vote',
+  'playFor',
+  'handBack',
+  'leaveHike',
+]);
+
 export class InvalidActionError extends Error {
   readonly reason: string;
 
@@ -199,6 +217,13 @@ export function validateAction(state: GameState, action: Action): string | null 
   // Handing the device over is only a look (72, section 4).
   if (action.type === 'passDevice')
     return state.coop && !isOnline(state) ? null : 'Only in pass and play.';
+  // Online co-op's own actions go through `applyAs` (87, section 4).
+  if (ONLINE_ONLY.has(action.type)) return 'Only in online co-op.';
+  if (action.type === 'openLanded') {
+    return state.coop?.flow === 'open' && state.challengeQueue?.length
+      ? null
+      : 'Nothing is waiting to open.';
+  }
   // PLAY ON ALONE (87, section 7), as the hike reopens.
   if (action.type === 'playOnAlone') return validatePlayOnAlone(state) ?? null;
   // The camp recap only marks what the party bar showed.
@@ -402,6 +427,8 @@ export function validateAction(state: GameState, action: Action): string | null 
     case 'endPhase':
     case 'debug':
       return null;
+    default:
+      return 'Only in online co-op.';
   }
 }
 
@@ -639,6 +666,9 @@ export function applyAction(state: GameState, action: Action): GameState {
     case 'playOnAlone':
       applyPlayOnAlone(draft);
       break;
+    case 'openLanded':
+      openNext(draft);
+      break;
     case 'debug':
       applyDebug(draft, action.op);
       break;
@@ -669,7 +699,9 @@ export function applyAction(state: GameState, action: Action): GameState {
   syncExtraUses(draft);
   // Nobody left on the trail and someone checked in: the station opens (or the summit),
   // once any reward crates are claimed.
-  if (!draft.crates && !draft.geoCache && readyToLeave(draft)) finishSection(draft);
+  if (!draft.crates && !draft.geoCache && !anyoneBusy(draft) && readyToLeave(draft)) {
+    finishSection(draft);
+  }
   // The trail record: a section the party just went on to (80, section 1.1).
   noteSection(draft);
   // The last active hiker passed out or abandoned, or the summit: the hike is over.

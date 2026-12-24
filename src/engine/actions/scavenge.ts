@@ -38,6 +38,7 @@ import {
   tiredCards,
 } from '../effects';
 import { traitsOffReason } from '../thresholds';
+import { isOnline } from '../coop';
 import { spendOnceBoosts } from '../items/boosts';
 import { dealCard, dealCards } from '../scavenge/deal';
 import { scavengeCost, scavengeSetup, scavengeTileReason } from '../scavenge/setup';
@@ -235,7 +236,8 @@ export function validateCancel(state: GameState): string | undefined {
 export function applyCancel(state: GameState): void {
   const open = state.scavenge;
   if (!open) return;
-  if (!open.took) state.rng = [...open.rngBefore] as RngState;
+  // Online, someone else may have drawn since, so the draws aren't taken back (87, section 4.2).
+  if (!open.took && !isOnline(state)) state.rng = [...open.rngBefore] as RngState;
   delete state.scavenge;
 }
 

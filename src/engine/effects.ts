@@ -1419,6 +1419,8 @@ export interface TraitFreeMove {
   unlimited?: true;
   /** How many it gives each `per` (1 when left out; Super Trooper: 3 a phase). */
   uses?: number;
+  /** It's to a hiker, not a tile: a move planned online goes to where they are by then (Stalker). */
+  follows?: true;
 }
 
 /** A Move All that goes farther than one line (SLEIGH RIDE): how far, and how often. */

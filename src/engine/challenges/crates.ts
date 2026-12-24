@@ -37,6 +37,7 @@ import {
   type ResourceId,
   type TileId,
 } from '../types';
+import { ownerOf, setWindow, type PlayerIndex } from '../coop';
 import { openNext } from './reveal';
 
 const C = BALANCE.rewards.crates;
@@ -122,16 +123,23 @@ export function offerCrates(
   passed: readonly HikerId[],
 ): void {
   if (open.special !== 'challenge' && open.special !== 'extreme') return;
-  const offer = makeCrateOffer(
-    state,
-    {
-      tileId: open.tileId,
-      cardId: open.cardId,
-      tier: open.shownTier ?? open.tier,
-      extreme: open.special === 'extreme',
-    },
-    passed,
-  );
+  const at = {
+    tileId: open.tileId,
+    cardId: open.cardId,
+    tier: open.shownTier ?? open.tier,
+    extreme: open.special === 'extreme',
+  };
+  // Online (87, section 4.2): each player has crates of their own, for their hikers who passed.
+  if (state.coop?.flow) {
+    state.coop.players.forEach((_, i) => {
+      const p = i as PlayerIndex;
+      const theirs = passed.filter((id) => ownerOf(state, id) === p);
+      const offer = theirs.length ? makeCrateOffer(state, at, theirs) : undefined;
+      if (offer) setWindow(state, p, 'crates', offer);
+    });
+    return;
+  }
+  const offer = makeCrateOffer(state, at, passed);
   if (offer) state.crates = offer;
 }
 

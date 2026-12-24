@@ -24,7 +24,13 @@ export interface FreeMove {
   itemId?: ItemId;
   uid?: string;
   /** A trait's free move: its name and how its use is counted (never, for an unlimited one). */
-  trait?: { source: string; key: string; per: TraitFreeMove['per']; unlimited?: true };
+  trait?: {
+    source: string;
+    key: string;
+    per: TraitFreeMove['per'];
+    unlimited?: true;
+    follows?: true;
+  };
   /** Appetite off the move (Infinity: all of it). */
   discount: number;
   /** Extra Appetite the move costs (Fast). */
@@ -50,6 +56,7 @@ export function freeMoveFor(
           key: move.key,
           per: move.per,
           ...(move.unlimited ? { unlimited: true as const } : {}),
+          ...(move.follows ? { follows: true as const } : {}),
         },
         discount: move.discount === 'all' ? Infinity : (move.discount ?? 0),
         extra: move.extra ?? 0,
