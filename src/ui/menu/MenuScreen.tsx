@@ -303,6 +303,7 @@ export function MenuScreen({
       setShake((s) => ({ id, n: (s?.n ?? 0) + 1 }));
       say(`${label.toUpperCase()}: COMING SOON`);
     } else if ('step' in press) step(press.step);
+    else if ('open' in press) openBooklet();
     else onShop?.();
   };
 
@@ -417,6 +418,12 @@ export function MenuScreen({
                   <small className={styles.pix}>{line}</small>
                 </span>
                 {soon && <span className={`${styles.pix} ${styles.soonTag}`}>SOON</span>}
+                {/* Until the pass finishes a hike (78, section 8; 90, section 1). */}
+                {b.id === 'tutorial' && pass.record.finished === 0 && (
+                  <span className={`${styles.pix} ${styles.startTag}`} data-start-here>
+                    START HERE
+                  </span>
+                )}
                 {/* Stamp caps waiting in the Gallery (74, section 3.7), like the shop's NEW. */}
                 {b.id === 'gallery' && pass.stamps.uncollected.length > 0 && (
                   <span className={styles.dot} data-gallery-dot aria-label="Caps to collect" />
@@ -523,8 +530,6 @@ export function MenuScreen({
             setNewMode('custom');
             step('customMode');
           }}
-          startHere={pass.record.finished === 0}
-          onTutorial={() => openBooklet()}
           daily={{ theme: daily.theme.name, state: dailyModeState(pass, today, dailyTry) }}
           onDaily={() => step('daily')}
           onClose={() => step('close')}

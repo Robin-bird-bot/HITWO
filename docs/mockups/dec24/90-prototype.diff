@@ -1,0 +1,283 @@
+diff --git a/src/ui/booklet/booklet.test.tsx b/src/ui/booklet/booklet.test.tsx
+index daa81f88..277a5e2c 100644
+--- a/src/ui/booklet/booklet.test.tsx
++++ b/src/ui/booklet/booklet.test.tsx
+@@ -443,8 +443,8 @@ describe('the booklet’s pages on screen (78, sections 2 and 7)', () => {
+ describe('the booklet’s window and where it opens (78, sections 2 and 8)', () => {
+   const src = (path: string) => withoutComments(SOURCES[path]!);
+ 
+-  it('opens from the Tutorial row and from Settings', () => {
+-    expect(src('/src/ui/menu/MenuScreen.tsx')).toContain('onTutorial={() => openBooklet()}');
++  it('opens from the menu’s Tutorial button and from Settings (90, section 1)', () => {
++    expect(src('/src/ui/menu/MenuScreen.tsx')).toContain("else if ('open' in press) openBooklet();");
+     const top = src('/src/ui/panels/TopBar.tsx');
+     expect(top).toContain('THE BOOKLET');
+     expect(top).toContain("openBooklet(menu ? undefined : 'contents')");
+diff --git a/src/ui/menu/MenuScreen.module.css b/src/ui/menu/MenuScreen.module.css
+index acc99912..03fe94de 100644
+--- a/src/ui/menu/MenuScreen.module.css
++++ b/src/ui/menu/MenuScreen.module.css
+@@ -182,6 +182,16 @@
+   border: 2px solid #2b2520;
+ }
+ 
++/* START HERE on the Tutorial button, until the pass finishes a hike (90, section 1). */
++.startTag {
++  margin-left: auto;
++  padding: 4px 8px;
++  font-size: 11px;
++  color: #f6eedb;
++  background: var(--c);
++  border: 2px solid #2b2520;
++}
++
+ .dot {
+   position: absolute;
+   top: 10px;
+diff --git a/src/ui/menu/MenuScreen.tsx b/src/ui/menu/MenuScreen.tsx
+index 7c975881..02fe822c 100644
+--- a/src/ui/menu/MenuScreen.tsx
++++ b/src/ui/menu/MenuScreen.tsx
+@@ -303,6 +303,7 @@ export function MenuScreen({
+       setShake((s) => ({ id, n: (s?.n ?? 0) + 1 }));
+       say(`${label.toUpperCase()}: COMING SOON`);
+     } else if ('step' in press) step(press.step);
++    else if ('open' in press) openBooklet();
+     else onShop?.();
+   };
+ 
+@@ -417,6 +418,12 @@ export function MenuScreen({
+                   <small className={styles.pix}>{line}</small>
+                 </span>
+                 {soon && <span className={`${styles.pix} ${styles.soonTag}`}>SOON</span>}
++                {/* Until the pass finishes a hike (78, section 8; 90, section 1). */}
++                {b.id === 'tutorial' && pass.record.finished === 0 && (
++                  <span className={`${styles.pix} ${styles.startTag}`} data-start-here>
++                    START HERE
++                  </span>
++                )}
+                 {/* Stamp caps waiting in the Gallery (74, section 3.7), like the shop's NEW. */}
+                 {b.id === 'gallery' && pass.stamps.uncollected.length > 0 && (
+                   <span className={styles.dot} data-gallery-dot aria-label="Caps to collect" />
+@@ -523,8 +530,6 @@ export function MenuScreen({
+             setNewMode('custom');
+             step('customMode');
+           }}
+-          startHere={pass.record.finished === 0}
+-          onTutorial={() => openBooklet()}
+           daily={{ theme: daily.theme.name, state: dailyModeState(pass, today, dailyTry) }}
+           onDaily={() => step('daily')}
+           onClose={() => step('close')}
+diff --git a/src/ui/menu/ModesWindow.tsx b/src/ui/menu/ModesWindow.tsx
+index 05a489cf..ce1cb894 100644
+--- a/src/ui/menu/ModesWindow.tsx
++++ b/src/ui/menu/ModesWindow.tsx
+@@ -1,9 +1,7 @@
+ /**
+  * How Do You Hike? (46-menu-and-trail-passes.md, section 5.1): the modes, no
+  * difficulties. Standard and Custom (56-custom-black-diamond-and-shop.md,
+- * section 1) open Pick a Trail Slot for a new hike, Tutorial opens the
+- * booklet (78-the-booklet.md, section 8), with START HERE beside it until
+- * the pass has finished a hike, and the Daily Challenge opens its
++ * section 1) open Pick a Trail Slot for a new hike, and the Daily Challenge opens its
+  * window (74-stamps-daily-and-pass-and-play.md, section 4.10), its line
+  * naming today's theme and its right label PLAY TODAY, CONTINUE or DONE
+  * TODAY ✓.
+@@ -18,21 +16,16 @@ import styles from './menuWindows.module.css';
+ 
+ export function ModesWindow({
+   passName,
+-  startHere = false,
+   daily,
+   onStandard,
+-  onTutorial,
+   onCustom,
+   onDaily,
+   onClose,
+ }: {
+   passName: string;
+-  /** The pass has never finished a hike: START HERE beside the Tutorial row (Claude's call, 78 §8). */
+-  startHere?: boolean;
+   /** Today's daily: its theme's name, and whether it's to play, to continue or done. */
+   daily: { theme: string; state: DailyModeState };
+   onStandard(): void;
+-  onTutorial(): void;
+   onCustom(): void;
+   onDaily(): void;
+   onClose(): void;
+@@ -55,8 +48,7 @@ export function ModesWindow({
+             aria-label={m.name}
+             data-mode={m.id}
+             onClick={() => {
+-              if (m.id === 'tutorial') onTutorial();
+-              else if (m.id === 'custom') onCustom();
++              if (m.id === 'custom') onCustom();
+               else if (m.id === 'daily') onDaily();
+               else onStandard();
+             }}
+@@ -69,11 +61,7 @@ export function ModesWindow({
+               <small>{m.id === 'daily' ? dailyModeLine(daily.theme) : m.line}</small>
+             </span>
+             <span className={`${styles.pix} ${styles.side}`}>
+-              {m.id === 'tutorial'
+-                ? startHere && 'START HERE '
+-                : m.id === 'daily'
+-                  ? `${DAILY_MODE_SIDE[daily.state]} `
+-                  : 'PICK A SLOT '}
++              {m.id === 'daily' ? `${DAILY_MODE_SIDE[daily.state]} ` : 'PICK A SLOT '}
+               <Tri dir="right" />
+             </span>
+           </button>
+diff --git a/src/ui/menu/menuFlow.test.ts b/src/ui/menu/menuFlow.test.ts
+index dbdb49cf..164250a5 100644
+--- a/src/ui/menu/menuFlow.test.ts
++++ b/src/ui/menu/menuFlow.test.ts
+@@ -163,13 +163,12 @@ describe('46 test 18: Singleplayer → Standard → Pick a Trail Slot (new) →
+     expect(html).toMatch(/aria-checked="true"[^>]*aria-label="Slot 2: empty"/);
+   });
+ 
+-  it('How Do You Hike? lists the four modes; Standard, the Tutorial and Custom play', () => {
++  it('How Do You Hike? lists the three modes; the Tutorial moved to the menu (90)', () => {
+     const html = renderToStaticMarkup(
+       createElement(ModesWindow, {
+         passName: 'Wyatt',
+         daily: { theme: 'Dodge Day', state: 'play' },
+         onStandard: () => undefined,
+-        onTutorial: () => undefined,
+         onCustom: () => undefined,
+         onDaily: () => undefined,
+         onClose: () => undefined,
+@@ -178,11 +177,9 @@ describe('46 test 18: Singleplayer → Standard → Pick a Trail Slot (new) →
+     expect(html).toContain('SINGLEPLAYER · WYATT');
+     expect(html).toContain('How Do You Hike?');
+     expect(triMarks(html)).toContain('PICK A SLOT ▶');
+-    // 78, section 8: the Tutorial opens the booklet; no PICK A LESSON, and START HERE only
+-    // while the pass has never finished a hike.
+-    expect(html).not.toContain('PICK A LESSON');
++    // 90, section 1: the Tutorial is the menu's own button now, START HERE with it.
++    expect(html).not.toContain('Tutorial');
+     expect(html).not.toContain('START HERE');
+-    expect(html).toContain('Your wilderness guide: the whole game, one page at a time.');
+     // 56, How Do You Hike?: Custom stops saying SOON.
+     // 74, sections 2 and 4.10: Endless left (Black Diamond's stays), and the Daily Challenge
+     // took Challenges' place: nothing says SOON.
+@@ -201,21 +198,39 @@ describe('46 test 18: Singleplayer → Standard → Pick a Trail Slot (new) →
+     expect(html).not.toContain('COME IN THEIR OWN WINDOW, LATER');
+   });
+ 
+-  it('How Do You Hike? says START HERE by the Tutorial until the pass finishes a hike (78, section 8)', () => {
++  it('the menu has a Tutorial button under Multiplayer that opens the booklet (90, section 1)', () => {
++    const ids = MENU_BUTTONS.map((x) => x.id);
++    expect(ids.indexOf('tutorial')).toBe(ids.indexOf('multi') + 1);
++    expect(ids.indexOf('multi')).toBe(ids.indexOf('single') + 1);
++    expect(menuPress('tutorial')).toEqual({ open: 'booklet' });
++    expect(MENU_BUTTONS.find((x) => x.id === 'single')?.line).toBe('STANDARD · CUSTOM · DAILY');
++  });
++
++  it('the menu says START HERE on the Tutorial until the pass finishes a hike (78, section 8; 90)', () => {
++    const fresh = pass();
+     const html = renderToStaticMarkup(
+-      createElement(ModesWindow, {
+-        passName: 'Wyatt',
+-        startHere: true,
+-        daily: { theme: 'Dodge Day', state: 'play' },
+-        onStandard: () => undefined,
+-        onTutorial: () => undefined,
+-        onCustom: () => undefined,
+-        onDaily: () => undefined,
+-        onClose: () => undefined,
++      createElement(MenuScreen, {
++        pass: fresh,
++        intro: false,
++        onContinue: () => undefined,
++        onNewHike: () => undefined,
++        onSwitchPass: () => undefined,
+       }),
+     );
+-    expect(triMarks(html)).toContain('START HERE ▶');
++    expect(fresh.record.finished).toBe(0);
++    expect(html).toContain('THE WHOLE GAME, ONE PAGE AT A TIME');
+     expect(html.match(/START HERE/g)).toHaveLength(1);
++    const done = { ...fresh, record: { ...fresh.record, finished: 1 } };
++    const after = renderToStaticMarkup(
++      createElement(MenuScreen, {
++        pass: done,
++        intro: false,
++        onContinue: () => undefined,
++        onNewHike: () => undefined,
++        onSwitchPass: () => undefined,
++      }),
++    );
++    expect(after).not.toContain('START HERE');
+   });
+ });
+ 
+diff --git a/src/ui/menu/menuFlow.ts b/src/ui/menu/menuFlow.ts
+index 64f10cd5..bae83991 100644
+--- a/src/ui/menu/menuFlow.ts
++++ b/src/ui/menu/menuFlow.ts
+@@ -132,11 +132,20 @@ export const MENU_BUTTONS = [
+     id: 'single',
+     label: 'Singleplayer',
+     color: '#2E7D6B',
+-    // Endless left and the Daily came in (74-stamps-daily-and-pass-and-play.md, sections 2 and 4).
+-    line: 'STANDARD · TUTORIAL · CUSTOM · DAILY',
++    // Endless left and the Daily came in (74-stamps-daily-and-pass-and-play.md, sections 2 and 4);
++    // the Tutorial moved to the menu (90-tutorial-on-the-main-menu.md).
++    line: 'STANDARD · CUSTOM · DAILY',
+   },
+   // Pass and play (72-pass-and-play.md, section 1).
+   { id: 'multi', label: 'Multiplayer', color: '#7A5AA6', line: 'PASS AND PLAY ON ONE DEVICE' },
++  // The Tutorial opens the booklet over the menu (78-the-booklet.md, section 8), right
++  // under Singleplayer and Multiplayer (90-tutorial-on-the-main-menu.md, section 1).
++  {
++    id: 'tutorial',
++    label: 'Tutorial',
++    color: '#8B5E3C',
++    line: 'THE WHOLE GAME, ONE PAGE AT A TIME',
++  },
+   // The Trading Post (55-medium-fixes-caps-and-the-shop.md, section 10.1): its own mode.
+   { id: 'shop', label: 'Shop', color: '#D99A2B', line: 'PACKS, KEYS AND LOOKS' },
+   {
+@@ -155,7 +164,8 @@ export type MenuButtonId = (typeof MENU_BUTTONS)[number]['id'];
+  * own (the Trading Post, 55-medium-fixes-caps-and-the-shop.md, section
+  * 10.1), or shakes and says COMING SOON.
+  */
+-export type MenuPress = { soon: true } | { step: MenuEvent } | { leave: 'shop' };
++export type MenuPress =
++  { soon: true } | { step: MenuEvent } | { leave: 'shop' } | { open: 'booklet' };
+ 
+ export function menuPress(id: MenuButtonId): MenuPress {
+   const b = MENU_BUTTONS.find((x) => x.id === id);
+@@ -173,12 +183,15 @@ export function menuPress(id: MenuButtonId): MenuPress {
+       return { leave: 'shop' };
+     case 'multi':
+       return { step: 'multiplayer' };
++    case 'tutorial':
++      return { open: 'booklet' };
+   }
+ }
+ 
+ /**
+- * The modes (section 5.1): Standard, the Tutorial (49, section 9.1), Custom
+- * (56, section 1) and the Daily Challenge (74, section 4).
++ * The modes (section 5.1): Standard, Custom (56, section 1) and the Daily
++ * Challenge (74, section 4). The Tutorial moved to the menu's own button
++ * (90-tutorial-on-the-main-menu.md).
+  */
+ export const MODES = [
+   {
+@@ -188,13 +201,6 @@ export const MODES = [
+     // 54-game-text.md, "How Do You Hike?".
+     line: 'Two or three biomes to the summit, as hard as you pick.',
+   },
+-  {
+-    id: 'tutorial',
+-    name: 'Tutorial',
+-    color: '#D99A2B',
+-    // 78-the-booklet.md, section 8.
+-    line: 'Your wilderness guide: the whole game, one page at a time.',
+-  },
+   {
+     id: 'custom',
+     name: 'Custom',

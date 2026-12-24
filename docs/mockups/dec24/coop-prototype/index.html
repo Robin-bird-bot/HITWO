@@ -1,0 +1,2178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hike in the Woods · Co-op games</title>
+<meta name="claude:search" content="A gallery of nine co-op minigames for a pixel-art hiking board game, in a dark green handheld-GPS look. Two are playable in the browser: a sorting puzzle where each player's field notes only make sense together, and a hedge maze where players fetch tent pieces back to camp. The other seven are drawn mock-ups with how each plays and its tiers.">
+<style>
+:root { color-scheme: dark; }
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@font-face { font-family: 'EditUndo'; src: url('fonts/edit-undo.ttf') format('truetype'); font-display: block; }
+@font-face { font-family: 'Poppins'; src: url('fonts/poppins-400.woff2') format('woff2'); font-weight: 400; }
+@font-face { font-family: 'Poppins'; src: url('fonts/poppins-700.woff2') format('woff2'); font-weight: 700; }
+:root {
+  --ink: #d3dfaf; --ink2: #a9b98a; --mute: #7f9067; --bg: #111a10; --panel: #1d2918; --panel2: #2b3a23;
+  --line: #52653f; --field: #bac995; --gold: #e9b44c; --red: #c8423a;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 Poppins, system-ui, sans-serif; }
+.eu { font-family: EditUndo, monospace; letter-spacing: 0.04em; }
+button { font: inherit; }
+a { color: var(--gold); }
+.hidden { display: none !important; }
+.wrap { max-width: 1440px; margin: 0 auto; padding: 22px 26px 60px; }
+
+/* Menu */
+.top { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap; margin-bottom: 18px; }
+.top h1 { font-family: EditUndo; font-weight: 400; font-size: 40px; margin: 0; letter-spacing: 0.05em; }
+.top p { margin: 4px 0 0; color: var(--ink2); max-width: 760px; }
+.legend { display: flex; gap: 10px; flex-wrap: wrap; }
+.tag { font-family: EditUndo; font-size: 12px; padding: 3px 8px 2px; border-radius: 4px; background: var(--panel2); color: var(--ink2); white-space: nowrap; }
+.tag.new { background: var(--gold); color: #1d2918; }
+.tag.fixed { background: #5b9bd5; color: #0d1a26; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.card { background: var(--panel); border: 2px solid var(--line); border-radius: 10px; overflow: hidden; cursor: pointer; transition: transform 0.12s, border-color 0.12s; display: flex; flex-direction: column; }
+.card:hover { transform: translateY(-3px); border-color: var(--ink2); }
+.card img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; background: var(--panel2); image-rendering: auto; }
+.card .body { padding: 10px 14px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.card .name { font-family: EditUndo; font-size: 22px; letter-spacing: 0.04em; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.card .one { color: var(--ink2); font-size: 13px; }
+.card .meta { margin-top: auto; color: var(--mute); font-size: 12px; }
+.section-h { font-family: EditUndo; font-size: 16px; color: var(--ink2); margin: 26px 0 10px; letter-spacing: 0.06em; }
+
+/* Detail pages */
+.back { font-family: EditUndo; background: none; border: 2px solid var(--line); color: var(--ink); border-radius: 6px; padding: 5px 12px 3px; cursor: pointer; margin-bottom: 14px; }
+.back:hover { border-color: var(--ink2); }
+.detail { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 22px; align-items: start; }
+.detail.wide { grid-template-columns: 1fr; }
+.detail h2 { font-family: EditUndo; font-weight: 400; font-size: 34px; margin: 0 0 4px; letter-spacing: 0.05em; }
+.detail .sub { color: var(--ink2); margin-bottom: 12px; }
+.shot { width: 100%; border-radius: 8px; border: 2px solid var(--line); display: block; background: var(--panel); image-rendering: pixelated; }
+.notes h3 { font-family: EditUndo; font-weight: 400; font-size: 15px; color: var(--gold); margin: 16px 0 4px; letter-spacing: 0.06em; }
+.notes ul { margin: 0; padding-left: 18px; }
+.notes li { margin: 3px 0; }
+.notes .change { background: rgba(91, 155, 213, 0.12); border-left: 3px solid #5b9bd5; padding: 8px 12px; border-radius: 4px; margin: 8px 0; }
+.caption { color: var(--mute); font-size: 12px; margin-top: 6px; }
+
+/* Game chrome */
+.g-bar { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; background: var(--panel); border: 2px solid var(--line); border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; }
+.g-title { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.g-title .eu { font-size: 26px; }
+.g-sub { color: var(--ink2); font-size: 13px; }
+.g-controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.seg { display: inline-flex; border: 2px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { font-family: EditUndo; font-size: 12px; background: transparent; color: var(--ink2); border: 0; padding: 6px 9px 4px; cursor: pointer; border-right: 1px solid var(--line); }
+.seg button:last-child { border-right: 0; }
+.seg button.on { background: var(--ink); color: #1d2918; }
+.btn { font-family: EditUndo; font-size: 13px; background: var(--gold); color: #1d2918; border: 0; border-radius: 6px; padding: 7px 12px 5px; cursor: pointer; }
+.btn:hover { filter: brightness(1.08); }
+.chk { color: var(--ink2); font-size: 13px; display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--pc, #fff); margin-right: 6px; vertical-align: 0; }
+.toast { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); background: var(--panel); border: 2px solid var(--gold); color: var(--ink); padding: 8px 16px; border-radius: 8px; z-index: 50; font-family: EditUndo; letter-spacing: 0.04em; animation: toast 2.4s forwards; }
+@keyframes toast { 0% { opacity: 0; transform: translate(-50%, -8px); } 10%, 85% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
+.g-overlay { position: absolute; inset: 0; background: rgba(10, 16, 9, 0.82); display: flex; align-items: flex-start; justify-content: center; z-index: 20; overflow: auto; padding: 30px 16px; border-radius: 8px; }
+.g-card { background: var(--panel); border: 2px solid var(--line); border-radius: 10px; padding: 20px 24px; max-width: 1100px; width: 100%; }
+.g-card.small { max-width: 460px; text-align: center; margin-top: 12%; }
+.g-card .big { font-size: 40px; }
+.g-card .win { color: var(--gold); }
+.g-card .lose { color: #e87a6a; }
+.g-card .row { display: flex; gap: 10px; justify-content: center; margin-top: 14px; }
+
+/* Sort Resource */
+#view-sort { position: relative; }
+.sr-hud { display: flex; align-items: center; gap: 16px; margin: 4px 0 10px; font-family: EditUndo; font-size: 14px; }
+.sr-clock, .bt-clock { flex: 1; height: 14px; background: var(--panel2); border-radius: 7px; overflow: hidden; border: 2px solid var(--line); }
+.sr-clock-fill, .bt-clock-fill { height: 100%; background: var(--ink); transition: width 0.1s linear; }
+.sr-clock-fill.low, .bt-clock-fill.low { background: var(--red); }
+.sr-strikes .x { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--mute); border-radius: 3px; margin-left: 4px; vertical-align: -1px; }
+.sr-strikes .x.on { background: var(--red); border-color: var(--red); }
+.sr-view { margin-bottom: 10px; }
+.sr-panels { display: grid; gap: 14px; }
+.sr-panels.n1 { grid-template-columns: minmax(0, 760px); justify-content: center; }
+.sr-panels.n2 { grid-template-columns: 1fr 1fr; }
+.sr-panels.n3, .sr-panels.n4 { grid-template-columns: 1fr 1fr; }
+.sr-panel { background: var(--panel); border: 3px solid var(--pc); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.sr-head { font-family: EditUndo; font-size: 14px; padding: 7px 12px 5px; background: var(--panel2); display: flex; align-items: center; gap: 2px; }
+.sr-head span { margin-left: auto; color: var(--ink2); font-size: 12px; }
+.sr-manual { padding: 8px 14px 10px; min-height: 230px; background: #D3DFAF; color: #1D2918; border-bottom: 3px solid #1D2918;
+  background-image: repeating-linear-gradient(transparent 0 25px, rgba(106, 126, 81, 0.35) 25px 26px); }
+.sr-manual-title { font-family: EditUndo; font-size: 13px; color: #52653F; letter-spacing: 0.06em; margin-bottom: 2px; }
+.sr-manual ol { margin: 0; padding-left: 22px; }
+.sr-manual li { line-height: 26px; font-size: 14.5px; }
+.sr-manual li b { color: #111A10; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; }
+.sr-manual li.old { text-decoration: line-through; opacity: 0.5; }
+.sr-manual li.radio { background: #A0B37D; font-weight: 700; padding: 0 4px; border-radius: 3px; }
+.sr-table { position: relative; height: 340px; flex: 1 0 auto; background: #6A7E51; background-image: repeating-linear-gradient(#6A7E51 0 30px, #52653F 30px 32px), linear-gradient(90deg, transparent 49%, rgba(17,26,16,0.12) 49% 51%, transparent 51%); background-size: auto, 220px 100%; image-rendering: pixelated; }
+.sr-items { position: absolute; inset: 0 0 112px 0; }
+.sr-item { position: absolute; transform: translate(-50%, -50%); cursor: grab; touch-action: none; user-select: none; display: flex; flex-direction: column; align-items: center; filter: drop-shadow(0 3px 0 rgba(17,26,16,0.45)); }
+.sr-item:hover .nm { opacity: 1; }
+.sr-item .nm { opacity: 0; font-size: 11px; background: rgba(29, 41, 24, 0.9); color: var(--ink); padding: 0 6px; border-radius: 4px; white-space: nowrap; transition: opacity 0.1s; pointer-events: none; }
+.sr-item .ans { font-family: EditUndo; font-size: 12px; background: var(--gold); color: #1d2918; padding: 0 5px; border-radius: 3px; margin-top: 1px; }
+.sr-item.ghost { position: fixed; z-index: 60; pointer-events: none; transform: translate(-50%, -50%) scale(1.15); }
+.sr-ping { position: absolute; width: 70px; height: 70px; margin: -35px 0 0 -35px; border: 4px solid; border-radius: 50%; pointer-events: none; animation: ping 1.1s ease-out infinite; }
+@keyframes ping { from { transform: scale(0.5); opacity: 1; } to { transform: scale(1.25); opacity: 0; } }
+.sr-bins { position: absolute; left: 0; right: 0; bottom: 0; height: 112px; display: flex; gap: 12px; justify-content: center; align-items: flex-end; padding: 0 12px 10px; background: #52653F; border-top: 3px solid #3C4E2F; }
+.sr-bin { width: 120px; height: 92px; display: flex; flex-direction: column; border-radius: 6px; transition: transform 0.1s; }
+.sr-bin .lid { font-family: EditUndo; font-size: 18px; text-align: center; background: var(--pc); color: #111a10; border-radius: 6px 6px 0 0; padding: 4px 0 1px; border: 3px solid #1d2918; border-bottom: 0; }
+.sr-bin .crate { flex: 1; background: repeating-linear-gradient(#3C4E2F 0 9px, #2B3A23 9px 11px); border: 3px solid #1d2918; border-radius: 0 0 6px 6px; display: flex; flex-wrap: wrap; align-content: flex-end; gap: 3px; padding: 4px; }
+.sr-bin .crate i { width: 12px; height: 12px; background: #BAC995; border: 2px solid #1d2918; border-radius: 50%; }
+.sr-bin.hover { transform: translateY(-6px) scale(1.05); }
+.sr-bin.wrong { animation: shake 0.4s; }
+.sr-bin.wrong .lid { background: var(--red); }
+@keyframes shake { 0%, 100% { transform: none; } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.sr-help { color: var(--ink2); font-size: 13px; margin-top: 10px; max-width: 900px; }
+.sr-answers { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+.sr-answers td { padding: 5px 8px; border-bottom: 1px solid var(--panel2); vertical-align: middle; }
+.sr-answers tr.ok { opacity: 0.55; }
+.sr-answers .who { font-family: EditUndo; font-size: 11px; }
+.sr-answers .arr { color: var(--gold); }
+.sr-answers .bin { font-family: EditUndo; white-space: nowrap; }
+
+/* Build-a-Tent */
+#view-tent { position: relative; }
+.bt-hud { display: flex; align-items: center; gap: 14px; margin: 4px 0 10px; font-family: EditUndo; font-size: 14px; flex-wrap: wrap; }
+.bt-clock { min-width: 220px; }
+.bt-pieces { display: flex; gap: 8px; flex-wrap: wrap; }
+.bt-piece { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 8px 1px 4px; background: var(--panel2); border-radius: 4px; }
+.bt-piece svg { vertical-align: middle; }
+.bt-piece.placed { background: var(--ink); color: #1d2918; }
+.bt-piece.held { outline: 2px solid var(--gold); }
+.bt-hands { font-size: 12px; color: var(--ink2); padding: 2px 6px; }
+.bt-stage { position: relative; display: flex; justify-content: center; background: #111A10; border-radius: 8px; padding: 10px; border: 2px solid var(--line); }
+.bt-stage canvas { image-rendering: pixelated; max-width: 100%; display: block; }
+.bt-keys { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 10px; color: var(--ink); font-size: 13px; }
+.bt-keys .mute { color: var(--ink2); }
+
+@media (max-width: 980px) {
+  .detail { grid-template-columns: 1fr; }
+  .sr-panels.n2, .sr-panels.n3, .sr-panels.n4 { grid-template-columns: 1fr; }
+}
+
+.sr-manual.long li { line-height: 21px; font-size: 13.5px; }
+.sr-manual.long { background-image: repeating-linear-gradient(transparent 0 20px, rgba(90, 110, 140, 0.18) 20px 21px); }
+
+.sr-manual.long { background-image: repeating-linear-gradient(transparent 0 20px, rgba(106, 126, 81, 0.35) 20px 21px); }
+
+/* Sort Resource tools */
+.sr-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px; background: #2B3A23; border-bottom: 3px solid #1D2918; }
+.sr-tools .lbl { font-family: EditUndo; font-size: 11px; color: #A0B37D; }
+.sr-tools .hint { font-size: 12px; color: #A0B37D; margin-left: auto; }
+.sr-tool { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 6px; font-family: EditUndo; font-size: 12px; background: #1D2918; color: #D3DFAF; border: 2px solid #52653F; border-radius: 6px; padding: 3px 10px 2px 5px; cursor: pointer; }
+.sr-tool:hover { border-color: #A0B37D; }
+.sr-tool.armed { background: #D3DFAF; color: #1D2918; border-color: #D3DFAF; }
+.sr-tool.cooling { opacity: 0.55; }
+.sr-tool .cd { position: absolute; left: 0; bottom: 0; height: 3px; background: #D3DFAF; width: 0; }
+.sr-panel.armed .sr-item { cursor: crosshair; }
+.sr-item .fx { display: inline-flex; align-items: center; gap: 3px; font-family: EditUndo; font-size: 11px; background: #1D2918; color: #D3DFAF; padding: 1px 5px 0 3px; border-radius: 3px; margin-top: 1px; white-space: nowrap; }
+.sr-item.fx-glow svg { filter: drop-shadow(0 0 3px #F4FFD0) drop-shadow(0 0 7px #D3DFAF) brightness(1.25); }
+.sr-item.fx-bugs svg { filter: drop-shadow(1px 0 0 #1D2918); }
+.sr-answers .tl { font-size: 11px; color: var(--mute); }
+.sr-tool svg, .sr-item .fx svg, .bt-piece svg { background: #BAC995; border-radius: 3px; padding: 1px; }
+
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="view-menu">
+    <div class="top">
+      <div>
+        <h1>CO-OP GAMES</h1>
+        <p>Hike in the Woods &middot; online only: 2&ndash;4 players, each on their own device, in online hikes and in the Gallery with friends. The two new games are playable here; the others are mock-ups.</p>
+      </div>
+      <div class="legend"><span class="tag new">NEW &middot; PLAYABLE</span><span class="tag fixed">REDRAWN DEC 24</span><span class="tag">MOCK-UP DEC 11</span></div>
+    </div>
+    <div class="grid" id="cards"></div>
+  </div>
+  <div id="view-detail" class="hidden"></div>
+  <div id="view-sort" class="hidden"></div>
+  <div id="view-tent" class="hidden"></div>
+</div>
+
+<script>
+// Shared bits for the co-op prototypes.
+// The game's default player colors, in order (content/playerColors.ts).
+const PLAYERS = [
+  { name: 'Wyatt', color: '#E2683C' },
+  { name: 'Mom', color: '#4A8FD4' },
+  { name: 'Player 3', color: '#EBC04A' },
+  { name: 'Player 4', color: '#A06CC9' },
+];
+// The GPS screen's ten LCD greens, G0 (darkest) to G9 (minigames/palette.ts).
+// Every minigame is drawn in them; only hikers keep their colors, and red is for mistakes.
+const G = ['#111A10', '#1D2918', '#2B3A23', '#3C4E2F', '#52653F', '#6A7E51', '#859A66', '#A0B37D', '#BAC995', '#D3DFAF'];
+const RED = '#C8423A';
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
+
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const pick = (r, arr) => arr[Math.floor(r() * arr.length)];
+function shuffle(r, arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+function mix(hex, other, t) {
+  const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const a = p(hex), b = p(other);
+  return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * t).toString(16).padStart(2, '0')).join('');
+}
+const el = (tag, cls, html) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (html != null) e.innerHTML = html;
+  return e;
+};
+
+// A pixel map (rows of letters) drawn as an SVG, one rect per pixel.
+function pixelSvg(rows, pal, size) {
+  const h = rows.length, w = rows[0].length;
+  let s = `<svg viewBox="0 0 ${w} ${h}" width="${size}" height="${size * h / w}" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">`;
+  rows.forEach((row, y) => {
+    [...row].forEach((ch, x) => {
+      if (ch !== '.' && pal[ch]) s += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${pal[ch]}"/>`;
+    });
+  });
+  return s + '</svg>';
+}
+// The same pixel map onto a canvas.
+function pixelCanvas(ctx, rows, pal, x, y, px) {
+  rows.forEach((row, j) => {
+    [...row].forEach((ch, i) => {
+      if (ch !== '.' && pal[ch]) {
+        ctx.fillStyle = pal[ch];
+        ctx.fillRect(Math.round(x + i * px), Math.round(y + j * px), Math.ceil(px), Math.ceil(px));
+      }
+    });
+  });
+}
+
+// Draw a scene at low resolution (1 px per unit, like the game's 320 x 240
+// scenes), then scale it up with crisp pixels.
+function lowRes(w, h) {
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  const c = cv.getContext('2d');
+  c.imageSmoothingEnabled = false;
+  return { cv, c };
+}
+// Tiny pixel font, 3 x 5, for in-scene numbers and labels.
+const PIXFONT = {
+  0: '111101101101111', 1: '010110010010111', 2: '111001111100111', 3: '111001111001111', 4: '101101111001001',
+  5: '111100111001111', 6: '111100111101111', 7: '111001001001001', 8: '111101111101111', 9: '111101111001111',
+  ':': '000010000010000', '+': '000010111010000', '-': '000000111000000', S: '111100111001111', M: '101111111101101',
+};
+function pixText(c, str, x, y, col, k) {
+  k = k || 1;
+  c.fillStyle = col;
+  [...String(str)].forEach((ch, i) => {
+    const g = PIXFONT[ch];
+    if (!g) return;
+    for (let j = 0; j < 15; j++) if (g[j] === '1') c.fillRect(x + (i * 4 + (j % 3)) * k, y + Math.floor(j / 3) * k, k, k);
+  });
+}
+
+// ===================== SORT RESOURCE =====================
+// Each player has their own bins and their own page of field notes. The items
+// lie on one table that every player sees. Every item belongs in exactly one
+// bin, and the notes that say which are spread across the players.
+
+const SR = {
+  kinds: ['mushroom', 'berry', 'flower', 'leaf', 'feather'],
+  plural: { mushroom: 'mushrooms', berry: 'berries', flower: 'flowers', leaf: 'leaves', feather: 'feathers' },
+  colors: ['red', 'blue', 'yellow', 'white', 'purple'],
+  hex: { red: '#cf4a3c', blue: '#4c7cc4', yellow: '#e6c13d', white: '#efeee4', purple: '#8b5cb8' },
+  marks: ['plain', 'spotted', 'striped'],
+  props: ['poisonous', 'edible', 'medicinal', 'bitter', 'sweet', 'sticky', 'smelly', 'rare'],
+  herrings: ['lucky', 'crunchy', 'shiny', 'old', 'noisy'],
+  schemes: [
+    { labels: ['1', '2', '3', '4'], text: (l) => `bin ${l}` },
+    { labels: ['A', 'B', 'C', 'D'], text: (l) => `bin ${l}` },
+    { labels: ['Green', 'Gold', 'Gray', 'Pink'], text: (l) => `the ${l} bin` },
+    { labels: ['Star', 'Moon', 'Sun', 'Drop'], text: (l) => `the ${l} bin` },
+  ],
+  // Tier I-V. per = bins each player has with 2, 3, 4 players. tools: none;
+  // 'shared' (everyone has the same one); 'each' (one different tool each);
+  // 'all' (all four spread out: two each with 2 players, one each with 4).
+  tiers: {
+    1: { per: [3, 2, 2], items: 8, time: 120, strikes: 0, mode: 'prop', herrings: 0, marks: 2, colors: 4 },
+    2: { per: [3, 2, 2], items: 8, time: 130, strikes: 0, mode: 'prop', herrings: 0, marks: 2, colors: 4, tools: 'shared', toolSplits: 2 },
+    3: { per: [3, 2, 2], items: 10, time: 150, strikes: 0, mode: 'mixed', herrings: 1, marks: 3, colors: 5, tools: 'each' },
+    4: { per: [3, 3, 3], items: 12, time: 170, strikes: 3, mode: 'safety', herrings: 0, marks: 3, colors: 5, tools: 'all' },
+    5: { per: [4, 3, 3], items: 14, time: 190, strikes: 3, mode: 'safety', herrings: 0, marks: 3, colors: 5, tools: 'all', radio: true },
+  },
+  toolCooldown: 3,
+  toolShow: 3,
+  // Tier IV-V: what a kind is, what a color adds, and what the two make.
+  aValues: ['poisonous', 'edible', 'medicinal', 'bitter'],
+  aNoun: { poisonous: 'poisons', edible: 'foods', medicinal: 'medicines', bitter: 'bitter things' },
+  bValues: ['microbial', 'sticky', 'dusty'],
+  descriptors: [
+    'safe for everyone', 'bad for everyone', 'safe only for humans', 'safe only for dogs',
+    'safe only for cats', 'safe for humans and dogs', 'safe for humans and cats', 'safe for dogs and cats',
+    'good for bait', 'good for dye', 'good for tea', 'good for trading',
+  ],
+};
+
+// ---------- tools ----------
+// Each tool shows one hidden thing about an item, on every screen, for 3 s.
+// The pipette turns some things purple; purple things never react.
+const SR_TOOLS = {
+  pipette: { name: 'Pipette', prop: 'react', yes: 'that change color', no: "that don't change color", tagYes: 'CHANGED', tagNo: 'NO CHANGE', help: 'A drop turns some things purple for a moment.',
+    icon: ['......KK..', '.....KWWK.', '....KWWK..', '...KWWK...', '..KKKK....', '.KPPK.....', '.KPPK.....', '..KK......', '..P.......', '..........'] },
+  glass: { name: 'Magnifying glass', prop: 'bugs', yes: 'with bugs', no: 'with no bugs', tagYes: 'BUGS', tagNo: 'NO BUGS', help: 'Shows whether tiny bugs live on it.',
+    icon: ['..KKKK....', '.KWWWWK...', 'KWWLWWWK..', 'KWLWWWWK..', 'KWWWWWWK..', 'KWWWWWWK..', '.KWWWWK...', '..KKKKKK..', '......KKK.', '.......KK.'] },
+  lamp: { name: 'UV lamp', prop: 'glow', yes: 'that glow', no: "that don't glow", tagYes: 'GLOWS', tagNo: 'NO GLOW', help: 'Some things glow under it.',
+    icon: ['..........', 'KKKKKKK...', 'KWWWWWK.L.', 'KWPPPWKL..', 'KWWWWWK.L.', 'KKKKKKK...', '..KWK.....', '..KWK.....', '..KWK.....', '..KKK.....'] },
+  scale: { name: 'Scale', prop: 'heavy', yes: 'that are heavy', no: 'that are light', tagYes: 'HEAVY', tagNo: 'LIGHT', help: 'Weighs it: heavy or light.',
+    icon: ['....KK....', 'KKKKKKKKKK', 'K...KK...K', 'KK..KK..KK', 'WK..KK..KW', 'KK..KK..KK', '....KK....', '....KK....', '..KKKKKK..', '..KWWWWK..'] },
+};
+const SR_TOOL_PAL = { K: G[1], W: G[9], L: G[7], P: '#8b5cb8' };
+
+// Which tools each player holds.
+function srToolsFor(tier, players, r) {
+  const T = SR.tiers[tier];
+  const order = shuffle(r, Object.keys(SR_TOOLS));
+  const hands = Array.from({ length: players }, () => []);
+  if (!T.tools) return { inPlay: [], hands };
+  if (T.tools === 'shared') { hands.forEach((h) => h.push(order[0])); return { inPlay: [order[0]], hands }; }
+  if (T.tools === 'each') { const inPlay = order.slice(0, players); inPlay.forEach((t, i) => hands[i].push(t)); return { inPlay, hands }; }
+  order.forEach((t, i) => hands[i % players].push(t));
+  return { inPlay: order, hands };
+}
+
+// ---------- the item pictures ----------
+const SR_SPRITES = {
+  mushroom: [
+    '....KKKK....',
+    '..KKCCCCKK..',
+    '.KCCCCCCCCK.',
+    'KCCCCCCCCCCK',
+    'KCCCCCCCCCCK',
+    'KDDDDDDDDDDK',
+    '.KKKWWWWKKK.',
+    '....KWWK....',
+    '....KWWK....',
+    '....KWWK....',
+    '...KWWWWK...',
+    '....KKKK....',
+  ],
+  berry: [
+    '......GG....',
+    '.....GGK....',
+    '...KKKKKK...',
+    '..KCCKKCCK..',
+    '.KCLCCKCLCK.',
+    '.KCCCCKCCCK.',
+    '.KKCCKKKCCK.',
+    '..KKKCCCKK..',
+    '...KCLCCK...',
+    '...KCCCCK...',
+    '....KCCK....',
+    '.....KK.....',
+  ],
+  flower: [
+    '....KKKK....',
+    '...KCCCCK...',
+    '.KKKCCCCKKK.',
+    'KCCCKCCKCCCK',
+    'KCCCKYYKCCCK',
+    '.KKKYYYYKKK.',
+    '.KCCKYYKCCK.',
+    'KCCCCKKCCCCK',
+    '.KKKKGGKKKK.',
+    '.....GG.....',
+    '....GGG.....',
+    '.....GG.....',
+  ],
+  leaf: [
+    '......K.....',
+    '.....KCK....',
+    '....KCDCK...',
+    '...KCCDCCK..',
+    '..KDCCDCCDK.',
+    '.KCCDCDCDCCK',
+    '.KCCCDDDCCCK',
+    '.KDCCCDCCCDK',
+    '..KDCCDCCDK.',
+    '...KKCDCKK..',
+    '.....KBK....',
+    '......B.....',
+  ],
+  feather: [
+    '.........KKK',
+    '........KCCK',
+    '.......KCCQK',
+    '......KCKQCK',
+    '.....KCCQCK.',
+    '....KCCQCCK.',
+    '...KCKQCCK..',
+    '...KCQCCK...',
+    '..KCQCCK....',
+    '..KQKKK.....',
+    '.KQK........',
+    'KQK.........',
+  ],
+};
+function srItemSvg(item, size, asColor) {
+  const color = asColor || item.color;
+  const base = SR.hex[color];
+  const white = color === 'white';
+  let rows = SR_SPRITES[item.kind].map((r) => r);
+  rows = rows.map((row, y) =>
+    [...row].map((ch, x) => {
+      if (ch !== 'C') return ch;
+      if (item.mark === 'spotted' && (x * 7 + y * 3) % 5 === 0) return 'S';
+      if (item.mark === 'striped' && y % 3 === 1) return 'D';
+      return 'C';
+    }).join(''),
+  );
+  const pal = {
+    K: G[1], C: base, D: mix(base, '#000000', 0.32), L: mix(base, '#ffffff', 0.55),
+    S: white ? '#9c9a8c' : mix(base, '#ffffff', 0.75), W: '#efeee4', G: '#4f8a3c', B: '#6b4a2a', Q: white ? '#a9a593' : '#f3f1e6',
+    Y: color === 'yellow' ? '#8a5a2b' : '#e6c13d',
+  };
+  return pixelSvg(rows, pal, size);
+}
+const srItemName = (it) => `${it.color} ${it.mark === 'plain' ? '' : it.mark + ' '}${it.kind}`;
+
+// ---------- conditions ----------
+const srMatches = (it, c) =>
+  (!c.kind || it.kind === c.kind) && (!c.color || it.color === c.color) &&
+  (!c.mark || it.mark === c.mark) && (!c.not || it[c.not.dim] !== c.not.v) &&
+  (!c.tool || !!it[SR_TOOLS[c.tool.t].prop] === c.tool.v) &&
+  (!c.ever || it.color === c.ever || !!it.react);
+function srCondText(c) {
+  if (c.ever) return `things that are ever ${c.ever}`;
+  let base;
+  if (c.not) base = `other ${SR.plural[c.kind]}`;
+  else {
+    const adj = [c.mark, c.color].filter(Boolean).join(' ');
+    base = c.kind ? (adj ? `${adj} ${SR.plural[c.kind]}` : SR.plural[c.kind]) : (adj ? `${adj} things` : 'things');
+  }
+  if (c.tool) base += ` ${c.tool.v ? SR_TOOLS[c.tool.t].yes : SR_TOOLS[c.tool.t].no}`;
+  return base;
+}
+// An item's hidden tool results, random unless a condition fixes one.
+// Purple things never react to the pipette.
+function srProps(r, it, fixed) {
+  for (const t of Object.keys(SR_TOOLS)) it[SR_TOOLS[t].prop] = r() < 0.5;
+  for (const f of fixed) it[SR_TOOLS[f.t].prop] = f.v;
+  if (it.color === 'purple') { if (fixed.some((f) => f.t === 'pipette' && f.v)) return false; it.react = false; }
+  return true;
+}
+
+// ---------- the puzzle ----------
+function srGenerate(tier, players, seed) {
+  const r = rng(seed);
+  const T = SR.tiers[tier];
+  const per = T.per[players - 2];
+  const n = per * players;
+  const extra = players - 2;
+  const nItems = T.items + 2 * extra;
+  const colors = SR.colors.slice(0, T.colors);
+  const marks = SR.marks.slice(0, T.marks);
+  const bins = [];
+  for (let p = 0; p < players; p++) {
+    for (let i = 0; i < per; i++) bins.push({ label: SR.schemes[p].labels[i], owner: p });
+  }
+  const binText = (label) => SR.schemes[bins.find((b) => b.label === label).owner].text(label);
+  const binOwner = Object.fromEntries(bins.map((b) => [b.label, b.owner]));
+  const order = shuffle(r, bins.map((b) => b.label));
+  const tools = srToolsFor(tier, players, r);
+  const lines = [];
+  let id = 0;
+  const line = (o) => { const l = { id: id++, ...o }; lines.push(l); return l; };
+  let classes = []; // {bin, conds:[], prop?, a?, b?}
+  const book = { mode: T.mode, tier, players, bins, binText, binOwner, lines, tools };
+
+  // Spread conditions over the classes: every class gets one, and the two
+  // halves of a split never share a class.
+  const spread = (conds) => {
+    const props = shuffle(r, SR.props);
+    classes = order.map((bin, i) => ({ bin, conds: [], prop: props[i] }));
+    const pending = shuffle(r, conds);
+    classes.forEach((c) => {
+      const i = pending.findIndex((x) => !c.conds.some((y) => y.pair && y.pair === x.pair));
+      if (i >= 0) c.conds.push(pending.splice(i, 1)[0]);
+    });
+    pending.forEach((x) => {
+      const opts = classes.filter((c) => !c.conds.some((y) => y.pair && y.pair === x.pair));
+      pick(r, opts.length ? opts : classes).conds.push(x);
+    });
+    classes = classes.filter((c) => c.conds.length);
+    classes.forEach((k) => {
+      const b = line({ type: 'bin', prop: k.prop, bin: k.bin, text: `${cap(k.prop)} things go in ${binText(k.bin)}.` });
+      k.conds.forEach((c) => line({ type: 'fact', cond: c, prop: k.prop, avoid: b, text: `${cap(srCondText(c))} are ${k.prop}.` }));
+    });
+  };
+
+  if (T.mode === 'prop') {
+    const ways = [];
+    if (n <= SR.kinds.length) ways.push('kind');
+    if (n <= colors.length) ways.push('color');
+    if (!ways.length || r() < 0.25) ways.push('pair');
+    if (n * marks.length < nItems && ways.length > 1) ways.splice(ways.indexOf('pair'), 1);
+    const way = pick(r, ways);
+    let conds;
+    if (way === 'kind') conds = shuffle(r, SR.kinds).slice(0, n).map((k) => ({ kind: k }));
+    else if (way === 'color') conds = shuffle(r, colors).slice(0, n).map((c) => ({ color: c }));
+    else conds = shuffle(r, SR.kinds.flatMap((k) => colors.map((c) => ({ kind: k, color: c })))).slice(0, n);
+    // Tier II: split a condition or two by the shared tool
+    // ("Yellow leaves that change color... / Yellow leaves that don't...").
+    if (tools.inPlay.length) {
+      const t = tools.inPlay[0];
+      const ok = conds.map((c, i) => i).filter((i) => !(t === 'pipette' && conds[i].color === 'purple'));
+      shuffle(r, ok).slice(0, T.toolSplits || 1).forEach((i, k) => {
+        const c = conds[i];
+        conds[i] = { ...c, tool: { t, v: true }, pair: `s${k}` };
+        conds.push({ ...c, tool: { t, v: false }, pair: `s${k}` });
+      });
+    }
+    spread(conds);
+  } else if (T.mode === 'mixed') {
+    // Each kind is one class, or split in two by a color, a mark or a tool.
+    // Every tool in play splits at least one kind.
+    const conds = [];
+    const kinds = shuffle(r, SR.kinds);
+    const mustTools = [...tools.inPlay];
+    let splits = Math.max(0, n - kinds.length);
+    for (const k of kinds) {
+      if (conds.length >= n + 2 && !mustTools.length) break;
+      if (mustTools.length || splits > 0 || r() < 0.4) {
+        if (mustTools.length) {
+          const t = mustTools.shift();
+          conds.push({ kind: k, tool: { t, v: true }, pair: k }, { kind: k, tool: { t, v: false }, pair: k });
+        } else {
+          const dim = r() < 0.5 ? 'mark' : 'color';
+          const v = dim === 'mark' ? pick(r, marks.slice(1)) : pick(r, colors);
+          conds.push({ kind: k, [dim]: v, pair: k }, { kind: k, not: { dim, v }, pair: k });
+        }
+        splits--;
+      } else conds.push({ kind: k });
+    }
+    spread(conds);
+  } else {
+    // safety: kind -> A, color (or a tool) -> B, (A, B) -> who it's safe for -> bin.
+    const fact = [[3, 2], [4, 2], [3, 3], [4, 3], [4, 4]].find(([a, b]) => a * b === n) || [Math.ceil(n / 3), 3];
+    const [na, nb] = fact;
+    const aVals = shuffle(r, SR.aValues).slice(0, na);
+    const bVals = shuffle(r, SR.bValues).slice(0, nb - 1).concat(['none']);
+    const kinds = shuffle(r, SR.kinds).slice(0, Math.min(SR.kinds.length, Math.max(na, 4)));
+    const toolList = [...tools.inPlay];
+    // One B comes from a tool instead of a color: "Things that glow are
+    // microbial", or with the pipette "Things that are ever purple are...".
+    let bRule = null;
+    if (toolList.length) {
+      const t = toolList.shift();
+      bRule = t === 'pipette' && r() < 0.6 ? { ever: 'purple' } : { tool: { t, v: true } };
+      bRule.b = bVals[0];
+    }
+    const cs = shuffle(r, colors.filter((c) => !(bRule && bRule.ever && c === 'purple')));
+    const colorB = {};
+    bVals.forEach((b, i) => { if (b !== 'none' && !(bRule && bRule.b === b)) colorB[cs[i]] = b; });
+    const noneColors = cs.filter((c) => !colorB[c]);
+    if (noneColors.length > 3 && r() < 0.5) { const b = bVals.find((x) => x !== 'none' && !(bRule && bRule.b === x)); if (b) colorB[noneColors.pop()] = b; }
+    // Kinds: one A each, or split in two by one of the other tools
+    // ("Leaves that are heavy are bitter / Leaves that are light are edible").
+    const kindA = {};
+    kinds.forEach((k, i) => (kindA[k] = i < na ? aVals[i] : pick(r, aVals)));
+    const splitKind = {};
+    for (const k of shuffle(r, kinds)) {
+      if (!toolList.length) break;
+      const t = toolList.shift();
+      const other = pick(r, aVals.filter((a) => a !== kindA[k]));
+      splitKind[k] = { t, yes: kindA[k], no: other };
+      if (r() < 0.5) [splitKind[k].yes, splitKind[k].no] = [other, kindA[k]];
+    }
+    const descs = SR.descriptors.slice(0, 8);
+    const pickDescs = shuffle(r, n <= 8 ? descs : descs.concat(SR.descriptors.slice(8, 8 + n - 8))).slice(0, n);
+    let i = 0;
+    for (const a of aVals) for (const b of bVals) classes.push({ bin: order[i], a, b, desc: pickDescs[i++] });
+    Object.assign(book, { kindA, colorB, bRule, splitKind, kinds });
+    kinds.forEach((k) => {
+      const sp = splitKind[k];
+      if (!sp) { line({ type: 'kindA', kind: k, a: kindA[k], text: `${cap(SR.plural[k])} are ${kindA[k]}.` }); return; }
+      [[true, sp.yes], [false, sp.no]].forEach(([v, a]) => {
+        const cond = { kind: k, tool: { t: sp.t, v } };
+        line({ type: 'kindA', kind: k, a, cond, text: `${cap(srCondText(cond))} are ${a}.` });
+      });
+    });
+    Object.entries(colorB).forEach(([c, b]) => line({ type: 'colorB', color: c, b, text: `${cap(c)} things are ${b}.` }));
+    if (bRule) { const cond = bRule.ever ? { ever: bRule.ever } : { tool: bRule.tool }; line({ type: 'toolB', cond, b: bRule.b, text: `${cap(srCondText(cond))} are ${bRule.b}.` }); }
+    classes.forEach((k) => {
+      const bin = line({ type: 'bin', desc: k.desc, bin: k.bin, text: `Things ${k.desc} go in ${binText(k.bin)}.` });
+      const who = k.b === 'none' ? 'Other' : cap(k.b);
+      line({ type: 'combo', a: k.a, b: k.b, desc: k.desc, avoid: bin, text: `${who} ${SR.aNoun[k.a]} are ${k.desc}.` });
+    });
+  }
+
+  // Red herrings: true, but no help.
+  const usedKinds = new Set(classes.flatMap((c) => (c.conds || []).map((x) => x.kind)).filter(Boolean));
+  if (book.kinds) book.kinds.forEach((k) => usedKinds.add(k));
+  for (let h = 0; h < T.herrings * players; h++) {
+    const spare = SR.kinds.filter((k) => !usedKinds.has(k));
+    const word = pick(r, SR.herrings);
+    const text = spare.length && r() < 0.5 ? `${cap(SR.plural[pick(r, spare)])} are ${word}.` : `${cap(pick(r, marks))} ${pick(r, SR.kinds.map((k) => SR.plural[k]))} are ${word}.`;
+    if (!lines.some((l) => l.text === text)) line({ type: 'herring', text });
+  }
+
+  // The items. Two items may look alike only if a tool in play tells them apart.
+  const items = [];
+  const keyOf = (it) => [it.kind, it.color, it.mark, ...tools.inPlay.map((t) => it[SR_TOOLS[t].prop])].join('|');
+  const makeItem = (k, c0, forceKind) => {
+    for (let tries = 0; tries < 80; tries++) {
+      let it;
+      if (T.mode === 'safety') {
+        // A kind (or half of a split kind) that gives this class's A.
+        const srcs = [];
+        book.kinds.forEach((kd) => {
+          const sp = book.splitKind[kd];
+          if (!sp && book.kindA[kd] === k.a) srcs.push({ kind: kd, fixed: [] });
+          if (sp && sp.yes === k.a) srcs.push({ kind: kd, fixed: [{ t: sp.t, v: true }] });
+          if (sp && sp.no === k.a) srcs.push({ kind: kd, fixed: [{ t: sp.t, v: false }] });
+        });
+        const srcs2 = forceKind ? srcs.filter((x) => x.kind === forceKind.kind && x.fixed.every((f) => f.v === forceKind.v)) : srcs;
+        if (!srcs2.length) return null;
+        const src = pick(r, srcs2);
+        const fixed = [...src.fixed];
+        const br = book.bRule;
+        let cOpts;
+        if (br && br.b === k.b) {
+          // B from the tool: a color with no B of its own, and the tool says yes.
+          cOpts = colors.filter((c) => !book.colorB[c]);
+          if (br.tool) fixed.push({ t: br.tool.t, v: true });
+        } else {
+          cOpts = k.b === 'none' ? colors.filter((c) => !book.colorB[c]) : colors.filter((c) => book.colorB[c] === k.b);
+          if (br && br.tool) fixed.push({ t: br.tool.t, v: false });
+          if (br && br.ever) { cOpts = cOpts.filter((c) => c !== br.ever); fixed.push({ t: 'pipette', v: false }); }
+        }
+        if (!cOpts.length) return null;
+        it = { kind: src.kind, color: pick(r, cOpts), mark: pick(r, marks) };
+        if (br && br.ever && br.b === k.b) {
+          // Ever purple: purple already, or it turns purple.
+          if (r() < 0.4 && colors.includes('purple') && !book.colorB.purple) it.color = 'purple';
+          else { if (it.color === 'purple') continue; fixed.push({ t: 'pipette', v: true }); }
+        }
+        if (!srProps(r, it, fixed)) continue;
+      } else {
+        const c = c0 || pick(r, k.conds);
+        const kind = c.kind || pick(r, SR.kinds);
+        let color = c.color || pick(r, colors), mark = c.mark || pick(r, marks);
+        if (c.not && c.not.dim === 'color') color = pick(r, colors.filter((x) => x !== c.not.v));
+        if (c.not && c.not.dim === 'mark') { const o = marks.filter((x) => x !== c.not.v); if (!o.length) continue; mark = pick(r, o); }
+        it = { kind, color, mark };
+        if (!srProps(r, it, c.tool ? [c.tool] : [])) continue;
+      }
+      if (!items.some((o) => keyOf(o) === keyOf(it)) && !items.some((o) => o.kind === it.kind && o.color === it.color && o.mark === it.mark && !tools.inPlay.length)) return it;
+    }
+    return null;
+  };
+  // Every condition (or class) gets an item first, then the rest at random.
+  const slots = T.mode === 'safety' ? classes.map((k) => ({ k })) : classes.flatMap((k) => k.conds.map((c) => ({ k, c })));
+  // Safety: each half of a split kind gets an item, so every tool matters.
+  const must = [];
+  if (T.mode === 'safety') Object.entries(book.splitKind).forEach(([kd, sp]) => {
+    [[true, sp.yes], [false, sp.no]].forEach(([v, a]) => { const ks = classes.filter((c) => c.a === a); if (ks.length) must.push({ k: pick(r, ks), f: { kind: kd, v } }); });
+  });
+  const queue = [...shuffle(r, must), ...shuffle(r, slots)];
+  for (let i = 0; items.length < nItems && i < nItems * 8; i++) {
+    const sl = i < queue.length ? queue[i] : pick(r, slots);
+    const it = makeItem(sl.k, sl.c, sl.f);
+    if (it) items.push(it);
+  }
+
+  // Who holds which line: a bin's line never goes to its owner, and a fact
+  // never sits with the bin line it leads to.
+  const man = Array.from({ length: players }, () => []);
+  const by = (cands) => cands.sort((a, b) => man[a].length - man[b].length || r() - 0.5)[0];
+  const all = [...Array(players).keys()];
+  shuffle(r, lines.filter((l) => l.type === 'bin')).forEach((l) => { const p = by(all.filter((q) => q !== binOwner[l.bin])); l.owner = p; man[p].push(l); });
+  shuffle(r, lines.filter((l) => l.type !== 'bin')).forEach((l) => {
+    let c = all;
+    if (l.avoid) { const c2 = all.filter((q) => q !== l.avoid.owner); if (c2.length) c = c2; }
+    const p = by([...c]); l.owner = p; man[p].push(l);
+  });
+  book.manuals = man.map((m) => (tier <= 2 ? [...shuffle(r, m.filter((l) => l.type !== 'bin')), ...shuffle(r, m.filter((l) => l.type === 'bin'))] : shuffle(r, m)));
+
+  // Solve every item from the lines alone, as a check, and keep the reasons.
+  book.items = items.map((it, i) => ({ id: i, ...it, ...srSolve(it, book) }));
+  return book;
+}
+
+function srSolve(it, book) {
+  const live = book.lines.filter((l) => !l.outdated);
+  if (book.mode === 'direct') {
+    const l = live.find((x) => x.type === 'bin' && srMatches(it, x.cond));
+    return { bin: l && l.bin, chain: l ? [l] : [] };
+  }
+  if (book.mode === 'prop' || book.mode === 'mixed') {
+    const f = live.find((x) => x.type === 'fact' && srMatches(it, x.cond));
+    const b = f && live.find((x) => x.type === 'bin' && x.prop === f.prop);
+    return { bin: b && b.bin, chain: [f, b].filter(Boolean) };
+  }
+  const ka = [...live].reverse().find((x) => (x.type === 'kindA' || x.type === 'radio') && x.kind === it.kind && (!x.cond || srMatches(it, x.cond)));
+  const cb = live.find((x) => (x.type === 'colorB' && x.color === it.color) || (x.type === 'toolB' && srMatches(it, x.cond)));
+  const b = cb ? cb.b : 'none';
+  const combo = ka && live.find((x) => x.type === 'combo' && x.a === ka.a && x.b === b);
+  const bin = combo && live.find((x) => x.type === 'bin' && x.desc === combo.desc);
+  return { bin: bin && bin.bin, chain: [ka, cb, combo, bin].filter(Boolean) };
+}
+
+// ---------- the screen ----------
+const SortGame = {
+  state: null,
+  opts: { tier: 1, players: 2, view: 'all', answers: false },
+  mount(root) {
+    this.root = root;
+    root.innerHTML = `
+      <div class="g-bar">
+        <div class="g-title"><span class="eu">SORT RESOURCE</span><span class="g-sub">2&ndash;4 players &middot; each on their own device</span></div>
+        <div class="g-controls">
+          <div class="seg" data-k="tier">${[1, 2, 3, 4, 5].map((t) => `<button data-v="${t}">TIER ${ROMAN[t]}</button>`).join('')}</div>
+          <div class="seg" data-k="players">${[2, 3, 4].map((p) => `<button data-v="${p}">${p} PLAYERS</button>`).join('')}</div>
+          <button class="btn" data-act="new">NEW TABLE</button>
+          <label class="chk"><input type="checkbox" data-k="answers"> show answers</label>
+        </div>
+      </div>
+      <div class="sr-hud"><div class="sr-clock"><div class="sr-clock-fill"></div></div><div class="sr-count"></div><div class="sr-strikes"></div></div>
+      <div class="sr-view seg" data-k="view"></div>
+      <div class="sr-panels"></div>
+      <div class="sr-help">Drag an item into one of <b>your</b> bins. Tap an item to point at it on everyone's screen. From Tier II players have tools: tap a tool, then an item, and everyone sees the result for 3 seconds; each tool then cools down for 3 seconds. Your notes only make sense with the others' notes, so talk it through.
+      Here every player's screen is side by side so one person can try it; in a hike each player sees only their own.</div>
+      <div class="g-overlay hidden"></div>`;
+    root.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => {
+      const k = b.parentElement.dataset.k;
+      this.opts[k] = k === 'view' ? b.dataset.v : Number(b.dataset.v);
+      if (k === 'view') this.render(); else this.start();
+    }));
+    root.querySelector('[data-act=new]').addEventListener('click', () => this.start(true));
+    root.querySelector('[data-k=answers]').addEventListener('change', (e) => { this.opts.answers = e.target.checked; this.render(); });
+    this.start();
+  },
+  start(fresh) {
+    if (fresh || !this.seed) this.seed = Math.floor(Math.random() * 1e9);
+    const { tier, players } = this.opts;
+    if (this.opts.view !== 'all' && Number(this.opts.view) >= players) this.opts.view = 'all';
+    // Every item must have a bin; if a table ever comes out short, try the next seed.
+    let book = srGenerate(tier, players, this.seed);
+    for (let k = 1; k < 20 && !book.items.every((i) => i.bin && i.chain); k++) book = srGenerate(tier, players, this.seed + k);
+    const T = SR.tiers[tier];
+    const r = rng(this.seed + 7);
+    const pos = [];
+    for (const it of book.items) {
+      let best = null, bestD = -1;
+      for (let k = 0; k < 40; k++) {
+        const p = { x: 6 + r() * 88, y: 8 + r() * 50 };
+        const d = Math.min(...pos.map((q) => Math.hypot((q.x - p.x) * 1.6, q.y - p.y)), 999);
+        if (d > bestD) { bestD = d; best = p; }
+      }
+      pos.push(best);
+      it.x = best.x; it.y = best.y;
+    }
+    clearInterval(this.timer);
+    this.state = { book, T, left: T.time + 15 * (players - 2), total: T.time + 15 * (players - 2), strikes: 0, done: false, radioDone: false, pings: [], fx: {}, cool: book.tools.hands.map(() => ({})), armed: book.tools.hands.map(() => null) };
+    this.root.querySelector('.g-overlay').classList.add('hidden');
+    this.render();
+    let last = performance.now();
+    this.timer = setInterval(() => {
+      const now = performance.now();
+      const s = this.state;
+      if (!s.done) {
+        s.left -= (now - last) / 1000;
+        if (T.radio && !s.radioDone && s.left < s.total / 2) this.radio();
+        if (s.left <= 0) { s.left = 0; this.end(false, "TIME'S UP"); }
+        this.hud();
+      }
+      last = now;
+    }, 100);
+  },
+  radio() {
+    const s = this.state, book = s.book;
+    s.radioDone = true;
+    const r = rng(this.seed + 99);
+    const unsorted = book.items.filter((i) => !i.sorted);
+    const kinds = [...new Set(unsorted.map((i) => i.kind))].filter((k) => !book.splitKind[k]);
+    if (!kinds.length) return;
+    const k = pick(r, kinds);
+    const old = book.lines.find((l) => l.type === 'kindA' && l.kind === k && !l.cond && !l.outdated);
+    const a = pick(r, SR.aValues.filter((x) => x !== old.a && book.lines.some((l) => l.type === 'combo' && l.a === x)));
+    if (!a) return;
+    old.outdated = true;
+    const owner = pick(r, [...Array(book.players).keys()].filter((p) => p !== old.owner));
+    const l = { id: book.lines.length, type: 'radio', kind: k, a, owner, text: `RADIO: ${cap(SR.plural[k])} are ${a} now, not ${old.a}.` };
+    book.lines.push(l);
+    book.manuals[owner].unshift(l);
+    book.items.forEach((it) => { if (!it.sorted) Object.assign(it, srSolve(it, book)); });
+    this.toast('RADIO: one of the notes just changed');
+    this.render();
+  },
+  hud() {
+    const s = this.state;
+    const q = (c) => this.root.querySelector(c);
+    q('.sr-clock-fill').style.width = `${(100 * s.left) / s.total}%`;
+    q('.sr-clock-fill').classList.toggle('low', s.left < 20);
+    const left = s.book.items.filter((i) => !i.sorted).length;
+    q('.sr-count').textContent = `${s.book.items.length - left} OF ${s.book.items.length} SORTED · ${Math.ceil(s.left)} S`;
+    const now = performance.now() / 1000;
+    this.root.querySelectorAll('.sr-tool').forEach((b) => {
+      const ready = s.cool[b.dataset.p][b.dataset.t] || 0;
+      const left = Math.max(0, ready - now);
+      b.classList.toggle('cooling', left > 0);
+      b.querySelector('.cd').style.width = `${(100 * left) / SR.toolCooldown}%`;
+    });
+    q('.sr-strikes').innerHTML = s.T.strikes ? `MISTAKES ${'<i class="x on"></i>'.repeat(s.strikes)}${'<i class="x"></i>'.repeat(Math.max(0, s.T.strikes - s.strikes))}` : `MISTAKES COST 5 S`;
+  },
+  render() {
+    const s = this.state, book = s.book;
+    const view = this.root.querySelector('.sr-view');
+    view.innerHTML = `<button data-v="all">EVERY SCREEN</button>` + [...Array(book.players).keys()].map((p) => `<button data-v="${p}">${PLAYERS[p].name.toUpperCase()}'S SCREEN</button>`).join('');
+    view.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { this.opts.view = b.dataset.v; this.render(); }));
+    this.root.querySelectorAll('.seg').forEach((sg) => sg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', String(this.opts[sg.dataset.k]) === b.dataset.v)));
+    const wrap = this.root.querySelector('.sr-panels');
+    wrap.innerHTML = '';
+    const shown = this.opts.view === 'all' ? [...Array(book.players).keys()] : [Number(this.opts.view)];
+    wrap.className = `sr-panels n${shown.length}`;
+    for (const p of shown) wrap.appendChild(this.panel(p));
+    this.hud();
+  },
+  panel(p) {
+    const s = this.state, book = s.book, me = PLAYERS[p];
+    const panel = el('div', 'sr-panel');
+    panel.style.setProperty('--pc', me.color);
+    const myBins = book.bins.filter((b) => b.owner === p);
+    panel.innerHTML = `
+      <div class="sr-head"><i class="dot"></i>${me.name.toUpperCase()}'S SCREEN<span>YOUR BINS: ${myBins.map((b) => b.label).join(', ')}</span></div>
+      <div class="sr-manual ${book.manuals[p].length > 9 ? 'long' : ''}"><div class="sr-manual-title">${me.name.toUpperCase()}'S FIELD NOTES</div><ol>${book.manuals[p].map((l) => `<li class="${l.outdated ? 'old' : ''} ${l.type === 'radio' ? 'radio' : ''}">${l.text.replace(/(bin [0-9A-D]\b|the \w+ bin)/g, '<b>$1</b>')}</li>`).join('')}</ol></div>
+      ${book.tools.hands[p].length ? `<div class="sr-tools"><span class="lbl">YOUR TOOLS</span>${book.tools.hands[p].map((t) => `<button class="sr-tool ${s.armed[p] === t ? 'armed' : ''}" data-p="${p}" data-t="${t}" title="${SR_TOOLS[t].help}">${pixelSvg(SR_TOOLS[t].icon, SR_TOOL_PAL, 20)}<span>${SR_TOOLS[t].name.toUpperCase()}</span><i class="cd"></i></button>`).join('')}<span class="hint">${s.armed[p] ? `Tap an item to use the ${SR_TOOLS[s.armed[p]].name.toLowerCase()}` : SR_TOOLS[book.tools.hands[p][0]].help}</span></div>` : ''}
+      <div class="sr-table"><div class="sr-items"></div><div class="sr-bins"></div></div>`;
+    panel.classList.toggle('armed', !!s.armed[p]);
+    panel.querySelectorAll('.sr-tool').forEach((b) => b.addEventListener('click', () => {
+      s.armed[p] = s.armed[p] === b.dataset.t ? null : b.dataset.t;
+      this.render();
+    }));
+    const itemsBox = panel.querySelector('.sr-items');
+    for (const it of book.items) {
+      if (it.sorted) continue;
+      const fx = s.fx[it.id] && s.fx[it.id].until > performance.now() / 1000 ? s.fx[it.id] : null;
+      const asColor = fx && fx.tool === 'pipette' && fx.yes ? 'purple' : null;
+      const tag = fx ? `<span class="fx">${pixelSvg(SR_TOOLS[fx.tool].icon, SR_TOOL_PAL, 12)}${fx.yes ? SR_TOOLS[fx.tool].tagYes : SR_TOOLS[fx.tool].tagNo}</span>` : '';
+      const d = el('div', `sr-item ${fx && fx.tool === 'lamp' && fx.yes ? 'fx-glow' : ''} ${fx && fx.tool === 'glass' && fx.yes ? 'fx-bugs' : ''}`, srItemSvg(it, 46, asColor) + tag + `<span class="nm">${srItemName(it)}</span>` + (this.opts.answers ? `<span class="ans">${it.bin}</span>` : ''));
+      d.style.left = `${it.x}%`; d.style.top = `${it.y}%`;
+      d.dataset.id = it.id;
+      this.dragify(d, it, p, panel);
+      itemsBox.appendChild(d);
+    }
+    for (const ping of s.pings) {
+      const it = book.items[ping.id];
+      if (it.sorted) continue;
+      const ring = el('div', 'sr-ping');
+      ring.style.left = `${it.x}%`; ring.style.top = `${it.y}%`;
+      ring.style.borderColor = PLAYERS[ping.p].color;
+      itemsBox.appendChild(ring);
+    }
+    const binsBox = panel.querySelector('.sr-bins');
+    for (const b of myBins) {
+      const count = book.items.filter((i) => i.sorted && i.bin === b.label).length;
+      const d = el('div', 'sr-bin', `<div class="lid">${SR.schemes[p].text(b.label).replace(/^the /, '').toUpperCase()}</div><div class="crate">${'<i></i>'.repeat(Math.min(count, 8))}</div>`);
+      d.dataset.bin = b.label;
+      binsBox.appendChild(d);
+    }
+    return panel;
+  },
+  dragify(node, it, p, panel) {
+    node.addEventListener('pointerdown', (e) => {
+      if (this.state.done) return;
+      e.preventDefault();
+      const sx = e.clientX, sy = e.clientY;
+      let ghost = null;
+      const move = (ev) => {
+        if (!ghost && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 6) {
+          ghost = node.cloneNode(true);
+          ghost.classList.add('ghost');
+          document.body.appendChild(ghost);
+          node.style.opacity = 0.25;
+        }
+        if (ghost) {
+          ghost.style.left = `${ev.clientX}px`; ghost.style.top = `${ev.clientY}px`;
+          const over = document.elementFromPoint(ev.clientX, ev.clientY);
+          panel.querySelectorAll('.sr-bin').forEach((b) => b.classList.toggle('hover', b.contains(over)));
+        }
+      };
+      const up = (ev) => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        if (!ghost) { if (this.state.armed[p]) this.useTool(p, this.state.armed[p], it); else this.ping(it.id, p); return; }
+        ghost.remove();
+        node.style.opacity = '';
+        const over = document.elementFromPoint(ev.clientX, ev.clientY);
+        const bin = over && over.closest('.sr-bin');
+        panel.querySelectorAll('.sr-bin').forEach((b) => b.classList.remove('hover'));
+        if (bin && panel.contains(bin)) this.drop(it, bin.dataset.bin, p);
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    });
+  },
+  useTool(p, tool, it) {
+    const s = this.state;
+    const now = performance.now() / 1000;
+    if ((s.cool[p][tool] || 0) > now) { this.toast(`The ${SR_TOOLS[tool].name.toLowerCase()} is still cooling down`); return; }
+    s.cool[p][tool] = now + SR.toolCooldown;
+    s.fx[it.id] = { tool, yes: !!it[SR_TOOLS[tool].prop], until: now + SR.toolShow, by: p };
+    s.armed[p] = null;
+    this.render();
+    setTimeout(() => { if (this.state === s) this.render(); }, SR.toolShow * 1000 + 30);
+  },
+  ping(id, p) {
+    const s = this.state;
+    s.pings = s.pings.filter((x) => x.id !== id).concat([{ id, p }]);
+    this.render();
+    setTimeout(() => { s.pings = s.pings.filter((x) => !(x.id === id && x.p === p)); if (this.state === s) this.render(); }, 2200);
+  },
+  drop(it, label, p) {
+    const s = this.state;
+    if (s.done) return;
+    if (it.bin === label) {
+      it.sorted = true;
+      this.render();
+      if (s.book.items.every((i) => i.sorted)) this.end(true, 'ALL SORTED!');
+    } else {
+      s.strikes++;
+      if (!s.T.strikes) s.left = Math.max(0, s.left - 5);
+      this.render();
+      this.root.querySelectorAll(`.sr-bin[data-bin="${label}"]`).forEach((b) => b.classList.add('wrong'));
+      this.toast(`Not in ${label}: ${srItemName(it)} went back to the table`);
+      if (s.T.strikes && s.strikes >= s.T.strikes) this.end(false, 'TOO MANY MISTAKES');
+    }
+  },
+  toast(text) {
+    const t = el('div', 'toast', text);
+    this.root.appendChild(t);
+    setTimeout(() => t.remove(), 2400);
+  },
+  end(win, title) {
+    const s = this.state;
+    s.done = true;
+    clearInterval(this.timer);
+    this.hud();
+    const ov = this.root.querySelector('.g-overlay');
+    const who = (l) => `<span class="who" style="color:${PLAYERS[l.owner].color}">${PLAYERS[l.owner].name}</span>`;
+    const rows = s.book.items.map((it) => `<tr class="${it.sorted ? 'ok' : ''}"><td>${srItemSvg(it, 26)}</td><td>${srItemName(it)}${s.book.tools.inPlay.length ? `<div class="tl">${s.book.tools.inPlay.map((t) => (it[SR_TOOLS[t].prop] ? SR_TOOLS[t].tagYes : SR_TOOLS[t].tagNo).toLowerCase()).join(' · ')}</div>` : ''}</td><td>${it.chain.map((l) => `${l.text} ${who(l)}`).join(' <span class="arr">&rarr;</span> ')}</td><td class="bin">${it.bin} <span style="color:${PLAYERS[s.book.binOwner[it.bin]].color}">(${PLAYERS[s.book.binOwner[it.bin]].name})</span></td></tr>`).join('');
+    ov.innerHTML = `<div class="g-card"><div class="eu big ${win ? 'win' : 'lose'}">${title}</div>
+      <p>${win ? `Sorted with ${Math.ceil(s.left)} s to spare.` : 'Here is where everything goes, and the notes that say so.'}</p>
+      <table class="sr-answers">${rows}</table>
+      <div class="row"><button class="btn" data-act="again">PLAY AGAIN</button><button class="btn" data-act="newt">NEW TABLE</button></div></div>`;
+    ov.classList.remove('hidden');
+    ov.querySelector('[data-act=again]').onclick = () => this.start();
+    ov.querySelector('[data-act=newt]').onclick = () => this.start(true);
+  },
+  unmount() { clearInterval(this.timer); },
+};
+
+// ===================== BUILD-A-TENT =====================
+// The camp is in the middle of a hedge maze, and the tent's pieces are out at
+// the edges. Fetch them all before time runs out. One piece in your hands at
+// a time; walking into camp drops it at the tent.
+
+const TENT = {
+  tiers: {
+    1: { cw: 11, ch: 7, items: 4, gates: 0, dark: false, raccoon: false, walk: [10, 18] },
+    2: { cw: 13, ch: 8, items: 5, gates: 1, dark: false, raccoon: false, walk: [16, 28] },
+    3: { cw: 13, ch: 8, items: 5, gates: 1, dark: true, raccoon: false, walk: [16, 28] },
+    4: { cw: 15, ch: 9, items: 6, gates: 2, dark: true, raccoon: false, walk: [26, 42] },
+    5: { cw: 17, ch: 10, items: 7, gates: 3, dark: true, raccoon: true, forget: true, walk: [36, 58] },
+  },
+  pieces: ['groundcloth', 'poles', 'tarp', 'stakes', 'mallet', 'rope', 'rainfly'],
+  names: { groundcloth: 'Ground cloth', poles: 'Poles', tarp: 'Tarp', stakes: 'Stakes', mallet: 'Mallet', rope: 'Rope', rainfly: 'Rain fly', flashlight: 'Flashlight' },
+  // Each gate and its button share a color (Wyatt, Dec 24): one of the few colors outside the greens.
+  gateColors: [['red', '#D0463B'], ['blue', '#4C7CC4'], ['gold', '#E3B43C']],
+  stepSec: 0.13,
+  tilePx: 12,
+  pal: { K: G[1], B: G[4], b: G[3], T: G[7], t: G[5], G: G[5], g: G[3], R: G[8], r: G[6], M: G[9], m: G[6], W: G[9], Y: G[9], y: G[7], N: G[2] },
+  hiker: ['....KKKK....', '...KHHHHK...', '..KKKKKKKK..', '...KSSSSK...', '...KSKKSK...', '..KCCCCCCK..', '.KCCCCCCCCK.', '.KCDCCCCDCK.', '..KCCCCCCK..', '...KPKKPK...', '...KPK.KPK..', '...KK...KK..'],
+  raccoon: ['............', '..K......K..', '.KHK....KHK.', '.KHHKKKKHHK.', '.KWWWWWWWWK.', '.KKKWWWWKKK.', '..KWWKKWWK..', '...KHHHHK...', '..KHHHHHHKKK', '..KHHHHHHKHK', '..KHKKKKHKKK', '...K....K...'],
+  icons: {
+    tarp: ['..........', '.KKKKKKKK.', '.KBBBBBBK.', '.KBbBBbBK.', '.KBBBBBBK.', '.KbBBbBBK.', '.KBBBBBBK.', '.KBBBBBBK.', '.KKKKKKKK.', '..........'],
+    poles: ['........K.', '.......KTK', '......KTK.', '.....KTK..', 'K...KTK...', 'KK.KTK....', '.KKTK.....', '.KTK......', 'KTK.......', '.K........'],
+    stakes: ['..........', '.KK.KK.KK.', '.KM.KM.KM.', '.KM.KM.KM.', '.KM.KM.KM.', '.Km.Km.Km.', '..K..K..K.', '..K..K..K.', '..........', '..........'],
+    mallet: ['..........', '.KKKKKK...', '.KttttK...', '.KttttK...', '.KKKKKK...', '...KTK....', '...KTK....', '...KTK....', '...KTK....', '...KKK....'],
+    rope: ['..........', '..KKKKKK..', '.KRRRRRRK.', 'KRrKKKKrRK', 'KRK....KRK', 'KRK....KRK', 'KRrKKKKrRK', '.KRRRRRRK.', '..KKKKKKr.', '.......rr.'],
+    rainfly: ['....KK....', '...KGGK...', '..KGGgGK..', '..KGgGGK..', '.KGGGGgGK.', '.KGgGGGGK.', 'KGGGGgGGGK', 'KKKKKKKKKK', '..........', '..........'],
+    groundcloth: ['..........', '..........', 'KKKKKKKKK.', 'KtTTTTTTTK', 'KTTTTTTTKt', 'KtTTTTTTKt', 'KKKKKKKKtK', '.KtttttttK', '..KKKKKKK.', '..........'],
+    flashlight: ['..........', '......KKK.', '.....KYYYK', 'KKKKKKYYYK', 'KNNNNKYYYK', 'KNmNNKYYYK', 'KKKKKKYYYK', '.....KYYYK', '......KKK.', '..........'],
+  },
+};
+
+const TentGame = {
+  opts: { tier: 1, two: true },
+  mount(root) {
+    this.root = root;
+    root.innerHTML = `
+      <div class="g-bar">
+        <div class="g-title"><span class="eu">BUILD-A-TENT</span><span class="g-sub">2&ndash;4 players &middot; inspired by Fetch Quest</span></div>
+        <div class="g-controls">
+          <div class="seg" data-k="tier">${[1, 2, 3, 4, 5].map((t) => `<button data-v="${t}">TIER ${ROMAN[t]}</button>`).join('')}</div>
+          <button class="btn" data-act="new">NEW MAZE</button>
+          <label class="chk"><input type="checkbox" data-k="two" checked> two players</label>
+        </div>
+      </div>
+      <div class="bt-hud"><div class="bt-clock"><div class="bt-clock-fill"></div></div><div class="bt-left"></div><div class="bt-pieces"></div></div>
+      <div class="bt-stage"><canvas></canvas><div class="g-overlay hidden"></div></div>
+      <div class="bt-keys">
+        <span><i class="dot" style="background:${PLAYERS[0].color}"></i><b>Wyatt</b> W A S D to walk &middot; Q to drop or hand over</span>
+        <span><i class="dot" style="background:${PLAYERS[1].color}"></i><b>Mom</b> arrow keys &middot; Enter to drop or hand over</span>
+        <span class="mute">Walk onto a piece to pick it up (one at a time). Walk into camp to drop it at the tent. Stand on a colored button to open the gate of the same color while your partner goes through. (Alone, a button holds its gate open for 8 seconds.) From Tier III it's dark: the flashlight in camp points at the mouse and shines over hedges, but only shows faint outlines. Paths are only really seen once a lantern has been down them.</span>
+      </div>`;
+    root.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { this.opts.tier = Number(b.dataset.v); this.start(true); }));
+    root.querySelector('[data-act=new]').addEventListener('click', () => this.start(true));
+    root.querySelector('[data-k=two]').addEventListener('change', (e) => { this.opts.two = e.target.checked; this.start(); });
+    this.canvas = root.querySelector('canvas');
+    this.ctx = this.canvas.getContext('2d');
+    // The flashlight points at the mouse (or a finger), whoever holds it.
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (!this.s) return;
+      const r = this.canvas.getBoundingClientRect();
+      this.s.aim = { x: ((e.clientX - r.left) / r.width) * this.s.W, y: ((e.clientY - r.top) / r.height) * this.s.H };
+    });
+    this.dark = document.createElement('canvas');
+    this.keys = {};
+    this.onKey = (e) => {
+      const code = e.code;
+      const watched = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'NumpadEnter', 'Slash'];
+      if (!watched.includes(code)) return;
+      e.preventDefault();
+      const down = e.type === 'keydown';
+      if (down && !this.keys[code]) {
+        if (code === 'KeyQ') this.action(0);
+        if (code === 'Enter' || code === 'NumpadEnter' || code === 'Slash') this.action(1);
+      }
+      this.keys[code] = down;
+      if (down) this.lastKey[code] = performance.now();
+    };
+    this.lastKey = {};
+    window.addEventListener('keydown', this.onKey);
+    window.addEventListener('keyup', this.onKey);
+    this.start(true);
+    const loop = (t) => {
+      if (!this.root.isConnected) return;
+      const dt = Math.min(0.05, (t - (this.lastT || t)) / 1000);
+      this.lastT = t;
+      this.update(dt);
+      this.draw();
+      this.raf = requestAnimationFrame(loop);
+    };
+    this.raf = requestAnimationFrame(loop);
+  },
+  unmount() { cancelAnimationFrame(this.raf); window.removeEventListener('keydown', this.onKey); window.removeEventListener('keyup', this.onKey); },
+
+  start(fresh) {
+    if (fresh || !this.seed) this.seed = Math.floor(Math.random() * 1e9);
+    const T = TENT.tiers[this.opts.tier];
+    const r = rng(this.seed);
+    const W = 2 * T.cw + 1, H = 2 * T.ch + 1;
+    // A maze dug from the middle (each wall cut once, so it's a tree).
+    const g = Array.from({ length: H }, () => Array(W).fill(1));
+    const cx = Math.floor(T.cw / 2), cy = Math.floor(T.ch / 2);
+    const seen = new Set([`${cx},${cy}`]);
+    const stack = [[cx, cy]];
+    g[2 * cy + 1][2 * cx + 1] = 0;
+    while (stack.length) {
+      const [x, y] = stack[stack.length - 1];
+      const nb = shuffle(r, [[1, 0], [-1, 0], [0, 1], [0, -1]]).map(([dx, dy]) => [x + dx, y + dy, dx, dy]).filter(([nx, ny]) => nx >= 0 && ny >= 0 && nx < T.cw && ny < T.ch && !seen.has(`${nx},${ny}`));
+      if (!nb.length) { stack.pop(); continue; }
+      const [nx, ny, dx, dy] = nb[0];
+      seen.add(`${nx},${ny}`);
+      g[2 * y + 1 + dy][2 * x + 1 + dx] = 0;
+      g[2 * ny + 1][2 * nx + 1] = 0;
+      stack.push([nx, ny]);
+    }
+    // The camp: a 5 x 5 clearing in the middle.
+    const room = [];
+    for (let y = 2 * cy - 1; y <= 2 * cy + 3; y++) for (let x = 2 * cx - 1; x <= 2 * cx + 3; x++) { g[y][x] = 0; room.push([x, y]); }
+    const inRoom = (x, y) => x >= 2 * cx - 1 && x <= 2 * cx + 3 && y >= 2 * cy - 1 && y <= 2 * cy + 3;
+    const floor = (x, y) => y >= 0 && x >= 0 && y < H && x < W && g[y][x] === 0;
+    const nbrs = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [x + dx, y + dy]).filter(([a, b]) => floor(a, b));
+    const bfs = (blocked) => {
+      const dist = Array.from({ length: H }, () => Array(W).fill(-1));
+      const par = Array.from({ length: H }, () => Array(W).fill(null));
+      const q = room.map(([x, y]) => (dist[y][x] = 0, [x, y]));
+      while (q.length) {
+        const [x, y] = q.shift();
+        for (const [a, b] of nbrs(x, y)) if (dist[b][a] < 0 && !(blocked && blocked.has(`${a},${b}`))) { dist[b][a] = dist[y][x] + 1; par[b][a] = [x, y]; q.push([a, b]); }
+      }
+      return { dist, par };
+    };
+    const { dist, par } = bfs();
+    const deadEnds = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (floor(x, y) && !inRoom(x, y) && nbrs(x, y).length === 1) deadEnds.push([x, y]);
+    // How far in from the outside of the maze (0 = the outermost path).
+    const edge = ([x, y]) => Math.min(x - 1, y - 1, W - 2 - x, H - 2 - y);
+    deadEnds.sort((a, b) => (Math.min(edge(a), 3) - Math.min(edge(b), 3)) || (dist[b[1]][b[0]] - dist[a[1]][a[0]]));
+    // The pieces: dead ends out at the edges, far from camp and spread out.
+    const items = [];
+    const spread = (W + H) / 7;
+    for (let relax = 1; items.length < T.items && relax > 0.2; relax -= 0.2) {
+      for (const [x, y] of deadEnds) {
+        if (items.length >= T.items) break;
+        if (items.some((it) => it.x === x && it.y === y)) continue;
+        if (items.every((it) => Math.hypot(it.x - x, it.y - y) >= spread * relax)) items.push({ x, y });
+      }
+    }
+    const pieces = TENT.pieces.slice(0, items.length);
+    items.forEach((it, i) => Object.assign(it, { kind: pieces[i], state: 'ground', id: i }));
+    // Gates: a fence on the way to a piece, with its button somewhere the
+    // others can still reach, far from the fence.
+    const gates = [];
+    const blocked = new Set();
+    const behind = new Set();
+    const order = [...items].sort((a, b) => dist[b.y][b.x] - dist[a.y][a.x]);
+    for (const it of order) {
+      if (gates.length >= T.gates) break;
+      if (behind.has(it.id)) continue;
+      const path = [];
+      let cur = [it.x, it.y];
+      while (cur && !inRoom(cur[0], cur[1])) { path.push(cur); cur = par[cur[1]][cur[0]]; }
+      // Never two gates on the way to one piece: two players can't open both and walk through.
+      const wayTo = (o) => { const out = new Set(); let c = [o.x, o.y]; while (c && !inRoom(c[0], c[1])) { out.add(`${c[0]},${c[1]}`); c = par[c[1]][c[0]]; } return out; };
+      const ways = items.map(wayTo);
+      const cands = path.filter(([x, y], i) => i >= 2 && i <= path.length - 3 && nbrs(x, y).length === 2 &&
+        ways.every((w) => !w.has(`${x},${y}`) || ![...blocked].some((b) => w.has(b))));
+      if (!cands.length) continue;
+      const [gx, gy] = cands[Math.floor(cands.length * 0.45)];
+      const [name, color] = TENT.gateColors[gates.length];
+      gates.push({ x: gx, y: gy, name, color });
+      blocked.add(`${gx},${gy}`);
+      const cut = bfs(blocked).dist;
+      items.forEach((o) => { if (cut[o.y][o.x] < 0) behind.add(o.id); });
+    }
+    const free = bfs(blocked).dist;
+    for (const gt of gates) {
+      const fromGate = (() => {
+        const d = Array.from({ length: H }, () => Array(W).fill(-1));
+        const q = [[gt.x, gt.y]]; d[gt.y][gt.x] = 0;
+        while (q.length) { const [x, y] = q.shift(); for (const [a, b] of nbrs(x, y)) if (d[b][a] < 0) { d[b][a] = d[y][x] + 1; q.push([a, b]); } }
+        return d;
+      })();
+      const spots = [];
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        if (!floor(x, y) || inRoom(x, y) || free[y][x] < 0 || blocked.has(`${x},${y}`)) continue;
+        if (items.some((o) => o.x === x && o.y === y) || gates.some((o) => o.bx === x && o.by === y)) continue;
+        spots.push({ x, y, d: fromGate[y][x], dead: nbrs(x, y).length === 1 });
+      }
+      spots.sort((a, b) => (b.dead - a.dead) || (Math.abs(b.d - 9) < Math.abs(a.d - 9) ? 1 : -1));
+      const s = spots.find((o) => o.d >= 6) || spots[0];
+      if (s) { gt.bx = s.x; gt.by = s.y; }
+    }
+    // Time: every piece's trip there and back, shared out, with room to look.
+    const players = this.opts.two ? 2 : 1;
+    const trip = items.reduce((a, it) => a + 2 * dist[it.y][it.x], 0) * TENT.stepSec;
+    const walk = trip / 2; // seconds of walking each, for two players
+    // Keep the game short: a maze that needs too much walking is swapped for another.
+    this._tries = (this._tries || 0) + 1;
+    if ((walk < T.walk[0] || walk > T.walk[1]) && this._tries < 40) { this.seed += 1; return this.start(false); }
+    this._tries = 0;
+    const time = Math.max(45, Math.round(((trip / players) * (T.dark ? 2.2 : 1.7) + 10 + gates.length * 6) / 5) * 5);
+    const center = { x: 2 * cx + 1, y: 2 * cy + 1 };
+    const ppl = [0, 1].slice(0, players).map((i) => ({ i, x: center.x - 1 + 2 * i, y: center.y + 1, fx: center.x - 1 + 2 * i, fy: center.y + 1, tx: 0, ty: 0, t: 1, moving: false, face: [0, 1], hold: null, noPick: null }));
+    const loose = [];
+    if (T.dark) loose.push({ kind: 'flashlight', x: center.x, y: center.y + 2, state: 'ground', id: 'f' });
+    let raccoon = null;
+    if (T.raccoon) { const d = deadEnds.find((o) => !items.some((it) => it.x === o[0] && it.y === o[1]) && free[o[1]][o[0]] >= 0); if (d) raccoon = { x: d[0], y: d[1], fx: d[0], fy: d[1], t: 1, wait: 0, prev: null }; }
+    this.s = { walk, T, g, W, H, room, inRoom, floor, nbrs, center, items, gates, ppl, loose, raccoon, time, left: time, done: false, seen: new Map(), placed: [], aim: null };
+    this.root.querySelector('.g-overlay').classList.add('hidden');
+    this.root.querySelectorAll('.seg button').forEach((b) => b.classList.toggle('on', Number(b.dataset.v) === this.opts.tier));
+    this.resize();
+    this.hud();
+  },
+  resize() {
+    const s = this.s, t = TENT.tilePx;
+    this.tile = t;
+    this.canvas.width = s.W * t; this.canvas.height = s.H * t;
+    this.dark.width = this.canvas.width; this.dark.height = this.canvas.height;
+    const stage = this.root.querySelector('.bt-stage');
+    const maxW = Math.min((stage.clientWidth || 1000) - 24, 1180);
+    const k = Math.min(maxW / this.canvas.width, 620 / this.canvas.height);
+    this.canvas.style.width = `${Math.floor(this.canvas.width * k)}px`;
+  },
+  gateOpen(gt) {
+    const on = this.s.ppl.some((p) => p.x === gt.bx && p.y === gt.by);
+    // Trying it alone on this page: a button holds its gate open for 8 s.
+    if (this.s.ppl.length === 1) { if (on) gt.until = this.s.left - 8; return on || (gt.until != null && this.s.left > gt.until); }
+    return on;
+  },
+  canEnter(x, y) {
+    const s = this.s;
+    if (!s.floor(x, y)) return false;
+    const gt = s.gates.find((o) => o.x === x && o.y === y);
+    return !gt || this.gateOpen(gt);
+  },
+  thingAt(x, y) {
+    const s = this.s;
+    return s.items.find((o) => o.state === 'ground' && o.x === x && o.y === y) || s.loose.find((o) => o.state === 'ground' && o.x === x && o.y === y);
+  },
+  action(i) {
+    const s = this.s;
+    if (!s || s.done) return;
+    const p = s.ppl[i];
+    if (!p || !p.hold) return;
+    const other = s.ppl.find((o) => o !== p && o.x === p.x && o.y === p.y && !o.hold);
+    const thing = p.hold;
+    p.hold = null;
+    if (other) { other.hold = thing; return; } // handed over
+    if (thing.kind !== 'flashlight' && s.inRoom(p.x, p.y)) { this.place(thing); return; }
+    if (this.thingAt(p.x, p.y)) { p.hold = thing; return; } // no room here
+    Object.assign(thing, { state: 'ground', x: p.x, y: p.y });
+    p.noPick = `${p.x},${p.y}`;
+  },
+  place(it) {
+    const s = this.s;
+    it.state = 'placed';
+    s.placed.push(it.kind);
+    if (s.items.every((o) => o.state === 'placed')) this.end(true);
+  },
+  arrive(p) {
+    const s = this.s;
+    if (p.noPick && p.noPick !== `${p.x},${p.y}`) p.noPick = null;
+    if (p.hold && p.hold.kind !== 'flashlight' && s.inRoom(p.x, p.y)) { const it = p.hold; p.hold = null; this.place(it); }
+    if (!p.hold && p.noPick !== `${p.x},${p.y}`) {
+      const t = this.thingAt(p.x, p.y);
+      if (t) { t.state = 'held'; p.hold = t; }
+    }
+  },
+  update(dt) {
+    const s = this.s;
+    if (!s || s.done) return;
+    s.left -= dt;
+    if (s.left <= 0) { s.left = 0; this.end(false); }
+    const binds = [{ up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD' }, { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }];
+    for (const p of s.ppl) {
+      if (p.moving) {
+        p.t += dt / TENT.stepSec;
+        if (p.t >= 1) { p.t = 1; p.moving = false; p.fx = p.x; p.fy = p.y; this.arrive(p); }
+      }
+      if (!p.moving) {
+        const b = binds[p.i];
+        const held = Object.entries({ up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }).filter(([k]) => this.keys[b[k]]);
+        held.sort((a, z) => (this.lastKey[b[z[0]]] || 0) - (this.lastKey[b[a[0]]] || 0));
+        for (const [, [dx, dy]] of held) {
+          p.face = [dx, dy];
+          if (this.canEnter(p.x + dx, p.y + dy)) { p.fx = p.x; p.fy = p.y; p.x += dx; p.y += dy; p.t = 0; p.moving = true; break; }
+        }
+      }
+    }
+    const rc = s.raccoon;
+    if (rc) {
+      if (rc.t < 1) { rc.t = Math.min(1, rc.t + dt / 0.34); if (rc.t >= 1) { rc.fx = rc.x; rc.fy = rc.y; } }
+      else if (rc.wait > 0) rc.wait -= dt;
+      else {
+        let opts = s.nbrs(rc.x, rc.y).filter(([x, y]) => !s.inRoom(x, y) && this.canEnter(x, y));
+        if (opts.length > 1 && rc.prev) opts = opts.filter(([x, y]) => !(x === rc.prev[0] && y === rc.prev[1]));
+        if (opts.length) { const [x, y] = pick(Math.random, opts); rc.prev = [rc.x, rc.y]; rc.fx = rc.x; rc.fy = rc.y; rc.x = x; rc.y = y; rc.t = 0; }
+      }
+      for (const p of s.ppl) {
+        if (p.hold && p.hold.kind !== 'flashlight' && p.x === rc.x && p.y === rc.y && rc.wait <= 0) {
+          const it = p.hold; p.hold = null;
+          Object.assign(it, { state: 'ground', x: p.x, y: p.y });
+          p.noPick = `${p.x},${p.y}`;
+          rc.wait = 1.6;
+          this.toast('A raccoon made you drop it!');
+        }
+      }
+    }
+    this.hudTick = (this.hudTick || 0) + dt;
+    if (this.hudTick > 0.1) { this.hudTick = 0; this.hud(); }
+  },
+  hud() {
+    const s = this.s;
+    const q = (c) => this.root.querySelector(c);
+    q('.bt-clock-fill').style.width = `${(100 * s.left) / s.time}%`;
+    q('.bt-clock-fill').classList.toggle('low', s.left < 12);
+    q('.bt-left').textContent = `${Math.ceil(s.left)} S`;
+    const sig = s.items.map((o) => o.state).join() + s.ppl.map((p) => (p.hold ? p.hold.kind : '-')).join();
+    if (sig === this.lastSig) return;
+    this.lastSig = sig;
+    q('.bt-pieces').innerHTML = s.items.map((o) => `<span class="bt-piece ${o.state}">${pixelSvg(TENT.icons[o.kind], TENT.pal, 22)}${TENT.names[o.kind]}</span>`).join('') +
+      s.ppl.map((p) => `<span class="bt-hands"><i class="dot" style="background:${PLAYERS[p.i].color}"></i>${p.hold ? TENT.names[p.hold.kind] : 'empty hands'}</span>`).join('');
+  },
+  toast(text) {
+    const t = el('div', 'toast', text);
+    this.root.appendChild(t);
+    setTimeout(() => t.remove(), 2000);
+  },
+  end(win) {
+    const s = this.s;
+    s.done = true;
+    this.hud();
+    const ov = this.root.querySelector('.g-overlay');
+    const missing = s.items.filter((o) => o.state !== 'placed').map((o) => TENT.names[o.kind]);
+    ov.innerHTML = `<div class="g-card small"><div class="eu big ${win ? 'win' : 'lose'}">${win ? "TENT'S UP!" : "TIME'S UP"}</div>
+      <p>${win ? `Pitched with ${Math.ceil(s.left)} s to spare.` : `Still out in the maze: ${missing.join(', ')}.`}</p>
+      <div class="row"><button class="btn" data-act="again">SAME MAZE</button><button class="btn" data-act="newm">NEW MAZE</button></div></div>`;
+    ov.classList.remove('hidden');
+    ov.querySelector('[data-act=again]').onclick = () => this.start();
+    ov.querySelector('[data-act=newm]').onclick = () => this.start(true);
+  },
+
+  // ---------- drawing (12 px a tile, in the greens) ----------
+  pos(o) { const k = o.t == null ? 1 : o.t; return [(o.fx + (o.x - o.fx) * k), (o.fy + (o.y - o.fy) * k)]; },
+  wallAt(x, y) { const s = this.s; return !(s.g[y] && s.g[y][x] === 0); },
+  draw() {
+    const s = this.s, c = this.ctx, t = this.tile;
+    if (!s) return;
+    c.imageSmoothingEnabled = false;
+    const wall = (x, y) => this.wallAt(x, y);
+    const px = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+    for (let y = 0; y < s.H; y++) for (let x = 0; x < s.W; x++) {
+      const X = x * t, Y = y * t, h = (x * 73 + y * 151) % 13;
+      if (!wall(x, y)) {
+        px(X, Y, t, t, s.inRoom(x, y) ? G[8] : G[7]);
+        if (h === 0) { px(X + 4, Y + 5, 1, 1, G[9]); px(X + 3, Y + 6, 3, 1, G[9]); px(X + 4, Y + 7, 1, 1, G[9]); px(X + 4, Y + 6, 1, 1, G[5]); }
+        else if (h === 3 || h === 8) { px(X + 7, Y + 3 + (h % 4), 1, 2, G[6]); px(X + 6, Y + 4 + (h % 4), 1, 1, G[6]); px(X + 8, Y + 4 + (h % 4), 1, 1, G[6]); }
+        if (wall(x, y - 1)) px(X, Y, t, 2, s.inRoom(x, y) ? G[7] : G[6]);
+      } else {
+        const front = y + 1 < s.H && !wall(x, y + 1);
+        px(X, Y, t, t, G[3]);
+        // Leaves on top.
+        for (let k = 0; k < 5; k++) { const lx = (x * 5 + k * 7 + y * 3) % 10, ly = (y * 7 + k * 5) % (front ? 6 : 10); px(X + 1 + lx, Y + 1 + ly, 2, 1, G[4]); px(X + 1 + lx, Y + ly, 1, 1, G[4]); }
+        if (front) {
+          px(X, Y + 7, t, 5, G[2]);
+          px(X, Y + 7, t, 1, G[4]);
+          for (let k = 0; k < t; k += 3) px(X + k + (y % 2), Y + 9, 1, 2, G[1]);
+          px(X, Y + t - 1, t, 1, G[1]);
+        }
+        if (!wall(x - 1, y)) px(X, Y, 1, t, G[1]);
+        if (!wall(x + 1, y)) px(X + t - 1, Y, 1, t, G[1]);
+        if (!wall(x, y - 1)) px(X, Y, t, 1, G[1]);
+      }
+    }
+    // Camp: a dirt patch, the tent so far and the fire ring.
+    const cx = s.center.x * t + t / 2, cy = s.center.y * t + t / 2;
+    px(Math.round(cx - t * 2.2), Math.round(cy - t * 1.8), Math.round(t * 4.4), Math.round(t * 3.2), G[6]);
+    for (let k = 0; k < 18; k++) px(Math.round(cx - t * 2 + ((k * 13) % 48)), Math.round(cy - t * 1.6 + ((k * 7) % 34)), 1, 1, G[5]);
+    this.drawTent(Math.round(cx), Math.round(cy - t * 0.6), t);
+    const fx = Math.round(cx + t * 1.6), fy = Math.round(cy + t * 1.4);
+    [[-4, 0], [4, 0], [0, -3], [0, 3], [-3, -2], [3, 2], [-3, 2], [3, -2]].forEach(([dx, dy]) => px(fx + dx - 1, fy + dy - 1, 2, 2, G[4]));
+    const fl = Math.floor(performance.now() / 160) % 2;
+    px(fx - 2, fy - 2 - fl, 4, 4, G[9]); px(fx - 1, fy - 4, 2, 2 + fl, G[9]); px(fx - 1, fy - 1, 2, 2, G[8]);
+    // Gates (a fence with a symbol sign) and buttons.
+    for (const gt of s.gates) {
+      const open = this.gateOpen(gt);
+      const X = gt.x * t, Y = gt.y * t;
+      const dark = mix(gt.color, '#000000', 0.4), light = mix(gt.color, '#ffffff', 0.35);
+      if (!open) {
+        for (let k = 0; k < 4; k++) { px(X + 1 + k * 3, Y + 1, 2, 10, G[1]); px(X + 1 + k * 3, Y + 2, 1, 8, gt.color); }
+        px(X, Y + 3, t, 2, G[1]); px(X, Y + 3, t, 1, light); px(X, Y + 8, t, 2, G[1]); px(X, Y + 8, t, 1, light);
+      } else {
+        px(X + 1, Y + 1, 2, 10, dark); px(X + 9, Y + 1, 2, 10, dark);
+      }
+      if (gt.bx != null) {
+        const BX = gt.bx * t, BY = gt.by * t;
+        px(BX + 1, BY + 2, 10, 9, G[1]); px(BX + 2, BY + 3, 8, 7, open ? dark : gt.color);
+        if (!open) { px(BX + 2, BY + 3, 8, 1, light); px(BX + 2, BY + 9, 8, 1, dark); }
+      }
+    }
+    // Pieces on the ground (the dark hides what no lantern has seen).
+    for (const o of [...s.items, ...s.loose]) {
+      if (o.state !== 'ground') continue;
+      const bob = Math.floor(performance.now() / 400 + o.x) % 2;
+      pixelCanvas(c, TENT.icons[o.kind], TENT.pal, o.x * t + 1, o.y * t + 1 - bob, 1);
+    }
+    if (s.raccoon) {
+      const [rx, ry] = this.pos(s.raccoon);
+      pixelCanvas(c, TENT.raccoon, { K: G[1], H: G[4], W: G[8] }, Math.round(rx * t), Math.round(ry * t), 1);
+    }
+    for (const p of s.ppl) {
+      const [x, y] = this.pos(p);
+      const col = PLAYERS[p.i].color;
+      const X = Math.round(x * t), Y = Math.round(y * t);
+      px(X + 3, Y + 11, 6, 1, 'rgba(17,26,16,0.35)');
+      pixelCanvas(c, TENT.hiker, { K: G[1], H: mix(col, '#000000', 0.35), C: col, D: mix(col, '#000000', 0.2), S: '#E8C39E', P: G[2] }, X, Y, 1);
+      if (p.hold) { px(X + 1, Y - 11, 11, 11, G[1]); pixelCanvas(c, TENT.icons[p.hold.kind], TENT.pal, X + 1.5, Y - 10.5, 1); }
+    }
+    if (s.T.dark) this.drawDark();
+  },
+  drawTent(x, y, t) {
+    const c = this.ctx, s = this.s;
+    const has = (k) => s.placed.includes(k);
+    const px = (a, b, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(a), Math.round(b), w, h); };
+    const W = 16, H = 13; // the tent's half width and height, in pixels
+    // The outline of the tent still to build, as dots.
+    for (let k = 0; k <= H; k += 2) { px(x - (W * k) / H, y - H + k, 1, 1, G[4]); px(x + (W * k) / H, y - H + k, 1, 1, G[4]); }
+    for (let k = -W; k <= W; k += 2) px(x + k, y, 1, 1, G[4]);
+    if (has('groundcloth')) px(x - W - 3, y, W * 2 + 7, 3, G[4]);
+    if (has('tarp')) for (let k = 0; k <= H; k++) { const w = Math.round((W * k) / H); px(x - w, y - H + k, w * 2 + 1, 1, k === 0 ? G[1] : G[5]); px(x - w, y - H + k, 1, 1, G[1]); px(x + w, y - H + k, 1, 1, G[1]); }
+    if (has('tarp')) for (let k = 5; k <= H; k++) { const w = Math.round((3 * (k - 5)) / (H - 5)); px(x - w, y - H + k, w * 2 + 1, 1, G[2]); }
+    if (has('poles')) { px(x, y - H - 4, 1, 5, G[1]); px(x - 1, y - H - 4, 1, 1, G[1]); }
+    if (has('rainfly')) for (let k = 0; k <= 6; k++) { const w = Math.round(((W - 2) * k) / 6); px(x - w, y - H + k, w * 2 + 1, 1, G[3]); }
+    if (has('rope')) for (let k = 0; k < 8; k++) { px(x - W - 2 - k * 0.6, y - H + 5 + k, 1, 1, G[9]); px(x + W + 2 + k * 0.6, y - H + 5 + k, 1, 1, G[9]); }
+    if (has('stakes')) [-W - 6, -W + 1, W - 1, W + 6].forEach((k) => { px(x + k, y + 1, 1, 3, G[1]); px(x + k, y + 1, 1, 1, G[9]); });
+    if (has('mallet')) pixelCanvas(c, TENT.icons.mallet, TENT.pal, x + W + 4, y - 3, 1);
+  },
+  drawDark() {
+    const s = this.s, t = this.tile, d = this.dark.getContext('2d');
+    const now = performance.now() / 1000;
+    const lit = new Set();
+    const lights = [];
+    // Lanterns: about 2 tiles around each hiker, stopped by hedges. What they
+    // light is really seen, and stays on screen dimly (Tier V: it fades).
+    const ray = (x0, y0, ang, len) => {
+      let x = x0, y = y0;
+      const st = 0.2, dx = Math.cos(ang) * st, dy = Math.sin(ang) * st;
+      for (let k = 0; k < len / st; k++) {
+        const nx = x + dx, ny = y + dy, tx = Math.floor(nx), ty = Math.floor(ny);
+        lit.add(`${tx},${ty}`);
+        if (!s.floor(tx, ty)) break;
+        x = nx; y = ny;
+      }
+    };
+    let beam = null;
+    for (const p of s.ppl) {
+      const [x, y] = this.pos(p);
+      const ox = x + 0.5, oy = y + 0.5;
+      lights.push({ x: ox, y: oy, r: 2.4 });
+      for (let k = 0; k < 28; k++) ray(ox, oy, (k / 28) * Math.PI * 2, 2.2);
+      if (p.hold && p.hold.kind === 'flashlight') {
+        const aim = s.aim || { x: ox + p.face[0] * 4, y: oy + p.face[1] * 4 };
+        beam = { x: ox, y: oy, a: Math.atan2(aim.y - oy, aim.x - ox), r: 9, half: 0.42 };
+      }
+    }
+    lights.push({ x: s.center.x + 0.5, y: s.center.y + 0.5, r: 3.4 });
+    for (let y = s.center.y - 2; y <= s.center.y + 2; y++) for (let x = s.center.x - 2; x <= s.center.x + 2; x++) lit.add(`${x},${y}`);
+    lit.forEach((k) => s.seen.set(k, now));
+    // The dark, with remembered tiles thinned and lit tiles cleared.
+    d.globalCompositeOperation = 'source-over';
+    d.clearRect(0, 0, this.dark.width, this.dark.height);
+    d.fillStyle = G[0];
+    d.fillRect(0, 0, this.dark.width, this.dark.height);
+    d.globalCompositeOperation = 'destination-out';
+    const fade = s.T.forget ? 4 : 0; // Tier V: seen paths fade back to dark after 4 s
+    s.seen.forEach((when, k) => {
+      let a = 0.42;
+      if (fade) { const age = now - when; if (age > fade) { s.seen.delete(k); return; } a *= 1 - age / fade; }
+      const [x, y] = k.split(',').map(Number);
+      d.fillStyle = `rgba(0,0,0,${a})`;
+      d.fillRect(x * t, y * t, t, t);
+    });
+    for (const L of lights) {
+      const gr = d.createRadialGradient(L.x * t, L.y * t, 0, L.x * t, L.y * t, L.r * t);
+      gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.6, 'rgba(0,0,0,0.9)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      d.fillStyle = gr;
+      d.beginPath(); d.arc(L.x * t, L.y * t, L.r * t, 0, 7); d.fill();
+    }
+    this.ctx.drawImage(this.dark, 0, 0);
+    // The flashlight: over hedges, a faint beam that only shows the outlines
+    // of the hedges, never the pieces on the paths.
+    if (beam) {
+      const c = this.ctx;
+      const inBeam = (x, y) => {
+        const dx = x + 0.5 - beam.x, dy = y + 0.5 - beam.y, dist = Math.hypot(dx, dy);
+        if (dist > beam.r || dist < 0.5) return 0;
+        let da = Math.atan2(dy, dx) - beam.a;
+        da = Math.atan2(Math.sin(da), Math.cos(da));
+        if (Math.abs(da) > beam.half) return 0;
+        return (1 - dist / beam.r) * (1 - Math.abs(da) / beam.half);
+      };
+      for (let y = 0; y < s.H; y++) for (let x = 0; x < s.W; x++) {
+        const k = inBeam(x, y);
+        if (!k) continue;
+        const X = x * t, Y = y * t;
+        c.fillStyle = `rgba(211,223,175,${0.05 + 0.08 * k})`;
+        c.fillRect(X, Y, t, t);
+        if (!this.wallAt(x, y)) continue;
+        c.fillStyle = `rgba(160,179,125,${0.25 + 0.6 * k})`;
+        if (!this.wallAt(x - 1, y)) c.fillRect(X, Y, 1, t);
+        if (!this.wallAt(x + 1, y)) c.fillRect(X + t - 1, Y, 1, t);
+        if (!this.wallAt(x, y - 1)) c.fillRect(X, Y, t, 1);
+        if (!this.wallAt(x, y + 1)) c.fillRect(X, Y + t - 1, t, 1);
+      }
+    }
+  },
+};
+
+// ===================== MOCK-UPS (drawn, not played) =====================
+const MK = {
+  f: (px) => `${px}px EditUndo, monospace`,
+  ink: '#d3dfaf', dark: '#1d2918', panel: '#2b3a23', line: '#52653f',
+  text(c, s, x, y, px, col, align) { c.font = MK.f(px); c.fillStyle = col || MK.ink; c.textAlign = align || 'left'; c.textBaseline = 'middle'; c.fillText(s, x, y); },
+  box(c, x, y, w, h, fill, stroke, r) {
+    c.beginPath(); c.roundRect(x, y, w, h, r == null ? 6 : r);
+    if (fill) { c.fillStyle = fill; c.fill(); }
+    if (stroke) { c.strokeStyle = stroke; c.lineWidth = 2; c.stroke(); }
+  },
+  // The bar along the top of every minigame screen.
+  hud(c, x, y, w, title, mid, frac, tier) {
+    MK.box(c, x, y, w, 40, MK.dark, MK.line);
+    MK.box(c, x + 8, y + 6, 190, 28, MK.panel); MK.text(c, title, x + 103, y + 21, 15, MK.ink, 'center');
+    MK.box(c, x + 206, y + 6, w - 206 - 110, 28, MK.panel);
+    MK.text(c, mid, x + 220, y + 21, 13, MK.ink);
+    const bx = x + 206 + 150, bw = w - 206 - 110 - 170;
+    MK.box(c, bx, y + 14, bw, 12, '#111a10', null, 3); MK.box(c, bx, y + 14, bw * frac, 12, MK.ink, null, 3);
+    MK.box(c, x + w - 96, y + 6, 88, 28, MK.panel); MK.text(c, tier, x + w - 52, y + 21, 14, MK.ink, 'center');
+  },
+  foot(c, x, y, w, chips) {
+    MK.box(c, x, y, w, 34, MK.dark, MK.line);
+    const cw = (w - 16 - 8 * (chips.length - 1)) / chips.length;
+    chips.forEach((ch, i) => {
+      const cx = x + 8 + i * (cw + 8);
+      MK.box(c, cx, y + 5, cw, 24, MK.panel, i === 0 ? MK.ink : null, 4);
+      c.fillStyle = ch.color; c.beginPath(); c.arc(cx + 14, y + 17, 6, 0, 7); c.fill();
+      MK.text(c, ch.text, cx + 26, y + 17.5, 12, MK.ink);
+    });
+  },
+  tag(c, s, x, y, col) {
+    c.font = MK.f(12);
+    const w = c.measureText(s).width + 12;
+    MK.box(c, x - w / 2, y - 9, w, 18, col, null, 3);
+    MK.text(c, s, x, y + 0.5, 12, '#111a10', 'center');
+  },
+    arrow(c, x, y, dir, size, col) {
+    const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[dir];
+    c.fillStyle = col; c.strokeStyle = '#1d2918'; c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(x + d[0] * size, y + d[1] * size);
+    c.lineTo(x - d[1] * size * 0.7 - d[0] * size * 0.2, y + d[0] * size * 0.7 - d[1] * size * 0.2);
+    c.lineTo(x + d[1] * size * 0.7 - d[0] * size * 0.2, y - d[0] * size * 0.7 - d[1] * size * 0.2);
+    c.closePath(); c.fill(); c.stroke();
+  },
+};
+
+// ---------- pixel helpers (scenes are 320 x 240, 1 px per unit) ----------
+const PX = {
+  r(c, x, y, w, h, col) { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); },
+  // A filled pixel blob: outline, fill, a shaded lower right and a lit upper left.
+  blob(c, cx, cy, rx, ry, cols) {
+    const ins = (x, y) => (x * x) / ((rx + 0.5) ** 2) + (y * y) / ((ry + 0.5) ** 2) <= 1;
+    for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) {
+      if (!ins(x, y)) continue;
+      let col = cols.f;
+      if (!ins(x + 1, y) || !ins(x - 1, y) || !ins(x, y + 1) || !ins(x, y - 1)) col = cols.o;
+      else if (cols.s && x / rx + y / ry > 0.55) col = cols.s;
+      else if (cols.h && x / rx + y / ry < -0.75) col = cols.h;
+      c.fillStyle = col; c.fillRect(Math.round(cx + x), Math.round(cy + y), 1, 1);
+    }
+  },
+  // A shape given as inside(x, y) on -1..1, drawn w x h at x, y.
+  mask(c, x0, y0, w, h, inside, col, outline) {
+    const at = (i, j) => inside((i + 0.5) / w * 2 - 1, (j + 0.5) / h * 2 - 1);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      if (!at(i, j)) continue;
+      const edge = outline && (!at(i + 1, j) || !at(i - 1, j) || !at(i, j + 1) || !at(i, j - 1));
+      c.fillStyle = edge ? outline : col; c.fillRect(x0 + i, y0 + j, 1, 1);
+    }
+  },
+  line(c, x0, y0, x1, y1, col, w) {
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+    for (let k = 0; k <= n; k++) PX.r(c, x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n, w || 1, w || 1, col);
+  },
+  tree(c, x, y, r) {
+    PX.r(c, x - r + 2, y + r - 1, r * 2, 3, 'rgba(17,26,16,0.35)');
+    PX.blob(c, x, y, r, r, { o: G[1], f: G[3], s: G[2], h: G[4] });
+    for (let k = 0; k < r; k++) PX.r(c, x - r + 2 + ((k * 7) % (r * 2 - 3)), y - r + 3 + ((k * 5) % (r * 2 - 4)), 2, 1, k % 2 ? G[4] : G[2]);
+  },
+  hiker(c, x, y, col) {
+    pixelCanvas(c, TENT.hiker, { K: G[1], H: mix(col, '#000000', 0.35), C: col, D: mix(col, '#000000', 0.2), S: '#E8C39E', P: G[2] }, x, y, 1);
+  },
+  dirt(c, x, y, w, h, seed) {
+    PX.r(c, x, y, w, h, G[7]);
+    const r = rng(seed || 1);
+    for (let k = 0; k < (w * h) / 40; k++) PX.r(c, x + r() * w, y + r() * h, r() < 0.7 ? 1 : 2, 1, r() < 0.6 ? G[6] : G[8]);
+  },
+  grass(c, x, y, w, h, base, seed) {
+    PX.r(c, x, y, w, h, base);
+    const r = rng(seed || 2);
+    for (let k = 0; k < (w * h) / 55; k++) { const gx = x + r() * w, gy = y + r() * h; PX.r(c, gx, gy, 1, 2, G[6]); PX.r(c, gx - 1, gy + 1, 1, 1, G[6]); PX.r(c, gx + 1, gy + 1, 1, 1, G[6]); }
+  },
+};
+// Lay scenes out with the game's bar on top and the player chips below.
+function stage(cv, panels, k, side) {
+  const gap = 14, W = panels.length * 320 * k + (panels.length - 1) * gap + (side ? side + gap : 0);
+  const H = 44 + 240 * k + 8 + 34;
+  cv.width = W; cv.height = H;
+  const c = cv.getContext('2d');
+  c.imageSmoothingEnabled = false;
+  c.fillStyle = '#111A10'; c.fillRect(0, 0, W, H);
+  panels.forEach((p, i) => {
+    const x = i * (320 * k + gap);
+    MK.hud(c, x, 0, 320 * k, ...p.hud);
+    c.drawImage(p.sc, x, 44, 320 * k, 240 * k);
+    MK.foot(c, x, 44 + 240 * k + 8, 320 * k, p.foot);
+    if (p.tags) p.tags.forEach(([t, tx, ty, col]) => MK.tag(c, t, x + tx * k, 44 + ty * k, col || G[9]));
+  });
+  return { c, sideX: panels.length * (320 * k + gap), H };
+}
+
+// ---------- Trail Crew: a hand-built arena, more tools than hikers ----------
+const CREW_MAP = [
+  '#########E##########',
+  '#1....#..k..#......#',
+  '#.....L.....R..P...#',
+  '#.....#.....#......#',
+  '###R###.....####O###',
+  '#.......#.#........#',
+  '#.###.#.#.#.#####..#',
+  '#.#...C...L.......P#',
+  '#.#.#####.###.###..#',
+  '#...#...#...#.#.q..#',
+  '#.P.#.w.L...R.#....#',
+  '#...#...#.....#..2.#',
+  '##L######.#####.####',
+  '#................R.#',
+  '####################',
+];
+function crewTool(c, kind, x, y) {
+  // A cut stump with the tool lying on it.
+  PX.blob(c, x + 8, y + 10, 6, 4, { o: G[1], f: G[5], s: G[4], h: G[6] });
+  PX.blob(c, x + 8, y + 9, 4, 2, { o: G[4], f: G[7] });
+  crewToolIcon(c, kind, x + 2, y - 1);
+}
+function crewToolIcon(c, kind, x, y) {
+  if (kind === 'axe') { PX.line(c, x + 2, y + 10, x + 8, y + 4, G[1], 2); PX.line(c, x + 3, y + 10, x + 8, y + 5, G[6]); PX.r(c, x + 7, y + 1, 5, 5, G[1]); PX.r(c, x + 8, y + 2, 3, 3, G[9]); }
+  if (kind === 'pick') { PX.line(c, x + 3, y + 11, x + 7, y + 4, G[1], 2); PX.line(c, x + 2, y + 4, x + 11, y + 2, G[1], 2); PX.line(c, x + 3, y + 3, x + 10, y + 2, G[9]); }
+  if (kind === 'bucket') { PX.r(c, x + 2, y + 4, 9, 7, G[1]); PX.r(c, x + 3, y + 5, 7, 5, G[6]); PX.r(c, x + 3, y + 5, 7, 1, G[9]); PX.r(c, x + 4, y + 1, 5, 1, G[1]); PX.r(c, x + 3, y + 2, 1, 2, G[1]); PX.r(c, x + 9, y + 2, 1, 2, G[1]); }
+  if (kind === 'whistle') { PX.blob(c, x + 7, y + 7, 3, 3, { o: G[1], f: G[9], s: G[8] }); PX.r(c, x + 1, y + 6, 5, 3, G[1]); PX.r(c, x + 2, y + 7, 4, 1, G[9]); PX.line(c, x + 9, y + 4, x + 11, y + 1, G[1]); }
+}
+function mockCrew(cv) {
+  const { c, cv: sc } = lowRes(320, 240);
+  const T = 16;
+  const at = (x, y) => (CREW_MAP[y] || '')[x] || '#';
+  const wall = (x, y) => at(x, y) === '#';
+  for (let y = 0; y < 15; y++) for (let x = 0; x < 20; x++) {
+    const X = x * T, Y = y * T;
+    if (!wall(x, y)) { PX.dirt(c, X, Y, T, T, x * 31 + y); if (wall(x, y - 1)) PX.r(c, X, Y, T, 3, G[6]); }
+  }
+  // Brush walls: leafy tops, a dark front face over the trail.
+  for (let y = 0; y < 15; y++) for (let x = 0; x < 20; x++) {
+    if (!wall(x, y)) continue;
+    const X = x * T, Y = y * T, front = y < 14 && !wall(x, y + 1);
+    PX.r(c, X, Y, T, T, G[3]);
+    for (let k = 0; k < 7; k++) { const lx = (x * 5 + k * 9 + y * 3) % 13, ly = (y * 7 + k * 5) % (front ? 9 : 14); PX.r(c, X + 1 + lx, Y + 1 + ly, 2, 1, G[4]); PX.r(c, X + 2 + lx, Y + ly, 1, 1, G[4]); }
+    if (front) { PX.r(c, X, Y + 10, T, 6, G[2]); PX.r(c, X, Y + 10, T, 1, G[4]); for (let k = 1; k < T; k += 3) PX.r(c, X + k, Y + 12, 1, 3, G[1]); PX.r(c, X, Y + 15, T, 1, G[1]); }
+    if (!wall(x - 1, y)) PX.r(c, X, Y, 1, T, G[1]);
+    if (!wall(x + 1, y)) PX.r(c, X + T - 1, Y, 1, T, G[1]);
+    if (!wall(x, y - 1)) PX.r(c, X, Y, T, 1, G[1]);
+  }
+  const puddle = (X, Y) => { PX.blob(c, X + 8, Y + 9, 7, 5, { o: G[4], f: G[5], s: G[4] }); PX.r(c, X + 4, Y + 8, 4, 1, G[8]); PX.r(c, X + 9, Y + 11, 3, 1, G[7]); };
+  const rock = (X, Y) => { PX.r(c, X + 2, Y + 13, 13, 2, 'rgba(17,26,16,0.35)'); PX.blob(c, X + 8, Y + 8, 7, 6, { o: G[1], f: G[6], s: G[5], h: G[8] }); PX.r(c, X + 5, Y + 5, 2, 1, G[9]); };
+  for (let y = 0; y < 15; y++) for (let x = 0; x < 20; x++) {
+    const ch = at(x, y), X = x * T, Y = y * T;
+    const across = wall(x - 1, y) && wall(x + 1, y); // a door in a wall running left-right: the log lies across it
+    if (ch === 'L') {
+      if (across) { PX.r(c, X - 1, Y + 4, T + 2, 9, G[1]); PX.r(c, X, Y + 5, T, 7, G[4]); PX.r(c, X, Y + 6, T - 3, 1, G[5]); PX.r(c, X + 2, Y + 8, T - 5, 1, G[3]); PX.r(c, X, Y + 10, T - 3, 1, G[3]); PX.blob(c, X + T - 2, Y + 8, 2, 3, { o: G[1], f: G[8], s: G[6] }); PX.r(c, X + T - 2, Y + 8, 1, 1, G[5]); }
+      else { PX.r(c, X + 4, Y - 1, 9, T + 2, G[1]); PX.r(c, X + 5, Y, 7, T, G[4]); PX.r(c, X + 6, Y, 1, T - 3, G[5]); PX.r(c, X + 8, Y + 2, 1, T - 5, G[3]); PX.r(c, X + 10, Y, 1, T - 3, G[3]); PX.blob(c, X + 8, Y + T - 2, 3, 2, { o: G[1], f: G[8], s: G[6] }); PX.r(c, X + 8, Y + T - 2, 1, 1, G[5]); }
+    }
+    if (ch === 'R') rock(X, Y);
+    if (ch === 'P') puddle(X, Y);
+    if (ch === 'q') { puddle(X, Y); PX.blob(c, X + 8, Y + 7, 5, 4, { o: G[1], f: G[6], s: G[5], h: G[8] }); }
+    if (ch === 'C') { pixelCanvas(c, TENT.raccoon, { K: G[1], H: G[4], W: G[8] }, X + 2, Y + 2, 1); }
+    if (ch === 'k') crewTool(c, 'pick', X, Y);
+    if (ch === 'w') crewTool(c, 'whistle', X, Y);
+    if (ch === 'O') {
+      for (let k = 0; k < 4; k++) { PX.r(c, X + 1 + k * 4, Y + 1, 3, 14, G[1]); PX.r(c, X + 2 + k * 4, Y + 2, 1, 12, G[6]); }
+      PX.r(c, X, Y + 4, T, 2, G[1]); PX.r(c, X, Y + 10, T, 2, G[1]);
+      PX.r(c, X + 4, Y + 5, 8, 6, G[1]); PX.r(c, X + 5, Y + 6, 6, 4, PLAYERS[0].color);
+    }
+    if (ch === 'E') { PX.dirt(c, X, Y, T, T, 9); PX.r(c, X + 7, Y + 2, 2, 12, G[1]); PX.r(c, X + 2, Y + 1, 12, 6, G[1]); PX.r(c, X + 3, Y + 2, 10, 4, G[5]); PX.r(c, X + 5, Y + 3, 6, 1, G[8]); }
+  }
+  // Hikers, each with the tool in hand.
+  PX.hiker(c, 1 * T + 2, 1 * T + 2, PLAYERS[0].color); crewToolIcon(c, 'axe', 1 * T + 9, 1 * T - 4);
+  PX.hiker(c, 17 * T + 2, 11 * T + 2, PLAYERS[1].color); crewToolIcon(c, 'bucket', 17 * T + 9, 11 * T - 4);
+  stage(cv, [{ sc, hud: ['TRAIL CREW', 'BLOCKS LEFT 14', 0.7, 'TIER III'],
+    foot: [{ color: PLAYERS[0].color, text: 'WYATT · AXE · E TO SWAP' }, { color: PLAYERS[1].color, text: 'MOM · BUCKET · E TO SWAP' }],
+    tags: [['ONLY WYATT', 264, 66], ['WHISTLE IT AWAY', 104, 104], ['BUCKET, THEN PICKAXE', 264, 140], ['PICKAXE', 184, 28], ['WHISTLE', 104, 154]] }], 3);
+}
+
+// ---------- Supply Line: steer the basket, grab the clocks ----------
+function mockSupply(cv) {
+  const { c, cv: sc } = lowRes(320, 240);
+  // Canyon rock in bands.
+  for (let y = 0; y < 240; y++) PX.r(c, 0, y, 320, 1, Math.floor(y / 7) % 3 === 0 ? G[3] : Math.floor(y / 7) % 3 === 1 ? G[4] : G[3]);
+  const r = rng(5);
+  for (let k = 0; k < 260; k++) PX.r(c, r() * 320, r() * 240, 2 + r() * 4, 1, r() < 0.5 ? G[2] : G[5]);
+  // The course: the open air the basket can move through.
+  const P = [[-20, 196], [70, 196], [118, 188], [146, 160], [150, 118], [134, 86], [100, 70], [76, 50], [92, 22], [150, 16], [206, 22], [236, 52], [246, 98], [270, 128], [340, 128]];
+  const carve = (wd, col) => { for (let i = 0; i < P.length - 1; i++) { const [x0, y0] = P[i], [x1, y1] = P[i + 1]; const n = Math.hypot(x1 - x0, y1 - y0); for (let k = 0; k <= n; k += 1) { const x = x0 + ((x1 - x0) * k) / n, y = y0 + ((y1 - y0) * k) / n; c.fillStyle = col; c.beginPath(); c.arc(Math.round(x), Math.round(y), wd, 0, 7); c.fill(); } } };
+  carve(24, G[1]); carve(22, G[2]); carve(20, G[8]);
+  // Far cliffs inside the gap.
+  for (let k = 0; k < 90; k++) { const x = r() * 320, y = r() * 240; const d = c.getImageData(x | 0, y | 0, 1, 1).data; if (d[0] > 170) PX.r(c, x, y, 3, 1, G[7]); }
+  // The rope from the last post, and the posts.
+  const post = (x, y) => { PX.r(c, x, y - 14, 3, 18, G[1]); PX.r(c, x + 1, y - 13, 1, 16, G[5]); PX.r(c, x + 3, y - 14, 6, 4, G[1]); PX.r(c, x + 3, y - 13, 5, 2, G[9]); };
+  post(66, 212); post(144, 140);
+  const bx = 138, by = 104;
+  PX.line(c, 148, 128, bx + 6, by - 6, G[9]);
+  // Obstacles: a branch, birds, a falling rock, the waterfall.
+  PX.r(c, 164, 94, 22, 4, G[1]); PX.r(c, 164, 95, 21, 2, G[4]); PX.blob(c, 180, 92, 4, 3, { o: G[1], f: G[4], s: G[3] });
+  [[96, 56], [110, 62]].forEach(([x, y]) => { PX.r(c, x, y, 2, 1, G[1]); PX.r(c, x + 2, y + 1, 1, 1, G[1]); PX.r(c, x + 3, y, 2, 1, G[1]); });
+  PX.blob(c, 160, 34, 4, 4, { o: G[1], f: G[6], s: G[5], h: G[8] }); PX.r(c, 159, 24, 1, 5, G[9]); PX.r(c, 162, 22, 1, 6, G[9]);
+  for (let y = 172; y < 216; y++) PX.r(c, 98, y, 8, 1, y % 4 < 2 ? G[9] : G[8]);
+  // Time clocks near the edges: grab them for more time.
+  const clock = (x, y) => { PX.blob(c, x, y, 5, 5, { o: G[1], f: G[9], s: G[8] }); PX.r(c, x, y - 3, 1, 3, G[1]); PX.r(c, x, y, 3, 1, G[1]); pixText(c, '+5', x - 5, y + 8, G[9]); };
+  clock(126, 172); clock(164, 66); clock(232, 38);
+  // The basket.
+  PX.r(c, bx + 5, by - 8, 1, 6, G[1]); PX.r(c, bx, by - 3, 13, 1, G[1]);
+  PX.r(c, bx - 1, by - 2, 15, 12, G[1]); PX.r(c, bx, by - 1, 13, 10, G[6]);
+  for (let k = 0; k < 3; k++) PX.r(c, bx, by + 1 + k * 3, 13, 1, G[5]);
+  PX.r(c, bx + 2, by - 5, 4, 3, G[4]); PX.r(c, bx + 7, by - 6, 4, 4, G[8]);
+  // The whole course, small.
+  PX.r(c, 252, 168, 62, 64, G[1]); PX.r(c, 254, 170, 58, 60, G[2]);
+  const mm = ([x, y]) => [254 + 2 + Math.round(((x + 20) / 360) * 54), 170 + 3 + Math.round(((y - 10) / 190) * 54)];
+  for (let i = 0; i < P.length - 1; i++) { const [a0, a1] = mm(P[i]), [b0, b1] = mm(P[i + 1]); PX.line(c, a0, a1, b0, b1, i < 4 ? G[9] : G[6]); }
+  { const [qx, qy] = mm([bx + 6, by + 4]); PX.r(c, qx - 1, qy - 1, 3, 3, PLAYERS[2].color); }
+  const { c: d, sideX } = stage(cv, [{ sc, hud: ['SUPPLY LINE', 'TO CAMP 160 M OF 400 M', 0.4, 'TIER II'],
+    foot: [{ color: PLAYERS[1].color, text: 'MOM · UP AND DOWN' }, { color: PLAYERS[0].color, text: 'WYATT · LEFT AND RIGHT' }, { color: RED, text: 'BUMPS 1 OF 3' }],
+    tags: [['+5 S CLOCKS', 196, 52]] }], 3, 470);
+  const k = 3, ox = 0, oy = 44;
+  MK.arrow(d, ox + (bx + 6) * k, oy + (by - 22) * k, 'up', 15, PLAYERS[1].color); MK.arrow(d, ox + (bx + 6) * k, oy + (by + 22) * k, 'down', 15, PLAYERS[1].color);
+  MK.arrow(d, ox + (bx - 14) * k, oy + (by + 3) * k, 'left', 15, PLAYERS[0].color); MK.arrow(d, ox + (bx + 26) * k, oy + (by + 3) * k, 'right', 15, PLAYERS[0].color);
+  supplyLineUp(d, sideX, 0, 470, 44 + 240 * 3 + 42);
+}
+function supplyLineUp(c, lx, ly, lw, lh) {
+  MK.box(c, lx, ly, lw, lh, G[1], G[4], 8);
+  MK.text(c, 'LINE UP · WHO STEERS WHAT', lx + 20, ly + 28, 16, G[9]);
+  c.font = '13px Poppins, sans-serif'; c.fillStyle = G[7]; c.textAlign = 'left';
+  c.fillText('Move a hiker higher or lower to swap jobs.', lx + 20, ly + 54);
+  [[1, ['up', 'down'], 'UP AND DOWN'], [0, ['left', 'right'], 'LEFT AND RIGHT']].forEach(([p, dirs, job], i) => {
+    const y = ly + 74 + i * 84;
+    MK.box(c, lx + 20, y, lw - 40, 72, G[2], i === 0 ? G[9] : null, 6);
+    MK.text(c, `${i + 1}`, lx + 44, y + 36, 24, G[9], 'center');
+    const hk = lowRes(12, 12); PX.hiker(hk.c, 0, 0, PLAYERS[p].color); c.imageSmoothingEnabled = false; c.drawImage(hk.cv, lx + 64, y + 12, 48, 48);
+    MK.text(c, PLAYERS[p].name.toUpperCase(), lx + 124, y + 36, 17, G[9]);
+    dirs.forEach((dd, j) => MK.arrow(c, lx + 290 + j * 30, y + 36, dd, 12, PLAYERS[p].color));
+    MK.text(c, job, lx + 345, y + 36, 13, G[9]);
+  });
+  MK.text(c, 'JOBS BY PLACE IN LINE', ly + lx + 20, ly + 270, 13, G[8]);
+  const gx = lx + 120, gw = (lw - 140) / 4;
+  ['1ST', '2ND', '3RD', '4TH'].forEach((t, j) => MK.text(c, t, gx + j * gw + gw / 2, ly + 298, 12, G[7], 'center'));
+  [['2 PLAYERS', [['up', 'down'], ['left', 'right']]], ['3 PLAYERS', [['up'], ['down'], ['left', 'right']]], ['4 PLAYERS', [['up'], ['down'], ['left'], ['right']]]].forEach(([title, jobs], i) => {
+    const y = ly + 314 + i * 70;
+    MK.box(c, lx + 20, y, lw - 40, 60, G[2], null, 6);
+    MK.text(c, title, lx + 32, y + 30, 12, G[9]);
+    jobs.forEach((dirs, j) => {
+      const cx = gx + j * gw + gw / 2;
+      MK.box(c, gx + j * gw + 4, y + 8, gw - 8, 44, G[1], null, 4);
+      dirs.forEach((dd, q) => MK.arrow(c, cx + (q - (dirs.length - 1) / 2) * 26, y + 30, dd, 10, G[9]));
+    });
+  });
+  c.font = '13px Poppins, sans-serif'; c.fillStyle = G[7];
+  ['Clocks sit near the walls: grabbing one adds 5 seconds,', 'but steering close to the edge risks a bump.', 'Three bumps send the basket back to the last post.'].forEach((t, i) => c.fillText(t, lx + 20, ly + 560 + i * 20));
+}
+
+// ---------- Lost in the Maze: a stone garden maze, in the greens ----------
+function lostMaze() {
+  const r = rng(424242);
+  const cw = 8, ch = 8, W = 2 * cw + 1, H = 2 * ch + 1;
+  const g = Array.from({ length: H }, () => Array(W).fill(1));
+  const seen = new Set(['3,3']); const st = [[3, 3]]; g[7][7] = 0;
+  while (st.length) {
+    const [x, y] = st[st.length - 1];
+    const nb = shuffle(r, [[1, 0], [-1, 0], [0, 1], [0, -1]]).map(([dx, dy]) => [x + dx, y + dy, dx, dy]).filter(([a, b]) => a >= 0 && b >= 0 && a < cw && b < ch && !seen.has(`${a},${b}`));
+    if (!nb.length) { st.pop(); continue; }
+    const [a, b, dx, dy] = nb[0]; seen.add(`${a},${b}`); g[2 * y + 1 + dy][2 * x + 1 + dx] = 0; g[2 * b + 1][2 * a + 1] = 0; st.push([a, b]);
+  }
+  for (let y = 7; y <= 9; y++) for (let x = 7; x <= 9; x++) g[y][x] = 0;
+  g[H - 1][1] = 0; g[0][W - 2] = 0;
+  const path = (from, to) => {
+    const prev = {}; const q = [from]; prev[from.join()] = null;
+    while (q.length) { const [x, y] = q.shift(); if (x === to[0] && y === to[1]) break; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = x + dx, b = y + dy; if (g[b] && g[b][a] === 0 && !(`${a},${b}` in prev)) { prev[`${a},${b}`] = [x, y]; q.push([a, b]); } } }
+    const out = []; let cur = to; while (cur) { out.push(cur); cur = prev[cur.join()]; } return out.reverse();
+  };
+  return { g, W, H, path };
+}
+function lostScene(M, mePath, who, otherAt, otherCol, ringAge) {
+  const { c, cv } = lowRes(320, 240);
+  PX.grass(c, 0, 0, 320, 240, G[6], 4 + who);
+  [[24, 30, 16], [296, 34, 14], [22, 214, 15], [298, 210, 16], [28, 122, 11], [292, 124, 12]].forEach(([x, y, rr]) => PX.tree(c, x, y, rr));
+  const T = 12, ox = 58, oy = 18;
+  const wall = (x, y) => !(M.g[y] && M.g[y][x] === 0);
+  for (let y = 0; y < M.H; y++) for (let x = 0; x < M.W; x++) {
+    const X = ox + x * T, Y = oy + y * T;
+    if (!wall(x, y)) { PX.r(c, X, Y, T, T, G[7]); PX.r(c, X, Y + 5, T, 1, G[6]); PX.r(c, X + ((x + y) % 2 ? 4 : 8), Y, 1, 5, G[6]); PX.r(c, X + ((x + y) % 2 ? 8 : 3), Y + 6, 1, 6, G[6]); if (wall(x, y - 1)) PX.r(c, X, Y, T, 2, G[5]); }
+  }
+  for (let y = 0; y < M.H; y++) for (let x = 0; x < M.W; x++) {
+    if (!wall(x, y)) continue;
+    const X = ox + x * T, Y = oy + y * T, front = y < M.H - 1 && !wall(x, y + 1);
+    PX.r(c, X, Y, T, T, G[3]);
+    for (let k = 0; k < 4; k++) PX.r(c, X + 1 + ((x * 3 + k * 5) % 9), Y + 1 + ((y * 5 + k * 3) % (front ? 5 : 9)), 2, 1, G[4]);
+    if (front) { PX.r(c, X, Y + 7, T, 5, G[2]); PX.r(c, X, Y + 7, T, 1, G[4]); PX.r(c, X, Y + 11, T, 1, G[1]); }
+    if (!wall(x - 1, y)) PX.r(c, X, Y, 1, T, G[1]);
+    if (!wall(x + 1, y)) PX.r(c, X + T - 1, Y, 1, T, G[1]);
+    if (!wall(x, y - 1)) PX.r(c, X, Y, T, 1, G[1]);
+  }
+  const at = ([x, y]) => [ox + x * T + T / 2, oy + y * T + T / 2];
+  // Landmarks: the fountain, benches, the statue, the sundial, a lamp.
+  const [fx, fy] = at([8, 8]);
+  PX.blob(c, fx, fy, 15, 15, { o: G[1], f: G[5], s: G[4] }); PX.blob(c, fx, fy, 12, 12, { o: G[4], f: G[6], s: G[5] });
+  PX.blob(c, fx, fy, 4, 4, { o: G[1], f: G[8] }); PX.r(c, fx - 1, fy - 8, 2, 5, G[9]); PX.r(c, fx - 6, fy - 3, 2, 1, G[9]); PX.r(c, fx + 5, fy + 2, 2, 1, G[9]);
+  const bench = ([x, y]) => { const [a, b] = at([x, y]); PX.r(c, a - 6, b - 3, 12, 6, G[1]); PX.r(c, a - 5, b - 2, 10, 2, G[5]); PX.r(c, a - 5, b + 1, 10, 1, G[4]); };
+  bench([1, 1]); bench([15, 13]);
+  { const [a, b] = at([13, 3]); PX.r(c, a - 5, b - 2, 10, 7, G[1]); PX.r(c, a - 4, b - 1, 8, 5, G[5]); PX.blob(c, a, b - 4, 3, 4, { o: G[1], f: G[9], s: G[8] }); }
+  { const [a, b] = at([3, 13]); PX.blob(c, a, b, 5, 5, { o: G[1], f: G[8], s: G[7] }); PX.r(c, a, b - 4, 1, 4, G[1]); PX.r(c, a, b, 3, 1, G[2]); }
+  { const [a, b] = at([9, 15]); PX.r(c, a, b - 6, 1, 10, G[1]); PX.blob(c, a, b - 7, 2, 2, { o: G[1], f: G[9] }); }
+  // The fog: thick, thinner where you've walked, clear around you.
+  const fog = lowRes(320, 240), f = fog.c;
+  f.fillStyle = 'rgba(211,223,175,0.88)'; f.fillRect(0, 0, 320, 240);
+  f.globalCompositeOperation = 'destination-out';
+  f.fillStyle = 'rgba(0,0,0,0.5)';
+  const done = new Set();
+  mePath.forEach(([x, y]) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const k = `${x + dx},${y + dy}`; if (done.has(k)) continue; done.add(k); f.fillRect(ox + (x + dx) * T, oy + (y + dy) * T, T, T); } });
+  const me = at(mePath[mePath.length - 1]);
+  f.fillStyle = 'rgba(0,0,0,1)';
+  for (let y = -30; y <= 30; y++) for (let x = -30; x <= 30; x++) { const d = Math.hypot(x, y); if (d <= 30) { f.fillStyle = `rgba(0,0,0,${d < 22 ? 1 : 1 - (d - 22) / 8})`; f.fillRect(me[0] + x, me[1] + y, 1, 1); } }
+  c.drawImage(fog.cv, 0, 0);
+  PX.r(c, fx - 1, fy - 9, 2, 3, G[9]); PX.r(c, fx - 3, fy - 7, 1, 1, G[9]); PX.r(c, fx + 2, fy - 8, 1, 1, G[9]); // the spray shows over the hedges
+  PX.hiker(c, me[0] - 6, me[1] - 8, PLAYERS[who].color);
+  const op = at(otherAt);
+  c.globalAlpha = 1 - ringAge;
+  for (let k = 0; k < 3; k++) { const rr = 10 + k * 9 + ringAge * 10; for (let a = 0; a < 64; a++) { if (a % 4 === 3) continue; PX.r(c, op[0] + Math.cos((a / 64) * 6.283) * rr, op[1] + Math.sin((a / 64) * 6.283) * rr, 2, 2, otherCol); } }
+  c.globalAlpha = 1;
+  return { cv, op };
+}
+function mockLost(cv) {
+  const M = lostMaze();
+  const wyPath = M.path([1, 16], [5, 11]);
+  const momPath = M.path([15, 0], [13, 5]);
+  const a = lostScene(M, wyPath, 0, momPath[momPath.length - 1], PLAYERS[1].color, 0.1);
+  const b = lostScene(M, momPath, 1, wyPath[wyPath.length - 1], PLAYERS[0].color, 0.55);
+  stage(cv, [
+    { sc: a.cv, hud: ['LOST IN THE MAZE', 'DUSK', 0.55, 'TIER II'], foot: [{ color: PLAYERS[0].color, text: "WYATT'S SCREEN · SPACE TO HOLLER" }, { color: PLAYERS[1].color, text: 'MOM HOLLERED' }], tags: [['OVER HERE!', a.op[0], a.op[1] - 34, PLAYERS[1].color]] },
+    { sc: b.cv, hud: ['LOST IN THE MAZE', 'DUSK', 0.55, 'TIER II'], foot: [{ color: PLAYERS[1].color, text: "MOM'S SCREEN · SPACE TO HOLLER" }, { color: PLAYERS[0].color, text: 'WYATT HOLLERED A BIT AGO' }] },
+  ], 2);
+}
+
+// ---------- Map & Compass: steer by landmarks nobody has named ----------
+const MC_MARKS = [
+  { k: 'split', x: 5, y: 10 }, { k: 'bear', x: 9, y: 6 }, { k: 'birch', x: 14, y: 9 }, { k: 'pond', x: 17, y: 4 },
+  { k: 'hollow', x: 12, y: 2 }, { k: 'owl', x: 3, y: 3 }, { k: 'ring', x: 19, y: 11 }, { k: 'cairn', x: 8, y: 12 }, { k: 'arch', x: 15, y: 13 },
+];
+const MC_TRAIL = [[1, 13], [3, 13], [3, 11], [6, 11], [6, 8], [9, 8], [9, 7], [11, 7], [11, 10], [14, 10], [14, 6], [16, 6], [16, 3], [19, 3], [19, 1]];
+function mcMark(c, k, x, y) {
+  // Each landmark drawn once, its own way, 24 x 24 around (x, y).
+  if (k === 'split') { PX.r(c, x - 1, y + 2, 3, 10, G[1]); PX.r(c, x, y + 3, 1, 8, G[5]); [[-5, 0], [5, -2]].forEach(([dx, dy]) => { for (let j = 0; j < 14; j++) { const w = Math.floor(j / 2.4); PX.r(c, x + dx - w, y + dy - 12 + j, w * 2 + 1, 1, j === 13 ? G[1] : (j % 3 ? G[3] : G[2])); PX.r(c, x + dx - w - 1, y + dy - 12 + j, 1, 1, G[1]); PX.r(c, x + dx + w + 1, y + dy - 12 + j, 1, 1, G[1]); } }); PX.line(c, x, y + 3, x - 4, y, G[1], 2); PX.line(c, x, y + 3, x + 4, y - 1, G[1], 2); }
+  if (k === 'bear') { PX.blob(c, x - 1, y + 3, 10, 7, { o: G[1], f: G[6], s: G[5], h: G[8] }); PX.blob(c, x + 7, y - 4, 5, 4, { o: G[1], f: G[6], s: G[5], h: G[8] }); PX.blob(c, x + 4, y - 8, 2, 2, { o: G[1], f: G[6] }); PX.blob(c, x + 10, y - 8, 2, 2, { o: G[1], f: G[6] }); PX.r(c, x + 9, y - 4, 1, 1, G[1]); PX.r(c, x + 11, y - 2, 2, 1, G[1]); }
+  if (k === 'birch') { PX.blob(c, x, y - 7, 8, 7, { o: G[1], f: G[5], s: G[4], h: G[6] }); PX.r(c, x - 2, y - 2, 5, 14, G[1]); PX.r(c, x - 1, y - 1, 3, 13, G[9]); [1, 5, 9].forEach((d) => PX.r(c, x - 1, y + d, 2, 1, G[1])); }
+  if (k === 'pond') { PX.blob(c, x, y + 4, 12, 6, { o: G[1], f: G[5], s: G[4] }); PX.r(c, x - 7, y + 3, 5, 1, G[8]); PX.r(c, x + 2, y + 6, 4, 1, G[7]); PX.r(c, x - 9, y - 6, 9, 4, G[1]); PX.r(c, x - 8, y - 5, 7, 2, G[4]); PX.r(c, x - 8, y - 2, 1, 3, G[1]); PX.r(c, x - 3, y - 2, 1, 3, G[1]); PX.r(c, x - 2, y - 10, 2, 5, G[1]); PX.r(c, x - 1, y - 9, 2, 2, G[4]); PX.r(c, x - 2, y - 13, 1, 3, G[1]); PX.r(c, x + 1, y - 13, 1, 3, G[1]); }
+  if (k === 'hollow') { PX.r(c, x - 12, y - 4, 22, 9, G[1]); PX.r(c, x - 11, y - 3, 20, 7, G[4]); for (let d = -10; d < 9; d += 4) PX.r(c, x + d, y - 2, 2, 5, G[3]); PX.blob(c, x + 10, y, 3, 4, { o: G[1], f: G[8] }); PX.blob(c, x + 10, y, 1, 2, { o: G[0], f: G[0] }); PX.r(c, x - 6, y - 7, 1, 3, G[3]); PX.r(c, x - 7, y - 8, 3, 1, G[4]); }
+  if (k === 'owl') { PX.r(c, x - 6, y, 12, 10, G[1]); PX.r(c, x - 5, y + 1, 10, 8, G[5]); PX.r(c, x - 5, y + 1, 10, 2, G[7]); PX.blob(c, x, y - 5, 5, 6, { o: G[1], f: G[4], s: G[3] }); PX.r(c, x - 3, y - 7, 2, 2, G[9]); PX.r(c, x + 1, y - 7, 2, 2, G[9]); PX.r(c, x - 2, y - 6, 1, 1, G[0]); PX.r(c, x + 2, y - 6, 1, 1, G[0]); PX.r(c, x - 4, y - 12, 1, 2, G[1]); PX.r(c, x + 3, y - 12, 1, 2, G[1]); }
+  if (k === 'ring') { for (let a = 0; a < 7; a++) { const mx = x + Math.round(Math.cos((a / 7) * 6.283) * 9), my = y + Math.round(Math.sin((a / 7) * 6.283) * 6); PX.r(c, mx - 1, my, 2, 3, G[1]); PX.blob(c, mx, my - 1, 2, 1, { o: G[1], f: G[9] }); } }
+  if (k === 'cairn') { PX.blob(c, x, y + 7, 8, 3, { o: G[1], f: G[6], s: G[5], h: G[8] }); PX.blob(c, x + 1, y + 2, 6, 3, { o: G[1], f: G[7], s: G[6], h: G[8] }); PX.blob(c, x - 1, y - 3, 4, 2, { o: G[1], f: G[6], s: G[5], h: G[8] }); PX.blob(c, x, y - 7, 2, 2, { o: G[1], f: G[8] }); }
+  if (k === 'arch') { for (let a = 0; a <= 40; a++) { const t = (a / 40) * Math.PI; PX.r(c, x + Math.round(-Math.cos(t) * 11), y + 8 - Math.round(Math.sin(t) * 14), 3, 3, G[1]); } for (let a = 0; a <= 40; a++) { const t = (a / 40) * Math.PI; PX.r(c, x + 1 + Math.round(-Math.cos(t) * 11), y + 9 - Math.round(Math.sin(t) * 14), 1, 1, G[4]); } PX.blob(c, x + 11, y + 9, 3, 2, { o: G[1], f: G[4] }); }
+}
+function mockMap(cv) {
+  const S = 16;
+  const onTrail = new Set();
+  for (let i = 0; i < MC_TRAIL.length - 1; i++) { const [ax, ay] = MC_TRAIL[i], [bx, by] = MC_TRAIL[i + 1]; for (let x = Math.min(ax, bx); x <= Math.max(ax, bx); x++) for (let y = Math.min(ay, by); y <= Math.max(ay, by); y++) onTrail.add(`${x},${y}`); }
+  // Trees on an even, jittered grid everywhere: nothing about them shows the trail.
+  const r = rng(77), trees = [];
+  for (let gy = 0; gy < 15; gy++) for (let gx = 0; gx < 22; gx++) {
+    if ((gx + gy) % 2) continue;
+    const near = MC_MARKS.some((m) => Math.abs(m.x - gx) <= 1 && Math.abs(m.y - gy) <= 1);
+    if (!near) trees.push([gx + 0.5 + (r() - 0.5) * 0.6, gy + 0.5 + (r() - 0.5) * 0.6, 7 + Math.floor(r() * 3)]);
+  }
+  // Walker: close up, around the walker; no trail on the ground.
+  const wv = lowRes(320, 240), c = wv.c;
+  const wx = 6.5, wy = 9.6, cx0 = Math.round(160 - wx * S * 1.5), cy0 = Math.round(120 - wy * S * 1.5);
+  PX.grass(c, 0, 0, 320, 240, G[7], 31);
+  const Z = S * 1.5;
+  const things = [...trees.map((t) => ({ t: 'tree', x: t[0], y: t[1], r: t[2] })), ...MC_MARKS.map((m) => ({ t: 'mark', k: m.k, x: m.x + 0.5, y: m.y + 0.5 }))].sort((a, b) => a.y - b.y);
+  things.forEach((o) => { const X = cx0 + o.x * Z, Y = cy0 + o.y * Z; if (X < -30 || Y < -30 || X > 350 || Y > 270) return; if (o.t === 'tree') PX.tree(c, Math.round(X), Math.round(Y), o.r + 3); else mcMark(c, o.k, Math.round(X), Math.round(Y)); });
+  PX.hiker(c, 154, 112, PLAYERS[0].color);
+  mcCompass(c, 296, 214);
+  // Map: the whole forest on paper, with the trail and every landmark.
+  const mv = lowRes(320, 240), m = mv.c;
+  PX.r(m, 0, 0, 320, 240, G[9]);
+  for (let k = 0; k < 500; k++) PX.r(m, r() * 320, r() * 240, 1, 1, G[8]);
+  PX.r(m, 2, 2, 316, 1, G[6]); PX.r(m, 2, 237, 316, 1, G[6]); PX.r(m, 2, 2, 1, 236, G[6]); PX.r(m, 317, 2, 1, 236, G[6]);
+  const mx0 = 8, my0 = 6, MS = 14;
+  trees.forEach(([x, y]) => { PX.blob(m, Math.round(mx0 + x * MS), Math.round(my0 + y * MS), 3, 3, { o: G[8], f: G[8] }); });
+  for (let i = 0; i < MC_TRAIL.length - 1; i++) {
+    const [ax, ay] = MC_TRAIL[i], [bx, by] = MC_TRAIL[i + 1];
+    const x0 = mx0 + (ax + 0.5) * MS, y0 = my0 + (ay + 0.5) * MS, x1 = mx0 + (bx + 0.5) * MS, y1 = my0 + (by + 0.5) * MS;
+    const n = Math.hypot(x1 - x0, y1 - y0);
+    for (let k = 0; k < n; k++) if (k % 6 < 4) PX.r(m, x0 + ((x1 - x0) * k) / n - 1, y0 + ((y1 - y0) * k) / n - 1, 2, 2, G[4]);
+  }
+  MC_MARKS.forEach((mk) => mcMark(m, mk.k, Math.round(mx0 + (mk.x + 0.5) * MS), Math.round(my0 + (mk.y + 0.5) * MS)));
+  const [sx, sy] = [mx0 + 1.5 * MS, my0 + 13.5 * MS];
+  PX.line(m, sx - 4, sy - 4, sx + 4, sy + 4, G[1], 2); PX.line(m, sx - 4, sy + 4, sx + 4, sy - 4, G[1], 2);
+  const [ex, ey] = [mx0 + 19.5 * MS, my0 + 1.5 * MS];
+  PX.r(m, ex, ey - 9, 2, 12, G[1]); PX.r(m, ex + 2, ey - 9, 7, 5, G[1]); PX.r(m, ex + 2, ey - 8, 6, 3, G[5]);
+  mcCompass(m, 296, 214);
+  stage(cv, [
+    { sc: wv.cv, hud: ['MAP & COMPASS', 'TIME', 0.7, 'TIER III'], foot: [{ color: PLAYERS[0].color, text: "WYATT'S SCREEN · WALKING" }, { color: PLAYERS[1].color, text: 'MOM HAS THE MAP' }] },
+    { sc: mv.cv, hud: ['MAP & COMPASS', 'TIME', 0.7, 'TIER III'], foot: [{ color: PLAYERS[1].color, text: "MOM'S SCREEN · THE MAP" }, { color: PLAYERS[0].color, text: 'WYATT IS SOMEWHERE ON IT' }], tags: [['START', 22, 214, G[8]]] },
+  ], 2);
+}
+function mcCompass(c, x, y) {
+  PX.blob(c, x, y, 11, 11, { o: G[1], f: G[2] });
+  PX.blob(c, x, y, 9, 9, { o: G[4], f: G[2] });
+  for (let k = 0; k < 7; k++) { PX.r(c, x - Math.floor(k / 2), y - 8 + k, Math.floor(k / 2) * 2 + 1, 1, RED); PX.r(c, x - Math.floor(k / 2), y + 8 - k, Math.floor(k / 2) * 2 + 1, 1, G[9]); }
+  PX.r(c, x - 1, y - 1, 2, 2, G[1]);
+}
+
+// ---------- Shadow Puppets: match the shape, not an animal ----------
+const SP_SHAPES = {
+  arch: (x, y) => { const d = Math.hypot(x, y + 0.6); return y < 0.6 && d < 1.05 && d > 0.55; },
+  wedge: (x, y) => y > -0.9 && Math.abs(x) < (y + 0.9) * 0.55,
+  disc: (x, y) => x * x + y * y < 0.75,
+  bar: (x, y) => Math.abs(x * 0.7 + y * 0.7) < 0.28 && Math.abs(x * 0.7 - y * 0.7) < 0.95,
+  hook: (x, y) => (Math.abs(x - 0.35) < 0.22 && y < 0.3) || (Math.hypot(x, y - 0.3) < 0.57 && Math.hypot(x, y - 0.3) > 0.13 && y > 0.3),
+  fan: (x, y) => x > -0.9 && y < 0.9 && Math.hypot(x + 0.9, y - 0.9) < 1.7,
+  step: (x, y) => (y > 0.3 && x > -0.9) || (y > -0.3 && x > -0.3) || (y > -0.9 && x > 0.3),
+  crescent: (x, y) => x * x + y * y < 0.85 && (x - 0.4) ** 2 + (y + 0.2) ** 2 > 0.45,
+};
+const SP_GELS = { amber: '#E6C13D', teal: '#3FB8B0', violet: '#8B5CB8' };
+function mockShadow(cv) {
+  const { c, cv: sc } = lowRes(320, 240);
+  // The tent wall, lit from the lantern below.
+  PX.r(c, 0, 0, 320, 240, G[2]);
+  for (let y = 0; y < 168; y++) for (let x = 16; x < 304; x++) {
+    const d = Math.hypot((x - 160) / 1.6, y - 170);
+    c.fillStyle = d < 110 ? G[9] : d < 140 ? G[8] : d < 170 ? G[7] : G[6];
+    if ((x + y) % 2 && Math.abs(d - 110) < 2) c.fillStyle = G[8];
+    c.fillRect(x, y, 1, 1);
+  }
+  PX.line(c, 16, 168, 60, 0, G[1], 3); PX.line(c, 304, 168, 260, 0, G[1], 3); PX.r(c, 0, 166, 320, 3, G[1]);
+  for (let k = 0; k < 9; k++) PX.r(c, 40 + k * 30, 0, 1, 166, 'rgba(82,101,63,0.25)');
+  // The target: Mom's parts at the back in amber, Wyatt's in front in teal.
+  // Where they overlap, the front color shows: that's how to tell who's in front.
+  const target = [
+    { x: 192, y: 86, s: 'disc', gel: 'amber', layer: 0 },
+    { x: 232, y: 104, s: 'wedge', gel: 'amber', layer: 0 },
+    { x: 170, y: 82, s: 'arch', gel: 'teal', layer: 1 },
+    { x: 214, y: 116, s: 'bar', gel: 'teal', layer: 1 },
+  ];
+  const inPart = (p, x, y) => { const u = (x - p.x) / 22, v = (y - p.y) / 22; return Math.abs(u) <= 1 && Math.abs(v) <= 1 && SP_SHAPES[p.s](u, v); };
+  const topAt = (parts, x, y) => { let top = null; parts.forEach((p) => { if (inPart(p, x, y) && (!top || p.layer >= top.layer)) top = p; }); return top; };
+  for (let y = 50; y < 150; y++) for (let x = 130; x < 270; x++) {
+    const top = topAt(target, x, y);
+    if (!top) continue;
+    const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => topAt(target, x + dx, y + dy) !== top);
+    if (edge && (x + y) % 3 === 0) PX.r(c, x, y, 1, 1, mix(SP_GELS[top.gel], G[0], 0.45));
+    else if (!edge && (x + y) % 4 === 0) PX.r(c, x, y, 1, 1, mix(SP_GELS[top.gel], G[9], 0.35));
+  }
+  // What the hands cast now: Mom's are right; Wyatt took amber, but he's in front.
+  const now = [
+    { x: 192, y: 86, s: 'disc', gel: 'amber', layer: 0 },
+    { x: 232, y: 104, s: 'wedge', gel: 'amber', layer: 0 },
+    { x: 170, y: 82, s: 'arch', gel: 'amber', layer: 1 },
+  ];
+  for (let y = 50; y < 150; y++) for (let x = 130; x < 270; x++) {
+    const top = topAt(now, x, y);
+    if (!top) continue;
+    const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => topAt(now, x + dx, y + dy) !== top);
+    PX.r(c, x, y, 1, 1, edge ? mix(SP_GELS[top.gel], G[0], 0.6) : mix(SP_GELS[top.gel], G[1], 0.3));
+  }
+  // MAKE THIS: the target in full color, small, so the overlaps are easy to read.
+  PX.r(c, 64, 8, 66, 58, G[1]); PX.r(c, 66, 10, 62, 54, G[9]);
+  for (let y = 0; y < 50; y++) for (let x = 0; x < 58; x++) {
+    const top = topAt(target, 140 + x * 2.2, 54 + y * 2.2);
+    if (top) PX.r(c, 68 + x, 12 + y, 1, 1, SP_GELS[top.gel]);
+  }
+  // The lantern, and the hikers between it and the wall: Wyatt near the lantern (in front), Mom by the wall (behind).
+  PX.r(c, 154, 150, 12, 14, G[1]); PX.r(c, 156, 152, 8, 10, G[9]); PX.r(c, 158, 146, 4, 4, G[1]);
+  PX.hiker(c, 128, 152, PLAYERS[0].color);
+  PX.hiker(c, 250, 132, PLAYERS[1].color);
+  // Wyatt's tray: a shape for each hand, and one gel for both.
+  PX.r(c, 0, 170, 320, 70, G[1]);
+  const shapes = ['arch', 'wedge', 'disc', 'bar', 'hook', 'fan', 'step', 'crescent'];
+  ['LEFT', 'RIGHT'].forEach((hand, h) => {
+    const y = 176 + h * 32;
+    PX.r(c, 4, y, 262, 28, G[2]);
+    shapes.forEach((sname, i) => {
+      const x = 46 + i * 26, on = (h === 0 && sname === 'arch') || (h === 1 && sname === 'bar');
+      PX.r(c, x, y + 3, 22, 22, on ? G[9] : G[1]);
+      PX.mask(c, x + 3, y + 6, 16, 16, SP_SHAPES[sname], on ? G[1] : G[7]);
+    });
+  });
+  PX.r(c, 270, 176, 46, 60, G[2]);
+  [['amber', 186, true], ['teal', 210, false]].forEach(([name, y, on]) => { PX.r(c, 278, y, 30, 20, on ? G[9] : G[1]); PX.r(c, 281, y + 3, 24, 14, SP_GELS[name]); });
+  stage(cv, [{ sc, hud: ['SHADOW PUPPETS', 'SHAPES 1 OF 4', 0.6, 'TIER IV'],
+    foot: [{ color: PLAYERS[0].color, text: "WYATT'S SCREEN · IN FRONT · ARCH, BAR · AMBER" }, { color: PLAYERS[1].color, text: 'MOM · BEHIND · DISC, WEDGE · AMBER' }],
+    tags: [['MAKE THIS', 97, 72], ['IN FRONT', 134, 142, PLAYERS[0].color], ['BEHIND', 256, 122, PLAYERS[1].color], ['WRONG GEL: THE FRONT COLOR IS TEAL', 196, 40]] }], 3);
+  const d = cv.getContext('2d');
+  MK.text(d, 'LEFT HAND', 10 * 3, 44 + 190 * 3, 13, G[9]);
+  MK.text(d, 'RIGHT HAND', 10 * 3, 44 + 222 * 3, 13, G[9]);
+  MK.text(d, 'GEL', 283 * 3, 44 + 181 * 3, 12, G[9]);
+}
+
+// ===================== THE PAGE =====================
+const GAMES = [
+  {
+    id: 'sort', name: 'Sort Resource', tag: 'new', play: true, thumb: 'img/thumb-sort.webp',
+    one: "Your field notes only make sense with everyone else's. Tools show what eyes can't: a pipette, a magnifying glass, a UV lamp, a scale.",
+    meta: "Wyatt's idea, Dec 24 · shared puzzle",
+  },
+  {
+    id: 'tent', name: 'Build-a-Tent', tag: 'new', play: true, thumb: 'img/thumb-tent.webp',
+    one: "Camp is in the middle of a hedge maze. Fetch the tent's pieces from the edges; after dark, one of you aims the flashlight.",
+    meta: "Wyatt's idea, Dec 24 · from Fetch Quest · live, together",
+  },
+  {
+    id: 'crew', name: 'Trail Crew', tag: 'fixed', mock: mockCrew, thumb: 'img/thumb-crew.webp',
+    one: 'A hand-built arena of rooms and corridors. More tools than hikers, so you swap tools to clear the way.',
+    meta: 'From Logjam and Crops ’n’ Robbers · live, together',
+    change: 'Dec 24 (second pass): rooms of different sizes joined by corridors; puddles (bucket) and critters (whistle); tools lie on stumps and E swaps the one you hold; gates only one hiker can open; blocks that need two tools in turn.',
+    how: [
+      '<b>Four tools:</b> the axe chops logs, the pickaxe breaks rocks, the bucket bails puddles, and the whistle sends a critter running down the corridor away from you.',
+      '<b>E swaps tools:</b> stand next to a tool on a stump and press E to drop yours and take it. From Tier III there are more tools than hikers.',
+      '<b>Only one hiker:</b> a gate tied in a hiker\u2019s color opens only for that hiker, whatever they hold, so the right person has to get there.',
+      '<b>Two tools in turn:</b> a rock sitting in a puddle needs the bucket first, then the pickaxe.',
+      '<b>Critters move, not vanish:</b> whistle from the wrong side and the critter runs into the corridor you needed.',
+      'Clear every block before time runs out. Layouts are made by hand, like Logjam\u2019s.',
+    ],
+    tiers: ['I: logs and rocks, a tool each, small arena', 'II: bigger arena, corridors, a gate for one hiker', 'III: bucket and whistle join, more tools than hikers, E to swap (shown)', 'IV: rocks in puddles and logs on rocks (two tools in turn); logs that roll when chopped from the side', 'V: the biggest arena, critters that come back after a while'],
+    more: 'With 3 players the bucket is in play from Tier I; with 4, all four tools are, one each, and from Tier III the two-tool blocks and one-hiker gates make players swap.',
+  },
+  {
+    id: 'supply', name: 'Supply Line', tag: 'fixed', mock: mockSupply, wide: true, thumb: 'img/thumb-supply.webp',
+    one: 'Like Two-Axis Taxi: steer the supply basket through a canyon, each player on their own directions, and grab clocks near the walls.',
+    meta: 'From Two-Axis Taxi · live, together',
+    change: 'Dec 24 (second pass): redrawn in the game\u2019s greens as pixel art; clocks near the walls add time if you steer close enough to grab them.',
+    how: [
+      'The basket rides the supply line through the canyon to camp, a set distance away.',
+      '<b>Two players:</b> first in the Line up steers up and down, second left and right. <b>Three:</b> up / down / left and right. <b>Four:</b> a direction each.',
+      'Moving up or down the Line up swaps jobs.',
+      '<b>Clocks:</b> each one sits near a wall and adds 5 seconds, but steering close risks a bump.',
+      'Dodge branches, birds, falling rocks and waterfalls. Three bumps send it back to the last post.',
+    ],
+    tiers: ['I: a short course with wide passages, clocks easy to reach', 'II: narrower, with birds (shown)', 'III: swinging branches and falling rocks', 'IV: gusts that push the basket; clocks tucked into side pockets', 'V: a long course that doubles back'],
+  },
+  {
+    id: 'lost', name: 'Lost in the Maze', tag: 'fixed', mock: mockLost, wide: true, thumb: 'img/thumb-lost.webp',
+    one: 'Separated in a stone garden maze at dusk. Holler, and steer by the fountain, the benches and the statue.',
+    meta: 'From Murky Maze (was Lost in the Fog) · live, together',
+    change: 'Dec 24: set in a real hedge maze with stone paths, and garden landmarks to say where you are. Second pass: redrawn in the game\u2019s greens.',
+    how: [
+      'Each player sees only a little way. Paths you have walked stay dimly on your screen.',
+      '<b>Space hollers:</b> rings spread from where you are on the others\u2019 screens.',
+      'The fountain in the middle, the benches, the statue, the sundial and the lamp let you say where you are.',
+      'Find each other before dark. With 3 or 4 players, everyone has to meet.',
+    ],
+    tiers: ['I: a small maze', 'II: a bigger one (shown)', 'III: thicker fog', 'IV: a gardener walks the paths and sends you back', 'V: hollers fade sooner, and hedges look alike'],
+  },
+  {
+    id: 'map', name: 'Map & Compass', tag: 'fixed', mock: mockMap, wide: true, thumb: 'img/thumb-map.webp',
+    one: 'One walks, one reads the map. The only things that stand out are the landmarks, and nobody has named them.',
+    meta: "Wyatt's idea · live, together",
+    change: 'Dec 24 (second pass): pixel art in the greens; nine landmarks each drawn their own way, with no names on them; trees spread evenly everywhere, so only what the map reader says shows the way.',
+    how: [
+      '<b>The walker</b> sees only close up. The ground looks the same everywhere and the trees are spread evenly, so nothing shows the trail. Off the trail means back to the last landmark.',
+      '<b>The map reader</b> sees the whole trail and every landmark, but not the walker.',
+      'Landmarks look the same on both screens and have no names: the players call them what they like ("the tree that splits in two").',
+      'With 3 or 4 players: two walkers on different trails share one map, or two readers each hold half of it.',
+    ],
+    tiers: ['I: a few landmarks, a short trail', 'II: more turns', 'III: look-alikes (two pines, only one split)', 'IV: animals that move (the deer wanders off)', 'V: dusk, so the walker sees less'],
+  },
+  {
+    id: 'shadow', name: 'Shadow Puppets', tag: 'fixed', mock: mockShadow, thumb: 'img/thumb-shadow.webp',
+    one: 'Together your hands have to make the shape on the tent wall. Higher up it comes in two colors, and the overlaps tell you who makes which.',
+    meta: 'From Shadow Play',
+    change: 'Dec 24: abstract shapes instead of animals; both hands from Tier III. Second pass: from Tier IV the shape has two colors that overlap. Each player stands in front or behind, and the part on top tells the front player\u2019s color.',
+    how: [
+      'The wall shows a shape to make, and a small MAKE THIS card shows it in full color.',
+      'Each player picks a hand shape for each of their hands (arch, wedge, disc, bar, hook, fan, step, crescent). Shadows show on the wall as they pick.',
+      '<b>From Tier IV, two colors:</b> each player picks one gel for both hands. Each player stands at a depth: the one nearer the lantern is in front, and their parts cover the other\u2019s where they overlap. So the part on top in the target is the front player\u2019s, in the front player\u2019s color.',
+      'Each player sees only their own hand tray, so they talk through who makes what.',
+      'All parts right: the next shape. Time runs out: the round ends.',
+    ],
+    tiers: ['I: one hand each, four shapes, the parts apart', 'II: eight shapes', 'III: both hands each, parts touching', 'IV: two colors that overlap; who\u2019s in front decides who makes which (shown)', 'V: players swap places between shapes, and some parts are turned'],
+    more: 'With 3 or 4 players: three or four depths and colors, read from how the parts stack.',
+  },
+  {
+    id: 'canoe', name: 'Canoe Carry', tag: 'old', img: 'img/canoe.webp', thumb: 'img/canoe-thumb.webp',
+    one: 'Carry the canoe through the woods to the lake without bumping it. Each of you moves your own end.',
+    meta: "Wyatt's idea · like Carry the Glass · Dec 11",
+    how: ['One player has the front, one the back. The canoe turns between you.', 'Every bump scratches it; too many and it cracks.'],
+    tiers: ['Tighter gaps, rolling rocks', 'From Tier IV, a log to lift it over'],
+    more: 'With 3 or 4 players: four corners, so it can tip side to side too.',
+  },
+  {
+    id: 'cover', name: 'Cover Me!', tag: 'old', img: 'img/cover.webp', thumb: 'img/cover-thumb.webp',
+    one: 'One picks huckleberries while wasps dive; the other pops them with a slingshot.',
+    meta: "Wyatt's idea · Dec 11",
+    how: ['The picker gathers berries; a sting drops some.', 'The slingshot fires pinecones from the edge of the clearing.', 'Pick enough before time runs out.'],
+    tiers: ['More, faster and swerving wasps', 'From Tier IV, a hornet that takes two hits'],
+    more: 'With 3 or 4 players: two pickers and two slingshots, and more wasps.',
+  },
+];
+const TAG = { new: '<span class="tag new">NEW · PLAYABLE</span>', fixed: '<span class="tag fixed">REDRAWN</span>', old: '<span class="tag">DEC 11</span>' };
+
+const App = {
+  current: null,
+  init() {
+    const cards = document.getElementById('cards');
+    cards.innerHTML = GAMES.map((g) => `<div class="card" data-id="${g.id}"><img src="${g.thumb}" alt="${g.name}"><div class="body"><div class="name">${g.name.toUpperCase()}${TAG[g.tag]}</div><div class="one">${g.one}</div><div class="meta">${g.meta}</div></div></div>`).join('');
+    cards.querySelectorAll('.card').forEach((cd) => cd.addEventListener('click', () => { location.hash = cd.dataset.id; }));
+    window.addEventListener('hashchange', () => this.route());
+    this.route();
+  },
+  show(id) {
+    ['menu', 'detail', 'sort', 'tent'].forEach((v) => document.getElementById(`view-${v}`).classList.toggle('hidden', v !== id));
+    window.scrollTo(0, 0);
+  },
+  route() {
+    const id = location.hash.slice(1);
+    if (this.current && this.current.unmount) this.current.unmount();
+    this.current = null;
+    const g = GAMES.find((x) => x.id === id);
+    if (!g) { this.show('menu'); return; }
+    if (g.id === 'sort' || g.id === 'tent') {
+      this.show(g.id);
+      const root = document.getElementById(`view-${g.id}`);
+      root.innerHTML = '';
+      const back = el('button', 'back', '&larr; ALL CO-OP GAMES');
+      back.onclick = () => { location.hash = ''; };
+      root.appendChild(back);
+      const box = el('div');
+      root.appendChild(box);
+      this.current = g.id === 'sort' ? SortGame : TentGame;
+      this.current.mount(box);
+      return;
+    }
+    this.show('detail');
+    const d = document.getElementById('view-detail');
+    const notes = `
+      ${g.change ? `<div class="change">${g.change}</div>` : ''}
+      <h3>HOW IT PLAYS</h3><ul>${g.how.map((x) => `<li>${x}</li>`).join('')}</ul>
+      <h3>TIERS</h3><ul>${g.tiers.map((x) => `<li>${x}</li>`).join('')}</ul>
+      ${g.more ? `<h3>3 OR 4 PLAYERS</h3><p>${g.more}</p>` : ''}
+      <h3>ONLINE</h3><p>Online hikes only, and the Gallery with friends. Each player on their own device.</p>`;
+    d.innerHTML = `<button class="back">&larr; ALL CO-OP GAMES</button>
+      <div class="detail ${g.wide ? 'wide' : ''}">
+        <div><h2>${g.name.toUpperCase()}</h2><div class="sub">${g.one}</div>
+          ${g.mock ? '<canvas class="shot"></canvas>' : `<img class="shot" src="${g.img}" alt="${g.name}">`}
+          <div class="caption">${g.mock ? 'Mock-up, redrawn Dec 24.' : 'Mock-up from Dec 11; to be tried once it is built.'} ${g.meta}</div></div>
+        <div class="notes">${notes}</div>
+      </div>`;
+    d.querySelector('.back').onclick = () => { location.hash = ''; };
+    if (g.mock) {
+      const cv = d.querySelector('canvas');
+      document.fonts.load('16px EditUndo').then(() => g.mock(cv));
+    }
+  },
+};
+// Keep each game's tier and player picks when the page reloads for a new version.
+{
+  const hot = window.claude && window.claude.hot;
+  if (hot) hot.snapshot(() => ({ sort: { ...SortGame.opts }, tent: { ...TentGame.opts } }));
+  const boot = (d) => {
+    if (d && d.sort) Object.assign(SortGame.opts, d.sort);
+    if (d && d.tent) Object.assign(TentGame.opts, d.tent);
+    document.fonts.load('16px EditUndo').finally(() => App.init());
+  };
+  if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
+}
+
+</script>
+</body>
+</html>

@@ -443,8 +443,10 @@ describe('the booklet’s pages on screen (78, sections 2 and 7)', () => {
 describe('the booklet’s window and where it opens (78, sections 2 and 8)', () => {
   const src = (path: string) => withoutComments(SOURCES[path]!);
 
-  it('opens from the Tutorial row and from Settings', () => {
-    expect(src('/src/ui/menu/MenuScreen.tsx')).toContain('onTutorial={() => openBooklet()}');
+  it('opens from the menu’s Tutorial button and from Settings (90, section 1)', () => {
+    expect(src('/src/ui/menu/MenuScreen.tsx')).toContain(
+      "else if ('open' in press) openBooklet();",
+    );
     const top = src('/src/ui/panels/TopBar.tsx');
     expect(top).toContain('THE BOOKLET');
     expect(top).toContain("openBooklet(menu ? undefined : 'contents')");
