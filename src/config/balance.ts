@@ -4319,6 +4319,11 @@ export const BALANCE = {
     >,
     /** The lobby's pings go out to every device this often (s). TODO(wyatt): 2, Claude's call. */
     lobbyEverySec: 2,
+    /**
+     * Extra rounds in a phase, for hikers who still have their action after
+     * everyone's moves (87, section 4.5). TODO(wyatt): [3].
+     */
+    extraRounds: 3,
   },
 
   /**

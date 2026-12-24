@@ -58,6 +58,7 @@ import {
 import { drawGifts } from './woodsMonsterGift';
 import { WOODS_MONSTER_GIFT } from '../../content/minigameChallenges';
 import { customHelper } from '../custom';
+import { holdsArrivals } from '../coop';
 
 /** Hikers on a tile who can be affected (not abandoned). */
 function hikersHere(state: GameState, tileId: TileId, only?: readonly HikerId[]): Hiker[] {
@@ -109,7 +110,14 @@ export function revealTile(
   }
   if (state.noChallenges || !triggers(state, tileId)) return;
   // A challenge open, or reward crates or a Geocache waiting: it opens after.
-  if (state.challenge || state.crates || state.geoCache) {
+  // Online, it waits for everyone's moves (87, section 4.4).
+  if (state.challenge || state.crates || state.geoCache || holdsArrivals(state)) {
+    // Online, hikers who land on one tile in a round face it together.
+    const waiting = holdsArrivals(state) && !forced ? queuedHere(state, tileId) : undefined;
+    if (waiting) {
+      waiting.hikerIds = [...new Set([...waiting.hikerIds, ...hikerIds])];
+      return;
+    }
     state.challengeQueue = [
       ...(state.challengeQueue ?? []),
       {
@@ -153,7 +161,7 @@ export function revealTile(
         tier: early.shownTier ?? early.tier,
         ...(early.version !== undefined ? { version: early.version } : {}),
       };
-      openMonster(state, monster, replaced, stored, tileId, leaderId);
+      openMonster(state, monster, replaced, stored, tileId, leaderId, fresh[0]?.id);
       return;
     }
     // Everyone here hides from it (Hidden): it stays, face up, for whoever comes next.
@@ -203,7 +211,7 @@ export function revealTile(
   const monster = monsterWaits(state, tile, card, picked.alternative);
   if (monster && card.kind !== 'trial') {
     const replaced = { cardId: card.id, tier: picked.shownTier };
-    openMonster(state, monster, replaced, card, tileId, leaderId);
+    openMonster(state, monster, replaced, card, tileId, leaderId, here[0]?.id);
     return;
   }
   if (card.kind === 'challenge' && here.every((h) => hidesFrom(state, h))) {
@@ -306,14 +314,18 @@ function openMonster(
   card: ChallengeDef,
   tileId: TileId,
   leaderId: HikerId | undefined,
+  metBy: HikerId | undefined,
 ): void {
   const party = monsterHikers(state).map((h) => h.id);
+  // Online, a tie over his gifts goes to the player whose hiker met him (87, section 4.7).
+  const met = leaderId ?? metBy;
   meetMonster(state);
   if (version === 'gift') {
     const { tier, scale, shownTier } = playable(replaced.tier);
     openCard(state, WOODS_MONSTER_GIFT, tileId, party, { tier, scale, shownTier, replaced });
     const open: OpenChallenge | undefined = state.challenge;
     if (open) open.gifts = drawGifts(state, tileId);
+    if (open && met && state.coop?.flow) open.metBy = met;
     return;
   }
   const { tier, scale, shownTier } = playable(monsterTier(replaced.tier));
@@ -508,9 +520,26 @@ export function rollSoaks(rng: RngState): number {
   );
 }
 
+/** A tile's place in the queue, if hikers landed there already and it hasn't opened. */
+const queuedHere = (state: GameState, tileId: TileId): QueuedReveal | undefined =>
+  state.challengeQueue?.find((q) => q.tileId === tileId && !q.forced);
+
+/**
+ * Does landing here now open its card, or (online) join the hikers who landed
+ * here this round and wait for it to open (87, section 4.4)?
+ */
+export const opensFor = (state: GameState, tile: Tile | undefined): boolean =>
+  !!tile && (opensOnArrival(tile) || (holdsArrivals(state) && !!queuedHere(state, tile.id)));
+
 /** After a challenge is resolved (and its crates claimed): open the next queued tile, if any. */
 export function openNext(state: GameState): void {
-  while (!state.challenge && !state.crates && !state.geoCache && state.challengeQueue?.length) {
+  while (
+    !state.challenge &&
+    !state.crates &&
+    !state.geoCache &&
+    !holdsArrivals(state) &&
+    state.challengeQueue?.length
+  ) {
     const [next, ...rest] = state.challengeQueue;
     if (rest.length) state.challengeQueue = rest;
     else delete state.challengeQueue;

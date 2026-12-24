@@ -362,3 +362,14 @@ describe('59 §20: XP for a challenge that went unplayed', () => {
     );
   });
 });
+
+describe('87 section 4.3: a planned move that was called off', () => {
+  it('says why, and that they can still act (unless they had already)', () => {
+    const s = fixtureGame();
+    const why = 'That tile isn’t connected to this one.';
+    pushEvent(s, { kind: 'calledOff', hikerId: 'ash', why });
+    expect(texts(s)).toContain(`Ash’s move was called off: ${why} They can still act.`);
+    pushEvent(s, { kind: 'calledOff', hikerId: 'birch', why, acted: true });
+    expect(texts(s)).toContain(`Birch’s move was called off: ${why}`);
+  });
+});

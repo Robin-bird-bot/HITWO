@@ -1,5 +1,5 @@
 import { ownerLeft } from '../items/shelters';
-import { opensOnArrival, revealTile } from '../challenges/reveal';
+import { opensFor, revealTile } from '../challenges/reveal';
 import { noteArrival } from '../challenges/trials';
 import { moveCost } from '../costs';
 import { CARDS } from '../../content/challenges';
@@ -108,7 +108,7 @@ function stepTo(
   const target = state.section.tiles[action.toTileId];
   const firstHere = !target?.visited;
   // A card still waiting on a visited tile opens too (a Prepper went there alone).
-  const opens = !!target && opensOnArrival(target);
+  const opens = opensFor(state, target);
   // Worked out before they leave, as the cost was (Stalker looks at who's there now).
   const free = how.by === 'action' ? freeMoveFor(state, hiker, action.toTileId) : undefined;
   hiker.cameFrom = from;
@@ -175,7 +175,7 @@ export function arriveAt(state: GameState, hiker: Hiker, tileId: TileId, cause: 
     if (left) delete left.hidden;
     delete state.waiting;
   }
-  const opens = opensOnArrival(target);
+  const opens = opensFor(state, target);
   hiker.cameFrom = from;
   hiker.tileId = tileId;
   const carried = bringCarried(state, [hiker], from).map((c) => c.id);
