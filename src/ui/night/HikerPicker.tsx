@@ -23,14 +23,19 @@ export function HikerPicker({
   state,
   onPick,
   onClose,
+  only,
 }: {
   state: GameState;
+  /** An online hike: this player's own hikers (87, section 4.7). */
+  only?: ReadonlySet<string> | undefined;
   onPick(hikerId: string): void;
   onClose(): void;
 }) {
   useOpenSound('ui.windowOpen');
   const reduced = useReducedMotion();
-  const hikers = state.hikers.filter((h) => h.status !== 'abandoned' && !!treesOf(h));
+  const hikers = state.hikers.filter(
+    (h) => h.status !== 'abandoned' && !!treesOf(h) && (!only || only.has(h.id)),
+  );
   const points = partyOf(state).points;
   // By day the count says what they could learn tonight.
   const anyTime = state.phase !== 'night' && !state.station;

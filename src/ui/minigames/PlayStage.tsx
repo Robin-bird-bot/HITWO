@@ -58,6 +58,7 @@ export function PlayStage({
   onPass,
   intro,
   onDone,
+  onEnd,
 }: {
   info: MinigameInfo;
   settings: MinigameSettings;
@@ -72,6 +73,11 @@ export function PlayStage({
   /** The Woods Monster's Dodge: the Abundance that becomes its clock. */
   intro?: ClockIntro;
   onDone(result: MinigameResult): void;
+  /**
+   * An online hike (88, section 1): the result as the game ends, in place of
+   * its end screen: everyone's comes at the end, together.
+   */
+  onEnd?(result: MinigameResult): void;
 }) {
   const lineUp = !intro && !!info.lineUp && needsLineUp(hikers.length);
   const [step, setStep] = useState<'lineup' | 'game'>(lineUp ? 'lineup' : 'game');
@@ -170,7 +176,11 @@ export function PlayStage({
               settings={settings}
               hikers={ordered}
               seed={seed}
-              onDone={(r) => setResult({ ...r, order: players })}
+              onDone={(r) => {
+                const ended = { ...r, order: players };
+                if (onEnd) onEnd(ended);
+                else setResult(ended);
+              }}
             />
           </CoopPlay.Provider>
         </CountingIn.Provider>

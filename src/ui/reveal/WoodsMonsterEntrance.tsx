@@ -143,6 +143,14 @@ type Part =
   | 'press'
   | 'static';
 
+/** An online hike's gift: who tapped which tome, and the one taken once everyone has. */
+export interface GiftVotes {
+  /** The colors of the players who tapped each tome. */
+  taps: readonly (readonly string[])[];
+  taken: number | null;
+  onTap(pick: number): void;
+}
+
 export function WoodsMonsterEntrance({
   card: given,
   version: asked,
@@ -156,6 +164,7 @@ export function WoodsMonsterEntrance({
   onOpen,
   onPick,
   onDone,
+  votes,
 }: {
   /** The card he takes, as it would have been dealt. */
   card: RevealCard;
@@ -178,6 +187,8 @@ export function WoodsMonsterEntrance({
   /** The gift: the picked tome is open, and the party gets it. */
   onPick(pick: number): void;
   onDone(): void;
+  /** An online hike's gift: every player taps one, and the most taps wins (87, section 4.7). */
+  votes?: GiftVotes;
 }) {
   // Fixed at mount: the gift's pick closes the open card under it.
   const [{ card, version, gifts }] = useState(() => ({ card: given, version: asked, gifts: held }));
@@ -523,6 +534,18 @@ export function WoodsMonsterEntrance({
     sfx('card.take');
   };
 
+  // Online: everyone has tapped, so the winning tome opens on every screen.
+  const taken = votes?.taken ?? null;
+  useEffect(() => {
+    if (taken === null) return;
+    // The party has it already.
+    seen.current.given = true;
+    if (seen.current.tomes) pick(taken);
+    else latest.current.onDone();
+    // Once, as it's taken.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taken]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === '`' || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -664,7 +687,13 @@ export function WoodsMonsterEntrance({
             aria-hidden="true"
           />
           {tomesUp && gifts && (
-            <GiftTomes gifts={gifts} reduced={reduced} picked={picked} onPick={pick} />
+            <GiftTomes
+              gifts={gifts}
+              reduced={reduced}
+              picked={picked}
+              onPick={votes ? votes.onTap : pick}
+              {...(votes ? { taps: votes.taps } : {})}
+            />
           )}
           {words.map((text, i) => (
             <p

@@ -147,3 +147,7 @@ export const TIMER = {
 
 /** A minigame another player is on (until they can be watched: spec 88). */
 export const isPlaying = (player: string): string => `${up(player)} IS PLAYING`;
+
+/** On the end screen, when the host's bot finished a player's game (88, section 1). */
+export const resultLate = (player: string): string =>
+  `${player}’s result came in late, so the bot finished for them.`;

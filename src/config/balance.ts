@@ -4343,6 +4343,14 @@ export const BALANCE = {
     timers: [0, 30, 60, 90, 120] as const,
     /** HERE WE GO shows this long as the moves start (s). TODO(wyatt): 1.6, Claude's call. */
     hereWeGoSec: 1.6,
+    /** Minigames online (88-minigames-online.md). */
+    minigames: {
+      /**
+       * A player who's gone when it's their go: the host waits this long, then
+       * the game's bot plays for their hikers (s, 88 section 1). TODO(wyatt): [10].
+       */
+      lateSec: 10,
+    },
   },
 
   /**

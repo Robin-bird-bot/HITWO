@@ -7,14 +7,14 @@ import { usePackingLook } from './ui/packing/packingSettings';
 import { DEFAULT_PARTY } from './content/roster';
 import { TEST_HIKERS } from './content/testHikers';
 import { BALANCE } from './config/balance';
-import type { PlayerIndex } from './engine/coop';
+import { isOnline, type PlayerIndex } from './engine/coop';
 import { createGame, isHikeOver, type HikerSetup, type NewGameOptions } from './engine';
 import { kitPicksFor } from './config/difficulty';
 import { autoPack } from './packing/logic';
 import { seatsFor } from './packing/seats';
 import { gameStore, passStore, useGame, usePasses } from './ui/app/gameStore';
 import { useReducedMotion } from './ui/app/useReducedMotion';
-import { dailyPicks, type SlotIndex, type SlotPlace } from './store/passes';
+import { dailyPicks, type SlotIndex, type SlotPlace, type TrailPass } from './store/passes';
 import { dailyFor, dailyState } from './store/daily';
 import { todayKey } from './store/dailyDay';
 import { dailySetups, dailyStarts } from './ui/daily/dailyStart';
@@ -87,6 +87,17 @@ const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 const roomOf = (): { room?: string } => {
   const code = onlineStore.get()?.get().code;
   return code ? { room: formatRoomCode(code) } : {};
+};
+
+/** The open hike is an online one of this pass's: its room opens again, with its code (87, section 7). */
+const openRoomAgain = (pass: TrailPass | null) => {
+  const state = gameStore.getState();
+  if (!pass || !state?.coop || !isOnline(state) || isHikeOver(state)) return;
+  onlineStore.reopen(state.coop, {
+    ...cardOf(pass),
+    unlocked: unlockedOf(pass, debugEnabled()),
+    pass: pass.id,
+  });
 };
 
 /** The song while switching passes from the menu: 8 dB down (46, section 2.9). */
@@ -275,6 +286,8 @@ function Screens({
     through(() => {
       passStore.pick(at.passId);
       gameStore.open(at.passId, at.slot);
+      // An online hike's room opens again with it, so the others can come back (87, section 7).
+      openRoomAgain(passStore.getSnapshot().active);
       setEntering(true);
       setMenuStart(null);
       setScreen('game');
@@ -526,15 +539,8 @@ function Screens({
     go(() => {
       gameStore.open(active.id, slot);
       // An online hike (87, section 7): without the others, or its room open again for them.
-      const coop = gameStore.getState()?.coop;
       if (online === 'alone') gameStore.dispatch({ type: 'playOnAlone' });
-      else if (online === 'wait' && coop) {
-        onlineStore.reopen(coop, {
-          ...cardOf(active),
-          unlocked: unlockedOf(active, debugEnabled()),
-          pass: active.id,
-        });
-      }
+      else if (online === 'wait') openRoomAgain(active);
       setEntering(peek.ok && !isHikeOver(peek.state));
       setMenuStart(null);
       setScreen('game');

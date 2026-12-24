@@ -1,0 +1,398 @@
+/**
+ * A challenge's minigame in an online hike (87-online-co-op.md, section 4.4;
+ * 88-minigames-online.md, section 1). Every device has the same frame from
+ * the host (`net/mg.ts`):
+ *
+ * - **The pop-up:** each player fills Prepare from their own hikers and
+ *   presses READY; it starts once everyone who plays has. SKIP IT passes
+ *   everyone, as it does alone.
+ * - **The game:** one player at a time plays their own hikers, on their own
+ *   device, while the others see `{NAME} IS PLAYING`. A player who's gone has
+ *   the game's bot play for them, on the host's screen.
+ * - **The end screen** is everyone's together, and waits for everyone's
+ *   CONTINUE. Then the host gives the hike its result, once.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { audio, sfx } from '../../../audio/engine';
+import { useTmHum } from '../../../audio/useTmHum';
+import { MUSIC_LAYER, useMusic } from '../../../audio/useMusic';
+import { BALANCE } from '../../../config/balance';
+import type { MinigameChallenge } from '../../../content/minigameChallenges';
+import type { GameState } from '../../../engine';
+import { playerAt, type PlayerIndex } from '../../../engine/coop';
+import { playerColor } from '../../../content/playerColors';
+import { endInfo } from '../../../minigames/catalog';
+import type { MinigameMods } from '../../../minigames/customMods';
+import { passFailResult } from '../../../minigames/lineup';
+import { mergeResults } from '../../../minigames/mergeResults';
+import {
+  emptySlot,
+  fillSlot,
+  freeKeys,
+  spend,
+  type Packs,
+  type Spent,
+} from '../../../minigames/prepare';
+import type { MinigameHiker, MinigameResult, MinigameSettings } from '../../../minigames/types';
+import { allIn, allSeen, turnNow } from '../../../net/mg';
+import { useIsPhone } from '../../app/device';
+import { useBusy } from '../../app/busyMarker';
+import type { ClockIntro } from '../../minigames/AbundanceClock';
+import { ChallengePopup } from '../../minigames/ChallengePopup';
+import { DemoContext } from '../../minigames/demo';
+import { DemoRunner } from '../../minigames/DemoRunner';
+import { EndScreen, type ChangesByHiker } from '../../minigames/EndScreen';
+import { boxInFlow, NO_SLOT, useFlowSettings } from '../../minigames/flowSettings';
+import { gpsTurned, type Rect } from '../../minigames/gpsLayout';
+import { flowSteps, type FlowStage } from '../../minigames/gpsStop';
+import { HikerToken } from '../../minigames/HikerToken';
+import flowStyles from '../../minigames/MinigameFlow.module.css';
+import { PartyGps } from '../../minigames/PartyGps';
+import { PhoneGameLayer } from '../../minigames/phone';
+import { PlayStage } from '../../minigames/PlayStage';
+import { useStage } from '../../stage/StageContext';
+import { isPlaying, resultLate, waitingFor } from '../onlineWords';
+import { READY } from '../onlineSelect';
+import { onlineStore } from '../onlineStore';
+import { meOf, nameOfPlayer } from '../trail';
+import { botInfo, mgSeed, oneTeam, useFrame } from './mgFrame';
+import styles from './onlineHike.module.css';
+
+const G = BALANCE.minigames.gps;
+
+export function OnlineMinigame({
+  state,
+  challenge,
+  hikers,
+  settings,
+  mods,
+  away,
+  host,
+  lightDemo,
+  straight,
+  onFinish,
+  changesFor,
+  onPlaying,
+}: {
+  state: GameState;
+  challenge: MinigameChallenge;
+  hikers: readonly MinigameHiker[];
+  settings: MinigameSettings;
+  mods?: MinigameMods;
+  /** The seats whose link is lost. */
+  away: readonly number[];
+  host: boolean;
+  lightDemo?: 'still' | 'off';
+  /** The Woods Monster: straight into his Dodge, with the Abundance as his clock (84, section 3). */
+  straight?: ClockIntro;
+  /** The host's: everyone has pressed CONTINUE. */
+  onFinish(result: MinigameResult, spent: readonly Spent[], skipped: boolean): void;
+  changesFor(result: MinigameResult, spent: readonly Spent[], skipped: boolean): ChangesByHiker;
+  onPlaying?(playing: boolean): void;
+}) {
+  const fit = useStage();
+  const phone = useIsPhone();
+  const layout = gpsTurned(fit.scale < G.phoneBelowScale);
+  const { frame, hike } = useFrame(state);
+  const me = meOf(state);
+  const seed = mgSeed(frame.id, state.seed);
+  const ids = hikers.map((h) => h.id);
+  const { info, popup, base, cards, slots, packs, prepared, skip } = useFlowSettings({
+    challenge,
+    settings,
+    hikers,
+    fills: frame.fills,
+    seed,
+    mods,
+  });
+  // Prepare offers only this player's own hikers' things.
+  const mine = useMemo(() => {
+    const seat = hike?.turns.find((t) => t.seat === me);
+    return new Set(seat?.hikers ?? []);
+  }, [hike, me]);
+  const myPacks: Packs = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(packs).map(([id, p]) => [
+          id,
+          mine.has(id) ? p : { resources: {}, items: [] },
+        ]),
+      ),
+    [packs, mine],
+  );
+
+  // ── Where this device's TrailMate is ──
+  // Back in a hike whose game is on: straight to it.
+  const [stage, setStage] = useState<FlowStage>(() =>
+    straight || frame.turns ? 'playing' : 'popup',
+  );
+  const [moved, setMoved] = useState(false);
+  const [slot, setSlot] = useState<Rect | null>(null);
+  const slotRef = useCallback((el: HTMLDivElement | null) => {
+    if (el) setSlot(boxInFlow(el));
+  }, []);
+  const startedNow = !!frame.turns && !skip;
+  useEffect(() => {
+    if (!startedNow || stage !== 'popup') return;
+    const steps = flowSteps(phone);
+    const t = window.setTimeout(() => {
+      setMoved(true);
+      setStage(steps.play);
+      sfx('chal.start');
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [startedNow, stage, phone]);
+  useEffect(() => {
+    if (stage !== 'turning') return;
+    const t = window.setTimeout(() => setStage('playing'), flowSteps(phone).playingAfterMs);
+    return () => window.clearTimeout(t);
+  }, [stage, phone]);
+
+  // The Woods Monster has no pop-up: everyone's ready as he's let in.
+  const autoReady = !!straight && !frame.turns && mine.size > 0 && !frame.ready.includes(me);
+  useEffect(() => {
+    if (!autoReady) return;
+    const go = () => onlineStore.mg({ k: 'ready', on: true });
+    go();
+    const t = window.setInterval(go, 2000);
+    return () => window.clearInterval(t);
+  }, [autoReady, frame.id]);
+
+  // ── Whose go it is ──
+  const now = turnNow(frame);
+  const turn = now >= 0 ? frame.turns![now]! : null;
+  const myGo = !!turn && turn.seat === me;
+  const sendResult = (result: MinigameResult, late = false) => {
+    onlineStore.mg({ k: 'result', turn: now, result, ...(late ? { late: true } : {}) });
+  };
+  // SKIP IT: everyone passes without playing, and the host says so.
+  const skipped = host && skip && !!turn;
+  useEffect(() => {
+    if (!skipped || !turn) return;
+    onlineStore.mg({ k: 'result', turn: now, result: passFailResult(turn.hikers, () => true) });
+  }, [skipped, turn, now]);
+  // A player who's gone for a while: the host's bot plays their hikers.
+  const gone =
+    !!turn && !myGo && (away.includes(turn.seat) || !!state.coop?.out?.includes(turn.seat as 0));
+  const [botFor, setBotFor] = useState<number | null>(null);
+  useEffect(() => {
+    if (!host || !gone || skip) return;
+    const t = window.setTimeout(() => setBotFor(now), BALANCE.online.minigames.lateSec * 1000);
+    return () => window.clearTimeout(t);
+  }, [host, gone, skip, now]);
+  // Back before the bot is through: the game is theirs again.
+  const bot = host && gone && botFor === now;
+
+  // ── The end ──
+  const over = allIn(frame);
+  const result = useMemo(
+    () => (over ? mergeResults(frame.results.flatMap((r) => (r ? [r] : []))) : null),
+    [over, frame.results],
+  );
+  const spent = useMemo(
+    () => spend(packs, slots, frame.fills, freeKeys(frame.fills, challenge.free?.count ?? 0)).spent,
+    [packs, slots, frame.fills, challenge.free],
+  );
+  const changes = useMemo(
+    () => (result ? changesFor(result, spent, skip) : undefined),
+    // Once, as it ends.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [result],
+  );
+  const everyone = !!hike && allSeen(frame, hike);
+  const finished = useRef(false);
+  const finishRef = useRef(onFinish);
+  useEffect(() => {
+    finishRef.current = onFinish;
+  });
+  useEffect(() => {
+    if (!host || !everyone || !result || finished.current) return;
+    finished.current = true;
+    finishRef.current(result, spent, skip);
+  }, [host, everyone, result, spent, skip]);
+
+  // ── Around the game, as in the flow on one device ──
+  useEffect(() => {
+    if (stage !== 'playing') return;
+    const { minigameDuck, minigameFadeSec } = BALANCE.audio.ambience;
+    audio.duck('ambience', 'minigame', minigameDuck, minigameFadeSec);
+    return () => audio.duck('ambience', 'minigame', 1, minigameFadeSec);
+  }, [stage]);
+  const turned = stage === 'turning' || stage === 'playing';
+  const onPlayingRef = useRef(onPlaying);
+  useEffect(() => {
+    onPlayingRef.current = onPlaying;
+  });
+  useEffect(() => {
+    onPlayingRef.current?.(turned);
+  }, [turned]);
+  useEffect(() => () => onPlayingRef.current?.(false), []);
+  useBusy('minigame', true, { again: stage });
+  useTmHum(stage === 'popup');
+  useMusic(
+    {
+      place: 'minigame',
+      game: challenge.minigame,
+      tier: challenge.tier,
+      ...(base.animal === 'monster' ? { boss: true } : {}),
+    },
+    MUSIC_LAYER.window,
+  );
+
+  /** One player's hikers, as a team of their own: they share a color, so they count together. */
+  const go = useMemo(() => {
+    if (!turn) return null;
+    const own = hikers.filter((h) => turn.hikers.includes(h.id));
+    return {
+      own,
+      teams: oneTeam(state, turn.seat as PlayerIndex, turn.hikers),
+    };
+    // Who plays never changes mid-game: a new hike state alone must not restart it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [turn, hikers]);
+  const end = info ? endInfo(info, prepared) : null;
+  const late = frame.late.map((i) => nameOfPlayer(state, (frame.turns?.[i]?.seat ?? 0) as 0));
+  const game =
+    stage !== 'playing' || !info || skip ? null : result && end ? (
+      <>
+        <EndScreen
+          key="end"
+          result={result}
+          hikers={result.order!.flatMap((id) => hikers.filter((h) => h.id === id))}
+          subtitle={end.subtitle}
+          thing={end.thing}
+          seed={seed}
+          {...(changes ? { changes } : {})}
+          onContinue={() => onlineStore.mg({ k: 'seen' })}
+        />
+        {late.length > 0 && <p className={styles.lateLine}>{resultLate(late[0]!)}</p>}
+      </>
+    ) : myGo && go ? (
+      <PlayStage
+        key={`go-${now}`}
+        info={info}
+        settings={prepared}
+        hikers={go.own}
+        coop={go.teams}
+        seed={mgSeed(frame.id, state.seed, now)}
+        {...(straight ? { intro: straight } : {})}
+        onDone={(r) => sendResult(r)}
+        onEnd={(r) => sendResult(r)}
+      />
+    ) : bot && go ? (
+      <DemoContext.Provider value>
+        <PlayStage
+          key={`bot-${now}`}
+          info={botInfo(info)}
+          settings={prepared}
+          hikers={go.own}
+          coop={go.teams}
+          seed={mgSeed(frame.id, state.seed, now)}
+          onDone={(r) => sendResult(r, true)}
+          onEnd={(r) => sendResult(r, true)}
+        />
+      </DemoContext.Provider>
+    ) : turn && go ? (
+      <Playing state={state} seat={turn.seat as PlayerIndex} hikers={go.own} />
+    ) : null;
+
+  const demo =
+    lightDemo === 'off' ? null : (
+      <DemoRunner
+        gameId={challenge.minigame}
+        settings={prepared}
+        hikers={hikers}
+        still={skip || lightDemo === 'still'}
+      />
+    );
+  const amReady = frame.ready.includes(me);
+  const waiting = (hike?.turns ?? [])
+    .filter((t) => t.seat !== me && !frame.ready.includes(t.seat))
+    .map((t) => nameOfPlayer(state, t.seat as PlayerIndex));
+  // SKIP IT's result is read in the pop-up, like one device's.
+  const popupResult = skip && result ? result : undefined;
+  return (
+    <div className={flowStyles.flow} data-flow-root="" style={{ '--dim': G.dim } as CSSProperties}>
+      {straight ? (
+        <div className={flowStyles.straight} />
+      ) : (
+        <ChallengePopup
+          challenge={challenge}
+          info={info}
+          popup={popup}
+          base={base}
+          settings={prepared}
+          hikers={hikers}
+          cards={cards}
+          slots={slots}
+          fills={frame.fills}
+          packs={myPacks}
+          onFill={(key, tile, effect, target) => {
+            const s = slots.find((x) => x.key === key);
+            if (!s) return;
+            sfx('chal.prepareSlot');
+            const next = fillSlot(frame.fills, s, tile, effect, ids, target);
+            onlineStore.mg({ k: 'fill', slot: key, fill: next[key] ?? null });
+          }}
+          onEmpty={(key) => {
+            sfx('chal.prepareRemove');
+            const next = emptySlot(frame.fills, key);
+            onlineStore.mg({ k: 'fill', slot: key, fill: next[key] ?? null });
+          }}
+          skip={skip}
+          result={stage === 'popup' ? popupResult : undefined}
+          dimmed={stage !== 'popup'}
+          gpsSlotRef={slotRef}
+          ready={
+            mine.size
+              ? { label: READY, pressed: amReady, off: false }
+              : { label: waitingFor(waiting), pressed: false, off: true }
+          }
+          onStart={() => onlineStore.mg({ k: 'ready', on: !amReady })}
+          onContinue={() => onlineStore.mg({ k: 'seen' })}
+          {...(phone ? { demo: stage === 'popup' ? demo : null } : {})}
+        />
+      )}
+      {phone && turned && <PhoneGameLayer>{game}</PhoneGameLayer>}
+      {!phone && (slot || straight) && (
+        <PartyGps
+          turned={turned}
+          slot={slot ?? NO_SLOT}
+          layout={layout}
+          mode={stage === 'playing' ? 'game' : 'demo'}
+          showContent={(stage === 'popup' && !!demo) || stage === 'playing'}
+          moved={moved}
+          playing={stage === 'playing'}
+          skipped={skip}
+          content={stage === 'playing' ? game : demo}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Another player's go: `MOM IS PLAYING`, with their hikers. */
+function Playing({
+  state,
+  seat,
+  hikers,
+}: {
+  state: GameState;
+  seat: PlayerIndex;
+  hikers: readonly MinigameHiker[];
+}) {
+  return (
+    <div
+      className={styles.playing}
+      role="status"
+      style={{ '--c': playerColor(playerAt(state.coop!, seat).colorId).shade } as CSSProperties}
+    >
+      <div className={styles.playingHikers}>
+        {hikers.map((h) => (
+          <HikerToken key={h.id} hiker={h} size={120} />
+        ))}
+      </div>
+      <p>{isPlaying(nameOfPlayer(state, seat))}</p>
+    </div>
+  );
+}

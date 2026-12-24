@@ -78,10 +78,10 @@ export function theirHikerLabel(state: GameState, hiker: Pick<Hiker, 'id'>): str
 
 /**
  * The hiker panel's header and the map's action tip: single player keeps
- * `{HIKER}’S TURN`; pass and play names the picked hiker alone.
+ * `{HIKER}’S TURN`; pass and play and online name the picked hiker alone.
  */
 export function panelHeader(state: GameState, name: string): string {
-  return state.coop && !isOnline(state) ? up(name) : `${up(name)}’S TURN`;
+  return state.coop ? up(name) : `${up(name)}’S TURN`;
 }
 
 /** The acted count: the current player's hikers (single player: the party's). */

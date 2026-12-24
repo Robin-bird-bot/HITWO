@@ -8,9 +8,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../config/balance';
 import { fingerprint } from '../engine/online';
 import type { PlayerIndex } from '../engine/coop';
-import { finishScavenge, game } from '../engine/online/testing';
+import { done, finishScavenge, game, plan, play } from '../engine/online/testing';
 import { DEFAULT_PARTY } from '../content/roster';
 import { createGame, type Action, type GameState } from '../engine';
+import { passFailResult } from '../minigames/lineup';
 import { createGameStore, type GameStore } from '../store/gameStore';
 import { hikeRoom, type HikeRoom } from './hikeRoom';
 import { stateParts } from './hikeSync';
@@ -127,7 +128,7 @@ function join(d: Device, code: RoomCode) {
 }
 
 /** Everyone in a hike: the host first, then a joiner for each other player. */
-async function hike(owners: readonly PlayerIndex[] = [0, 0, 1, 1]) {
+async function hike(owners: readonly PlayerIndex[] = [0, 0, 1, 1], made?: GameState) {
   const n = net();
   const all = Array.from({ length: Math.max(...owners) + 1 }, (_, i) => device(i, n.links));
   const host = all[0]!;
@@ -140,10 +141,10 @@ async function hike(owners: readonly PlayerIndex[] = [0, 0, 1, 1]) {
   host.session.act('startHike');
   host.session.select({ op: 'stage', stage: 'going' });
   await wait();
-  const state = game(owners);
+  const state = made ?? game(owners);
   state.coop!.room = formatRoomCode(code);
   // Somewhere there's something to scavenge.
-  for (const h of state.hikers) h.tileId = 'L';
+  if (!made) for (const h of state.hikers) h.tileId = 'L';
   host.store.newGame(state);
   host.room.start();
   await wait();
@@ -376,5 +377,59 @@ describe('87 section 5.4: a nudge', () => {
     expect(host.room.nudge(2, 1000 + O.nudgeEverySec * 1000)).toBe(true);
     await wait();
     expect(all.map((d) => d.nudges)).toEqual([0, 0, 2]);
+  });
+});
+
+describe('88 section 1: a minigame, host-run', () => {
+  /** Ash (Ana's) and Cedar (Bo's) have landed on the bees. */
+  const bees = () => {
+    const s = game([0, 0, 1, 1], { seed: 3, challenges: true });
+    s.section.tiles.L!.revealedCard = {
+      cardId: 'bee-attack',
+      tier: 1,
+      scale: 1,
+      shownTier: 1,
+      hidden: true,
+    };
+    return play(s, [0, plan('ash', 'L')], [1, plan('cedar', 'L')], done(0), done(1));
+  };
+  const won = (id: string) => passFailResult([id], () => true);
+
+  it('everyone has the same frame: READY, each player’s result, CONTINUE', async () => {
+    const { host, one } = await hike([0, 0, 1, 1], bees());
+    one.room.mg.send({ k: 'ready', on: true });
+    await wait();
+    expect(host.room.mg.get()?.ready).toEqual([1]);
+    host.room.mg.send({ k: 'ready', on: true });
+    await wait();
+    expect(one.room.mg.get()?.turns?.map((t) => t.hikers)).toEqual([['ash'], ['cedar']]);
+    // Out of turn is all right: a slow message is still that player's own result.
+    host.room.mg.send({ k: 'result', turn: 0, result: won('ash') });
+    one.room.mg.send({ k: 'result', turn: 1, result: won('cedar') });
+    one.room.mg.send({ k: 'seen' });
+    await wait();
+    expect(host.room.mg.get()).toEqual(one.room.mg.get());
+    expect(one.room.mg.get()?.results.every(Boolean)).toBe(true);
+    expect(one.room.mg.get()?.seen).toEqual([1]);
+  });
+
+  it('a player who comes back gets it as it stands, and it goes with its challenge', async () => {
+    const { host, one, code, links } = await hike([0, 0, 1, 1], bees());
+    host.room.mg.send({ k: 'ready', on: true });
+    await wait();
+    one.session.stop();
+    one.room.stop();
+    await wait();
+    const back = device(1, links);
+    join(back, code);
+    await wait(500);
+    expect(back.room.mg.get()?.ready).toEqual([0]);
+    host.store.dispatch({
+      type: 'resolveMinigameChallenge',
+      outcome: { passed: ['ash', 'cedar'] },
+      spent: [],
+    });
+    await wait();
+    expect(host.room.mg.get()).toBeNull();
   });
 });

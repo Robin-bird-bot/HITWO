@@ -10,6 +10,7 @@
 import type { Action } from '../engine';
 import { parseSelect, parseSelectOp, type SelectOp, type SelectShared } from './selectRules';
 import type { LinkKind } from './transport';
+import { parseMgFrame, parseMgOp, type MgFrame, type MgOp } from './mg';
 
 /** Every device must run the same version; the host refuses another. */
 export const PROTOCOL_VERSION = 3;
@@ -76,6 +77,10 @@ export type Msg =
   | { t: 'fp'; n: number; h: string }
   /** The host: the whole hike after action `n`, one part of it. */
   | { t: 'state'; n: number; i: number; of: number; part: string }
+  /** A minigame (88, section 1): what a player did in the one with this id… */
+  | { t: 'mg'; id: string; op: MgOp }
+  /** …and the host's word on how it stands. */
+  | { t: 'mgIs'; frame: MgFrame }
   /** The host: someone is waiting for you. */
   | { t: 'nudge' }
   | { t: 'ping'; id: number }
@@ -198,6 +203,14 @@ export function parseMsg(raw: unknown): Msg | null {
         const { n, i, of, part } = raw;
         if (!isCount(n) || !isCount(i) || !isCount(of) || i >= of || !isStr(part)) return null;
         return { t: 'state', n, i, of, part };
+      }
+      case 'mg': {
+        const op = parseMgOp(raw.op);
+        return op && isStr(raw.id) ? { t: 'mg', id: raw.id, op } : null;
+      }
+      case 'mgIs': {
+        const frame = parseMgFrame(raw.frame);
+        return frame ? { t: 'mgIs', frame } : null;
       }
       case 'ping':
       case 'pong':

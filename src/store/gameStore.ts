@@ -95,8 +95,16 @@ export interface GameStore {
   subscribe(listener: () => void): () => void;
 }
 
-/** An action that changed the game: the action, and the game before and after it. */
-export type ActionListener = (action: Action, before: GameState, after: GameState) => void;
+/**
+ * An action that changed the game: the action, the game before and after it,
+ * and in an online hike whose it was.
+ */
+export type ActionListener = (
+  action: Action,
+  before: GameState,
+  after: GameState,
+  by: PlayerIndex,
+) => void;
 
 const NO_HIKE = 'There’s no hike in progress.';
 
@@ -139,7 +147,7 @@ export function createGameStore({
       hooks.changed?.(at, state!);
     }
     tell();
-    for (const l of actionListeners) l(action, before, after);
+    for (const l of actionListeners) l(action, before, after, by);
     return { before, after };
   };
 

@@ -85,6 +85,10 @@ export const bonusXpFor = (level: number): number =>
 export const waitingRoll = (state: Readonly<GameState>): number | undefined =>
   partyOf(state).rolls?.[0];
 
+/** The last roll's event (0 with none), so a player's STOP says which roll they had seen (87, section 4.7). */
+export const lastRoll = (state: Readonly<GameState>): number =>
+  state.log.findLast((e) => e.kind === 'levelRoll')?.id ?? 0;
+
 /** Why the party can't roll now, or undefined when it can. */
 export function rollReason(state: Readonly<GameState>): string | undefined {
   if (waitingRoll(state) === undefined) return 'No level is waiting for a roll.';

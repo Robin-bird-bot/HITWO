@@ -46,6 +46,7 @@ export {
   bonusXpFor,
   hasBagRoom,
   leastPoints,
+  lastRoll,
   peekLevelRoll,
   rollOutcomes,
   rollReason,

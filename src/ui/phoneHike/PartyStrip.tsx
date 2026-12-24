@@ -19,7 +19,8 @@
  * - More than 4 hikers: the tiles shrink to share the space (stripLayout);
  *   under [48] tall the strip scrolls.
  */
-import { isUp, ownerOf, playerUp } from '../../engine/coop';
+import { isOnline, isUp, ownerOf, playerUp } from '../../engine/coop';
+import { meOf } from '../online/translate';
 import { theirHikerLabel } from '../coop/coopWords';
 import { playerColor } from '../../content/playerColors';
 import { memo, useMemo, useRef, type CSSProperties } from 'react';
@@ -154,9 +155,13 @@ function Tile({
   const names = looks.map((l) => `${l.name}${l.short ? ` · ${l.short}` : ''}`);
   const limit = injuryLimit(state);
   // Pass and play (72, section 3.3): dimmed when not up; the other player's, named.
-  const notUp = !!state.coop && !out && !isUp(state, h.id);
+  // Online (87, section 6) nobody waits for a turn: only the name shows.
+  const online = isOnline(state);
+  const notUp = !!state.coop && !online && !out && !isUp(state, h.id);
   const owner = state.coop?.players[ownerOf(state, h.id)];
-  const theirs = notUp && ownerOf(state, h.id) !== playerUp(state);
+  const theirs = online
+    ? !out && ownerOf(state, h.id) !== meOf(state)
+    : notUp && ownerOf(state, h.id) !== playerUp(state);
   return (
     <div
       ref={shaker}
@@ -223,7 +228,7 @@ function Tile({
               color: playerColor(owner.colorId).light ? '#2b2520' : '#ffffff',
             }}
           >
-            {theirHikerLabel(state, h)}
+            {online ? owner.name.toUpperCase() : theirHikerLabel(state, h)}
           </span>
         )}
         {tone && (

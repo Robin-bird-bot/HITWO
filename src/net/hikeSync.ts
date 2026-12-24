@@ -153,7 +153,7 @@ export function joinerSync({
   /** To the host. */
   send(msg: Msg): void;
   /** The host said no to a tap: why. */
-  onRefused(why: string): void;
+  onRefused(why: string, action: Action): void;
   /** The whole hike came (the first one starts it). */
   onState?(): void;
 }): JoinerSync {
@@ -161,7 +161,7 @@ export function joinerSync({
   let n: number | null = null;
   let nextId = 1;
   /** Taps the host hasn't answered: the same one twice only counts once. */
-  const waiting = new Map<number, { key: string; then?: Then }>();
+  const waiting = new Map<number, { key: string; action: Action; then?: Then }>();
   /** Actions that came while this copy waits for the whole hike. */
   let early: Extract<Msg, { t: 'applied' }>[] = [];
   let asked = false;
@@ -177,7 +177,12 @@ export function joinerSync({
       early.push(msg);
       return;
     }
-    if (msg.n <= n) return;
+    if (msg.n <= n) {
+      // The whole hike had it already: what follows this tap still runs.
+      const now = copy.get();
+      if (now) settled(msg, { before: now, after: now });
+      return;
+    }
     if (msg.n > n + 1) {
       early.push(msg);
       askAgain();
@@ -196,6 +201,13 @@ export function joinerSync({
       const state = copy.get();
       if (state) send({ t: 'fp', n, h: fingerprint(state) });
     }
+    settled(msg, step);
+  };
+  /** A tap of this player's happened: what follows it runs. */
+  const settled = (
+    msg: Extract<Msg, { t: 'applied' }>,
+    step: { before: GameState; after: GameState },
+  ) => {
     if (msg.by !== me || msg.id === undefined) return;
     const mine = waiting.get(msg.id);
     waiting.delete(msg.id);
@@ -222,14 +234,16 @@ export function joinerSync({
       // Pressed twice before the host answered.
       if ([...waiting.values()].some((w) => w.key === key)) return null;
       const id = nextId++;
-      waiting.set(id, { key, ...(then ? { then } : {}) });
+      waiting.set(id, { key, action, ...(then ? { then } : {}) });
       send({ t: 'act', id, a: action });
       return null;
     },
     hear(msg) {
       if (msg.t === 'applied') applied(msg);
       else if (msg.t === 'refused') {
-        if (waiting.delete(msg.id)) onRefused(msg.why);
+        const mine = waiting.get(msg.id);
+        waiting.delete(msg.id);
+        if (mine) onRefused(msg.why, mine.action);
       } else if (msg.t === 'state') {
         if (!parts || parts.n !== msg.n || parts.got.length !== msg.of || msg.i === 0) {
           parts = { n: msg.n, got: Array.from({ length: msg.of }) };

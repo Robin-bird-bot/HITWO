@@ -615,6 +615,26 @@
   cursor: pointer;
 }
 
+/* An online hike's READY, pressed or waiting (88, section 1). */
+.start[data-small],
+.phoneGo[data-small] {
+  letter-spacing: 2px;
+}
+
+.start[aria-pressed='true'],
+.phoneGo[aria-pressed='true'] {
+  background: #4f6b52;
+  box-shadow: inset 0 0 0 4px #cfe3a4;
+}
+
+.start[data-small]:disabled,
+.phoneGo[data-small]:disabled {
+  background: #6d675b;
+  box-shadow: none;
+  font-size: 16px;
+  cursor: default;
+}
+
 /* After a game: how it went and the buttons, under the GPS. */
 .afterGame {
   display: flex;

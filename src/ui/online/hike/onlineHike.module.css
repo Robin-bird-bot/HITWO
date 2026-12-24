@@ -1,0 +1,568 @@
+/* An online hike's pieces on the game screen (87-online-co-op.md, section 6). Stage px. */
+
+/* ── The players bar ─────────────────────────────────────────────────── */
+.players {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.playerChip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 11px 0 9px;
+  box-sizing: border-box;
+  border: 2px solid var(--c);
+  border-radius: 9px;
+  background: rgba(29, 34, 32, 0.92);
+  color: var(--text);
+  font-family: var(--font-pixel);
+  white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(10, 14, 12, 0.35);
+}
+
+button.playerChip {
+  cursor: pointer;
+}
+
+button.playerChip:hover,
+button.playerChip:focus-visible {
+  outline: none;
+  background: rgba(61, 66, 62, 0.96);
+}
+
+.swatch {
+  display: flex;
+}
+
+.chipName {
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+
+.chipState {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--gold);
+}
+
+.playerChip[data-state='done'] .chipState {
+  color: #7fc29b;
+}
+
+.playerChip[data-state='reading'] .chipState {
+  color: #cdc6b6;
+}
+
+.playerChip[data-state='away'] {
+  border-style: dashed;
+}
+
+.playerChip[data-state='away'] .chipState {
+  color: #e5624a;
+}
+
+.chipEnd {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--c);
+  color: #1d2220;
+  font-size: 10px;
+}
+
+.secs {
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgba(29, 34, 32, 0.92);
+  color: var(--text);
+  font-family: var(--font-pixel);
+  font-size: 13px;
+}
+
+.secs[data-low] {
+  color: #e5624a;
+}
+
+.players[data-phone] {
+  gap: 5px;
+}
+
+.players[data-phone] .playerChip {
+  height: 30px;
+  padding: 0 8px 0 7px;
+  gap: 5px;
+}
+
+.players[data-phone] .chipName {
+  font-size: 13px;
+}
+
+/* Three or four names in a phone's row: the color and the state say it. */
+.players[data-phone][data-many] .playerChip:not([data-me]) .chipName {
+  max-width: 54px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── DONE and END ────────────────────────────────────────────────────── */
+.endAll {
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(29, 34, 32, 0.92);
+  color: var(--text);
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  letter-spacing: 0.05em;
+}
+
+.endAll:hover:not(:disabled) {
+  background: rgb(52, 60, 56);
+}
+
+.endAll:disabled {
+  color: var(--text-muted);
+}
+
+.endAll[data-pressed] {
+  opacity: 0.75;
+  border-color: var(--gold);
+}
+
+.done {
+  flex: 1;
+  min-height: 54px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 12px;
+  background: var(--gold);
+  color: var(--page);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.done:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.done[data-pressed] {
+  background: rgba(29, 34, 32, 0.94);
+  color: var(--text);
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+
+.done:disabled {
+  background: rgba(29, 34, 32, 0.8);
+  color: var(--text-muted);
+  box-shadow: inset 0 0 0 2px rgba(241, 234, 219, 0.25);
+}
+
+.done[data-ready] {
+  animation: doneReady 1.6s ease-in-out infinite;
+}
+
+@keyframes doneReady {
+  50% {
+    box-shadow: 0 0 0 5px rgba(233, 180, 76, 0.35);
+  }
+}
+
+.doneLabel {
+  font-family: var(--font-pixel);
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.doneSub {
+  font-size: 11.5px;
+}
+
+/* ── Planned moves on the map ────────────────────────────────────────── */
+.plans {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.planEdge,
+.planLine {
+  stroke-linecap: round;
+  fill: none;
+}
+
+.planEdge {
+  stroke: rgba(43, 37, 32, 0.55);
+  stroke-width: 11;
+  stroke-dasharray: 1 19;
+}
+
+.planLine {
+  stroke-width: 7.5;
+  stroke-dasharray: 1 19;
+}
+
+.planTags {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  transform: translate(-50%, 0);
+  pointer-events: none;
+}
+
+.planTag {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 9px;
+  border: 2px dotted var(--c);
+  border-radius: 9px;
+  background: rgba(29, 34, 32, 0.92);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.planTag b {
+  font-family: var(--font-pixel);
+  font-weight: normal;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--c);
+}
+
+.planTag button {
+  width: 24px;
+  height: 24px;
+  margin: -2px -5px -2px 0;
+  border: none;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.planTag button:hover {
+  background: rgba(229, 98, 74, 0.6);
+}
+
+/* ── Over the screen ─────────────────────────────────────────────────── */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-toasts);
+  pointer-events: none;
+}
+
+.strip {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 96%;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: rgba(29, 34, 32, 0.94);
+  box-shadow:
+    0 0 0 1px rgba(241, 234, 219, 0.2),
+    0 8px 20px rgba(0, 0, 0, 0.45);
+  color: var(--text);
+}
+
+/* On the trail again while the others read: above the map tools. */
+.strip[data-raised]:not([data-phone]) {
+  bottom: 92px;
+}
+
+.stripChip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px 0 6px;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 2px var(--c);
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.stripChip[data-ready] {
+  opacity: 0.38;
+}
+
+.stripLine {
+  padding: 0 4px;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+
+.asks {
+  position: absolute;
+  left: 50%;
+  top: 104px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: 92%;
+}
+
+.layer[data-phone] .asks {
+  top: 52px;
+}
+
+.askCard,
+.hostCard {
+  box-sizing: border-box;
+  max-width: 620px;
+  padding: 14px 18px 16px;
+  border: 3px solid var(--c, var(--ink));
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+  text-align: center;
+  pointer-events: auto;
+}
+
+.layer[data-phone] .askCard {
+  max-width: 480px;
+  padding: 10px 14px 12px;
+}
+
+.askTitle {
+  margin: 0;
+  font-family: var(--font-pixel);
+  font-size: 19px;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+}
+
+.layer[data-phone] .askTitle {
+  font-size: 16px;
+}
+
+.askLine {
+  margin: 6px 0 0;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.askButtons {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.askButton {
+  min-width: 128px;
+  min-height: 46px;
+  padding: 0 18px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--gold);
+  color: var(--ink);
+  font-family: var(--font-pixel);
+  font-size: 15px;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+
+.askButton[data-plain] {
+  background: var(--paper-2);
+}
+
+.askButton:hover {
+  filter: brightness(1.06);
+}
+
+.toasts {
+  position: absolute;
+  left: 50%;
+  /* Above the next-step button and the map tools. */
+  bottom: 186px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.layer[data-phone] .toasts {
+  bottom: 74px;
+}
+
+.toast {
+  margin: 0;
+  padding: 10px 18px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  font-size: 15.5px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.toast b {
+  font-family: var(--font-pixel);
+  font-weight: normal;
+  letter-spacing: 0.05em;
+}
+
+.toast b:not(:last-child),
+.toast b + * {
+  margin-right: 8px;
+}
+
+.big {
+  position: fixed;
+  left: 50%;
+  bottom: auto;
+  margin: 0;
+  transform: translateX(-50%);
+  font-family: var(--font-pixel);
+  font-size: 54px;
+  letter-spacing: 0.06em;
+  color: #f6eedb;
+  text-shadow:
+    0 4px 0 #2b2520,
+    0 0 26px rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+  animation: hereWeGo 1.6s ease-out both;
+}
+
+.layer[data-phone] .big {
+  font-size: 36px;
+}
+
+@keyframes hereWeGo {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.7);
+  }
+  14%,
+  70% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) scale(1.04);
+  }
+}
+
+.hostGone {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 20, 18, 0.62);
+  pointer-events: auto;
+}
+
+.roomCode {
+  margin: 12px 0 0;
+  font-family: var(--font-pixel);
+  font-size: 17px;
+  letter-spacing: 0.08em;
+}
+
+.layer > [role='dialog'] {
+  pointer-events: auto;
+}
+
+/* ── Another player's minigame (in the game's own 1280 × 960) ─────────── */
+.playing {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 48px;
+  color: var(--gps-ink, #cfe3a4);
+}
+
+.playing p {
+  margin: 0;
+  padding: 18px 34px;
+  border: 6px solid var(--c);
+  color: inherit;
+  font-family: var(--font-pixel);
+  font-size: 56px;
+  letter-spacing: 0.06em;
+  text-align: center;
+}
+
+.playingHikers {
+  display: flex;
+  gap: 40px;
+}
+
+.lateLine {
+  position: absolute;
+  z-index: 30;
+  left: 40px;
+  right: 40px;
+  bottom: 74px;
+  margin: 0;
+  color: #cfe3a4;
+  font-family: var(--font-body);
+  font-size: 26px;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* ── Another player's hiker, in the party ────────────────────────────── */
+.ownerChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  padding: 0 6px 0 4px;
+  box-sizing: border-box;
+  border-radius: 5px;
+  background: rgba(29, 34, 32, 0.92);
+  box-shadow: inset 0 0 0 1.5px var(--c);
+  color: var(--text);
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .done[data-ready],
+  .big {
+    animation: none;
+  }
+}

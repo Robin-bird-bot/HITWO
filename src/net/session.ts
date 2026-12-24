@@ -476,19 +476,17 @@ export function reduce(s: SessionState, e: SessionEvent): Step {
       return to({ ...s, screen: 'hike', select: null, asked: [], joinError: null });
     case 'reopen': {
       if (s.screen !== 'pick') return same;
-      const others = e.players.slice(1).map(
-        (p): Seat => ({
-          card: p.card,
-          conn: null,
-          kind: null,
-          pings: [],
-          ping: null,
-          unlocked: [],
-          pass: p.pass,
-          away: true,
-          ...(p.gone ? { gone: true as const } : {}),
-        }),
-      );
+      const others = e.players.slice(1).map((p): Seat => ({
+        card: p.card,
+        conn: null,
+        kind: null,
+        pings: [],
+        ping: null,
+        unlocked: [],
+        pass: p.pass,
+        away: true,
+        ...(p.gone ? { gone: true as const } : {}),
+      }));
       return to(
         {
           ...fresh(s),
@@ -928,10 +926,7 @@ function onMsg(s: SessionState, conn: number, msg: Msg, now: number): Step {
     case 'select':
       return hear(s, seat, msg.n, msg.op);
     case 'selected': {
-      if (
-        !joiner ||
-        (s.screen !== 'lobby' && s.screen !== 'select' && s.screen !== 'connecting')
-      ) {
+      if (!joiner || (s.screen !== 'lobby' && s.screen !== 'select' && s.screen !== 'connecting')) {
         return same;
       }
       const heard = msg.state.heard[s.mySeat] ?? 0;
@@ -975,6 +970,8 @@ function onMsg(s: SessionState, conn: number, msg: Msg, now: number): Step {
     case 'fp':
     case 'state':
     case 'nudge':
+    case 'mg':
+    case 'mgIs':
       return same;
   }
 }
@@ -1026,9 +1023,18 @@ export type PosListener = (pos: Extract<Msg, { t: 'pos' }>, at: number, seat: nu
 /** The hike's own messages (87, section 5.1): the reducer doesn't need them. */
 export type HikeMsg = Extract<
   Msg,
-  { t: 'act' | 'applied' | 'refused' | 'fp' | 'state' | 'nudge' }
+  { t: 'act' | 'applied' | 'refused' | 'fp' | 'state' | 'nudge' | 'mg' | 'mgIs' }
 >;
-const HIKE_MSGS = new Set<Msg['t']>(['act', 'applied', 'refused', 'fp', 'state', 'nudge']);
+const HIKE_MSGS = new Set<Msg['t']>([
+  'act',
+  'applied',
+  'refused',
+  'fp',
+  'state',
+  'nudge',
+  'mg',
+  'mgIs',
+]);
 const isHikeMsg = (m: Msg): m is HikeMsg => HIKE_MSGS.has(m.t);
 
 /** What the hike hears from the room. */

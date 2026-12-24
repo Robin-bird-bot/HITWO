@@ -60,8 +60,8 @@ export function OpportunityWindow({
 }: {
   state: GameState;
   view: OpportunityView;
-  /** Dispatches an action: the state after, or nothing if it was refused. */
-  onAct(action: Action): GameState | undefined;
+  /** Dispatches an action; `then` hears the game before and after it, once it has happened. */
+  onAct(action: Action, then: (before: GameState, after: GameState) => void): void;
   onDone(): void;
 }) {
   useMusic({ place: 'opportunity' }, MUSIC_LAYER.window);
@@ -90,17 +90,16 @@ export function OpportunityWindow({
 
   const press = (action: Action, hikerId: string) => {
     if (!armed) return;
-    const before = state;
-    const after = onAct(action);
-    if (!after) return;
-    sfx('ui.confirm');
-    const chips = (changesBetween(before, after, [hikerId])[hikerId] ?? []).map(chipLabel);
-    setFlourish((n) => n + 1);
-    if (chips.length) {
-      flightId.current += 1;
-      const id = flightId.current;
-      setFlights((f) => [...f, { id, hikerId, chips }]);
-    }
+    onAct(action, (before, after) => {
+      sfx('ui.confirm');
+      const chips = (changesBetween(before, after, [hikerId])[hikerId] ?? []).map(chipLabel);
+      setFlourish((n) => n + 1);
+      if (chips.length) {
+        flightId.current += 1;
+        const id = flightId.current;
+        setFlights((f) => [...f, { id, hikerId, chips }]);
+      }
+    });
   };
 
   return (

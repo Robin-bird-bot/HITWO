@@ -18,7 +18,15 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { loop, sfx, type LoopHandle } from '../../audio/engine';
 import { BALANCE } from '../../config/balance';
-import { partyOf, treesOf, xpForLevel, type Action, type GameState } from '../../engine';
+import {
+  lastRoll,
+  partyOf,
+  treesOf,
+  xpForLevel,
+  type Action,
+  type GameState,
+  type LevelRollEvent,
+} from '../../engine';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { busyGuard, recoveredIn } from '../app/busyMarker';
 import { gameStore } from '../app/gameStore';
@@ -39,6 +47,11 @@ import styles from './NightCamp.module.css';
 
 const C = BALANCE.ui.overhaul.camp;
 const waitingRolls = (state: GameState) => partyOf(state).rolls ?? [];
+/** The first roll after this one (online: another player may have rolled it already). */
+const rollAfter = (state: GameState, id: number): LevelRollEvent | null => {
+  const e = state.log.find((x) => x.id > id && x.kind === 'levelRoll');
+  return e?.kind === 'levelRoll' ? e : null;
+};
 const ROMAN = ['', 'I', 'II', 'III'];
 /** The strip's nights, each this wide (stage px). */
 const NIGHT_W = 333;
@@ -50,6 +63,7 @@ export function NightCamp({
   onSpend,
   onDone,
   onAction,
+  online = false,
 }: {
   state: GameState;
   /** At the night's end (the nights roll); otherwise a level-up shown around the station. */
@@ -60,6 +74,8 @@ export function NightCamp({
   onDone(): void;
   /** The reel's rolls and the free trinket's carrier. */
   onAction(action: Action): void;
+  /** An online hike (87, section 4.7): everyone's reels stop on the same rolls. */
+  online?: boolean;
 }) {
   const reduced = useReducedMotion();
   // The crash guard (68-hike-lag-and-crashes.md, section 5): the reel closed the game last
@@ -97,6 +113,14 @@ export function NightCamp({
   useEffect(() => {
     stateRef.current = state;
   });
+  /** Online: the last roll this device has shown. */
+  const [shownRoll, setShownRoll] = useState(() => lastRoll(state));
+  const shownRollRef = useRef(shownRoll);
+  const nextRoll = online ? rollAfter(state, shownRoll) : null;
+  /** The next level with a roll to show, here or already rolled by someone else. */
+  const nextLevel = (): number | undefined =>
+    (online ? rollAfter(stateRef.current, shownRollRef.current)?.level : undefined) ??
+    waitingRolls(stateRef.current)[0];
 
   /** A level's roll: the recap holds on its stamp, then the reel comes up under the bar. */
   const openReel = (level: number) => {
@@ -150,13 +174,13 @@ export function NightCamp({
       const before = [...fills].reverse().find((f) => f.levelUp === step.level);
       if (before) setBarXp(before.to);
       // A roll waits: hold here for the reel.
-      const next = waitingRolls(stateRef.current)[0];
+      const next = nextLevel();
       if (next !== undefined) openReel(next);
     } else if (step.kind === 'done') rollLeftOver();
   };
   /** A roll Bonus XP added past tonight's levels (or one left from before) plays at the end. */
   const rollLeftOver = () => {
-    const next = waitingRolls(stateRef.current)[0];
+    const next = nextLevel();
     if (next !== undefined) openReel(next);
   };
   const applyRef = useRef(apply);
@@ -201,7 +225,7 @@ export function NightCamp({
     setWon(false);
     setReelBonus(0);
     // Past the end, a roll Bonus XP added comes next.
-    if (upToRef.current >= last && waitingRolls(stateRef.current).length) {
+    if (upToRef.current >= last && nextLevel() !== undefined) {
       rollLeftOver();
       return;
     }
@@ -214,7 +238,7 @@ export function NightCamp({
   const skip = () => {
     if (rollingRef.current !== null) return false;
     if (upToRef.current >= last) return false;
-    const rolls = waitingRolls(stateRef.current).length > 0;
+    const rolls = nextLevel() !== undefined;
     const next = rolls
       ? steps.findIndex((s, i) => i > upToRef.current && s.kind === 'levelUp')
       : -1;
@@ -254,7 +278,13 @@ export function NightCamp({
   const leveled = levelAt?.kind === 'levelUp' ? levelAt.level : undefined;
   const party = partyOf(state);
   // Done once the timeline has played and every roll is in.
-  const done = upTo >= last && rolling === null && !party.rolls?.length && !party.trinket;
+  const done =
+    upTo >= last && rolling === null && !party.rolls?.length && !party.trinket && !nextRoll;
+  // Online: a roll left over that someone else has rolled since still shows here.
+  const missed = online && upTo >= last && rolling === null && !!nextRoll;
+  useEffect(() => {
+    if (missed) applyRef.current({ kind: 'done', at: 0 } as CampStep);
+  }, [missed]);
   // A level-up's stamp stays until the bar starts filling again, or while its roll plays.
   const stamped =
     rolling ?? (leveled !== undefined && (!fill || fill.level < leveled) ? leveled : undefined);
@@ -393,7 +423,23 @@ export function NightCamp({
             level={rolling}
             reduced={reduced || crashLight}
             pickedUp={crashLight}
-            onRoll={() => onAction({ type: 'rollLevel' })}
+            onRoll={() =>
+              onAction({
+                type: 'rollLevel',
+                ...(online ? { after: shownRollRef.current } : {}),
+              })
+            }
+            {...(online
+              ? {
+                  shared: {
+                    next: nextRoll,
+                    onShown: (e: LevelRollEvent) => {
+                      shownRollRef.current = e.id;
+                      setShownRoll(e.id);
+                    },
+                  },
+                }
+              : {})}
             onGive={(hikerId) => onAction({ type: 'giveRollTrinket', hikerId })}
             onLanded={(e) => {
               setWon(!!e);

@@ -34,7 +34,7 @@ import type { RuleLine } from '../../minigames/popups/types';
 import { GAME, SCENE } from '../../minigames/screen';
 import { resultLine } from '../../minigames/results';
 import type { MinigameResult } from '../../minigames/types';
-import { InputPic } from './ChallengePopup';
+import { InputPic, type ReadyLook } from './ChallengePopup';
 import {
   controlsFor,
   createPhoneStore,
@@ -177,6 +177,7 @@ export function PhoneSheet({
   onBack,
   backLabel,
   onPlayAgain,
+  ready,
   panels,
 }: {
   sheetRef: Ref<HTMLElement>;
@@ -207,6 +208,8 @@ export function PhoneSheet({
   onBack?: (() => void) | undefined;
   backLabel: string;
   onPlayAgain?: (() => void) | undefined;
+  /** An online hike: READY, or who it waits for (88, section 1). */
+  ready?: ReadyLook | undefined;
   /** The open Prepare panel (the thing, what it does, who gets it). */
   panels: ReactNode;
 }) {
@@ -426,9 +429,14 @@ export function PhoneSheet({
                     type="button"
                     className={styles.phoneGo}
                     onClick={onStart}
-                    data-sound={skip ? undefined : 'none'}
+                    data-sound={ready ? 'confirm' : skip ? undefined : 'none'}
+                    {...(ready
+                      ? { disabled: ready.off, 'aria-pressed': ready.pressed, 'data-small': '' }
+                      : {})}
                   >
-                    {skip ? (
+                    {ready ? (
+                      ready.label
+                    ) : skip ? (
                       'SKIP IT'
                     ) : (
                       <span>

@@ -85,6 +85,7 @@ import {
   applyGiveRollTrinket,
   applyRollLevel,
   giveRollTrinketReason,
+  lastRoll,
   rollReason,
 } from './levelRoll';
 import { applySubmitToInjury, validateSubmitToInjury } from './actions/injure';
@@ -232,7 +233,11 @@ export function validateAction(state: GameState, action: Action): string | null 
   if (action.type === 'stormNotice') return null;
   if (action.type === 'smogNotice') return null;
   // The level-up reel rolls for the party (at night, or checking in at a station).
-  if (action.type === 'rollLevel') return rollReason(state) ?? null;
+  if (action.type === 'rollLevel') {
+    if (action.after !== undefined && action.after !== lastRoll(state))
+      return 'It’s rolled already.';
+    return rollReason(state) ?? null;
+  }
   if (action.type === 'giveRollTrinket')
     return giveRollTrinketReason(state, action.hikerId) ?? null;
   // Nobody can act any more (the debug panel still works).

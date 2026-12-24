@@ -318,7 +318,7 @@ describe('68 §5: the app opens the marked slot (Wyatt, Dec 14)', () => {
       /slotToReopen\(busyGuard\.takeReopen\(\), passStore\.getSnapshot\(\)\.list,/,
     );
     expect(appSource).toMatch(
-      /passStore\.pick\(at\.passId\);\s*gameStore\.open\(at\.passId, at\.slot\);\s*setEntering\(true\);\s*setMenuStart\(null\);\s*setScreen\('game'\);/,
+      /passStore\.pick\(at\.passId\);\s*gameStore\.open\(at\.passId, at\.slot\);[^;]*openRoomAgain\(passStore\.getSnapshot\(\)\.active\);\s*setEntering\(true\);\s*setMenuStart\(null\);\s*setScreen\('game'\);/,
     );
     expect(appSource).toMatch(
       /const pickedDevice = \(\) => \{\s*onDevicePicked\(\);\s*reopenAfterCrash/,

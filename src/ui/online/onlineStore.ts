@@ -8,6 +8,8 @@ import { useMemo, useSyncExternalStore } from 'react';
 import type { PlayerCard } from '../../net/protocol';
 import { startPretend, type PretendOptions } from '../../net/pretend';
 import type { CoopState } from '../../engine/coop';
+import type { Action } from '../../engine/types';
+import type { MgFrame, MgOp } from '../../net/mg';
 import { hikeRoom, type HikeRoom } from '../../net/hikeRoom';
 import { makeRoomCode, readRoomCode } from '../../net/roomCode';
 import {
@@ -35,7 +37,7 @@ export interface OnlineOptions {
 /** What the game screen hears of the room. */
 export type HikeNews =
   /** The host said no to a tap: why. */
-  | { news: 'refused'; why: string }
+  | { news: 'refused'; why: string; action: Action }
   /** The host is waiting for this player. */
   | { news: 'nudged' }
   /** A player's copy had drifted, and was put right (debug only). */
@@ -83,15 +85,17 @@ export const onlineStore = {
       ...(pretend ? { pretend: () => startPretend(pretend).transport } : {}),
     });
     session.subscribe(tell);
-    hike = hikeRoom({
+    const room = hikeRoom({
       session,
       store: gameStore,
       news: {
-        refused: (why) => hear({ news: 'refused', why }),
+        refused: (why, action) => hear({ news: 'refused', why, action }),
         nudged: () => hear({ news: 'nudged' }),
         resynced: (seat) => hear({ news: 'resynced', seat }),
       },
     });
+    hike = room;
+    room.mg.subscribe(tell);
     session.run();
     if (typeof window !== 'undefined') window.addEventListener('pagehide', bye);
     tell();
@@ -121,6 +125,11 @@ export const onlineStore = {
   },
   /** The host: a sound on this player's device (at most every [15] s). */
   nudge: (seat: number): boolean => hike?.nudge(seat, Date.now()) ?? false,
+  /** What this player did in the minigame everyone's in (88, section 1). */
+  mg(op: MgOp): void {
+    hike?.mg.send(op);
+  },
+  frame: (): MgFrame | null => hike?.mg.get() ?? null,
   onNews(fn: (n: HikeNews) => void): () => void {
     listeners.add(fn);
     return () => listeners.delete(fn);
@@ -179,10 +188,17 @@ export function useAway(): readonly number[] {
   return useMemo(() => (now ? now.split(',').map(Number) : []), [now]);
 }
 
+/** The minigame everyone's in, as the host has it. */
+export const useMgFrame = (): MgFrame | null =>
+  useSyncExternalStore(onlineStore.subscribe, onlineStore.frame, onlineStore.frame);
+
+/** This device's hike: its own, or the room it opened. */
+const isHost = (): boolean => session?.get().role !== 'joiner';
+export const useIsHost = (): boolean => useSyncExternalStore(onlineStore.subscribe, isHost, isHost);
+
 /** Is the host reachable (always, on the host)? */
 const hostUp = (): boolean => {
   const s = session?.get();
   return !s || s.screen !== 'hike' || hostHere(s);
 };
-export const useHostUp = (): boolean =>
-  useSyncExternalStore(onlineStore.subscribe, hostUp, hostUp);
+export const useHostUp = (): boolean => useSyncExternalStore(onlineStore.subscribe, hostUp, hostUp);

@@ -9,7 +9,11 @@ import { hikersOf, playersOf } from './onlineHike';
 
 const [A, B, C] = BALANCE.keys.openFromStart as [string, string, string];
 const seat = (name: string, colorId: string) =>
-  ({ card: { name, portrait: 'finn', colorId }, unlocked: [], pass: `pass-${colorId}` }) as unknown as Seat;
+  ({
+    card: { name, portrait: 'finn', colorId },
+    unlocked: [],
+    pass: `pass-${colorId}`,
+  }) as unknown as Seat;
 
 describe('the room’s hike', () => {
   const state: SessionState = {
