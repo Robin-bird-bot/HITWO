@@ -9,7 +9,7 @@ import { hikersOf, playersOf } from './onlineHike';
 
 const [A, B, C] = BALANCE.keys.openFromStart as [string, string, string];
 const seat = (name: string, colorId: string) =>
-  ({ card: { name, portrait: 'finn', colorId }, unlocked: [] }) as unknown as Seat;
+  ({ card: { name, portrait: 'finn', colorId }, unlocked: [], pass: `pass-${colorId}` }) as unknown as Seat;
 
 describe('the room’s hike', () => {
   const state: SessionState = {
@@ -28,11 +28,11 @@ describe('the room’s hike', () => {
   s = pick(s, 2, [null, null, null, C]);
   s = applySelect(s, 2, { op: 'color', colorId: 'purple' }, []);
 
-  it('has everyone by name, the host’s pass, and each in the color they picked', () => {
+  it('has everyone by name and pass, and each in the color they picked', () => {
     expect(playersOf(state, s, 'p1')).toEqual([
       { passId: 'p1', name: 'Wyatt', colorId: 'orange' },
-      { passId: '', name: 'Mom', colorId: 'blue' },
-      { passId: '', name: 'Player 3', colorId: 'purple' },
+      { passId: 'pass-blue', name: 'Mom', colorId: 'blue' },
+      { passId: 'pass-yellow', name: 'Player 3', colorId: 'purple' },
     ]);
   });
 

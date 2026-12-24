@@ -291,7 +291,7 @@ describe('a full room, and another version', () => {
     host.act('host');
     const end = net.raw(host.get().code!);
     const got = inbox(end);
-    end.send({ t: 'hello', v: PROTOCOL_VERSION + 1, card: null, colors: [], unlocked: [] });
+    end.send({ t: 'hello', v: PROTOCOL_VERSION + 1, card: null, colors: [], unlocked: [], pass: '' });
     await wait();
     expect(got).toEqual([{ t: 'version', v: PROTOCOL_VERSION }]);
     expect(host.get()).toMatchObject({ screen: 'hosting', other: null });

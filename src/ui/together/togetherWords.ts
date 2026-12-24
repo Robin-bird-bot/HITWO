@@ -6,12 +6,9 @@ import type { LinkKind, RoomState } from '../../net/transport';
 import type { JoinError, JoinStep } from '../../net/session';
 
 export const TOGETHER_WORDS = {
-  /** In the main menu's Settings → TESTING. */
-  menu: { button: 'Play Together', small: '· Test the connection between two devices.' },
-
   /** HOST or JOIN. */
   pick: {
-    chip: 'PLAY TOGETHER · TEST',
+    chip: 'PLAY TOGETHER',
     back: '‹ BACK',
     host: { name: 'HOST', sub: 'START A ROOM ON THIS COMPUTER' },
     join: { name: 'JOIN', sub: 'TYPE IN A FRIEND’S ROOM CODE' },
@@ -26,7 +23,7 @@ export const TOGETHER_WORDS = {
     heading: 'Your room code',
     /** DM Sans, with the path in Edit Undo. */
     stepsBefore: 'On the other computer, open the game and go to ',
-    stepsPath: 'SETTINGS → TESTING → PLAY TOGETHER → JOIN',
+    stepsPath: 'MULTIPLAYER → PLAY TOGETHER → JOIN',
     stepsAfter: '. Then type this code.',
     /** The dots blink in turn. */
     waiting: 'WAITING FOR PLAYER 2',

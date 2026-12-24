@@ -6,7 +6,7 @@
  * old single autosave into the first pass's Slot 1, and reads and adds save
  * codes.
  */
-import { isOnline, type CoopOrder } from '../engine/coop';
+import { isOnline, type CoopOrder, type PlayerIndex } from '../engine/coop';
 import type { DifficultyId, HikeLength } from '../config/difficulty';
 import type { GameState, LoadResult } from '../engine';
 import type { CustomRules } from '../engine/custom';
@@ -68,6 +68,7 @@ import {
   readPasses,
   readSlotText,
   recordCoopEnd,
+  recordOnlineEnd,
   recordEnd,
   recordStart,
   SLOT_INDEXES,
@@ -222,6 +223,12 @@ export interface PassStore {
   paidBefore(passId: string, seed: number): CapsAmount | null;
   /** The game store's hooks: they keep the record. */
   readonly gameHooks: GameStoreHooks;
+  /**
+   * An online hike on a joiner's device (87-online-co-op.md, section 3), which
+   * has no slot here: this pass sees what's in it (cards, games, items) as it
+   * goes, and gets the hike when it ends, or as they leave it for good.
+   */
+  sawOnline(id: string, state: GameState, player: PlayerIndex, left?: boolean): void;
 }
 
 export function createPassStore({
@@ -313,6 +320,24 @@ export function createPassStore({
       keepPaid(p, ended, state);
       return ended;
     });
+  };
+
+  /** What the hike shows since the last look, for the Gallery: a change to the pass. */
+  const noticed = (key: string, state: GameState): ((p: TrailPass) => TrailPass) => {
+    const open = openSeen(state);
+    const played = playedGame(seen.get(key) ?? null, open);
+    seen.set(key, open);
+    // Cards revealed since the last change: the Art wall shows their posters.
+    const revealed = revealedKeys(state, logFrom.get(key) ?? state.nextEventId);
+    logFrom.set(key, state.nextEventId);
+    return (was) => {
+      // A minigame was played: the Gallery unlocks it.
+      const met = played ? meetGame(was, played) : was;
+      const saw = revealed.length ? seeCards(met, revealed) : met;
+      // The Art gallery's ITEMS and RANGERS (76, section 5.6): what's held, the station.
+      const held = seeItems(saw, heldItemIds(state));
+      return state.station ? meetRangers(held, [state.station.themeId]) : held;
+    };
   };
 
   return {
@@ -524,6 +549,15 @@ export function createPassStore({
     paidBefore(passId, seed) {
       return paid.get(paidKey(passId, seed)) ?? null;
     },
+    sawOnline(id, state, player, left) {
+      const notice = noticed(`${id}/online/${state.seed}`, state);
+      update(id, (was) => {
+        const p = notice(was);
+        const ended = recordOnlineEnd(p, state, player, now(), left);
+        keepPaid(p, ended, state);
+        return ended;
+      });
+    },
     gameHooks: {
       opened({ passId, slot }: SlotRef, state) {
         seen.set(seenKey({ passId, slot }), openSeen(state));
@@ -540,21 +574,9 @@ export function createPassStore({
         update(passId, (p) => recordStart(p, slot, state, now()));
       },
       changed({ passId, slot }, state) {
-        const key = seenKey({ passId, slot });
-        const open = openSeen(state);
-        const played = playedGame(seen.get(key) ?? null, open);
-        seen.set(key, open);
-        // Cards revealed since the last change: the Art wall shows their posters.
-        const revealed = revealedKeys(state, logFrom.get(key) ?? state.nextEventId);
-        logFrom.set(key, state.nextEventId);
+        const notice = noticed(seenKey({ passId, slot }), state);
         update(passId, (was) => {
-          // A minigame was played: the Gallery unlocks it.
-          const here = playedOnAlone(was, slot, state);
-          const met = played ? meetGame(here, played) : here;
-          const saw = revealed.length ? seeCards(met, revealed) : met;
-          // The Art gallery's ITEMS and RANGERS (76, section 5.6): what's held, the station.
-          const held = seeItems(saw, heldItemIds(state));
-          const p = state.station ? meetRangers(held, [state.station.themeId]) : held;
+          const p = notice(playedOnAlone(was, slot, state));
           const ended = recordAndPay(p, slot, state);
           if (ended !== p) return ended;
           // Into the next biome: the pass's footer follows.

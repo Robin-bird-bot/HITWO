@@ -50,7 +50,6 @@ import { usePhoneLayout } from '../app/device';
 import { PastHikesWindow } from '../gallery/PastHikesWindow';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { PassSettings, SettingsWindow } from '../panels/TopBar';
-import { PlayTogetherRow } from '../together/PlayTogetherRow';
 import { openTogether } from '../together/togetherRoute';
 import { Cap } from '../parchment/Cap';
 import parch from '../parchment/parchment.module.css';
@@ -69,6 +68,7 @@ import {
   type MenuButtonId,
   type MenuEvent,
   type MenuWindow,
+  type OnlineReopen,
 } from './menuFlow';
 import { StageBleed } from '../stage/Stage';
 import { useWindowBox } from '../stage/StageContext';
@@ -102,7 +102,7 @@ interface MenuScreenProps {
   /** Play the entrance (just in from Who's Hiking, the first time). */
   intro: boolean;
   /** Continue a hike: one of the 3 slots, or the daily slot's try (74, section 4.6). */
-  onContinue(slot: SlotPlace): void;
+  onContinue(slot: SlotPlace, online?: OnlineReopen): void;
   /** The Daily Challenge's Start (74, section 4.10): today's daily, straight to packing. */
   onDaily?(dayKey: string): void;
   /** A new hike in this slot, at the level and length picked on How Hard?. */
@@ -558,6 +558,7 @@ export function MenuScreen({
         <MultiWindow
           passName={pass.name}
           onPassAndPlay={() => onPassAndPlay?.()}
+          onTogether={openTogether}
           onClose={() => step('close')}
         />
       )}
@@ -659,8 +660,6 @@ export function MenuScreen({
       {win === 'settings' && (
         <SettingsWindow
           onClose={() => step('close')}
-          // Play Together (61, section 6.1): the main menu's Settings only.
-          moreTesting={<PlayTogetherRow onOpen={openTogether} />}
           top={
             <PassSettings
               name={pass.name}

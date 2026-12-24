@@ -271,6 +271,14 @@
   overflow: hidden;
 }
 
+/* An online hike's TURN TIMER, between Back and START. */
+.timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-inline: auto;
+}
+
 .foot {
   display: flex;
   justify-content: space-between;

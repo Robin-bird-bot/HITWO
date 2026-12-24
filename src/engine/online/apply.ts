@@ -61,7 +61,7 @@ const HOST_ONLY = new Set<Action['type']>([
 /** Windows picked from for every hiker in them, whoever plays each. */
 const FOR_ANYONE = new Set<Action['type']>(['pickCapsule', 'giveRollTrinket', 'requestMove']);
 
-/** What waits while a round's challenges open and someone is still picking a crate. */
+/** What waits while a round's challenges open and someone is still picking a crate, or for the morning. */
 const NEW_THINGS = new Set<Action['type']>([
   'planMove',
   'requestMove',
@@ -89,6 +89,7 @@ function reasonAs(state: GameState, action: Action, by: PlayerIndex): string | u
   const c = state.coop!;
   if (!c.players[by] || c.left?.includes(by)) return 'You’re not on this hike.';
   if (by !== 0 && HOST_ONLY.has(action.type)) return `Only ${playerAt(c, 0).name} can do that.`;
+  if (c.camp === 'open' && NEW_THINGS.has(action.type)) return 'The night is over.';
   if (c.flow === 'open' && !partyOpen(state) && NEW_THINGS.has(action.type)) {
     const busy = playersHere(state).filter((p) => p !== by && somethingOpenFor(state, p));
     if (busy.length) return `Wait for ${andNames(busy.map((p) => playerAt(c, p).name))}.`;

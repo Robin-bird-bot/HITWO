@@ -18,11 +18,12 @@ export function playersHere(state: GameState): PlayerIndex[] {
 
 /**
  * The party's own window: which one, so a CONTINUE pressed as it closed
- * doesn't count for the next. The ones only the screen knows (the night
- * recap, the level-up reel, a result) are named by `partyContinue` itself.
+ * doesn't count for the next. The ones only the screen knows (a night event,
+ * the storm's notice) are named by `partyContinue` itself.
  */
 export function partyWindow(state: GameState): string | undefined {
   if (state.station) return `station:${state.sectionIndex}`;
+  if (state.coop?.camp === 'open') return `recap:${state.day}`;
   const open = state.challenge;
   const card = open && CARDS[open.cardId];
   if (open && card?.kind === 'opportunity' && !card.minigame && !open.gifts) {
@@ -57,6 +58,7 @@ export function partyOpen(state: GameState): boolean {
     state.station ||
     state.summitChoice ||
     c?.vote ||
+    c?.camp === 'open' ||
     (c?.readyFor && c.readyFor !== c.closed)
   );
 }
@@ -72,7 +74,7 @@ export function continueReason(
   const open = partyWindow(state);
   if (!window || window === c.closed) return 'Nothing is waiting for you.';
   // The rules' own windows have to be the one that's open.
-  if (window !== open && /^(station|opportunity):/.test(window)) return 'That’s closed already.';
+  if (window !== open && /^(station|opportunity|recap):/.test(window)) return 'That’s closed already.';
   if (c.readyFor === window && c.ready?.includes(p)) return 'You’ve pressed that.';
   if (somethingOpenFor(state, p)) return 'Finish what you have open first.';
   return undefined;
@@ -104,6 +106,8 @@ export function everyoneReady(state: GameState): string | undefined {
 export function closed(state: GameState, window: string): void {
   const c = state.coop!;
   c.closed = window;
+  // Then the night ends (rounds.ts).
+  if (window.startsWith('recap:')) c.camp = 'seen';
   delete c.ready;
   delete c.readyFor;
 }

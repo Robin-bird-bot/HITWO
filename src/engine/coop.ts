@@ -77,6 +77,15 @@ export interface CoopState {
   readyFor?: string;
   /** The last window everyone continued from. */
   closed?: string;
+  /**
+   * The night is done (section 4.5): `open` while everyone reads its recap,
+   * `seen` once they all have, and then the night ends.
+   */
+  camp?: 'open' | 'seen';
+  /** The room's code, as it's shown (section 5.3): the hike reopens in the same one. */
+  room?: string;
+  /** Custom's TURN TIMER (section 5.4): seconds a round; none without it. */
+  timer?: number;
   /** KEEP GOING, END THE HIKE or an abandon, waiting for everyone's yes. */
   vote?: PartyVote;
   /** The tome each player tapped (the Woods Monster's gift). */

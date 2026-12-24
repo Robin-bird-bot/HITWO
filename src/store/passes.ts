@@ -1610,6 +1610,32 @@ export function recordCoopEnd(pass: TrailPass, state: GameState, now: string): T
 }
 
 /**
+ * An online hike on a joiner's own device (87-online-co-op.md, sections 3 and
+ * 5.3): their pass gets what a pass gets at a hike's end, for their own
+ * hikers. They have no slot for it, so it counts as one of their hikes here,
+ * once only. `left`: they left it for good before its end, and their Past
+ * Hike says `LEFT EARLY`.
+ */
+export function recordOnlineEnd(
+  pass: TrailPass,
+  state: GameState,
+  player: PlayerIndex,
+  now: string,
+  left = false,
+): TrailPass {
+  if (!isOnline(state) || !(left || isHikeOver(state))) return pass;
+  if (pass.record.pastHikes.some((h) => h.seed === state.seed && h.coopWith !== undefined)) {
+    return pass;
+  }
+  const recorded = hikeRecorded(pass, state, now, player, left);
+  return earnUnlocks({
+    ...recorded,
+    lastPlayed: now,
+    record: { ...recorded.record, hikes: recorded.record.hikes + 1 },
+  });
+}
+
+/**
  * Co-op (72, section 8; 87, section 3): the other players' names, kept with
  * this pass's Past Hike. `player` is this pass's place.
  */
@@ -1630,6 +1656,7 @@ function hikeRecorded(
   state: GameState,
   now: string,
   player: PlayerIndex,
+  left = false,
 ): TrailPass {
   const level = state.difficulty ?? 'medium';
   const r = pass.record;
@@ -1673,6 +1700,7 @@ function hikeRecorded(
   const hike = {
     ...pastHikeOf(state, now, r.bestBlackDiamond),
     ...coopMark(pass.id, state, player),
+    ...(left ? { leftEarly: true as const } : {}),
   };
   const earned = capsEarned(earnInputOf(state, hike));
   // A Daily Challenge try (74, sections 4.7 and 4.8): the day's bonus once, on top, and the best today.

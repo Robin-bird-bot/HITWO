@@ -91,6 +91,7 @@ export function cannedState(
     pings: [],
     ping,
     unlocked: [],
+    pass: '',
   });
   const mine = seat(card, null, null);
   const theirs = { ...seat(other, 'lan', 9), conn: 1 };

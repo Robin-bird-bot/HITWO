@@ -8,6 +8,12 @@
  * open slot, every action autosaves to it, and `close()` lets it go. The pass
  * store keeps each pass's record through the hooks, so this file doesn't
  * need to know about passes.
+ *
+ * An online hike (87-online-co-op.md, section 5.2): the store keeps the whole
+ * hike, and `getState()` is this device's player's look at it (`viewFor`).
+ * With a room's `port`, taps go to the host, and what the host says happened
+ * comes back through `online.apply`. A joiner has the hike with no slot open,
+ * so only the host's is saved.
  */
 import {
   applyAction,
@@ -16,10 +22,33 @@ import {
   type GameState,
   type LoadFailure,
 } from '../engine';
+import { isOnline, type PlayerIndex } from '../engine/coop';
+import { applyAs, validateAs, viewFor } from '../engine/online';
 import type { StorageLike } from './autosave';
 import { readSlot, writeSlot, type SlotPlace } from './passes';
 
-export type DispatchResult = { ok: true } | { ok: false; reason: string };
+/** `later`: a joiner's tap, on its way to the host. */
+export type DispatchResult = { ok: true; later?: true } | { ok: false; reason: string };
+
+/** The hike as this device showed it before and after an action. */
+export type Then = (before: GameState, after: GameState) => void;
+
+/** An online hike's room, as the store sees it. */
+export interface OnlinePort {
+  /** This device's player. */
+  me: PlayerIndex;
+  /** A tap: why it can't be done, or null. `then` runs once it has happened here. */
+  act(action: Action, then?: Then): string | null;
+}
+
+/** What the room does to this device's copy of the hike. */
+export interface OnlineCopy {
+  get(): GameState | null;
+  check(action: Action, by: PlayerIndex): string | null;
+  apply(action: Action, by: PlayerIndex): { before: GameState; after: GameState };
+  /** The host's copy in place of this one (or a joiner's first). */
+  replace(state: GameState): void;
+}
 
 /** Which pass's slot is open. */
 export interface SlotRef {
@@ -41,6 +70,9 @@ export interface GameStoreHooks {
 export interface GameStore {
   /** The open slot's game, or null (no slot open, an empty slot, or one that can't be read). */
   getState(): GameState | null;
+  /** An online hike's room, or null to leave it (a joiner's copy goes with it). */
+  setPort(port: OnlinePort | null): void;
+  readonly online: OnlineCopy;
   /** Why the open slot's save couldn't be loaded, if it held one that couldn't. */
   readonly loadProblem: LoadFailure | null;
   /** True when the browser refused the most recent save. */
@@ -51,7 +83,8 @@ export interface GameStore {
   open(passId: string, slot: SlotPlace): void;
   /** Lets the open slot go. */
   close(): void;
-  dispatch(action: Action): DispatchResult;
+  /** `then`: once it has happened (at once, but for a joiner's tap in an online hike). */
+  dispatch(action: Action, then?: Then): DispatchResult;
   /**
    * Starts a new game in the open slot, replacing its save. With no slot
    * open, it plays without saving.
@@ -65,6 +98,8 @@ export interface GameStore {
 /** An action that changed the game: the action, and the game before and after it. */
 export type ActionListener = (action: Action, before: GameState, after: GameState) => void;
 
+const NO_HIKE = 'There’s no hike in progress.';
+
 export function createGameStore({
   storage,
   hooks = {},
@@ -73,7 +108,10 @@ export function createGameStore({
   hooks?: GameStoreHooks;
 }): GameStore {
   let at: SlotRef | null = null;
+  /** The whole hike, everyone's windows in their places; and this device's look at it. */
   let state: GameState | null = null;
+  let view: GameState | null = null;
+  let port: OnlinePort | null = null;
   let problem: LoadFailure | null = null;
   let saveFailed = false;
   const listeners = new Set<() => void>();
@@ -82,12 +120,49 @@ export function createGameStore({
     for (const listener of listeners) listener();
   };
 
+  const see = (next: GameState | null) => {
+    state = next;
+    view = next && isOnline(next) ? viewFor(next, port?.me ?? 0) : next;
+  };
+
   const save = (next: GameState) => {
     saveFailed = !at || !writeSlot(storage, at.passId, at.slot, next);
   };
 
+  /** An action that's allowed, on this copy: it's saved, and everyone here hears of it. */
+  const apply = (action: Action, by: PlayerIndex) => {
+    const before = view!;
+    see(isOnline(state!) ? applyAs(state!, action, by) : applyAction(state!, action));
+    const after = view!;
+    if (at) {
+      save(state!);
+      hooks.changed?.(at, state!);
+    }
+    tell();
+    for (const l of actionListeners) l(action, before, after);
+    return { before, after };
+  };
+
   return {
-    getState: () => state,
+    getState: () => view,
+    setPort(next) {
+      port = next;
+      // A joiner's hike is the host's: nothing of it stays here.
+      if (!next && !at && state && isOnline(state)) state = null;
+      see(state);
+      tell();
+    },
+    online: {
+      get: () => state,
+      check: (action, by) => (state ? validateAs(state, action, by) : NO_HIKE),
+      apply,
+      replace(next) {
+        see(next);
+        problem = null;
+        if (at) save(next);
+        tell();
+      },
+    },
     get loadProblem() {
       return problem;
     },
@@ -96,7 +171,8 @@ export function createGameStore({
     open(passId, slot) {
       at = { passId, slot };
       const loaded = readSlot(storage, passId, slot);
-      state = loaded.ok ? loaded.state : null;
+      port = null;
+      see(loaded.ok ? loaded.state : null);
       problem = !loaded.ok && loaded.reason !== 'empty' ? loaded.reason : null;
       saveFailed = false;
       hooks.opened?.(at, state);
@@ -104,25 +180,34 @@ export function createGameStore({
     },
     close() {
       at = null;
-      state = null;
+      port = null;
+      see(null);
       problem = null;
       saveFailed = false;
       tell();
     },
-    dispatch(action) {
-      if (!state) return { ok: false, reason: 'There’s no hike in progress.' };
-      const reason = validateAction(state, action);
+    dispatch(action, then) {
+      if (!state) return { ok: false, reason: NO_HIKE };
+      if (port) {
+        let now = false;
+        const reason = port.act(action, (before, after) => {
+          now = true;
+          then?.(before, after);
+        });
+        if (reason) return { ok: false, reason };
+        return now ? { ok: true } : { ok: true, later: true };
+      }
+      const reason = isOnline(state)
+        ? validateAs(state, action, 0)
+        : validateAction(state, action);
       if (reason) return { ok: false, reason };
-      const before = state;
-      state = applyAction(state, action);
-      save(state);
-      if (at) hooks.changed?.(at, state);
-      tell();
-      for (const l of actionListeners) l(action, before, state);
+      const { before, after } = apply(action, 0);
+      then?.(before, after);
       return { ok: true };
     },
     newGame(next) {
-      state = next;
+      port = null;
+      see(next);
       problem = null;
       save(next);
       if (at) hooks.started?.(at, next);

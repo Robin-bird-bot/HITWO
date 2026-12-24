@@ -5,6 +5,7 @@
  * (with none free, Pick a Trail Slot asks which to replace).
  */
 import { useEffect, useMemo, useState } from 'react';
+import { BALANCE } from '../../config/balance';
 import type { PlayerColorId } from '../../content/playerColors';
 import { shownSelect, type Session, type SessionState } from '../../net/session';
 import type { SlotIndex, TrailPass } from '../../store/passes';
@@ -91,11 +92,18 @@ export function OnlineSetup({
         <HostLevel
           pass={pass}
           onBack={() => session.select({ op: 'stage', stage: 'hikers' })}
-          onPick={(slot, level) => {
+          onPick={(slot, level, timer) => {
             session.select({ op: 'stage', stage: 'going' });
             onHike({
               hikers: hikersOf(shared),
-              level: { ...level, online: { slot, players: playersOf(state, shared, pass.id) } },
+              level: {
+                ...level,
+                online: {
+                  slot,
+                  players: playersOf(state, shared, pass.id),
+                  ...(timer ? { timer } : {}),
+                },
+              },
             });
           }}
         />
@@ -118,13 +126,15 @@ function HostLevel({
   onBack,
 }: {
   pass: TrailPass;
-  onPick(slot: SlotIndex, level: LevelPick): void;
+  /** `timer`: TURN TIMER's seconds, 0 for OFF. */
+  onPick(slot: SlotIndex, level: LevelPick, timer: number): void;
   onBack(): void;
 }) {
   const openAll = useOpenLevels();
   const views = slotViews(pass, (slot) => passStore.peekSlot(pass.id, slot));
   const free = views.find((v) => v.kind === 'empty')?.slot ?? null;
   const [picked, setPicked] = useState<SlotIndex | null>(null);
+  const [timer, setTimer] = useState<number>(BALANCE.online.timers[0]);
   const [now] = useState(() => new Date());
   const [metas, setMetas] = useState<ReadonlyMap<string, MapMeta>>(new Map());
   const slot = picked ?? free;
@@ -172,9 +182,10 @@ function HostLevel({
           ? { on: openAll, toggle: () => OPEN_LEVELS_SETTING.set(openAll ? 'off' : 'on') }
           : undefined
       }
+      timer={{ sec: timer, onPick: setTimer }}
       onStart={(difficulty, length) => {
         passStore.setLastLevel(pass.id, difficulty, length);
-        onPick(slot, { difficulty, length });
+        onPick(slot, { difficulty, length }, timer);
       }}
       onBack={picked !== null ? () => setPicked(null) : onBack}
       onClose={onBack}

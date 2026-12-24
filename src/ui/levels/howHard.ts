@@ -30,8 +30,8 @@ export interface LevelPick {
   custom?: { rules: CustomRules; preset: string | null };
   /** Pass and play (72, section 1): player 2's pass and how the players take turns. */
   coop?: CoopPick;
-  /** Online co-op (87, section 3): everyone, the host first, and the host's slot it goes in. */
-  online?: { players: CoopPlayers; slot: SlotIndex };
+  /** Online co-op (87, section 3): everyone, the host first, the host's slot it goes in, and TURN TIMER (s a round). */
+  online?: { players: CoopPlayers; slot: SlotIndex; timer?: number };
   /** The Daily Challenge (74, section 4.6): the try's `state.daily`; it goes in the daily slot. */
   daily?: DailyState;
 }

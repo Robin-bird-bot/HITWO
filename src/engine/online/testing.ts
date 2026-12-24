@@ -128,6 +128,8 @@ export function script(start: GameState, steps: number, seed = 7): By[] {
           }))
         : []),
       { type: 'claimCrates' },
+      { type: 'partyContinue', player: by },
+      ...(s.party?.rolls?.length ? [{ type: 'rollLevel' } as Action] : []),
       { type: 'done', player: by },
       { type: 'endPhase' },
       { type: 'restAndGo' },

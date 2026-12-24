@@ -581,16 +581,14 @@ export function SettingsBody({
 
 /**
  * The title screen's Settings (35-ui-overhaul.md, section 8): every setting,
- * in a window. `moreTesting`: the main menu's own TESTING rows (Play Together).
+ * in a window.
  */
 export function SettingsWindow({
   onClose,
   top,
-  moreTesting,
 }: {
   onClose(): void;
   top?: ReactNode;
-  moreTesting?: ReactNode;
 }) {
   return (
     <Popout className={styles.settingsWindow} onClose={onClose} label="Settings" focusFirst>
@@ -601,7 +599,7 @@ export function SettingsWindow({
         </button>
       </div>
       {top}
-      <SettingsBody moreTesting={moreTesting} />
+      <SettingsBody />
     </Popout>
   );
 }

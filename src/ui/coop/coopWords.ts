@@ -17,9 +17,6 @@ import type { GameState, Hiker } from '../../engine/types';
 
 const up = (s: string) => s.toUpperCase();
 
-/** The menu's Multiplayer line (was `CO-OP AND VERSUS ON ONE SCREEN · COMING LATER`). */
-export const MULTI_LINE = 'PASS AND PLAY ON ONE DEVICE';
-
 /** How do you take turns?: each order's name and line. */
 export function orderLine(order: CoopOrder, p1: string, p2: string): string {
   switch (order) {
