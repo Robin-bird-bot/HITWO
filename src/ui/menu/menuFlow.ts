@@ -132,11 +132,20 @@ export const MENU_BUTTONS = [
     id: 'single',
     label: 'Singleplayer',
     color: '#2E7D6B',
-    // Endless left and the Daily came in (74-stamps-daily-and-pass-and-play.md, sections 2 and 4).
-    line: 'STANDARD · TUTORIAL · CUSTOM · DAILY',
+    // Endless left and the Daily came in (74-stamps-daily-and-pass-and-play.md, sections 2 and 4);
+    // the Tutorial moved to the menu (90-tutorial-on-the-main-menu.md).
+    line: 'STANDARD · CUSTOM · DAILY',
   },
   // Pass and play (72-pass-and-play.md, section 1).
   { id: 'multi', label: 'Multiplayer', color: '#7A5AA6', line: 'PASS AND PLAY ON ONE DEVICE' },
+  // The Tutorial opens the booklet over the menu (78-the-booklet.md, section 8), right
+  // under Singleplayer and Multiplayer (90-tutorial-on-the-main-menu.md, section 1).
+  {
+    id: 'tutorial',
+    label: 'Tutorial',
+    color: '#8B5E3C',
+    line: 'THE WHOLE GAME, ONE PAGE AT A TIME',
+  },
   // The Trading Post (55-medium-fixes-caps-and-the-shop.md, section 10.1): its own mode.
   { id: 'shop', label: 'Shop', color: '#D99A2B', line: 'PACKS, KEYS AND LOOKS' },
   {
@@ -155,7 +164,8 @@ export type MenuButtonId = (typeof MENU_BUTTONS)[number]['id'];
  * own (the Trading Post, 55-medium-fixes-caps-and-the-shop.md, section
  * 10.1), or shakes and says COMING SOON.
  */
-export type MenuPress = { soon: true } | { step: MenuEvent } | { leave: 'shop' };
+export type MenuPress =
+  { soon: true } | { step: MenuEvent } | { leave: 'shop' } | { open: 'booklet' };
 
 export function menuPress(id: MenuButtonId): MenuPress {
   const b = MENU_BUTTONS.find((x) => x.id === id);
@@ -173,12 +183,15 @@ export function menuPress(id: MenuButtonId): MenuPress {
       return { leave: 'shop' };
     case 'multi':
       return { step: 'multiplayer' };
+    case 'tutorial':
+      return { open: 'booklet' };
   }
 }
 
 /**
- * The modes (section 5.1): Standard, the Tutorial (49, section 9.1), Custom
- * (56, section 1) and the Daily Challenge (74, section 4).
+ * The modes (section 5.1): Standard, Custom (56, section 1) and the Daily
+ * Challenge (74, section 4). The Tutorial moved to the menu's own button
+ * (90-tutorial-on-the-main-menu.md).
  */
 export const MODES = [
   {
@@ -187,13 +200,6 @@ export const MODES = [
     color: '#2E7D6B',
     // 54-game-text.md, "How Do You Hike?".
     line: 'Two or three biomes to the summit, as hard as you pick.',
-  },
-  {
-    id: 'tutorial',
-    name: 'Tutorial',
-    color: '#D99A2B',
-    // 78-the-booklet.md, section 8.
-    line: 'Your wilderness guide: the whole game, one page at a time.',
   },
   {
     id: 'custom',

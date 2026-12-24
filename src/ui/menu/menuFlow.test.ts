@@ -163,13 +163,12 @@ describe('46 test 18: Singleplayer → Standard → Pick a Trail Slot (new) → 
     expect(html).toMatch(/aria-checked="true"[^>]*aria-label="Slot 2: empty"/);
   });
 
-  it('How Do You Hike? lists the four modes; Standard, the Tutorial and Custom play', () => {
+  it('How Do You Hike? lists the three modes; the Tutorial moved to the menu (90)', () => {
     const html = renderToStaticMarkup(
       createElement(ModesWindow, {
         passName: 'Wyatt',
         daily: { theme: 'Dodge Day', state: 'play' },
         onStandard: () => undefined,
-        onTutorial: () => undefined,
         onCustom: () => undefined,
         onDaily: () => undefined,
         onClose: () => undefined,
@@ -178,11 +177,9 @@ describe('46 test 18: Singleplayer → Standard → Pick a Trail Slot (new) → 
     expect(html).toContain('SINGLEPLAYER · WYATT');
     expect(html).toContain('How Do You Hike?');
     expect(triMarks(html)).toContain('PICK A SLOT ▶');
-    // 78, section 8: the Tutorial opens the booklet; no PICK A LESSON, and START HERE only
-    // while the pass has never finished a hike.
-    expect(html).not.toContain('PICK A LESSON');
+    // 90, section 1: the Tutorial is the menu's own button now, START HERE with it.
+    expect(html).not.toContain('Tutorial');
     expect(html).not.toContain('START HERE');
-    expect(html).toContain('Your wilderness guide: the whole game, one page at a time.');
     // 56, How Do You Hike?: Custom stops saying SOON.
     // 74, sections 2 and 4.10: Endless left (Black Diamond's stays), and the Daily Challenge
     // took Challenges' place: nothing says SOON.
@@ -201,21 +198,39 @@ describe('46 test 18: Singleplayer → Standard → Pick a Trail Slot (new) → 
     expect(html).not.toContain('COME IN THEIR OWN WINDOW, LATER');
   });
 
-  it('How Do You Hike? says START HERE by the Tutorial until the pass finishes a hike (78, section 8)', () => {
+  it('the menu has a Tutorial button under Multiplayer that opens the booklet (90, section 1)', () => {
+    const ids = MENU_BUTTONS.map((x) => x.id);
+    expect(ids.indexOf('tutorial')).toBe(ids.indexOf('multi') + 1);
+    expect(ids.indexOf('multi')).toBe(ids.indexOf('single') + 1);
+    expect(menuPress('tutorial')).toEqual({ open: 'booklet' });
+    expect(MENU_BUTTONS.find((x) => x.id === 'single')?.line).toBe('STANDARD · CUSTOM · DAILY');
+  });
+
+  it('the menu says START HERE on the Tutorial until the pass finishes a hike (78, section 8; 90)', () => {
+    const fresh = pass();
     const html = renderToStaticMarkup(
-      createElement(ModesWindow, {
-        passName: 'Wyatt',
-        startHere: true,
-        daily: { theme: 'Dodge Day', state: 'play' },
-        onStandard: () => undefined,
-        onTutorial: () => undefined,
-        onCustom: () => undefined,
-        onDaily: () => undefined,
-        onClose: () => undefined,
+      createElement(MenuScreen, {
+        pass: fresh,
+        intro: false,
+        onContinue: () => undefined,
+        onNewHike: () => undefined,
+        onSwitchPass: () => undefined,
       }),
     );
-    expect(triMarks(html)).toContain('START HERE ▶');
+    expect(fresh.record.finished).toBe(0);
+    expect(html).toContain('THE WHOLE GAME, ONE PAGE AT A TIME');
     expect(html.match(/START HERE/g)).toHaveLength(1);
+    const done = { ...fresh, record: { ...fresh.record, finished: 1 } };
+    const after = renderToStaticMarkup(
+      createElement(MenuScreen, {
+        pass: done,
+        intro: false,
+        onContinue: () => undefined,
+        onNewHike: () => undefined,
+        onSwitchPass: () => undefined,
+      }),
+    );
+    expect(after).not.toContain('START HERE');
   });
 });
 
