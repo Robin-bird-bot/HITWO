@@ -23,7 +23,13 @@ export function TrailGoesOn({
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => button.current?.focus(), []);
   return (
-    <div className={screen.screen} role="dialog" aria-modal="true" aria-label="The trail goes on">
+    <div
+      className={screen.screen}
+      data-wide-dim=""
+      role="dialog"
+      aria-modal="true"
+      aria-label="The trail goes on"
+    >
       <div className={screen.blur} aria-hidden="true" />
       <div className={screen.content}>
         <h2 className={notice.title}>THE TRAIL GOES ON</h2>

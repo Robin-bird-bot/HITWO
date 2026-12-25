@@ -24,6 +24,7 @@ export function StormNotice({
   return (
     <div
       className={screen.screen}
+      data-wide-dim=""
       role="dialog"
       aria-modal="true"
       aria-label="The storm is coming"

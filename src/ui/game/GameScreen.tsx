@@ -2006,6 +2006,8 @@ export function GameScreen({
   const stormNoticeUp =
     !!state.storm &&
     !state.stormNoticed &&
+    // Not over the choice at Black Diamond's summit: it waits for the trail to go on.
+    !state.summitChoice &&
     !reads.hasRead(stormRead) &&
     !weatherShown &&
     !nightShown &&
@@ -2311,15 +2313,16 @@ export function GameScreen({
     !shopTile &&
     !springsTile &&
     !infoboardOpen;
-  // When the wheel opens, the map scrolls so the whole ring fits in view
-  // (42-phase-12e.md, section 9); panning after that is the player's.
-  const [ringFitted, setRingFitted] = useState(false);
+  // When the wheel opens, or goes to another hiker while it's open, the map scrolls so the
+  // whole ring fits in view (42-phase-12e.md, section 9); panning after that is the player's.
+  const [ringFitted, setRingFitted] = useState<string | null>(null);
+  const ringOn = showWheel ? selected.id : null;
   // On the phone layout it glides instead (70-phone-hike.md, section 8): the hiker to the
   // free area's middle, through the live camera, and the screen hears of it as it lands.
   const [wheelGlides, setWheelGlides] = useState(0);
   const [wheelGliding, setWheelGliding] = useState(false);
-  if (showWheel !== ringFitted) {
-    setRingFitted(showWheel);
+  if (ringOn !== ringFitted) {
+    setRingFitted(ringOn);
     if (phoneLayout) {
       if (showWheel) setWheelGlides((n) => n + 1);
     } else {

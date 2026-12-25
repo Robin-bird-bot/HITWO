@@ -184,17 +184,35 @@ button.paper:focus-visible {
 /* The extra chips: centred, top 62, 36 tall. */
 .extras {
   position: absolute;
-  left: 50%;
+  /* Between the party strip and the turn card, so a full row never runs under either. */
+  left: 136px;
+  right: 252px;
   top: 62px;
   z-index: calc(var(--layer-map-ui) + 4);
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  transform: translateX(-50%);
   pointer-events: none;
 }
 
+/* With room to spare, they're centered under the day pill: this gives way first. */
+.extras::before {
+  content: '';
+  flex: 0 1 110px;
+}
+
+/* The wheel's top button comes up to them: they move left of it while it's open. */
+.extras[data-wheel] {
+  justify-content: flex-start;
+}
+
+.extras[data-wheel]::before {
+  display: none;
+}
+
 .extras > * {
+  flex: none;
   pointer-events: auto;
 }
 

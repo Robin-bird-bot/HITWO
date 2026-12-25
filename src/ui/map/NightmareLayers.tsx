@@ -480,11 +480,19 @@ export function AreaBanner({
     if (!phone || !shown || !el) return;
     setScale(bannerScale(el.offsetWidth, stage.width));
   }, [phone, shown, event, stage.width]);
+  // On a phone it covers the wheel: a tap anywhere ends it sooner (and still does what it does).
+  useEffect(() => {
+    if (!phone || !shown || !event) return;
+    const tap = () => setSeen(event.id);
+    window.addEventListener('pointerdown', tap, true);
+    return () => window.removeEventListener('pointerdown', tap, true);
+  }, [phone, shown, event]);
   if (!fresh || hold || !event) return null;
   return (
     <div
       ref={box}
       className={styles.banner}
+      data-phone={phone || undefined}
       role="status"
       {...(phone
         ? {

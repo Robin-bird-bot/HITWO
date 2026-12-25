@@ -126,6 +126,10 @@
   pointer-events: none;
   animation: bannerIn 0.4s ease-out;
 }
+/* On a phone it's over the wheel and the turn card till its time's up or the next tap. */
+.banner[data-phone] {
+  z-index: calc(var(--layer-map-ui) + 6);
+}
 .bannerTitle {
   font: 400 26px var(--font-pixel);
   letter-spacing: 3px;

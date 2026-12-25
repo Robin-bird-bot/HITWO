@@ -413,7 +413,12 @@ export function buildFeatures(
   };
   /** Names a place at the first spot that fits; false when there's no name or no room. */
   const label = (kind: PlaceKind, spots: { x: number; y: number; rot: number }[]) => {
-    const name = nameFor(names, kind, input.sectionIndex, used[kind]);
+    let name = nameFor(names, kind, input.sectionIndex, used[kind]);
+    // A few names are in two lists (Lava Butte is a lookout and a peak): once on a map is enough.
+    while (name && places.some((p) => p.name === name)) {
+      used[kind] += 1;
+      name = nameFor(names, kind, input.sectionIndex, used[kind]);
+    }
     if (!name) return false;
     const size = SIZE[kind];
     for (const s of spots) {

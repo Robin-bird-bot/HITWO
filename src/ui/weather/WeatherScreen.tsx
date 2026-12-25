@@ -31,6 +31,7 @@ export function WeatherScreen({
   return (
     <div
       className={styles.screen}
+      data-wide-dim=""
       role="dialog"
       aria-modal="true"
       aria-label={`The weather changed: ${def.title}`}

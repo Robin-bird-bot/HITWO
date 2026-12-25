@@ -38,11 +38,13 @@ export function glideCamera(
     onLand();
     return () => {};
   }
-  const from = store.get();
+  let from = store.get();
   // The camera this glide last put in the store: any other means someone else moved it.
   let mine = from;
   let start = -1;
   let frame = requestAnimationFrame(function step(now) {
+    // It sets off from wherever the camera is by then: a newer glide takes over from an older one.
+    if (start < 0) mine = from = store.get();
     if (store.get() !== mine) {
       frame = 0;
       onLand();

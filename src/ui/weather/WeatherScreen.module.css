@@ -23,6 +23,11 @@
   -webkit-backdrop-filter: blur(12px) saturate(0.8);
 }
 
+/* On a phone it runs past the 1600 × 1000 box to the screen's edges (ComputerBox). */
+.screen[data-wide-dim] .blur {
+  inset: 0 -800px;
+}
+
 .content {
   position: absolute;
   left: 0;
