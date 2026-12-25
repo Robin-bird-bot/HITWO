@@ -38,8 +38,16 @@ export function GroupButton({ on, onChange }: { on: boolean; onChange(on: boolea
 
 type ToolsProps = ComponentProps<typeof MapControls>;
 
-/** + and −, right 8: a step of 1.25× around the view's middle. */
-export function ZoomButtons({ store, bounds, onCamera }: ToolsProps) {
+/**
+ * + and −, right 8: a step of 1.25× around the view's middle. Side by side
+ * online, where END sits over DONE (87-online-co-op.md, section 6).
+ */
+export function ZoomButtons({
+  store,
+  bounds,
+  onCamera,
+  beside = false,
+}: ToolsProps & { beside?: boolean }) {
   const { zoomBy, atMin, atMax } = useZoomStep(store, bounds, onCamera);
   return (
     <>
@@ -56,7 +64,11 @@ export function ZoomButtons({ store, bounds, onCamera }: ToolsProps) {
       <button
         type="button"
         className={`${styles.paper} ${styles.zoom}`}
-        style={{ top: B.zoomTops[1] }}
+        style={
+          beside
+            ? { top: B.zoomTops[0], right: 8 + B.zoomSize + BALANCE.phone.hike.online.zoomGap }
+            : { top: B.zoomTops[1] }
+        }
         aria-label="Zoom out"
         disabled={atMin}
         onClick={() => zoomBy(1 / ZOOM.step)}

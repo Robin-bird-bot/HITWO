@@ -178,6 +178,26 @@ export function HowHardWindow({
             </span>
           </div>
 
+          {timer && (
+            <div className={styles.lengthRow}>
+              <span className={styles.label}>{TIMER.label}</span>
+              <span className={styles.seg} role="radiogroup" aria-label="Turn timer">
+                {BALANCE.online.timers.map((sec) => (
+                  <button
+                    key={sec}
+                    type="button"
+                    role="radio"
+                    aria-checked={timer.sec === sec}
+                    data-on={timer.sec === sec || undefined}
+                    onClick={() => timer.onPick(sec)}
+                  >
+                    {TIMER.value(sec)}
+                  </button>
+                ))}
+              </span>
+            </div>
+          )}
+
           <div className={styles.cards}>
             <div
               className={styles.card}
@@ -252,25 +272,6 @@ export function HowHardWindow({
                 <input type="checkbox" checked={dev.on} onChange={dev.toggle} />
                 DEV · OPEN EVERY LEVEL
               </label>
-            )}
-            {timer && (
-              <span className={styles.timer}>
-                <span className={styles.label}>{TIMER.label}</span>
-                <span className={styles.seg} role="radiogroup" aria-label="Turn timer">
-                  {BALANCE.online.timers.map((sec) => (
-                    <button
-                      key={sec}
-                      type="button"
-                      role="radio"
-                      aria-checked={timer.sec === sec}
-                      data-on={timer.sec === sec || undefined}
-                      onClick={() => timer.onPick(sec)}
-                    >
-                      {TIMER.value(sec)}
-                    </button>
-                  ))}
-                </span>
-              </span>
             )}
             <button
               type="button"

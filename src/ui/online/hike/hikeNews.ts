@@ -7,7 +7,7 @@ import type { Action, GameState } from '../../../engine';
 import { ownerOf, playerAt, type PlayerIndex } from '../../../engine/coop';
 import { ITEMS } from '../../../content/items';
 import { RESOURCES } from '../../../content/resources';
-import { gave, HERE_WE_GO, REQUEST, SOLD_OUT, soldOutTo, VOTE } from '../onlineWords';
+import { gave, HERE_WE_GO, REQUEST, SOLD_OUT, soldOutTo, VOTE, voteKind } from '../onlineWords';
 import { answersTo, meOf, nameOfPlayer } from '../trail';
 
 export interface OnlineToast {
@@ -65,7 +65,9 @@ export function toastsFor(
   }
   // A vote someone turned down (whoever asked can take it back without a word).
   if (action.type === 'vote' && !action.yes && before.coop.vote && before.coop.vote.by !== by) {
-    out.push({ text: VOTE.refused(playerAt(before.coop, by).name) });
+    out.push({
+      text: VOTE.refused(playerAt(before.coop, by).name, voteKind(before.coop.vote.action)),
+    });
   }
   return out;
 }

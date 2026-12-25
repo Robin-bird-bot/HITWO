@@ -85,7 +85,7 @@ describe('the words are the list’s', () => {
       DROP.back('Mom'),
       nudgeLine('Mom'),
       LEAVE.title('Wyatt'),
-      VOTE.refused('Mom'),
+      VOTE.refused('Mom', 'end'),
     ];
     for (const t of all) {
       expect(t).not.toMatch(/\p{Extended_Pictographic}/u);

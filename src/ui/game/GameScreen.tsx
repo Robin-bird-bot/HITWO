@@ -45,7 +45,6 @@ import {
   abilityOptions,
   isHikeOver,
   summitReached,
-  resourceCount,
   isAccomplished,
   isRevealed,
   sleepEnergyFor,
@@ -211,6 +210,7 @@ import { Stage } from '../stage/Stage';
 import { ComputerBox } from '../stage/ComputerBox';
 import { useLivePhoneWidth } from '../stage/liveStage';
 import { PhoneHike } from '../phoneHike/PhoneHike';
+import { abandonMessage } from './abandonMessage';
 import { extraChipsShow, toastSpan, toastTop } from '../phoneHike/layout';
 import { ConfirmDialog, DontAskAgain } from './ConfirmDialog';
 import { checksQuiet, quietChecks, useTraitWarnings } from '../app/traitWarnings';
@@ -353,27 +353,6 @@ type Mode =
   | { kind: 'tool'; itemUid: string }
   /** A usable trait waiting for its tile (Rule Changer; Phase 10.7). */
   | { kind: 'abilityTile'; abilityId: string };
-
-/** What abandoning the hike means for this hiker: they go for good, with everything they carry. */
-function abandonMessage(state: GameState, h: Hiker): string {
-  const items = h.inventory.bag.length + Object.keys(h.inventory.equipped).length;
-  const resources = resourceCount(h);
-  const carried = [
-    items ? `${items} item${items === 1 ? '' : 's'}` : '',
-    resources ? `${resources} resource${resources === 1 ? '' : 's'}` : '',
-  ].filter(Boolean);
-  const others = hikersOnTile(state, h.tileId).some((o) => o.id !== h.id);
-  const take = carried.length
-    ? ` They take everything they carry (${carried.join(' and ')}).${
-        !others
-          ? ''
-          : h.status === 'passedOut'
-            ? ' Others on their tile can take things first.'
-            : ' They can give things to someone on their tile first.'
-      }`
-    : '';
-  return `${h.name} leaves the party for good.${take} This can’t be undone.`;
-}
 
 /** What submitting to an injury does for this hiker: the injury, the stats it lifts, passing out. */
 function injureMessage(h: Hiker, passOutAt: number): string {

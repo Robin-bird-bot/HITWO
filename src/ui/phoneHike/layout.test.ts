@@ -113,6 +113,17 @@ describe('the extra chips and the toasts (section 3)', () => {
     expect(extraChipsShow({ ...state, trials: [] }, false)).toBe(false);
     expect(extraChipsShow({ ...state, trials: [{}] } as unknown as typeof state, false)).toBe(true);
   });
+
+  it('online, the players’ chips are under the turn card, clear of the zoom buttons and END', () => {
+    const L = BALANCE.phone.hike;
+    const online = { coop: { mode: 'online' } } as unknown as Parameters<typeof extraChipsShow>[0];
+    const passing = { coop: { mode: 'pass' } } as unknown as typeof online;
+    expect(extraChipsShow(online, false)).toBe(false);
+    expect(extraChipsShow(passing, false)).toBe(true);
+    expect(L.online.playersTop).toBeGreaterThanOrEqual(L.turnCard.top + L.turnCard.height);
+    // Four chips, 24 tall and 4 apart, end above the zoom row.
+    expect(L.online.playersTop + 4 * 24 + 3 * 4).toBeLessThanOrEqual(L.bottom.zoomTops[0]!);
+  });
 });
 
 describe('the turn note toast across (70-phone-hike.md, section 3)', () => {

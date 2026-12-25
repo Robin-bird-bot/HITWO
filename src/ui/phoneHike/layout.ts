@@ -5,6 +5,7 @@
  */
 import { BALANCE } from '../../config/balance';
 import type { GameState } from '../../engine';
+import { isOnline } from '../../engine/coop';
 import { partyInjuryRule } from '../../engine/injuries';
 import {
   focusOn,
@@ -114,8 +115,9 @@ export function extraChipsShow(state: GameState, tracker: boolean): boolean {
     !!state.endless ||
     (partyInjuryRule(state)?.slots ?? 0) > 0 ||
     !!state.trials?.length ||
-    // Pass and play's turn chip (72, section 3.3).
-    !!state.coop
+    // Pass and play's turn chip (72, section 3.3). Online the players' chips
+    // sit under the turn card instead (87, section 6).
+    (!!state.coop && !isOnline(state))
   );
 }
 

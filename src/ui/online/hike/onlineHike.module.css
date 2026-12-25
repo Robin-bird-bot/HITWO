@@ -88,25 +88,34 @@ button.playerChip:focus-visible {
   color: #e5624a;
 }
 
+/* On a phone they stack under the turn card, with the timer beside them. */
 .players[data-phone] {
-  gap: 5px;
+  position: relative;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
 }
 
 .players[data-phone] .playerChip {
-  height: 30px;
-  padding: 0 8px 0 7px;
-  gap: 5px;
+  height: 24px;
+  padding: 0 8px 0 6px;
+  gap: 6px;
 }
 
 .players[data-phone] .chipName {
   font-size: 13px;
 }
 
-/* Three or four names in a phone's row: the color and the state say it. */
-.players[data-phone][data-many] .playerChip:not([data-me]) .chipName {
-  max-width: 54px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.players[data-phone] .chipState {
+  font-size: 13px;
+}
+
+.players[data-phone] .secs {
+  position: absolute;
+  right: calc(100% + 6px);
+  top: 0;
+  padding: 3px 8px;
+  white-space: nowrap;
 }
 
 /* ── DONE and END ────────────────────────────────────────────────────── */
@@ -288,6 +297,18 @@ button.playerChip:focus-visible {
     0 0 0 1px rgba(241, 234, 219, 0.2),
     0 8px 20px rgba(0, 0, 0, 0.45);
   color: var(--text);
+}
+
+/* The Ranger Station: under REST & GO. */
+.strip[data-station]:not([data-phone]) {
+  left: auto;
+  right: 20px;
+  top: 108px;
+  bottom: auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 250px;
+  transform: none;
 }
 
 /* On the trail again while the others read: above the map tools. */

@@ -24,6 +24,7 @@ import { TrialChips } from '../challenge/TrialChips';
 import { BALANCE } from '../../config/balance';
 import { hikerColor } from '../../content/characters';
 import type { HikerId } from '../../engine';
+import { isOnline } from '../../engine/coop';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { useStableCallback } from '../app/useStableCallback';
 import { EncounterButtons } from '../game/EncounterButtons';
@@ -146,6 +147,7 @@ export function PhoneHike(props: PhoneHikeProps) {
   const row = bottomRow(stageWidth);
   const nextUp = !!next?.next;
   const extras = extraChipsShow(state, tracker);
+  const online = isOnline(state);
 
   return (
     <div className={styles.hud}>
@@ -165,7 +167,7 @@ export function PhoneHike(props: PhoneHikeProps) {
       {extras && (
         <div className={styles.extras}>
           {/* Under the wheel's top button while it's open; the turn card says it then. */}
-          {!wheelOpen && <TurnChip state={state} phone />}
+          {!wheelOpen && !online && <TurnChip state={state} phone />}
           {partyPlate({ position: 'relative', left: 'auto', top: 'auto' })}
           <EndlessRows
             state={state}
@@ -203,9 +205,16 @@ export function PhoneHike(props: PhoneHikeProps) {
         onOpen={() => send({ kind: 'toggle', drawer: 'bag' })}
       />
 
+      {/* Online: who's on the hike and what each is doing, under the turn card (87, section 6). */}
+      {online && (
+        <div className={styles.players} style={{ top: H.online.playersTop }}>
+          <TurnChip state={state} phone />
+        </div>
+      )}
+
       {/* The bottom row: GROUP, zoom, the map tools, the next step and encounters, END. */}
       {party.onPicking && <GroupButton on={!!party.picking} onChange={party.onPicking} />}
-      <ZoomButtons {...tools} />
+      <ZoomButtons {...tools} beside={online} />
       {!wheelOpen && <MapToolButtons {...tools} lefts={row.tools} />}
       {next && !wheelOpen && (
         <div

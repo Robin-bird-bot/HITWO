@@ -4,6 +4,7 @@
  * and playing for someone who's gone (section 5.3).
  */
 import { describe, expect, it } from 'vitest';
+import { validateAction } from '../applyAction';
 import type { MinigameOutcome } from '../challenges/minigame';
 import { somethingOpenFor } from '../coop';
 import { deserialize, serialize } from '../save';
@@ -169,6 +170,18 @@ describe('87 section 4.2: shops', () => {
   it('everyone shops for their own hikers', () => {
     const s = station();
     expect(validateAs(s, buy(s.station!.items[0]!.id, 'cedar'), 0)).toBe('That’s Bo’s hiker.');
+  });
+
+  it('and a window asks the same of its own player, so another’s hiker is never offered', () => {
+    const s = station();
+    const id = s.station!.items[0]!.id;
+    expect(validateAction(viewFor(s, 0), buy(id, 'cedar'))).toBe('That’s Bo’s hiker.');
+    expect(validateAction(viewFor(s, 1), buy(id, 'cedar'))).toBeNull();
+    // The springs, and an opportunity's buttons, name the hiker too.
+    const trail = game([0, 0, 1, 1]);
+    const soak = (hikerId: string): Action => ({ type: 'soak', hikerId });
+    expect(validateAction(viewFor(trail, 0), soak('cedar'))).toBe('That’s Bo’s hiker.');
+    expect(validateAction(viewFor(trail, 0), soak('ash'))).not.toBe('That’s Bo’s hiker.');
   });
 
   it('Rest & Go waits for every player’s CONTINUE', () => {

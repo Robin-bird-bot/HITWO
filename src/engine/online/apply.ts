@@ -8,11 +8,10 @@
  */
 import { InvalidActionError, applyAction, validateAction } from '../applyAction';
 import {
-  actorsOf,
   andNames,
   isOnline,
+  onlineOwnerReason,
   ownerOf,
-  ownerReason,
   playerAt,
   somethingOpenFor,
   type PlayerIndex,
@@ -57,9 +56,6 @@ const HOST_ONLY = new Set<Action['type']>([
   'playFor',
   'handBack',
 ]);
-
-/** Windows picked from for every hiker in them, whoever plays each. */
-const FOR_ANYONE = new Set<Action['type']>(['pickCapsule', 'giveRollTrinket', 'requestMove']);
 
 /** What waits while a round's challenges open and someone is still picking a crate, or for the morning. */
 const NEW_THINGS = new Set<Action['type']>([
@@ -155,11 +151,8 @@ function reasonAs(state: GameState, action: Action, by: PlayerIndex): string | u
     );
     if (!there) return 'None of your hikers are there.';
   }
-  if (!FOR_ANYONE.has(action.type) && action.type !== 'debug') {
-    const named = 'hikerId' in action && action.hikerId ? [action.hikerId] : [];
-    const reason = ownerReason(state, actorsOf(state, action) ?? named, by);
-    if (reason) return reason;
-  }
+  const reason = onlineOwnerReason(state, action, by);
+  if (reason) return reason;
   return validateAction(viewFor(state, by), action) ?? undefined;
 }
 

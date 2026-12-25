@@ -22,11 +22,14 @@ export function ReadyStrip({
   chips,
   phone = false,
   inGame = false,
+  station = false,
 }: {
   chips: ReadyChip[];
   phone?: boolean;
   /** Over a minigame: nothing of the trail is under it. */
   inGame?: boolean;
+  /** At the Ranger Station: under REST & GO, clear of the packs. */
+  station?: boolean;
 }) {
   if (chips.length < 2) return null;
   // Named once this player has pressed: until then it's them it waits for.
@@ -39,7 +42,8 @@ export function ReadyStrip({
       data-ready-strip=""
       data-phone={phone || undefined}
       // This player is back on the trail while the others read: above the map tools.
-      data-raised={(mine && !inGame) || undefined}
+      data-raised={(mine && !inGame && !station) || undefined}
+      data-station={station || undefined}
     >
       {chips.map((c) => (
         <span

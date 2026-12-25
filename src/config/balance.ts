@@ -4166,6 +4166,13 @@ export const BALANCE = {
        */
       turnCard: { top: 64, width: 236, height: 76, portrait: 54, namePx: 16, nameMinPx: 13 },
       /**
+       * Online co-op (87-online-co-op.md, section 6): the players' chips stack
+       * under the turn card from `playersTop`, where the wheel never covers
+       * them, and zoom − sits `zoomGap` left of zoom +, so END fits over DONE.
+       * TODO(wyatt): [146] and [6]; the spec doesn't place them on a phone.
+       */
+      online: { playersTop: 146, zoomGap: 6 },
+      /**
        * The drawers (§5–§7). The bag, log and menu drawers come from the right,
        * `width` wide plus the bleed to the screen's edge, from the top down to
        * `bottom`; the details drawer slides out beside the strip at `details`.

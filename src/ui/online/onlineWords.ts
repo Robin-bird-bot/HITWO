@@ -3,6 +3,7 @@
  * they can be tested without a page. Edit Undo in capitals unless a line says
  * DM Sans.
  */
+import type { Action } from '../../engine';
 import { andList } from '../coop/coopWords';
 
 const up = (s: string) => s.toUpperCase();
@@ -85,10 +86,15 @@ export const VOTE = {
   agree: 'AGREE',
   notYet: 'NOT YET',
   /** DM Sans: a toast for everyone. */
-  refused: (player: string) => `${player} isn’t ready to end the hike.`,
+  refused: (player: string, what: keyof typeof WANTS) =>
+    `${player} isn’t ready ${WANTS[what].toLowerCase()}.`,
   /** DM Sans, under the Woods Monster's three tomes. */
   gift: 'Tap a tome. The most taps wins.',
 };
+
+/** What a vote is about. */
+export const voteKind = (action: Pick<Action, 'type'>): keyof typeof WANTS =>
+  action.type === 'keepGoing' ? 'keepGoing' : action.type === 'abandon' ? 'abandon' : 'end';
 
 // ------------------------------------------------ Shops and giving (4.3)
 

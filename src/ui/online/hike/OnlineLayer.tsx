@@ -13,9 +13,10 @@ import { ownerOf, playerAt, type PlayerIndex } from '../../../engine/coop';
 import { isHikeOver } from '../../../engine/health';
 import { requestsFor } from '../../../engine/online';
 import { gameStore } from '../../app/gameStore';
+import { abandonMessage } from '../../game/abandonMessage';
 import { ConfirmDialog } from '../../game/ConfirmDialog';
 import { tileName } from '../../panels/hikerInfo';
-import { DROP, LEAVE, nudgeLine, REQUEST, stillWaitingFor, VOTE } from '../onlineWords';
+import { DROP, LEAVE, nudgeLine, REQUEST, stillWaitingFor, VOTE, voteKind } from '../onlineWords';
 import { onlineStore, useHostUp, useOnlineRoom } from '../onlineStore';
 import { hasContinued, meOf, nameOfPlayer, openWindow, playersOn } from '../trail';
 import { shopKey, soldOutToast, toastsFor, type OnlineToast } from './hikeNews';
@@ -208,6 +209,10 @@ export function OnlineLayer({
   const asked = over ? undefined : requestsFor(state, me)[0];
   const request = asked ? c.requests?.[asked] : undefined;
   const vote = over ? undefined : c.vote;
+  const abandoned =
+    vote?.action.type === 'abandon'
+      ? state.hikers.find((h) => vote.action.type === 'abandon' && h.id === vote.action.hikerId)
+      : undefined;
   const window_ = over ? null : openWindow(state);
   const strip: ReadyChip[] | null =
     frameStrip ??
@@ -227,7 +232,14 @@ export function OnlineLayer({
 
   return (
     <div className={styles.layer} data-phone={phone || undefined}>
-      {!quiet && strip && <ReadyStrip chips={strip} phone={phone} inGame={!!frameStrip} />}
+      {!quiet && strip && (
+        <ReadyStrip
+          chips={strip}
+          phone={phone}
+          inGame={!!frameStrip}
+          station={!frameStrip && !!window_?.startsWith('station:')}
+        />
+      )}
       <div className={styles.asks}>
         {lost.map((p) => (
           <AskCard
@@ -253,14 +265,7 @@ export function OnlineLayer({
           <AskCard
             color={colorOf(vote.by)}
             label="A vote"
-            title={VOTE.wants(
-              nameOfPlayer(state, vote.by),
-              vote.action.type === 'keepGoing'
-                ? 'keepGoing'
-                : vote.action.type === 'abandon'
-                  ? 'abandon'
-                  : 'end',
-            )}
+            title={VOTE.wants(nameOfPlayer(state, vote.by), voteKind(vote.action))}
             lines={
               vote.yes.includes(me)
                 ? [
@@ -270,7 +275,10 @@ export function OnlineLayer({
                         .map((p) => nameOfPlayer(state, p)),
                     ),
                   ]
-                : []
+                : abandoned
+                  ? // Which hiker, and what they take: nobody agrees to it blind.
+                    [abandonMessage(state, abandoned)]
+                  : []
             }
           >
             <Button

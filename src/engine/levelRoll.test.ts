@@ -9,7 +9,14 @@ import { validateAction } from './applyAction';
 import { gainXp } from './xp';
 import { bagSlots } from './inventory';
 import { makeItem } from './items/make';
-import { bonusXpFor, leastPoints, peekLevelRoll, rollOutcomes } from './levelRoll';
+import {
+  bonusXpFor,
+  lastRoll as lastRollId,
+  leastPoints,
+  peekLevelRoll,
+  rollOutcomes,
+  waitingRoll,
+} from './levelRoll';
 import { nextFloat } from './rng';
 import { deserialize, serialize } from './save';
 import { fixtureGame, hiker, run, trailGame } from './test/fixtures';
@@ -31,6 +38,20 @@ function leveled(level: number, seed = 1): GameState {
   return s;
 }
 const lastRoll = (s: GameState) => s.log.findLast((e) => e.kind === 'levelRoll');
+
+describe('online, two players stop the reel at once (87, section 4.7)', () => {
+  it('the second STOP is for the roll that’s over, so only one level rolls', () => {
+    const s = leveled(2);
+    expect(waitingRoll(s)).toBe(1);
+    const seen = lastRollId(s);
+    const first = run(s, force(1), { type: 'rollLevel', after: seen });
+    expect(waitingRoll(first)).toBe(2);
+    expect(validateAction(first, { type: 'rollLevel', after: seen })).not.toBeNull();
+    // Having seen it, the next level's reel stops as ever.
+    expect(validateAction(first, { type: 'rollLevel', after: lastRollId(first) })).toBeNull();
+    expect(validateAction(first, ROLL)).toBeNull();
+  });
+});
 
 /** Runs `fn` with Wise III giving roll points again (a stand-in for any step that does). */
 function withRollBonus(points: number, fn: () => void) {
