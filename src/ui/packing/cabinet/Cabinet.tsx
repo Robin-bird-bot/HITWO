@@ -25,6 +25,7 @@ import type { Kit, ReelView, SkinFx, SkinProps, StampView } from '../machine';
 import { ReelStrip } from '../parts';
 import { sheetCell } from '../sheets';
 import { wait } from '../useDirector';
+import { PICKS_IN, plateWords, scanLine, scanWaitLine, scanWaits } from '../together';
 import { owedWords, TIER_SUFFIX, TYPE_LABEL } from '../words';
 import { CAB_TYPE, LEAVES } from './colors';
 import { CABINET_SOUNDS as SND } from './sounds';
@@ -294,6 +295,9 @@ function flyImg(
   );
 }
 
+/** The plate's big line has room for this many letters; a longer one is smaller, on two lines. */
+const PLATE_FITS = 18;
+
 export function CabinetMachine({
   fxRef,
   kit,
@@ -304,6 +308,8 @@ export function CabinetMachine({
   leverOff,
   onPull,
   reel,
+  together,
+  strip,
 }: SkinProps) {
   // Phone mode has no Space bar (60, section 12).
   const phone = useIsPhone();
@@ -666,7 +672,11 @@ export function CabinetMachine({
   });
 
   const G = geom(view.reels.length);
-  const words = owedWords(state, plate, 'REEL');
+  const words = together
+    ? plateWords(state, together, plate, 'REEL')
+    : owedWords(state, plate, 'REEL');
+  // Online, once this player has pulled: how the spin stands.
+  const waits = !!together && !!state.online?.votes[together.me] && scanWaits(state);
   const need = owed(state) && state.step !== 'done';
   const sockets = Math.max(state.step === 'items' ? P.itemRespins : P.bundleRespins, view.respins);
   const locked = view.reels.some((r) => r.lit && r.locked);
@@ -710,7 +720,14 @@ export function CabinetMachine({
           {/* Wyatt: the slots wait for the player to press before each free spin. */}
           {state.freeSpin && need && !view.busy && (
             <div className={styles.pressme}>
-              PULL THE POLE<small>{phone ? 'FREE SPIN' : 'FREE SPIN · OR PRESS SPACE'}</small>
+              {waits ? scanLine(state, 'REEL') : 'PULL THE POLE'}
+              <small>
+                {waits
+                  ? scanWaitLine(state, together)
+                  : phone
+                    ? 'FREE SPIN'
+                    : 'FREE SPIN · OR PRESS SPACE'}
+              </small>
             </div>
           )}
           <div className={styles.reels}>
@@ -782,7 +799,11 @@ export function CabinetMachine({
         </div>
         <div className={styles.plate}>
           <div>
-            <div className={styles.plateBig}>{words.big}</div>
+            <div
+              className={join(styles.plateBig, words.big.length > PLATE_FITS && styles.plateLong)}
+            >
+              {words.big}
+            </div>
             <div className={styles.plateSmall}>{words.small}</div>
           </div>
         </div>
@@ -805,7 +826,11 @@ export function CabinetMachine({
         <span className={styles.grip} />
         <span className={styles.pivot} />
       </button>
-      {need && (
+      {strip && <div className={styles.lvstrip}>{strip}</div>}
+      {together && state.step === 'items' && !need && !strip && state.picksLeft > 0 && (
+        <p className={styles.lvtag}>{PICKS_IN}</p>
+      )}
+      {need && !strip && (
         <p className={styles.lvtag}>
           {state.freeSpin ? (
             <>

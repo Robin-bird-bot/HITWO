@@ -198,12 +198,15 @@ function PartyTile({
     hikerId && mine ? { kind: 'pick', hikerId, spot: index } : null,
     hikerId && mine ? <TileGhost hikerId={hikerId} start={start} /> : null,
   );
+  // An empty box on the settings board is no spot at all (87, section 3.1).
+  if (theirs === '') return null;
   return (
     <div
       className={styles.tile}
-      style={{ '--c': color } as CSSProperties}
+      style={{ '--c': color, '--theirs': BALANCE.online.theirOpacity } as CSSProperties}
       // A chosen hiker and their color keep moving with Lighter effects on (68, section 3).
-      data-keep-moving=""
+      data-keep-moving={mine ? '' : undefined}
+      data-theirs={!mine || undefined}
       data-glow={(dragging && mine) || undefined}
       data-hovered={hovered || undefined}
       data-full={!!hikerId || undefined}
@@ -222,7 +225,8 @@ function PartyTile({
           data-lift-key={`spot-${index}`}
           data-up={up || undefined}
           data-sweep={sweep || undefined}
-          aria-label={`${name}: see their card`}
+          aria-label={mine ? `${name}: see their card` : (name ?? undefined)}
+          disabled={!mine}
           onClick={onTap}
         >
           <TileFace hikerId={hikerId} start={start} />

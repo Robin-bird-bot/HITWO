@@ -111,6 +111,8 @@ export function joinErrorLine(why: JoinError, code: string, relay = false): stri
       return 'Couldn’t reach the room. Check that this device is online. A VPN or an ad blocker can get in the way too.';
     case 'full':
       return 'This room already has four players.';
+    case 'started':
+      return 'That hike has already started. Only its own players can come back in, each with the trail pass they started with.';
     case 'version':
       return 'The two computers have different versions of the game. Reload the game on both.';
   }

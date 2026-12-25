@@ -8,7 +8,8 @@ import type { CSSProperties, ReactNode, Ref } from 'react';
 import type { Bonus, BonusKind, PackType, PackingState, ReelSymbol } from '../../packing/logic';
 import type { BurstOptions, ParticleKind } from './particles';
 import type { Sounds } from './synth';
-import type { PlateNote } from './words';
+import type { Together } from './together';
+import type { PlateNote, ReelWord } from './words';
 
 export interface Rect {
   x: number;
@@ -71,6 +72,10 @@ export interface MachineView {
   busy: boolean;
   /** Packed and leaving: everything is still. */
   leaving: boolean;
+  /** Bumped by each spin: what was picked before it isn't what's there now. */
+  spun: number;
+  /** Online: another player got to this one's pick first (`MOM GOT IT FIRST`). */
+  first: { player: number; id: number } | null;
 }
 
 /** The words one look uses for each moment: [title, the line under it]. */
@@ -98,6 +103,8 @@ export interface SkinFx {
   intro(): Promise<void>;
   /** A free spin is armed and waits for the player's press (start, Second Wind, each turn). */
   armed(): void;
+  /** Someone came back to screens that have spun already (online). */
+  resumed?(): void;
   lever(): void;
   noRespins(): void;
   /** A respin is spent (`left` are left): the acorn to the squirrel, or a battery cell drains. */
@@ -158,6 +165,10 @@ export interface SkinProps {
   leverOff: boolean;
   onPull(): void;
   reel(i: number): ReelHandlers;
+  /** Packing online (87, section 3.2): everyone at the machine (together.ts has the words). */
+  together?: Together | undefined;
+  /** …and who has pressed SCAN, by the antenna in place of its hint. */
+  strip?: ReactNode;
 }
 
 export interface ReelHandlers {
@@ -197,6 +208,8 @@ export interface SkinText {
 
 /** A look: its CSS for the shared parts, its words, its machine and its symbols. */
 export interface Skin {
+  /** What it calls its reels. */
+  reelWord: ReelWord;
   cx: Readonly<Record<string, string>>;
   paint: Paint;
   text: SkinText;

@@ -173,6 +173,14 @@
   opacity: 0.45;
 }
 
+/* Online (87, section 3.1): another player's tile, only to look at. */
+.tile[data-theirs] {
+  opacity: var(--theirs, 0.35);
+}
+.tile[data-theirs] > * {
+  pointer-events: none;
+}
+
 .tile[data-leaving] .face {
   opacity: 0.35;
 }

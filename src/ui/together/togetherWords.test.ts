@@ -155,6 +155,7 @@ describe('Play Together’s words (61-62-game-text.md)', () => {
 
   it('the lobby for four, as 87-89-game-text.md has it', () => {
     expect(LOBBY).toContain(joinErrorLine('full', 'MAPLE 42'));
+    expect(LOBBY.replaceAll("'", '’')).toContain(joinErrorLine('started', 'MAPLE 42'));
   });
 
   it('Players 3 and 4 read like Player 2', () => {

@@ -87,6 +87,7 @@ const text: SkinText = {
 };
 
 export const TRAILMATE: Skin = {
+  reelWord: 'SCREEN',
   cx: styles,
   paint,
   text,

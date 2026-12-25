@@ -18,6 +18,21 @@
   color: #c9c2b2;
 }
 
+/* Clear of the buttons on the right, on two lines if it must; past 2 players, up beside the heading. */
+.bar[data-players] .barLine {
+  max-width: 510px;
+  text-wrap: balance;
+}
+.bar[data-players='3'] .barLine,
+.bar[data-players='4'] .barLine {
+  position: absolute;
+  left: 300px;
+  top: 0;
+  width: 610px;
+  margin: 0;
+  font-size: 14.5px;
+}
+
 .chipBox {
   position: relative;
 }

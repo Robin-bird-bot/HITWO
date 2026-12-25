@@ -87,7 +87,10 @@ describe('68 §3: html[data-lighter]', () => {
   });
 
   it('Hiker Select’s chosen spots and lifted card are marked to keep moving', () => {
-    expect(selectSource).toMatch(/className=\{styles\.spot\}[^>]*data-keep-moving=""/);
+    // This player's own: another player's cards online stay still.
+    expect(selectSource).toMatch(
+      /className=\{styles\.spot\}[^>]*data-keep-moving=\{mine \? '' : undefined\}/,
+    );
     expect(selectSource).toMatch(/className=\{styles\.liftBox\}[^>]*data-keep-moving=""/);
   });
 });

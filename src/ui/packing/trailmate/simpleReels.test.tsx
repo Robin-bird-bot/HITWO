@@ -165,6 +165,8 @@ function drawMachine(look: (p: SkinProps) => ReactNode, s: PackingState): string
     next: null,
     busy: true,
     leaving: false,
+    spun: 0,
+    first: null,
   };
   const props: SkinProps = {
     fxRef: { current: null },

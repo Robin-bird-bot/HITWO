@@ -4463,6 +4463,21 @@ export const BALANCE = {
     rejoinHours: 24,
     /** The host can nudge a player this often at most (s, 87 section 5.4). TODO(wyatt): [15]. */
     nudgeEverySec: 15,
+    /** How clearly another player's spots and trays show in Hiker Select and packing (87, sections 3.1 and 3.2). TODO(wyatt): [35%]. */
+    theirOpacity: 0.35,
+    /**
+     * The most items one player picks while packing (87, section 10). null: the
+     * party's picks are split, however few players share them. TODO(wyatt):
+     * [none]; 2 caps two players at 2 each, 4 items in all.
+     */
+    maxPicksEach: null as number | null,
+    /** Packing, everyone at once (87, section 3.2). */
+    packing: {
+      /** Every item is in: the resources come by themselves this long after ALL PACKED (s). TODO(wyatt): [2]. */
+      moveOnSec: 2,
+      /** `MOM GOT IT FIRST` stays this long (s). TODO(wyatt): 2.4, Claude's call. */
+      firstSec: 2.4,
+    },
     /** TURN TIMER's choices (s a round; 0 is OFF, how it starts; 87 section 5.4). TODO(wyatt): [60]; 30, 90 and 120 are Claude's. */
     timers: [0, 30, 60, 90, 120] as const,
     /** HERE WE GO shows this long as the moves start (s). TODO(wyatt): 1.6, Claude's call. */
@@ -5397,6 +5412,9 @@ export const BALANCE = {
       loopInset: 22,
       /** At the Trailhead it looks around this often (ms). TODO(wyatt): 100, Claude's call. */
       thinkMs: 100,
+      /** Packing, it does something this often, and looks at a new scan first (ms). TODO(wyatt): Claude's call. */
+      packMs: 1800,
+      packLookMs: 6000,
     },
   },
   /**

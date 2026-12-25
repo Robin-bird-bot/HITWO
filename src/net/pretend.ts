@@ -3,7 +3,8 @@
  * the other end of a `memoryPair`, for testing without a second computer.
  * It joins as `Pretend` with Finn's portrait and the next free color,
  * answers pings, finds things to do at the Trailhead (trailheadBot.ts), and in
- * the test walks slow loops around the box. It sends a little late and
+ * the test walks slow loops around the box. It picks and packs its own hikers
+ * for a hike (packBot.ts). It sends a little late and
  * unevenly, and drops some of its `pos` messages, so smoothing has something
  * to do.
  */
@@ -14,6 +15,9 @@ import { isCampMsg } from './campMsgs';
 import { campRoom, type Camp } from './campRoom';
 import { whoIs } from './campLink';
 import { helloOf, type Msg, type PlayerCard } from './protocol';
+import { packMove } from './packBot';
+import { packRoom } from './packRoom';
+import { isPackMsg } from './packMsgs';
 import { boxesOf, type RoomSettings } from './roomSettings';
 import { trailheadBot } from './trailheadBot';
 import { pickedAll, spotsOf, takenBy, type SelectShared } from './selectRules';
@@ -100,6 +104,7 @@ export function startPretend(opts: PretendOptions): PretendPlayer {
     quiet = true;
     stopWalking();
     leaveCamp();
+    pack.end();
   };
 
   // ── The Trailhead (87, section 2.3): its own camp, played by a bot ──
@@ -177,6 +182,30 @@ export function startPretend(opts: PretendOptions): PretendPlayer {
   let picks = 0;
   let asked = '';
 
+  // ── Packing (87, section 3.2) ──
+  const pack = packRoom({
+    host: () => false,
+    mySeat: () => seat,
+    send: (_seat, msg) => say(msg),
+    toAll: () => undefined,
+    left: () => undefined,
+  });
+  let packing: ReturnType<typeof setTimeout> | null = null;
+  let looked = '';
+  pack.subscribe(() => {
+    if (packing) clearTimeout(packing);
+    packing = null;
+    const run = pack.get();
+    const move = run && packMove(run.state, seat, opts.random);
+    if (!run || !move) return;
+    // A new scan (its own, or everyone's) takes a while to land.
+    const at = run.state.step === 'items' ? run.state : run.state.online?.machines[seat];
+    const scan = JSON.stringify(at?.last?.landed ?? null);
+    const wait = scan === looked ? P.packMs : P.packLookMs;
+    looked = scan;
+    packing = setTimeout(() => pack.act(move), wait);
+  });
+
   bot.onMessage((msg) => {
     if (quiet) return;
     if (msg.t === 'ping') say({ t: 'pong', id: msg.id });
@@ -186,24 +215,29 @@ export function startPretend(opts: PretendOptions): PretendPlayer {
       atCamp();
     } else if (msg.t === 'settings') board = msg.settings;
     else if (isCampMsg(msg)) camp?.hear(msg, 0);
+    else if (isPackMsg(msg)) pack.hear(msg, 0);
     else if (msg.t === 'selected') {
       here = false;
+      if (msg.state.stage === 'hikers') pack.end();
       pick(msg.state);
     } else if (msg.t === 'start') {
       here = false;
       startWalking();
     } else if (msg.t === 'back') {
       here = true;
+      pack.end();
       stopWalking();
     } else if (msg.t === 'bye' || msg.t === 'full' || msg.t === 'version') {
       stopWalking();
       leaveCamp();
+      pack.end();
       bot.close();
     }
   });
   bot.onClose(() => {
     stopWalking();
     leaveCamp();
+    pack.end();
   });
 
   const colorId = opts.colors[0] ?? '';

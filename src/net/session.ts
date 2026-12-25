@@ -89,8 +89,8 @@ export type Screen =
 
 export type Role = 'host' | 'joiner';
 
-/** Why joining failed (§6.4; 65 §4): see `JoinFailReason`; or the room was full, or has another version. */
-export type JoinError = JoinFailReason | 'full' | 'version';
+/** Why joining failed (§6.4; 65 §4): see `JoinFailReason`; or the room was full, its hike has started without you, or it has another version. */
+export type JoinError = JoinFailReason | 'full' | 'started' | 'version';
 
 /** Where joining is (65 §4): finding the room, found it, or connecting for a while. */
 export type JoinStep = 'finding' | 'found' | 'still';
@@ -308,8 +308,7 @@ const hostSeat = (s: SessionState): Seat => ({
 });
 
 /** On a hike, or on the way to one: the spots are its players', and stay where they are. */
-export const inHike = (s: SessionState): boolean =>
-  s.screen === 'hike' || (s.screen === 'select' && s.select?.stage === 'going');
+export const inHike = (s: SessionState): boolean => s.screen === 'hike' || onTheWay(s);
 
 /** A new main link: its pings start over. */
 const linked = (s: SessionState, conn: number): SessionState => ({
@@ -473,6 +472,9 @@ function hear(s0: SessionState, seat: number, n: number, op: SelectOp): Step {
     s.seats.map((x) => x.unlocked),
   );
   const state = { ...s, select };
+  if (onTheWay(s0) && !onTheWay(state) && state.seats.some((x) => x.away || x.gone)) {
+    return withoutLost(state);
+  }
   return { state, effects: toAll(state, { t: 'selected', state: select }) };
 }
 
@@ -708,6 +710,10 @@ const hostGone = (s: SessionState): SessionState => ({
   seats: s.seats.map((x, i) => (i === 0 ? { ...x, conn: null, away: true as const } : x)),
 });
 
+/** Packing: every device is on the way to the hike the host is starting. */
+export const onTheWay = (s: SessionState): boolean =>
+  s.screen === 'select' && s.select?.stage === 'going';
+
 /** This device's link to everyone else in the hike it's in is up. */
 export const hostHere = (s: SessionState): boolean => s.role === 'host' || !s.seats[0]?.away;
 
@@ -769,6 +775,37 @@ function dropSeat(s: SessionState, conn: number, how: 'bye' | 'lost'): Step {
       ...lobbyOut(state),
       ...boardOut(state),
     ],
+  };
+}
+
+/**
+ * The host goes back from packing with a player lost or gone since: their
+ * spot goes now, and everyone's at the Trailhead, as when one is lost in
+ * Hiker Select.
+ */
+function withoutLost(s: SessionState): Step {
+  const lost = (x: Seat) => !!(x.away || x.gone);
+  const seats = s.seats.filter((x) => !lost(x));
+  let { board } = s;
+  // From the last one up, so the numbers before it stay true.
+  for (let i = s.seats.length - 1, left = i; i > 0; i--) {
+    if (!lost(s.seats[i]!)) continue;
+    board = board && { ...board, boxes: boxesAfterLeave(board, i, left) };
+    left -= 1;
+  }
+  const alone = seats.length < 2;
+  const state = withMain({
+    ...s,
+    seats,
+    board,
+    screen: 'lobby',
+    select: null,
+    asked: [],
+    ...(alone ? { conn: null, other: null } : {}),
+  });
+  return {
+    state,
+    effects: [...toAll(state, { t: 'back' }), ...lobbyOut(state), ...boardOut(state)],
   };
 }
 
@@ -935,7 +972,7 @@ function comeBack(s: SessionState, conn: number, pass: string): Step {
     return {
       state: s,
       effects: [
-        { do: 'send', conn, msg: { t: 'full' } },
+        { do: 'send', conn, msg: { t: 'started' } },
         { do: 'close', conn },
       ],
     };
@@ -1042,6 +1079,7 @@ function onMsg(s: SessionState, conn: number, msg: Msg, now: number): Step {
     case 'pass':
       return s.role === 'host' ? to(withPass(s, seat, msg.unlocked)) : same;
     case 'full':
+    case 'started':
     case 'version':
       // Another room has this code now: not this hike's.
       if (s.seeking) return to({ ...s, seeking: false, conn: null }, close);
@@ -1107,6 +1145,10 @@ function onMsg(s: SessionState, conn: number, msg: Msg, now: number): Step {
     case 'galPlay':
     case 'galStop':
     case 'gal':
+    case 'packRun':
+    case 'pack':
+    case 'packed':
+    case 'packNo':
     case 'lob':
     case 'kick':
     case 'take':
@@ -1180,7 +1222,11 @@ export type HikeMsg = Extract<
       | 'galHikers'
       | 'galPlay'
       | 'galStop'
-      | 'gal';
+      | 'gal'
+      | 'packRun'
+      | 'pack'
+      | 'packed'
+      | 'packNo';
   }
 >;
 const HIKE_MSGS = new Set<Msg['t']>([
@@ -1198,6 +1244,11 @@ const HIKE_MSGS = new Set<Msg['t']>([
   'galPlay',
   'galStop',
   'gal',
+  // Packing, before the hike (87, section 3.2).
+  'packRun',
+  'pack',
+  'packed',
+  'packNo',
 ]);
 const isHikeMsg = (m: Msg): m is HikeMsg => HIKE_MSGS.has(m.t);
 

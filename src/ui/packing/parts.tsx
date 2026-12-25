@@ -12,6 +12,7 @@ import {
   bundleParts,
   bundleSize,
   overLimit,
+  owed,
   type BonusKind,
   type PackingState,
   type ReelSymbol,
@@ -19,6 +20,8 @@ import {
 import { FamilyMark } from '../hikers/HikerPortrait';
 import { portraitArt } from '../hikers/portraitArt';
 import type { MachineView, ReelView, Skin } from './machine';
+import shared from './PackingScreen.module.css';
+import { isTheirs } from './together';
 import { CAP_ROW, TYPE_LABEL } from './words';
 
 const P = BALANCE.packing;
@@ -26,7 +29,16 @@ const P = BALANCE.packing;
 const join = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(' ');
 
 /** The title, the three steps and what to do now. */
-export function Header({ skin, step }: { skin: Skin; step: PackingState['step'] }) {
+export function Header({
+  skin,
+  step,
+  help,
+}: {
+  skin: Skin;
+  step: PackingState['step'];
+  /** Online: what's different (together.ts). */
+  help?: string | null | undefined;
+}) {
   const { cx } = skin;
   const at = step === 'items' ? 0 : step === 'resources' ? 1 : 2;
   return (
@@ -39,7 +51,7 @@ export function Header({ skin, step }: { skin: Skin; step: PackingState['step'] 
           </span>
         ))}
       </div>
-      <p className={cx.help}>{skin.text.help[step]}</p>
+      <p className={cx.help}>{help ?? skin.text.help[step]}</p>
     </>
   );
 }
@@ -241,6 +253,8 @@ export function PartyRow({
   const { cx, paint } = skin;
   const width = state.seats.length > 4 ? 200 : 238;
   const resourceStep = state.step === 'resources';
+  // Online a player can be done while the others still take theirs.
+  const up = state.online && !owed(state) ? null : state.turn;
   return (
     <div className={cx.party}>
       {state.seats.map((seat, i) => {
@@ -255,19 +269,25 @@ export function PartyRow({
         const showBundles = resourceStep || (state.step === 'done' && opened < bundles.length);
         const dropped = state.step === 'done' && opened >= bundles.length ? overLimit(state, i) : 0;
         const bounce = view.bounce?.hiker === i ? view.bounce.id : 0;
+        // (As the bundles open, everyone’s light up.)
+        const theirs = state.step !== 'done' && isTheirs(state, i);
         return (
           <div
             key={`${seat.id}-${bounce}`}
             data-hiker={i}
+            data-theirs={theirs || undefined}
             className={join(
               cx.hk,
               glowing.includes(i) && cx.hkCan,
               over === i && cx.hkOver,
               picked === i && cx.hkPicked,
-              resourceStep && (i === state.turn ? cx.hkTurn : cx.hkDim),
+              resourceStep && !theirs && (i === up ? cx.hkTurn : !state.online && cx.hkDim),
+              theirs && shared.theirs,
               bounce > 0 && cx.hkBounce,
             )}
-            style={{ '--c': seat.color, width } as CSSProperties}
+            style={
+              { '--c': seat.color, '--theirs': BALANCE.online.theirOpacity, width } as CSSProperties
+            }
             onClick={() => onHiker(i)}
           >
             <div className={cx.pic}>
