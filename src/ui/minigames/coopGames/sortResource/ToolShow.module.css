@@ -1,0 +1,344 @@
+/*
+ * What a tool shows on an item (89-sort-effects.png). The prototype's sizes
+ * are for an item 46 px across: --u is one of those px here. Everything
+ * moves by transform and opacity alone, so a phone keeps up.
+ */
+
+.tag {
+  position: absolute;
+  top: calc(100% - 1px);
+  left: 50%;
+  z-index: 4;
+  padding: 1px 3px;
+  transform: translateX(-50%);
+  border-radius: 1.5px;
+  background: #1d2918;
+  box-shadow: 0 0.75px 0 #111a10;
+  color: #d3dfaf;
+  font: 400 4.8px var(--font-pixel);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Under the scale. */
+[data-shows^='scale'] > .tag {
+  top: calc(100% + 15 * var(--u));
+}
+
+/* At the table's edges, it stays on the table. */
+[data-edge='left'] > .tag {
+  left: 0;
+  transform: none;
+}
+
+[data-edge='right'] > .tag {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+/* The tool swings in over the item, then goes. */
+.swing {
+  position: absolute;
+  left: 50%;
+  top: calc(-6 * var(--u));
+  z-index: 3;
+  filter: drop-shadow(0 1px 0 rgba(17, 26, 16, 0.55));
+  pointer-events: none;
+  animation: swing var(--swing) ease-out both;
+}
+
+@keyframes swing {
+  0% {
+    opacity: 0;
+    transform: translate(-10%, -60%) rotate(var(--tilt));
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-25%, -30%) rotate(-18deg);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-25%, -30%) rotate(-12deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-10%, -70%) rotate(var(--tilt));
+  }
+}
+
+/* ── The magnifying glass: six bugs on two rings, some each way ── */
+.bugs {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  width: 0;
+  height: 0;
+  transform: scaleY(0.8);
+}
+
+.bugs > i {
+  --r: calc(27 * var(--u));
+  position: absolute;
+  left: calc(-3 * var(--u));
+  top: calc(-2 * var(--u));
+  width: calc(6 * var(--u));
+  height: calc(4 * var(--u));
+  border-radius: calc(2 * var(--u));
+  background: #111a10;
+  transform: rotate(calc(var(--k) * 60deg)) translateX(var(--r)) rotate(90deg);
+  animation: crawl 1.7s linear infinite;
+  animation-delay: calc(var(--k) * -0.29s);
+}
+
+.bugs > i:nth-child(even) {
+  --r: calc(20 * var(--u));
+  animation-duration: 2.4s;
+  animation-direction: reverse;
+}
+
+@keyframes crawl {
+  from {
+    transform: rotate(0deg) translateX(var(--r)) rotate(90deg);
+  }
+  to {
+    transform: rotate(360deg) translateX(var(--r)) rotate(90deg);
+  }
+}
+
+.sparkle {
+  position: absolute;
+  left: 82%;
+  top: 8%;
+  z-index: 2;
+  width: 0;
+  height: 0;
+  animation: twinkle 0.8s ease-in-out infinite alternate;
+}
+
+.sparkle > i {
+  position: absolute;
+  left: calc(-6 * var(--u));
+  top: calc(-1.25 * var(--u));
+  width: calc(12 * var(--u));
+  height: calc(2.5 * var(--u));
+  background: #f4ffd0;
+}
+
+.sparkle > i + i {
+  transform: rotate(90deg);
+}
+
+@keyframes twinkle {
+  from {
+    opacity: 0.2;
+    transform: scale(0.5);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+/* ── The pipette: a drop falls; it soaks in, or runs off ── */
+.drop {
+  position: absolute;
+  left: calc(50% - 3 * var(--u));
+  top: calc(-14 * var(--u));
+  z-index: 3;
+  box-sizing: border-box;
+  width: calc(6 * var(--u));
+  height: calc(8 * var(--u));
+  border: 0.5px solid #1d2918;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: #8b5cb8;
+  opacity: 0;
+  animation: drop var(--drop) ease-in both;
+}
+
+@keyframes drop {
+  from {
+    opacity: 1;
+    transform: translateY(calc(-14 * var(--u)));
+  }
+  90% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(calc(26 * var(--u)));
+  }
+}
+
+.ripple {
+  position: absolute;
+  inset: calc(1 * var(--u)) calc(-7 * var(--u));
+  box-sizing: border-box;
+  border: 0.75px solid #b58bdc;
+  border-radius: 50%;
+  opacity: 0;
+  animation: ripple 1s ease-out var(--drop);
+}
+
+@keyframes ripple {
+  from {
+    opacity: 1;
+    transform: scale(0.3);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.3);
+  }
+}
+
+.runOff {
+  position: absolute;
+  left: 58%;
+  top: 70%;
+  z-index: 3;
+  width: calc(4 * var(--u));
+  height: calc(6 * var(--u));
+  border-radius: 50%;
+  background: #8b5cb8;
+  opacity: 0;
+  animation: run-off 1.2s ease-in var(--drop);
+}
+
+@keyframes run-off {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(calc(26 * var(--u)));
+  }
+}
+
+/* ── The UV lamp: a purple beam, and rays from what glows ── */
+.beam {
+  position: absolute;
+  inset: calc(-17 * var(--u));
+  background: radial-gradient(closest-side, rgba(150, 100, 220, 0.6), rgba(150, 100, 220, 0));
+  animation: come-in 0.3s both;
+}
+
+@keyframes come-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.rays {
+  position: absolute;
+  inset: calc(-13 * var(--u));
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgba(244, 255, 208, 0.8) 0 8deg, transparent 8deg 30deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 45%, #000 50%, transparent 100%);
+  mask: radial-gradient(closest-side, transparent 45%, #000 50%, transparent 100%);
+  animation: turn 3s linear infinite;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ── The scale: heavy thuds down with dust, light bobs above it ── */
+.scale {
+  position: absolute;
+  left: 50%;
+  top: 78%;
+  transform: translateX(-50%);
+}
+
+.dust > i,
+.lines > i {
+  position: absolute;
+  z-index: 3;
+  opacity: 0;
+}
+
+.dust > i {
+  top: 94%;
+  left: 0;
+  width: calc(8 * var(--u));
+  height: calc(3.5 * var(--u));
+  border-radius: calc(2 * var(--u));
+  background: #bac995;
+  animation: dust-left 0.7s ease-out 0.35s;
+}
+
+.dust > i + i {
+  left: auto;
+  right: 0;
+  animation-name: dust-right;
+}
+
+@keyframes dust-left {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(calc(-14 * var(--u)), calc(-4 * var(--u)));
+  }
+}
+
+@keyframes dust-right {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(calc(14 * var(--u)), calc(-4 * var(--u)));
+  }
+}
+
+.lines > i {
+  top: 55%;
+  left: calc(-7 * var(--u));
+  width: calc(6 * var(--u));
+  height: calc(2 * var(--u));
+  background: #d3dfaf;
+  animation: rise 1.2s ease-out infinite;
+}
+
+.lines > i + i {
+  left: auto;
+  right: calc(-7 * var(--u));
+  animation-delay: 0.5s;
+}
+
+@keyframes rise {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(calc(-16 * var(--u)));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swing,
+  .drop,
+  .ripple,
+  .runOff,
+  .dust {
+    display: none;
+  }
+
+  .bugs > i,
+  .sparkle,
+  .beam,
+  .rays {
+    animation: none;
+  }
+
+  .lines > i {
+    opacity: 1;
+    animation: none;
+  }
+}
