@@ -450,11 +450,40 @@
   opacity: 0.75;
 }
 
-/* The corners: the build line and the dev links, small. */
+/* The version, the biome tag's other side (94-practice-postcards-and-version.md, section 1). */
+.version {
+  right: auto;
+  left: 40px;
+  min-width: 170px;
+}
+
+.version b {
+  display: block;
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  color: #e9b44c;
+}
+
+.version small {
+  margin-top: 7px;
+}
+
+.versionTip {
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: rgba(29, 34, 32, 0.95);
+  color: #f1eadb;
+  font: 15px var(--font-body);
+  white-space: nowrap;
+}
+
+/* The corners: the build line and the dev links (over the version), small. */
 .dev {
   position: absolute;
   left: 24px;
-  bottom: 30px;
+  bottom: 118px;
   z-index: 5;
   max-width: 560px;
   display: flex;

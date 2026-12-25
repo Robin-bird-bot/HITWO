@@ -19,7 +19,10 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
+      # The whole history: the build counts merges for the version on the menu (spec 94, section 1).
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v7
         with:

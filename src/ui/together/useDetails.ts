@@ -4,6 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 import { BALANCE } from '../../config/balance';
+import { VERSION, versionLabel } from '../../config/version';
 import { getIceServers, type IceSetup } from '../../net/iceServers';
 import { PROTOCOL_VERSION } from '../../net/protocol';
 import { checkRelay } from '../../net/relayCheck';
@@ -79,7 +80,7 @@ export function useDetails(state: SessionState, canned: CannedDetails | null): D
     setup,
     check,
     device: { kind, agent: nav?.userAgent ?? '', touchPoints: nav?.maxTouchPoints ?? 0 },
-    build: __BUILD_SHA__ || __BUILD_DATE__,
+    build: `${versionLabel(VERSION.major, __VERSION_MINOR__)} · ${__BUILD_SHA__ || __BUILD_DATE__}`,
     protocol: PROTOCOL_VERSION,
   });
   return {
