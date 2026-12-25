@@ -7,7 +7,7 @@ import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { OnlineHikeContext } from '../online/hike/context';
 import { LEAVE } from '../online/onlineWords';
 import { sfx } from '../../audio/engine';
-import { CODE_LINES, type CodeSaid } from '../../store/codes';
+import { codeLine, type CodeSaid } from '../../store/codes';
 import { WEATHERS } from '../../content/weather';
 import { PHASES, type GameState, type Phase } from '../../engine';
 import { StormChip } from '../storm/StormChip';
@@ -654,7 +654,7 @@ export function PassSettings({
  */
 function CodeSetting({ onCode }: { onCode(text: string): CodeSaid }) {
   const [text, setText] = useState('');
-  const [said, setSaid] = useState<CodeSaid | null>(null);
+  const [said, setSaid] = useState<{ how: CodeSaid; line: string } | null>(null);
   return (
     <form
       className={styles.setting}
@@ -662,7 +662,7 @@ function CodeSetting({ onCode }: { onCode(text: string): CodeSaid }) {
         e.preventDefault();
         if (!text.trim()) return;
         const next = onCode(text);
-        setSaid(next);
+        setSaid({ how: next, line: codeLine(next, text) });
         if (next === 'caps') sfx('res.caps');
         if (next !== 'no') setText('');
       }}
@@ -692,9 +692,9 @@ function CodeSetting({ onCode }: { onCode(text: string): CodeSaid }) {
         <span
           className={styles.small}
           role="status"
-          data-ok={said === 'unlocked' || said === 'caps' || undefined}
+          data-ok={said.how === 'unlocked' || said.how === 'caps' || undefined}
         >
-          {CODE_LINES[said]}
+          {said.line}
         </span>
       )}
     </form>

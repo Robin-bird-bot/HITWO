@@ -1,7 +1,8 @@
 /**
  * Codes typed into Settings on the menu: DEV unlocks everything on the pass
  * (every Locked hiker, every Gallery game, every poster); SYLLABUS gives
- * golden caps once a pass (76-daily-paths-geocache-and-gallery.md, section 10).
+ * golden caps once a pass (76-daily-paths-geocache-and-gallery.md, section 10),
+ * and so does XMAS; ROSEBUD gives them every time (Wyatt, Dec 25).
  */
 import { describe, expect, it } from 'vitest';
 import { lockOf } from '../content/hikerLocks';
@@ -10,7 +11,7 @@ import { ROSTER } from '../content/roster';
 import { MINIGAMES_BY_CATEGORY } from '../minigames/catalog';
 import { CARD_TILE_KEYS } from '../minigames/galleryTiles';
 import { BALANCE } from '../config/balance';
-import { applyCode, CODE_LINES, CODES, codeOf, unlockEverything } from './codes';
+import { applyCode, codeLine, CODES, codeOf, unlockEverything } from './codes';
 import { createPassStore } from './passStore';
 import { memoryStorage } from './test/memoryStorage';
 
@@ -73,8 +74,8 @@ describe('codes', () => {
     expect(record(b.id).metGames).toEqual([]);
   });
 
-  it('SYLLABUS: the codes are DEV and SYLLABUS; 20 golden caps, once a pass', () => {
-    expect(CODES).toEqual(['DEV', 'SYLLABUS']);
+  it('SYLLABUS: 20 golden caps, once a pass', () => {
+    expect(CODES).toEqual(['DEV', 'SYLLABUS', 'XMAS', 'ROSEBUD']);
     expect(codeOf(' syllabus ')).toBe('SYLLABUS');
     expect(BALANCE.codes.syllabus).toBe(20);
     const { a } = twoPasses();
@@ -89,13 +90,36 @@ describe('codes', () => {
     expect(applyCode(a, 'nope')).toEqual({ pass: a, said: 'no' });
   });
 
-  it('Settings’ four lines (76-game-text.md)', () => {
-    expect(CODE_LINES).toEqual({
-      unlocked: 'Code accepted. Everything on this pass is unlocked.',
-      caps: 'Code accepted. +20 golden caps.',
-      used: 'That code was already used on this pass.',
-      no: 'That code doesn’t work.',
-    });
+  it('XMAS: 200 golden caps, once a pass, whatever else was used', () => {
+    const { a } = twoPasses();
+    const had = applyCode(a, 'SYLLABUS').pass;
+    const first = applyCode(had, 'Xmas');
+    expect(first.said).toBe('caps');
+    expect(first.pass.caps.gold).toBe(had.caps.gold + 200);
+    expect(first.pass.codesUsed).toEqual(['SYLLABUS', 'XMAS']);
+    expect(applyCode(first.pass, 'XMAS')).toEqual({ pass: first.pass, said: 'used' });
+  });
+
+  it('ROSEBUD: 50 golden caps every time, never used up', () => {
+    const { a } = twoPasses();
+    let p = a;
+    for (let i = 1; i <= 3; i++) {
+      const next = applyCode(p, 'Rosebud');
+      expect(next.said).toBe('caps');
+      p = next.pass;
+      expect(p.caps.gold).toBe(a.caps.gold + 50 * i);
+    }
+    expect(p.codesUsed).toEqual(a.codesUsed);
+    expect(p.capsEarned).toEqual(a.capsEarned);
+  });
+
+  it('Settings’ lines (76-game-text.md)', () => {
+    expect(codeLine('unlocked', 'dev')).toBe('Code accepted. Everything on this pass is unlocked.');
+    expect(codeLine('caps', ' syllabus ')).toBe('Code accepted. +20 golden caps.');
+    expect(codeLine('caps', 'XMAS')).toBe('Code accepted. +200 golden caps.');
+    expect(codeLine('caps', 'rosebud')).toBe('Code accepted. +50 golden caps.');
+    expect(codeLine('used', 'xmas')).toBe('That code was already used on this pass.');
+    expect(codeLine('no', 'nope')).toBe('That code doesn’t work.');
   });
 
   it('SYLLABUS through the store: the menu’s caps go up once, on that pass only', () => {
@@ -108,5 +132,13 @@ describe('codes', () => {
     expect(caps(a.id).gold).toBe(had + 20);
     expect(caps(b.id).gold).toBe(had);
     expect(passes.enterCode(b.id, 'SYLLABUS')).toBe('caps');
+  });
+
+  it('ROSEBUD through the store: the menu’s caps go up each time', () => {
+    const { passes, a } = twoPasses();
+    const gold = () => passes.getSnapshot().list.passes.find((p) => p.id === a.id)!.caps.gold;
+    const had = gold();
+    for (let i = 0; i < 3; i++) expect(passes.enterCode(a.id, 'rosebud')).toBe('caps');
+    expect(gold()).toBe(had + 150);
   });
 });
