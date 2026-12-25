@@ -8,7 +8,8 @@
  */
 import { BALANCE } from '../../../../config/balance';
 import { gateOpen, isLight, type TentState } from '../../../../minigames/coopGames/buildTent/logic';
-import { isPath, type TentMap } from '../../../../minigames/coopGames/buildTent/maze';
+import { isPath } from '../../../../minigames/coopGames/grid';
+import { type TentMap } from '../../../../minigames/coopGames/buildTent/maze';
 import { placeNow, STEP, type Spot } from '../../../../minigames/coopGames/walk';
 import { g } from '../../../../minigames/greens';
 import { drawHiker } from '../hikerArt';

@@ -1,0 +1,69 @@
+/* Lost in the Maze, in scene units (320 × 240): the garden, a holler's words, and everyone's names. */
+
+.maze {
+  position: absolute;
+  inset: 0;
+  width: 320px;
+  height: 240px;
+  background: #d3dfaf;
+  image-rendering: pixelated;
+}
+
+.here {
+  position: absolute;
+  padding: 2px 4px 1.5px;
+  border-radius: 1px;
+  background: var(--c);
+  color: #111a10;
+  font-family: var(--font-pixel);
+  font-size: 6px;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translate(-50%, -100%);
+}
+
+.names {
+  position: absolute;
+  bottom: 2px;
+  left: 3px;
+  right: 3px;
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.names li {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 10px;
+  padding: 0 4px;
+  font-family: var(--font-pixel);
+  font-size: 5.2px;
+  letter-spacing: 0;
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+.names li[data-you],
+.names li[data-calls] {
+  border-color: var(--c);
+}
+
+.names i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.names span {
+  color: #d3dfaf;
+}
+
+.names span[data-wait] {
+  color: #6a7e51;
+}

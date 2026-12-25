@@ -3,17 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../config/balance';
 import { SLOW_TESTS } from '../../../test/slow';
 import { TIERS } from '../../types';
-import {
-  distances,
-  gateFor,
-  isPath,
-  makeMaze,
-  mazeSec,
-  offRange,
-  pieceCount,
-  reachOf,
-  wayToCamp,
-} from './maze';
+import { distances, isPath } from '../grid';
+import { gateFor, makeMaze, mazeSec, offRange, pieceCount, reachOf, wayToCamp } from './maze';
 
 const BT = BALANCE.coopGames.buildTent;
 /** What each tier's clock runs to with 2 players (section 4.2). */

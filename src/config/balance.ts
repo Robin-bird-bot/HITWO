@@ -50,6 +50,18 @@ interface CrewTier {
 }
 
 /** Supply Line's tiers (89-co-op-games.md, section 6.3). */
+interface LostTier {
+  cells: number;
+  sec: number;
+  sees: number;
+  fog: number;
+  loops: number;
+  rings: number;
+  apart: readonly [number, number];
+  gardener?: boolean;
+  /** Every hedge looks the same. */
+  alike?: boolean;
+}
 interface SupplyTier {
   m: number;
   sec: number;
@@ -4912,6 +4924,55 @@ export const BALANCE = {
       answerSec: 3,
       /** The bot: how often it looks (s), and how far ahead (s). */
       bot: { lookSec: 0.14, aheadSec: 1.7 },
+    },
+    lostMaze: {
+      /**
+       * By tier: the maze (cells each way), the clock (s), how far a player
+       * sees (tiles) and how much the fog hides past that (of 1), how many
+       * hedges are cut for another way round, how long a holler's rings show
+       * (s), and how many steps apart two players start.
+       */
+      tiers: {
+        1: { cells: 6, sec: 60, sees: 3, fog: 0.8, loops: 1, rings: 2.2, apart: [34, 60] },
+        2: { cells: 8, sec: 70, sees: 2.5, fog: 0.88, loops: 1, rings: 2.2, apart: [56, 100] },
+        3: { cells: 8, sec: 70, sees: 2, fog: 0.95, loops: 1, rings: 2.2, apart: [56, 100] },
+        4: {
+          cells: 9,
+          sec: 80,
+          sees: 2,
+          fog: 1,
+          loops: 3,
+          rings: 2.2,
+          apart: [64, 116],
+          gardener: true,
+        },
+        5: {
+          cells: 10,
+          sec: 90,
+          sees: 2,
+          fog: 1,
+          loops: 3,
+          rings: 1.2,
+          apart: [76, 140],
+          gardener: true,
+          alike: true,
+        },
+      } as Record<MgTier, LostTier>,
+      /** Walking a tile (s). */
+      stepSec: 0.24,
+      /** Between a player's hollers (s). */
+      hollerSec: 3,
+      /** Everyone this close (tiles) has met. */
+      metTiles: 1,
+      /** The gardener: a tile (s), how close is a meeting (tiles), his rest after one (s), how near a gate he goes (tiles), and how far his lantern shows (tiles). */
+      gardener: { stepSec: 0.4, meets: 0.7, restSec: 2, gate: 4, glow: 4.5 },
+      /** What a Food card adds to the clock in Prepare (s), [2] at most. */
+      foodSec: 10,
+      /** Everyone met, and dark: this long before the end screen (s). */
+      doneSec: 1.6,
+      answerSec: 4,
+      /** The bot: how long it stands at a turn (s), and how often it hollers: at least this, and up to this much more (s). */
+      bot: { thinkSec: 0.25, hollerSec: 5, hollerMore: 4 },
     },
   },
 

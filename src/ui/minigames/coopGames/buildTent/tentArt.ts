@@ -5,7 +5,8 @@
  * colors: nothing else isn't green.
  */
 import type { Gate, Piece, TentMap } from '../../../../minigames/coopGames/buildTent/maze';
-import { inCamp, isPath } from '../../../../minigames/coopGames/buildTent/maze';
+import { isPath } from '../../../../minigames/coopGames/grid';
+import { inCamp } from '../../../../minigames/coopGames/buildTent/maze';
 import type { TentThing } from '../../../../minigames/coopGames/buildTent/logic';
 import { g } from '../../../../minigames/greens';
 import { mixHex } from '../../../../minigames/hikerColor';

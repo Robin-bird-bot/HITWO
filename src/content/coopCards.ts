@@ -56,4 +56,10 @@ export const COOP_CARDS: readonly ChallengeDef[] = [
     penalty: [P.random],
     penaltyText: 'If failed: lose {x} random resources.',
   }),
+  coop({
+    name: 'Lost in the Maze',
+    game: 'lostMaze',
+    penalty: [P.appetite],
+    penaltyText: 'If failed: lose {x} Appetite.',
+  }),
 ];

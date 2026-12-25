@@ -7,6 +7,7 @@
  */
 import { BALANCE } from '../../config/balance';
 import { usualSec } from '../coopGames/buildTent/maze';
+import { lostSec } from '../coopGames/lostMaze/logic';
 import { sortSec } from '../coopGames/sortResource/logic';
 import { supplySec } from '../coopGames/supplyLine/logic';
 import { crewSec } from '../coopGames/trailCrew/logic';
@@ -251,4 +252,56 @@ export const SUPPLY_LINE_POPUP: GamePopup = {
     ];
   },
   options: () => [plusSecOpt(SL.foodSec)],
+};
+
+// ── Lost in the Maze (section 7) ───────────────────────────────────────────
+
+const LM = CG.lostMaze;
+
+export const LOST_MAZE_POPUP: GamePopup = {
+  howToPlay: () =>
+    phrases(
+      'You’re lost in a foggy hedge maze, each at a different gate, and you see only a little way round you. Holler, tell each other what you pass, and meet up. **Find each other before dark.**',
+    ),
+  rules: (s) => {
+    const t = LM.tiers[tierIn(s)];
+    return rulesOf(
+      line('A holler shows everyone else where you are.'),
+      line('You’ve met when you’re all within one tile of each other.'),
+      t.gardener &&
+        line('A gardener walks the paths. Meet him, and you’re back at your gate.', fromTier(4)),
+      t.alike && line('Hollers fade sooner, and every hedge looks the same.', fromTier(5)),
+    );
+  },
+  controls: [
+    { action: 'WALK', inputs: [...WASD, OR, ...ARROWS] },
+    { action: 'HOLLER', inputs: key('SPACE') },
+  ],
+  phoneControls: [
+    { action: 'WALK', inputs: [{ stick: 'LEFT' }] },
+    { action: 'HOLLER', inputs: [{ button: 'HOLLER' }] },
+  ],
+  chips: () => [TOGETHER],
+  ifFail: [{ who: 'everyone', label: 'Not together by dark:', value: 'fails' }],
+  bars: (s) => {
+    const sec = lostSec(tierIn(s));
+    const { sees } = LM.tiers[tierIn(s)];
+    return [
+      timeBar(
+        'sec',
+        'TIME TILL DARK',
+        sec,
+        sec + prep(s, 'prep.extraSec'),
+        mostOver((t) => lostSec(t)),
+      ),
+      countBar(
+        'sees',
+        'TILES YOU SEE',
+        sees,
+        sees,
+        mostOver((t) => LM.tiers[t].sees),
+      ),
+    ];
+  },
+  options: () => [plusSecOpt(LM.foodSec)],
 };

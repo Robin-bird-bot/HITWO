@@ -15,7 +15,8 @@ import {
   TENT_RULES,
   type TentState,
 } from './logic';
-import { distances, inCamp, type TentMap } from './maze';
+import { distances } from '../grid';
+import { inCamp, type TentMap } from './maze';
 import { STEP, type Spot, type Way } from '../walk';
 
 const BT = BALANCE.coopGames.buildTent;
