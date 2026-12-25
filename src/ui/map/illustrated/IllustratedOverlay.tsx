@@ -131,8 +131,8 @@ export function MapCorners({
           y={bh * 0.38}
           textAnchor="middle"
           className={styles.cornerTitle}
-          // Long names (AUTUMN HARDWOODS) shrink to fit the box: up to 13 letters at full size.
-          style={{ fontSize: 22 * k * Math.min(1, 13 / BIOMES[biome].caps.length) }}
+          // Long names (AUTUMN HARDWOODS) shrink to fit inside the box's inner line: up to 11 letters at full size.
+          style={{ fontSize: 22 * k * Math.min(1, 11 / BIOMES[biome].caps.length) }}
           fill={INK}
         >
           {BIOMES[biome].caps}

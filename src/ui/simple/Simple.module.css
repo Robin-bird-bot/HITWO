@@ -251,6 +251,8 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+  /* Under the last row too: a resource's count hangs past its tile's corner. */
+  padding-bottom: 8px;
 }
 
 .end {

@@ -13,7 +13,8 @@
   flex-direction: column;
   gap: 14px;
   margin: 0 -6px;
-  padding: 0 6px;
+  /* Under the last row too: a resource's count hangs past its tile's corner. */
+  padding: 0 6px 8px;
 }
 
 .block {

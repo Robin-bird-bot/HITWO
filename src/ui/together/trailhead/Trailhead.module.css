@@ -79,7 +79,12 @@
   border-radius: 6px;
 }
 .tag[data-kind='board'] {
+  /* Three or four players take two lines, clear of the tent beside it; a part never breaks. */
+  width: max-content;
+  max-width: 17em;
   padding: 3px 8px 2px;
+  white-space: normal;
+  text-wrap: balance;
   font-size: max(12px, calc(var(--h) / 68));
   line-height: 1.4;
   text-align: center;
@@ -94,6 +99,10 @@
 .tag[data-kind='board'] i {
   display: block;
   font-style: normal;
+}
+.tag[data-kind='board'] b {
+  font-weight: 400;
+  white-space: nowrap;
 }
 .tag[data-kind='bang'] {
   z-index: 2;
