@@ -304,6 +304,12 @@ export const MAP_STYLE = {
      * view's edge, on every side (the view: the map's open area).
      */
     edgePx: 80, // TODO(wyatt): [80], spec 68 §4
+    /**
+     * The Classic map on a computer: how far below the trailhead's middle it
+     * goes on (world px), so the action wheel fits there, clear of the
+     * next-step button and the map tools.
+     */
+    classicBelow: 400, // TODO(wyatt): [400], spec 91 §8
     /** How far the zoom goes in Phone mode (a computer stops at ZOOM.max, 1.5). */
     phoneMaxZoom: 3, // TODO(wyatt): [3], spec 68 §4
     /**

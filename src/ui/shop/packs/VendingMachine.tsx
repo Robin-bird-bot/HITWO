@@ -510,7 +510,18 @@ function Tray({
                 </span>
               )}
             </span>
-            {full && <span className={styles.open}>{deviceLine(CLICK_TO_OPEN, phone)}</span>}
+            {full && (
+              // The words and the tray beside the packs open the first one, as a click on it does.
+              <button
+                type="button"
+                className={styles.open}
+                tabIndex={-1}
+                disabled={!onOpen}
+                onClick={() => onOpen?.(0)}
+              >
+                {deviceLine(CLICK_TO_OPEN, phone)}
+              </button>
+            )}
           </>
         ) : (
           <span className={styles.push}>{PUSH}</span>

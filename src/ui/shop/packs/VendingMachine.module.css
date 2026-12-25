@@ -444,10 +444,21 @@
   color: #7d6a92;
 }
 
+/* The whole tray right of the packs. */
 .open {
+  flex: 1;
+  align-self: stretch;
+  padding: 0 0 0 12px;
   letter-spacing: 5px;
   color: #ffe29a;
+  text-align: right;
   text-shadow: 0 0 8px rgba(255, 198, 90, 0.8);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.open:disabled {
+  cursor: default;
 }
 
 .inTray {
