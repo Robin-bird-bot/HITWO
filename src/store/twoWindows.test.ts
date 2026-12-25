@@ -37,4 +37,37 @@ describe('two windows of one browser', () => {
     two.reload();
     expect(two.getSnapshot().active?.name).toBe('Mama');
   });
+
+  it('both keep a change made in the same instant, before either hears of the other’s', () => {
+    const storage = memoryStorage();
+    let n = 0;
+    const open = () => createPassStore({ storage, now: () => NOW, rand: () => (n += 0.137) % 1 });
+    const one = open();
+    const wyatt = one.make({ name: 'Wyatt', color: 'orange', favorite: 'finn' });
+    const mom = one.make({ name: 'Mom', color: 'blue', favorite: 'finn' }, { activate: false });
+    if (!wyatt.ok || !mom.ok) throw new Error('no passes');
+    const two = open();
+
+    // No reload in between: the `storage` event hasn't come yet.
+    one.meetRanger(wyatt.pass.id, 'chefBear');
+    two.meetRanger(mom.pass.id, 'pirate');
+
+    const met = open()
+      .getSnapshot()
+      .list.passes.map((p) => p.record.metRangers);
+    expect(met).toEqual([['chefBear'], ['pirate']]);
+  });
+
+  it('keeps its own changes when the browser refuses to save', () => {
+    const storage = memoryStorage();
+    const one = createPassStore({ storage, now: () => NOW, rand: () => 0.4 });
+    const made = one.make({ name: 'Wyatt', color: 'orange', favorite: 'finn' });
+    if (!made.ok) throw new Error('no pass');
+    storage.setItem = () => {
+      throw new Error('full');
+    };
+    one.meetRanger(made.pass.id, 'chefBear');
+    one.meetRanger(made.pass.id, 'pirate');
+    expect(one.getSnapshot().list.passes[0]?.record.metRangers).toEqual(['chefBear', 'pirate']);
+  });
 });

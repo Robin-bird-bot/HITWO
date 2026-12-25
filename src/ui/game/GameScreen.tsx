@@ -2033,7 +2033,9 @@ export function GameScreen({
     bigOk
   ) {
     setStartTrailsShown(true);
-    const first = state.hikers.find((h) => h.status !== 'abandoned' && !!treesOf(h));
+    // Online, this player's own first.
+    const treed = state.hikers.filter((h) => h.status !== 'abandoned' && !!treesOf(h));
+    const first = treed.find((h) => mineIds?.has(h.id)) ?? treed[0];
     if (first) setTrailsOpen({ hikerId: first.id, full: false, note: startTrails });
   }
   // Checking in: a level-up, a trait pick or points to spend play first, on the map.

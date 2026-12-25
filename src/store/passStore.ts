@@ -51,6 +51,7 @@ import {
   makePass,
   meetGame,
   meetRangers,
+  PASSES_KEY,
   seeCards,
   seeItems,
   heldItemIds,
@@ -252,6 +253,8 @@ export function createPassStore({
   const filled = backfillPastHikes(storage, read.list);
   if (filled !== read.list) writePasses(storage, filled);
   let list = filled;
+  /** The saved passes as this window last knew them, to tell when another window wrote them. */
+  let known: string | null = null;
   let waiting: GameState | null = list.passes.length === 0 ? waitingAutosave(storage) : null;
   let active: string | null = null;
   let welcome: string | null = null;
@@ -266,9 +269,34 @@ export function createPassStore({
   });
   let snapshot = snapshotOf();
 
+  /**
+   * Another window of this browser may have saved the passes since: two
+   * windows on one computer (87, section 9) end a hike in the same instant,
+   * before the `storage` event comes. So a change is made to what's saved now.
+   */
+  const catchUp = () => {
+    const raw = savedText();
+    if (raw === null || raw === known) return;
+    const again = readPasses(storage, now());
+    if (again.broken || again.fresh) return;
+    known = raw;
+    list = again.list;
+    snapshot = snapshotOf();
+  };
+  const savedText = (): string | null => {
+    try {
+      return storage?.getItem(PASSES_KEY) ?? null;
+    } catch {
+      return null;
+    }
+  };
+
+  known = savedText();
+
   const commit = (next: PassList) => {
     list = next;
-    writePasses(storage, list);
+    // Refused by the browser, what's saved is still what it was.
+    if (writePasses(storage, list)) known = savedText();
     snapshot = snapshotOf();
     for (const l of listeners) l();
   };
@@ -279,6 +307,7 @@ export function createPassStore({
    * unlocked, a game met), it earns what it now meets (58, section 13).
    */
   const update = (id: string, change: (p: TrailPass) => TrailPass) => {
+    catchUp();
     const p = passOf(id);
     if (!p) return;
     const changed = change(p);
@@ -349,10 +378,7 @@ export function createPassStore({
   return {
     getSnapshot: () => snapshot,
     reload() {
-      const again = readPasses(storage, now());
-      if (again.broken || again.fresh) return;
-      list = again.list;
-      snapshot = snapshotOf();
+      catchUp();
       for (const l of listeners) l();
     },
     subscribe(listener) {
@@ -360,6 +386,7 @@ export function createPassStore({
       return () => listeners.delete(listener);
     },
     make(input, { activate = true } = {}) {
+      catchUp();
       const made = makePass(list, input, { now: now(), rand });
       if (!made.ok) return made;
       let pass = made.pass;
@@ -380,15 +407,18 @@ export function createPassStore({
       return { ok: true, list, pass };
     },
     edit(id, input) {
+      catchUp();
       const edited = editPass(list, id, input);
       if (edited.ok) commit(edited.list);
       return edited;
     },
     remove(id) {
+      catchUp();
       if (active === id) active = null;
       commit(deletePass(storage, list, id));
     },
     pick(id) {
+      catchUp();
       if (!passOf(id)) return;
       active = id;
       commit({ ...list, last: id });
@@ -404,11 +434,13 @@ export function createPassStore({
       return encodeSaveCode(pass, texts);
     },
     importCode(code, mode) {
+      catchUp();
       const added = importPass(storage, list, code, mode, rand);
       if (added.ok) commit(added.list);
       return added;
     },
     clearSlot(passId, slot) {
+      catchUp();
       commit(clearSlot(storage, list, passId, slot));
     },
     unlockHiker(passId, hikerId, key) {
