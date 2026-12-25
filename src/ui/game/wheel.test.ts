@@ -12,7 +12,14 @@ import {
   run,
   toNight,
 } from '../../engine/test/fixtures';
-import { actionForKey, extraActionFrom, ringFit, ringPlace, wheelActions } from './wheel';
+import {
+  actionForKey,
+  extraActionFrom,
+  ringFit,
+  ringPlace,
+  wheelActions,
+  wheelHint,
+} from './wheel';
 
 const W = BALANCE.ui.overhaul.wheel;
 const deg = (p: { dx: number; dy: number }) =>
@@ -205,6 +212,20 @@ describe('the round action wheel (42-phase-12e.md, section 9)', () => {
     hiker(after, 'ash').acted = true;
     const blocked = wheelActions(after, hiker(after, 'ash')).filter((a) => a.id !== 'abilities');
     expect(blocked.every((a) => !a.ready && a.text.length > 0)).toBe(true);
+  });
+});
+
+describe('the line over the wheel', () => {
+  const all = (ready: boolean[]) => ready.map((r) => ({ ready: r }));
+
+  it('says to pick while there is something to pick, with the keys on a computer', () => {
+    expect(wheelHint(all([true, false, true]), false)).toBe('Pick an action, or press 1 to 3.');
+    expect(wheelHint(all([false, true]), true)).toBe('Pick an action.');
+  });
+
+  it('with every action gray, points at the reasons instead', () => {
+    expect(wheelHint(all([false, false]), false)).toMatch(/Nothing to do right now\. Point/);
+    expect(wheelHint(all([false, false]), true)).toMatch(/Nothing to do right now\. Tap/);
   });
 });
 

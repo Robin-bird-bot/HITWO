@@ -483,6 +483,8 @@ export function CardReveal({
           '--bob-sec': `${R.bobSec}s`,
         } as CSSProperties
       }
+      // On a phone the dim runs to the screen's edges (ComputerBox).
+      data-wide-dim=""
       role="dialog"
       aria-modal="true"
       aria-label={label}

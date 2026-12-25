@@ -7,8 +7,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(15, 22, 19, 0.45);
-  backdrop-filter: blur(3px);
+  --dim: rgba(15, 22, 19, 0.45);
+  background: var(--dim);
+  --dim-blur: blur(3px);
+  backdrop-filter: var(--dim-blur);
 }
 
 .window {

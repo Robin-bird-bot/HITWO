@@ -90,7 +90,7 @@ export function WonderWindow({ state, tileId, onClose, onAccomplish }: WonderWin
   const biome = state.sectionIndex + 1;
 
   return (
-    <div className={styles.overlay} data-moved={!!translate}>
+    <div className={styles.overlay} data-dim-on="" data-moved={!!translate}>
       <Drift />
       <div
         ref={ref}

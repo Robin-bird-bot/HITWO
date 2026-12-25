@@ -424,7 +424,7 @@ export function PhoneSheet({
                     )))}
               {shown === 'prepare' && <PhoneCards>{cards}</PhoneCards>}
             </div>
-            <div className={styles.phonePlay}>
+            <div className={styles.phonePlay} data-again={(result && testMode) || undefined}>
               {result ? (
                 <>
                   <p className={styles.phoneResult} role="status">

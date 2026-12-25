@@ -18,6 +18,8 @@ describe('53 section 6: Who’s Playing? shows the moving background', () => {
   it('its window has no dim or blur over it, and a click on the swirl doesn’t leave', () => {
     expect(pickSource).toMatch(/<ParchWindow[\s\S]*?\bclear\b[\s\S]*?dimCloses=\{false\}/);
     expect(windowSource).toContain('data-clear={clear || undefined}');
-    expect(parchCss).toMatch(/\.dim\[data-clear\] \{\s*background: none;\s*backdrop-filter: none;/);
+    expect(parchCss).toMatch(
+      /\.dim\[data-clear\] \{\s*background: none;\s*box-shadow: none;\s*backdrop-filter: none;/,
+    );
   });
 });

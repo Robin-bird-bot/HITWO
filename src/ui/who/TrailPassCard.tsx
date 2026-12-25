@@ -249,7 +249,9 @@ export function PassForm({
               onClick={() => setGrid((g) => !g)}
             >
               <img src={portraitSrc(favorite)} alt="" draggable={false} />
-              <span>{hikerName(favorite)}</span>
+              <span data-long={hikerName(favorite).length > 9 || undefined}>
+                {hikerName(favorite)}
+              </span>
               <small>▾</small>
             </button>
           </div>

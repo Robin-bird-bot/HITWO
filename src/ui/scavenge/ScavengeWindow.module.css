@@ -440,6 +440,13 @@
   margin: 0 auto;
 }
 
+/* On the scene (a computer's window), the words under the cards are light, as the hint is. */
+.window .cards {
+  --text-muted: #e6dfcf;
+  --caption: var(--paper);
+  --caption-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
 .chooser {
   display: flex;
   flex-direction: column;
@@ -768,6 +775,12 @@
   color: var(--ink);
   outline: none;
   animation: sheetIn 0.25s ease-out;
+}
+
+/* The rarity's pips and name keep their colors: on the paper sheet they get a dark plate. */
+.sheet[data-phone] .cards {
+  --pips: rgba(29, 34, 32, 0.82);
+  --pips-room: 3px 7px;
 }
 
 @keyframes sheetIn {

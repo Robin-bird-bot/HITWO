@@ -1003,8 +1003,17 @@
   color: var(--text);
 }
 
+/* Three to a row, so no name is cut; the page's own list says what each does. */
+.column[data-phone] .weathers {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .column[data-phone] .weather {
   padding: 5px 1px;
+  font-size: 13px;
+}
+
+.column[data-phone] .weather b {
   font-size: 13px;
 }
 

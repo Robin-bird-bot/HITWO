@@ -222,21 +222,22 @@
 
 .faces {
   display: grid;
-  grid-template-columns: repeat(6, 38px);
-  gap: 7px;
+  /* 7 a row, so 49 hikers fit over the three lines (spec 91, section 8). */
+  grid-template-columns: repeat(7, 32px);
+  gap: 6px 6.5px;
   margin: 16px 0 14px;
   padding: 0;
   list-style: none;
 }
 
 .faces li {
-  width: 38px;
-  height: 38px;
+  width: 32px;
+  height: 32px;
 }
 
 .face {
-  width: 38px;
-  height: 38px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   border: 2px solid #0e0818;
   box-sizing: border-box;

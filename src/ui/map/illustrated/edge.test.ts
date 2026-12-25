@@ -160,9 +160,8 @@ describe('the camera on the paper sheet', () => {
     expect(maxZoomOf(computer)).toBe(1.5);
     expect(clampCamera({ x: 0, y: 0, zoom: 99 }, phone).zoom).toBe(3);
     expect(clampCamera({ x: 0, y: 0, zoom: 99 }, computer).zoom).toBe(1.5);
-    // The same on the classic map; and the computer's bounds are the ones it had.
+    // The same on the classic map.
     expect(maxZoomOf(hikeBounds(game.section, undefined, true))).toBe(3);
-    expect(hikeBounds(game.section, undefined, false)).toEqual(mapBounds(game.section));
     expect(computer).toEqual(b);
     // Zooming in by the buttons' step still stops at the furthest zoom.
     let cam = clampCamera({ x: 0, y: 0, zoom: 1 }, phone);

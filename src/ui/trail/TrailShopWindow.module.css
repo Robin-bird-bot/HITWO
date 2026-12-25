@@ -8,9 +8,11 @@
   position: absolute;
   inset: 0;
   z-index: var(--layer-windows);
-  background: rgba(14, 16, 14, 0.58);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
+  --dim: rgba(14, 16, 14, 0.58);
+  background: var(--dim);
+  --dim-blur: blur(3px);
+  backdrop-filter: var(--dim-blur);
+  -webkit-backdrop-filter: var(--dim-blur);
   display: flex;
   align-items: center;
   justify-content: center;

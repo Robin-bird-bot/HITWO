@@ -910,6 +910,13 @@ function Front({
  * The path tabs: the class glyph and Tier I badge, the class and the Tier I
  * step's name. In a party spot they pick the starting tree.
  */
+/** A path tab's trait name, and how much smaller a long one is set to fit one line. */
+const tabName = (sub: string): string => sub.replace(/^Starts with /, '');
+const tabLen = (sub: string): 'long' | 'longer' | undefined => {
+  const n = tabName(sub).length;
+  return n > 16 ? 'longer' : n > 12 ? 'long' : undefined;
+};
+
 function PathTabs({
   data,
   picked,
@@ -1000,7 +1007,7 @@ function PathTabs({
           <>
             {p.first && <StepShapeBadge stepId={p.first} size={22} />}
             <b>{p.cls ? CLASS_NAMES[p.cls] : p.name}</b>
-            <span>{p.sub.replace(/^Starts with /, '')}</span>
+            <span data-len={tabLen(p.sub)}>{tabName(p.sub)}</span>
           </>
         );
         const props = {

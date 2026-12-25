@@ -6,6 +6,7 @@
  */
 import {
   createContext,
+  Fragment,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -199,7 +200,13 @@ export function Scene({
             at={() => ({ x: BOARD.x, y: BOARD.y + BOARD.h / 2 + 22 })}
           >
             {board.map((line) => (
-              <i key={line}>{line}</i>
+              <i key={line}>
+                {line.split(' · ').map((part, i, all) => (
+                  <Fragment key={i}>
+                    <b>{i < all.length - 1 ? `${part} ·` : part}</b>{' '}
+                  </Fragment>
+                ))}
+              </i>
             ))}
           </Tag>
           {camp.hikers.filter(out).map((h) => (

@@ -165,15 +165,18 @@ export function PhoneHike(props: PhoneHikeProps) {
       />
       <MenuSquare open={open === 'menu'} onOpen={() => send({ kind: 'toggle', drawer: 'menu' })} />
       {extras && (
-        <div className={styles.extras}>
+        <div className={styles.extras} data-wheel={wheelOpen || undefined}>
           {/* Under the wheel's top button while it's open; the turn card says it then. */}
           {!wheelOpen && !online && <TurnChip state={state} phone />}
           {partyPlate({ position: 'relative', left: 'auto', top: 'auto' })}
-          <EndlessRows
-            state={state}
-            best={endlessBest}
-            style={{ position: 'relative', height: H.top.extrasHeight, boxSizing: 'border-box' }}
-          />
+          {/* Under the wheel's top button too. */}
+          {!wheelOpen && (
+            <EndlessRows
+              state={state}
+              best={endlessBest}
+              style={{ position: 'relative', height: H.top.extrasHeight, boxSizing: 'border-box' }}
+            />
+          )}
           {tracker && (
             <button
               type="button"

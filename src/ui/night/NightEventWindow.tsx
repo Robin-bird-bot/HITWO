@@ -74,6 +74,7 @@ export function NightEventWindow({
       role="dialog"
       aria-label={`Night event: ${name}`}
       data-small={small}
+      data-short={phoneStage || undefined}
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose();
       }}
@@ -162,6 +163,9 @@ export function NightEventWindow({
                 ▸ {s.text}
               </p>
             ))}
+          </div>
+          {/* Always in sight, however long the lines are (spec 91, section 8). */}
+          <div className={styles.foot}>
             <button ref={ok} type="button" className={styles.ok} onClick={onClose}>
               OK
             </button>

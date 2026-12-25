@@ -46,6 +46,17 @@ describe('glideCamera (70-phone-hike.md, sections 4 and 8)', () => {
     expect(land).toHaveBeenCalledTimes(1);
   });
 
+  it('a newer glide takes over, and the older one lands where it was', () => {
+    const store = createCameraStore({ x: 0, y: 0, zoom: 1 });
+    const [first, second] = [vi.fn(), vi.fn()];
+    glideCamera(store, { x: 100, y: 50, zoom: 1 }, 250, first);
+    glideCamera(store, { x: -60, y: 10, zoom: 1 }, 250, second);
+    for (let i = 0; i < 40; i++) tick();
+    expect(store.get()).toEqual({ x: -60, y: 10, zoom: 1 });
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(second).toHaveBeenCalledTimes(1);
+  });
+
   it('stops where it got to when stopped, without onLand', () => {
     const store = createCameraStore({ x: 0, y: 0, zoom: 1 });
     const land = vi.fn();

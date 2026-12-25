@@ -28,6 +28,13 @@
   text-overflow: ellipsis;
 }
 
+/* A long name (Boss & Gracie Muffin) takes two lines. */
+.headTitle[data-long] {
+  font-size: 15px;
+  line-height: 1.1;
+  white-space: normal;
+}
+
 .headSmall {
   margin-left: auto;
   font-size: 13px;

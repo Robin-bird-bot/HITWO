@@ -411,6 +411,14 @@
   white-space: nowrap;
 }
 
+/* A long name (Hello Kitty Bandaid): two lines. */
+.name[data-long] {
+  font-size: 10.5px;
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: normal;
+}
+
 .row {
   display: flex;
   align-items: center;

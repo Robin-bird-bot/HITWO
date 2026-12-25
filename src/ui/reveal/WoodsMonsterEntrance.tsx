@@ -574,6 +574,7 @@ export function WoodsMonsterEntrance({
       className={`${styles.root} ${FADE_IN}`}
       data-full-window=""
       data-version={version}
+      data-wide-dim=""
       style={{ ...fadeStyle(), left: win.left, top: win.top, width, height }}
       role="dialog"
       aria-modal="true"

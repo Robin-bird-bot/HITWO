@@ -118,6 +118,7 @@ export function TrailShopWindow({
   return (
     <div
       className={styles.overlay}
+      data-dim-on=""
       data-packs={shoppers.length ? '' : undefined}
       onPointerDown={(e) => e.target === e.currentTarget && onClose()}
     >

@@ -417,6 +417,16 @@ button.tab:hover {
   white-space: nowrap;
 }
 
+/* A long trait name, small enough for its tab's one line. */
+.tab span:last-child[data-len='long'] {
+  font-size: 8.4px;
+}
+
+.tab span:last-child[data-len='longer'] {
+  font-size: 7px;
+  letter-spacing: -0.01em;
+}
+
 /* A step's badge in its shape: diamond always on, circle usable, rounded square a toggle. */
 .badge {
   position: relative;
@@ -505,6 +515,8 @@ button.tab:hover {
   inset: 0;
   border-radius: inherit;
   overflow: hidden;
+  /* Safari lets a moving layer out of rounded corners; a clip path holds it. */
+  clip-path: inset(0 round 999px);
   isolation: isolate;
   pointer-events: none;
 }

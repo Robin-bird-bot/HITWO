@@ -31,7 +31,7 @@ export function ChallengeResult({
   const nothing = nothingHappenedLine(state, result, failed);
   const blue = card?.kind === 'opportunity';
   return (
-    <div className={styles.overlay}>
+    <div className={styles.overlay} data-dim-on="">
       <div
         className={styles.panel}
         role="dialog"

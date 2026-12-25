@@ -14,6 +14,7 @@ export function SmogNotice({ onClose }: { onClose(): void }) {
   return (
     <div
       className={screen.screen}
+      data-wide-dim=""
       role="dialog"
       aria-modal="true"
       aria-label="Smog"

@@ -40,6 +40,7 @@ export function PerfectionTrackerWindow({ state, onClose }: { state: GameState; 
   const t = perfectionTracker(state);
   return (
     <ParchWindow
+      overMap
       kicker="CUSTOM · HELPER"
       kickerColor={CUSTOM_COLOR}
       title="Perfection Tracker"

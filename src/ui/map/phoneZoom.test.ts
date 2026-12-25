@@ -9,6 +9,7 @@ import { BALANCE } from '../../config/balance';
 import { MAP_STYLE } from '../../config/mapStyle';
 import { STARTING_PARTY } from '../../content/characters';
 import { createGame } from '../../engine';
+import { ringFit } from '../game/wheel';
 import { freeArea } from '../phoneHike/layout';
 import { STAGE_BOX } from '../stage/fitStage';
 import { coverSize, stageCover } from './cameraStore';
@@ -16,13 +17,16 @@ import { hikeBounds, hikeFrame } from './hikeBounds';
 import {
   clampCamera,
   focusOn,
+  lastRowOf,
   mapBounds,
   maxZoomOf,
   minZoomOf,
   sheetBounds,
   startZoomOf,
+  tileCenter,
   viewCenter,
   viewOf,
+  worldToStage,
   ZOOM,
 } from './mapLayout';
 import { placeTools } from './mapTools';
@@ -84,7 +88,18 @@ describe('the old layout and a computer keep spec 68’s', () => {
     expect(b).toEqual(sheetBounds(sheet, MAP_STYLE.camera.fitMargin, MAP_STYLE.camera.edgePx));
     expect('startZoom' in b).toBe(false);
     expect(startZoomOf(b)).toBe(1);
-    expect(hikeBounds(game.section, undefined, false)).toEqual(mapBounds(game.section));
+    // The classic map: its tiles, with room under the trailhead for the action wheel.
+    const classic = hikeBounds(game.section, undefined, false);
+    expect({ ...classic, maxY: 0 }).toEqual({ ...mapBounds(game.section), maxY: 0 });
+    const start = tileCenter(
+      game.section.tiles[game.section.trailheadId]!,
+      lastRowOf(game.section),
+    );
+    const at = worldToStage(focusOn(start, 1, classic), start, classic);
+    expect(ringFit(at, viewOf(classic))).toEqual({ dx: 0, dy: 0 });
+    // Clear of the next-step button too (it starts 832 down the stage).
+    const { radius, sizes, fit } = BALANCE.ui.overhaul.wheel;
+    expect(at.y + radius + sizes.normal / 2 + fit.label).toBeLessThan(832);
     expect(maxZoomOf(b)).toBe(ZOOM.max);
   });
 });

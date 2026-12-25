@@ -178,7 +178,8 @@
   font: 400 19px/1.1 var(--font-slab);
   color: #2b2520;
   text-align: center;
-  white-space: nowrap;
+  /* A long name takes two lines, so two neighbors never touch. */
+  overflow-wrap: anywhere;
 }
 
 .reason {
@@ -434,11 +435,13 @@
   box-shadow: 0 5px 0 #2b2520;
 }
 
+/* On a small phone the right side gives way first, so the rules and games keep their room. */
 .phoneLeft {
   display: flex;
   flex-direction: column;
-  flex: 1;
+  flex: 1 1 486px;
   min-width: 0;
+  overflow: hidden auto;
 }
 
 .kicker {
@@ -525,7 +528,7 @@
 
 .sheet .name {
   margin-top: 3px;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .sheet .reason {
@@ -537,7 +540,17 @@
 }
 
 .sheet .rulesCol {
-  width: 284px;
+  flex: 0 1 284px;
+  min-width: 0;
+}
+
+/* The games keep their size, AND MORE on one line; the rules give way. */
+.sheet .rulesCol + * {
+  flex: none;
+}
+
+.sheet .more {
+  white-space: nowrap;
 }
 
 .sheet .rules {
@@ -581,8 +594,8 @@
 }
 
 .sheet .right {
-  flex: none;
-  width: 296px;
+  flex: 0 100 296px;
+  min-width: 252px;
   gap: 8px;
   margin-top: 0;
 }

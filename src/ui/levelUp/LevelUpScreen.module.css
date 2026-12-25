@@ -19,6 +19,11 @@
   animation: fade 0.3s ease-out both;
 }
 
+/* On a phone it runs past the box to the screen's edges (`data-wide-dim`). */
+.screen[data-wide-dim] .veil {
+  inset: 0 -800px;
+}
+
 /* ── The hiker and their XP ── */
 
 .portrait {

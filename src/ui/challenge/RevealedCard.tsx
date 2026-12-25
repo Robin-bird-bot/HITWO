@@ -41,7 +41,7 @@ export function RevealedCard({
   const outcome = card.kind === 'opportunity' ? (card.rewardText ?? []) : card.penaltyText;
 
   return (
-    <div className={styles.overlay} onPointerDown={onClose}>
+    <div className={styles.overlay} data-dim-on="" onPointerDown={onClose}>
       <div
         className={styles.panel}
         role="dialog"

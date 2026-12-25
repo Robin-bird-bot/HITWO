@@ -45,14 +45,11 @@ import { redrawForecast } from '../weather';
 
 const S = BALANCE.station;
 
-/** The resource packs Rocco's Random Resale can put in its bundles. */
-const PACKS: readonly ItemId[] = [
-  'forestPack',
-  'wildlifePack',
-  'riverPack',
-  'mountainPack',
-  'resourcePack',
-];
+/**
+ * The pack Rocco's Random Resale can put in its bundles: Phase 12c merged the
+ * node packs into the Resource Pack (37-item-tiers.md, section 7), which rolls its node.
+ */
+const PACK: ItemId = 'resourcePack';
 
 /** Item cards at this station (1 is the first checkpoint). */
 export function stationItemCount(checkpoint: number): number {
@@ -283,9 +280,9 @@ export function makeBundle(
   resource: ResourceId,
 ): BundleOffer {
   // A Custom hike's packs switched off aren't sold (56, section 9.6).
-  const packs = PACKS.filter((p) => !state.custom?.itemsOff.includes(p));
-  if (theme.bundles?.packs && packs.length && roll(state.rng, S.packChance)) {
-    const item = makeItem(state, pick(state.rng, packs), { prefix: 'shop' });
+  const packs = !state.custom?.itemsOff.includes(PACK);
+  if (theme.bundles?.packs && packs && roll(state.rng, S.packChance)) {
+    const item = makeItem(state, PACK, { prefix: 'shop' });
     return { kind: 'bundle', id, item, price: shopPrice(state, S.bundlePrice) };
   }
   return {

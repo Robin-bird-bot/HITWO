@@ -83,14 +83,19 @@
   position: absolute;
   inset: 0;
   z-index: var(--layer-windows);
-  background: rgba(10, 8, 6, 0.55);
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
+  --dim: rgba(10, 8, 6, 0.55);
+  --dim-blur: blur(2px);
+  background: var(--dim);
+  backdrop-filter: var(--dim-blur);
+  -webkit-backdrop-filter: var(--dim-blur);
+  /* Past the stage's edges, where nothing cuts it off (Who's Hiking on a phone). */
+  box-shadow: 0 0 0 2000px var(--dim);
 }
 
 /* A window that is a screen of its own: what's behind shows as it is. */
 .dim[data-clear] {
   background: none;
+  box-shadow: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }

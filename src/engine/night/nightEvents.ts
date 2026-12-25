@@ -289,16 +289,25 @@ function applyOutcome(
     (got && creature.lines?.[`${outcome.id}:${got.condition}`]) ??
     creature.lines?.[outcome.id] ??
     outcome.line;
+  // Kept from the condition (a trait, an item): nothing to say they are.
+  const none = !got && line.includes('{Condition}');
   return {
     hit: {
       hikerId: h.id,
       outcomeId: outcome.id,
-      text: fillLine(line, words),
-      chip: fillLine(outcome.chip, words),
+      text: fillLine(none ? withoutCondition(line) : line, words),
+      chip: fillLine(none ? '{stats}' : outcome.chip, words),
     },
     entered: result.entered,
   };
 }
+
+/** A line without the sentence that names the condition: "The raccoons bothered Mom all night." */
+const withoutCondition = (line: string): string =>
+  line
+    .split(/(?<=\.) /)
+    .filter((sentence) => !sentence.includes('{Condition}'))
+    .join(' ');
 
 /** Tonight's night event. Runs first in the camp step (or now, from the debug panel). */
 export function runNightEvent(state: GameState): void {

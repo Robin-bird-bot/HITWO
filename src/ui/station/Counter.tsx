@@ -202,7 +202,9 @@ function GoodSlot({
             </span>
           ) : null}
           <span className={shelf.kind}>{good.label}</span>
-          <b className={shelf.name}>{good.name.toUpperCase()}</b>
+          <b className={shelf.name} data-long={good.name.length > 14 || undefined}>
+            {good.name.toUpperCase()}
+          </b>
           <span className={shelf.row}>
             <span className={shelf.q}>{good.quality ? pips(good.quality) : (good.note ?? '')}</span>
             <span className={shelf.price}>

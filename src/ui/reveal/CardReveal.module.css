@@ -12,6 +12,8 @@
   position: absolute;
   inset: 0;
   background: #000;
+  /* On a phone the dim runs past the box to the screen's edges (`data-wide-dim`). */
+  box-shadow: 0 0 0 2000px #000;
   pointer-events: none;
 }
 

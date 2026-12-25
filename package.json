@@ -12,7 +12,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "tutorial:script": "WRITE_TUTORIAL=1 vitest run src/tutorial/export.test.ts",
+    "playthrough": "node tools/playthrough.mjs",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

@@ -581,6 +581,42 @@
   color: #f8f0dd;
 }
 
+/*
+ * A bubble beside a wide ranger (the Businessman, Wink) is narrow: its answers and its
+ * market fit one row each, so it stays clear of the SHOP and WORKBENCH tabs.
+ */
+.talk {
+  container-type: inline-size;
+}
+
+@container (max-width: 450px) {
+  .options {
+    gap: 5px;
+  }
+
+  .talk .option {
+    gap: 5px;
+    padding: 0 7px;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+  }
+
+  .chips {
+    gap: 3px;
+  }
+
+  .talk .chip {
+    gap: 1px;
+    padding: 0 3px 0 1px;
+    font-size: 12px;
+  }
+
+  .talk .chip img {
+    width: 18px;
+    height: 18px;
+  }
+}
+
 /* Where the bubble was, at its right end (set in code). */
 .talkAgain {
   position: absolute;

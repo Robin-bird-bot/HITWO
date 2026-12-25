@@ -98,7 +98,9 @@ export function Packs({
             <span className={look.body} aria-hidden="true" />
             <div className={look.flap}>
               <HikerPortrait art="list" hikerId={h.id} className={look.badge} />
-              <span className={look.name}>{h.name.toUpperCase()}</span>
+              <span className={look.name} data-long={h.name.length > 10 || undefined}>
+                {h.name.toUpperCase()}
+              </span>
               <span className={look.bagCount}>
                 BAG {h.inventory.bag.length}/{slots}
               </span>
@@ -132,7 +134,13 @@ export function Packs({
                 );
               })}
             </div>
-            <div className={look.res}>
+            <div
+              className={look.res}
+              // Six kinds and more: smaller, so two rows stay on the pack.
+              data-many={
+                Object.values(h.inventory.resources).filter(Boolean).length > 5 || undefined
+              }
+            >
               {Object.entries(h.inventory.resources).map(([id, n]) => {
                 if (!n) return null;
                 const open = { hikerId: h.id, resource: id };

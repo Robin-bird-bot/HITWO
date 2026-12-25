@@ -50,6 +50,7 @@ import {
 } from './posters';
 import { BIOMES, type BaseBiome } from '../../content/biomes';
 import { runnerColors } from '../loading/runner';
+import { useFit } from '../hikers/fitText';
 
 const IB = BALANCE.challenges.infoboard;
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
@@ -267,11 +268,15 @@ export function InfoboardWindow({ state, dispatch, onClose, onShow }: Props) {
   const tipSpot = tipPoster ? spots[posters.indexOf(tipPoster)] : undefined;
   const foundTile = reveal ? board.found[reveal.at] : undefined;
   const biome = BIOMES[state.section.biome].caps;
+  // A long biome's name shrinks to stay on the sign, clear of its two bolts.
+  const signRef = useRef<HTMLHeadingElement>(null);
+  useFit(signRef, biome, { mode: 'width', min: 28, pad: 104 });
 
   const notes = posters.length <= 6;
   return (
     <div
       className={styles.root}
+      data-dim-on=""
       style={TEX_VARS}
       data-picking={picking || undefined}
       role="dialog"
@@ -367,7 +372,7 @@ export function InfoboardWindow({ state, dispatch, onClose, onShow }: Props) {
       </div>
 
       <div className={styles.sign}>
-        <h1>{biome} TRAILHEAD</h1>
+        <h1 ref={signRef}>{biome} TRAILHEAD</h1>
         <p>TRAIL INFORMATION</p>
         <Bolt style={{ left: 20, top: 41 }} />
         <Bolt style={{ right: 20, top: 41 }} />

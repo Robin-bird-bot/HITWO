@@ -416,7 +416,8 @@
 
 .lrow {
   display: grid;
-  grid-template-columns: 34px 64px 1fr;
+  /* Wide enough for the longest word in a name (Showqueen). */
+  grid-template-columns: 34px 88px 1fr;
   align-items: center;
   gap: 10px;
 }
@@ -1484,6 +1485,12 @@
   margin-top: 3px;
 }
 
+/* What it does is never cut: a long one takes two lines. */
+.phoneCards .does {
+  line-height: 1.2;
+  white-space: normal;
+}
+
 .phoneCards .slots {
   flex: none;
 }
@@ -1520,6 +1527,22 @@
   background: #fbf4e2;
   color: #2a2420;
   font-size: 17px;
+}
+
+/* After a practice game, two buttons share the row with the result: the way back wraps. */
+.phonePlay[data-again] .phoneGo {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 18px;
+}
+
+.phonePlay[data-again] .phoneSecondary {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
 }
 
 .phoneSecondary[data-on] {

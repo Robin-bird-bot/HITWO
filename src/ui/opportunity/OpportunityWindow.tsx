@@ -103,7 +103,7 @@ export function OpportunityWindow({
   };
 
   return (
-    <div className={parch.dim}>
+    <div className={parch.dim} data-dim-on="">
       <div
         role="dialog"
         aria-modal="true"

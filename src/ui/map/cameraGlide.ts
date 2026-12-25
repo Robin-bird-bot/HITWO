@@ -20,10 +20,13 @@ export function glideStep(from: Camera, to: Camera, t: number): Camera {
   };
 }
 
+/** The newest glide of each camera: an older one gives way to it. */
+const newest = new WeakMap<CameraStore, object>();
+
 /**
  * Glides the store's camera to `to` over `ms` (at once when `ms` is 0, or
  * under reduced motion), then calls `onLand`. If something else moves the
- * camera meanwhile (a pan or pinch, CENTRE), the glide gives way there and
+ * camera meanwhile (a pan or pinch, CENTRE, a newer glide), the glide gives way there and
  * `onLand` is called at once. Returns a stop: the camera stays where it got
  * to, and `onLand` isn't called.
  */
@@ -38,12 +41,16 @@ export function glideCamera(
     onLand();
     return () => {};
   }
-  const from = store.get();
+  const me = {};
+  newest.set(store, me);
+  let from = store.get();
   // The camera this glide last put in the store: any other means someone else moved it.
   let mine = from;
   let start = -1;
   let frame = requestAnimationFrame(function step(now) {
-    if (store.get() !== mine) {
+    // It sets off from wherever the camera is by then, which an older glide may have moved.
+    if (start < 0) mine = from = store.get();
+    if (newest.get(store) !== me || store.get() !== mine) {
       frame = 0;
       onLand();
       return;

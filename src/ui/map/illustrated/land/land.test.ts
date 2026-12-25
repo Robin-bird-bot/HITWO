@@ -222,6 +222,16 @@ describe('names (section 10)', () => {
     expect(all.length).toBeGreaterThan(5);
     expect(new Set(all).size).toBe(all.length);
   });
+
+  it('a name in two lists (Lava Butte: a lookout and a peak) is on a map once', () => {
+    const land = buildLand(trail(31).input);
+    const twice = ['Lava Butte', 'Spencer Butte', 'Sheep Rock'];
+    const kinds = Object.keys(OREGON_NAMES) as (keyof typeof OREGON_NAMES)[];
+    const lists = Object.fromEntries(kinds.map((k) => [k, twice])) as typeof OREGON_NAMES;
+    const names = buildFeatures(land, lists).places.map((p) => p.name);
+    expect(names.length).toBeGreaterThan(1);
+    expect(new Set(names).size).toBe(names.length);
+  });
 });
 
 describe('the reveal mask (section 6)', () => {

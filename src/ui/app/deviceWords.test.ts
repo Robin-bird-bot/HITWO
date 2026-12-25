@@ -60,6 +60,12 @@ const BOTH: readonly { file: string; text: string }[] = [
 /** Constants in word files, and where each is shown switched by device. */
 const WRAPPED: readonly { file: string; text: string; shown: string; use: RegExp }[] = [
   {
+    file: '/src/ui/app/lookSettings.ts',
+    text: "'Cards are dealt face down. Click to flip.'",
+    shown: '/src/ui/panels/TopBar.tsx',
+    use: /deviceLine\(look\.choices/,
+  },
+  {
     file: '/src/ui/together/trailhead/trailheadWords.ts',
     text: 'Click a box to give that hiker',
     shown: '/src/ui/together/trailhead/SettingsBoard.tsx',

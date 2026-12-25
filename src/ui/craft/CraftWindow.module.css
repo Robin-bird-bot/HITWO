@@ -4,8 +4,10 @@
   position: absolute;
   inset: 0;
   z-index: var(--layer-windows);
-  background: rgba(20, 14, 8, 0.4);
-  backdrop-filter: blur(2px);
+  --dim: rgba(20, 14, 8, 0.4);
+  background: var(--dim);
+  --dim-blur: blur(2px);
+  backdrop-filter: var(--dim-blur);
 }
 
 /* ── The window (35-ui-overhaul.md, section 6): paper with a double ink border ── */

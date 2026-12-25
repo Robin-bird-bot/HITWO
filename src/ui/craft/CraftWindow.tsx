@@ -158,7 +158,7 @@ export function CraftWindow(props: CraftWindowProps) {
   };
 
   return (
-    <div className={styles.overlay}>
+    <div className={styles.overlay} data-dim-on="">
       <section
         ref={ref}
         className={styles.window}

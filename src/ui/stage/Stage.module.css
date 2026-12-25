@@ -2,6 +2,8 @@
   position: fixed;
   inset: 0;
   overflow: hidden;
+  /* Not even by a script or by focus: a hidden box can still be scrolled, a clipped one can't. */
+  overflow: clip;
   background: var(--page);
 }
 
@@ -21,8 +23,9 @@
   overflow: visible;
 }
 
-/* The trail recap fills the window on a computer too (80, section 1.3). */
-.stage:has([data-full-window]) {
+/* The trail recap fills the window on a computer too (80, section 1.3), as Who's Hiking's dim does. */
+.stage:has([data-full-window]),
+.stage:has(main[data-wide-dim]) {
   overflow: visible;
 }
 

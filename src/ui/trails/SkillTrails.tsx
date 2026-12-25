@@ -89,7 +89,11 @@ export function SkillTrails({
   const rolled = since === null ? undefined : rolledSince(state, hiker.id, since);
 
   return (
-    <div className={full ? styles.full : styles.backdrop} onClick={full ? undefined : onClose}>
+    <div
+      className={full ? styles.full : styles.backdrop}
+      data-dim-on={full ? undefined : ''}
+      onClick={full ? undefined : onClose}
+    >
       {note && !full && (
         <div className={styles.startNote} style={{ top: (1000 - height) / 2 - 44 }} role="note">
           {note}
