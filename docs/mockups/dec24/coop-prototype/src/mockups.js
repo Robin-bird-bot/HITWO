@@ -427,7 +427,6 @@ const SP_SHAPES = {
   step: (x, y) => (y > 0.3 && x > -0.9) || (y > -0.3 && x > -0.3) || (y > -0.9 && x > 0.3),
   crescent: (x, y) => x * x + y * y < 0.85 && (x - 0.4) ** 2 + (y + 0.2) ** 2 > 0.45,
 };
-const SP_GELS = { amber: '#E6C13D', teal: '#3FB8B0', violet: '#8B5CB8' };
 function mockShadow(cv) {
   const { c, cv: sc } = lowRes(320, 240);
   // The tent wall, lit from the lantern below.
@@ -440,64 +439,49 @@ function mockShadow(cv) {
   }
   PX.line(c, 16, 168, 60, 0, G[1], 3); PX.line(c, 304, 168, 260, 0, G[1], 3); PX.r(c, 0, 166, 320, 3, G[1]);
   for (let k = 0; k < 9; k++) PX.r(c, 40 + k * 30, 0, 1, 166, 'rgba(82,101,63,0.25)');
-  // The target: Mom's parts at the back in amber, Wyatt's in front in teal.
-  // Where they overlap, the front color shows: that's how to tell who's in front.
+  // The target at Tier IV: four parts that overlap, so it's hard to tell where one hand ends.
   const target = [
-    { x: 192, y: 86, s: 'disc', gel: 'amber', layer: 0 },
-    { x: 232, y: 104, s: 'wedge', gel: 'amber', layer: 0 },
-    { x: 170, y: 82, s: 'arch', gel: 'teal', layer: 1 },
-    { x: 214, y: 116, s: 'bar', gel: 'teal', layer: 1 },
+    { x: 170, y: 82, s: 'arch' }, { x: 214, y: 116, s: 'bar' },
+    { x: 192, y: 86, s: 'disc' }, { x: 232, y: 104, s: 'wedge' },
   ];
   const inPart = (p, x, y) => { const u = (x - p.x) / 22, v = (y - p.y) / 22; return Math.abs(u) <= 1 && Math.abs(v) <= 1 && SP_SHAPES[p.s](u, v); };
-  const topAt = (parts, x, y) => { let top = null; parts.forEach((p) => { if (inPart(p, x, y) && (!top || p.layer >= top.layer)) top = p; }); return top; };
+  const inAny = (parts, x, y) => parts.some((p) => inPart(p, x, y));
   for (let y = 50; y < 150; y++) for (let x = 130; x < 270; x++) {
-    const top = topAt(target, x, y);
-    if (!top) continue;
-    const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => topAt(target, x + dx, y + dy) !== top);
-    if (edge && (x + y) % 3 === 0) PX.r(c, x, y, 1, 1, mix(SP_GELS[top.gel], G[0], 0.45));
-    else if (!edge && (x + y) % 4 === 0) PX.r(c, x, y, 1, 1, mix(SP_GELS[top.gel], G[9], 0.35));
+    if (!inAny(target, x, y)) continue;
+    const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => !inAny(target, x + dx, y + dy));
+    if (edge && (x + y) % 3 === 0) PX.r(c, x, y, 1, 1, G[3]);
+    else if (!edge && (x + y) % 5 === 0) PX.r(c, x, y, 1, 1, G[7]);
   }
-  // What the hands cast now: Mom's are right; Wyatt took amber, but he's in front.
-  const now = [
-    { x: 192, y: 86, s: 'disc', gel: 'amber', layer: 0 },
-    { x: 232, y: 104, s: 'wedge', gel: 'amber', layer: 0 },
-    { x: 170, y: 82, s: 'arch', gel: 'amber', layer: 1 },
-  ];
+  // What the hands cast now: three parts in, and Mom's wedge is a fan.
+  const now = [{ x: 170, y: 82, s: 'arch' }, { x: 192, y: 86, s: 'disc' }, { x: 232, y: 104, s: 'fan' }];
   for (let y = 50; y < 150; y++) for (let x = 130; x < 270; x++) {
-    const top = topAt(now, x, y);
-    if (!top) continue;
-    const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => topAt(now, x + dx, y + dy) !== top);
-    PX.r(c, x, y, 1, 1, edge ? mix(SP_GELS[top.gel], G[0], 0.6) : mix(SP_GELS[top.gel], G[1], 0.3));
+    if (!inAny(now, x, y)) continue;
+    const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => !inAny(now, x + dx, y + dy));
+    PX.r(c, x, y, 1, 1, edge ? G[0] : G[2]);
   }
-  // MAKE THIS: the target in full color, small, so the overlaps are easy to read.
+  // MAKE THIS: the target, small and solid, so its outline is easy to read.
   PX.r(c, 64, 8, 66, 58, G[1]); PX.r(c, 66, 10, 62, 54, G[9]);
-  for (let y = 0; y < 50; y++) for (let x = 0; x < 58; x++) {
-    const top = topAt(target, 140 + x * 2.2, 54 + y * 2.2);
-    if (top) PX.r(c, 68 + x, 12 + y, 1, 1, SP_GELS[top.gel]);
-  }
-  // The lantern, and the hikers between it and the wall: Wyatt near the lantern (in front), Mom by the wall (behind).
+  for (let y = 0; y < 50; y++) for (let x = 0; x < 58; x++) if (inAny(target, 140 + x * 2.2, 54 + y * 2.2)) PX.r(c, 68 + x, 12 + y, 1, 1, G[2]);
+  // The lantern, and the hikers in front of it.
   PX.r(c, 154, 150, 12, 14, G[1]); PX.r(c, 156, 152, 8, 10, G[9]); PX.r(c, 158, 146, 4, 4, G[1]);
   PX.hiker(c, 128, 152, PLAYERS[0].color);
-  PX.hiker(c, 250, 132, PLAYERS[1].color);
-  // Wyatt's tray: a shape for each hand, and one gel for both.
+  PX.hiker(c, 184, 152, PLAYERS[1].color);
+  // Wyatt's tray: a shape for each hand.
   PX.r(c, 0, 170, 320, 70, G[1]);
   const shapes = ['arch', 'wedge', 'disc', 'bar', 'hook', 'fan', 'step', 'crescent'];
   ['LEFT', 'RIGHT'].forEach((hand, h) => {
     const y = 176 + h * 32;
-    PX.r(c, 4, y, 262, 28, G[2]);
+    PX.r(c, 4, y, 312, 28, G[2]);
     shapes.forEach((sname, i) => {
-      const x = 46 + i * 26, on = (h === 0 && sname === 'arch') || (h === 1 && sname === 'bar');
+      const x = 56 + i * 32, on = (h === 0 && sname === 'arch') || (h === 1 && sname === 'bar');
       PX.r(c, x, y + 3, 22, 22, on ? G[9] : G[1]);
       PX.mask(c, x + 3, y + 6, 16, 16, SP_SHAPES[sname], on ? G[1] : G[7]);
     });
   });
-  PX.r(c, 270, 176, 46, 60, G[2]);
-  [['amber', 186, true], ['teal', 210, false]].forEach(([name, y, on]) => { PX.r(c, 278, y, 30, 20, on ? G[9] : G[1]); PX.r(c, 281, y + 3, 24, 14, SP_GELS[name]); });
   stage(cv, [{ sc, hud: ['SHADOW PUPPETS', 'SHAPES 1 OF 4', 0.6, 'TIER IV'],
-    foot: [{ color: PLAYERS[0].color, text: "WYATT'S SCREEN · IN FRONT · ARCH, BAR · AMBER" }, { color: PLAYERS[1].color, text: 'MOM · BEHIND · DISC, WEDGE · AMBER' }],
-    tags: [['MAKE THIS', 97, 72], ['IN FRONT', 134, 142, PLAYERS[0].color], ['BEHIND', 256, 122, PLAYERS[1].color], ['WRONG GEL: THE FRONT COLOR IS TEAL', 196, 40]] }], 3);
+    foot: [{ color: PLAYERS[0].color, text: "WYATT'S SCREEN · ARCH, BAR" }, { color: PLAYERS[1].color, text: 'MOM · DISC, FAN' }],
+    tags: [['MAKE THIS', 97, 72], ['WRONG SHAPE', 246, 134], ['BAR: NOT PLACED YET', 214, 40]] }], 3);
   const d = cv.getContext('2d');
   MK.text(d, 'LEFT HAND', 10 * 3, 44 + 190 * 3, 13, G[9]);
   MK.text(d, 'RIGHT HAND', 10 * 3, 44 + 222 * 3, 13, G[9]);
-  MK.text(d, 'GEL', 283 * 3, 44 + 181 * 3, 12, G[9]);
 }

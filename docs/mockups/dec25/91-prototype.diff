@@ -1,0 +1,368 @@
+diff --git a/public/assets/audio/manifest.json b/public/assets/audio/manifest.json
+index 1b52907c..3ba976ec 100644
+--- a/public/assets/audio/manifest.json
++++ b/public/assets/audio/manifest.json
+@@ -1374,6 +1374,13 @@
+    "bus": "ui",
+    "status": "made"
+   },
++  "talk.trader": {
++   "files": [
++    "talk-trader"
++   ],
++   "bus": "ui",
++   "status": "made"
++  },
+   "station.leave": {
+    "files": [
+     "station-leave"
+diff --git a/public/assets/audio/music/manifest.json b/public/assets/audio/music/manifest.json
+index 9c403315..fdc858ae 100644
+--- a/public/assets/audio/music/manifest.json
++++ b/public/assets/audio/music/manifest.json
+@@ -261,6 +261,10 @@
+     },
+     "opportunity": { "bpm": 127.5, "beatsPerBar": 4, "bars": 8, "firstBeat": 0.2782, "loopStart": 9.69, "loopEnd": 24.7488, "versions": { "main": "ut-its-showtime" } },
+     "spooky": { "bpm": 121.906, "beatsPerBar": 4, "bars": 12, "firstBeat": 0.1, "loopStart": 23.7248, "loopEnd": 47.3495, "versions": { "main": "ut-spookwave" } },
+-    "woodsAwait": { "bpm": 71.003, "beatsPerBar": 4, "bars": 48, "firstBeat": 0.2842, "loopStart": 18.875, "loopEnd": 181.1221, "versions": { "main": "the-woods-await" } }
++    "woodsAwait": { "bpm": 71.003, "beatsPerBar": 4, "bars": 48, "firstBeat": 0.2842, "loopStart": 18.875, "loopEnd": 181.1221, "versions": { "main": "the-woods-await" } },
++    "woodsWelcome": { "bpm": 149.533, "beatsPerBar": 4, "bars": 66, "firstBeat": 0.1571, "loopStart": 22.5001, "loopEnd": 128.4296, "versions": { "main": "the-woods-welcome" } },
++    "nightmareAshes": { "bpm": 103.003, "beatsPerBar": 4, "bars": 56, "firstBeat": 0.0494, "loopStart": 11.6995, "loopEnd": 142.181, "versions": { "day": "sv-volcano-mines" } },
++    "nightmareEmbers": { "bpm": 144.01, "beatsPerBar": 4, "bars": 56, "firstBeat": 0.2205, "loopStart": 25.2111, "loopEnd": 118.5379, "versions": { "day": "the-burnt-forest" } },
++    "nightmareBlaze": { "bpm": 145.537, "beatsPerBar": 4, "bars": 64, "firstBeat": 0.3014, "loopStart": 67.7036, "loopEnd": 173.2441, "versions": { "day": "lava-rumble" } }
+   }
+ }
+diff --git a/src/audio/music.ts b/src/audio/music.ts
+index 5c3a0638..b00e89a7 100644
+--- a/src/audio/music.ts
++++ b/src/audio/music.ts
+@@ -20,7 +20,7 @@ import type { BiomeId, WeatherId } from '../engine';
+ import { MINIGAMES } from '../minigames/catalog';
+ import type { MinigameCategory, Tier } from '../minigames/types';
+ import { BIOMES, type BaseBiome } from '../content/biomes';
+-import { areaDef } from '../content/areas';
++import { AREAS, areaDef } from '../content/areas';
+ 
+ const M = BALANCE.audio.music;
+ 
+@@ -152,6 +152,8 @@ export interface MusicScene {
+   game?: string;
+   tier?: Tier;
+   boss?: boolean;
++  /** The Woods Monster's gift: The Woods Welcome in place of The Woods Await (91, section 2.2). */
++  gift?: true;
+   /** A night event's group. */
+   group?: 'nuisance' | 'danger' | 'eerie';
+   /**
+@@ -301,15 +303,15 @@ function tierPiece(game: string, category: MinigameCategory, tier: Tier = 1): st
+ /**
+  * The pieces a minigame could play, best first: its own, The Woods Await for
+  * the Woods Monster (84-woods-monster-entrance-gift-and-song.md, section 6),
+- * its tier's, then its group's.
++ * or The Woods Welcome for his gift (91, section 2.2), its tier's, then its group's.
+  */
+-export function minigamePieces(game: string, boss = false, tier?: Tier): string[] {
++export function minigamePieces(game: string, boss = false, tier?: Tier, gift = false): string[] {
+   if (SILENT_GAMES.includes(game)) return [];
+   const category = MINIGAMES.find((m) => m.id === game)?.category;
+   const byTier = category ? tierPiece(game, category, tier) : undefined;
+   return [
+     ...(OWN_PIECE[game] ?? []),
+-    ...(boss && game === 'dodge' ? ['woodsAwait'] : []),
++    ...(boss && game === 'dodge' ? (gift ? ['woodsWelcome', 'woodsAwait'] : ['woodsAwait']) : []),
+     ...(byTier ? [byTier] : []),
+     ...(category ? [GROUP_PIECE[category]] : []),
+   ];
+@@ -338,7 +340,7 @@ export function piecesFor(scene: MusicScene): string[] {
+     case 'shop':
+       return [scene.place, 'andante'];
+     case 'minigame':
+-      return scene.game ? minigamePieces(scene.game, scene.boss, scene.tier) : [];
++      return scene.game ? minigamePieces(scene.game, scene.boss, scene.tier, scene.gift) : [];
+     case 'nightEvent':
+       return scene.group ? [NIGHT_PIECE[scene.group]] : [];
+     default:
+@@ -460,10 +462,14 @@ export function planMusic(
+   };
+ }
+ 
++/** Black Diamond's songs, one per area (91, section 2.1): the weather never touches them. */
++const AREA_PIECES: ReadonlySet<string> = new Set(AREAS.map((a) => a.music));
++
+ /**
+  * The weather's touch on whatever is playing: a filter sweep in wind, a
+  * wobble in heat. Off while that weather's own song is the piece
+- * (40-music-placeholders.md, section 4.1), so they don't fight it.
++ * (40-music-placeholders.md, section 4.1), so they don't fight it, and off
++ * for Black Diamond's songs (91, section 2.1).
+  */
+ export function weatherEffects(
+   weather: WeatherId | undefined,
+@@ -472,7 +478,9 @@ export function weatherEffects(
+   sweep: boolean;
+   wobble: boolean;
+ } {
+-  const ownSong = weather !== undefined && piece !== undefined && WEATHER_PIECE[weather] === piece;
++  const ownSong =
++    piece !== undefined &&
++    ((weather !== undefined && WEATHER_PIECE[weather] === piece) || AREA_PIECES.has(piece));
+   return {
+     sweep: weather === 'wind' && !ownSong,
+     wobble: weather === 'heatwave' && !ownSong,
+diff --git a/src/content/artGallery.ts b/src/content/artGallery.ts
+index 7773bcc9..f4398309 100644
+--- a/src/content/artGallery.ts
++++ b/src/content/artGallery.ts
+@@ -47,6 +47,8 @@ export interface ArtRanger {
+   stations: readonly StationTheme[];
+   /** The theme ids that count as meeting them (`record.metRangers`). */
+   metBy: readonly string[];
++  /** A portrait of their own when they keep no station: the Trader's (91, section 3). */
++  portrait?: string;
+ }
+ 
+ /** The Traveling Trader's id in `record.metRangers`. */
+@@ -68,7 +70,7 @@ export const ART_RANGERS: readonly ArtRanger[] = [
+     }
+     return out;
+   }, []),
+-  { id: TRADER_ID, name: 'Traveling Trader', stations: [], metBy: [TRADER_ID] },
++  { id: TRADER_ID, name: 'Allen', stations: [], metBy: [TRADER_ID], portrait: 'trader-allen' },
+ ];
+ 
+ /** Every id the RANGERS section counts as met (for the DEV code). */
+diff --git a/src/content/items/trinkets.ts b/src/content/items/trinkets.ts
+index 941cfc51..18d13a4c 100644
+--- a/src/content/items/trinkets.ts
++++ b/src/content/items/trinkets.ts
+@@ -37,14 +37,14 @@ function catalogue(
+   name: string,
+   type: 'tool' | 'food' | 'clothes' | 'shelter',
+   what: string,
++  art: string,
+ ) {
+   return trinket({
+     id,
+     name,
+     tier: CAT.tier as ItemTier,
+     trinket: 'keep',
+-    // Placeholder art until Wyatt's: the Instruction Manual's book.
+-    art: 'instruction-manual',
++    art,
+     text: `While carried: craft ${what} one tier higher (at Quality ${CAT.quality} or less).${MANA}`,
+     hooks: { craftTierBonus: (t) => (t === type ? 1 : 0) },
+   });
+@@ -285,10 +285,10 @@ export const TRINKETS: readonly ItemDef[] = [
+     use: { target: 'self', skillPoints: YT },
+   }),
+   // ── Phase 12e: the catalogues ──
+-  catalogue('homeDepotCatalogue', 'Home Depot Catalogue', 'tool', 'Tools'),
+-  catalogue('cookBook', 'Cook Book', 'food', 'Food'),
+-  catalogue('macysCatalogue', 'Macy’s Catalogue', 'clothes', 'Clothes'),
+-  catalogue('ikeaCatalogue', 'Ikea Catalogue', 'shelter', 'Shelters'),
++  catalogue('homeDepotCatalogue', 'Home Depot Catalogue', 'tool', 'Tools', 'home-depot-catalogue'),
++  catalogue('cookBook', 'Cook Book', 'food', 'Food', 'cook-book'),
++  catalogue('macysCatalogue', 'Macy’s Catalogue', 'clothes', 'Clothes', 'macys-catalogue'),
++  catalogue('ikeaCatalogue', 'Ikea Catalogue', 'shelter', 'Shelters', 'ikea-catalogue'),
+   // ── Dec 7: Magic Dust and Magic Hammer ──
+   trinket({
+     id: 'magicDust',
+@@ -298,7 +298,7 @@ export const TRINKETS: readonly ItemDef[] = [
+     mana: DUST.mana,
+     manaPer: 'craft',
+     // Placeholder art: the Star's.
+-    art: 'star',
++    art: 'magic-dust',
+     values: { q: DUST.quality },
+     text: 'Everything this hiker crafts is +{q} Quality. Uses 1 Mana a craft.',
+     hooksAt: (v, self) => ({
+@@ -326,7 +326,7 @@ export const TRINKETS: readonly ItemDef[] = [
+     mana: HAMMER.mana,
+     manaPer: 'craft',
+     // Placeholder art: the Pickaxe's.
+-    art: 'pickaxe',
++    art: 'magic-hammer',
+     text: `Everything this hiker crafts is ${HAMMER_TIERS}. Uses 1 Mana a craft.`,
+     hooksAt: (_v, self) => ({
+       // Crafting never makes a V (37-item-tiers.md): a card already at IV stays IV.
+diff --git a/src/content/posters.ts b/src/content/posters.ts
+index 4d74c1b7..b25306f6 100644
+--- a/src/content/posters.ts
++++ b/src/content/posters.ts
+@@ -112,6 +112,9 @@ export const POSTER_KEYS: readonly string[] = [
+   'trail-blocked--river',
+   'trail-blocked--animals',
+   'sketchy-bridge',
++  // Dec 24 (91-final-clean-up.md, section 4): stand-ins from his entrance's art.
++  'woods-monster',
++  'woods-monster-gift',
+ ];
+ 
+ const HAS_POSTER = new Set(POSTER_KEYS);
+diff --git a/src/ui/gallery/ArtSections.tsx b/src/ui/gallery/ArtSections.tsx
+index b8b5eb36..4e015cde 100644
+--- a/src/ui/gallery/ArtSections.tsx
++++ b/src/ui/gallery/ArtSections.tsx
+@@ -45,9 +45,9 @@ type Section = Exclude<ArtSection, 'posters'>;
+ const A = BALANCE.ui.artGallery;
+ const STILLS: ReadonlySet<string> = new Set(BALANCE.ui.menu.stills);
+ 
+-/** A ranger's portrait, or the Trader's `?` shape. */
++/** A ranger's portrait (the Trader's is his own), or a `?` shape. */
+ export function RangerArt({ ranger }: { ranger: ArtRanger }) {
+-  const portrait = ranger.stations[0]?.shopkeeper.portrait;
++  const portrait = ranger.stations[0]?.shopkeeper.portrait ?? ranger.portrait;
+   return portrait ? (
+     <img src={asset(`shopkeepers/${portrait}.png`)} alt="" draggable={false} />
+   ) : (
+diff --git a/src/ui/reveal/WoodsMonsterEntrance.tsx b/src/ui/reveal/WoodsMonsterEntrance.tsx
+index 65e1c006..557339bc 100644
+--- a/src/ui/reveal/WoodsMonsterEntrance.tsx
++++ b/src/ui/reveal/WoodsMonsterEntrance.tsx
+@@ -62,7 +62,7 @@ import {
+   type MonsterMarks,
+   type MonsterOptions,
+ } from './monsterTimeline';
+-import { HIS_SONG } from './monsterSong';
++import { HIS_GIFT_SONG, HIS_SONG } from './monsterSong';
+ import { createVhs, drawStatic, vhsCopy, type Vhs } from './vhs';
+ import styles from './WoodsMonsterEntrance.module.css';
+ 
+@@ -223,13 +223,13 @@ export function WoodsMonsterEntrance({
+       sprites.current.set(name, img);
+     }
+     // His song is long: decoding starts now, for the moment he comes (75, section 1).
+-    musicPlayer.preload('woodsAwait');
++    musicPlayer.preload(version === 'gift' ? 'woodsWelcome' : 'woodsAwait');
+     const go = () => {
+       ready.current = true;
+     };
+     if (card.poster) void decodeFirst(card.poster).then(go);
+     else go();
+-  }, [card]);
++  }, [card, version]);
+ 
+   // The clock, the cues and the marks live in refs, run by requestAnimationFrame.
+   const start = useRef<number | null>(null);
+@@ -259,7 +259,7 @@ export function WoodsMonsterEntrance({
+     else if (cue === 'slam') sfx('dodge.boom');
+     else if (cue === 'musicStop') setMusic({ place: 'none', stopSec: R.musicStopSec });
+     else if (cue === 'cardMusic' && card.music) setMusic({ ...card.music, immediate: true });
+-    else if (cue === 'song') setMusic(HIS_SONG);
++    else if (cue === 'song') setMusic(version === 'gift' ? HIS_GIFT_SONG : HIS_SONG);
+   };
+ 
+   useEffect(() => {
+diff --git a/src/ui/reveal/monsterSong.ts b/src/ui/reveal/monsterSong.ts
+index 9faceed2..d230387a 100644
+--- a/src/ui/reveal/monsterSong.ts
++++ b/src/ui/reveal/monsterSong.ts
+@@ -13,3 +13,6 @@ export const HIS_SONG: MusicScene = {
+   immediate: true,
+   cut: true,
+ };
++
++/** His gift's song, The Woods Welcome, the same way (91, section 2.2); The Woods Await without its file. */
++export const HIS_GIFT_SONG: MusicScene = { ...HIS_SONG, gift: true };
+diff --git a/src/ui/station/useTypewriter.ts b/src/ui/station/useTypewriter.ts
+index fb802b89..f231c3e1 100644
+--- a/src/ui/station/useTypewriter.ts
++++ b/src/ui/station/useTypewriter.ts
+@@ -34,7 +34,7 @@ export function useTypewriter(
+   const instant = reduced || chars.length === 0;
+ 
+   useEffect(() => {
+-    // No voice (the Traveling Trader, until theirs is made): the line types out quietly.
++    // No voice: the line types out quietly.
+     const blip = () =>
+       voice &&
+       sfx(`talk.${voice}`, { volume: S.blipVolume, rate: blipRate(voiceRate, Math.random()) });
+diff --git a/src/ui/trail/TrailShopWindow.module.css b/src/ui/trail/TrailShopWindow.module.css
+index e4ed98e5..680499ea 100644
+--- a/src/ui/trail/TrailShopWindow.module.css
++++ b/src/ui/trail/TrailShopWindow.module.css
+@@ -1048,24 +1048,18 @@
+   color: #cfe6c8;
+ }
+ 
+-/* The Trader's portrait is new art: a dark arched "?" until it comes. */
+-.silhouette {
++/* Allen, the Traveling Trader (91, section 3.1): on the grass beside his tarp, feet just above the blanket. */
++.trader {
+   position: absolute;
+-  left: 900px;
+-  bottom: 52px;
++  left: 872px;
++  top: -22px;
+   z-index: 1;
+-  width: 230px;
+-  height: 290px;
+-  border-radius: 140px 140px 10px 10px;
+-  display: flex;
+-  align-items: center;
+-  justify-content: center;
+-  background: linear-gradient(#5b4a3c, #3a2e24);
+-  box-shadow: 0 0 0 3px #2b2520;
+-  color: #e8d6a8;
+-  font:
+-    400 64px 'Game Quotes',
+-    var(--font-pixel);
++  width: 262px;
++  height: 450px;
++  object-fit: contain;
++  object-position: bottom;
++  pointer-events: none;
++  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35));
+ }
+ 
+ .crate {
+diff --git a/src/ui/trail/TrailShopWindow.tsx b/src/ui/trail/TrailShopWindow.tsx
+index 3348718d..6b7721f0 100644
+--- a/src/ui/trail/TrailShopWindow.tsx
++++ b/src/ui/trail/TrailShopWindow.tsx
+@@ -547,8 +547,8 @@ function goodLabel(g: Good): string {
+ 
+ // ── The Traveling Trader ─────────────────────────────────────────────────
+ 
+-/** The Trader has no voice yet: the line types out without blips. */
+-const TRADER_KEEPER = { voice: '', letterMs: 34 };
++/** Allen's voice: a raspy crow "kaw" (91, section 3.2). */
++const TRADER_KEEPER = { voice: 'trader', letterMs: 34 };
+ 
+ function TraderStall({
+   state,
+@@ -622,14 +622,17 @@ function TraderStall({
+           </small>
+         </div>
+         <Bubble
+-          who="The Trader"
++          who="Allen"
+           line={TRADER_GREET}
+           keeper={TRADER_KEEPER}
+           at={{ left: 460, width: 380, top: 210 }}
+         />
+-        <div className={styles.silhouette} role="img" aria-label="The Trader">
+-          ?
+-        </div>
++        <img
++          className={styles.trader}
++          src={ASSETS.shopkeeper('trader-allen')}
++          alt="Allen, the Traveling Trader"
++          draggable={false}
++        />
+         <div className={styles.crate} style={{ left: 1150, top: 380, width: 84, height: 74 }} />
+         <div className={styles.crate} style={{ left: 300, top: 380, width: 70, height: 58 }} />
+       </div>
+diff --git a/tools/audio/sounds.py b/tools/audio/sounds.py
+index 8baa5ca1..d80e33e5 100644
+--- a/tools/audio/sounds.py
++++ b/tools/audio/sounds.py
+@@ -612,6 +612,8 @@ for _id, _who, _desc, _fn in (
+     ('rocco', 'Rocco the raccoon (both of his stations)', 'A quick, squeaky chirp sliding up.', lambda v: _blip(1150, 0.035, 'saw', glide_to=1500, lowp=6000)),
+     ('sckhunk', 'Dr. Sckhunk', 'A nasal, reedy "nyeh".', lambda v: bp(_blip(700, 0.055, 'saw', lowp=7000), 800, 1700) * 2.2),
+     ('bear', 'The bears (Hoomhen Bean; Bearry a little lower)', 'A deep, growly "hrm".', lambda v: _blip(165, 0.075, 'square', 0.4, lowp=1500, breath=0.35)),
++    # Dec 24 (91-final-clean-up.md, section 3.2): Allen, the crow in the top hat.
++    ('trader', 'Allen, the Traveling Trader', 'A short, raspy crow "kaw" that drops at the end.', lambda v: bp(_blip(640, 0.06, 'saw', glide_to=470, lowp=5000, breath=0.6), 700, 2600) * 2.4),
+ ):
+     snd(f'talk.{_id}', A, f'{_who}: while their words type out, one blip every 2 letters (not spaces or punctuation), its pitch jittered ±[4%].', _desc, level='soft', bus='ui', fn=_fn)
+ snd('station.leave', A, 'Leaving the station.',

@@ -54,6 +54,15 @@ const SR_TOOLS = {
     icon: ['....KK....', 'KKKKKKKKKK', 'K...KK...K', 'KK..KK..KK', 'WK..KK..KW', 'KK..KK..KK', '....KK....', '....KK....', '..KKKKKK..', '..KWWWWK..'] },
 };
 const SR_TOOL_PAL = { K: G[1], W: G[9], L: G[7], P: '#8b5cb8' };
+// The tools at full size, lying on their side (Wyatt, Dec 25): drawn on the racks beside the
+// table, and in your hand once you pick one up.
+const SR_TOOL_ART = {
+  pipette: ['..KKKK..................', '.KMMMMK.................', 'KMLMMMMKKKKKKKKKKKKK....', 'KMMMMMMKWWWWWWWWWWWWKK..', 'KMMMMMMKPPPPPPPPWWWWWWKK', 'KMMMMMMKWWWWWWWWWWWWKK..', 'KDMMMMMKKKKKKKKKKKKK....', '.KDDDDK.................', '..KKKK..................'],
+  glass: ['...KKKKKK...............', '..KWWWWWWK..............', '.KWWLLWWWWK.............', 'KWWLWWWWWWWK............', 'KWWWWWWWWWWKKKKKKKKKKKK.', 'KWWWWWWWWWWKMMMMMMMMMMMK', 'KWWWWWWWWWWKDDDDDDDDDDDK', 'KWWWWWWWWWWKKKKKKKKKKKK.', '.KWWWWWWWWK.............', '..KWWWWWWK..............', '...KKKKKK...............'],
+  lamp: ['..............KKKKKKK...', 'KKKKKKKKKKKKKKKMMMMMKK..', 'KDDDDDDDDDDDDDKMPPPPPK.L', 'KDMDMDMDMDDWDDKMPPPPPKL.', 'KDDDDDDDDDDDDDKMPPPPPK.L', 'KKKKKKKKKKKKKKKMMMMMKK..', '..............KKKKKKK...'],
+  scale: ['....KKKKKKKKKKKKKKKK....', '....KLLLLLLLLLLLLLLK....', '....KKKKKKKKKKKKKKKK....', '........KK....KK........', '..KKKKKKKKKKKKKKKKKKKK..', '..KMMMMMMKKKKKKMMMMMMK..', '..KMMMMMKWWWWWWKMMMMMK..', '..KMMMMMKWWKWWWKMMMMMK..', '..KMMMMMKWWWKWWKMMMMMK..', '..KMMMMMMKKKKKKMMMMMMK..', '..KKKKKKKKKKKKKKKKKKKK..'],
+};
+const SR_ART_PAL = { K: G[1], W: G[9], L: G[7], M: G[5], D: G[3], P: '#8b5cb8' };
 
 // Which tools each player holds.
 function srToolsFor(tier, players, r) {
@@ -464,7 +473,7 @@ const SortGame = {
       <div class="sr-hud"><div class="sr-clock"><div class="sr-clock-fill"></div></div><div class="sr-count"></div><div class="sr-strikes"></div></div>
       <div class="sr-view seg" data-k="view"></div>
       <div class="sr-panels"></div>
-      <div class="sr-help">Drag an item into one of <b>your</b> bins. Tap an item to point at it on everyone's screen. From Tier II players have tools: tap a tool, then an item, and everyone sees the result for 3 seconds; each tool then cools down for 3 seconds. Your notes only make sense with the others' notes, so talk it through.
+      <div class="sr-help">Drag an item into one of <b>your</b> bins, or anywhere on the table to move it (everyone sees it move). Tap an item to point at it on everyone's screen. From Tier II players have tools on a rack beside the table: pick one up, then tap an item, and everyone sees what it shows for 3 seconds; then it goes back on its rack and cools down for 3 seconds. Your notes only make sense with the others' notes, so talk it through.
       Here every player's screen is side by side so one person can try it; in a hike each player sees only their own.</div>
       <div class="g-overlay hidden"></div>`;
     root.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => {
@@ -497,7 +506,7 @@ const SortGame = {
       it.x = best.x; it.y = best.y;
     }
     clearInterval(this.timer);
-    this.state = { book, T, left: T.time + 15 * (players - 2), total: T.time + 15 * (players - 2), strikes: 0, done: false, radioDone: false, pings: [], fx: {}, cool: book.tools.hands.map(() => ({})), armed: book.tools.hands.map(() => null) };
+    this.state = { book, T, left: T.time + 15 * (players - 2), total: T.time + 15 * (players - 2), strikes: 0, done: false, radioDone: false, pings: [], fx: {}, cool: book.tools.hands.map(() => ({})), armed: book.tools.hands.map(() => null), held: book.tools.hands.map(() => null) };
     this.root.querySelector('.g-overlay').classList.add('hidden');
     this.render();
     let last = performance.now();
@@ -541,7 +550,7 @@ const SortGame = {
     const left = s.book.items.filter((i) => !i.sorted).length;
     q('.sr-count').textContent = `${s.book.items.length - left} OF ${s.book.items.length} SORTED · ${Math.ceil(s.left)} S`;
     const now = performance.now() / 1000;
-    this.root.querySelectorAll('.sr-tool').forEach((b) => {
+    this.root.querySelectorAll('.sr-holder').forEach((b) => {
       const ready = s.cool[b.dataset.p][b.dataset.t] || 0;
       const left = Math.max(0, ready - now);
       b.classList.toggle('cooling', left > 0);
@@ -560,6 +569,8 @@ const SortGame = {
     const shown = this.opts.view === 'all' ? [...Array(book.players).keys()] : [Number(this.opts.view)];
     wrap.className = `sr-panels n${shown.length}`;
     for (const p of shown) wrap.appendChild(this.panel(p));
+    // The tool in hand goes when nobody's holding one.
+    if (!s.held.some(Boolean)) { const h = document.querySelector('.sr-hand'); if (h) h.remove(); }
     this.hud();
   },
   panel(p) {
@@ -567,24 +578,35 @@ const SortGame = {
     const panel = el('div', 'sr-panel');
     panel.style.setProperty('--pc', me.color);
     const myBins = book.bins.filter((b) => b.owner === p);
+    const tools = book.tools.hands[p], held = s.held[p], now = performance.now() / 1000;
+    // The rack (Wyatt, Dec 25): a narrow shelf for each of your tools, on the side of the table.
+    const rack = tools.length ? `<div class="sr-rack"><div class="sr-rack-lbl">YOUR TOOLS</div>${tools.map((t) => {
+      const cool = Math.max(0, (s.cool[p][t] || 0) - now);
+      return `<button class="sr-holder ${held === t ? 'empty' : ''} ${cool ? 'cooling' : ''}" data-p="${p}" data-t="${t}" title="${SR_TOOLS[t].help}">
+        <span class="sr-shelf"><i class="peg"></i><i class="peg r"></i>${held === t ? '' : pixelSvg(SR_TOOL_ART[t], SR_ART_PAL, 84)}</span>
+        <span class="sr-tname">${SR_TOOLS[t].name.toUpperCase()}</span><i class="cd" style="width:${(100 * cool) / SR.toolCooldown}%"></i></button>`;
+    }).join('')}<div class="sr-rack-help">${held ? `Tap an item to use the ${SR_TOOLS[held].name.toLowerCase()}. Tap the rack to put it back.` : 'Pick up a tool, then tap an item.'}</div></div>` : '';
     panel.innerHTML = `
       <div class="sr-head"><i class="dot"></i>${me.name.toUpperCase()}'S SCREEN<span>YOUR BINS: ${myBins.map((b) => b.label).join(', ')}</span></div>
       <div class="sr-manual ${book.manuals[p].length > 9 ? 'long' : ''}"><div class="sr-manual-title">${me.name.toUpperCase()}'S FIELD NOTES</div><ol>${book.manuals[p].map((l) => `<li class="${l.outdated ? 'old' : ''} ${l.type === 'radio' ? 'radio' : ''}">${l.text.replace(/(bin [0-9A-D]\b|the \w+ bin)/g, '<b>$1</b>')}</li>`).join('')}</ol></div>
-      ${book.tools.hands[p].length ? `<div class="sr-tools"><span class="lbl">YOUR TOOLS</span>${book.tools.hands[p].map((t) => `<button class="sr-tool ${s.armed[p] === t ? 'armed' : ''}" data-p="${p}" data-t="${t}" title="${SR_TOOLS[t].help}">${pixelSvg(SR_TOOLS[t].icon, SR_TOOL_PAL, 20)}<span>${SR_TOOLS[t].name.toUpperCase()}</span><i class="cd"></i></button>`).join('')}<span class="hint">${s.armed[p] ? `Tap an item to use the ${SR_TOOLS[s.armed[p]].name.toLowerCase()}` : SR_TOOLS[book.tools.hands[p][0]].help}</span></div>` : ''}
-      <div class="sr-table"><div class="sr-items"></div><div class="sr-bins"></div></div>`;
-    panel.classList.toggle('armed', !!s.armed[p]);
-    panel.querySelectorAll('.sr-tool').forEach((b) => b.addEventListener('click', () => {
-      s.armed[p] = s.armed[p] === b.dataset.t ? null : b.dataset.t;
-      this.render();
+      <div class="sr-table ${tools.length ? 'with-rack' : ''}">${rack}<div class="sr-items"></div><div class="sr-bins"></div></div>`;
+    panel.classList.toggle('holding', !!held);
+    panel.querySelectorAll('.sr-holder').forEach((b) => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const t = b.dataset.t;
+      if (s.held[p] === t) { s.held[p] = null; this.render(); return; }
+      if ((s.cool[p][t] || 0) > performance.now() / 1000) return;
+      s.held[p] = t; this.render(); this.follow(p, e);
     }));
     const itemsBox = panel.querySelector('.sr-items');
+    itemsBox.addEventListener('click', (e) => { if (s.held[p] && e.target === itemsBox) { s.held[p] = null; this.render(); } });
     for (const it of book.items) {
       if (it.sorted) continue;
-      const fx = s.fx[it.id] && s.fx[it.id].until > performance.now() / 1000 ? s.fx[it.id] : null;
-      const asColor = fx && fx.tool === 'pipette' && fx.yes ? 'purple' : null;
-      const tag = fx ? `<span class="fx">${pixelSvg(SR_TOOLS[fx.tool].icon, SR_TOOL_PAL, 12)}${fx.yes ? SR_TOOLS[fx.tool].tagYes : SR_TOOLS[fx.tool].tagNo}</span>` : '';
-      const d = el('div', `sr-item ${fx && fx.tool === 'lamp' && fx.yes ? 'fx-glow' : ''} ${fx && fx.tool === 'glass' && fx.yes ? 'fx-bugs' : ''}`, srItemSvg(it, 46, asColor) + tag + `<span class="nm">${srItemName(it)}</span>` + (this.opts.answers ? `<span class="ans">${it.bin}</span>` : ''));
+      const fx = s.fx[it.id] && s.fx[it.id].until > now ? s.fx[it.id] : null;
+      const asColor = fx && fx.tool === 'pipette' && fx.yes && now - fx.at > 0.45 ? 'purple' : null;
+      const d = el('div', `sr-item ${fx ? `use-${fx.tool} ${fx.yes ? 'yes' : 'no'}` : ''}`, srItemSvg(it, 46, asColor) + (fx ? this.fxArt(fx) : '') + `<span class="nm">${srItemName(it)}</span>` + (this.opts.answers ? `<span class="ans">${it.bin}</span>` : ''));
       d.style.left = `${it.x}%`; d.style.top = `${it.y}%`;
+      if (fx) d.style.setProperty('--fx-age', `${-(now - fx.at)}s`);
       d.dataset.id = it.id;
       this.dragify(d, it, p, panel);
       itemsBox.appendChild(d);
@@ -604,7 +626,31 @@ const SortGame = {
       d.dataset.bin = b.label;
       binsBox.appendChild(d);
     }
+    if (held) this.follow(p);
     return panel;
+  },
+  // The tool in your hand: its full art follows the pointer, tilted.
+  follow(p, e) {
+    let h = document.querySelector('.sr-hand');
+    const held = this.state.held[p];
+    if (!held) { if (h) h.remove(); return; }
+    if (!h) { h = el('div', 'sr-hand'); document.body.appendChild(h); }
+    h.innerHTML = pixelSvg(SR_TOOL_ART[held], SR_ART_PAL, 112);
+    if (e) { h.style.left = `${e.clientX}px`; h.style.top = `${e.clientY}px`; }
+    if (!this.onHand) {
+      this.onHand = (ev) => { const hh = document.querySelector('.sr-hand'); if (hh) { hh.style.left = `${ev.clientX}px`; hh.style.top = `${ev.clientY}px`; } };
+      this.onEsc = (ev) => { if (ev.key === 'Escape') { this.state.held = this.state.held.map(() => null); this.render(); } };
+      window.addEventListener('pointermove', this.onHand); window.addEventListener('keydown', this.onEsc);
+    }
+  },
+  // What a tool shows on an item, drawn instead of only a word (Wyatt, Dec 25). The word stays, small.
+  fxArt(fx) {
+    const tag = `<span class="fx">${fx.yes ? SR_TOOLS[fx.tool].tagYes : SR_TOOLS[fx.tool].tagNo}</span>`;
+    const tool = `<span class="fx-tool">${pixelSvg(SR_TOOL_ART[fx.tool], SR_ART_PAL, 56)}</span>`;
+    if (fx.tool === 'glass') return tool + (fx.yes ? `<span class="fx-bugs">${[0, 1, 2, 3, 4, 5].map((k) => `<i style="--k:${k}"></i>`).join('')}</span>` : '<span class="fx-clean"><i></i><i></i></span>') + tag;
+    if (fx.tool === 'pipette') return tool + `<span class="fx-drop"><i></i></span>${fx.yes ? '<span class="fx-ripple"></span>' : '<span class="fx-runoff"><i></i></span>'}` + tag;
+    if (fx.tool === 'lamp') return tool + `<span class="fx-beam"></span>${fx.yes ? '<span class="fx-rays"></span>' : ''}` + tag;
+    return `<span class="fx-scale">${pixelSvg(SR_TOOL_ART.scale, SR_ART_PAL, 56)}</span>${fx.yes ? '<span class="fx-thud"><i></i><i></i></span>' : '<span class="fx-float"><i></i><i></i></span>'}` + tag;
   },
   dragify(node, it, p, panel) {
     node.addEventListener('pointerdown', (e) => {
@@ -613,6 +659,7 @@ const SortGame = {
       const sx = e.clientX, sy = e.clientY;
       let ghost = null;
       const move = (ev) => {
+        if (this.state.held[p]) return;
         if (!ghost && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 6) {
           ghost = node.cloneNode(true);
           ghost.classList.add('ghost');
@@ -628,13 +675,20 @@ const SortGame = {
       const up = (ev) => {
         window.removeEventListener('pointermove', move);
         window.removeEventListener('pointerup', up);
-        if (!ghost) { if (this.state.armed[p]) this.useTool(p, this.state.armed[p], it); else this.ping(it.id, p); return; }
+        if (!ghost) { if (this.state.held[p]) this.useTool(p, this.state.held[p], it); else this.ping(it.id, p); return; }
         ghost.remove();
         node.style.opacity = '';
+        panel.querySelectorAll('.sr-bin').forEach((b) => b.classList.remove('hover'));
         const over = document.elementFromPoint(ev.clientX, ev.clientY);
         const bin = over && over.closest('.sr-bin');
-        panel.querySelectorAll('.sr-bin').forEach((b) => b.classList.remove('hover'));
-        if (bin && panel.contains(bin)) this.drop(it, bin.dataset.bin, p);
+        if (bin && panel.contains(bin)) { this.drop(it, bin.dataset.bin, p); return; }
+        // Anywhere else on the table: the item moves there, on every screen (Wyatt, Dec 25).
+        const box = panel.querySelector('.sr-items').getBoundingClientRect();
+        if (ev.clientX > box.left && ev.clientX < box.right && ev.clientY > box.top && ev.clientY < box.bottom) {
+          it.x = Math.max(4, Math.min(96, ((ev.clientX - box.left) / box.width) * 100));
+          it.y = Math.max(7, Math.min(90, ((ev.clientY - box.top) / box.height) * 100));
+          this.render();
+        }
       };
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);
@@ -643,11 +697,13 @@ const SortGame = {
   useTool(p, tool, it) {
     const s = this.state;
     const now = performance.now() / 1000;
-    if ((s.cool[p][tool] || 0) > now) { this.toast(`The ${SR_TOOLS[tool].name.toLowerCase()} is still cooling down`); return; }
+    if ((s.cool[p][tool] || 0) > now) return;
     s.cool[p][tool] = now + SR.toolCooldown;
-    s.fx[it.id] = { tool, yes: !!it[SR_TOOLS[tool].prop], until: now + SR.toolShow, by: p };
-    s.armed[p] = null;
+    s.fx[it.id] = { tool, yes: !!it[SR_TOOLS[tool].prop], until: now + SR.toolShow, at: now, by: p };
+    s.held[p] = null;
     this.render();
+    // Redraw through the effect (the pipette's color comes in after its drop lands), then once it's over.
+    [480, 1000].forEach((ms) => setTimeout(() => { if (this.state === s) this.render(); }, ms));
     setTimeout(() => { if (this.state === s) this.render(); }, SR.toolShow * 1000 + 30);
   },
   ping(id, p) {
@@ -693,5 +749,5 @@ const SortGame = {
     ov.querySelector('[data-act=again]').onclick = () => this.start();
     ov.querySelector('[data-act=newt]').onclick = () => this.start(true);
   },
-  unmount() { clearInterval(this.timer); },
+  unmount() { clearInterval(this.timer); const h = document.querySelector('.sr-hand'); if (h) h.remove(); },
 };

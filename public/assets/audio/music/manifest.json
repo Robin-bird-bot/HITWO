@@ -261,6 +261,10 @@
     },
     "opportunity": { "bpm": 127.5, "beatsPerBar": 4, "bars": 8, "firstBeat": 0.2782, "loopStart": 9.69, "loopEnd": 24.7488, "versions": { "main": "ut-its-showtime" } },
     "spooky": { "bpm": 121.906, "beatsPerBar": 4, "bars": 12, "firstBeat": 0.1, "loopStart": 23.7248, "loopEnd": 47.3495, "versions": { "main": "ut-spookwave" } },
-    "woodsAwait": { "bpm": 71.003, "beatsPerBar": 4, "bars": 48, "firstBeat": 0.2842, "loopStart": 18.875, "loopEnd": 181.1221, "versions": { "main": "the-woods-await" } }
+    "woodsAwait": { "bpm": 71.003, "beatsPerBar": 4, "bars": 48, "firstBeat": 0.2842, "loopStart": 18.875, "loopEnd": 181.1221, "versions": { "main": "the-woods-await" } },
+    "woodsWelcome": { "bpm": 149.533, "beatsPerBar": 4, "bars": 66, "firstBeat": 0.1571, "loopStart": 22.5001, "loopEnd": 128.4296, "versions": { "main": "the-woods-welcome" } },
+    "nightmareAshes": { "bpm": 103.003, "beatsPerBar": 4, "bars": 56, "firstBeat": 0.0494, "loopStart": 11.6995, "loopEnd": 142.181, "versions": { "day": "sv-volcano-mines" } },
+    "nightmareEmbers": { "bpm": 144.01, "beatsPerBar": 4, "bars": 56, "firstBeat": 0.2205, "loopStart": 25.2111, "loopEnd": 118.5379, "versions": { "day": "the-burnt-forest" } },
+    "nightmareBlaze": { "bpm": 145.537, "beatsPerBar": 4, "bars": 64, "firstBeat": 0.3014, "loopStart": 67.7036, "loopEnd": 173.2441, "versions": { "day": "lava-rumble" } }
   }
 }

@@ -48,7 +48,7 @@ const MOVED: readonly (readonly [string, string])[] = [
 
 /** The lobby's words 87 changed, or added: four players, and START HIKE. */
 const LOBBY = (() => {
-  const from = onlineText.indexOf('### The lobby');
+  const from = onlineText.indexOf('### The Trailhead (the lobby)');
   return onlineText.slice(from, onlineText.indexOf('###', from + 5)).replace(/'/g, '’');
 })();
 const FOR_FOUR: readonly (readonly [string, string])[] = [
