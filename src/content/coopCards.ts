@@ -80,4 +80,10 @@ export const COOP_CARDS: readonly ChallengeDef[] = [
     penalty: [P.category('food')],
     penaltyText: 'If failed: lose {x} Food.',
   }),
+  coop({
+    name: 'Shadow Puppets',
+    game: 'shadowPuppets',
+    penalty: [P.energy],
+    penaltyText: 'If failed: lose {x} Energy.',
+  }),
 ];

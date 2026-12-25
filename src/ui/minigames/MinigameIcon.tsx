@@ -45,6 +45,12 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
       <path d="M10 8l-3 3M14 8l3 3" />
     </>
   ),
+  // A hand's shadow, like a rabbit's head (Shadow Puppets).
+  shadowPuppets: (
+    <>
+      <path d="M9 21v-4c-3-1-4-3-4-6 0-1 2-2 3-1l2 2V4c0-1.500 2.500-1.500 2.500 0v6-5c0-1.500 2.500-1.500 2.500 0v7c2 0 3 1 3 3 0 3-2 4-3 4v2z" />
+    </>
+  ),
   // A slingshot (Cover Me!).
   coverMe: (
     <>

@@ -19,6 +19,7 @@ import {
 import type { EagleVersion } from './dodge/types';
 import { canoeJobs } from './coopGames/canoeCarry/logic';
 import { coverJobs } from './coopGames/coverMe/logic';
+import { shadowJobs } from './coopGames/shadowPuppets/logic';
 import { COOP_PLAYERS_MAX, COOP_PLAYERS_MIN } from './coopGames/frame';
 import type { TileThing } from './endScreen';
 import { VERSIONS as CROSSING_VERSIONS } from './crossing/logic';
@@ -2914,6 +2915,21 @@ export const COOP_GAMES: readonly MinigameInfo[] = [
     settings: [TIER, HIKERS],
     lineUp: true,
     jobs: coverJobs,
+  },
+  {
+    id: 'shadowPuppets',
+    name: 'Shadow Puppets',
+    baseGame: 'Shadow Play',
+    category: 'together',
+    coop: 'together',
+    players: [COOP_PLAYERS_MIN, COOP_PLAYERS_MAX],
+    online: 'puzzle',
+    description: 'Everyone’s hands make one shadow on the tent wall.',
+    status: 'ready',
+    countIn: true,
+    settings: [TIER, HIKERS],
+    lineUp: true,
+    jobs: shadowJobs,
   },
 ];
 

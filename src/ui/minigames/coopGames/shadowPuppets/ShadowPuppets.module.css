@@ -1,0 +1,147 @@
+/* Shadow Puppets (89-shadow.png), in scene units (320 × 240): the tent wall, and a tray for each hand. */
+
+.wall {
+  position: absolute;
+  inset: 0;
+  width: 320px;
+  height: 240px;
+  background: #1d2918;
+  image-rendering: pixelated;
+}
+
+.make {
+  position: absolute;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-family: var(--font-pixel);
+  font-size: 5.6px;
+  color: #d3dfaf;
+}
+
+/* ── The hands ── */
+.tray {
+  position: absolute;
+  top: 156px;
+  left: 0;
+  right: 0;
+  height: 68px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+
+.hand {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1px;
+  height: 33px;
+  margin: 0 3px;
+  background: #2b3a23;
+}
+
+.hand > b {
+  width: 41px;
+  flex: none;
+  text-align: center;
+  font: 400 5.6px var(--font-pixel);
+  color: #d3dfaf;
+}
+
+.shape {
+  box-sizing: border-box;
+  width: 30px;
+  height: 31px;
+  flex: none;
+  padding: 3px;
+  border: 0;
+  border-radius: 0;
+  background: #111a10;
+  color: #a0b37d;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tray[data-few] .shape {
+  width: 44px;
+}
+
+.shape svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+  margin: auto;
+}
+
+.shape:hover:enabled {
+  background: #3c4e2f;
+}
+
+.shape[aria-pressed='true'] {
+  background: #d3dfaf;
+  color: #1d2918;
+}
+
+.shape:focus-visible,
+.turn:focus-visible {
+  outline: 1px solid #d3dfaf;
+  outline-offset: -1px;
+}
+
+.turn {
+  box-sizing: border-box;
+  width: 26px;
+  height: 31px;
+  flex: none;
+  padding: 0;
+  border: 1px solid #a0b37d;
+  border-radius: 0;
+  background: #1d2918;
+  color: #d3dfaf;
+  font: 400 5.6px var(--font-pixel);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.turn:hover:enabled {
+  background: #3c4e2f;
+}
+
+.names {
+  position: absolute;
+  bottom: 2px;
+  left: 3px;
+  right: 3px;
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.names li {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 10px;
+  padding: 0 4px;
+  font-family: var(--font-pixel);
+  font-size: 5.2px;
+  letter-spacing: 0;
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+.names li[data-you] {
+  border-color: var(--c);
+}
+
+.names i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--c);
+}
