@@ -36,26 +36,37 @@ export function useYourMove(state: GameState, more: string | null = null): void 
   }, [waits]);
 }
 
+/** The seconds left, and the round they're of: a new round starts with all of them. */
+export interface RoundClock {
+  round: string;
+  left: number;
+}
+
+export const leftIn = (clock: RoundClock, round: string, sec: number): number =>
+  clock.round === round ? clock.left : sec;
+
+/** One second less in this round. A tick still on its way when the round changes never counts in the next. */
+export const tick = (clock: RoundClock, round: string, sec: number): RoundClock => ({
+  round,
+  left: Math.max(0, leftIn(clock, round, sec) - 1),
+});
+
 /** Whole seconds left to plan this round, or null with no timer; `onUp` at zero, once a second until it takes. */
 export function useTurnTimer(state: GameState, onUp: () => void): number | null {
   const sec = isOnline(state) ? (state.coop?.timer ?? 0) : 0;
   const on = sec > 0 && planningNow(state);
   const key = roundKey(state);
-  const [left, setLeft] = useState(sec);
-  const [round, setRound] = useState(key);
-  if (round !== key) {
-    setRound(key);
-    setLeft(sec);
-  }
+  const [clock, setClock] = useState<RoundClock>({ round: key, left: sec });
+  const left = leftIn(clock, key, sec);
   const up = useRef(onUp);
   useEffect(() => {
     up.current = onUp;
   });
   useEffect(() => {
     if (!on) return;
-    const t = window.setInterval(() => setLeft((n) => Math.max(0, n - 1)), 1000);
+    const t = window.setInterval(() => setClock((c) => tick(c, key, sec)), 1000);
     return () => window.clearInterval(t);
-  }, [on, key]);
+  }, [on, key, sec]);
   useEffect(() => {
     if (!on || left > 0) return;
     up.current();
