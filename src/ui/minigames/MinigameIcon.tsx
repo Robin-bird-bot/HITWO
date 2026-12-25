@@ -37,6 +37,14 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
       <path d="M8 20h8M10 20q-3-4 2-8q5 4 2 8M14 4v6a2 2 0 1 1-2-2" />
     </>
   ),
+  // A thing dropping between two bins (Sort Resource).
+  sortResource: (
+    <>
+      <path d="M3 13h7v7H3zM14 13h7v7h-7z" />
+      <circle cx="12" cy="5" r="2.5" />
+      <path d="M10 8l-3 3M14 8l3 3" />
+    </>
+  ),
   // A maze corner with berries.
   berryPatch: (
     <>

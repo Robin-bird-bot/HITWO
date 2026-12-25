@@ -17,6 +17,7 @@ import {
   rankFor,
 } from './dodge/animals';
 import type { EagleVersion } from './dodge/types';
+import { COOP_PLAYERS_MAX, COOP_PLAYERS_MIN } from './coopGames/frame';
 import type { TileThing } from './endScreen';
 import { VERSIONS as CROSSING_VERSIONS } from './crossing/logic';
 import { ropeCount } from './ropeSwing/logic';
@@ -2785,7 +2786,22 @@ export const MINIGAMES: readonly MinigameInfo[] = [
  * players or more, so stamps, unlocks, Custom's list and the Daily never
  * count them.
  */
-export const COOP_GAMES: readonly MinigameInfo[] = [];
+export const COOP_GAMES: readonly MinigameInfo[] = [
+  {
+    id: 'sortResource',
+    name: 'Sort Resource',
+    baseGame: 'Keep Talking and Nobody Explodes',
+    category: 'together',
+    // Only on tiles online: nobody passes one device round for it.
+    coop: 'together',
+    players: [COOP_PLAYERS_MIN, COOP_PLAYERS_MAX],
+    online: 'puzzle',
+    description: 'Sort everything on the table. The notes that say where are split between you.',
+    status: 'ready',
+    countIn: true,
+    settings: [TIER, HIKERS],
+  },
+];
 
 /** The testing tab's list: each category with its games, in order (empty ones left out). */
 export const MINIGAMES_BY_CATEGORY = CATEGORIES.map((c) => ({

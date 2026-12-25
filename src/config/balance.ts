@@ -28,6 +28,29 @@ type Marks = readonly (readonly [number, number])[];
 /** A minigame's challenge tier, I to V (docs/design/15-challenge-tiers.md). */
 type MgTier = 1 | 2 | 3 | 4 | 5;
 
+/** Sort Resource's tiers (89-co-op-games.md, section 3.5). */
+interface SortTier {
+  /** Bins each, with 2, 3 and 4 players. */
+  bins: readonly [number, number, number];
+  items: number;
+  sec: number;
+  /** How many mistakes end it; 0 when they cost time. */
+  mistakes: number;
+  /** How many of the item colors and markings there are. */
+  colors: number;
+  marks: number;
+  /** How the notes chain: two steps, two with kinds split up, or four. */
+  notes: 'plain' | 'mixed' | 'fourSteps';
+  /** Facts first, then where they go. */
+  factsFirst: boolean;
+  /** Notes that are true and no help, for each player. */
+  useless: number;
+  /** None, the same one for everyone, a different one each, or all four shared out. */
+  tools: 'none' | 'same' | 'each' | 'all';
+  /** Halfway, a radio message changes a note. */
+  radio: boolean;
+}
+
 /**
  * How often each line kind appears.
  * TODO(wyatt): first guess. Per-biome weights (mud in the Boreal Forest) come in Phase 11.
@@ -4549,6 +4572,108 @@ export const BALANCE = {
   coopGames: {
     /** Pair tiles (section 1): this share of a section's challenge tiles get a co-op game. TODO(wyatt): [1 in 3]. */
     pairs: { share: 1 / 3 },
+
+    /**
+     * Sort Resource (section 3). `bins`: each player's, with 2, 3 and 4 of
+     * them. `items` and `sec` are for 2 players. `mistakes`: how many end it
+     * (0: a mistake costs `mistakeSec`). TODO(wyatt): every number in it.
+     */
+    sortResource: {
+      tiers: {
+        1: {
+          bins: [3, 2, 2],
+          items: 8,
+          sec: 120,
+          mistakes: 0,
+          colors: 4,
+          marks: 2,
+          notes: 'plain',
+          factsFirst: true,
+          useless: 0,
+          tools: 'none',
+          radio: false,
+        },
+        2: {
+          bins: [3, 2, 2],
+          items: 8,
+          sec: 130,
+          mistakes: 0,
+          colors: 4,
+          marks: 2,
+          notes: 'plain',
+          factsFirst: true,
+          useless: 0,
+          tools: 'same',
+          radio: false,
+        },
+        3: {
+          bins: [3, 2, 2],
+          items: 10,
+          sec: 150,
+          mistakes: 0,
+          colors: 5,
+          marks: 3,
+          notes: 'mixed',
+          factsFirst: false,
+          useless: 1,
+          tools: 'each',
+          radio: false,
+        },
+        4: {
+          bins: [3, 3, 3],
+          items: 12,
+          sec: 170,
+          mistakes: 3,
+          colors: 5,
+          marks: 3,
+          notes: 'fourSteps',
+          factsFirst: false,
+          useless: 0,
+          tools: 'all',
+          radio: false,
+        },
+        5: {
+          bins: [4, 3, 3],
+          items: 14,
+          sec: 190,
+          mistakes: 3,
+          colors: 5,
+          marks: 3,
+          notes: 'fourSteps',
+          factsFirst: false,
+          useless: 0,
+          tools: 'all',
+          radio: true,
+        },
+      } as Record<MgTier, SortTier>,
+      /** Each player past the second. */
+      perExtraPlayer: { items: 2, sec: 15 },
+      /** Tier II: how many conditions the tool splits in two. */
+      toolSplits: 2,
+      /** Tiers IV and V: natures × things added, for that many bins. */
+      fourSteps: { 6: [3, 2], 8: [4, 2], 9: [3, 3], 12: [4, 3] } as Record<
+        6 | 8 | 9 | 12,
+        readonly [number, number]
+      >,
+      mistakeSec: 5,
+      /** How long a tool's result shows, and how long the tool then cools down (s). */
+      toolShowSec: 3,
+      toolCoolSec: 3,
+      /** How long a ring points at an item (s). */
+      pointSec: 2.2,
+      /** Tier V: the radio comes with this share of the time left. */
+      radioAt: 0.5,
+      /** Tier V: at least this many things of a kind the radio can change. */
+      radioThings: 2,
+      /** What a Food card adds to the clock in Prepare (s), [2] at most. TODO(wyatt) */
+      foodSec: 10,
+      /** Not sorted: where the rest goes shows this long before the end screen (s). */
+      answerSec: 7,
+      /** A table that breaks a rule isn't used: the most it tries. */
+      tries: 40,
+      /** The bot: how long it takes over an item, by tier, and between tools (s). */
+      bot: { itemSec: { 1: 4, 2: 4.5, 3: 5, 4: 6, 5: 7 } as Record<MgTier, number>, toolSec: 1.5 },
+    },
   },
 
   /**

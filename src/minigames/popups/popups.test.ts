@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
-import { defaultSettings, MINIGAMES } from '../catalog';
+import { COOP_GAMES, defaultSettings, MINIGAMES } from '../catalog';
 import {
   applyPrepare,
   cardsFor,
@@ -23,7 +23,7 @@ import { TIERS, type MinigameSettings } from '../types';
 import { POPUPS } from './index';
 import type { GamePopup } from './types';
 
-const READY = MINIGAMES.filter((m) => m.status === 'ready');
+const READY = [...MINIGAMES, ...COOP_GAMES].filter((m) => m.status === 'ready');
 const HIKERS = ['finn', 'mom', 'ellie'];
 const text = (p: readonly { text: string }[]) => p.map((x) => x.text).join('');
 

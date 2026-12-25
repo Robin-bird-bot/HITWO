@@ -24,6 +24,7 @@ import {
   chips,
   GALLERY_TABS,
   galleryHikers,
+  GRID_TILES,
   gridSections,
   MOST_HIKERS,
   moreSettings,
@@ -53,7 +54,9 @@ const sliderOf = (id: string, settings: Record<string, unknown>, bar: string) =>
   sliders(info(id), settings as never).find((s) => s.id === bar)!;
 const NEW_PASS: TileRecord = { seenCards: [], metGames: [] };
 /** The tiles outside the Dodge chip (ALL and the types), and Dodge's versions (52, section 1.3). */
-const MAIN = GALLERY_TILES.filter((t) => t.family !== 'dodge');
+const MAIN = GRID_TILES.filter((t) => t.family !== 'dodge');
+/** Those a hike can bring to one player (the co-op games are never locked). */
+const SOLO = GALLERY_TILES.filter((t) => t.family !== 'dodge');
 const DODGE_VERSIONS = GALLERY_TILES.filter((t) => t.family === 'dodge');
 const flat = (
   chip: Parameters<typeof gridSections>[0],
@@ -104,14 +107,14 @@ describe('locked and unlocked', () => {
     const open = grid.filter((g) => g.unlocked).map((g) => g.tile.key);
     // Bee Attack! opens Dodge's one tile; its own tile is in the Dodge chip.
     expect(open.sort()).toEqual(['crossing--road', 'game:dodge']);
-    expect(grid.filter((g) => !g.unlocked)).toHaveLength(MAIN.length - 2);
+    expect(grid.filter((g) => !g.unlocked)).toHaveLength(SOLO.length - 2);
     // A new pass: everything locked.
     expect(flat('all').every((g) => !g.unlocked)).toBe(true);
   });
 
   it('dev mode shows every tile, unlocked', () => {
     const grid = flat('all', NEW_PASS, true);
-    expect(grid).toHaveLength(MAIN.length);
+    expect(grid).toHaveLength(SOLO.length);
     expect(grid.every((g) => g.unlocked)).toBe(true);
   });
 });
@@ -159,6 +162,7 @@ describe('sorting by type', () => {
       'RHYTHM',
       'LUCK',
       'OPPORTUNITIES',
+      'TOGETHER',
     ].filter((_, i) => MAIN.some((g) => g.category === CATEGORIES[i]!.id));
     // The Dodge chip comes right after MOVEMENT.
     expect(row.slice(1).map((c) => c.label)).toEqual(
@@ -171,7 +175,7 @@ describe('sorting by type', () => {
   });
 
   it('a chip shows only its type, locked ones too', () => {
-    for (const c of chips().slice(1)) {
+    for (const c of chips(GALLERY_TILES).slice(1)) {
       const grid = flat(c.id);
       expect(grid).toHaveLength(c.count);
       if (c.id === 'dodge') expect(grid.every((g) => g.tile.family === 'dodge')).toBe(true);

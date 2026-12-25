@@ -5,7 +5,7 @@
  * reading Extra Heart's extra pass it in (the rest: `customMods.test.ts`).
  */
 import { describe, expect, it } from 'vitest';
-import { MINIGAMES } from '../../minigames/catalog';
+import { COOP_GAMES, MINIGAMES } from '../../minigames/catalog';
 import {
   LIFE_LEVERS,
   READS_EXTRA_LIVES,
@@ -122,13 +122,14 @@ describe('the game clock (56, section 9.7)', () => {
   });
 
   const components = componentFiles();
+  const GAMES = [...MINIGAMES, ...COOP_GAMES];
 
   it('finds every game in the catalog', () => {
-    const missing = MINIGAMES.map((m) => m.id).filter((id) => !components.has(id));
+    const missing = GAMES.map((m) => m.id).filter((id) => !components.has(id));
     expect(missing).toEqual([]);
   });
 
-  it.each(MINIGAMES.map((m) => m.id))('%s runs on the game clock', (id) => {
+  it.each(GAMES.map((m) => m.id))('%s runs on the game clock', (id) => {
     const files = gameFiles(components.get(id) ?? '');
     // Every wait and frame loop in the game's own files is on the game clock,
     // or marked as real time on purpose.

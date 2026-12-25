@@ -532,7 +532,10 @@ export function applyDebug(state: GameState, op: DebugOp): void {
       const tile = state.section.tiles[op.tileId];
       if (!tile || tile.kind !== 'normal') return;
       // Beside a challenge: one's picked if the tile has none.
-      if (!tile.revealedCard) peekTile(state, tile.id);
+      if (!tile.revealedCard) {
+        delete tile.quiet;
+        peekTile(state, tile.id);
+      }
       tile.together = { cardId: op.cardId };
       pushEvent(state, { kind: 'debug', note: `${op.tileId} is a pair tile` });
       break;
