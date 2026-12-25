@@ -84,6 +84,7 @@ import { CoopTurnsWindow } from './CoopTurnsWindow';
 import { firstColors } from '../coop/coopSetup';
 import type { CoopOrder } from '../../engine/coop';
 import { SlotsWindow } from './SlotsWindow';
+import { VersionBox } from './VersionBox';
 import { openBooklet } from '../booklet/bookletStore';
 import { preloadBookletFonts } from '../booklet/fonts';
 import { welcomeLine } from '../summit/capsWords';
@@ -503,6 +504,8 @@ export function MenuScreen({
           BIOME {tagBiome.slot + 1} · {tag.hikers.map((h) => hikerName(h).toUpperCase()).join(', ')}
         </small>
       </div>
+
+      <VersionBox />
 
       {testPicker !== undefined && (
         <div className={styles.dev}>
