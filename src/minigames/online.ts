@@ -60,7 +60,6 @@ const NO_BOT: ReadonlySet<string> = new Set([
   'findPath',
   'memory',
   'minefield',
-  'picturePuzzle',
   'rememberPath',
   'safari',
   'sizeUp',
