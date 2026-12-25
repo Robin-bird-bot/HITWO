@@ -317,6 +317,20 @@ button.playerChip:focus-visible {
   transform: none;
 }
 
+/* On a phone the station is a 704 px box in the middle ([440] tall): the same corner, one under another. */
+.strip[data-station][data-phone] {
+  left: auto;
+  right: calc(50% - 344px);
+  top: 46px;
+  bottom: auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  max-width: 190px;
+  padding: 5px;
+  transform: none;
+}
+
 /* On the trail again while the others read: above the map tools. */
 .strip[data-raised]:not([data-phone]) {
   bottom: 92px;
