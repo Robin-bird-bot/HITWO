@@ -4,6 +4,8 @@
  * it once the hike is made (or opened again); a joiner's starts by itself
  * when the whole hike arrives.
  *
+ * On the way to it, everyone packs (section 3.2; packRoom.ts).
+ *
  * With no hike on, it runs the Gallery with friends (88, section 8): the host
  * keeps the game that's on, whose frame goes round like a hike's.
  */
@@ -24,8 +26,10 @@ import {
   type MgHike,
   type MgOp,
 } from './mg';
+import { isPackMsg } from './packMsgs';
+import { packRoom, type PackRoom } from './packRoom';
 import type { Msg } from './protocol';
-import { hostHere, type Session } from './session';
+import { hostHere, onTheWay, type Session } from './session';
 
 export interface HikeRoomNews {
   /** A joiner has the hike: the first time, and each time they're back. */
@@ -66,6 +70,8 @@ export interface HikeRoom {
     /** It's over, or someone stopped it: it closes on every device. */
     stop(): void;
   };
+  /** Packing for the hike, everyone at once (87, section 3.2). */
+  pack: PackRoom;
   /** Leaves the hike (a joiner's copy goes with it). */
   stop(): void;
 }
@@ -92,6 +98,13 @@ export function hikeRoom({
   };
   const liveFns = new Set<LiveListener>();
   const amHost = () => session.get().role === 'host';
+  const pack = packRoom({
+    host: amHost,
+    mySeat: () => session.get().mySeat,
+    send: (seat, msg) => session.send(seat, msg),
+    toAll: (msg) => session.toAll(msg),
+    left: (seat) => session.gone(seat),
+  });
   // ── The Gallery with friends ──
   let gal: GalGame | null = null;
   let galN = 0;
@@ -234,7 +247,9 @@ export function hikeRoom({
 
   session.onHike({
     msg(msg, seat) {
-      if (msg.t === 'mg') {
+      if (isPackMsg(msg)) {
+        pack.hear(msg, seat);
+      } else if (msg.t === 'mg') {
         if (amHost()) mgOp(msg.op, seat, msg.id);
       } else if (msg.t === 'mgLive') {
         hearLive(msg, seat);
@@ -258,6 +273,7 @@ export function hikeRoom({
       else if (joiner || msg.t === 'state') joined().hear(msg, seat);
     },
     back(seat) {
+      pack.back(seat);
       if (!host) return;
       host.sendState(seat);
       // A game the host has only just opened again starts over for them too.
@@ -276,12 +292,15 @@ export function hikeRoom({
     const now = hostHere(session.get());
     if (here && !now) joiner?.lost();
     here = now;
+    // The hike is on, or everyone's back at Hiker Select (or the link is lost).
+    if (!onTheWay(session.get())) pack.end();
     galAfter();
     // Someone the start was waiting for has dropped out.
     if (amHost() && frame) mgAfter();
   });
 
   return {
+    pack,
     start() {
       host = hostSync({
         copy: {
@@ -351,6 +370,7 @@ export function hikeRoom({
     },
     stop() {
       session.onHike(null);
+      pack.end();
       setGal(null);
       setFrame(null);
       host = null;

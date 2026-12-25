@@ -73,7 +73,12 @@ export function PlayersBar({
   ready?: readonly boolean[];
 }) {
   return (
-    <div className={styles.bar} data-players-bar="" data-compact={compact || undefined}>
+    <div
+      className={styles.bar}
+      data-players-bar=""
+      data-compact={compact || undefined}
+      data-players={players.length}
+    >
       <span className={styles.barLabel}>PLAYERS</span>
       {players.map((me, p) =>
         mine === undefined || mine === p ? (

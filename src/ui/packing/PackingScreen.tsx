@@ -7,12 +7,15 @@
  * Pull the lever, press the button or Space to respin. The look (TrailMate
  * or the cabinet) is a setting; the rules are the same.
  *
+ * Online every player packs at once, each on their own device
+ * (PackingOnline.tsx): the same screen, on the room's packing.
+ *
  * Shared by both looks: the hiker cards, the drawers, the card preview
  * (the game's own ItemCard, unrolled), and the drag and click controls.
  * Nothing is saved mid-pack: Back (or a reload) starts the packing over.
  */
 import { useTmHum } from '../../audio/useTmHum';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content/items';
@@ -24,10 +27,13 @@ import {
   FORCE_BUNDLES,
   FORCE_ITEMS,
   bundleParts,
+  canSpin,
   canTake,
+  newPacking,
   targets,
   type ForceSpin,
   type Packed,
+  type PackingState,
   type ReelSymbol,
   type KitPicks,
 } from '../../packing/logic';
@@ -38,7 +44,7 @@ import { ConfirmDialog } from '../game/ConfirmDialog';
 import { ItemCard } from '../items/ItemCard';
 import { MenuButton } from '../panels/TopBar';
 import { useStage } from '../stage/StageContext';
-import type { Kit, Rect, ReelHandlers, Skin, SkinFx } from './machine';
+import type { Kit, MachineView, Rect, ReelHandlers, Skin, SkinFx } from './machine';
 import { usePackingLook, type PackingLook } from './packingSettings';
 import { MUTE_SETTING, useMuted } from '../../audio/settings';
 import { Particles } from './particles';
@@ -46,7 +52,9 @@ import { Drawers, Header, PartyRow } from './parts';
 import { clickHiker, clickReel, dropRefused, pickedHiker } from './claim';
 import { CABINET } from './cabinet/skin';
 import { TRAILMATE } from './trailmate/skin';
-import { useDirector } from './useDirector';
+import { helpOnline, isTheirs, type Together } from './together';
+import { PackingDirector, useDirector } from './useDirector';
+import { LEAVE } from '../online/onlineWords';
 import { FADE_IN, fadeStyle } from '../loading/fade';
 import styles from './PackingScreen.module.css';
 import { boxOf, fromScreen, fromScreenBox, type Box } from '../app/fromScreen';
@@ -85,20 +93,20 @@ interface Drag {
   moved: boolean;
   longPress: number | null;
   previewed: boolean;
+  /** Which spin its symbol is from. */
+  spun: number;
 }
 
 const CARD_W = 230;
 const CARD_H = Math.round(CARD_W * 1.4);
 
+/** One player packs, for the whole party. */
 export function PackingScreen({
   seed,
   hikers,
-  onBack,
-  onTitle,
-  onDone,
-  look: fixedLook,
   levelKit,
   custom,
+  ...rest
 }: {
   seed: number;
   hikers: readonly HikerSetup[];
@@ -112,12 +120,46 @@ export function PackingScreen({
   /** One look whatever the setting (the tutorial's words are for the TrailMate). */
   look?: PackingLook;
 }) {
+  const make = () =>
+    new PackingDirector(
+      newPacking({
+        seed,
+        seats: seatsFor(seed, hikers, custom),
+        ...(levelKit ? { kit: levelKit } : {}),
+      }),
+    );
+  return <PackingTable make={make} {...rest} />;
+}
+
+/** The screen itself, on whatever packing its director has. */
+export function PackingTable({
+  make,
+  onBack,
+  onTitle,
+  onDone,
+  look: fixedLook,
+  together,
+  strip,
+  over: above,
+}: {
+  /** Its director, made once. */
+  make(): PackingDirector;
+  onBack(): void;
+  onTitle(): void;
+  onDone(packed: Packed[]): void;
+  look?: PackingLook;
+  /** Online: everyone at the machine. */
+  together?: Together;
+  /** …who has pressed SCAN, by the antenna. */
+  strip?(state: PackingState, view: MachineView, skin: Skin): ReactNode;
+  /** …and what's said over the machine. */
+  over?(state: PackingState, view: MachineView): ReactNode;
+}) {
   const chosenLook = usePackingLook();
   const look = fixedLook ?? chosenLook;
   const skin = SKINS[look];
   // The TrailMate machine hums (36-phase-12b.md, section 3; Claude's idea).
   useTmHum(look === 'trailmate');
-  const [seats] = useState(() => seatsFor(seed, hikers, custom));
   const fit = useStage();
   const reduced = useReducedMotion();
   const muted = useMuted();
@@ -130,7 +172,7 @@ export function PackingScreen({
   const force = useRef<ForceSpin | null>(null);
   const [forced, setForced] = useState<ForceSpin | null>(null);
   const [ghost, setGhost] = useState<{ value: ReelSymbol; from: Rect } | null>(null);
-  const [selected, setSelected] = useState<number | null>(null);
+  const [chosen, setChosen] = useState<{ reel: number; spun: number } | null>(null);
   // The hiker clicked first, and a hiker whose bag is full (the plate says so for a moment).
   const [hikerPick, setHikerPick] = useState<number | null>(null);
   const [full, setFull] = useState<{ hiker: number; id: number } | null>(null);
@@ -169,28 +211,28 @@ export function PackingScreen({
     reduced,
   };
 
-  const director = useDirector(
-    seed,
-    seats,
-    {
-      fx: () => fxRef.current,
-      slotRect(hiker, slot, bundle) {
-        const el = find(
-          `[data-hiker="${hiker}"] ${bundle ? `[data-bundle-slot="${slot}"]` : `[data-slot="${slot}"]`}`,
-        );
-        return el ? rectOf(el) : null;
-      },
-      onDone,
-      takeForce() {
-        const f = force.current;
-        force.current = null;
-        if (f) setForced(null);
-        return f;
-      },
+  const director = useDirector(make, {
+    fx: () => fxRef.current,
+    slotRect(hiker, slot, bundle) {
+      const el = find(
+        `[data-hiker="${hiker}"] ${bundle ? `[data-bundle-slot="${slot}"]` : `[data-slot="${slot}"]`}`,
+      );
+      return el ? rectOf(el) : null;
     },
-    levelKit,
-  );
+    onDone,
+    takeForce() {
+      const f = force.current;
+      force.current = null;
+      if (f) setForced(null);
+      return f;
+    },
+  });
   const { state, view } = director;
+  // Online another player can take what's picked, or set off the scan everyone pressed for.
+  const selected =
+    chosen && chosen.spun === view.spun && canTake(state, chosen.reel) ? chosen.reel : null;
+  const setSelected = (reel: number | null) =>
+    setChosen(reel === null ? null : { reel, spun: view.spun });
 
   useEffect(() => {
     const c = canvas.current;
@@ -233,7 +275,8 @@ export function PackingScreen({
   const leverOff =
     state.step === 'done' ||
     !state.reels.some((r) => r.lit) ||
-    (!state.freeSpin && state.respins <= 0);
+    (!state.freeSpin && state.respins <= 0) ||
+    (!!together && !canSpin(state));
 
   const symbolRect = (reel: number): Rect | null => {
     const el = find(`[data-reel="${reel}"] [data-sym="mid"] > *`);
@@ -291,7 +334,8 @@ export function PackingScreen({
   useEffect(() => {
     const hikerAt = (e: PointerEvent): number | null => {
       const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-hiker]');
-      return el instanceof HTMLElement ? Number(el.dataset.hiker) : null;
+      const hiker = el instanceof HTMLElement ? Number(el.dataset.hiker) : null;
+      return hiker === null || isTheirs(state, hiker) ? null : hiker;
     };
     const onMove = (e: PointerEvent) => {
       const d = drag.current;
@@ -344,7 +388,8 @@ export function PackingScreen({
       }
       setDragging(false);
       setOver(null);
-      const h = hikerAt(e);
+      // The reels have spun under it: it's not there to take any more.
+      const h = d.spun === view.spun ? hikerAt(e) : null;
       if (h !== null && dropRefused(state, h)) refuse(h);
       void pack(d.reel, h ?? -1, d.from);
     };
@@ -387,6 +432,7 @@ export function PackingScreen({
         moved: false,
         longPress: null,
         previewed: false,
+        spun: view.spun,
       };
       // On touch, a long-press shows the card.
       if (e.pointerType !== 'mouse') {
@@ -406,6 +452,7 @@ export function PackingScreen({
   });
 
   const onHiker = (hiker: number) => {
+    if (isTheirs(state, hiker)) return;
     const c = clickHiker(state, hiker, { reel: selected, hiker: picked });
     if (c.kind === 'full') refuse(hiker);
     else if (c.kind === 'take') give(c.reel, c.hiker);
@@ -422,7 +469,9 @@ export function PackingScreen({
     director.pull();
   };
 
-  const packedAny = state.packs.some((p) => p.items.length || p.bundles.length);
+  const joiner = !!together && together.me !== 0;
+  // (A joiner is always asked: leaving is for good.)
+  const packedAny = joiner || state.packs.some((p) => p.items.length || p.bundles.length);
   const leave = (to: 'back' | 'title') => {
     if (packedAny && !view.leaving) setLeaving(to);
     else (to === 'back' ? onBack : onTitle)();
@@ -447,7 +496,11 @@ export function PackingScreen({
       data-look={look}
       data-sound="none"
     >
-      <Header skin={skin} step={state.step} />
+      <Header
+        skin={skin}
+        step={state.step}
+        help={together && helpOnline(state, together, skin.reelWord)}
+      />
       <Drawers
         skin={skin}
         state={state}
@@ -472,6 +525,8 @@ export function PackingScreen({
         leverOff={leverOff}
         onPull={pull}
         reel={reel}
+        together={together}
+        strip={strip?.(state, view, skin)}
       />
       {view.next && (
         <button type="button" className={cx.next} onClick={() => director.next()}>
@@ -494,6 +549,7 @@ export function PackingScreen({
         onSlotLeave={() => setPreview(null)}
       />
       <canvas ref={canvas} className={styles.fx} width={1600} height={1000} />
+      {above?.(state, view)}
       {ghost && (
         <div
           ref={ghostRef}
@@ -605,7 +661,18 @@ export function PackingScreen({
             }
           : {})}
       />
-      {leaving && (
+      {leaving && joiner && (
+        <ConfirmDialog
+          title={LEAVE.title(together.players[0]?.name ?? '')}
+          message=""
+          confirmLabel={LEAVE.leave}
+          cancelLabel={LEAVE.stay}
+          focusCancel
+          onCancel={() => setLeaving(null)}
+          onConfirm={() => (leaving === 'back' ? onBack : onTitle)()}
+        />
+      )}
+      {leaving && !joiner && (
         <ConfirmDialog
           title="Leave packing?"
           message="What the party packed goes back on the shelf."

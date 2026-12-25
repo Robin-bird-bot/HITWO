@@ -93,6 +93,7 @@ const text: SkinText = {
 };
 
 export const CABINET: Skin = {
+  reelWord: 'REEL',
   cx: styles,
   paint,
   text,

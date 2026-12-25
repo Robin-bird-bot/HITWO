@@ -4,7 +4,7 @@
  * bring a hiker, votes, who's still reading, a lost connection, and leaving.
  * The planning goes on around the small ones; only a lost host stops the hike.
  */
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { sfx } from '../../../audio/engine';
 import { BALANCE } from '../../../config/balance';
 import { playerColor } from '../../../content/playerColors';
@@ -18,6 +18,7 @@ import { ConfirmDialog } from '../../game/ConfirmDialog';
 import { tileName } from '../../panels/hikerInfo';
 import { DROP, LEAVE, nudgeLine, REQUEST, stillWaitingFor, VOTE, voteKind } from '../onlineWords';
 import { onlineStore, useHostUp, useOnlineRoom } from '../onlineStore';
+import { AskButton, AskCard } from './AskCard';
 import { OverLayer } from './OverLayer';
 import { hasContinued, meOf, nameOfPlayer, openWindow, playersOn } from '../trail';
 import { shopKey, soldOutToast, toastsFor, type OnlineToast } from './hikeNews';
@@ -114,60 +115,6 @@ function useOnlineToasts(onNote: (text: string) => void): Shown[] {
   return shown;
 }
 
-/** A paper card at the top, in a player's color, for something they ask. */
-function AskCard({
-  color,
-  title,
-  lines = [],
-  children,
-  label,
-}: {
-  color: string;
-  title: string;
-  lines?: readonly string[];
-  children?: ReactNode;
-  label: string;
-}) {
-  return (
-    <div
-      className={styles.askCard}
-      style={{ '--c': color } as CSSProperties}
-      role="dialog"
-      aria-label={label}
-    >
-      <p className={styles.askTitle}>{title}</p>
-      {lines.map((l) => (
-        <p key={l} className={styles.askLine}>
-          {l}
-        </p>
-      ))}
-      {children && <div className={styles.askButtons}>{children}</div>}
-    </div>
-  );
-}
-
-const Button = ({
-  children,
-  onClick,
-  plain,
-  sound,
-}: {
-  children: ReactNode;
-  onClick(): void;
-  plain?: boolean;
-  sound?: string;
-}) => (
-  <button
-    type="button"
-    className={styles.askButton}
-    data-plain={plain || undefined}
-    data-sound={sound}
-    onClick={onClick}
-  >
-    {children}
-  </button>
-);
-
 export function OnlineLayer({
   state,
   send,
@@ -258,12 +205,12 @@ export function OnlineLayer({
           >
             {host && !waiting.includes(p) && (
               <>
-                <Button plain sound="cancel" onClick={() => setWaiting((w) => [...w, p])}>
+                <AskButton plain sound="cancel" onClick={() => setWaiting((w) => [...w, p])}>
                   {DROP.wait}
-                </Button>
-                <Button onClick={() => send({ type: 'playFor', player: p as PlayerIndex })}>
+                </AskButton>
+                <AskButton onClick={() => send({ type: 'playFor', player: p as PlayerIndex })}>
                   {DROP.play(nameOfPlayer(state, p as PlayerIndex))}
-                </Button>
+                </AskButton>
               </>
             )}
           </AskCard>
@@ -288,17 +235,17 @@ export function OnlineLayer({
                   : []
             }
           >
-            <Button
+            <AskButton
               plain
               sound="cancel"
               onClick={() => send({ type: 'vote', player: me, yes: false })}
             >
               {VOTE.notYet}
-            </Button>
+            </AskButton>
             {!vote.yes.includes(me) && (
-              <Button onClick={() => send({ type: 'vote', player: me, yes: true })}>
+              <AskButton onClick={() => send({ type: 'vote', player: me, yes: true })}>
                 {VOTE.agree}
-              </Button>
+              </AskButton>
             )}
           </AskCard>
         )}
@@ -327,9 +274,9 @@ export function OnlineLayer({
             <p className={styles.askLine}>{DROP.hostSafe}</p>
             {c.room && <p className={styles.roomCode}>{DROP.room(c.room)}</p>}
             <div className={styles.askButtons}>
-              <Button plain onClick={onQuit}>
+              <AskButton plain onClick={onQuit}>
                 MAIN MENU
-              </Button>
+              </AskButton>
             </div>
           </div>
         </div>
@@ -378,10 +325,10 @@ function Request({
       title={REQUEST.asks(playerAt(c, from).name, name, tile ? tileName(tile) : 'the next tile')}
       lines={planned ? [REQUEST.replaces(name)] : []}
     >
-      <Button plain sound="cancel" onClick={() => onAnswer(false)}>
+      <AskButton plain sound="cancel" onClick={() => onAnswer(false)}>
         {REQUEST.no}
-      </Button>
-      <Button onClick={() => onAnswer(true)}>{REQUEST.yes}</Button>
+      </AskButton>
+      <AskButton onClick={() => onAnswer(true)}>{REQUEST.yes}</AskButton>
     </AskCard>
   );
 }

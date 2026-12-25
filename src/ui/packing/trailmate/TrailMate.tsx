@@ -22,7 +22,13 @@ import { BALANCE } from '../../../config/balance';
 import { useIsPhone, useSimpleReels } from '../../app/device';
 import { asset, ASSETS } from '../../../config/assets';
 import { ITEMS } from '../../../content/items';
-import { bundleParts, bundleSize, owed, type ReelSymbol } from '../../../packing/logic';
+import {
+  bundleParts,
+  bundleSize,
+  owed,
+  type PackingState,
+  type ReelSymbol,
+} from '../../../packing/logic';
 import { Icon } from '../../icons/Icon';
 import { TYPE_ICON } from '../../items/itemLook';
 import { portraitArt } from '../../hikers/portraitArt';
@@ -30,6 +36,7 @@ import { useGreenArt } from '../greenify';
 import { CAP_CELL, sheetCell } from '../sheets';
 import type { Kit, ReelView, SkinFx, SkinProps, StampView } from '../machine';
 import { ReelStrip } from '../parts';
+import { isTheirs, myPicksLeft, PICKS_IN, plateWords, statusLine, statusTicker } from '../together';
 import { owedWords, TIER_SUFFIX, TYPE_LABEL } from '../words';
 import { GOLD, NEON, TIER2_SPARKS, TIER3, TYPE_COLOR, sizeColor } from './colors';
 import { flickIndex, flickTimes, runFlicks } from './flicks';
@@ -510,6 +517,16 @@ const center = (r: { x: number; y: number; w: number; h: number }) => ({
   y: r.y + r.h / 2,
 });
 
+/** What the status line says is left, after `taken` more. */
+const takeLine = (s: PackingState, taken: number): string => {
+  const left = myPicksLeft(s) - taken;
+  if (left > 0) return `TAKE ${left}`;
+  return s.picksLeft - taken > 0 ? PICKS_IN : 'ALL PACKED';
+};
+
+/** The plate's big line has room for this many letters; a longer one is smaller, on two lines. */
+const PLATE_FITS = 18;
+
 export function TrailMateMachine({
   fxRef,
   kit,
@@ -520,6 +537,8 @@ export function TrailMateMachine({
   leverOff,
   onPull,
   reel,
+  together,
+  strip,
 }: SkinProps) {
   // Phone mode has no Space bar (60, section 12).
   const phone = useIsPhone();
@@ -574,7 +593,7 @@ export function TrailMateMachine({
   /** What the status line says when the machine is waiting. */
   const idle = () => {
     const s = live.current.state;
-    if (s.step === 'items') say(s.picksLeft > 0 ? `TAKE ${s.picksLeft}` : 'ALL PACKED');
+    if (s.step === 'items') say(takeLine(s, 0));
     else if (s.step === 'resources') say(`${s.seats[s.turn]?.name.toUpperCase() ?? ''}'S PICK`);
   };
   const reelsRect = () => {
@@ -641,6 +660,7 @@ export function TrailMateMachine({
       armed() {
         say('PRESS SCAN', 'FREE SCAN READY');
       },
+      resumed: idle,
       lever() {
         TRAILMATE_SOUNDS.ratchet();
         lever.current?.animate(
@@ -857,9 +877,8 @@ export function TrailMateMachine({
         const s = live.current.state;
         const who = s.seats[hiker]?.name.toUpperCase() ?? '';
         if (value.kind === 'item') {
-          const left = s.picksLeft - 1;
           say(
-            left > 0 ? `TAKE ${left}` : 'ALL PACKED',
+            takeLine(s, isTheirs(s, hiker) ? 0 : 1),
             `${ITEMS[value.itemId]?.name.toUpperCase()} → ${who}`,
           );
         }
@@ -913,7 +932,14 @@ export function TrailMateMachine({
   });
 
   const G = geom(view.reels.length);
-  const words = owedWords(state, plate, 'SCREEN');
+  const words = together
+    ? plateWords(state, together, plate, 'SCREEN')
+    : owedWords(state, plate, 'SCREEN');
+  // Online, while nothing moves: how the scan stands, and whose turn is over.
+  const line = together && !view.busy ? statusLine(state) : null;
+  const running = (line && together && statusTicker(state, together)) || ticker;
+  const voted = !!together && state.step === 'items' && !!state.online?.votes[together.me];
+  const picksIn = !!together && state.step === 'items' && !owed(state);
   const need = owed(state) && state.step !== 'done';
   const cellsShown = Math.max(
     state.step === 'items' ? P.itemRespins : P.bundleRespins,
@@ -979,11 +1005,13 @@ export function TrailMateMachine({
             </svg>
             <div className={styles.stbox}>
               <div className={styles.stat} role="status">
-                {stat.text}
-                {stat.cursor && <span className={styles.cur}>_</span>}
+                {line ?? stat.text}
+                {!line && stat.cursor && <span className={styles.cur}>_</span>}
               </div>
               <div className={styles.sub}>
-                <div className={styles.ticker}>{ticker.repeat(4)}</div>
+                <div className={styles.ticker}>
+                  {running === ticker ? ticker.repeat(4) : `${running}  ·  `.repeat(16)}
+                </div>
               </div>
             </div>
             <div className={styles.sig}>
@@ -1060,18 +1088,28 @@ export function TrailMateMachine({
             className={join(
               styles.scan,
               leverOff && styles.scanOff,
-              ready && styles.scanReady,
-              pressed && styles.scanDown,
+              ready && !voted && styles.scanReady,
+              (pressed || voted) && styles.scanDown,
+              picksIn && styles.scanIn,
             )}
-            aria-label="Scan"
+            aria-label={picksIn ? PICKS_IN : 'Scan'}
             aria-disabled={leverOff}
+            aria-pressed={together && state.step === 'items' ? voted : undefined}
             onClick={onPull}
           >
-            <span>SCAN</span>
+            <span>{picksIn ? PICKS_IN : 'SCAN'}</span>
           </button>
           <div className={join(styles.lcd, styles.picks)}>
             <div>
-              <div className={styles.pbig}>{words.big}</div>
+              <div
+                className={join(
+                  styles.pbig,
+                  together && styles.pmine,
+                  words.big.length > PLATE_FITS && styles.plong,
+                )}
+              >
+                {words.big}
+              </div>
               <div className={styles.psm}>{words.small}</div>
             </div>
           </div>
@@ -1095,7 +1133,8 @@ export function TrailMateMachine({
         <span className={styles.ball} />
         <span className={styles.pivot} />
       </button>
-      {need && (
+      {strip && <div className={styles.lvstrip}>{strip}</div>}
+      {need && !strip && (
         <p className={styles.lvtag}>
           {state.freeSpin ? (
             <>

@@ -7,7 +7,9 @@
  * view only catches up.
  *
  * It's a small store the screen subscribes to, so long sequences can await
- * each effect without React state going stale between steps.
+ * each effect without React state going stale between steps. Online, each
+ * press goes to the host first and everyone's come back in order
+ * (onlineDirector.ts).
  */
 import { sfx } from '../../audio/engine';
 import { useEffect, useState, useSyncExternalStore } from 'react';
@@ -21,7 +23,6 @@ import {
   handover,
   itemsDone,
   keyOf,
-  newPacking,
   owed,
   rollBundle,
   rollItem,
@@ -35,8 +36,6 @@ import {
   type Packed,
   type PackingState,
   type ReelSymbol,
-  type Seat,
-  type KitPicks,
 } from '../../packing/logic';
 import type { MachineView, Rect, ReelView, SkinFx, Words } from './machine';
 import { CAP_ROW } from './words';
@@ -88,17 +87,17 @@ export class PackingDirector {
   env: DirectorEnv | null = null;
   /** The paytable drawer is open (a pay doesn't flash its tab). */
   private payOpen = false;
-  private version = 0;
+  protected version = 0;
   private readonly listeners = new Set<() => void>();
   private ids = 0;
   /** Bumped by start and stop: an old boot stops when it sees a newer one. */
-  private run = 0;
+  protected run = 0;
   private booted = false;
   // Filler symbols streaming past while a reel spins: for show only.
   private readonly fillerRng = seedRng(Math.floor(Math.random() * 2 ** 31));
 
-  constructor(seed: number, seats: readonly Seat[], kit?: KitPicks) {
-    this.state = newPacking({ seed, seats, ...(kit ? { kit } : {}) });
+  constructor(state: PackingState) {
+    this.state = state;
     this.view = {
       // Dark until the machine lights them up.
       reels: this.state.reels.map(() => reelView(false, true)),
@@ -115,6 +114,8 @@ export class PackingDirector {
       next: null,
       busy: true,
       leaving: false,
+      spun: 0,
+      first: null,
     };
   }
 
@@ -127,16 +128,16 @@ export class PackingDirector {
 
   readonly snapshot = (): number => this.version;
 
-  private render(): void {
+  protected render(): void {
     this.version++;
     for (const l of this.listeners) l();
   }
 
-  private id(): number {
+  protected id(): number {
     return ++this.ids;
   }
 
-  private fx(): SkinFx | null {
+  protected fx(): SkinFx | null {
     return this.env?.fx() ?? null;
   }
 
@@ -160,10 +161,14 @@ export class PackingDirector {
       if (!f || run !== this.run || this.booted) return;
       this.booted = true;
       await f.intro();
-      await this.lightUp();
-      if (run !== this.run) return;
-      this.arm();
+      await this.opened(run);
     })();
+  }
+
+  /** The machine is on: its reels light up, and the free spin waits. */
+  protected async opened(run: number): Promise<void> {
+    await this.lightUp();
+    if (run === this.run) this.arm();
   }
 
   setPayOpen(open: boolean): void {
@@ -181,7 +186,7 @@ export class PackingDirector {
     this.env = null;
   }
 
-  private async stamp(kind: keyof Words, gold: boolean, ms = 1200): Promise<void> {
+  protected async stamp(kind: keyof Words, gold: boolean, ms = 1200): Promise<void> {
     const f = this.fx();
     if (!f) return;
     const [text, sub] = f.words[kind];
@@ -199,7 +204,7 @@ export class PackingDirector {
   }
 
   /** The free spin is armed: the machine waits for the lever, SCAN or Space. */
-  private arm(): void {
+  protected arm(): void {
     this.view.busy = false;
     this.fx()?.armed();
     this.render();
@@ -210,7 +215,7 @@ export class PackingDirector {
    * empty: every reel at the start of a step or turn; Second Wind's only as
    * many as items are still owed (59, section 9).
    */
-  private async lightUp(): Promise<void> {
+  protected async lightUp(): Promise<void> {
     const f = this.fx();
     if (!f) return;
     for (const [i, r] of this.view.reels.entries()) {
@@ -298,9 +303,20 @@ export class PackingDirector {
       if (owed(s) && s.reels.some((r) => r.lit)) f.noRespins();
       return;
     }
-    v.busy = true;
-    this.render();
     const next = spin(s, force ?? this.env?.takeForce() ?? undefined);
+    await this.playSpin(s, next, () => {
+      this.state = next;
+    });
+  }
+
+  /** The lever, the reels stopping on `next`'s symbols and what they pay; then the rules move on. */
+  protected async playSpin(s: PackingState, next: PackingState, commit: () => void): Promise<void> {
+    const v = this.view;
+    const f = this.fx();
+    if (!f) return;
+    v.busy = true;
+    v.spun += 1;
+    this.render();
     f.lever();
     if (s.freeSpin) await wait(220);
     else {
@@ -375,7 +391,7 @@ export class PackingDirector {
     f.spinEnd();
     await this.pay(next);
     await this.payCaps(next);
-    this.state = next;
+    commit();
     next.reels.forEach((r, i) => {
       const rv = v.reels[i];
       if (!rv) return;
@@ -401,6 +417,25 @@ export class PackingDirector {
     const v = this.view;
     const f = this.fx();
     if (!f || v.busy || !canTake(s, reel) || !targets(s).includes(hiker)) return false;
+    const next = take(s, reel, hiker);
+    await this.playTake(s, next, { reel, hiker }, ghost, from, () => {
+      this.state = next;
+    });
+    return true;
+  }
+
+  /** The symbol flies into the hiker's slot and its reel goes dark; then what follows from it. */
+  protected async playTake(
+    s: PackingState,
+    next: PackingState,
+    { reel, hiker }: { reel: number; hiker: number },
+    ghost: HTMLElement | null,
+    from: Rect | null,
+    commit: () => void,
+  ): Promise<void> {
+    const v = this.view;
+    const f = this.fx();
+    if (!f) return;
     v.busy = true;
     this.render();
     const bundle = s.step === 'resources';
@@ -413,8 +448,7 @@ export class PackingDirector {
     const color = seat?.color ?? '#6BFF8A';
     if (ghost && from && to) await f.flyTo(ghost, from, to, color);
     const value = s.reels[reel]?.value;
-    const next = take(s, reel, hiker);
-    this.state = next;
+    commit();
     // The reel goes dark under the hiker's name; after a jackpot the rest lock.
     const rv = v.reels[reel];
     if (rv) {
@@ -427,18 +461,17 @@ export class PackingDirector {
     if (value && to) f.packed(reel, hiker, to, color, value);
     this.render();
     await this.after(s, next);
-    return true;
   }
 
   /** After packing: all packed, Second Wind, the next hiker's turn, or ready. */
-  private async after(prev: PackingState, s: PackingState): Promise<void> {
+  protected async after(prev: PackingState, s: PackingState): Promise<void> {
     const v = this.view;
     const f = this.fx();
     if (!f) return;
     if (s.step === 'items') {
       if (itemsDone(s)) {
         await this.stamp('allPacked', true);
-        v.next = 'resources';
+        v.next = this.canGoOn() ? 'resources' : null;
       } else if (secondWindDue(s)) {
         await wait(350);
         f.secondWind();
@@ -454,14 +487,19 @@ export class PackingDirector {
     } else if (bundlesDone(s)) {
       await wait(400);
       await this.stamp('ready', true);
-      v.next = 'hike';
+      v.next = this.canGoOn() ? 'hike' : null;
     }
     v.busy = false;
     this.render();
   }
 
+  /** The button at the right is this player's to press (online, only the host's hike). */
+  protected canGoOn(): boolean {
+    return true;
+  }
+
   /** A hiker's resource turn: fresh empty reels, their tag or portrait, and a free spin armed. */
-  private async startTurn(s: PackingState): Promise<void> {
+  protected async startTurn(s: PackingState): Promise<void> {
     const f = this.fx();
     if (!f) return;
     const v = this.view;
@@ -482,24 +520,40 @@ export class PackingDirector {
     const v = this.view;
     const f = this.fx();
     if (!f || v.busy || !v.next) return;
-    const which = v.next;
+    if (v.next === 'resources') await this.playResources(() => toResources(this.state));
+    else await this.playFinish(finish(this.state));
+  }
+
+  /** The screens go dark, and come back with 3 reels for the first hiker. */
+  protected async playResources(go: () => PackingState): Promise<void> {
+    const v = this.view;
+    const f = this.fx();
+    if (!f) return;
+    this.closeReels(f);
+    await wait(500);
+    const s = go();
+    this.state = s;
+    v.reels = s.reels.map(() => reelView(false, true));
+    this.render();
+    await f.stepChange();
+    await this.startTurn(s);
+  }
+
+  private closeReels(f: SkinFx): void {
+    const v = this.view;
     v.next = null;
     v.busy = true;
     for (const r of v.reels) r.lit = false;
     f.sounds.clack();
     this.render();
-    if (which === 'resources') {
-      await wait(500);
-      const s = toResources(this.state);
-      this.state = s;
-      v.reels = s.reels.map(() => reelView(false, true));
-      this.render();
-      await f.stepChange();
-      await this.startTurn(s);
-      return;
-    }
-    // Starting the hike: the bundles open into resources, then off we go.
-    const s = finish(this.state);
+  }
+
+  /** Starting the hike: the bundles open into resources, then off we go. */
+  protected async playFinish(s: PackingState): Promise<void> {
+    const v = this.view;
+    const f = this.fx();
+    if (!f) return;
+    this.closeReels(f);
     this.state = s;
     this.render();
     await f.openingStart();
@@ -522,13 +576,8 @@ export class PackingDirector {
 }
 
 /** The director for one packing, started when the screen opens. */
-export function useDirector(
-  seed: number,
-  seats: readonly Seat[],
-  env: DirectorEnv,
-  kit?: KitPicks,
-) {
-  const [director] = useState(() => new PackingDirector(seed, seats, kit));
+export function useDirector(make: () => PackingDirector, env: DirectorEnv) {
+  const [director] = useState(make);
   useSyncExternalStore(director.subscribe, director.snapshot, director.snapshot);
   useEffect(() => {
     director.connect(env);

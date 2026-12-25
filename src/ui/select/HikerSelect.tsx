@@ -181,6 +181,7 @@ import {
 import type { PlayerIndex } from '../../engine/coop';
 import {
   colorsOf,
+  dimSpotsLine,
   hasThem,
   mergeStarts,
   mineOp,
@@ -939,10 +940,14 @@ function SelectScreen({
   // Pass and play (74, section 1.3): who has each hiker, for the cards' chips.
   const whoHas = useMemo(
     () =>
-      coopPlayers && !online
-        ? (id: string) => coopPlayers.filter((_, p) => has(p as PlayerIndex, id))
+      coopPlayers
+        ? (id: string) =>
+            coopPlayers.filter(
+              // Online (87, section 3.1): only this player's own.
+              (_, p) => (!online || p === seat) && has(p as PlayerIndex, id),
+            )
         : null,
-    [coopPlayers, online, has],
+    [coopPlayers, online, seat, has],
   );
   const startTitle = members(party).some((id) => needsStart(id, starts))
     ? 'Pick a starting trait for each hiker first.'
@@ -1030,7 +1035,13 @@ function SelectScreen({
             ? online.send({ op: 'color', colorId: id })
             : setCoopColors((c) => (p === 0 ? [id, c[1]] : [c[0], id]))
         }
-        {...(online ? { mine: seat, ready: online.shared.ready, line: null } : {})}
+        {...(online
+          ? {
+              mine: seat,
+              ready: online.shared.ready,
+              line: dimSpotsLine(online.players.filter((_, p) => p !== seat).map((p) => p.name)),
+            }
+          : {})}
       />
     ) : null;
   /**
@@ -2156,7 +2167,7 @@ export const ListCard = memo(function ListCard({
           </ColorTag>
         ))}
       {inWay && !taken && <span className={styles.tag}>{inWayWords(nameOf(inWay))}</span>}
-      {!up && <WhoHasChips hikerId={hikerId} phone={phoneStage} />}
+      {!up && !taken && <WhoHasChips hikerId={hikerId} phone={phoneStage} />}
       {dragged && <span className={styles.outline} />}
       {corner}
     </div>
@@ -2572,21 +2583,21 @@ export function Spot({
   const data = hikerId ? cardFor(hikerId) : undefined;
   const phone = useIsPhone();
   const mine = theirs === null;
-  const nobodys = theirs === '';
   const drag = useDrag(
     hikerId && mine ? { kind: 'pick', hikerId, spot: index } : null,
     hikerId && mine ? <SelectGhost hikerId={hikerId} start={start} /> : null,
   );
+  // An empty box on the settings board is no spot at all (87, section 3.1).
+  if (theirs === '') return null;
   return (
     <div
       className={styles.spot}
-      style={{ '--c': color } as CSSProperties}
+      style={{ '--c': color, '--theirs': BALANCE.online.theirOpacity } as CSSProperties}
       // A chosen card and its color keep moving with Lighter effects on (68, section 3).
-      data-keep-moving=""
+      data-keep-moving={mine ? '' : undefined}
       data-glow={(dragging && mine) || undefined}
       data-full={!!data || undefined}
       data-theirs={!mine || undefined}
-      data-nobodys={nobodys || undefined}
       // Where ADD TO PARTY's card lands before the spot's own card is drawn (69, section 2).
       data-spot={index}
       data-leaving={leaving || undefined}
@@ -2595,18 +2606,16 @@ export function Spot({
       {...drag}
     >
       {/* An animated color moves round the spot (19.5). */}
-      {!nobodys && <PlayerEdge colorId={colorId} width={3} radius={16} />}
-      {nobodys
-        ? null
-        : (tag ?? (
-            <SpotColorTag
-              index={index}
-              colorId={colorId}
-              owned={ownedColors}
-              onPick={onPickColor}
-              onShop={onColorShop}
-            />
-          ))}
+      <PlayerEdge colorId={colorId} width={3} radius={16} />
+      {tag ?? (
+        <SpotColorTag
+          index={index}
+          colorId={colorId}
+          owned={ownedColors}
+          onPick={onPickColor}
+          onShop={onColorShop}
+        />
+      )}
       {data ? (
         <div
           className={styles.spotBody}
@@ -2619,7 +2628,7 @@ export function Spot({
             scale={SPOT_SCALE}
             art="list"
             noFlip
-            onPress={onLift}
+            {...(mine ? { onPress: onLift } : {})}
             className={styles.spotCard}
             tips
             {...(data.trees && mine ? { pick: { start, onPick: onPickStart, urge: true } } : {})}

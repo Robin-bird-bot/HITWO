@@ -11,6 +11,7 @@ import { isOnline, type PlayerIndex } from './engine/coop';
 import { createGame, isHikeOver, type HikerSetup, type NewGameOptions } from './engine';
 import { kitPicksFor } from './config/difficulty';
 import { autoPack } from './packing/logic';
+import { newOnlinePacking } from './packing/online';
 import { seatsFor } from './packing/seats';
 import { gameStore, passStore, useGame, usePasses } from './ui/app/gameStore';
 import { useReducedMotion } from './ui/app/useReducedMotion';
@@ -44,6 +45,7 @@ import { HikerSelect, type Selection } from './ui/select/HikerSelect';
 import { SelectStage } from './ui/select/SelectStage';
 import { EMPTY_BUILDS } from './ui/select/teamBuilder';
 import { selectionOf } from './ui/select/selection';
+import { PackingOnline } from './ui/packing/PackingOnline';
 import { PackingBackdrop, PackingScreen } from './ui/packing/PackingScreen';
 import { preloadSheets } from './ui/packing/sheets';
 import { useSkipPacking } from './ui/debug/testingSettings';
@@ -57,7 +59,14 @@ import { GameScreen } from './ui/game/GameScreen';
 import { Stage } from './ui/stage/Stage';
 import { DebugMinigame } from './ui/debug/DebugMinigame';
 import { formatRoomCode } from './net/roomCode';
-import { onlineStore, useCalled, useGalGame, useJoinedHike } from './ui/online/onlineStore';
+import {
+  onlineStore,
+  useCalled,
+  useGalGame,
+  useIsHost,
+  useJoinedHike,
+  usePackingKey,
+} from './ui/online/onlineStore';
 import { forgetWayBack, keepWayBack } from './ui/online/wayBack';
 import { cardOf, unlockedOf } from './ui/together/togetherState';
 import type { OnlineReopen } from './ui/menu/menuFlow';
@@ -187,6 +196,8 @@ function Screens({
     seed: number;
     hikers: readonly HikerSetup[];
     level: LevelPick | null;
+    /** Online: the room's packing (87, section 3.2), by its key. */
+    room?: string;
   } | null>(null);
   /**
    * The new hike's level and length, picked on How Hard? (54-difficulty-storm-
@@ -281,6 +292,31 @@ function Screens({
       setScreen('menu');
       onlineStore.gallery.here(false);
     });
+  /**
+   * Packing online (87-online-co-op.md, section 3.2): a joiner's screen opens
+   * when the host's does. It ends in the hike (above), or back at the room's
+   * screens: Hiker Select again, or the link is lost.
+   */
+  const packingKey = usePackingKey();
+  const hosting = useIsHost();
+  useEffect(() => {
+    if (packingKey && !hosting) {
+      // From here on a lost player can come back in, so this device keeps the code.
+      const code = onlineStore.get()?.get().code;
+      if (passId && code) keepWayBack(passId, formatRoomCode(code));
+      go(() => {
+        if (isTogetherHash(window.location.hash)) closeTogether();
+        setMenuIntro(false);
+        setMenuStart(null);
+        setPacking({ seed: 0, hikers: [], level: null, room: packingKey });
+        setScreen('pack');
+      });
+    } else if (!packingKey && packing?.room && packing.level === null && !joined) {
+      backToRoom();
+    }
+    // As it opens and ends.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [packingKey]);
   const friendsGame = !!useGalGame();
   const called = useCalled();
   useEffect(() => {
@@ -433,10 +469,23 @@ function Screens({
         picked,
       );
     } else {
+      // Online everyone packs their own hikers, each on their own device (87, section 3.2).
+      const table = picked?.online && onlineStore.packing();
+      if (picked?.online && table) {
+        table.start(
+          newOnlinePacking({
+            seed,
+            seats: seatsFor(seed, hikers, picked.custom?.rules),
+            kit: kitPicksFor(picked.difficulty, picked.custom?.rules),
+            playerOf: hikers.map((h) => h.player ?? 0),
+            players: picked.online.players.length,
+          }),
+        );
+      }
       go(() => {
         // An online hike starts from the room's screens (87, section 3), which the room outlives.
         if (picked?.online) closeTogether();
-        setPacking({ seed, hikers, level: picked });
+        setPacking({ seed, hikers, level: picked, ...(table ? { room: table.key() } : {}) });
         setScreen('pack');
       });
     }
@@ -755,6 +804,37 @@ function Screens({
   }
 
   // Packing for the hike (Phase 10.9), between hiker select and the hike. Never saved.
+  if (screen === 'pack' && packing?.room) {
+    return (
+      <Stage backdrop={<PackingBackdrop />}>
+        <PackingOnline
+          key={packing.room}
+          onBack={() => {
+            if (hosting) {
+              // The room's Hiker Select again, for everyone.
+              go(() => {
+                setPacking(null);
+                setMenuIntro(false);
+                setMenuStart(null);
+                onlineStore.get()?.select({ op: 'stage', stage: 'hikers' });
+                openTogether();
+                setScreen('menu');
+              });
+              return;
+            }
+            // Out of the room: the host packs for their hikers, and has them on the hike.
+            onlineStore.packing()?.act({ do: 'leave' });
+            onlineStore.get()?.act('leave');
+          }}
+          onTitle={() => {
+            if (!hosting) onlineStore.packing()?.act({ do: 'leave' });
+            toMenu();
+          }}
+          onDone={(packed) => startNew(packing.seed, packing.hikers, packed, packing.level)}
+        />
+      </Stage>
+    );
+  }
   if (screen === 'pack' && packing) {
     return (
       <Stage backdrop={<PackingBackdrop />}>
@@ -771,20 +851,10 @@ function Screens({
                   setMenuStart('daily');
                   setScreen('menu');
                 })
-              : packing.level?.online
-                ? // An online hike's: the room's Hiker Select again.
-                  go(() => {
-                    setPacking(null);
-                    setMenuIntro(false);
-                    setMenuStart(null);
-                    onlineStore.get()?.select({ op: 'stage', stage: 'hikers' });
-                    openTogether();
-                    setScreen('menu');
-                  })
-                : go(() => {
-                    setPacking(null);
-                    setScreen('select');
-                  })
+              : go(() => {
+                  setPacking(null);
+                  setScreen('select');
+                })
           }
           onTitle={() => {
             setSelection(null);

@@ -7,7 +7,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import type { PlayerCard } from '../../net/protocol';
 import { startPretend, type PretendOptions } from '../../net/pretend';
-import type { CoopState } from '../../engine/coop';
+import type { CoopState, PlayerIndex } from '../../engine/coop';
 import type { Action } from '../../engine/types';
 import type { GalGame, GalPick } from '../../net/gallery';
 import type { LiveKind, MgFrame, MgOp } from '../../net/mg';
@@ -15,16 +15,20 @@ import { campOf } from '../../net/campLink';
 import type { Camp } from '../../net/campRoom';
 import type { BoardSetup } from '../../net/roomSettings';
 import { hikeRoom, type HikeRoom, type LiveListener } from '../../net/hikeRoom';
+import type { PackRoom } from '../../net/packRoom';
 import { makeRoomCode, readRoomCode } from '../../net/roomCode';
 import {
   createSession,
   hostHere,
   inHike,
+  onTheWay,
   realLinks,
   type Session,
   type SessionState,
 } from '../../net/session';
+import type { PlayerColorId } from '../../content/playerColors';
 import { gameStore } from '../app/gameStore';
+import { playerName } from '../together/togetherWords';
 
 export interface OnlineOptions {
   /** This device's card (the pass's name, favorite and first color) and its spots' colors. */
@@ -118,15 +122,25 @@ export const onlineStore = {
     });
     hike = room;
     room.mg.subscribe(tell);
+    room.pack.subscribe(tell);
     room.gallery.picks(opts.picks ?? []);
     session.run();
     if (typeof window !== 'undefined') window.addEventListener('pagehide', bye);
     tell();
     return session;
   },
+  /** Packing for the hike, everyone at once (87, section 3.2). */
+  packing: (): PackRoom | null => hike?.pack ?? null,
   /** The host: the hike is in the game store, so everyone gets it. */
   startHike(): void {
     hike?.start();
+    // Whoever left while everyone packed is out of it: the host has their hikers.
+    for (const [player, x] of session?.get().seats.entries() ?? []) {
+      const seat = player as PlayerIndex;
+      if (x.gone && !gameStore.online.get()?.coop?.left?.includes(seat)) {
+        gameStore.dispatch({ type: 'leaveHike', player: seat });
+      }
+    }
   },
   /**
    * The host opens a saved hike's room again (section 7), with its code, and
@@ -207,62 +221,90 @@ export const onlineStore = {
   state: (): SessionState | null => session?.get() ?? null,
 };
 
+/**
+ * Something of the room's. A new getter every draw, on purpose: with the same
+ * one, React 18.3 misses the next change when the component that reads it also
+ * sets its own state while drawing (its second pass takes the value as already
+ * noted), and a lost player's card stayed up after they came back.
+ */
+function useRoomValue<T>(get: () => T): T {
+  const now = () => get();
+  return useSyncExternalStore(onlineStore.subscribe, now, now);
+}
+
 /** The room as it stands, or null in none. */
-export const useOnlineRoom = (): SessionState | null =>
-  useSyncExternalStore(onlineStore.subscribe, onlineStore.state, onlineStore.state);
+export const useOnlineRoom = (): SessionState | null => useRoomValue(onlineStore.state);
 
 /** A joiner's hike is up (their screen goes to it). Only redraws when that changes. */
 const joinedHike = (): boolean => {
   const s = session?.get();
   return s?.role === 'joiner' && s.screen === 'hike';
 };
-export const useJoinedHike = (): boolean =>
-  useSyncExternalStore(onlineStore.subscribe, joinedHike, joinedHike);
+export const useJoinedHike = (): boolean => useRoomValue(joinedHike);
+
+/** The packing everyone's at ('' for none): a new one each time it opens on this device. */
+const packingKey = (): string => hike?.pack.key() ?? '';
+export const usePackingKey = (): string => useRoomValue(packingKey);
+
+/** Everyone in the room as they pack: names and colors, in a line that only changes with them. */
+const packers = (): string => {
+  const s = session?.get();
+  return JSON.stringify(
+    s?.seats.map((x, i) => [playerName(x.card, i + 1), s.select?.colors[i] ?? x.card.colorId]) ??
+      [],
+  );
+};
+export function usePackers(): readonly { name: string; colorId: PlayerColorId }[] {
+  const now = useRoomValue(packers);
+  return useMemo(
+    () =>
+      (JSON.parse(now) as [string, PlayerColorId][]).map(([name, colorId]) => ({ name, colorId })),
+    [now],
+  );
+}
 
 /** Who's away, as the seats' numbers in order (`1,3`), so a new ping redraws nothing. */
 const awaySeats = (): string => {
   const s = session?.get();
-  if (!s || s.screen !== 'hike') return '';
+  if (!s || (s.screen !== 'hike' && !onTheWay(s))) return '';
   return s.seats.flatMap((x, i) => (x.away && !x.gone ? [i] : [])).join(',');
 };
 export function useAway(): readonly number[] {
-  const now = useSyncExternalStore(onlineStore.subscribe, awaySeats, awaySeats);
+  const now = useRoomValue(awaySeats);
   return useMemo(() => (now ? now.split(',').map(Number) : []), [now]);
 }
 
 /** The minigame everyone's in, as the host has it. */
-export const useMgFrame = (): MgFrame | null =>
-  useSyncExternalStore(onlineStore.subscribe, onlineStore.frame, onlineStore.frame);
+export const useMgFrame = (): MgFrame | null => useRoomValue(onlineStore.frame);
 
 /** This device's hike: its own, or the room it opened. */
 const isHost = (): boolean => session?.get().role !== 'joiner';
-export const useIsHost = (): boolean => useSyncExternalStore(onlineStore.subscribe, isHost, isHost);
+export const useIsHost = (): boolean => useRoomValue(isHost);
 
 /** Is the host reachable (always, on the host)? */
 const hostUp = (): boolean => {
   const s = session?.get();
   return !s || s.screen !== 'hike' || hostHere(s);
 };
-export const useHostUp = (): boolean => useSyncExternalStore(onlineStore.subscribe, hostUp, hostUp);
+export const useHostUp = (): boolean => useRoomValue(hostUp);
 
 /** The Gallery's game that's on for everyone (88, section 8). */
-export const useGalGame = (): GalGame | null =>
-  useSyncExternalStore(onlineStore.subscribe, onlineStore.gallery.game, onlineStore.gallery.game);
+export const useGalGame = (): GalGame | null => useRoomValue(onlineStore.gallery.game);
 
 /** Is a Play Together link up, with everyone in the lobby (or the Gallery)? */
 const linked = (): boolean => {
   const s = session?.get();
   return !!s && s.screen === 'lobby' && s.seats.length > 1;
 };
-export const useLinked = (): boolean => useSyncExternalStore(onlineStore.subscribe, linked, linked);
+export const useLinked = (): boolean => useRoomValue(linked);
 
 /** Where the room's own screens are, as the Gallery needs it: Hiker Select or the test calls everyone back. */
 const called = (): boolean => {
   const at = session?.get().screen;
   return at === 'select' || at === 'test';
 };
-export const useCalled = (): boolean => useSyncExternalStore(onlineStore.subscribe, called, called);
+export const useCalled = (): boolean => useRoomValue(called);
 
 /** This device's seat in the room. */
 const mySeat = (): number => session?.get().mySeat ?? 0;
-export const useMySeat = (): number => useSyncExternalStore(onlineStore.subscribe, mySeat, mySeat);
+export const useMySeat = (): number => useRoomValue(mySeat);

@@ -108,6 +108,7 @@ function make(
     colors: SPOTS,
     links,
     random: seeded(sessions.length + 3),
+    pass: `p_${card.name}`,
     ...extra,
   });
   s.run();
@@ -903,6 +904,82 @@ describe('Hiker Select, on every device (section 3)', () => {
     host.select({ op: 'stage', stage: 'going' });
     await wait();
     expect(mom.get().select!.stage).toBe('going');
+  });
+
+  describe('back from packing', () => {
+    /** Everyone ready, and the host has pressed START HIKE: they're packing. */
+    const packing = async (...who: string[]) => {
+      const r = await setup(...who);
+      const all = [r.host, ...r.joiners];
+      const ids = [A, B, C, D];
+      const { owners } = r.host.get().select!;
+      all.forEach((s, me) => mine(s, ...ids.filter((_, i) => owners[i] === me)));
+      await wait();
+      all.forEach((s) => s.select({ op: 'ready', on: true }));
+      await wait();
+      r.host.select({ op: 'stage', stage: 'going' });
+      await wait();
+      for (const s of all) expect(s.get().select!.stage).toBe('going');
+      return r;
+    };
+
+    it('is Hiker Select for everyone, with the same hikers', async () => {
+      const { host, joiners } = await packing('Mom');
+      host.select({ op: 'stage', stage: 'hikers' });
+      await wait();
+      for (const s of [host, joiners[0]!]) {
+        expect(s.get()).toMatchObject({ screen: 'select', select: { stage: 'hikers' } });
+        expect(s.get().select!.party).toEqual([A, B, C, D]);
+      }
+    });
+
+    it('a lost player keeps their spot while packing, and comes back to it with their pass', async () => {
+      const { net, host, joiners, code } = await packing('Mom', 'Ellie');
+      joiners[0]!.stop();
+      await wait();
+      expect(host.get().screen).toBe('select');
+      expect(host.get().seats.map((x) => !!x.away)).toEqual([false, true, false]);
+      // Someone else can't have it, and hears why.
+      const other = joinRoom({ ...MOM, name: 'Finn' }, net.links, code);
+      await wait();
+      expect(other.get()).toMatchObject({ screen: 'joining', joinError: 'started' });
+      expect(names(host)).toEqual(['Wyatt', 'Mom', 'Ellie']);
+      const again = joinRoom(MOM, net.links, code);
+      await wait();
+      expect(again.get()).toMatchObject({ screen: 'select', mySeat: 1 });
+      expect(again.get().select!.stage).toBe('going');
+      expect(host.get().seats.some((x) => x.away)).toBe(false);
+    });
+
+    it('with someone lost, it’s the Trailhead for everyone who’s here, and the boxes follow', async () => {
+      const { host, joiners } = await packing('Mom', 'Ellie');
+      const ellie = joiners[1]!;
+      joiners[0]!.stop();
+      await wait();
+      host.select({ op: 'stage', stage: 'hikers' });
+      await wait();
+      for (const s of [host, ellie]) {
+        expect(s.get()).toMatchObject({ screen: 'lobby', select: null });
+        expect(names(s)).toEqual(['Wyatt', 'Ellie']);
+        expect(s.get().board!.boxes.every((x) => x === null || x < 2)).toBe(true);
+      }
+      expect(ellie.get().mySeat).toBe(1);
+      expect(host.get().board!.boxes).toContain(1);
+      // And the two of them can start again.
+      host.act('startHike');
+      await wait();
+      expect(ellie.get().screen).toBe('select');
+    });
+
+    it('with everyone else lost, the host waits at the Trailhead alone', async () => {
+      const { host, joiners } = await packing('Mom');
+      joiners[0]!.stop();
+      await wait();
+      host.select({ op: 'stage', stage: 'hikers' });
+      await wait();
+      expect(host.get()).toMatchObject({ screen: 'lobby', select: null });
+      expect(names(host)).toEqual(['Wyatt']);
+    });
   });
 
   it('the pretend player picks its hikers and gets ready', async () => {

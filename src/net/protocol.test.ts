@@ -65,7 +65,12 @@ describe('good messages', () => {
     { t: 'lobEvent', p: 1, e: { k: 'find', res: 'stone', n: 2 } },
     { t: 'lobEvent', p: 1, e: { k: 'give', to: 0, id: 'coffee' } },
     { t: 'give', to: 0, id: 'coffee', q: 4 },
+    { t: 'pack', run: 1, id: 3, a: { do: 'take', reel: 2, hiker: 1 } },
+    { t: 'packed', run: 1, n: 4, a: { do: 'vote' }, by: 1, id: 3 },
+    { t: 'packed', run: 1, n: 5, a: { do: 'resources' }, by: 0 },
+    { t: 'packNo', run: 1, id: 3 },
     { t: 'full' },
+    { t: 'started' },
     { t: 'version', v: 1 },
     { t: 'start' },
     { t: 'back' },
@@ -163,8 +168,8 @@ describe('bad shapes and unknown kinds', () => {
 });
 
 describe('the version', () => {
-  it('is 7 (the Trailhead), and only the same version matches', () => {
-    expect(PROTOCOL_VERSION).toBe(7);
+  it('is 8 (packing together), and only the same version matches', () => {
+    expect(PROTOCOL_VERSION).toBe(8);
     expect(sameVersion(PROTOCOL_VERSION)).toBe(true);
     expect(sameVersion(PROTOCOL_VERSION + 1)).toBe(false);
     expect(sameVersion(0)).toBe(false);

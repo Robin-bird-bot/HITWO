@@ -150,6 +150,22 @@
 }
 
 /*
+ * Online (87, section 3.1): another player's spot, only to look at. `--theirs`
+ * is BALANCE.online.theirOpacity.
+ */
+.spot[data-theirs] {
+  opacity: var(--theirs, 0.35);
+  filter: saturate(0.75);
+  cursor: default;
+}
+:global(html[data-lighter]) .spot[data-theirs] {
+  filter: none;
+}
+.spot[data-theirs] > * {
+  pointer-events: none;
+}
+
+/*
  * Pass and play (74, section 1.3): a spot whose player doesn't have the hiker
  * shakes when it's dropped on (`a`/`b` alternate so it shakes every time).
  * The mark goes after 0.45 s, before the next drag's glow.

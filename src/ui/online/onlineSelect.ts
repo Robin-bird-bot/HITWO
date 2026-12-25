@@ -34,8 +34,16 @@ export const hasThem = (name: string): string => `${up(name)} HAS THEM`;
 export const waitingForName = (name: string): string => `WAITING FOR ${up(name)}…`;
 export const READY = 'READY';
 export const START_HIKE = 'START HIKE';
-/** A spot the settings board left empty. */
-export const NO_HIKER = 'NO HIKER';
+
+/** The line after the players' chips (87, section 3.1): whose the dim spots are. */
+export function dimSpotsLine(others: readonly string[]): string {
+  const start = 'Drag a hiker into your spots.';
+  const [only] = others;
+  if (only === undefined) return start;
+  return others.length === 1
+    ? `${start} The dim spots are ${only}’s: they pick on their own screen.`
+    : `${start} The dim spots are the other players’: they pick on their own screens.`;
+}
 
 /** The spot's player color, for a shared color id. */
 export const colorsOf = (s: SelectShared): PlayerColorId[] => s.colors as PlayerColorId[];
@@ -44,7 +52,10 @@ export const colorsOf = (s: SelectShared): PlayerColorId[] => s.colors as Player
 export const spotTakes = (s: SelectShared, seat: number, id: string, spot: number): boolean =>
   s.owners[spot] === seat && takenBy(s, id, seat) === null;
 
-/** Whose a spot is, when it's another player's (their name); '' when it's nobody's. */
+/**
+ * Whose a spot is, when it's another player's (their name); '' when it's
+ * nobody's (its box on the settings board is empty), which isn't drawn.
+ */
 export const theirName = (
   o: Pick<OnlineSelect, 'seat' | 'players' | 'shared'>,
   spot: number,
@@ -63,8 +74,8 @@ export function takenName(
   return by === null ? null : (o.players[by]?.name ?? '');
 }
 
-/** What another player's empty spot says ('' is nobody's). */
-export const theirEmpty = (name: string): string => (name ? waitingForName(name) : NO_HIKER);
+/** What another player's empty spot says. */
+export const theirEmpty = (name: string): string => waitingForName(name);
 
 /** Each hiker's path: this player's own picks, and the others' as the host has them. */
 export function mergeStarts(

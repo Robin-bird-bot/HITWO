@@ -10,13 +10,14 @@
 import type { Action } from '../engine';
 import { parseGalGame, parseGalPick, parsePicks, type GalGame, type GalPick } from './gallery';
 import { isCampMsg, parseCampMsg, type CampMsg } from './campMsgs';
+import { isPackMsg, parsePackMsg, type PackMsg } from './packMsgs';
 import { parseNews, parseSettings, type BoardNews, type RoomSettings } from './roomSettings';
 import { parseSelect, parseSelectOp, type SelectOp, type SelectShared } from './selectRules';
 import type { LinkKind } from './transport';
 import { LIVE_KINDS, parseMgFrame, parseMgOp, type LiveKind, type MgFrame, type MgOp } from './mg';
 
 /** Every device must run the same version; the host refuses another. */
-export const PROTOCOL_VERSION = 7;
+export const PROTOCOL_VERSION = 8;
 
 /** A player: their pass's name, its favorite hiker (a hiker id) and a player color id. */
 export interface PlayerCard {
@@ -58,6 +59,8 @@ export type Msg =
   | { t: 'lobby'; you: number; spots: LobbySpot[] }
   /** The room is full. */
   | { t: 'full' }
+  /** The hike is on its way, and this pass isn't one of its players'. */
+  | { t: 'started' }
   /** The versions differ: the host's. */
   | { t: 'version'; v: number }
   /** The host opens the test, and ends it or Hiker Select (everyone back to the lobby). */
@@ -80,6 +83,8 @@ export type Msg =
   | { t: 'selected'; state: SelectShared }
   /** Where a hiker is in the test (scene units), counting up; from the host, whose (their seat). */
   | { t: 'pos'; seq: number; x: number; y: number; moving: boolean; p?: number }
+  /** Packing, everyone at once (87, section 3.2). */
+  | PackMsg
   // The hike (87, section 5).
   /** A joiner's tap, as an engine action, counting up… */
   | { t: 'act'; id: number; a: Action }
@@ -282,6 +287,7 @@ export function parseMsg(raw: unknown): Msg | null {
       case 'pong':
         return isNum(raw.id) ? { t: raw.t, id: raw.id } : null;
       case 'full':
+      case 'started':
       case 'start':
       case 'back':
       case 'nudge':
@@ -289,6 +295,7 @@ export function parseMsg(raw: unknown): Msg | null {
       case 'bye':
         return { t: raw.t };
       default:
+        if (isPackMsg(raw as { t: string })) return parsePackMsg(raw);
         return isCampMsg(raw as { t: string }) ? parseCampMsg(raw) : null;
     }
   } catch {

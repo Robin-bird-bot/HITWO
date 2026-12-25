@@ -17,6 +17,10 @@
  *   a free spin and their own respins each turn.
  * - **Bonuses:** the same type (or bundle size) on lit reels side by side;
  *   a dark reel breaks a row and only the longest row pays.
+ * - **Online** (`online`, 87-online-co-op.md, section 3.2): the items machine
+ *   is everyone's, with each player's share of the picks; each player has a
+ *   resource machine of their own. What a player sees and does is `seenBy`
+ *   them; `online.ts` has the rest.
  */
 import { BALANCE } from '../config/balance';
 import { findableItems } from '../content/items';
@@ -146,6 +150,28 @@ export interface PackingState {
   turn: number;
   /** The last spin, for the screen's animations. */
   last: SpinReport | null;
+  /** Online co-op (87-online-co-op.md, section 3.2); missing: one player packs, as usual. */
+  online?: PackOnline;
+  /** Online, as this player sees it (`seenBy`): what's owed and who can take are theirs. */
+  me?: number;
+}
+
+/** A player's own machine in the resource step, for their own hikers. */
+export type PackMachine = Pick<
+  PackingState,
+  'rng' | 'reels' | 'respins' | 'freeSpin' | 'jackpotOpen' | 'turn' | 'last'
+>;
+
+/** What packing online adds: whose hikers are whose, and each player's part of it. */
+export interface PackOnline {
+  /** Each seat's player. */
+  playerOf: number[];
+  /** Items each player takes in all. */
+  share: number[];
+  /** Who has pressed SCAN on the items machine. */
+  votes: boolean[];
+  /** Each player's resource machine, with its own stream from the start. */
+  machines: PackMachine[];
 }
 
 /** Testing (Settings → Testing → Force next spin): the prototype's buttons. */
@@ -168,7 +194,7 @@ export const FORCE_BUNDLES: readonly { id: ForceSpin; label: string }[] = [
 ];
 
 /** Mixed into the run's seed for packing's own stream. */
-const STREAM = 0x9ac4ed;
+export const STREAM = 0x9ac4ed;
 
 /** The level's packing (54-difficulty-storm-and-food.md, section 2): items added, and the most. */
 export interface KitPicks {
@@ -192,7 +218,7 @@ export const picksFor = (hikers: number, extra = 0, kit?: KitPicks): number => {
 };
 
 /** Free bag slots a seat has before packing. */
-const roomOf = (seat: Seat): number => Math.max(0, seat.bagSlots - seat.start.length);
+export const roomOf = (seat: Seat): number => Math.max(0, seat.bagSlots - seat.start.length);
 
 const pools = new Map<string, readonly ItemId[]>();
 
@@ -317,10 +343,23 @@ export function newPacking({ seed, seats, kit }: NewPacking): PackingState {
   };
 }
 
-/** Something is still owed: items for the party, or bundles for this turn's hiker. */
+/** Items a player still takes, online: their share, less what their hikers have. */
+export function picksLeftFor(s: PackingState, player: number): number {
+  if (!s.online) return s.picksLeft;
+  const taken = s.packs.reduce(
+    (n, pack, i) => n + (s.online?.playerOf[i] === player ? pack.items.length : 0),
+    0,
+  );
+  return Math.max(0, (s.online.share[player] ?? 0) - taken);
+}
+
+/** Something is still owed: items for the party (or this player), or bundles for this turn's hiker. */
 export function owed(s: PackingState): boolean {
-  if (s.step === 'items') return s.picksLeft > 0;
-  if (s.step === 'resources') return (s.packs[s.turn]?.bundles.length ?? 0) < P.bundlesEach;
+  if (s.step === 'items') return (s.me === undefined ? s.picksLeft : picksLeftFor(s, s.me)) > 0;
+  if (s.step === 'resources') {
+    const pack = s.packs[s.turn];
+    return !!pack && pack.bundles.length < P.bundlesEach;
+  }
   return false;
 }
 
@@ -340,9 +379,12 @@ export function canSpin(s: PackingState): boolean {
 /** The hikers who can take from a reel now (by seat). */
 export function targets(s: PackingState): number[] {
   if (s.step === 'items') {
-    if (s.picksLeft <= 0) return [];
+    if (!owed(s)) return [];
     return s.seats.flatMap((seat, i) =>
-      (s.packs[i]?.items.length ?? 0) < roomOf(seat) ? [i] : [],
+      (s.me === undefined || s.online?.playerOf[i] === s.me) &&
+      (s.packs[i]?.items.length ?? 0) < roomOf(seat)
+        ? [i]
+        : [],
     );
   }
   if (s.step === 'resources' && owed(s)) return [s.turn];
@@ -586,10 +628,22 @@ function secondWind(s: PackingState): void {
   }
   s.freeSpin = true;
   s.jackpotOpen = false;
+  // Everyone has to be ready for it again (87, section 3.2).
+  if (s.online) s.online.votes = s.online.votes.map(() => false);
+}
+
+/** The next hiker to take bundles, or null: the first who hasn't all of theirs (online, of this player's). */
+export function nextUp(s: PackingState): number | null {
+  const at = s.seats.findIndex(
+    (_, i) =>
+      (s.me === undefined || s.online?.playerOf[i] === s.me) &&
+      (s.packs[i]?.bundles.length ?? 0) < P.bundlesEach,
+  );
+  return at < 0 ? null : at;
 }
 
 /** A hiker's resource turn: 3 fresh reels, their own respins, a free spin. */
-function startTurn(s: PackingState, turn: number): void {
+export function startTurn(s: PackingState, turn: number): void {
   s.turn = turn;
   s.reels = freshReels(P.bundleReels);
   s.respins = P.bundleRespins;
@@ -623,8 +677,9 @@ export function take(s0: PackingState, reel: number, hiker: number): PackingStat
   if (s.step === 'items') {
     // Second Wind (Claude's idea): every reel dark and items still owed, the reels come back.
     if (s.picksLeft > 0 && !s.reels.some((x) => x.lit)) secondWind(s);
-  } else if (pack.bundles.length >= P.bundlesEach && s.turn < s.seats.length - 1) {
-    startTurn(s, s.turn + 1);
+  } else if (pack.bundles.length >= P.bundlesEach) {
+    const next = nextUp(s);
+    if (next !== null) startTurn(s, next);
   }
   return s;
 }

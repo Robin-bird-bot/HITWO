@@ -11,6 +11,7 @@ import type { SlotIndex, TrailPass } from '../../store/passes';
 import { ownedColors } from '../../store/playerColors';
 import { passStore } from '../app/gameStore';
 import { debugEnabled } from '../debug/debugEnabled';
+import { preloadSheets } from '../packing/sheets';
 import { SelectBackground } from '../select/background/SelectBackground';
 import { HikerSelect } from '../select/HikerSelect';
 import { SelectStage } from '../select/SelectStage';
@@ -53,6 +54,8 @@ export function OnlineSetup({
       },
     [shared, seat, state.seats, pass, session],
   );
+  // The packing machine's sheets load meanwhile (59, section 7).
+  useEffect(() => preloadSheets(), []);
   // The spots are full: the host's hike starts, on the board's settings.
   const { board } = state;
   const going = state.role === 'host' && shared?.stage === 'going';

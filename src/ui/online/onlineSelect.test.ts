@@ -9,11 +9,11 @@ import { BALANCE } from '../../config/balance';
 import { TREES_BY_HIKER } from '../../content/trails/trees';
 import { applySelect, newSelect, type SelectShared } from '../../net/selectRules';
 import {
+  dimSpotsLine,
   hasThem,
   mergeStarts,
   mineOp,
   onlineButton,
-  NO_HIKER,
   READY,
   START_HIKE,
   takenName,
@@ -44,9 +44,16 @@ const ready = (s: SelectShared, seat: number) =>
 
 describe('the words (87-89-game-text.md, "Hiker Select")', () => {
   it('are used exactly', () => {
-    for (const w of [hasThem('{NAME}'), waitingForName('{NAME}'), READY, START_HIKE, NO_HIKER]) {
+    for (const w of [hasThem('{NAME}'), waitingForName('{NAME}'), READY, START_HIKE]) {
       expect(gameText).toContain(`\`${w}\``);
     }
+  });
+
+  it('the hint names the other player, or all of them', () => {
+    const plain = (w: string) => w.replaceAll('’', "'");
+    expect(gameText).toContain(plain(dimSpotsLine(['{NAME}'])));
+    expect(gameText).toContain(plain(dimSpotsLine(['Mom', 'Ellie'])));
+    expect(dimSpotsLine(['Mom'])).toContain('The dim spots are Mom’s');
   });
 });
 
@@ -65,7 +72,6 @@ describe('whose spots, and who has whom', () => {
     const boxes = newSelect(['orange', 'blue'], [0, 1, 1, null]);
     const mom = { seat: 1, players, shared: boxes };
     expect([0, 1, 2, 3].map((i) => theirName(mom, i))).toEqual(['Wyatt', null, null, '']);
-    expect(theirEmpty('')).toBe('NO HIKER');
     expect(theirEmpty('Mom')).toBe('WAITING FOR MOM…');
     const full = put(boxes, 1, A, B);
     expect(full.party).toEqual([null, A, B, null]);

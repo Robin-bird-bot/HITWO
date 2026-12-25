@@ -27,6 +27,7 @@ Every new word. Edit Undo in capitals unless it says DM Sans. `{NAME}` is a play
 | START HIKE on a joiner's panel | `{NAME} STARTS THE HIKE` (greyed) |
 | START HIKE with one player | `START HIKE` (greyed), and DM Sans under it: Needs at least one more player. |
 | The room is full (the fifth player) | DM Sans: This room already has four players. |
+| The room's hike has started, and it isn't one of its players (Claude's call) | DM Sans: That hike has already started. Only its own players can come back in, each with the trail pass they started with. |
 | Hints near things | `E: YOUR TENT` · `E: SETTINGS` (joiners: `E: SEE THE SETTINGS`) · `E: SIT BY THE FIRE` · `HOLD E: ROAST A MARSHMALLOW` (sitting: `HOLD E: ROAST A MARSHMALLOW · MOVE TO STAND`) · `E: SKIP A STONE` · `E: FISH` · `E: SEARCH THE BUSH` · `HOLD E: CHOP WOOD` · `E: CRACK THE ROCK` · `HOLD E: MINE THE ORE` · `E: FOLLOW THE TRACKS` · `E: OPEN THE COOLER` · `E: CAMP KITCHEN` · `E: WORKBENCH` (phone: `USE`) |
 | A spot with nothing left | `NOTHING LEFT · BACK SOON`; E there: `NOTHING LEFT YET` |
 | Fishing | `E WHEN IT BITES` · `E: CATCH IT!` · a `!` over the bobber · `TOO SOON` · `IT GOT AWAY` |

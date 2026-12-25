@@ -332,7 +332,7 @@ describe('87 section 5.3: dropping out and coming back', () => {
     const other = device(2, links);
     join(other, code);
     await wait();
-    expect(other.session.get()).toMatchObject({ screen: 'joining', joinError: 'full' });
+    expect(other.session.get()).toMatchObject({ screen: 'joining', joinError: 'started' });
     expect(away(host)).toEqual([false, true]);
   });
 
@@ -360,7 +360,7 @@ describe('87 section 5.3: dropping out and coming back', () => {
     const again = device(1, links);
     join(again, code);
     await wait();
-    expect(again.session.get().joinError).toBe('full');
+    expect(again.session.get().joinError).toBe('started');
   });
 
   it('the host closes, opens the hike from its save, and the joiner is back by itself', async () => {
