@@ -31,7 +31,7 @@ import {
   type TrailRecord,
 } from '../engine';
 import type { PlayerIndex } from '../engine/coop';
-import { coopColumns, type CoopColumn } from '../engine/coopScore';
+import { coopColumns, hikerColumns, type CoopColumn, type HikerColumn } from '../engine/coopScore';
 import { customHardness, shownHardness } from '../engine/custom';
 import { runBiomes } from '../engine/run';
 import {
@@ -188,6 +188,11 @@ export interface PastHike {
    */
   coopWith?: string;
   coop?: CoopColumn[];
+  /**
+   * Each hiker's column, for the board's BY HIKER (92-co-op-shared-grade.md,
+   * section 2). Co-op hikes from before Dec 25 have none.
+   */
+  coopHikers?: HikerColumn[];
   /** An online hike this pass left before its end (87-online-co-op.md, section 5.3). */
   leftEarly?: true;
   /**
@@ -300,6 +305,7 @@ export function pastHikeOf(
       }
     : null;
   const columns = coopColumns(state);
+  const byHiker = hikerColumns(state);
   return {
     seed: state.seed,
     ended,
@@ -345,6 +351,7 @@ export function pastHikeOf(
       : {}),
     // Pass and play: each player's column (the pass that records it adds `coopWith`).
     ...(columns ? { coop: columns } : {}),
+    ...(byHiker ? { coopHikers: byHiker } : {}),
   };
 }
 
@@ -568,22 +575,32 @@ function stampsField(v: unknown): Pick<PastHike, 'stamps'> {
 }
 
 /** A kept co-op mark and its columns (2, or up to 4 online), read leniently: none unless every column reads. */
-function coopFrom(v: Record<string, unknown>): Pick<PastHike, 'coopWith' | 'coop' | 'leftEarly'> {
+function coopFrom(
+  v: Record<string, unknown>,
+): Pick<PastHike, 'coopWith' | 'coop' | 'coopHikers' | 'leftEarly'> {
   const coopWith = str(v.coopWith).trim().slice(0, COOP_NAME_MAX);
   const cols = Array.isArray(v.coop) ? v.coop.map(columnFrom) : [];
   const coop =
     cols.length >= 2 && cols.length <= BALANCE.online.players && cols.every((c) => !!c)
       ? (cols as CoopColumn[])
       : null;
+  const hikers = Array.isArray(v.coopHikers) ? v.coopHikers.map(hikerColumnFrom) : [];
+  const coopHikers =
+    coop && hikers.length > 0 && hikers.length <= MAX_HIKERS && hikers.every((c) => !!c)
+      ? (hikers as HikerColumn[])
+      : null;
   return {
     ...(coopWith ? { coopWith } : {}),
     ...(coop ? { coop } : {}),
+    ...(coopHikers ? { coopHikers } : {}),
     ...(v.leftEarly === true ? { leftEarly: true as const } : {}),
   };
 }
 
 /** A name kept with a co-op hike is at most this long (a pass's name is shorter). */
 const COOP_NAME_MAX = 40;
+/** A kept hike's hikers are at most this many (a party never has more). */
+const MAX_HIKERS = 6;
 
 function columnFrom(v: unknown, i: number): CoopColumn | null {
   if (!isRecord(v) || typeof v.name !== 'string' || !isPlayerColorId(v.colorId)) return null;
@@ -600,7 +617,17 @@ function columnFrom(v: unknown, i: number): CoopColumn | null {
     crafted: whole(v.crafted),
     injuries: whole(v.injuries),
     abandoned: whole(v.abandoned),
+    ...(typeof v.xp === 'number' ? { xp: whole(v.xp) } : {}),
+    ...(typeof v.sharedXp === 'number' ? { sharedXp: whole(v.sharedXp) } : {}),
   };
+}
+
+/** A hiker's kept column: a player's, with whose it is. */
+function hikerColumnFrom(v: unknown): HikerColumn | null {
+  const col = columnFrom(v, 0);
+  if (!col || !isRecord(v) || typeof v.hikerId !== 'string') return null;
+  const player = Math.max(0, Math.min(3, Math.round(num(v.player)))) as PlayerIndex;
+  return { ...col, player, hikerId: v.hikerId };
 }
 
 /** A kept Custom mark, read leniently: none when it has no hardness. */

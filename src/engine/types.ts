@@ -1258,6 +1258,8 @@ export interface ScoreTally {
   byHiker?: Record<HikerId, HikerScore>;
   /** Pass and play: caps no hiker earned (a night event, a Wonder, the station). */
   sharedCaps?: number;
+  /** Co-op: XP no hiker earned (92-co-op-shared-grade.md, section 3): a level roll's, a head start. */
+  sharedXp?: number;
   /** Counted only from when scoring arrived (an older save). */
   partial?: true;
 }
@@ -1272,6 +1274,12 @@ export interface HikerScore {
   capsGained: number;
   crafted: number;
   injuries: number;
+  /**
+   * XP they added to the party's bar (92-co-op-shared-grade.md, section 3).
+   * Over every hiker, with `sharedXp`, it adds up to the party's. A hike
+   * begun before this has none.
+   */
+  xp?: number;
 }
 
 /**

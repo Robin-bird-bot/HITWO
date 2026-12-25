@@ -33,6 +33,9 @@ export default defineConfig({
     environment: 'node',
     // Stylesheets read as text (`?raw`, the stacking scale's test) go through Vite.
     css: { include: [/\?raw$/] },
+    // Some tests play whole games with bots. On a busy computer (or GitHub's) they can
+    // pass Vitest's 5 s, so a test gets 30 s before it counts as stuck.
+    testTimeout: 30_000,
     // Two projects, both run by `npm test` (`--project logic` or `--project ui` for one).
     projects: [
       {

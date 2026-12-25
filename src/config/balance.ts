@@ -13332,7 +13332,8 @@ export const BALANCE = {
       climb: { pan: 3.6, top: 3.4, behind: 0.03, pole: 0.35 },
       summit: { title: 3.8, letterGap: 0.06, sub: 5.0, board: 5.2, rows: 5.8, rowGap: 1.15 },
       abandoned: { title: 0.6, letterGap: 0.05, sub: 1.6, board: 1.8, rows: 2.4, rowGap: 1.0 },
-      row: { name: 0.35, count: 0.5, stamp: 0.9 },
+      // `stack`: co-op's bar of everyone's shares, after the row counts (92, section 2). TODO(wyatt).
+      row: { name: 0.35, count: 0.5, stamp: 0.9, stack: 0.35 },
       overallAfter: 0.6,
       partyAfter: 1.0,
       buttonsAfter: 1.6,

@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { serialize, type GameState } from '../engine';
+import { hikeScore } from '../engine/score';
 import { fixtureGame } from '../engine/test/fixtures';
 import { createGameStore } from './gameStore';
 import { readPastHikes } from './pastHikes';
@@ -72,6 +73,8 @@ describe('72 section 8: both passes get the hike', () => {
         ['Wyatt', 3],
         ['Mom', 1],
       ]);
+      // The party's one grade, on each pass (92-co-op-shared-grade.md, section 1).
+      expect(hike?.card.overall).toBe(hikeScore(end).overall);
       expect(pass.caps.gold).toBeGreaterThan(0);
     }
     // Its footer: LAST HIKED · the biome.

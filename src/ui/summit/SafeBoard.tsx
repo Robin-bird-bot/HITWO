@@ -19,11 +19,13 @@ import {
   blackDiamondStamp,
   gradeKey,
   type BlackDiamondView,
+  type CoopSides,
 } from './summitParty';
-import type { CoopColumn } from '../../engine/coopScore';
-import { BOARD_NOTE } from '../coop/coopWords';
+import { rowShares } from '../../engine/coopScore';
+import { useIsPhone } from '../app/device';
+import type { BoardSide } from '../coop/coopWords';
 import { CapsStrip, type CapsOnBoard } from './CapsEarned';
-import { CoopCells, CoopHead } from './CoopBoard';
+import { CoopCells, CoopFoot, CoopHead, PartyCell } from './CoopBoard';
 import { placeUnder } from './capsFlight';
 import { RECAP_BUTTON } from '../recap/recapPlan';
 import styles from './SummitScreen.module.css';
@@ -71,8 +73,8 @@ export function SafeBoard({
   party?: readonly PastHiker[] | undefined;
   /** The golden and prismatic caps the hike paid (55, section 9.2): the strip, still. */
   caps?: CapsOnBoard | undefined;
-  /** Pass and play (72, section 8): each player's column. */
-  coop?: readonly CoopColumn[] | undefined;
+  /** Co-op (72, section 8; 92, section 2): the board's columns. */
+  coop?: CoopSides | undefined;
 }) {
   useMusic(abandoned ? { place: 'over' } : { place: 'summit' });
   const [graphOpen, setGraphOpen] = useState(false);
@@ -180,17 +182,56 @@ export function ScoreBoard({
   difficulty: string;
   partial?: boolean;
   boardRef?: RefObject<HTMLDivElement>;
-  coop?: readonly CoopColumn[] | undefined;
+  coop?: CoopSides | undefined;
 }) {
+  const phone = useIsPhone();
+  const [side, setSide] = useState<BoardSide>('player');
+  const cols = side === 'hiker' && coop?.hikers ? coop.hikers : coop?.players;
+  const overall = (
+    <div className={styles.overall}>
+      <div className={styles.overallLabel}>
+        {abandoned ? 'FINAL GRADE' : 'OVERALL'}
+        <small>ON {difficulty}</small>
+      </div>
+      <div
+        className={`${styles.grade} ${styles.big}`}
+        data-grade
+        data-on=""
+        data-letter={gradeKey(abandoned ? 'F' : card.overall)}
+        aria-label={`Overall: ${card.overall}`}
+      >
+        {card.overall}
+      </div>
+    </div>
+  );
   return (
-    <div ref={boardRef} className={styles.board} data-coop={coop?.length}>
-      {coop && <CoopHead cols={coop} />}
+    <div
+      ref={boardRef}
+      className={styles.board}
+      data-coop={cols?.length}
+      data-touch={(phone && !!cols) || undefined}
+      data-few={phone && cols && cols.length > 2 ? '' : undefined}
+    >
+      {cols && <CoopHead cols={cols} side={side} onSide={coop?.hikers ? setSide : undefined} />}
       {card.rows.map((row) => (
-        <div key={row.id} className={styles.row} data-row={row.id}>
+        <div
+          key={row.id}
+          className={styles.row}
+          data-row={row.id}
+          data-shares={cols && rowShares(cols, row.id) ? '' : undefined}
+        >
           <div className={styles.name}>{row.name.toUpperCase()}</div>
-          <div className={styles.value} data-penalty={row.penalty || undefined}>
-            {row.shown}
-          </div>
+          {cols ? (
+            <PartyCell cols={cols} row={row.id}>
+              <div className={styles.value} data-penalty={row.penalty || undefined}>
+                {row.shown}
+              </div>
+            </PartyCell>
+          ) : (
+            <div className={styles.value} data-penalty={row.penalty || undefined}>
+              {row.shown}
+            </div>
+          )}
           <div
             className={styles.grade}
             data-grade
@@ -200,7 +241,7 @@ export function ScoreBoard({
           >
             {row.letter ?? ''}
           </div>
-          {coop && <CoopCells cols={coop} row={row.id} />}
+          {cols && <CoopCells cols={cols} row={row.id} />}
         </div>
       ))}
       {card.bonus ? (
@@ -208,23 +249,8 @@ export function ScoreBoard({
           FULL LENGTH +{Math.round(card.bonus)}
         </div>
       ) : null}
-      <div className={styles.overall}>
-        <div className={styles.overallLabel}>
-          {abandoned ? 'FINAL GRADE' : 'OVERALL'}
-          <small>ON {difficulty}</small>
-        </div>
-        <div
-          className={`${styles.grade} ${styles.big}`}
-          data-grade
-          data-on=""
-          data-letter={gradeKey(abandoned ? 'F' : card.overall)}
-          aria-label={`Overall: ${card.overall}`}
-        >
-          {card.overall}
-        </div>
-      </div>
+      {cols ? <CoopFoot side={side}>{overall}</CoopFoot> : overall}
       {partial && <p className={styles.partial}>Counted from when scoring arrived</p>}
-      {coop && <p className={styles.coopNote}>{BOARD_NOTE}</p>}
     </div>
   );
 }

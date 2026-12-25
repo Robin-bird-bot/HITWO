@@ -1,4 +1,4 @@
-import { freshScore, scoreCaps } from './score';
+import { countedXp, freshScore, scoreCaps } from './score';
 import { makeItem, withDefaults } from './items/make';
 import { ITEMS, isOfferedOn } from '../content/items';
 import { PARTY_COLORS } from '../content/partyColors';
@@ -349,6 +349,10 @@ export function createGame({
   noteXpRows(state);
   // Pass and play: the first morning's turns.
   coopAfter(state);
+  // Co-op: XP the hike starts with is nobody's (92-co-op-shared-grade.md, section 3).
+  const startXp = (state.party?.xp ?? 0) - countedXp(state.score);
+  if (coop && startXp > 0 && state.score)
+    state.score.sharedXp = (state.score.sharedXp ?? 0) + startXp;
   // The trail record starts, with the map as the hike first shows it (80, section 1.1).
   recordSection(state);
   return state;
