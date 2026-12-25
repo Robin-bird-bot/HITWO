@@ -7,6 +7,7 @@ import { useSyncExternalStore } from 'react';
 import type { Action, GameState } from '../../engine';
 import { browserStorage } from '../../store/autosave';
 import { createGameStore } from '../../store/gameStore';
+import { PASSES_KEY } from '../../store/passes';
 import { createPassStore, type PassSnapshot } from '../../store/passStore';
 import { debugEnabled } from '../debug/debugEnabled';
 
@@ -17,6 +18,13 @@ export const passStore = createPassStore({
   now: () => new Date().toISOString(),
   rand: Math.random,
 });
+
+// Another window of this browser (Play Together tried in two) saved the passes.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === PASSES_KEY) passStore.reload();
+  });
+}
 
 export const gameStore = createGameStore({ storage, hooks: passStore.gameHooks });
 

@@ -74,7 +74,8 @@ export function continueReason(
   const open = partyWindow(state);
   if (!window || window === c.closed) return 'Nothing is waiting for you.';
   // The rules' own windows have to be the one that's open.
-  if (window !== open && /^(station|opportunity|recap):/.test(window)) return 'That’s closed already.';
+  if (window !== open && /^(station|opportunity|recap):/.test(window))
+    return 'That’s closed already.';
   if (c.readyFor === window && c.ready?.includes(p)) return 'You’ve pressed that.';
   if (somethingOpenFor(state, p)) return 'Finish what you have open first.';
   return undefined;

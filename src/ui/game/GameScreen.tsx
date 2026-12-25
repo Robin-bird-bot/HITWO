@@ -294,6 +294,7 @@ import { minigameModsOf } from '../../minigames/customMods';
 import { biome } from '../../content/biomes';
 import { rulesLines } from '../custom/customWindow';
 import { LevelRow, PerfectionTrackerWindow } from '../perfection/PerfectionTracker';
+import { roundKey } from '../../engine/online';
 import { trackerOn } from '../../engine/perfection';
 import { boxOf } from '../app/fromScreen';
 import {
@@ -315,7 +316,7 @@ import { PlanArrows } from '../online/hike/PlanArrows';
 import { useReads } from '../online/hike/reads';
 import { onlineStore, useAway, useHostUp, useIsHost } from '../online/onlineStore';
 import { REQUEST } from '../online/onlineWords';
-import { hasContinued, meOf, ownIds, roundKey, tapColors, type PlanMark } from '../online/trail';
+import { hasContinued, meOf, ownIds, tapColors, type PlanMark } from '../online/trail';
 import { onlineActions } from '../online/translate';
 import { TurnChip } from '../coop/TurnChip';
 import { HandoffScreen } from '../coop/HandoffScreen';
@@ -651,7 +652,8 @@ export function GameScreen({
   const wheelLook = actionsLook === 'wheel';
 
   const [pendingTile, setPendingTile] = useState<TileId | null>(null);
-  const [confirmEnd, setConfirmEnd] = useState(false);
+  /** The round END was pressed in, so the question goes with it if the round does. */
+  const [confirmEnd, setConfirmEnd] = useState<string | null>(null);
   // Pass and play's END check: a turn ends with hikers who haven't acted (72, section 3.1).
   const [confirmTurn, setConfirmTurn] = useState(false);
   // A hiker the player asked to abandon the hike, waiting on the confirm.
@@ -1831,7 +1833,7 @@ export function GameScreen({
   useYourMove(state);
   const secs = useTurnTimer(state, () => {
     if (state.coop && !state.coop.done?.includes(meOf(state)))
-      gameStore.dispatch({ type: 'done', player: meOf(state) });
+      gameStore.dispatch({ type: 'done', player: meOf(state), round: roundKey(state) });
   });
   const cancelPlan = (mark: PlanMark) => {
     for (const hikerId of mark.hikers) dispatch({ type: 'cancelPlan', hikerId });
@@ -1872,7 +1874,7 @@ export function GameScreen({
       return;
     }
     setDontAsk(false);
-    setConfirmEnd(true);
+    setConfirmEnd(roundKey(state));
   };
   const endPhase = () => {
     // Online (87, section 4.3): DONE, or back to planning.
@@ -2438,6 +2440,7 @@ export function GameScreen({
   // do the land's loop, the fire and the night lights. Under the station and a minigame's
   // play the map is hidden too (75-phone-memory-for-real.md, section 5).
   const minigameUp = !!(state.challenge && minigame && !autoPass && windowShows);
+  const gameUp = minigameUp && !state.challenge?.replaced;
   const cover = mapCover({
     injuryHold,
     station: view === 'station',
@@ -3835,7 +3838,7 @@ export function GameScreen({
                     }}
                   />
                 )}
-                {confirmEnd && (
+                {confirmEnd === roundKey(state) && (
                   <ConfirmDialog
                     title={`End the ${phaseWord}?`}
                     message={
@@ -3854,11 +3857,11 @@ export function GameScreen({
                     confirmLabel={`End ${phaseWord}`}
                     onCancel={() => {
                       if (dontAsk) quietChecks(state.seed);
-                      setConfirmEnd(false);
+                      setConfirmEnd(null);
                     }}
                     onConfirm={() => {
                       if (dontAsk) quietChecks(state.seed);
-                      setConfirmEnd(false);
+                      setConfirmEnd(null);
                       endThePhase();
                     }}
                   />
@@ -3940,11 +3943,8 @@ export function GameScreen({
                     away={awaySeats}
                     // Nothing asks over a game this player is in the middle of.
                     quiet={moving || !!loadingBiome || (minigameUp && myGo(state, frame))}
-                    frameStrip={
-                      mgHike && minigameUp && !state.challenge?.replaced
-                        ? frameChips(state, frame, mgHike)
-                        : null
-                    }
+                    game={gameUp}
+                    frameStrip={gameUp && mgHike ? frameChips(state, frame, mgHike) : null}
                     leaving={leaveAsked}
                     onLeaving={setLeaveAsked}
                     onQuit={onQuit}

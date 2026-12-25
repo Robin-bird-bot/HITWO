@@ -568,9 +568,7 @@ function stampsField(v: unknown): Pick<PastHike, 'stamps'> {
 }
 
 /** A kept co-op mark and its columns (2, or up to 4 online), read leniently: none unless every column reads. */
-function coopFrom(
-  v: Record<string, unknown>,
-): Pick<PastHike, 'coopWith' | 'coop' | 'leftEarly'> {
+function coopFrom(v: Record<string, unknown>): Pick<PastHike, 'coopWith' | 'coop' | 'leftEarly'> {
   const coopWith = str(v.coopWith).trim().slice(0, COOP_NAME_MAX);
   const cols = Array.isArray(v.coop) ? v.coop.map(columnFrom) : [];
   const coop =

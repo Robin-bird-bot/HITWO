@@ -3,7 +3,7 @@ export { applyAs, validateAs } from './apply';
 export { fingerprint } from './fingerprint';
 export { giftTaken, partyOpen, partyWindow, playersHere } from './party';
 export { answerFirst, askedBy, plannedAction, requestsFor } from './plans';
-export { playersPlanning, waitingFor } from './rounds';
+export { playersPlanning, roundKey, waitingFor } from './rounds';
 export {
   cratesOf,
   craftingOf,

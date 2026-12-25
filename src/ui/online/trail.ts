@@ -22,6 +22,7 @@ import {
   playersHere,
   playersPlanning,
   requestsFor,
+  roundKey,
   waitingFor as waitingPlayers,
 } from '../../engine/online';
 import { STAT_META } from '../panels/hikerInfo';
@@ -136,10 +137,6 @@ export function doneLook(state: GameState): DoneLook {
   const pressed = !!c.done?.includes(me);
   return { label: doneButton({ done: pressed, waiting: names, answer }), pressed, off: !!answer };
 }
-
-/** The planning of a round, for the timer and the notices: changes with each new one. */
-export const roundKey = (state: GameState): string =>
-  `${state.day}-${state.phase}-${state.coop?.round ?? 0}`;
 
 /** This player has something to plan or press now. */
 export function planningNow(state: GameState, p: PlayerIndex = meOf(state)): boolean {

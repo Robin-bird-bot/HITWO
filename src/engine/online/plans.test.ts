@@ -11,6 +11,7 @@ import { deserialize, serialize } from '../save';
 import { fixtureHiker, hiker, place } from '../test/fixtures';
 import type { Action, GameState } from '../types';
 import { validateAs } from './apply';
+import { roundKey } from './rounds';
 import { done, end, finishScavenge, game, plan, play, sit } from './testing';
 
 const tiles = (s: GameState) => s.hikers.map((h) => h.tileId).join('');
@@ -263,6 +264,24 @@ describe('87 section 4.5: rounds and the phase’s end', () => {
       after = play(after, done(0));
     }
     expect(after.phase).toBe('afternoon');
+  });
+
+  it('a DONE or an END on its way as a new round starts isn’t for that one', () => {
+    const s = game();
+    const now = roundKey(s);
+    const press = (type: 'done' | 'undone', player: 0 | 1): Action => ({
+      type,
+      player,
+      round: now,
+    });
+    const next = play(s, [0, press('done', 0)], [1, press('done', 1)]);
+    expect(next.coop).toMatchObject({ round: 1 });
+    // The turn timer's second press, sent before the first one was heard of.
+    expect(validateAs(next, press('done', 1), 1)).toBe('That round is over.');
+    expect(validateAs(next, press('undone', 1), 1)).toBe('That round is over.');
+    expect(validateAs(next, { type: 'endPhase', round: now }, 1)).toBe('That round is over.');
+    const again = { type: 'done', player: 1, round: roundKey(next) } as const;
+    expect(validateAs(next, again, 1)).toBeNull();
   });
 
   it('never ends with a window open', () => {

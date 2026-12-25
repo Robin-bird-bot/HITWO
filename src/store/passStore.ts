@@ -114,6 +114,12 @@ export interface PassStore {
   getSnapshot(): PassSnapshot;
   subscribe(listener: () => void): () => void;
   /**
+   * Another window of this browser saved the passes (Play Together tried in
+   * two windows): this one takes them, so it never writes its older copy over
+   * them.
+   */
+  reload(): void;
+  /**
    * Fills out a new pass and picks it (section 2.4). The waiting hike goes in
    * its Slot 1. Player 2's new pass in pass and play (72, section 1.2) isn't
    * picked: `activate: false`.
@@ -342,6 +348,13 @@ export function createPassStore({
 
   return {
     getSnapshot: () => snapshot,
+    reload() {
+      const again = readPasses(storage, now());
+      if (again.broken || again.fresh) return;
+      list = again.list;
+      snapshot = snapshotOf();
+      for (const l of listeners) l();
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

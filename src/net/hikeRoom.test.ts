@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../config/balance';
-import { fingerprint } from '../engine/online';
+import { fingerprint, roundKey } from '../engine/online';
 import type { PlayerIndex } from '../engine/coop';
 import { done, finishScavenge, game, plan, play } from '../engine/online/testing';
 import { DEFAULT_PARTY } from '../content/roster';
@@ -226,6 +226,20 @@ describe('87 section 5.2: how an action travels', () => {
     one.store.dispatch(scavenge('cedar'));
     await wait();
     expect(one.refused).toEqual([]);
+    same(host, one);
+  });
+
+  it('a DONE that comes too late is dropped, not taken for the next round', async () => {
+    const { host, one } = await hike();
+    const round = roundKey(whole(one));
+    host.store.dispatch({ type: 'done', player: 0, round });
+    one.store.dispatch({ type: 'done', player: 1, round });
+    // The same press again, on its way before the new round is heard of.
+    one.session.send(0, { t: 'act', id: 99, a: { type: 'done', player: 1, round } });
+    await wait();
+    expect(whole(host).phase).toBe('morning');
+    expect(whole(host).coop).toMatchObject({ round: 1 });
+    expect(whole(host).coop!.done).toEqual([]);
     same(host, one);
   });
 

@@ -59,6 +59,14 @@ function wantsMore(state: GameState, hikerId: HikerId): void {
   c.end = c.end?.filter((p) => p !== ownerOf(state, hikerId));
 }
 
+/** This round of planning: another with each extra round, phase and day. */
+export const roundKey = (state: GameState): string =>
+  `${state.day}-${state.phase}-${state.coop?.round ?? 0}`;
+
+/** Why a DONE or an END is too late: the round it was pressed in is over. */
+export const lateReason = (state: GameState, round: string | undefined): string | undefined =>
+  round === undefined || round === roundKey(state) ? undefined : 'That round is over.';
+
 const hasAction = (h: Hiker) => !h.acted;
 
 /**

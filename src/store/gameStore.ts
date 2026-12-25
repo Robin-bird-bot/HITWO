@@ -205,9 +205,7 @@ export function createGameStore({
         if (reason) return { ok: false, reason };
         return now ? { ok: true } : { ok: true, later: true };
       }
-      const reason = isOnline(state)
-        ? validateAs(state, action, 0)
-        : validateAction(state, action);
+      const reason = isOnline(state) ? validateAs(state, action, 0) : validateAction(state, action);
       if (reason) return { ok: false, reason };
       const { before, after } = apply(action, 0);
       then?.(before, after);

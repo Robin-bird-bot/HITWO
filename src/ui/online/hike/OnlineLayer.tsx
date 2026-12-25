@@ -5,19 +5,22 @@
  * The planning goes on around the small ones; only a lost host stops the hike.
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { sfx } from '../../../audio/engine';
 import { BALANCE } from '../../../config/balance';
 import { playerColor } from '../../../content/playerColors';
 import type { Action, GameState } from '../../../engine';
 import { ownerOf, playerAt, type PlayerIndex } from '../../../engine/coop';
 import { isHikeOver } from '../../../engine/health';
-import { requestsFor } from '../../../engine/online';
+import { requestsFor, roundKey } from '../../../engine/online';
 import { gameStore } from '../../app/gameStore';
 import { abandonMessage } from '../../game/abandonMessage';
 import { ConfirmDialog } from '../../game/ConfirmDialog';
 import { tileName } from '../../panels/hikerInfo';
 import { DROP, LEAVE, nudgeLine, REQUEST, stillWaitingFor, VOTE, voteKind } from '../onlineWords';
 import { onlineStore, useHostUp, useOnlineRoom } from '../onlineStore';
+import { useIsPhone } from '../../app/device';
+import { usePhoneScreen } from '../../minigames/phone/screen';
 import { hasContinued, meOf, nameOfPlayer, openWindow, playersOn } from '../trail';
 import { shopKey, soldOutToast, toastsFor, type OnlineToast } from './hikeNews';
 import { ReadyStrip, type ReadyChip } from './ReadyStrip';
@@ -73,6 +76,8 @@ function useOnlineToasts(onNote: (text: string) => void): Shown[] {
       } else if (n.news === 'refused') {
         // Two devices saw the same place, or both pressed STOP: nothing to say.
         if (QUIET_REFUSALS.has(n.action.type)) return;
+        // DONE or END for a round that's over.
+        if (now && 'round' in n.action && n.action.round !== roundKey(now)) return;
         const wanted = now && shopKey(n.action, now);
         const by = wanted ? bought.current.get(wanted) : undefined;
         if (now?.coop && by !== undefined && by !== meOf(now)) say(soldOutToast(now, by));
@@ -175,6 +180,7 @@ export function OnlineLayer({
   onLeaving,
   onQuit,
   frameStrip,
+  game,
   phone,
 }: {
   state: GameState;
@@ -192,6 +198,8 @@ export function OnlineLayer({
   onQuit(): void;
   /** The minigame's own strip, in place of a party window's. */
   frameStrip?: ReadyChip[] | null;
+  /** A minigame is up: its pop-up, the game or its end screen. */
+  game: boolean;
   phone: boolean;
 }) {
   const toasts = useOnlineToasts(onNote);
@@ -231,13 +239,13 @@ export function OnlineLayer({
   const lost = over ? [] : away.filter((p) => !c.out?.includes(p as PlayerIndex));
 
   return (
-    <div className={styles.layer} data-phone={phone || undefined}>
+    <Layer phone={phone} game={game}>
       {!quiet && strip && (
         <ReadyStrip
           chips={strip}
           phone={phone}
-          inGame={!!frameStrip}
-          station={!frameStrip && !!window_?.startsWith('station:')}
+          inGame={game}
+          station={!game && !!window_?.startsWith('station:')}
         />
       )}
       <div className={styles.asks}>
@@ -341,6 +349,36 @@ export function OnlineLayer({
           onCancel={() => onLeaving(false)}
         />
       )}
+    </Layer>
+  );
+}
+
+/**
+ * On a phone a minigame has the whole screen, over everything (60, section
+ * 5), so this goes in front of it there, inside the safe areas.
+ */
+function Layer({ phone, game, children }: { phone: boolean; game: boolean; children: ReactNode }) {
+  const onPhone = useIsPhone();
+  if (!onPhone || !game) {
+    return (
+      <div className={styles.layer} data-phone={phone || undefined}>
+        {children}
+      </div>
+    );
+  }
+  return createPortal(<OverGame>{children}</OverGame>, document.body);
+}
+
+function OverGame({ children }: { children: ReactNode }) {
+  const { safe } = usePhoneScreen();
+  return (
+    <div
+      className={styles.layer}
+      data-phone=""
+      data-over-game=""
+      style={{ left: safe.left, right: safe.right, top: safe.top, bottom: safe.bottom }}
+    >
+      {children}
     </div>
   );
 }

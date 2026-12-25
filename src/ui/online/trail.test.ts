@@ -25,7 +25,10 @@ describe('what a tap becomes', () => {
     expect(onlineActions(s, { type: 'move', hikerId: 'cedar', toTileId: 'L' })).toEqual([
       { type: 'planMove', hikerId: 'cedar', path: ['L'] },
     ]);
-    expect(onlineActions(s, { type: 'endTurn' })).toEqual([{ type: 'done', player: 1 }]);
+    // DONE and END say which round they're for.
+    const round = '1-morning-0';
+    expect(onlineActions(s, { type: 'endTurn' })).toEqual([{ type: 'done', player: 1, round }]);
+    expect(onlineActions(s, { type: 'endPhase' })).toEqual([{ type: 'endPhase', round }]);
     expect(onlineActions(s, sit('cedar'))).toEqual([sit('cedar')]);
   });
 

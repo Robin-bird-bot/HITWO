@@ -43,7 +43,7 @@ import {
   refreshPlans,
   requestReason,
 } from './plans';
-import { applyDone, doneReason, settle } from './rounds';
+import { applyDone, doneReason, lateReason, settle } from './rounds';
 import { handOver, putBack, startOnline, viewFor } from './windows';
 
 /** The host's alone: how a game went, the debug panel, and playing for someone who's gone. */
@@ -123,12 +123,19 @@ function reasonAs(state: GameState, action: Action, by: PlayerIndex): string | u
       return answerReason(state, action, by);
     case 'cancelRequest':
       return cancelRequestReason(state, action, by);
-    case 'done':
-      return c.done?.includes(by) ? 'You’re done already.' : doneReason(state, by, action.player);
-    case 'endPhase':
-      return c.end?.includes(by) ? 'You’re done already.' : doneReason(state, by, by);
+    case 'done': {
+      const late = lateReason(state, action.round);
+      if (late || c.done?.includes(by)) return late ?? 'You’re done already.';
+      return doneReason(state, by, action.player);
+    }
+    case 'endPhase': {
+      const late = lateReason(state, action.round);
+      if (late || c.end?.includes(by)) return late ?? 'You’re done already.';
+      return doneReason(state, by, by);
+    }
     case 'undone':
       if (action.player !== by) return `That’s for ${playerAt(c, action.player).name} to press.`;
+      if (lateReason(state, action.round)) return lateReason(state, action.round);
       return c.done?.includes(by) ? undefined : 'You’re not done yet.';
     case 'partyContinue':
       return continueReason(state, action, by);

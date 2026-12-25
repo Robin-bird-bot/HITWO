@@ -281,6 +281,12 @@ button.playerChip:focus-visible {
   pointer-events: none;
 }
 
+/* In front of a phone's minigame (its layer is at 8000), at the phone's own size. */
+.layer[data-over-game] {
+  position: fixed;
+  z-index: 8001;
+}
+
 .strip {
   position: absolute;
   left: 50%;
@@ -314,6 +320,24 @@ button.playerChip:focus-visible {
 /* On the trail again while the others read: above the map tools. */
 .strip[data-raised]:not([data-phone]) {
   bottom: 92px;
+}
+
+/* On the pop-up's red banner, right of the game's name. */
+.layer[data-over-game] .strip {
+  left: auto;
+  right: 4px;
+  top: 2px;
+  bottom: auto;
+  transform: none;
+  box-shadow: none;
+}
+
+.layer[data-over-game] .stripLine {
+  display: none;
+}
+
+.layer[data-phone] .stripChip {
+  font-size: 13px;
 }
 
 .stripChip {

@@ -1756,7 +1756,8 @@ export type Action =
   | { type: 'trade'; hikerId: HikerId; itemUid: string; tradeIndex: number }
   /** Leave the ranger station: the free night, then the next biome's Trailhead. */
   | { type: 'restAndGo' }
-  | { type: 'endPhase' }
+  /** `round`: online, the round it was pressed in, as with `done`. */
+  | { type: 'endPhase'; round?: string }
   /** Pass and play (72, section 3.4): this player's turn ends. */
   | { type: 'endTurn' }
   /** Pass and play (72, section 4): the device is handed to this player. Only a look. */
@@ -1767,9 +1768,13 @@ export type Action =
   /** The hiker's move waits for everyone's DONE. `bring`: their Move All, with the player's own hikers. */
   | { type: 'planMove'; hikerId: HikerId; path: TileId[]; bring?: HikerId[]; ride?: true }
   | { type: 'cancelPlan'; hikerId: HikerId }
-  /** This player is done planning; `undone` takes it back. */
-  | { type: 'done'; player: import('./coop').PlayerIndex }
-  | { type: 'undone'; player: import('./coop').PlayerIndex }
+  /**
+   * This player is done planning; `undone` takes it back. `round`: the one it
+   * was pressed in (`roundKey`), so a press on its way as a new round starts
+   * isn't taken for that one.
+   */
+  | { type: 'done'; player: import('./coop').PlayerIndex; round?: string }
+  | { type: 'undone'; player: import('./coop').PlayerIndex; round?: string }
   /** Asks another player's hiker (`hikerId`) to come along with `by`'s planned Move All. */
   | { type: 'requestMove'; hikerId: HikerId; path: TileId[]; by: HikerId }
   | { type: 'answerRequest'; hikerId: HikerId; yes: boolean }

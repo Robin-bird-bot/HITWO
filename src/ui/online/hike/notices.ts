@@ -8,7 +8,8 @@ import { sfx } from '../../../audio/engine';
 import type { GameState } from '../../../engine';
 import { isOnline } from '../../../engine/coop';
 import { YOUR_MOVE_TITLE } from '../onlineWords';
-import { planningNow, roundKey, yourMove } from '../trail';
+import { roundKey } from '../../../engine/online';
+import { planningNow, yourMove } from '../trail';
 
 /** `more`: something outside the hike's state that waits for them (their turn in a minigame). */
 export function useYourMove(state: GameState, more: string | null = null): void {

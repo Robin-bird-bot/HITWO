@@ -6,6 +6,7 @@
  */
 import type { Action, GameState } from '../../engine';
 import { ownerOf, type PlayerIndex } from '../../engine/coop';
+import { roundKey } from '../../engine/online';
 
 /** This device's player, from its own look at the hike. */
 export const meOf = (state: GameState): PlayerIndex => state.coop?.as ?? 0;
@@ -37,7 +38,12 @@ export function onlineActions(state: GameState, action: Action): [Action, ...Act
       ];
     }
     case 'endTurn':
-      return [{ type: 'done', player: me }];
+      return [{ type: 'done', player: me, round: roundKey(state) }];
+    // Pressed for this round, not for one that starts while it's on its way.
+    case 'done':
+    case 'undone':
+    case 'endPhase':
+      return [{ ...action, round: roundKey(state) }];
     default:
       return [action];
   }
