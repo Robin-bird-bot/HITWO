@@ -24,6 +24,15 @@
 }
 
 /* The phone: in the extra chips' row under the top row. */
+/* Online (87, section 6): the players bar, in the turn chip's place. */
+.onlinePlayers {
+  position: absolute;
+  left: 768px;
+  top: 68px;
+  z-index: 20;
+  transform: translateX(-50%);
+}
+
 .turnChip[data-phone] {
   position: relative;
   left: auto;

@@ -188,6 +188,8 @@ export interface PastHike {
    */
   coopWith?: string;
   coop?: CoopColumn[];
+  /** An online hike this pass left before its end (87-online-co-op.md, section 5.3). */
+  leftEarly?: true;
   /**
    * What it added to this pass's stamps (74-stamps-daily-and-pass-and-
    * play.md, section 3.6), so nothing has to be read from its rows again.
@@ -566,14 +568,18 @@ function stampsField(v: unknown): Pick<PastHike, 'stamps'> {
 }
 
 /** A kept co-op mark and its columns (2, or up to 4 online), read leniently: none unless every column reads. */
-function coopFrom(v: Record<string, unknown>): Pick<PastHike, 'coopWith' | 'coop'> {
+function coopFrom(v: Record<string, unknown>): Pick<PastHike, 'coopWith' | 'coop' | 'leftEarly'> {
   const coopWith = str(v.coopWith).trim().slice(0, COOP_NAME_MAX);
   const cols = Array.isArray(v.coop) ? v.coop.map(columnFrom) : [];
   const coop =
     cols.length >= 2 && cols.length <= BALANCE.online.players && cols.every((c) => !!c)
       ? (cols as CoopColumn[])
       : null;
-  return { ...(coopWith ? { coopWith } : {}), ...(coop ? { coop } : {}) };
+  return {
+    ...(coopWith ? { coopWith } : {}),
+    ...(coop ? { coop } : {}),
+    ...(v.leftEarly === true ? { leftEarly: true as const } : {}),
+  };
 }
 
 /** A name kept with a co-op hike is at most this long (a pass's name is shorter). */

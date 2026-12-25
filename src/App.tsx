@@ -7,13 +7,14 @@ import { usePackingLook } from './ui/packing/packingSettings';
 import { DEFAULT_PARTY } from './content/roster';
 import { TEST_HIKERS } from './content/testHikers';
 import { BALANCE } from './config/balance';
+import { isOnline, type PlayerIndex } from './engine/coop';
 import { createGame, isHikeOver, type HikerSetup, type NewGameOptions } from './engine';
 import { kitPicksFor } from './config/difficulty';
 import { autoPack } from './packing/logic';
 import { seatsFor } from './packing/seats';
 import { gameStore, passStore, useGame, usePasses } from './ui/app/gameStore';
 import { useReducedMotion } from './ui/app/useReducedMotion';
-import { dailyPicks, type SlotIndex, type SlotPlace } from './store/passes';
+import { dailyPicks, type SlotIndex, type SlotPlace, type TrailPass } from './store/passes';
 import { dailyFor, dailyState } from './store/daily';
 import { todayKey } from './store/dailyDay';
 import { dailySetups, dailyStarts } from './ui/daily/dailyStart';
@@ -55,7 +56,11 @@ import { debugEnabled } from './ui/debug/debugEnabled';
 import { GameScreen } from './ui/game/GameScreen';
 import { Stage } from './ui/stage/Stage';
 import { DebugMinigame } from './ui/debug/DebugMinigame';
-import { onlineStore } from './ui/online/onlineStore';
+import { formatRoomCode } from './net/roomCode';
+import { onlineStore, useJoinedHike } from './ui/online/onlineStore';
+import { forgetWayBack, keepWayBack } from './ui/online/wayBack';
+import { cardOf, unlockedOf } from './ui/together/togetherState';
+import type { OnlineReopen } from './ui/menu/menuFlow';
 import { PlayTogether } from './ui/together/PlayTogether';
 import { closeTogether, isTogetherHash, openTogether } from './ui/together/togetherRoute';
 import { ShopBackground } from './ui/shop/ShopBackground';
@@ -77,6 +82,23 @@ import { crumbs } from './ui/app/crumbs';
 import { musicHold } from './ui/app/musicHoldApp';
 
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
+
+/** The room's code, kept with its hike so it can open again (87-online-co-op.md, section 7). */
+const roomOf = (): { room?: string } => {
+  const code = onlineStore.get()?.get().code;
+  return code ? { room: formatRoomCode(code) } : {};
+};
+
+/** The open hike is an online one of this pass's: its room opens again, with its code (87, section 7). */
+const openRoomAgain = (pass: TrailPass | null) => {
+  const state = gameStore.getState();
+  if (!pass || !state?.coop || !isOnline(state) || isHikeOver(state)) return;
+  onlineStore.reopen(state.coop, {
+    ...cardOf(pass),
+    unlocked: unlockedOf(pass, debugEnabled()),
+    pass: pass.id,
+  });
+};
 
 /** The song while switching passes from the menu: 8 dB down (46, section 2.9). */
 const SWITCH_DUCK = Math.pow(10, BALANCE.ui.who.duckWhenSwitching / 20);
@@ -216,6 +238,41 @@ function Screens({
     }
   }, [screen]);
   /**
+   * An online hike joined (87-online-co-op.md, section 5): it opens here when
+   * the host's arrives, wherever this device was in the room's screens. This
+   * pass keeps the room's code for a day, sees what's in the hike, and gets
+   * it at its end.
+   */
+  const joined = useJoinedHike();
+  const passId = active?.id ?? null;
+  useEffect(() => {
+    if (!joined) return;
+    go(() => {
+      if (isTogetherHash(window.location.hash)) closeTogether();
+      setMenuIntro(false);
+      setMenuStart(null);
+      setPacking(null);
+      setSelection(null);
+      setEntering(true);
+      setScreen('game');
+    });
+  }, [joined]);
+  useEffect(() => {
+    const room = onlineStore.get()?.get();
+    if (!joined || !passId || !room) return;
+    if (room.code) keepWayBack(passId, formatRoomCode(room.code));
+    const me = room.mySeat as PlayerIndex;
+    const see = () => {
+      const hike = gameStore.online.get();
+      if (!hike) return;
+      const left = !!hike.coop?.left?.includes(me);
+      passStore.sawOnline(passId, hike, me, left);
+      if (left || isHikeOver(hike)) forgetWayBack(passId);
+    };
+    see();
+    return gameStore.listen(see);
+  }, [joined, passId]);
+  /**
    * The crash guard (68-hike-lag-and-crashes.md, section 5; Wyatt, Dec 14): the page
    * closed during a heavy moment in a hike, so after the device pick that hike opens by
    * itself, as Continue opens it (its loading screen), skipping Who's Hiking and the menu.
@@ -229,6 +286,8 @@ function Screens({
     through(() => {
       passStore.pick(at.passId);
       gameStore.open(at.passId, at.slot);
+      // An online hike's room opens again with it, so the others can come back (87, section 7).
+      openRoomAgain(passStore.getSnapshot().active);
       setEntering(true);
       setMenuStart(null);
       setScreen('game');
@@ -287,7 +346,15 @@ function Screens({
           : {}),
         // Online co-op (87, section 3): everyone in the room, the host first.
         ...(picked?.online
-          ? { coop: { players: picked.online.players, order: 'normal', mode: 'online' } }
+          ? {
+              coop: {
+                players: picked.online.players,
+                order: 'normal',
+                mode: 'online',
+                ...roomOf(),
+                ...(picked.online.timer ? { timer: picked.online.timer } : {}),
+              },
+            }
           : {}),
         // A Custom hike (56, section 9.1): its rules, and the preset's name when one was loaded.
         ...(picked?.custom
@@ -300,6 +367,8 @@ function Screens({
         ...(picked?.daily ? { daily: picked.daily } : {}),
       }),
     );
+    // An online hike: everyone in the room gets it.
+    if (picked?.online) onlineStore.startHike();
     sfx('hike.start');
     setNewSlot(null);
     setLevel(null);
@@ -464,12 +533,14 @@ function Screens({
     });
   };
   /** Continue: the slot opens on its loading screen (a finished hike, straight onto its end). */
-  const continueSlot = (slot: SlotPlace, alone = false) => {
+  const continueSlot = (slot: SlotPlace, online?: OnlineReopen) => {
     if (!active) return;
     const peek = passStore.peekSlot(active.id, slot);
     go(() => {
       gameStore.open(active.id, slot);
-      if (alone) gameStore.dispatch({ type: 'playOnAlone' });
+      // An online hike (87, section 7): without the others, or its room open again for them.
+      if (online === 'alone') gameStore.dispatch({ type: 'playOnAlone' });
+      else if (online === 'wait') openRoomAgain(active);
       setEntering(peek.ok && !isHikeOver(peek.state));
       setMenuStart(null);
       setScreen('game');
@@ -487,9 +558,10 @@ function Screens({
   const testHikers = (ids: string[]) =>
     ids.flatMap((id) => TEST_HIKERS.find((h) => h.id === id) ?? []);
 
-  // Play Together (61-play-together-test.md, section 6.1): from the menu's Settings → TESTING.
-  // After what starts a hike: the host's starts from here (87-online-co-op.md, section 3).
-  if (isTogetherHash(hash) && debugEnabled())
+  // Play Together (61-play-together-test.md; 87-online-co-op.md, section 3): from the menu's
+  // Multiplayer, for a pass that's picked (debug opens it without one). A hike that's up
+  // stays up. After what starts a hike: the host's starts from here.
+  if (isTogetherHash(hash) && (debugEnabled() || (devicePicked && active)) && screen !== 'game')
     return (
       <PlayTogether
         hash={hash}

@@ -23,7 +23,8 @@
  * instead. Pack things dropped on a tag give, eat or feed, as before.
  */
 import { artOf } from '../../content/items/artOf';
-import { isUp, ownerOf, playerUp } from '../../engine/coop';
+import { isOnline, isUp, ownerOf, playerUp } from '../../engine/coop';
+import { meOf } from '../online/translate';
 import { actedCount, theirHikerLabel } from '../coop/coopWords';
 import coopStyles from '../coop/coopTrail.module.css';
 import { playerColor } from '../../content/playerColors';
@@ -279,8 +280,12 @@ function Frame({
   const shaker = useRefusedShake(dropNote?.key);
   // Pass and play (72, section 3.3): a hiker who isn't up is dimmed; the other player's
   // is marked with their name, in their color.
-  const notUp = !!state.coop && !out && !isUp(state, h.id);
-  const theirs = notUp && ownerOf(state, h.id) !== playerUp(state);
+  // Online (87, section 6) nobody waits for a turn: only the name shows.
+  const online = isOnline(state);
+  const notUp = !!state.coop && !online && !out && !isUp(state, h.id);
+  const theirs = online
+    ? ownerOf(state, h.id) !== meOf(state)
+    : notUp && ownerOf(state, h.id) !== playerUp(state);
   const owner = state.coop?.players[ownerOf(state, h.id)];
   return (
     <div
@@ -353,7 +358,7 @@ function Frame({
               } as CSSProperties
             }
           >
-            {theirHikerLabel(state, h)}
+            {online ? owner.name.toUpperCase() : theirHikerLabel(state, h)}
           </span>
         )}
         <span className={styles.bars}>

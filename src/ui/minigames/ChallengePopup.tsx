@@ -112,6 +112,13 @@ type Open =
   | { key: string; mode: 'what'; at: PanelAt; tile: Tile }
   | { key: string; mode: 'who'; at: PanelAt; tile: Tile; effect: Option };
 
+/** START's place in an online hike: READY, or who it waits for (88, section 1). */
+export interface ReadyLook {
+  label: string;
+  pressed: boolean;
+  off: boolean;
+}
+
 export function ChallengePopup({
   challenge,
   info,
@@ -136,6 +143,7 @@ export function ChallengePopup({
   backLabel = 'BACK TO TESTING',
   onPlayAgain,
   demo,
+  ready,
 }: {
   challenge: MinigameChallenge;
   info?: MinigameInfo | undefined;
@@ -165,6 +173,8 @@ export function ChallengePopup({
   onPlayAgain?(): void;
   /** Phone mode: the bot's demo, drawn in the sheet's own GPS (60-phone-controls.md, section 7). */
   demo?: ReactNode;
+  /** An online hike: START is READY, or who it waits for (88, section 1). */
+  ready?: ReadyLook | undefined;
 }) {
   const win = useRef<HTMLElement>(null);
   const phone = useIsPhone();
@@ -439,6 +449,7 @@ export function ChallengePopup({
         onBack={onBack}
         backLabel={backLabel}
         onPlayAgain={onPlayAgain}
+        ready={ready}
         panels={panels}
       />
     );
@@ -592,9 +603,12 @@ export function ChallengePopup({
               onClick={onStart}
               autoFocus
               // START powers the GPS on with its own sound.
-              data-sound={skip ? undefined : 'none'}
+              data-sound={ready ? 'confirm' : skip ? undefined : 'none'}
+              {...(ready
+                ? { disabled: ready.off, 'aria-pressed': ready.pressed, 'data-small': '' }
+                : {})}
             >
-              {skip ? 'SKIP IT' : 'START'}
+              {ready ? ready.label : skip ? 'SKIP IT' : 'START'}
             </button>
           )}
         </div>

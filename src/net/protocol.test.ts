@@ -23,7 +23,7 @@ const wire = (v: unknown): unknown => JSON.parse(JSON.stringify(v));
 
 describe('good messages', () => {
   const good: Msg[] = [
-    helloOf(mom, ['blue', 'orange'], ['loki']),
+    helloOf(mom, ['blue', 'orange'], ['loki'], 'pass-mom'),
     { t: 'welcome', you: 1, cards: [wyatt, mom] },
     {
       t: 'lobby',
@@ -57,6 +57,7 @@ describe('good messages', () => {
       card: mom,
       colors: [],
       unlocked: [],
+      pass: '',
     });
   });
 
@@ -124,15 +125,15 @@ describe('bad shapes and unknown kinds', () => {
 });
 
 describe('the version', () => {
-  it('is 2 (up to four players), and only the same version matches', () => {
-    expect(PROTOCOL_VERSION).toBe(2);
+  it('is 3 (the hike’s messages), and only the same version matches', () => {
+    expect(PROTOCOL_VERSION).toBe(3);
     expect(sameVersion(PROTOCOL_VERSION)).toBe(true);
     expect(sameVersion(PROTOCOL_VERSION + 1)).toBe(false);
     expect(sameVersion(0)).toBe(false);
   });
 
   it("another version's hello still reads, so the host can answer with its own", () => {
-    const read = { t: 'hello', v: 1, card: null, colors: [], unlocked: [] };
+    const read = { t: 'hello', v: 1, card: null, colors: [], unlocked: [], pass: '' };
     expect(parseMsg({ t: 'hello', v: 1 })).toEqual(read);
     expect(parseMsg({ t: 'hello', v: 1, card: { name: 1 } })).toEqual(read);
   });
@@ -144,6 +145,7 @@ describe('the version', () => {
       card: mom,
       colors: ['blue'],
       unlocked: ['loki'],
+      pass: '',
     });
   });
 });

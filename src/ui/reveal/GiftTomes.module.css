@@ -277,3 +277,20 @@
 :global(html[data-lighter]) .bob {
   animation-play-state: paused;
 }
+
+/* Online: who tapped this tome, a dot of color each (87, section 4.7). */
+.taps {
+  position: absolute;
+  left: 50%;
+  top: -18px;
+  display: flex;
+  gap: 6px;
+  transform: translateX(-50%);
+}
+
+.taps i {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #f6eedb;
+  border-radius: 50%;
+}

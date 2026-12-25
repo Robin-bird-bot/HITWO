@@ -5,7 +5,8 @@
  * 2. The last DONE moves every hiker, one after another in party order.
  * 3. What they landed on opens, one at a time.
  * 4. Hikers who still have their action get another round, a few at most.
- * 5. Then the phase ends. It never ends with a window open.
+ * 5. Then the phase ends. It never ends with a window open. A night first shows
+ *    its recap, until everyone has pressed CONTINUE.
  *
  * `settle` takes the hike as far as it goes by itself after each action.
  */
@@ -58,6 +59,14 @@ function wantsMore(state: GameState, hikerId: HikerId): void {
   c.end = c.end?.filter((p) => p !== ownerOf(state, hikerId));
 }
 
+/** This round of planning: another with each extra round, phase and day. */
+export const roundKey = (state: GameState): string =>
+  `${state.day}-${state.phase}-${state.coop?.round ?? 0}`;
+
+/** Why a DONE or an END is too late: the round it was pressed in is over. */
+export const lateReason = (state: GameState, round: string | undefined): string | undefined =>
+  round === undefined || round === roundKey(state) ? undefined : 'That round is over.';
+
 const hasAction = (h: Hiker) => !h.acted;
 
 /**
@@ -105,6 +114,7 @@ function startPhase(state: GameState): GameState {
   delete c.round;
   delete c.busy;
   delete c.ran;
+  delete c.camp;
   return {
     ...state,
     coop: { ...c, flow: 'open', turn: { player: 0, first: 0, at: phaseKey(state) } },
@@ -237,7 +247,10 @@ function settleOnce(state: GameState): GameState | undefined {
   if (c.flow === 'open') {
     if (state.challengeQueue?.length) return step(state, { type: 'openLanded' });
     if (!c.ran) return { ...state, coop: { ...c, flow: 'plan' } };
-    return phaseOver(state) ? step(state, { type: 'endPhase' }) : nextRound(state);
+    if (!phaseOver(state)) return nextRound(state);
+    // The camp's recap first, with its level-ups to roll and points to spend.
+    if (state.phase === 'night' && !c.camp) return { ...state, coop: { ...c, camp: 'open' } };
+    return step(state, { type: 'endPhase' });
   }
   if (Object.keys(c.requests ?? {}).length || waitingFor(state).length) return undefined;
   return runMoves(state);

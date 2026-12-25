@@ -3,7 +3,9 @@
  * biome, day and phase with weather, the objective, and Abundance with caps.
  */
 import { setTraitWarnings, useTraitWarnings, type TraitWarnings } from '../app/traitWarnings';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { OnlineHikeContext } from '../online/hike/context';
+import { LEAVE } from '../online/onlineWords';
 import { sfx } from '../../audio/engine';
 import { CODE_LINES, type CodeSaid } from '../../store/codes';
 import { WEATHERS } from '../../content/weather';
@@ -581,17 +583,9 @@ export function SettingsBody({
 
 /**
  * The title screen's Settings (35-ui-overhaul.md, section 8): every setting,
- * in a window. `moreTesting`: the main menu's own TESTING rows (Play Together).
+ * in a window.
  */
-export function SettingsWindow({
-  onClose,
-  top,
-  moreTesting,
-}: {
-  onClose(): void;
-  top?: ReactNode;
-  moreTesting?: ReactNode;
-}) {
+export function SettingsWindow({ onClose, top }: { onClose(): void; top?: ReactNode }) {
   return (
     <Popout className={styles.settingsWindow} onClose={onClose} label="Settings" focusFirst>
       <div className={styles.settingsHead}>
@@ -601,7 +595,7 @@ export function SettingsWindow({
         </button>
       </div>
       {top}
-      <SettingsBody moreTesting={moreTesting} />
+      <SettingsBody />
     </Popout>
   );
 }
@@ -741,6 +735,8 @@ export function MenuBody({
   /** The phone layout's menu drawer. */
   phone?: boolean;
 }) {
+  // A joiner in an online hike (87, section 5.3).
+  const onLeave = useContext(OnlineHikeContext)?.onLeave;
   return (
     <>
       {rules && rules.length > 0 && (
@@ -775,6 +771,19 @@ export function MenuBody({
           }}
         >
           END THE HIKE
+        </button>
+      )}
+      {onLeave && (
+        <button
+          type="button"
+          className={styles.menuItem}
+          data-phone={phone || undefined}
+          onClick={() => {
+            onClose();
+            onLeave();
+          }}
+        >
+          {LEAVE.button}
         </button>
       )}
       <button

@@ -7,13 +7,23 @@ import type { CSSProperties } from 'react';
 import { playerColor } from '../../content/playerColors';
 import { isOnline, playerAt, playerUp } from '../../engine/coop';
 import type { GameState } from '../../engine';
+import { TrailPlayers } from '../online/hike/TrailPlayers';
 import { turnChip } from './coopWords';
 import styles from './coopTrail.module.css';
 
+function OnlinePlayers({ state, phone }: { state: GameState; phone: boolean }) {
+  return (
+    <div className={phone ? undefined : styles.onlinePlayers}>
+      <TrailPlayers state={state} phone={phone} />
+    </div>
+  );
+}
+
 export function TurnChip({ state, phone = false }: { state: GameState; phone?: boolean }) {
   const c = state.coop;
-  // Online (87): no turns.
-  if (!c || isOnline(state)) return null;
+  if (!c) return null;
+  // Online (87, section 6): no turns, but what each player is doing.
+  if (isOnline(state)) return <OnlinePlayers state={state} phone={phone} />;
   const color = playerColor(playerAt(c, playerUp(state)).colorId);
   return (
     <div

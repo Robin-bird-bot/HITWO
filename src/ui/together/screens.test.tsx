@@ -1,22 +1,20 @@
 /**
  * Play Together's screens (61-play-together-test.md, sections 6 and 8),
  * one per session state (canned.ts), and where it lives: the main menu's
- * Settings → TESTING and `#debug-together`.
+ * Multiplayer and `#play-together`.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import appSource from '../../App.tsx?raw';
 import menuSource from '../menu/MenuScreen.tsx?raw';
-import topBarSource from '../panels/TopBar.tsx?raw';
 import type { PlayerCard } from '../../net/protocol';
 import { PRETEND_NAME } from '../../net/pretend';
 import type { SessionState } from '../../net/session';
 import type { TrailPass } from '../../store/passes';
-import { SettingsBody } from '../panels/TopBar';
 import { cannedState, CANNED, type Canned } from './canned';
 import { PlayTogether } from './PlayTogether';
-import { PlayTogetherRow } from './PlayTogetherRow';
+import { MultiWindow } from '../menu/MultiWindow';
 import { paintHiker, paintTent, walkerOf } from './pixelArt';
 import { fitGame, isNumbersKey, PHONE_TEST } from './testLook';
 import { isTogetherHash, openAddress, togetherParams } from './togetherRoute';
@@ -77,7 +75,7 @@ describe('HOST or JOIN (§6.2)', () => {
       'JOIN',
       'TYPE IN A FRIEND’S ROOM CODE',
       '>OR<',
-      'PLAY TOGETHER · TEST',
+      'PLAY TOGETHER',
       '‹ BACK',
       'BOTH COMPUTERS NEED THE INTERNET · THE SAME WI-FI IS BEST',
     ]) {
@@ -120,7 +118,7 @@ describe('Hosting (§6.3)', () => {
       m[1] ? ' ' : m[2],
     );
     expect(tiles.join('')).toContain('MAPLE 42');
-    expect(html).toContain('<b>SETTINGS → TESTING → PLAY TOGETHER → JOIN</b>');
+    expect(html).toContain('<b>MULTIPLAYER → PLAY TOGETHER → JOIN</b>');
     expect(text(html)).toContain('WAITING FOR PLAYER 2 . . .');
     expect(html).toContain('CANCEL');
     expect(html).toContain('TWO WINDOWS ON THIS COMPUTER WORK TOO');
@@ -133,10 +131,8 @@ describe('Hosting (§6.3)', () => {
       host: 'robin-bird-bot.github.io',
       pathname: '/HITWO/',
     });
-    expect(address).toBe('robin-bird-bot.github.io/HITWO/?debug');
-    expect(show('hosting', WYATT, { address })).toContain(
-      'OPEN robin-bird-bot.github.io/HITWO/?debug',
-    );
+    expect(address).toBe('robin-bird-bot.github.io/HITWO/');
+    expect(show('hosting', WYATT, { address })).toContain('OPEN robin-bird-bot.github.io/HITWO/');
     for (const hostname of ['localhost', '127.0.0.1']) {
       expect(openAddress({ hostname, host: `${hostname}:5173`, pathname: '/HITWO/' })).toBeNull();
     }
@@ -334,45 +330,30 @@ describe('The test (§8)', () => {
 describe('Where it lives (§6.1)', () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  const settings = () =>
-    renderToStaticMarkup(
-      createElement(SettingsBody, {
-        list: 'all',
-        moreTesting: createElement(PlayTogetherRow, { onOpen: () => undefined }),
+  it('Multiplayer: Pass and Play, and Play Together on its own device each', () => {
+    const html = renderToStaticMarkup(
+      createElement(MultiWindow, {
+        passName: 'Wyatt',
+        onPassAndPlay: () => undefined,
+        onTogether: () => undefined,
+        onClose: () => undefined,
       }),
     );
-
-  it('Settings → TESTING: Play Together and its small line, where debug is on', () => {
-    const html = settings();
-    expect(html).toContain('>Play Together<');
-    expect(html).toContain('· Test the connection between two devices.');
-    expect(html.indexOf('Play Together')).toBeGreaterThan(html.indexOf('TESTING'));
-    vi.stubEnv('DEV', false);
-    expect(settings()).not.toContain('Play Together');
+    expect(html).toContain('<b>Pass and Play</b>');
+    expect(html).toContain('<b>Play Together</b>');
+    expect(html).toContain('Two to four players, each on their own device.');
+    expect(html).not.toContain('COMING LATER');
+    expect(menuSource).toMatch(/<MultiWindow[^]*?onTogether=\{openTogether\}/);
   });
 
-  it('only in the main menu’s Settings, not a hike’s', () => {
-    expect(menuSource).toMatch(/<SettingsWindow[^]*?moreTesting=\{<PlayTogetherRow/);
-    expect(topBarSource).toMatch(/<SettingsBody moreTesting=\{moreTesting\} \/>/);
-    const sources = import.meta.glob<string>('/src/**/*.tsx', {
-      query: '?raw',
-      import: 'default',
-      eager: true,
-    });
-    const using = Object.entries(sources)
-      .filter(([path, src]) => !path.includes('.test.') && /<PlayTogetherRow\b/.test(src))
-      .map(([path]) => path);
-    expect(using).toEqual(['/src/ui/menu/MenuScreen.tsx']);
-  });
-
-  it('#debug-together, where debug is on, with the other debug routes', () => {
+  it('#play-together, once a pass is picked; #debug-together still opens it', () => {
+    expect(isTogetherHash('#play-together')).toBe(true);
     expect(isTogetherHash('#debug-together')).toBe(true);
     expect(isTogetherHash('#debug-together?pretend=1')).toBe(true);
-    expect(isTogetherHash('#debug-togetherness')).toBe(false);
+    expect(isTogetherHash('#play-togetherness')).toBe(false);
     expect(isTogetherHash('#debug-minigame')).toBe(false);
-    expect(appSource).toMatch(/if \(isTogetherHash\(hash\) && debugEnabled\(\)\)/);
-    expect(appSource.indexOf('isTogetherHash(hash)')).toBeLessThan(
-      appSource.indexOf('if (!devicePicked)'),
+    expect(appSource).toMatch(
+      /isTogetherHash\(hash\) && \(debugEnabled\(\) \|\| \(devicePicked && active\)\)/,
     );
   });
 

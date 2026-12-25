@@ -327,7 +327,9 @@ export function nextReadyHiker(state: GameState, afterId: HikerId): Hiker | unde
   for (let i = 1; i <= order.length; i++) {
     const h = order[(start + i) % order.length];
     // Pass and play: only a hiker who's up (72, section 3.1).
-    if (h && h.status === 'active' && !h.acted && isUp(state, h.id)) return h;
+    // Online, a hiker with a move planned is settled for now (87, section 4.3).
+    const free = h && !h.acted && !state.coop?.plans?.[h.id];
+    if (free && h.status === 'active' && isUp(state, h.id)) return h;
   }
   return undefined;
 }

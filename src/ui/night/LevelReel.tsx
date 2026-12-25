@@ -103,6 +103,7 @@ export function LevelReel({
   onContinue,
   pickedUp = false,
   demo,
+  shared,
 }: {
   /** The live game: the roll reads it at STOP. */
   state: GameState;
@@ -125,6 +126,12 @@ export function LevelReel({
    * keys from the page and never takes the keyboard's focus.
    */
   demo?: { width: number };
+  /**
+   * An online hike (87, section 4.7): whoever presses STOP first rolls for
+   * everyone, and every reel stops on it. `next` is the first roll this
+   * device hasn't shown; `onShown` moves past it.
+   */
+  shared?: { next: LevelRollEvent | null; onShown(e: LevelRollEvent): void };
 }) {
   const phone = useIsPhone();
   // The crash guard: up while the reel is; its end ends a recovered reel's lightest form.
@@ -148,7 +155,9 @@ export function LevelReel({
   const pendingLand = useRef<{ e: LevelRollEvent; k: number } | null>(null);
   const stateRef = useRef(state);
   const onLandedRef = useRef(onLanded);
+  const sharedRef = useRef(shared);
   useEffect(() => {
+    sharedRef.current = shared;
     stateRef.current = state;
     onLandedRef.current = onLanded;
   });
@@ -225,6 +234,11 @@ export function LevelReel({
   /** STOP: roll now, then slow down to land on it. */
   const stop = () => {
     if (phaseRef.current !== 'spin') return;
+    // Online the reel stops once the roll is in, whoever's it was.
+    if (sharedRef.current) {
+      if (!sharedRef.current.next && !partyOf(stateRef.current).trinket) onRoll();
+      return;
+    }
     const out = stopOutcome(stateRef.current);
     if (out.kind === 'carrier') {
       devNote('The free trinket still needs a carrier.');
@@ -238,8 +252,11 @@ export function LevelReel({
       go('empty');
       return;
     }
-    const e = out.e;
     onRoll();
+    stopOn(out.e);
+  };
+  /** Slows down to land on this roll. */
+  const stopOn = (e: LevelRollEvent) => {
     const cur = tileAt(x.current);
     const k = reduced ? cur : cur + RC.landTiles;
     setStrip((s) => {
@@ -264,9 +281,18 @@ export function LevelReel({
     go('stop');
   };
   const stopRef = useRef(stop);
+  const stopOnRef = useRef(stopOn);
   useEffect(() => {
     stopRef.current = stop;
+    stopOnRef.current = stopOn;
   });
+  // Online: a roll is in, so the reel stops on it.
+  const nextShared = phase === 'spin' ? (shared?.next ?? null) : null;
+  useEffect(() => {
+    if (!nextShared || phaseRef.current !== 'spin') return;
+    sharedRef.current?.onShown(nextShared);
+    stopOnRef.current(nextShared);
+  }, [nextShared]);
 
   const keys = !demo;
   useEffect(() => {
@@ -308,6 +334,12 @@ export function LevelReel({
     const t = setTimeout(() => againRef.current(), RC.againMs);
     return () => clearTimeout(t);
   }, [phase, landed]);
+
+  // Online, someone has said who carries the trinket: the reel spins again for everyone.
+  const carried = !!shared && phase === 'carrier' && !partyOf(state).trinket;
+  useEffect(() => {
+    if (carried) againRef.current();
+  }, [carried]);
 
   const chips = useMemo(() => oddsChips(level), [level]);
   const words = landed
@@ -418,7 +450,7 @@ export function LevelReel({
                   onClick={(ev) => {
                     ev.stopPropagation();
                     onGive(h.id);
-                    againRef.current();
+                    if (!shared) againRef.current();
                   }}
                 >
                   {h.name}

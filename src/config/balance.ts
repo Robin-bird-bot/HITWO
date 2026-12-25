@@ -4166,6 +4166,13 @@ export const BALANCE = {
        */
       turnCard: { top: 64, width: 236, height: 76, portrait: 54, namePx: 16, nameMinPx: 13 },
       /**
+       * Online co-op (87-online-co-op.md, section 6): the players' chips stack
+       * under the turn card from `playersTop`, where the wheel never covers
+       * them, and zoom − sits `zoomGap` left of zoom +, so END fits over DONE.
+       * TODO(wyatt): [146] and [6]; the spec doesn't place them on a phone.
+       */
+      online: { playersTop: 146, zoomGap: 6 },
+      /**
        * The drawers (§5–§7). The bag, log and menu drawers come from the right,
        * `width` wide plus the bleed to the screen's edge, from the top down to
        * `bottom`; the details drawer slides out beside the strip at `details`.
@@ -4324,6 +4331,33 @@ export const BALANCE = {
      * everyone's moves (87, section 4.5). TODO(wyatt): [3].
      */
     extraRounds: 3,
+    /** Every device sends the host its hike's fingerprint after this many actions (87, section 5.2). TODO(wyatt): [20]. */
+    fingerprintEvery: 20,
+    /**
+     * The whole hike goes over the network in parts this long (characters): PeerJS
+     * drops a message over 16,300 bytes, and quotes and accents take more than one.
+     */
+    partChars: 7000,
+    /** A joiner whose host is gone tries the room again this often (s, 87 section 5.3). TODO(wyatt): 3, Claude's call. */
+    rejoinEverySec: 3,
+    /** A reopened room asks for its old code again this often, while the room server still holds it (s). TODO(wyatt): 3, Claude's call. */
+    keepCodeEverySec: 3,
+    /** A joiner's device keeps the room's code and their spot this long (h, 87 section 7). TODO(wyatt): [24]. */
+    rejoinHours: 24,
+    /** The host can nudge a player this often at most (s, 87 section 5.4). TODO(wyatt): [15]. */
+    nudgeEverySec: 15,
+    /** TURN TIMER's choices (s a round; 0 is OFF, how it starts; 87 section 5.4). TODO(wyatt): [60]; 30, 90 and 120 are Claude's. */
+    timers: [0, 30, 60, 90, 120] as const,
+    /** HERE WE GO shows this long as the moves start (s). TODO(wyatt): 1.6, Claude's call. */
+    hereWeGoSec: 1.6,
+    /** Minigames online (88-minigames-online.md). */
+    minigames: {
+      /**
+       * A player who's gone when it's their go: the host waits this long, then
+       * the game's bot plays for their hikers (s, 88 section 1). TODO(wyatt): [10].
+       */
+      lateSec: 10,
+    },
   },
 
   /**

@@ -6,7 +6,7 @@
  * old single autosave into the first pass's Slot 1, and reads and adds save
  * codes.
  */
-import { isOnline, type CoopOrder } from '../engine/coop';
+import { isOnline, type CoopOrder, type PlayerIndex } from '../engine/coop';
 import type { DifficultyId, HikeLength } from '../config/difficulty';
 import type { GameState, LoadResult } from '../engine';
 import type { CustomRules } from '../engine/custom';
@@ -51,6 +51,7 @@ import {
   makePass,
   meetGame,
   meetRangers,
+  PASSES_KEY,
   seeCards,
   seeItems,
   heldItemIds,
@@ -68,6 +69,7 @@ import {
   readPasses,
   readSlotText,
   recordCoopEnd,
+  recordOnlineEnd,
   recordEnd,
   recordStart,
   SLOT_INDEXES,
@@ -112,6 +114,12 @@ export interface PassSnapshot {
 export interface PassStore {
   getSnapshot(): PassSnapshot;
   subscribe(listener: () => void): () => void;
+  /**
+   * Another window of this browser saved the passes (Play Together tried in
+   * two windows): this one takes them, so it never writes its older copy over
+   * them.
+   */
+  reload(): void;
   /**
    * Fills out a new pass and picks it (section 2.4). The waiting hike goes in
    * its Slot 1. Player 2's new pass in pass and play (72, section 1.2) isn't
@@ -222,6 +230,12 @@ export interface PassStore {
   paidBefore(passId: string, seed: number): CapsAmount | null;
   /** The game store's hooks: they keep the record. */
   readonly gameHooks: GameStoreHooks;
+  /**
+   * An online hike on a joiner's device (87-online-co-op.md, section 3), which
+   * has no slot here: this pass sees what's in it (cards, games, items) as it
+   * goes, and gets the hike when it ends, or as they leave it for good.
+   */
+  sawOnline(id: string, state: GameState, player: PlayerIndex, left?: boolean): void;
 }
 
 export function createPassStore({
@@ -239,6 +253,8 @@ export function createPassStore({
   const filled = backfillPastHikes(storage, read.list);
   if (filled !== read.list) writePasses(storage, filled);
   let list = filled;
+  /** The saved passes as this window last knew them, to tell when another window wrote them. */
+  let known: string | null = null;
   let waiting: GameState | null = list.passes.length === 0 ? waitingAutosave(storage) : null;
   let active: string | null = null;
   let welcome: string | null = null;
@@ -253,9 +269,34 @@ export function createPassStore({
   });
   let snapshot = snapshotOf();
 
+  /**
+   * Another window of this browser may have saved the passes since: two
+   * windows on one computer (87, section 9) end a hike in the same instant,
+   * before the `storage` event comes. So a change is made to what's saved now.
+   */
+  const catchUp = () => {
+    const raw = savedText();
+    if (raw === null || raw === known) return;
+    const again = readPasses(storage, now());
+    if (again.broken || again.fresh) return;
+    known = raw;
+    list = again.list;
+    snapshot = snapshotOf();
+  };
+  const savedText = (): string | null => {
+    try {
+      return storage?.getItem(PASSES_KEY) ?? null;
+    } catch {
+      return null;
+    }
+  };
+
+  known = savedText();
+
   const commit = (next: PassList) => {
     list = next;
-    writePasses(storage, list);
+    // Refused by the browser, what's saved is still what it was.
+    if (writePasses(storage, list)) known = savedText();
     snapshot = snapshotOf();
     for (const l of listeners) l();
   };
@@ -266,6 +307,7 @@ export function createPassStore({
    * unlocked, a game met), it earns what it now meets (58, section 13).
    */
   const update = (id: string, change: (p: TrailPass) => TrailPass) => {
+    catchUp();
     const p = passOf(id);
     if (!p) return;
     const changed = change(p);
@@ -315,13 +357,36 @@ export function createPassStore({
     });
   };
 
+  /** What the hike shows since the last look, for the Gallery: a change to the pass. */
+  const noticed = (key: string, state: GameState): ((p: TrailPass) => TrailPass) => {
+    const open = openSeen(state);
+    const played = playedGame(seen.get(key) ?? null, open);
+    seen.set(key, open);
+    // Cards revealed since the last change: the Art wall shows their posters.
+    const revealed = revealedKeys(state, logFrom.get(key) ?? state.nextEventId);
+    logFrom.set(key, state.nextEventId);
+    return (was) => {
+      // A minigame was played: the Gallery unlocks it.
+      const met = played ? meetGame(was, played) : was;
+      const saw = revealed.length ? seeCards(met, revealed) : met;
+      // The Art gallery's ITEMS and RANGERS (76, section 5.6): what's held, the station.
+      const held = seeItems(saw, heldItemIds(state));
+      return state.station ? meetRangers(held, [state.station.themeId]) : held;
+    };
+  };
+
   return {
     getSnapshot: () => snapshot,
+    reload() {
+      catchUp();
+      for (const l of listeners) l();
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
     make(input, { activate = true } = {}) {
+      catchUp();
       const made = makePass(list, input, { now: now(), rand });
       if (!made.ok) return made;
       let pass = made.pass;
@@ -342,15 +407,18 @@ export function createPassStore({
       return { ok: true, list, pass };
     },
     edit(id, input) {
+      catchUp();
       const edited = editPass(list, id, input);
       if (edited.ok) commit(edited.list);
       return edited;
     },
     remove(id) {
+      catchUp();
       if (active === id) active = null;
       commit(deletePass(storage, list, id));
     },
     pick(id) {
+      catchUp();
       if (!passOf(id)) return;
       active = id;
       commit({ ...list, last: id });
@@ -366,11 +434,13 @@ export function createPassStore({
       return encodeSaveCode(pass, texts);
     },
     importCode(code, mode) {
+      catchUp();
       const added = importPass(storage, list, code, mode, rand);
       if (added.ok) commit(added.list);
       return added;
     },
     clearSlot(passId, slot) {
+      catchUp();
       commit(clearSlot(storage, list, passId, slot));
     },
     unlockHiker(passId, hikerId, key) {
@@ -524,6 +594,15 @@ export function createPassStore({
     paidBefore(passId, seed) {
       return paid.get(paidKey(passId, seed)) ?? null;
     },
+    sawOnline(id, state, player, left) {
+      const notice = noticed(`${id}/online/${state.seed}`, state);
+      update(id, (was) => {
+        const p = notice(was);
+        const ended = recordOnlineEnd(p, state, player, now(), left);
+        keepPaid(p, ended, state);
+        return ended;
+      });
+    },
     gameHooks: {
       opened({ passId, slot }: SlotRef, state) {
         seen.set(seenKey({ passId, slot }), openSeen(state));
@@ -540,21 +619,9 @@ export function createPassStore({
         update(passId, (p) => recordStart(p, slot, state, now()));
       },
       changed({ passId, slot }, state) {
-        const key = seenKey({ passId, slot });
-        const open = openSeen(state);
-        const played = playedGame(seen.get(key) ?? null, open);
-        seen.set(key, open);
-        // Cards revealed since the last change: the Art wall shows their posters.
-        const revealed = revealedKeys(state, logFrom.get(key) ?? state.nextEventId);
-        logFrom.set(key, state.nextEventId);
+        const notice = noticed(seenKey({ passId, slot }), state);
         update(passId, (was) => {
-          // A minigame was played: the Gallery unlocks it.
-          const here = playedOnAlone(was, slot, state);
-          const met = played ? meetGame(here, played) : here;
-          const saw = revealed.length ? seeCards(met, revealed) : met;
-          // The Art gallery's ITEMS and RANGERS (76, section 5.6): what's held, the station.
-          const held = seeItems(saw, heldItemIds(state));
-          const p = state.station ? meetRangers(held, [state.station.themeId]) : held;
+          const p = notice(playedOnAlone(was, slot, state));
           const ended = recordAndPay(p, slot, state);
           if (ended !== p) return ended;
           // Into the next biome: the pass's footer follows.

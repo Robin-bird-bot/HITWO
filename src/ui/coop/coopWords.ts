@@ -17,9 +17,6 @@ import type { GameState, Hiker } from '../../engine/types';
 
 const up = (s: string) => s.toUpperCase();
 
-/** The menu's Multiplayer line (was `CO-OP AND VERSUS ON ONE SCREEN · COMING LATER`). */
-export const MULTI_LINE = 'PASS AND PLAY ON ONE DEVICE';
-
 /** How do you take turns?: each order's name and line. */
 export function orderLine(order: CoopOrder, p1: string, p2: string): string {
   switch (order) {
@@ -81,10 +78,10 @@ export function theirHikerLabel(state: GameState, hiker: Pick<Hiker, 'id'>): str
 
 /**
  * The hiker panel's header and the map's action tip: single player keeps
- * `{HIKER}’S TURN`; pass and play names the picked hiker alone.
+ * `{HIKER}’S TURN`; pass and play and online name the picked hiker alone.
  */
 export function panelHeader(state: GameState, name: string): string {
-  return state.coop && !isOnline(state) ? up(name) : `${up(name)}’S TURN`;
+  return state.coop ? up(name) : `${up(name)}’S TURN`;
 }
 
 /** The acted count: the current player's hikers (single player: the party's). */

@@ -40,6 +40,12 @@ const CHANGED: readonly (readonly [string, string])[] = [
   ],
 ];
 
+/** Out of debug, into Multiplayer (87-online-co-op.md): where it says it is. */
+const MOVED: readonly (readonly [string, string])[] = [
+  ['PLAY TOGETHER · TEST', 'PLAY TOGETHER'],
+  ['SETTINGS → TESTING → PLAY TOGETHER → JOIN', 'MULTIPLAYER → PLAY TOGETHER → JOIN'],
+];
+
 /** The lobby's words 87 changed, or added: four players, and START HIKE. */
 const LOBBY = (() => {
   const from = onlineText.indexOf('### The lobby');
@@ -60,7 +66,7 @@ const FOR_FOUR: readonly (readonly [string, string])[] = [
 const SECTION = (() => {
   const from = gameText.indexOf('## Play Together');
   const to = gameText.indexOf('\n---', from);
-  return [...CHANGED, ...FOR_FOUR].reduce(
+  return [...CHANGED, ...MOVED, ...FOR_FOUR].reduce(
     (text, [was, now]) => text.replace(was, now),
     gameText.slice(from, to).replace(/'/g, '’'),
   );
@@ -87,7 +93,9 @@ describe('Play Together’s words (61-62-game-text.md)', () => {
 
   it('every fixed word in the game text is in the list', () => {
     const chunks = [...SECTION.matchAll(/`([^`]+)`/g)].map((m) => m[1]!);
-    const fixed = chunks.filter((c) => !c.includes('{') && c !== 'N');
+    // Not the button in Settings → TESTING, which is gone.
+    const gone = ['Play Together', '· Test the connection between two devices.'];
+    const fixed = chunks.filter((c) => !c.includes('{') && c !== 'N' && !gone.includes(c));
     expect(fixed.length).toBeGreaterThan(30);
     expect(fixed.filter((c) => !OURS.includes(c))).toEqual([]);
   });

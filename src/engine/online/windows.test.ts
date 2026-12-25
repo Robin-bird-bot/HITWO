@@ -4,14 +4,15 @@
  * and playing for someone who's gone (section 5.3).
  */
 import { describe, expect, it } from 'vitest';
+import { validateAction } from '../applyAction';
 import type { MinigameOutcome } from '../challenges/minigame';
 import { somethingOpenFor } from '../coop';
 import { deserialize, serialize } from '../save';
 import { hiker, place, run } from '../test/fixtures';
 import type { Action, GameState, SpecialSpace } from '../types';
 import { validateAs } from './apply';
-import { giftTaken } from './party';
-import { done, end, finishScavenge, game, plan, play } from './testing';
+import { giftTaken, partyWindow } from './party';
+import { done, end, finishScavenge, game, plan, play, type By } from './testing';
 import { cratesOf, scavengeOf, viewFor } from './windows';
 
 const scavenge = (hikerId: string): Action => ({ type: 'scavenge', hikerId });
@@ -171,6 +172,18 @@ describe('87 section 4.2: shops', () => {
     expect(validateAs(s, buy(s.station!.items[0]!.id, 'cedar'), 0)).toBe('That’s Bo’s hiker.');
   });
 
+  it('and a window asks the same of its own player, so another’s hiker is never offered', () => {
+    const s = station();
+    const id = s.station!.items[0]!.id;
+    expect(validateAction(viewFor(s, 0), buy(id, 'cedar'))).toBe('That’s Bo’s hiker.');
+    expect(validateAction(viewFor(s, 1), buy(id, 'cedar'))).toBeNull();
+    // The springs, and an opportunity's buttons, name the hiker too.
+    const trail = game([0, 0, 1, 1]);
+    const soak = (hikerId: string): Action => ({ type: 'soak', hikerId });
+    expect(validateAction(viewFor(trail, 0), soak('cedar'))).toBe('That’s Bo’s hiker.');
+    expect(validateAction(viewFor(trail, 0), soak('ash'))).not.toBe('That’s Bo’s hiker.');
+  });
+
   it('Rest & Go waits for every player’s CONTINUE', () => {
     const s = play(station(), [1, { type: 'restAndGo' }]);
     expect(s.station).toBeDefined();
@@ -191,13 +204,50 @@ describe('87 section 4.2: shops', () => {
 
 describe('87 section 4.7: the party’s windows and votes', () => {
   it('a window only the screen knows closes when everyone has pressed CONTINUE', () => {
-    const recap = (player: 0 | 1): Action => ({ type: 'partyContinue', player, window: 'recap:2' });
-    const s = play(game(), [0, recap(0)]);
-    expect(s.party?.recap).toBeUndefined();
-    const over = play(s, [1, recap(1)]);
-    expect(over.coop!.closed).toBe('recap:2');
+    const storm = (player: 0 | 1): Action => ({ type: 'partyContinue', player, window: 'storm:2' });
+    const s = play(game(), [0, storm(0)]);
+    expect(s.stormNoticed).toBeUndefined();
+    const over = play(s, [1, storm(1)]);
+    expect(over.coop!.closed).toBe('storm:2');
+    expect(over.stormNoticed).toBe(true);
+    expect(validateAs(over, storm(1), 1)).toBe('Nothing is waiting for you.');
+  });
+
+  /** Everyone's done with the first day's three phases. */
+  const night = () => play(game(), end(0), end(1), end(0), end(1), end(0), end(1));
+  const read = (player: 0 | 1): By => [player, { type: 'partyContinue', player }];
+
+  it('a night ends once everyone has read its recap', () => {
+    const s = night();
+    expect([s.day, s.phase, s.coop!.camp]).toEqual([1, 'night', 'open']);
+    expect(partyWindow(s)).toBe('recap:1');
+    // Nobody plans over it, and one player's CONTINUE isn't enough.
+    expect(validateAs(s, plan('ash', 'L'), 0)).toBe('The night is over.');
+    const one = play(s, read(1));
+    expect([one.day, one.phase, one.coop!.ready]).toEqual([1, 'night', [1]]);
+    const over = play(one, read(0));
+    expect([over.day, over.phase]).toEqual([2, 'morning']);
     expect(over.party?.recap).toBeDefined();
-    expect(validateAs(over, recap(1), 1)).toBe('Nothing is waiting for you.');
+    expect(over.coop!.camp).toBeUndefined();
+    // A CONTINUE that comes late counts for nothing.
+    expect(
+      validateAs(over, { type: 'partyContinue', player: 1, window: 'recap:1' }, 1),
+    ).not.toBeNull();
+  });
+
+  it('the recap’s level-ups roll and its points are spent before it ends', () => {
+    const s = night();
+    s.party = { ...s.party!, rolls: [1], points: 0 };
+    // Anyone stops the reel.
+    const rolled = play(s, [1, { type: 'rollLevel' }]);
+    expect(rolled.log.some((e) => e.kind === 'levelRoll')).toBe(true);
+    expect(rolled.coop!.camp).toBe('open');
+  });
+
+  it('a recap doesn’t wait for a player who’s gone', () => {
+    const s = play(night(), read(0));
+    expect(s.phase).toBe('night');
+    expect(play(s, [0, { type: 'playFor', player: 1 }]).day).toBe(2);
   });
 
   it('an abandon needs everyone: AGREE does it, NOT YET closes the vote', () => {

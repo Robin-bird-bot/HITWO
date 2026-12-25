@@ -12,6 +12,7 @@ import { sfx } from '../../audio/engine';
 import { BALANCE } from '../../config/balance';
 import type { MonsterGift } from '../../engine/types';
 import { GIFT_PROMPT, giftLook, ITEM_TOMES, nextTome } from './monsterGifts';
+import { VOTE } from '../online/onlineWords';
 import styles from './GiftTomes.module.css';
 
 const M = BALANCE.ui.cardReveal.monster;
@@ -37,11 +38,14 @@ export function GiftTomes({
   reduced,
   picked,
   onPick,
+  taps,
 }: {
   gifts: readonly MonsterGift[];
   reduced: boolean;
   picked: { index: number; stage: PickStage } | null;
   onPick(index: number): void;
+  /** Online: the colors of the players who tapped each (87, section 4.7). */
+  taps?: readonly (readonly string[])[];
 }) {
   const [chosen, setChosen] = useState<number | null>(null);
   const rune = useRune(!reduced && gifts.some((g) => g.kind === 'item'));
@@ -124,11 +128,18 @@ export function GiftTomes({
               {look.label}
               <small>{look.sub}</small>
             </span>
+            {!picked && !!taps?.[i]?.length && (
+              <span className={styles.taps} aria-hidden="true">
+                {taps[i].map((color) => (
+                  <i key={color} style={{ background: color }} />
+                ))}
+              </span>
+            )}
           </button>
         );
       })}
       <p className={styles.prompt} data-out={picked ? '' : undefined}>
-        {GIFT_PROMPT}
+        {taps ? VOTE.gift : GIFT_PROMPT}
       </p>
       {picked && (picked.stage === 'result' || picked.stage === 'gone') && (
         <p

@@ -37,23 +37,16 @@
 import { audio, sfx } from '../../audio/engine';
 import { useTmHum } from '../../audio/useTmHum';
 import { MUSIC_LAYER, useMusic } from '../../audio/useMusic';
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { BALANCE } from '../../config/balance';
 import type { MinigameChallenge } from '../../content/minigameChallenges';
-import { MINIGAME_BY_ID } from '../../minigames/catalog';
 import { passFailResult } from '../../minigames/lineup';
-import { POPUPS } from '../../minigames/popups';
 import {
-  applyPrepare,
-  cardsFor,
-  effects,
   emptySlot,
   fillSlot,
   freeKeys,
-  slotsFor,
   spend,
   type Fills,
-  type Packs,
   type Spent,
 } from '../../minigames/prepare';
 import type { MinigameHiker, MinigameResult, MinigameSettings } from '../../minigames/types';
@@ -70,31 +63,16 @@ import { PhoneGameLayer } from './phone';
 import { useIsPhone } from '../app/device';
 import { useBusy } from '../app/busyMarker';
 import styles from './MinigameFlow.module.css';
-import { withCustomMods, type MinigameMods } from '../../minigames/customMods';
+import type { MinigameMods } from '../../minigames/customMods';
+import { boxInFlow, NO_SLOT, useFlowSettings } from './flowSettings';
 import type { CoopTeams, Side } from '../../minigames/coop';
 
 const G = BALANCE.minigames.gps;
 
 type Stage = FlowStage;
 
-/** No pop-up, so no slot: the TrailMate is turned from the start. */
-const NO_SLOT: Rect = { left: 0, top: 0, width: 300, height: 400 };
-
 /** A fresh seed for each game (the screen's own randomness: test games aren't part of a run). */
 const newSeed = () => Math.floor(Math.random() * 2 ** 31);
-
-/** An element's box inside the flow (stage pixels), from offsets, so the stage's scale doesn't matter. */
-function boxInFlow(el: HTMLElement): Rect {
-  let left = 0;
-  let top = 0;
-  let node: HTMLElement | null = el;
-  while (node && !node.hasAttribute('data-flow-root')) {
-    left += node.offsetLeft;
-    top += node.offsetTop;
-    node = node.offsetParent as HTMLElement | null;
-  }
-  return { left, top, width: el.offsetWidth, height: el.offsetHeight };
-}
 
 export function MinigameFlow({
   challenge,
@@ -166,48 +144,15 @@ export function MinigameFlow({
     if (el) setSlot(boxInFlow(el));
   }, []);
 
-  const info = MINIGAME_BY_ID.get(challenge.minigame);
-  const popup = POPUPS[challenge.minigame];
   const ids = hikers.map((h) => h.id);
-  // The settings: the tab's (or the challenge's), the challenge's tier, and this run's version.
-  const base = useMemo(() => {
-    const s: MinigameSettings = {
-      ...settings,
-      ...(challenge.settings ?? {}),
-      tier: challenge.tier,
-    };
-    return { ...s, ...(popup?.version?.(s, seed) ?? {}) };
-  }, [settings, challenge, popup, seed]);
-  const idKey = ids.join(',');
-  // The cost cards (section 4.1): the game's options and the challenge's own, grouped by cost.
-  const cards = useMemo(
-    () =>
-      cardsFor(
-        [...(popup?.options(base) ?? []), ...(challenge.options ?? [])],
-        base,
-        idKey.split(',').length,
-      ),
-    [popup, base, challenge, idKey],
-  );
-  const slots = useMemo(() => slotsFor(cards), [cards]);
-  const packs: Packs = useMemo(
-    () =>
-      Object.fromEntries(
-        hikers.map((h) => [h.id, { resources: h.pack ?? {}, items: h.items ?? [] }]),
-      ),
-    [hikers],
-  );
-  const prepared = useMemo(
-    () =>
-      withCustomMods(
-        challenge.minigame,
-        applyPrepare(base, slots, fills),
-        hikers.map((h) => h.id),
-        mods,
-      ),
-    [base, slots, fills, challenge.minigame, hikers, mods],
-  );
-  const skip = effects(slots, fills).skip;
+  const { info, popup, base, cards, slots, packs, prepared, skip } = useFlowSettings({
+    challenge,
+    settings,
+    hikers,
+    fills,
+    seed,
+    mods,
+  });
 
   const start = () => {
     if (stage !== 'popup') return;

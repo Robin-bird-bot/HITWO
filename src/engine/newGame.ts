@@ -142,9 +142,16 @@ export interface NewGameOptions {
   customPreset?: string;
   /**
    * Pass and play (72-pass-and-play.md): the two players and how they take
-   * turns. Online co-op (87-online-co-op.md): `mode` online, 2 to 4 players.
+   * turns. Online co-op (87-online-co-op.md): `mode` online, 2 to 4 players,
+   * in this room, with a turn timer (s) if there is one.
    */
-  coop?: { players: CoopPlayers; order: CoopOrder; mode?: CoopMode };
+  coop?: {
+    players: CoopPlayers;
+    order: CoopOrder;
+    mode?: CoopMode;
+    room?: string;
+    timer?: number;
+  };
   /**
    * A Daily Challenge try (74-stamps-daily-and-pass-and-play.md, section
    * 4.6), with `custom` as the rules underneath. Never with `coop` (no pass
@@ -234,12 +241,16 @@ export function createGame({
     ...(daily ? { daily } : {}),
     ...(coop
       ? {
-          coop: newCoop(
-            coop.players,
-            coop.order,
-            Object.fromEntries(hikers.map((h) => [h.id, h.player ?? 0])),
-            coop.mode,
-          ),
+          coop: {
+            ...newCoop(
+              coop.players,
+              coop.order,
+              Object.fromEntries(hikers.map((h) => [h.id, h.player ?? 0])),
+              coop.mode,
+            ),
+            ...(coop.room ? { room: coop.room } : {}),
+            ...(coop.timer ? { timer: coop.timer } : {}),
+          },
         }
       : {}),
     rng,

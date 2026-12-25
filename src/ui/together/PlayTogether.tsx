@@ -1,7 +1,7 @@
 /**
- * Play Together, the multiplayer test (61-play-together-test.md): HOST or
- * JOIN, the lobby and the test, at `#debug-together` (where the debug tools
- * are on), opened from the main menu's Settings → TESTING. It fills the
+ * Play Together (61-play-together-test.md; 87-online-co-op.md): HOST or JOIN,
+ * the lobby, setting the hike up, and the connection test, at
+ * `#play-together`, opened from the menu's Multiplayer. It fills the
  * window, not the stage. BACK or Esc on the first screen closes it (the
  * route comes off the address, and the menu is back); elsewhere Esc is a
  * step back (LEAVE, CANCEL, ‹ BACK, OK).
@@ -10,15 +10,23 @@
  * first spot's color, read when it opens. No pass: `Player 1` or
  * `Player 2`, and Finn. Nothing is saved.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PlayerCard } from '../../net/protocol';
-import { canStartHike, initialSession, type Session, type SessionState } from '../../net/session';
+import { formatRoomCode } from '../../net/roomCode';
+import {
+  canStartHike,
+  initialSession,
+  type Session,
+  type SessionAction,
+  type SessionState,
+} from '../../net/session';
 import type { TrailPass } from '../../store/passes';
 import { usePasses } from '../app/gameStore';
 import { debugEnabled } from '../debug/debugEnabled';
 import type { OnlineHike } from '../online/onlineHike';
 import { OnlineSetup } from '../online/OnlineSetup';
 import { onlineStore, useOnlineRoom } from '../online/onlineStore';
+import { wayBack } from '../online/wayBack';
 import { CANNED_DETAILS, cannedState, isCanned, type Canned } from './canned';
 import { openAddress, togetherParams, type TogetherParams } from './togetherRoute';
 import { cardOf, PRETEND_COLORS, showsTest, unlockedOf } from './togetherState';
@@ -43,7 +51,7 @@ export function PlayTogether({
   const [me] = useState(() => cardOf(active));
   const debug = debugEnabled();
   const address = here();
-  if (isCanned(params.show)) {
+  if (debug && isCanned(params.show)) {
     return (
       <CannedTogether
         show={params.show}
@@ -97,9 +105,9 @@ function LiveTogether({
   const [unlocked] = useState(() => unlockedOf(pass, debug));
   // The room is the app's (onlineStore.ts): it goes on into the hike when these screens close.
   useEffect(() => {
-    onlineStore.open({ card: me.card, colors: me.colors, unlocked, pretend });
+    onlineStore.open({ card: me.card, colors: me.colors, unlocked, pass: pass?.id ?? '', pretend });
     return () => onlineStore.release();
-  }, [me, unlocked, pretend]);
+  }, [me, unlocked, pretend, pass?.id]);
   const state = useOnlineRoom();
   const session = onlineStore.get();
   if (!state || !session) {
@@ -175,6 +183,16 @@ function LiveRoom({
     session.act('start');
   }, [params.test, full, session]);
 
+  // JOIN fills in the code of the hike this pass was in today (87, section 7).
+  const act = useCallback(
+    (a: SessionAction) => {
+      session.act(a);
+      const code = a === 'join' && pass ? wayBack(pass.id) : null;
+      if (code) session.type(formatRoomCode(code));
+    },
+    [session, pass],
+  );
+
   if (state.screen === 'select') {
     return <OnlineSetup state={state} session={session} pass={pass} onHike={onHike} />;
   }
@@ -183,7 +201,7 @@ function LiveRoom({
       state={state}
       debug={debug}
       address={address}
-      act={session.act}
+      act={act}
       type={session.type}
       onClose={onClose}
       test={

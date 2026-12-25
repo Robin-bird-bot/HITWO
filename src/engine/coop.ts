@@ -77,6 +77,15 @@ export interface CoopState {
   readyFor?: string;
   /** The last window everyone continued from. */
   closed?: string;
+  /**
+   * The night is done (section 4.5): `open` while everyone reads its recap,
+   * `seen` once they all have, and then the night ends.
+   */
+  camp?: 'open' | 'seen';
+  /** The room's code, as it's shown (section 5.3): the hike reopens in the same one. */
+  room?: string;
+  /** Custom's TURN TIMER (section 5.4): seconds a round; none without it. */
+  timer?: number;
   /** KEEP GOING, END THE HIKE or an abandon, waiting for everyone's yes. */
   vote?: PartyVote;
   /** The tome each player tapped (the Woods Monster's gift). */
@@ -447,9 +456,31 @@ export function ownerReason(
     : undefined;
 }
 
+/** Windows picked from for every hiker in them, whoever plays each. */
+const FOR_ANYONE = new Set<Action['type']>(['pickCapsule', 'giveRollTrinket', 'requestMove']);
+
+/**
+ * Online, each player acts, soaks, plays and shops for their own hikers only
+ * (87, sections 4.1 and 4.7): the hikers who do it, or the one it names.
+ */
+export function onlineOwnerReason(
+  state: GameState,
+  action: Action,
+  p: PlayerIndex,
+): string | undefined {
+  if (FOR_ANYONE.has(action.type) || action.type === 'debug') return undefined;
+  const named = 'hikerId' in action && action.hikerId ? [action.hikerId] : [];
+  return ownerReason(state, actorsOf(state, action) ?? named, p);
+}
+
 /** `That’s Mom’s hiker.` (72-game-text.md). */
 export function turnReason(state: GameState, action: Action): string | undefined {
   const c = state.coop;
+  // Online there are no turns: only whose hiker it is counts (87, section 4.1),
+  // at a station too.
+  if (c && isOnline(state) && action.type !== 'endPhase') {
+    return c.as === undefined ? undefined : onlineOwnerReason(state, action, c.as);
+  }
   // A station visit is the party's, together (72, section 3.3).
   if (!c || state.station) return undefined;
   if (action.type === 'endPhase') {
@@ -457,8 +488,6 @@ export function turnReason(state: GameState, action: Action): string | undefined
   }
   const actors = actorsOf(state, action);
   if (!actors) return undefined;
-  // Online there are no turns: only whose hiker it is counts (87, section 4.1).
-  if (isOnline(state)) return c.as === undefined ? undefined : ownerReason(state, actors, c.as);
   const up = upHikers(state);
   for (const id of actors) {
     if (up.some((h) => h.id === id)) continue;

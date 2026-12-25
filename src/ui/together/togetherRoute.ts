@@ -1,16 +1,18 @@
 /**
- * Where Play Together is (61-play-together-test.md, section 6.1): the
- * `#debug-together` route, where the debug tools are on. The main menu's
- * Settings → TESTING → Play Together opens it; closing it (BACK or Esc on
- * the first screen) takes the route off the address, and the menu is back.
+ * Where Play Together is (61-play-together-test.md, section 6.1; out of debug
+ * with 87-online-co-op.md): the `#play-together` route. The menu's
+ * Multiplayer opens it; closing it (BACK or Esc on the first screen) takes
+ * the route off the address, and the menu is back. `#debug-together` still
+ * opens it, for the testing links below.
  */
 import { hashParams } from '../app/useHash';
 
-export const TOGETHER_HASH = '#debug-together';
+export const TOGETHER_HASH = '#play-together';
+const HASHES = [TOGETHER_HASH, '#debug-together'];
 
-/** The address is Play Together (`#debug-together`, with or without `?…`). */
+/** The address is Play Together, with or without `?…`. */
 export const isTogetherHash = (hash: string): boolean =>
-  hash === TOGETHER_HASH || hash.startsWith(`${TOGETHER_HASH}?`);
+  HASHES.some((h) => hash === h || hash.startsWith(`${h}?`));
 
 /** From the menu: opens it. */
 export function openTogether(): void {
@@ -64,8 +66,7 @@ export function togetherParams(hash: string): TogetherParams {
 }
 
 /**
- * Where the other computer opens the game (§6.3): this page's address with
- * `?debug`, or null on this computer's own dev server (the other computer
+ * Where the other computer opens the game (§6.3): this page's address, or null on this computer's own dev server (the other computer
  * needs its Network address instead).
  */
 export function openAddress(loc: {
@@ -74,5 +75,5 @@ export function openAddress(loc: {
   pathname: string;
 }): string | null {
   if (['localhost', '127.0.0.1', '[::1]', '::1'].includes(loc.hostname)) return null;
-  return `${loc.host}${loc.pathname}?debug`;
+  return `${loc.host}${loc.pathname}`;
 }

@@ -96,7 +96,7 @@ describe('46 test 17: Continue', () => {
       expect(html).toContain(b.label);
     // Pass and play (72, section 1): Multiplayer opens its chooser now.
     expect(html).not.toContain('Multiplayer: coming soon');
-    expect(html).toContain('PASS AND PLAY ON ONE DEVICE');
+    expect(html).toContain('ON ONE DEVICE, OR EACH ON YOUR OWN');
     expect(html).toContain('SWITCH PASS');
     expect(html).toContain('A FAMILY TRAIL GAME');
   });

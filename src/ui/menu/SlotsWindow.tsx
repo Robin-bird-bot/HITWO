@@ -50,7 +50,6 @@ import {
   LOAD_NOTICES,
   mainAction,
   onlineNames,
-  PLAY_ALONE,
   MODES,
   slotArtBiome,
   slotCard,
@@ -58,12 +57,14 @@ import {
   startSlot,
   type SlotCard,
   type SlotMode,
+  type OnlineReopen,
   type SlotView,
   customTag,
   levelTag,
   slotHardness,
 } from './menuFlow';
 import type { MapMeta } from './menuPlan';
+import { REOPEN } from '../online/onlineWords';
 import styles from './menuWindows.module.css';
 import { usePasses } from '../app/gameStore';
 
@@ -115,8 +116,8 @@ export function SlotsWindow({
   now: Date;
   onBack(): void;
   onClose(): void;
-  /** `alone`: an online hike's PLAY ON ALONE. */
-  onContinue(slot: SlotPlace, alone?: boolean): void;
+  /** `online`: an online hike's, alone or with its room open for the others. */
+  onContinue(slot: SlotPlace, online?: OnlineReopen): void;
   /** A new hike in this slot (after Replace's question, if it asked). */
   onStart(slot: SlotIndex): void;
   /** Deletes this slot's hike (after its question). */
@@ -128,8 +129,8 @@ export function SlotsWindow({
   );
   const [asking, setAsking] = useState(false);
   const [deleting, setDeleting] = useState<SlotView | null>(null);
-  /** An online hike picked: PLAY ON ALONE? */
-  const [alone, setAlone] = useState<SlotIndex | null>(null);
+  /** An online hike picked: wait for the others, or play on alone? */
+  const [reopen, setReopen] = useState<SlotView | null>(null);
   const dailyOn = sel === 'daily' && !!open;
   const view = sel === null || sel === 'daily' ? undefined : views[sel];
   const action = dailyOn ? 'continue' : mainAction(view, mode);
@@ -150,8 +151,8 @@ export function SlotsWindow({
     if (dailyOn && !v) return onContinue('daily');
     const what = mainAction(v, mode);
     if (!v || !what) return;
-    // An online hike without the others (87, section 7).
-    if (what === 'continue' && onlineNames(v)) setAlone(v.slot);
+    // An online hike (87, section 7).
+    if (what === 'continue' && onlineNames(v)) setReopen(v);
     else if (what === 'continue') onContinue(v.slot);
     else if (what === 'start') onStart(v.slot);
     else setAsking(true);
@@ -196,7 +197,7 @@ export function SlotsWindow({
         title="Pick a Trail Slot"
         box={open ? WIN_FOUR : WIN}
         onClose={onClose}
-        holdEscape={asking || !!deleting || alone !== null}
+        holdEscape={asking || !!deleting || !!reopen}
       >
         <div
           ref={list}
@@ -278,17 +279,15 @@ export function SlotsWindow({
           onCancel={() => setAsking(false)}
         />
       )}
-      {alone !== null && (
+      {reopen && (
         <ParchConfirm
-          title={PLAY_ALONE.title}
-          message={PLAY_ALONE.message}
-          confirmLabel={PLAY_ALONE.yes}
-          cancelLabel={PLAY_ALONE.no}
-          onConfirm={() => {
-            setAlone(null);
-            onContinue(alone, true);
-          }}
-          onCancel={() => setAlone(null)}
+          title={REOPEN.title}
+          message={REOPEN.message((onlineNames(reopen) ?? []).slice(1))}
+          confirmLabel={REOPEN.wait}
+          more={{ label: REOPEN.alone, onPick: () => onContinue(reopen.slot, 'alone') }}
+          cancelLabel={REOPEN.back}
+          onConfirm={() => onContinue(reopen.slot, 'wait')}
+          onCancel={() => setReopen(null)}
         />
       )}
       {deleting && (

@@ -1,12 +1,26 @@
 /**
  * The room this device is in (87-online-co-op.md): one session for the whole
  * app, so it carries on when Play Together's screens give way to Hiker
- * Select, packing and the hike.
+ * Select, packing and the hike. With it, the hike's own link between the
+ * room and the game store (hikeRoom.ts), and what the game screen hears of it.
  */
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import type { PlayerCard } from '../../net/protocol';
 import { startPretend, type PretendOptions } from '../../net/pretend';
-import { createSession, realLinks, type Session, type SessionState } from '../../net/session';
+import type { CoopState } from '../../engine/coop';
+import type { Action } from '../../engine/types';
+import type { MgFrame, MgOp } from '../../net/mg';
+import { hikeRoom, type HikeRoom } from '../../net/hikeRoom';
+import { makeRoomCode, readRoomCode } from '../../net/roomCode';
+import {
+  createSession,
+  hostHere,
+  inHike,
+  realLinks,
+  type Session,
+  type SessionState,
+} from '../../net/session';
+import { gameStore } from '../app/gameStore';
 
 export interface OnlineOptions {
   /** This device's card (the pass's name, favorite and first color) and its spots' colors. */
@@ -14,11 +28,27 @@ export interface OnlineOptions {
   colors: readonly string[];
   /** The Locked hikers this pass has opened (in dev mode, every ready one). */
   unlocked: readonly string[];
+  /** The pass's id: a player who comes back gets their own hikers by it. */
+  pass: string;
   /** Where debug is on: the pretend player (61, section 9). */
   pretend?: PretendOptions | null;
 }
 
+/** What the game screen hears of the room. */
+export type HikeNews =
+  /** The host said no to a tap: why. */
+  | { news: 'refused'; why: string; action: Action }
+  /** The host is waiting for this player. */
+  | { news: 'nudged' }
+  /** A player's copy had drifted, and was put right (debug only). */
+  | { news: 'resynced'; seat: number };
+
 let session: Session | null = null;
+let hike: HikeRoom | null = null;
+const listeners = new Set<(n: HikeNews) => void>();
+const hear = (n: HikeNews) => {
+  for (const fn of [...listeners]) fn(n);
+};
 const subs = new Set<() => void>();
 const tell = () => {
   for (const fn of [...subs]) fn();
@@ -33,8 +63,10 @@ const keep = () => {
 const bye = () => session?.stop();
 
 /** The hike is on its way (or on): the room outlives Play Together's screens. */
-export const roomGoesOn = (s: SessionState): boolean =>
-  s.screen === 'select' && s.select?.stage === 'going';
+export const roomGoesOn = inHike;
+
+/** This device's card for a room, from its pass. */
+type Mine = Pick<OnlineOptions, 'card' | 'colors' | 'unlocked' | 'pass'>;
 
 export const onlineStore = {
   get: (): Session | null => session,
@@ -48,14 +80,59 @@ export const onlineStore = {
       card: opts.card,
       colors: opts.colors,
       unlocked: opts.unlocked,
+      pass: opts.pass,
       links: realLinks(),
       ...(pretend ? { pretend: () => startPretend(pretend).transport } : {}),
     });
     session.subscribe(tell);
+    const room = hikeRoom({
+      session,
+      store: gameStore,
+      news: {
+        refused: (why, action) => hear({ news: 'refused', why, action }),
+        nudged: () => hear({ news: 'nudged' }),
+        resynced: (seat) => hear({ news: 'resynced', seat }),
+      },
+    });
+    hike = room;
+    room.mg.subscribe(tell);
     session.run();
     if (typeof window !== 'undefined') window.addEventListener('pagehide', bye);
     tell();
     return session;
+  },
+  /** The host: the hike is in the game store, so everyone gets it. */
+  startHike(): void {
+    hike?.start();
+  },
+  /**
+   * The host opens a saved hike's room again (section 7), with its code, and
+   * the others come back to it. The hike is in the game store.
+   */
+  reopen(coop: CoopState, mine: Mine): void {
+    this.close();
+    const code = (coop.room && readRoomCode(coop.room)) || makeRoomCode(Math.random);
+    this.open(mine).reopen(
+      code,
+      coop.players.map((p, i) => ({
+        // Only the host's portrait is known here; the others bring theirs back.
+        card: { ...mine.card, name: p.name, colorId: p.colorId },
+        pass: p.passId,
+        gone: !!coop.left?.includes(i as 0),
+      })),
+    );
+    this.startHike();
+  },
+  /** The host: a sound on this player's device (at most every [15] s). */
+  nudge: (seat: number): boolean => hike?.nudge(seat, Date.now()) ?? false,
+  /** What this player did in the minigame everyone's in (88, section 1). */
+  mg(op: MgOp): void {
+    hike?.mg.send(op);
+  },
+  frame: (): MgFrame | null => hike?.mg.get() ?? null,
+  onNews(fn: (n: HikeNews) => void): () => void {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
   },
   /**
    * Play Together's screens closed: leaves the room, unless the hike is on its
@@ -75,6 +152,8 @@ export const onlineStore = {
     if (!session) return;
     const old = session;
     session = null;
+    hike?.stop();
+    hike = null;
     if (typeof window !== 'undefined') window.removeEventListener('pagehide', bye);
     old.stop();
     tell();
@@ -89,3 +168,37 @@ export const onlineStore = {
 /** The room as it stands, or null in none. */
 export const useOnlineRoom = (): SessionState | null =>
   useSyncExternalStore(onlineStore.subscribe, onlineStore.state, onlineStore.state);
+
+/** A joiner's hike is up (their screen goes to it). Only redraws when that changes. */
+const joinedHike = (): boolean => {
+  const s = session?.get();
+  return s?.role === 'joiner' && s.screen === 'hike';
+};
+export const useJoinedHike = (): boolean =>
+  useSyncExternalStore(onlineStore.subscribe, joinedHike, joinedHike);
+
+/** Who's away, as the seats' numbers in order (`1,3`), so a new ping redraws nothing. */
+const awaySeats = (): string => {
+  const s = session?.get();
+  if (!s || s.screen !== 'hike') return '';
+  return s.seats.flatMap((x, i) => (x.away && !x.gone ? [i] : [])).join(',');
+};
+export function useAway(): readonly number[] {
+  const now = useSyncExternalStore(onlineStore.subscribe, awaySeats, awaySeats);
+  return useMemo(() => (now ? now.split(',').map(Number) : []), [now]);
+}
+
+/** The minigame everyone's in, as the host has it. */
+export const useMgFrame = (): MgFrame | null =>
+  useSyncExternalStore(onlineStore.subscribe, onlineStore.frame, onlineStore.frame);
+
+/** This device's hike: its own, or the room it opened. */
+const isHost = (): boolean => session?.get().role !== 'joiner';
+export const useIsHost = (): boolean => useSyncExternalStore(onlineStore.subscribe, isHost, isHost);
+
+/** Is the host reachable (always, on the host)? */
+const hostUp = (): boolean => {
+  const s = session?.get();
+  return !s || s.screen !== 'hike' || hostHere(s);
+};
+export const useHostUp = (): boolean => useSyncExternalStore(onlineStore.subscribe, hostUp, hostUp);

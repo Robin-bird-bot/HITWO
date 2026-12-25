@@ -55,6 +55,7 @@ import {
 } from './pastHikesWords';
 import { LevelMark } from '../levels/LevelMark';
 import { coopWithLine } from '../coop/coopWords';
+import { LEFT_EARLY } from '../online/onlineWords';
 import styles from './PastHikes.module.css';
 
 const BOX = { left: 100, top: 60, width: 1400, height: 880 } as const;
@@ -154,6 +155,7 @@ export function PastHikesWindow({
           {h.coopWith && (
             <span className={styles.coopWith} data-past-coop="">
               {coopWithLine(h.coopWith)}
+              {h.leftEarly && ` · ${LEFT_EARLY}`}
             </span>
           )}
           {h.party.length > 0 && (

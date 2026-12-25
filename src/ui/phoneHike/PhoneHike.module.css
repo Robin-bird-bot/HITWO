@@ -225,6 +225,13 @@ button.paper:focus-visible {
   text-align: left;
 }
 
+/* Online: the players' chips, under the turn card (87-online-co-op.md, section 6). */
+.players {
+  position: absolute;
+  right: 8px;
+  z-index: var(--layer-map-ui);
+}
+
 .turnCard[data-empty] {
   justify-content: center;
   padding: 0;

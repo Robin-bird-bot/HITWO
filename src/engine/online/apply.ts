@@ -8,11 +8,10 @@
  */
 import { InvalidActionError, applyAction, validateAction } from '../applyAction';
 import {
-  actorsOf,
   andNames,
   isOnline,
+  onlineOwnerReason,
   ownerOf,
-  ownerReason,
   playerAt,
   somethingOpenFor,
   type PlayerIndex,
@@ -44,7 +43,7 @@ import {
   refreshPlans,
   requestReason,
 } from './plans';
-import { applyDone, doneReason, settle } from './rounds';
+import { applyDone, doneReason, lateReason, settle } from './rounds';
 import { handOver, putBack, startOnline, viewFor } from './windows';
 
 /** The host's alone: how a game went, the debug panel, and playing for someone who's gone. */
@@ -58,10 +57,7 @@ const HOST_ONLY = new Set<Action['type']>([
   'handBack',
 ]);
 
-/** Windows picked from for every hiker in them, whoever plays each. */
-const FOR_ANYONE = new Set<Action['type']>(['pickCapsule', 'giveRollTrinket', 'requestMove']);
-
-/** What waits while a round's challenges open and someone is still picking a crate. */
+/** What waits while a round's challenges open and someone is still picking a crate, or for the morning. */
 const NEW_THINGS = new Set<Action['type']>([
   'planMove',
   'requestMove',
@@ -89,6 +85,7 @@ function reasonAs(state: GameState, action: Action, by: PlayerIndex): string | u
   const c = state.coop!;
   if (!c.players[by] || c.left?.includes(by)) return 'You’re not on this hike.';
   if (by !== 0 && HOST_ONLY.has(action.type)) return `Only ${playerAt(c, 0).name} can do that.`;
+  if (c.camp === 'open' && NEW_THINGS.has(action.type)) return 'The night is over.';
   if (c.flow === 'open' && !partyOpen(state) && NEW_THINGS.has(action.type)) {
     const busy = playersHere(state).filter((p) => p !== by && somethingOpenFor(state, p));
     if (busy.length) return `Wait for ${andNames(busy.map((p) => playerAt(c, p).name))}.`;
@@ -126,12 +123,19 @@ function reasonAs(state: GameState, action: Action, by: PlayerIndex): string | u
       return answerReason(state, action, by);
     case 'cancelRequest':
       return cancelRequestReason(state, action, by);
-    case 'done':
-      return c.done?.includes(by) ? 'You’re done already.' : doneReason(state, by, action.player);
-    case 'endPhase':
-      return c.end?.includes(by) ? 'You’re done already.' : doneReason(state, by, by);
+    case 'done': {
+      const late = lateReason(state, action.round);
+      if (late || c.done?.includes(by)) return late ?? 'You’re done already.';
+      return doneReason(state, by, action.player);
+    }
+    case 'endPhase': {
+      const late = lateReason(state, action.round);
+      if (late || c.end?.includes(by)) return late ?? 'You’re done already.';
+      return doneReason(state, by, by);
+    }
     case 'undone':
       if (action.player !== by) return `That’s for ${playerAt(c, action.player).name} to press.`;
+      if (lateReason(state, action.round)) return lateReason(state, action.round);
       return c.done?.includes(by) ? undefined : 'You’re not done yet.';
     case 'partyContinue':
       return continueReason(state, action, by);
@@ -154,11 +158,8 @@ function reasonAs(state: GameState, action: Action, by: PlayerIndex): string | u
     );
     if (!there) return 'None of your hikers are there.';
   }
-  if (!FOR_ANYONE.has(action.type) && action.type !== 'debug') {
-    const named = 'hikerId' in action && action.hikerId ? [action.hikerId] : [];
-    const reason = ownerReason(state, actorsOf(state, action) ?? named, by);
-    if (reason) return reason;
-  }
+  const reason = onlineOwnerReason(state, action, by);
+  if (reason) return reason;
   return validateAction(viewFor(state, by), action) ?? undefined;
 }
 

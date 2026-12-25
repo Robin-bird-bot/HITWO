@@ -7,11 +7,13 @@
  * A room is a star: joiners link only to the host, who passes on what each
  * needs. A player's **seat** is their place in the room, the host's 0.
  */
+import type { Action } from '../engine';
 import { parseSelect, parseSelectOp, type SelectOp, type SelectShared } from './selectRules';
 import type { LinkKind } from './transport';
+import { parseMgFrame, parseMgOp, type MgFrame, type MgOp } from './mg';
 
 /** Every device must run the same version; the host refuses another. */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 /** A player: their pass's name, its favorite hiker (a hiker id) and a player color id. */
 export interface PlayerCard {
@@ -25,17 +27,30 @@ export interface LobbySpot {
   card: PlayerCard;
   kind: LinkKind | null;
   ping: number | null;
+  /** In a hike: they've lost the connection, and their spot waits for them. */
+  away?: true;
 }
 
 export type Msg =
   /**
    * The joiner says hello: their version, their card, their spots' colors in
-   * order, and the Locked hikers their pass has opened. A hello from another
-   * version may carry no card the host can read.
+   * order, the Locked hikers their pass has opened, and the pass's id, which
+   * gives them their own spot back in a hike. A hello from another version may
+   * carry no card the host can read.
    */
-  | { t: 'hello'; v: number; card: PlayerCard | null; colors: string[]; unlocked: string[] }
-  /** The host lets them in: their seat, and everyone's cards, as the host fixed them. */
-  | { t: 'welcome'; you: number; cards: PlayerCard[] }
+  | {
+      t: 'hello';
+      v: number;
+      card: PlayerCard | null;
+      colors: string[];
+      unlocked: string[];
+      pass: string;
+    }
+  /**
+   * The host lets them in: their seat, and everyone's cards, as the host fixed
+   * them. `hike`: into one that's on, which comes next (`state`).
+   */
+  | { t: 'welcome'; you: number; cards: PlayerCard[]; hike?: true }
   /** The host: the spots as they stand (someone came or left, new pings), and the reader's seat. */
   | { t: 'lobby'; you: number; spots: LobbySpot[] }
   /** The room is full. */
@@ -51,6 +66,23 @@ export type Msg =
   | { t: 'selected'; state: SelectShared }
   /** Where a hiker is in the test (scene units), counting up; from the host, whose (their seat). */
   | { t: 'pos'; seq: number; x: number; y: number; moving: boolean; p?: number }
+  // The hike (87, section 5).
+  /** A joiner's tap, as an engine action, counting up… */
+  | { t: 'act'; id: number; a: Action }
+  /** …the host's next action, for everyone in this order (`id`: whose tap it was knows it by)… */
+  | { t: 'applied'; n: number; a: Action; by: number; id?: number }
+  /** …or why that tap can't be done. */
+  | { t: 'refused'; id: number; why: string }
+  /** The fingerprint of a device's hike after action `n`. An empty one asks for the hike. */
+  | { t: 'fp'; n: number; h: string }
+  /** The host: the whole hike after action `n`, one part of it. */
+  | { t: 'state'; n: number; i: number; of: number; part: string }
+  /** A minigame (88, section 1): what a player did in the one with this id… */
+  | { t: 'mg'; id: string; op: MgOp }
+  /** …and the host's word on how it stands. */
+  | { t: 'mgIs'; frame: MgFrame }
+  /** The host: someone is waiting for you. */
+  | { t: 'nudge' }
   | { t: 'ping'; id: number }
   | { t: 'pong'; id: number }
   /** Leaving. */
@@ -96,8 +128,17 @@ function parseSpot(v: unknown): LobbySpot | null {
   const card = parseCard(v.card);
   if (!card) return null;
   const kind = KINDS.find((k) => k === v.kind) ?? null;
-  return { card, kind, ping: isNum(v.ping) ? v.ping : null };
+  return {
+    card,
+    kind,
+    ping: isNum(v.ping) ? v.ping : null,
+    ...(v.away === true ? { away: true as const } : {}),
+  };
 }
+
+/** An engine action by its look only: whether it can be done is the engine's to say. */
+const parseAction = (v: unknown): Action | null =>
+  isObj(v) && isStr(v.type) ? (v as unknown as Action) : null;
 
 /** A message as received, or null when it isn't one we know (dropped, never thrown). */
 export function parseMsg(raw: unknown): Msg | null {
@@ -112,12 +153,13 @@ export function parseMsg(raw: unknown): Msg | null {
         const colors = raw.colors === undefined ? [] : strings(raw.colors);
         const unlocked = raw.unlocked === undefined ? [] : strings(raw.unlocked);
         if (!colors || !unlocked) return null;
-        return { t: 'hello', v: raw.v, card, colors, unlocked };
+        const pass = isStr(raw.pass) ? raw.pass : '';
+        return { t: 'hello', v: raw.v, card, colors, unlocked, pass };
       }
       case 'welcome': {
         const cards = listOf(raw.cards, parseCard);
         return cards && isCount(raw.you) && raw.you < cards.length
-          ? { t: 'welcome', you: raw.you, cards }
+          ? { t: 'welcome', you: raw.you, cards, ...(raw.hike === true ? { hike: true } : {}) }
           : null;
       }
       case 'lobby': {
@@ -141,12 +183,42 @@ export function parseMsg(raw: unknown): Msg | null {
         if (!isCount(seq) || !isNum(x) || !isNum(y) || typeof moving !== 'boolean') return null;
         return { t: 'pos', seq, x, y, moving, ...(isCount(p) ? { p } : {}) };
       }
+      case 'act': {
+        const a = parseAction(raw.a);
+        return a && isCount(raw.id) ? { t: 'act', id: raw.id, a } : null;
+      }
+      case 'applied': {
+        const a = parseAction(raw.a);
+        const { n, by, id } = raw;
+        if (!a || !isCount(n) || !isCount(by)) return null;
+        return { t: 'applied', n, a, by, ...(isCount(id) ? { id } : {}) };
+      }
+      case 'refused':
+        return isCount(raw.id) && isStr(raw.why)
+          ? { t: 'refused', id: raw.id, why: raw.why }
+          : null;
+      case 'fp':
+        return isCount(raw.n) && isStr(raw.h) ? { t: 'fp', n: raw.n, h: raw.h } : null;
+      case 'state': {
+        const { n, i, of, part } = raw;
+        if (!isCount(n) || !isCount(i) || !isCount(of) || i >= of || !isStr(part)) return null;
+        return { t: 'state', n, i, of, part };
+      }
+      case 'mg': {
+        const op = parseMgOp(raw.op);
+        return op && isStr(raw.id) ? { t: 'mg', id: raw.id, op } : null;
+      }
+      case 'mgIs': {
+        const frame = parseMgFrame(raw.frame);
+        return frame ? { t: 'mgIs', frame } : null;
+      }
       case 'ping':
       case 'pong':
         return isNum(raw.id) ? { t: raw.t, id: raw.id } : null;
       case 'full':
       case 'start':
       case 'back':
+      case 'nudge':
       case 'bye':
         return { t: raw.t };
       default:
@@ -166,12 +238,14 @@ export const helloOf = (
   card: PlayerCard,
   colors: readonly string[],
   unlocked: readonly string[] = [],
+  pass = '',
 ): Msg => ({
   t: 'hello',
   v: PROTOCOL_VERSION,
   card,
   colors: [...colors],
   unlocked: [...unlocked],
+  pass,
 });
 
 /** The colors everyone has: orange, blue, yellow, purple. */

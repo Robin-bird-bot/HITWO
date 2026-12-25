@@ -100,7 +100,7 @@ describe('68 §5: a reopened hike never replays the reveal', () => {
     expect(gameScreenSource).toContain('pickedUp={!!crashed}');
     // The pop-up isn't there until the card opens.
     expect(gameScreenSource).toMatch(
-      /state\.challenge && minigame && !autoPass && windowShows && \(/,
+      /state\.challenge && minigame && !autoPass && windowShows && !online && \(/,
     );
   });
 });

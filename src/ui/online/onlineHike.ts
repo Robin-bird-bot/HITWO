@@ -34,7 +34,7 @@ export function playersOf(
   hostPass: string,
 ): CoopPlayers {
   return state.seats.map((seat, i): CoopPlayer => ({
-    passId: i === 0 ? hostPass : '',
+    passId: i === 0 ? hostPass : seat.pass,
     name: playerName(seat.card, i + 1),
     colorId: (shared.colors[i] ?? seat.card.colorId) as PlayerColorId,
   })) as unknown as CoopPlayers;

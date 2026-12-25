@@ -138,7 +138,12 @@ export const MENU_BUTTONS = [
     line: 'STANDARD · CUSTOM · DAILY',
   },
   // Pass and play (72-pass-and-play.md, section 1).
-  { id: 'multi', label: 'Multiplayer', color: '#7A5AA6', line: 'PASS AND PLAY ON ONE DEVICE' },
+  {
+    id: 'multi',
+    label: 'Multiplayer',
+    color: '#7A5AA6',
+    line: 'ON ONE DEVICE, OR EACH ON YOUR OWN',
+  },
   // The Tutorial opens the booklet over the menu (78-the-booklet.md, section 8), right
   // under Singleplayer and Multiplayer (90-tutorial-on-the-main-menu.md, section 1).
   {
@@ -279,13 +284,8 @@ export const onlineNames = (
   v.info?.online ??
   (v.state && isOnline(v.state) ? v.state.coop!.players.map((p) => p.name) : null);
 
-/** Continuing an online hike without the others (87, section 7; WAIT FOR PLAYERS comes with its room). */
-export const PLAY_ALONE = {
-  title: 'Play on alone?',
-  message: 'You take every hiker, and it becomes a single-player hike.',
-  yes: 'PLAY ON ALONE',
-  no: 'Back',
-} as const;
+/** Continuing an online hike (87, section 7): alone, or its room again for the others. */
+export type OnlineReopen = 'alone' | 'wait';
 
 /**
  * The one of the 3 slots Continue starts on: the last-played unfinished one,

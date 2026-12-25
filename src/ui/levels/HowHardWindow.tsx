@@ -12,6 +12,7 @@ import {
   type DifficultyId,
   type HikeLength,
 } from '../../config/difficulty';
+import { BALANCE } from '../../config/balance';
 import { AREAS } from '../../content/areas';
 import type { MapTrailId } from '../../content/howHardTrails';
 import type { PassRecord } from '../../store/passes';
@@ -39,6 +40,7 @@ import { LevelMark } from './LevelMark';
 import styles from './HowHard.module.css';
 import { TrailLine } from './TrailLine';
 import { TrailMap } from './TrailMap';
+import { TIMER } from '../online/onlineWords';
 import { InjuryDiamonds } from '../hikers/InjuryDiamonds';
 
 const WIN = { left: 120, top: 20, width: 1360, height: 960 };
@@ -56,6 +58,8 @@ interface Props {
   openAll: boolean;
   /** Dev builds: the Open every level switch, here too. */
   dev?: { on: boolean; toggle(): void } | undefined;
+  /** An online hike's TURN TIMER (87, section 5.4): seconds a round, 0 for OFF. */
+  timer?: { sec: number; onPick(sec: number): void };
   onStart(difficulty: DifficultyId, length: HikeLength): void;
   onBack(): void;
   onClose(): void;
@@ -68,6 +72,7 @@ export function HowHardWindow({
   tracker,
   openAll,
   dev,
+  timer,
   onStart,
   onBack,
   onClose,
@@ -172,6 +177,26 @@ export function HowHardWindow({
               <b>{tilesWords(facts)}</b>
             </span>
           </div>
+
+          {timer && (
+            <div className={styles.timerRow}>
+              <span className={styles.label}>{TIMER.label}</span>
+              <span className={styles.seg} role="radiogroup" aria-label="Turn timer">
+                {BALANCE.online.timers.map((sec) => (
+                  <button
+                    key={sec}
+                    type="button"
+                    role="radio"
+                    aria-checked={timer.sec === sec}
+                    data-on={timer.sec === sec || undefined}
+                    onClick={() => timer.onPick(sec)}
+                  >
+                    {TIMER.value(sec)}
+                  </button>
+                ))}
+              </span>
+            </div>
+          )}
 
           <div className={styles.cards}>
             <div

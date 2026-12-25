@@ -3,7 +3,8 @@
  * Actions, abilities, the current tile, equipped items, bag and resources.
  */
 import { doneLabel, panelHeader } from '../coop/coopWords';
-import { isLastTurn } from '../../engine/coop';
+import { isLastTurn, isOnline } from '../../engine/coop';
+import { DoneButtons } from '../online/hike/DoneButtons';
 import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ITEMS } from '../../content';
 import { RESOURCES } from '../../content/resources';
@@ -1133,6 +1134,15 @@ export function EndButton({
   /** For SLEEP ALL above it at night. */
   onDispatch?(a: Action): void;
 }) {
+  // Online (87, section 6): DONE, with END over it.
+  if (isOnline(state)) {
+    return (
+      <>
+        {onDispatch && <SleepAllButton state={state} onDispatch={onDispatch} />}
+        <DoneButtons state={state} onDone={onEndPhase} />
+      </>
+    );
+  }
   const sub = endSub(state);
   // Pass and play (72, section 3.1): DONE · {next}’S TURN before the last turn.
   const done = isLastTurn(state) ? undefined : doneLabel(state);
