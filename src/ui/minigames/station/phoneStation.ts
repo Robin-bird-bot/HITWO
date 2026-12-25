@@ -90,10 +90,13 @@ export const PHONE_CREEPY_DARK: PhoneScheme = {
   right: PHONE_CREEPY.right!.filter((c) => c.kind === 'button'),
 };
 
-/** Abandoned online, on the cameras: honey for the room they're looking at, and a camera that's out held right. */
+/** Abandoned online, on the cameras: honey or a noise for the room they're looking at, and a camera that's out held right. */
 export const PHONE_CAMERAS: PhoneScheme = {
   game: 'creepyStation',
-  left: [{ kind: 'button', id: 'honey', label: 'HONEY', key: 'h' }],
+  left: [
+    { kind: 'button', id: 'honey', label: 'HONEY', key: 'h' },
+    { kind: 'button', id: 'sound', label: 'SOUND', key: 's' },
+  ],
   right: [{ kind: 'button', id: 'fix', label: 'FIX', key: 'e' }],
   onGame: [{ gesture: 'tap', does: 'look at that room, or the next area' }],
 };

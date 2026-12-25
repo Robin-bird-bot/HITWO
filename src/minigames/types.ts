@@ -330,6 +330,11 @@ export interface MinigameInfo {
    * shows it, one row a player. A game without it has no jobs to share out.
    */
   jobs?(players: number): readonly string[];
+  /**
+   * Online, Line up also asks who goes in and who watches the cameras
+   * (Abandoned Ranger Station: 96-online-movement-games.md, section 3.1).
+   */
+  roles?: true;
   settings: readonly MinigameSetting[];
   /** A note for the testing tab, shown under the hikers when it applies (Rock Climb with 5 or 6 hikers). */
   note?(settings: MinigameSettings): string | null;

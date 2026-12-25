@@ -5,12 +5,14 @@ import { passFailResult } from '../minigames/lineup';
 import {
   allIn,
   allSeen,
+  camerasSeat,
   goDue,
   mgStep,
   newFrame,
   notSet,
   parseMgFrame,
   parseMgOp,
+  roleOf,
   started,
   turnNow,
   type MgFrame,
@@ -124,6 +126,40 @@ describe('everyone at once, and everyone in one game', () => {
     expect(step(one)({ ...set, goAt: 5 }, 1, { k: 'job', to: 0 })).toMatchObject({ line: on.line });
     expect(parseMgOp({ k: 'job', to: 1 })).toEqual({ k: 'job', to: 1 });
     expect(parseMgOp({ k: 'job', to: 'first' })).toBeNull();
+  });
+
+  it('who goes in: everyone in the station, and one on the cameras at most', () => {
+    const on = run(newFrame(hike.id, 'one'), ...both);
+    expect(camerasSeat(on.roles)).toBeNull();
+    expect(roleOf(on.roles, 1)).toBe('station');
+    const set = step(one)(on, 0, { k: 'set' });
+    const cams: MgOp = { k: 'role', role: 'cameras' };
+    const mom = step(one)(set, 1, cams);
+    expect(camerasSeat(mom.roles)).toBe(1);
+    // What they were set for has changed, so it asks again.
+    expect(mom.set).toEqual([]);
+    // A second one's refused, until the first is back in the station.
+    expect(step(one)(mom, 0, cams)).toBe(mom);
+    const back = step(one)(mom, 1, { k: 'role', role: 'station' });
+    expect(camerasSeat(step(one)(back, 0, cams).roles)).toBe(0);
+    // Nobody else's to pick, nothing once it's told to start, and not before Line up.
+    expect(step(one)(mom, 2, cams)).toBe(mom);
+    expect(step(one)({ ...set, goAt: 5 }, 1, cams)).toMatchObject({ roles: {} });
+    const early = newFrame(hike.id, 'one');
+    expect(step(one)(early, 1, cams)).toBe(early);
+    // With one player in it, someone has to go in.
+    const alone = { ...on, turns: [on.turns![0]!] };
+    expect(step(one)(alone, 0, cams)).toBe(alone);
+  });
+
+  it('the picks reach every device', () => {
+    const on = run(newFrame(hike.id, 'one'), ...both);
+    const mom = step(one)(on, 1, { k: 'role', role: 'cameras' });
+    const heard = parseMgFrame(JSON.parse(JSON.stringify(mom)));
+    expect(heard && camerasSeat(heard.roles)).toBe(1);
+    expect(parseMgFrame({ ...mom, roles: { 1: 'roof' } })).toBeNull();
+    expect(parseMgOp({ k: 'role', role: 'cameras' })).toEqual({ k: 'role', role: 'cameras' });
+    expect(parseMgOp({ k: 'role', role: 'roof' })).toBeNull();
   });
 
   it('one game: one result, from the host’s copy', () => {

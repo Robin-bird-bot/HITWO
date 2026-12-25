@@ -1,20 +1,24 @@
 /**
  * Abandoned Ranger Station with several players (88-minigames-online.md,
- * section 3; Wyatt, Dec 11): one or two search in the dark, and the others
- * watch the night-vision cameras.
+ * section 3; 96-online-movement-games.md, section 3): at Line up each player
+ * picks the station or the cameras, and at most one is on the cameras.
  *
- * - **Searching:** the player whose hiker is up, by the one-device rules
- *   (`logic.ts`) but with only a small circle of light. With three or four
- *   players, two search at once. A caught hiker's place goes to the next one
- *   up, whoever's they are, so the searching goes round (Claude's call).
- * - **The cameras:** one in every room. Now and then one goes out; a camera
- *   player looks at it and holds to put it right.
- * - **The honey lure:** a camera player puts it in the room they're looking
- *   at. It draws the area's bears there for a while, even off a chase
- *   (Claude's call), then takes a while to come back. All the camera players
- *   share it.
+ * - **In the station:** each player has one hiker of theirs in at a time, all
+ *   of them at once, by the one-device rules (`logic.ts`). When it's caught,
+ *   their next one comes in. A player with nobody left looks on.
+ * - **Their light:** the headlamp, as on one device; only a small circle with
+ *   someone on the cameras.
+ * - **On the cameras:** that player's hikers never go in. There's a camera in
+ *   every room. Now and then one goes out; they look at it and hold to put it
+ *   right.
+ * - **The honey lure:** put in the room they're looking at, it draws the
+ *   area's bears there for a while, even off a chase (Claude's call), then
+ *   takes a while to come back.
+ * - **The sound lure:** a noise in that room. The bears near it that aren't
+ *   chasing walk there, stand confused a moment (`?`), and go back to what
+ *   they were doing. One that sees someone on the way chases them.
  * - Someone out the back door gets everyone who wasn't caught out, as on one
- *   device. The keys are everyone's.
+ *   device, the camera player's hikers too. The keys are everyone's.
  * - With nobody else searching, the bears wait for the next hiker and start
  *   again, as on one device. With someone still in there they carry on, and
  *   the one that caught someone wanders off.
@@ -24,17 +28,17 @@
 import { BALANCE } from '../../config/balance';
 import { nextFloat, pick } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
-import { playersIn, roundOrder } from '../online';
+import { roundOrder, seatsIn } from '../online';
 import type { SharedRules } from '../shared';
-import { goTo, nextRoom, type Watch } from '../station/patrol';
-import { cellOf, roomAt, type Plan } from '../station/plan';
+import { goTo, nextRoom, roomOfPatroller, sees, type Watch } from '../station/patrol';
+import { cellOf, roomAt, roomSteps, type Plan } from '../station/plan';
 import { only, without } from '../station/parts';
 import { NOWHERE, solidOf, stepTeamPatrol, type Minded } from '../station/team';
 import { follow } from '../station/walk';
 import type { MinigameResult } from '../types';
-import { areaAtX, areaOf } from './areas';
+import { areaAtX, areaOf, doorToward } from './areas';
 import { creepyBot } from './bot';
-import { hearStep, type Heard } from './hearing';
+import { hearStep, panFor, type Heard } from './hearing';
 import {
   bearEvents,
   bearFor,
@@ -86,11 +90,13 @@ export interface Searcher extends Own {
   safeTo: number;
 }
 
-/** The cameras: what each camera player's looking at, and the ones that are out. */
+/** The cameras: who's on them, what they're looking at, and the ones that are out. */
 export interface Cameras {
-  /** By seat: the room they're looking at, and whether they're holding to fix it. */
-  at: Record<number, number>;
-  fixing: Record<number, boolean>;
+  /** The player on them (their seat), or null with everyone in the station. */
+  seat: number | null;
+  /** The room they're looking at, and whether they're holding to fix it. */
+  room: number;
+  fixing: boolean;
   /** The rooms whose camera's out, and how long each has been held (s). */
   out: { room: number; held: number }[];
   /** When the next one goes out (game time). */
@@ -103,6 +109,21 @@ export interface Honey {
   cell: Pt;
   until: number;
   bears: number[];
+}
+
+/** A noise in this room (its cell), and when (game time). */
+export interface Noise {
+  room: number;
+  cell: Pt;
+  at: number;
+}
+
+/** A bear the noise drew: where to, what it was doing, and how long it stands there confused (game time). */
+export interface Drawn {
+  bear: number;
+  cell: Pt;
+  was: Pick<Bear, 'mode' | 'goal' | 'target' | 'pos' | 'sawHide'>;
+  until: number | null;
 }
 
 type TeamStep = Omit<BearStep, 'heard'> & { heard: Record<string, Heard | null> };
@@ -123,14 +144,19 @@ export interface CreepyTogether {
   honey: Honey | null;
   /** When the honey can be put out (again). */
   honeyAt: number;
+  /** The last noise, when there can be another, and the bears it drew. */
+  noise: Noise | null;
+  noiseAt: number;
+  drawn: Drawn[];
   over: boolean;
 }
 
-/** How many search at once. */
-export const searchersFor = (players: number): number => N.searchers[players] ?? 1;
+/** Whether someone's on the cameras: then the searchers have only their small light. */
+export const watched = (t: CreepyTogether): boolean => t.cams.seat !== null;
 
-/** Whether anyone's on the cameras: then the searchers have only their small light. */
-export const watched = (t: CreepyTogether): boolean => playersIn(t.seats) > 1;
+/** The players in the station, in seat order: a hiker each, in at once. */
+const inside = (t: CreepyTogether): number[] =>
+  seatsIn(t.seats).filter((seat) => seat !== t.cams.seat);
 
 const comingIn = (id: string, seat: number, start: Pt, wait: number, safeTo: number): Searcher => ({
   id,
@@ -152,59 +178,60 @@ const comingIn = (id: string, seat: number, start: Pt, wait: number, safeTo: num
   through: null,
 });
 
-/** Where the next one comes in: at the start, beside anyone who's still there. */
-function placeIn(t: CreepyTogether): Pt {
+/** Where a player's hikers come in: at the start, side by side with the others'. */
+function placeIn(t: CreepyTogether, seat: number): Pt {
   const { start } = t.station.plan;
-  if (searchersFor(playersIn(t.seats)) < 2) return start;
-  const side = (k: number) => ({ x: start.x + k * (N.apart / 2), y: start.y });
-  const taken = t.searchers.some((h) => distance(h.pos, side(-1)) < N.apart / 2);
-  return side(taken ? 1 : -1);
+  const all = inside(t);
+  return { x: start.x + (all.indexOf(seat) - (all.length - 1) / 2) * N.apart, y: start.y };
 }
-const distance = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 
 const nextOut = (t: Pick<CreepyState, 'tier' | 'time'>, rng: RngState): number => {
   const [from, to] = N.out.everySec[t.tier];
   return t.time + from + nextFloat(rng) * (to - from);
 };
 
+/** `cameras`: the seat of the player on them, or null with everyone in the station. */
 export function newCreepyTogether(
   options: Parameters<typeof newCreepy>[0],
   order: readonly string[],
   seats: Readonly<Record<string, number>>,
   seed: number,
+  cameras: number | null = null,
 ): CreepyTogether {
   const one = newCreepy(options, order, seed);
   const rng: RngState = [...one.rng];
   const next = nextOut(one, rng);
-  const startRoom = one.plan.startRooms[0] ?? 0;
   const t: CreepyTogether = {
     station: { ...without(one, 'solid', 'turns', 'steps', ...OWN), rng },
     steps: [],
     seats,
     order: [...order],
-    waiting: roundOrder(order, seats),
+    waiting: roundOrder(order, seats).filter((id) => seats[id] !== cameras),
     searchers: [],
     prey: one.bears.map(() => null),
     cams: {
-      at: Object.fromEntries(Object.values(seats).map((seat) => [seat, startRoom])),
-      fixing: {},
+      seat: cameras,
+      room: one.plan.startRooms[0] ?? 0,
+      fixing: false,
       out: [],
       next,
     },
     honey: null,
     honeyAt: 0,
+    noise: null,
+    noiseAt: 0,
+    drawn: [],
     over: one.over,
   };
   return comeInNow(t, 0);
 }
 
-/** Fills the empty places: the next hikers up, but never two of one player's at once. */
+/** Fills the empty places: each player's next hiker, once they have none in there. */
 function comeInNow(t0: CreepyTogether, wait: number): CreepyTogether {
   let t = t0;
-  const most = searchersFor(playersIn(t.seats));
-  while (t.searchers.length < most) {
+  for (;;) {
     const id = t.waiting.find((x) => !t.searchers.some((h) => h.seat === t.seats[x]));
-    if (id === undefined) break;
+    if (id === undefined) return t;
     // The first back in after everyone was caught: the bears start again too.
     if (!t.searchers.length && t.station.time > 0)
       t = {
@@ -218,18 +245,16 @@ function comeInNow(t0: CreepyTogether, wait: number): CreepyTogether {
         },
         prey: t.station.bearStart.map(() => null),
         honey: null,
+        drawn: [],
       };
     const safeTo = t.searchers.length && t.station.time > 0 ? t.station.time + wait + N.safeSec : 0;
     const seat = t.seats[id]!;
     t = {
       ...t,
       waiting: t.waiting.filter((x) => x !== id),
-      searchers: [...t.searchers, comingIn(id, seat, placeIn(t), wait, safeTo)],
-      // Off the cameras.
-      cams: { ...t.cams, fixing: { ...t.cams.fixing, [seat]: false } },
+      searchers: [...t.searchers, comingIn(id, seat, placeIn(t, seat), wait, safeTo)],
     };
   }
-  return t;
 }
 
 /** This player's hiker in the station. */
@@ -242,9 +267,16 @@ export const seenBy = (t: CreepyTogether, seat: number): Searcher =>
   t.searchers[0] ??
   comingIn(t.order[0] ?? '', seat, t.station.plan.start, 0, 0);
 
-/** Whether a player's on the cameras now. */
-export const onCameras = (t: CreepyTogether, seat: number): boolean =>
-  !searcherOf(t, seat) && Object.values(t.seats).includes(seat);
+/** Whether a player's on the cameras. (One with nobody left in there only looks on.) */
+export const onCameras = (t: CreepyTogether, seat: number): boolean => t.cams.seat === seat;
+
+/** The room whose area a player without a hiker in there sees: the one they look at, or a searcher's. */
+export const roomShown = (t: CreepyTogether, seat: number): number =>
+  onCameras(t, seat)
+    ? t.cams.room
+    : Math.max(0, roomOfPatroller(t.station.plan, at(seenBy(t, seat).pos)));
+/** Someone standing there, for the rooms (`roomOfPatroller`). */
+const at = (pos: Pt) => ({ pos, goal: null, recent: [] });
 
 /** Everyone's done: who passed (none while it goes on). */
 const doneIn = (t: CreepyTogether): Record<string, boolean> =>
@@ -273,15 +305,15 @@ const put = (t: CreepyTogether, id: string, v: CreepyState): CreepyTogether => (
   searchers: t.searchers.map((h) => (h.id === id ? { ...h, ...ownOf(v) } : h)),
 });
 
-/** What a camera player does: look at a room's camera, hold to fix it, or put the honey there. */
-export type CameraAct = { cam: number } | { fix: boolean } | 'honey';
+/** What the camera player does: look at a room's camera, hold to fix it, put the honey there, or make a noise there. */
+export type CameraAct = { cam: number } | { fix: boolean } | 'honey' | 'sound';
 export type CreepyTeamAct = CreepyAct | CameraAct;
 const isCamera = (a: CreepyTeamAct): a is CameraAct =>
-  a === 'honey' || (typeof a === 'object' && ('cam' in a || 'fix' in a));
+  a === 'honey' || a === 'sound' || (typeof a === 'object' && ('cam' in a || 'fix' in a));
 
 function act(t: CreepyTogether, a: CreepyTeamAct, seat: number): CreepyTogether {
   if (t.over) return t;
-  if (isCamera(a)) return onCameras(t, seat) ? cameraAct(t, a, seat) : t;
+  if (isCamera(a)) return onCameras(t, seat) ? cameraAct(t, a) : t;
   const h = searcherOf(t, seat);
   if (!h || h.wait > 0 || h.stage === 'caught') return t;
   const v = viewFor(t, h);
@@ -289,11 +321,11 @@ function act(t: CreepyTogether, a: CreepyTeamAct, seat: number): CreepyTogether 
   return next === v ? t : put(t, h.id, next);
 }
 
-function cameraAct(t: CreepyTogether, a: CameraAct, seat: number): CreepyTogether {
+function cameraAct(t: CreepyTogether, a: CameraAct): CreepyTogether {
   const cams = t.cams;
   if (a === 'honey') {
-    const room = cams.at[seat]!;
-    if (t.station.time < t.honeyAt || !t.station.plan.rooms[room]) return t;
+    const { room } = cams;
+    if (honeyWait(t) > 0 || !t.station.plan.rooms[room]) return t;
     const cell = middleCell(t.station.plan, room);
     const area = areaAtX(cell.x);
     return {
@@ -307,13 +339,43 @@ function cameraAct(t: CreepyTogether, a: CameraAct, seat: number): CreepyTogethe
       honeyAt: t.station.time + N.honey.sec + N.honey.coolSec,
     };
   }
-  if ('fix' in a)
-    return !!cams.fixing[seat] === a.fix
-      ? t
-      : { ...t, cams: { ...cams, fixing: { ...cams.fixing, [seat]: a.fix } } };
-  if (!t.station.plan.rooms[a.cam] || cams.at[seat] === a.cam) return t;
-  return { ...t, cams: { ...cams, at: { ...cams.at, [seat]: a.cam } } };
+  if (a === 'sound') return makeNoise(t);
+  if ('fix' in a) return cams.fixing === a.fix ? t : { ...t, cams: { ...cams, fixing: a.fix } };
+  if (!t.station.plan.rooms[a.cam] || cams.room === a.cam) return t;
+  return { ...t, cams: { ...cams, room: a.cam } };
 }
+
+/** A noise in the room being looked at: the bears near it, not chasing anyone nor at the honey, set off for it. */
+function makeNoise(t: CreepyTogether): CreepyTogether {
+  const { time, plan, tier, bears } = t.station;
+  const { room } = t.cams;
+  if (noiseWait(t) > 0 || !plan.rooms[room]) return t;
+  const cell = middleCell(plan, room);
+  const steps = roomSteps(plan, room);
+  const near = (b: Bear) => {
+    const d = steps[roomOfPatroller(plan, b)] ?? -1;
+    return d >= 0 && d <= N.sound.rooms;
+  };
+  const drawn = bears.flatMap((b, bear): Drawn[] => {
+    const had = t.drawn.find((d) => d.bear === bear);
+    if (b.mode === 'chase' || t.honey?.bears.includes(bear) || !near(b)) return had ? [had] : [];
+    // Drawn again on its way: it still goes back to what it was doing first.
+    return [{ bear, cell, was: had?.was ?? doing(b), until: null }];
+  });
+  // They walk from here on, whatever way they were going.
+  const fresh = (k: number) => drawn.some((d) => d.bear === k && d.cell === cell);
+  return {
+    ...t,
+    noise: { room, cell, at: time },
+    noiseAt: time + N.sound.coolSec[tier],
+    drawn,
+    station: {
+      ...t.station,
+      bears: bears.map((b, k) => (fresh(k) ? { ...b, mode: 'look', path: [], sawHide: false } : b)),
+    },
+  };
+}
+const doing = (b: Bear): Drawn['was'] => only(b, 'mode', 'goal', 'target', 'pos', 'sawHide');
 
 /** The free cell nearest a room's middle. */
 export function middleCell(p: Plan, room: number): Pt {
@@ -349,14 +411,9 @@ function cameras(t: CreepyTogether, dt: number): CreepyTogether {
     );
     if (on.length && out.length < N.out.most) out = [...out, { room: pick(rng, on), held: 0 }];
   }
-  const held = new Set(
-    Object.entries(c.at).flatMap(([seat, room]) =>
-      c.fixing[Number(seat)] && onCameras(t, Number(seat)) ? [room] : [],
-    ),
-  );
-  if (out.some((o) => held.has(o.room)))
+  if (c.fixing && out.some((o) => o.room === c.room))
     out = out
-      .map((o) => (held.has(o.room) ? { ...o, held: o.held + dt } : o))
+      .map((o) => (o.room === c.room ? { ...o, held: o.held + dt } : o))
       .filter((o) => o.held < N.out.fixSec);
   if (out === c.out && next === c.next) return t;
   return { ...t, cams: { ...c, out, next }, station: { ...t.station, rng } };
@@ -376,6 +433,42 @@ function toHoney(w: Watch, b0: Bear, honey: Honey, walk: number, dt: number): Be
   // Nose in it.
   const to = Math.atan2(at.y - b.pos.y, at.x - b.pos.x);
   return { ...b, facing: to + Math.sin(w.turnTime * 5) * 0.4 };
+}
+
+/**
+ * A bear the noise drew, this step: walking there, then standing confused,
+ * its head going side to side; then back to what it was doing. One that was
+ * wandering goes on to its stop; one that was after someone goes back to look
+ * where it was looking.
+ */
+function toNoise(
+  w: Watch,
+  b0: Bear,
+  d: Drawn,
+  walk: number,
+  dt: number,
+  time: number,
+): [Bear, Drawn | null] {
+  if (d.until !== null) {
+    if (time < d.until)
+      return [{ ...b0, facing: b0.facing + Math.cos((d.until - time) * 12) * 6 * dt }, d];
+    const { mode, goal, target, pos } = d.was;
+    const back: Bear = { ...b0, path: [], stay: { ...b0.pos, at: w.turnTime } };
+    if (mode === 'patrol' || mode === 'return') {
+      const on = { ...back, mode, goal, target };
+      return [goal ? { ...goTo(w, on, goal.cell), goal } : on, null];
+    }
+    const look = target ?? pos;
+    return [{ ...goTo(w, { ...back, goal: null }, look), mode: 'look', target: look }, null];
+  }
+  const end = { x: d.cell.x + 0.5, y: d.cell.y + 0.5 };
+  let b: Bear = { ...b0, target: d.cell };
+  if (!b.path.length && Math.hypot(end.x - b.pos.x, end.y - b.pos.y) > 1) b = goTo(w, b, d.cell);
+  if (b.path.length) {
+    const f = follow(w.plan, w.solid, b.pos, b.path, walk * N.sound.speed * dt);
+    b = { ...b, pos: f.pos, path: f.path, ...(f.heading !== null ? { facing: f.heading } : {}) };
+  }
+  return [b, b.path.length ? d : { ...d, until: time + N.sound.confusedSec }];
 }
 
 const finish = (t: CreepyTogether): CreepyTogether => ({
@@ -401,9 +494,8 @@ function step(t0: CreepyTogether, dt: number): CreepyTogether {
       return stageTime < t0.station.caughtSec ? [{ ...h, stageTime }] : [];
     }),
   };
-  // A place that's empty: the next one up.
-  if (t.searchers.length < searchersFor(playersIn(t.seats)))
-    t = comeInNow(t, BALANCE.minigames.quick.handoffSec);
+  // A player with nobody in there: their next one.
+  t = comeInNow(t, BALANCE.minigames.quick.handoffSec);
   if (!t.searchers.length) return finish(t);
   t = cameras(t, dt);
   const going = (h: Searcher) => h.stage !== 'caught' && h.wait <= 0;
@@ -461,6 +553,11 @@ function bears(t: CreepyTogether, dt: number): CreepyTogether {
     honey = null;
   }
   const lured = (k: number) => !!honey?.bears.includes(k);
+  // The honey takes them off the noise, and so does seeing someone: then they chase.
+  const drawn = t.drawn.filter(
+    (d) => !lured(d.bear) && !there.some((w) => sees(w, before[d.bear]!, numbers)),
+  );
+  const drawnTo = (k: number) => drawn.find((d) => d.bear === k);
   const { all, prey } = stepTeamPatrol(
     there,
     nobody,
@@ -471,14 +568,21 @@ function bears(t: CreepyTogether, dt: number): CreepyTogether {
     numbers,
     CS.tiers[s.tier].turnAround,
     CS.wander,
-    lured,
+    (k) => lured(k) || !!drawnTo(k),
   );
-  const now = honey
-    ? all.map((b, k) => (lured(k) ? toHoney(nobody, b, honey, numbers.walk, dt) : b))
-    : all;
+  const still: Drawn[] = [];
+  const now = all.map((b, k) => {
+    if (honey && lured(k)) return toHoney(nobody, b, honey, numbers.walk, dt);
+    const d = drawnTo(k);
+    if (!d) return b;
+    const [next, on] = toNoise(nobody, b, d, numbers.walk, dt, s.time);
+    if (on) still.push(on);
+    return next;
+  });
   let out: CreepyTogether = {
     ...t,
     honey,
+    drawn: still,
     prey,
     station: { ...s, rng, bears: now, events: [...s.events, ...bearEvents(before, now, s.time)] },
   };
@@ -506,6 +610,7 @@ function bears(t: CreepyTogether, dt: number): CreepyTogether {
       const all2 = out.station.bears;
       out = {
         ...out,
+        drawn: out.drawn.filter((d) => !by.includes(d.bear)),
         station: {
           ...out.station,
           bears: all2.map((b, k) =>
@@ -545,10 +650,50 @@ export const cameraOut = (t: CreepyTogether, room: number): boolean =>
 /** How long until the honey can be put out (0: now). */
 export const honeyWait = (t: CreepyTogether): number => Math.max(0, t.honeyAt - t.station.time);
 
+/** How long until there can be another noise (0: now). */
+export const noiseWait = (t: CreepyTogether): number => Math.max(0, t.noiseAt - t.station.time);
+
+/** The bears standing confused where the noise was: each has a `?` over it. */
+export const confused = (t: CreepyTogether): number[] =>
+  t.drawn.flatMap((d) => (d.until !== null ? [d.bear] : []));
+
+/**
+ * The last noise as a searcher hears it (96, section 3.2): from its room's
+ * side, or its area's door's, and fainter by the rooms between (counted
+ * through the doors). Null when it's too far.
+ */
+export function hearNoise(t: CreepyTogether, h: Pt): { volume: number; pan: number } | null {
+  if (!t.noise) return null;
+  const s = t.station;
+  const area = areaOf(s, h);
+  const goal = areaAtX(t.noise.cell.x);
+  let room = roomOfPatroller(s.plan, at(h));
+  let rooms = 0;
+  let from: Pt = t.noise.cell;
+  for (let here = area; here !== goal;) {
+    const door = doorToward(s, here, goal);
+    if (!door) return null;
+    if (here === area) from = door;
+    const steps = roomSteps(s.plan, room)[roomAt(s.plan, door.inside)] ?? -1;
+    const other = s.doors[door.to]!;
+    if (steps < 0) return null;
+    rooms += steps + 1;
+    room = roomAt(s.plan, other.inside);
+    here = other.area;
+  }
+  const steps = roomSteps(s.plan, room)[t.noise.room] ?? -1;
+  if (steps < 0 || rooms + steps > N.sound.hearRooms) return null;
+  rooms += steps;
+  return {
+    volume: N.sound.volume * (1 - Math.max(0, rooms - 1) / (N.sound.hearRooms + 1)),
+    pan: panFor({ x: from.x + 0.5, y: from.y + 0.5 }, h),
+  };
+}
+
 /**
  * The bot for a player who's gone: their hiker searches as the demo's does; on
- * the cameras it fixes the ones that are out, and puts the honey out, away
- * from the searchers, when a bear's after one.
+ * the cameras it fixes the ones that are out, puts the honey out, away from
+ * the searchers, when a bear's after one, and makes a noise when one's close.
  */
 export function creepySeatBot(
   t: CreepyTogether,
@@ -566,24 +711,35 @@ export function creepySeatBot(
     return creepyBot(viewFor(t, h), mem, taken);
   }
   if (!onCameras(t, seat) || time < ((mem.camAt as number | undefined) ?? 0)) return null;
-  const room = t.cams.at[seat]!;
-  const chased = t.station.bears.find((b) => b.mode === 'chase');
-  if (chased && honeyWait(t) <= 0) {
-    const area = areaOf(t.station, chased.pos);
-    const far = t.station.plan.rooms
+  const { room, fixing } = t.cams;
+  const { bears, plan } = t.station;
+  /** The area's room farthest from the searchers. */
+  const away = (b: Bear, near = 99) => {
+    const steps = roomSteps(plan, roomOfPatroller(plan, b));
+    return plan.rooms
       .map((r, k) => ({ k, r }))
-      .filter(({ r }) => areaAtX(r.x0) === area)
-      .sort((a, b) => gapTo(t, b.r) - gapTo(t, a.r))[0];
-    if (far) {
-      if (far.k === room) return 'honey';
-      return { cam: far.k };
-    }
+      .filter(({ r, k }) => areaAtX(r.x0) === areaOf(t.station, b.pos) && (steps[k] ?? 99) <= near)
+      .sort((x, y) => gapTo(t, y.r) - gapTo(t, x.r))[0]?.k;
+  };
+  const chasing = bears.find((b) => b.mode === 'chase');
+  if (chasing && honeyWait(t) <= 0) {
+    const far = away(chasing);
+    if (far !== undefined) return far === room ? 'honey' : { cam: far };
+  }
+  const close = bears.find(
+    (b) =>
+      b.mode !== 'chase' &&
+      t.searchers.some((x) => Math.hypot(x.pos.x - b.pos.x, x.pos.y - b.pos.y) < N.botNear),
+  );
+  if (close && noiseWait(t) <= 0) {
+    const far = away(close, N.sound.rooms);
+    if (far !== undefined) return far === room ? 'sound' : { cam: far };
   }
   const out = t.cams.out[0];
   mem.camAt = time + N.botSec;
-  if (!out) return t.cams.fixing[seat] ? { fix: false } : null;
+  if (!out) return fixing ? { fix: false } : null;
   if (out.room !== room) return { cam: out.room };
-  return t.cams.fixing[seat] ? null : { fix: true };
+  return fixing ? null : { fix: true };
 }
 
 /** How far a room's middle is from the nearest searcher (cells). */

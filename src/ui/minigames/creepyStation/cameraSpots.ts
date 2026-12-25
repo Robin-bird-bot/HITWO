@@ -14,7 +14,7 @@ type Pt = { x: number; y: number };
 /** Player-facing words (87-89-game-text.md; Claude's until Wyatt says). TODO(wyatt) */
 export const CAMERA_WORDS = {
   banner: 'YOU’RE ON THE CAMERAS',
-  hint: 'CLICK A ROOM TO LOOK. HOLD ON A CAMERA THAT’S OUT TO FIX IT. HONEY DRAWS THE BEARS THERE.',
+  hint: 'CLICK A ROOM TO LOOK. HOLD ON A CAMERA THAT’S OUT TO FIX IT. HONEY DRAWS THE BEARS THERE. S: SOUND.',
   phone: 'TAP A ROOM TO LOOK · HOLD FIX WHEN ITS CAMERA IS OUT · HONEY DRAWS THE BEARS THERE',
   watching: 'WATCHING THE CAMERAS',
   camera: (n: number) => `CAM ${n}`,
@@ -22,6 +22,10 @@ export const CAMERA_WORDS = {
   hold: 'HOLD TO FIX',
   honey: 'HONEY',
   wait: (sec: number) => `HONEY ${Math.ceil(sec)}`,
+  sound: 'SOUND',
+  soundWait: (sec: number) => `SOUND ${Math.ceil(sec)}`,
+  /** Under a hiker whose player is on them. */
+  on: 'CAMERAS',
   area: (n: number) => `AREA ${n}`,
 } as const;
 
@@ -37,18 +41,31 @@ export const roomBox = (r: Room) => ({
   h: (r.y1 - r.y0 + 1) * ST.cell,
 });
 
-/** The honey's button in the room being looked at (a computer's; a phone has HONEY in its strip). */
-export const honeyBox = (r: Room) => {
-  const b = roomBox(r);
-  const w = Math.min(34, b.w - 2);
-  return { x: b.x + (b.w - w) / 2, y: b.y + b.h - 11, w, h: 9 };
-};
+type Box = { x: number; y: number; w: number; h: number };
 
-const off = (p: Pt, b: { x: number; y: number; w: number; h: number }) =>
+/** The lures' buttons in the room being looked at (a computer's; a phone has them in its strip): side by side, or SOUND over HONEY in a narrow room. */
+export function lureBoxes(r: Room): { honey: Box; sound: Box } {
+  const b = roomBox(r);
+  const y = b.y + b.h - 11;
+  const beside = b.w >= 2 * LURE.w + 5;
+  const w = Math.min(LURE.w, b.w - 2);
+  const x = b.x + (b.w - (beside ? 2 * w + 2 : w)) / 2;
+  const box = { x, y, w, h: LURE.h };
+  return {
+    honey: box,
+    sound: beside ? { ...box, x: x + w + 2 } : { ...box, y: y - LURE.h - 1.5 },
+  };
+}
+const LURE = { w: 34, h: 9 };
+
+const off = (p: Pt, b: Box) =>
   Math.hypot(Math.max(b.x - p.x, 0, p.x - b.x - b.w), Math.max(b.y - p.y, 0, p.y - b.y - b.h));
 
-/** Whether a point (as `roomBox`) is on the honey's button. */
-export const onHoney = (p: Pt, r: Room): boolean => off(p, honeyBox(r)) <= 1;
+/** The lure whose button a point (as `roomBox`) is on, or null. */
+export function lureAt(p: Pt, r: Room): 'honey' | 'sound' | null {
+  const at = lureBoxes(r);
+  return off(p, at.honey) <= 0.7 ? 'honey' : off(p, at.sound) <= 0.7 ? 'sound' : null;
+}
 
 /** How far from a room or a door a tap still picks it (screen units). */
 const REACH = 1.5 * ST.cell;

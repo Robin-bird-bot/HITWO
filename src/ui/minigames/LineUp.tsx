@@ -15,13 +15,15 @@
  *
  * Online, in a game everyone's in (88-minigames-online.md, section 1), the
  * line is shared: each player moves only their own hikers, everyone sees it,
- * and it starts once they've all pressed Go.
+ * and it starts once they've all pressed Go. Abandoned Ranger Station asks who
+ * goes in too (`LineUpRoles`).
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { BALANCE } from '../../config/balance';
 import { canGo, moveTo, playersOf, swap, toggleSitOut } from '../../minigames/lineup';
 import type { MinigameHiker } from '../../minigames/types';
 import { HikerToken } from './HikerToken';
+import { LineUpRoles, type SharedRoles } from './LineUpRoles';
 import { PixelScreen } from './PixelScreen';
 import { toScene } from './sceneCoords';
 import ui from './gpsUi.module.css';
@@ -40,6 +42,8 @@ export interface SharedLine {
   onPlace(id: string, to: number): void;
   /** This player has pressed Go: what the button says while it waits for the others. */
   waiting: string | null;
+  /** Who goes in, and who's on the cameras (96, section 3.1). */
+  roles?: SharedRoles;
 }
 
 export function LineUp({
@@ -240,6 +244,8 @@ export function LineUp({
       <p className={`${ui.muted} ${styles.frontBack}`} data-low={sitOut || undefined}>
         Front &lt;----------- Back
       </p>
+
+      {shared?.roles && <LineUpRoles {...shared.roles} />}
 
       {nobody > 0 && !canGo(order, sitting) && (
         <p className={`${ui.text} ${styles.nobody}`} role="alert">
