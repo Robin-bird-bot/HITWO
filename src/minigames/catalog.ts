@@ -614,7 +614,9 @@ export const PICTURE_PUZZLE: MinigameInfo = {
       ['4', '4 × 4'],
       ['5', '5 × 5'],
       ['6', '6 × 6'],
+      ['7', '7 × 7'],
     ]),
+    override('turns', 'Turned pieces', ON_OFF),
     override('thumbnail', 'Thumbnail', ON_OFF),
     autoRange(
       'secPerPiece',

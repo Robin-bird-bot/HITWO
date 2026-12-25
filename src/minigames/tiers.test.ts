@@ -88,9 +88,10 @@ describe('Tiers I to V', () => {
     // Memory: the clock runs.
     const memory = memoryTick(previewDone(newMemory({ tier, swaps: 'off' }, TWO, 6)), 1);
     expect(memory.timeLeft).toBeCloseTo(M.memory.tiers[tier].timeSec - 1);
-    // Picture Puzzle: 5 × 5 on IV, 6 × 6 on V.
+    // Picture Puzzle: 6 × 6 on IV, 7 × 7 on V, both turned.
     const picture = pictureTick(newPicturePuzzle({ tier }, TWO, 7), 1);
     expect(picture.grid).toBe(M.picturePuzzle.tiers[tier].grid);
+    expect(picture.turned.some((t) => t !== 0)).toBe(M.picturePuzzle.tiers[tier].turns);
     // Minefield (it was Thin Ice): its grid and piles.
     const field = check(newMinefield({ tier }, TWO, 8), 0).state;
     expect([field.cols, field.rows]).toEqual([

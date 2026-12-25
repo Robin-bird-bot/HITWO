@@ -4650,8 +4650,10 @@ export const BALANCE = {
       /**
        * Picture Puzzle: the host's bot picks a piece up this often (s), and puts
        * it in its own spot this often. TODO(wyatt): 1.4 and 0.85, Claude's calls.
+       * At Tiers IV and V it turns the piece in its hand first, a quarter this
+       * often (s; 94, section 3.5). TODO(wyatt): 0.35, Claude's call.
        */
-      picturePuzzle: { botSec: 1.4, botRight: 0.85 },
+      picturePuzzle: { botSec: 1.4, botRight: 0.85, botTurnSec: 0.35 },
       /**
        * Fake Trail Signs: a round has a fake for each player, and at least this
        * many real ones. The host's bot takes this long to read and to answer (s),
@@ -8145,21 +8147,38 @@ export const BALANCE = {
     /** Picture Puzzle: rebuild pictures from stacked piles; two hikers share one tray. */
     picturePuzzle: {
       /**
-       * By tier: the grid, the piles, the seconds per piece, and the time a
-       * piece adds the first time it lands in its own spot (Nov 25).
+       * By tier: the grid, whether pieces start turned, the piles, the seconds
+       * per piece, and the time a piece adds the first time it lands in its own
+       * spot (Nov 25). The jigsaw's numbers are
+       * 94-practice-postcards-and-version.md's, section 3.3.
+       * TODO(wyatt): 4, 4, 5, 6 and 7 across; turned at IV and V; 3, 3, 2.5, 2.4
+       * and 2.2 s; 6, 5, 4, 4 and 4 piles; +3, +2, +2, +1.5 and +1 s.
        */
       tiers: {
-        1: { grid: 4, piles: 6, secPerPiece: 3, rightSpotSec: 3 },
-        2: { grid: 4, piles: 5, secPerPiece: 3, rightSpotSec: 2 },
-        3: { grid: 5, piles: 4, secPerPiece: 2.5, rightSpotSec: 2 },
-        4: { grid: 5, piles: 4, secPerPiece: 2.2, rightSpotSec: 1.5 },
-        5: { grid: 6, piles: 4, secPerPiece: 2, rightSpotSec: 1 },
+        1: { grid: 4, turns: false, piles: 6, secPerPiece: 3, rightSpotSec: 3 },
+        2: { grid: 4, turns: false, piles: 5, secPerPiece: 3, rightSpotSec: 2 },
+        3: { grid: 5, turns: false, piles: 4, secPerPiece: 2.5, rightSpotSec: 2 },
+        4: { grid: 6, turns: true, piles: 4, secPerPiece: 2.4, rightSpotSec: 1.5 },
+        5: { grid: 7, turns: true, piles: 4, secPerPiece: 2.2, rightSpotSec: 1 },
       } as Readonly<
         Record<
           MgTier,
-          { grid: 4 | 5 | 6; piles: number; secPerPiece: number; rightSpotSec: number }
+          {
+            grid: 4 | 5 | 6 | 7;
+            turns: boolean;
+            piles: number;
+            secPerPiece: number;
+            rightSpotSec: number;
+          }
         >
       >,
+      /**
+       * A jigsaw piece's tabs, in shares of a cell: the knob's radius, how far
+       * its middle is past the edge, and half the neck's width (94, section 3.1).
+       */
+      tab: { knob: 0.17, reach: 0.16, neck: 0.11 },
+      /** Up to this tier, an empty cell shows the outline of its piece (94, section 3.2). TODO(wyatt): II. */
+      outlinesUpTo: 2,
       /**
        * Wyatt's photos (art/picture-puzzle/picture-<name>.png, 120 × 120,
        * tinted into the GPS greens). A game never repeats one.
