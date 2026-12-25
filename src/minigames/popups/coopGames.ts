@@ -9,6 +9,7 @@ import { BALANCE } from '../../config/balance';
 import { usualSec } from '../coopGames/buildTent/maze';
 import { lostSec } from '../coopGames/lostMaze/logic';
 import { canoeSec } from '../coopGames/canoeCarry/logic';
+import { berriesFor, coverSec } from '../coopGames/coverMe/logic';
 import { mapSec } from '../coopGames/mapCompass/logic';
 import { sortSec } from '../coopGames/sortResource/logic';
 import { supplySec } from '../coopGames/supplyLine/logic';
@@ -433,4 +434,61 @@ export const CANOE_CARRY_POPUP: GamePopup = {
     ];
   },
   options: () => [plusSecOpt(CC.foodSec)],
+};
+
+// ── Cover Me! (section 11) ─────────────────────────────────────────────────
+
+const CM = CG.coverMe;
+
+export const COVER_ME_POPUP: GamePopup = {
+  howToPlay: (s) =>
+    phrases(
+      `${
+        [
+          'One of you picks huckleberries while wasps dive. The other has a slingshot, and pops them',
+          'Two of you pick huckleberries while wasps dive. The other has a slingshot, and pops them',
+          'Two of you pick huckleberries while wasps dive. The other two have slingshots, and pop them',
+        ][players(s) - 2]
+      }. **Fill the basket before time runs out.**`,
+    ),
+  rules: (s) => {
+    const t = CM.tiers[tierIn(s)];
+    return rulesOf(
+      line('Stand still by a bush to pick.'),
+      line(`A sting drops ${CM.sting} berries. Step out of a dive’s way.`),
+      t.weave > 0 && line('Some wasps swerve.', fromTier(3)),
+      t.hornets.length > 0 && line('A hornet takes two hits.', fromTier(4)),
+    );
+  },
+  controls: [
+    { action: 'WALK', inputs: [...WASD, OR, ...ARROWS] },
+    { action: 'FIRE', inputs: [mouse('Click a wasp')] },
+  ],
+  phoneControls: [
+    { action: 'WALK', inputs: [{ stick: 'LEFT' }] },
+    { action: 'FIRE', inputs: [{ gesture: 'Tap a wasp' }] },
+  ],
+  chips: () => [TOGETHER],
+  ifFail: [{ who: 'everyone', label: 'The basket isn’t full in time:', value: 'fails' }],
+  bars: (s) => {
+    const sec = coverSec(tierIn(s));
+    const need = berriesFor(tierIn(s), players(s));
+    return [
+      timeBar(
+        'sec',
+        'TIME',
+        sec,
+        sec + prep(s, 'prep.extraSec'),
+        mostOver((t) => coverSec(t)),
+      ),
+      countBar(
+        'berries',
+        'BERRIES',
+        need,
+        need,
+        mostOver((t) => berriesFor(t, players(s))),
+      ),
+    ];
+  },
+  options: () => [plusSecOpt(CM.foodSec)],
 };

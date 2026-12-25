@@ -45,6 +45,13 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
       <path d="M10 8l-3 3M14 8l3 3" />
     </>
   ),
+  // A slingshot (Cover Me!).
+  coverMe: (
+    <>
+      <path d="M12 21v-8M12 13C8 12 6 9 6 4M12 13c4-1 6-4 6-9" />
+      <path d="M6 5l6 3 6-3" />
+    </>
+  ),
   // A canoe and its paddle (Canoe Carry).
   canoeCarry: (
     <>

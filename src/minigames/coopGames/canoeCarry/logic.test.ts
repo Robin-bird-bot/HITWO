@@ -3,7 +3,7 @@ import { BALANCE } from '../../../config/balance';
 import { samples } from '../../../test/slow';
 import type { Tier } from '../../types';
 import { playOut } from '../playOut.testing';
-import type { Spot, Way } from '../walk';
+import { heading, type Spot, type Way } from '../walk';
 import { canoeBot } from './bot';
 import type { Course } from './course';
 import {
@@ -11,7 +11,6 @@ import {
   CANOE_RULES,
   canoeJobs,
   canoeSec,
-  heading,
   isUp,
   newCanoe,
   onLog,
