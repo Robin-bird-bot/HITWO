@@ -79,7 +79,7 @@ import {
   LOGJAM_POPUP,
   RACCOON_CARDS_POPUP,
 } from './dec5';
-import { SORT_RESOURCE_POPUP } from './coopGames';
+import { BUILD_TENT_POPUP, SORT_RESOURCE_POPUP } from './coopGames';
 import { LEAF_RAKER_POPUP, LEAF_SEARCH_POPUP, PILE_JUMP_POPUP } from './dec6evening';
 
 export type {
@@ -98,6 +98,7 @@ export type {
 export const POPUPS: Readonly<Record<string, GamePopup>> = {
   // The co-op games (89-co-op-games.md).
   sortResource: SORT_RESOURCE_POPUP,
+  buildTent: BUILD_TENT_POPUP,
   cairnStacker: CAIRN_STACKER_POPUP,
   raccoonCards: RACCOON_CARDS_POPUP,
   cocoaCounter: COCOA_COUNTER_POPUP,

@@ -45,6 +45,13 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
       <path d="M10 8l-3 3M14 8l3 3" />
     </>
   ),
+  // A tent in a maze's walls (Build-a-Tent).
+  buildTent: (
+    <>
+      <path d="M10 3H3v18h18V3h-7M7 7v4M17 7v4" />
+      <path d="M7 17l5-7 5 7zM12 13v4" />
+    </>
+  ),
   // A maze corner with berries.
   berryPatch: (
     <>

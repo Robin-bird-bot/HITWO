@@ -20,6 +20,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
 import type { MinigameChallenge } from '../../content/minigameChallenges';
 import type { GamePopup, Input } from '../../minigames/popups';
+import { rowsFor } from '../../minigames/popups/types';
 import { TriText } from '../icons/Tri';
 import {
   costText,
@@ -555,7 +556,7 @@ export function ChallengePopup({
             <>
               <h3 className={styles.h}>CONTROLS</h3>
               <div className={styles.controls}>
-                {popup.controls.map((c) => (
+                {rowsFor(popup.controls, settings).map((c) => (
                   <div key={c.action} className={styles.ctl}>
                     <span className={styles.what}>{c.action}</span>
                     <span className={styles.how}>

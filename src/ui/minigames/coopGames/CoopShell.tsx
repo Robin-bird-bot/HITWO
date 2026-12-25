@@ -38,10 +38,25 @@ export const CoopShell = forwardRef<
     toastAt?: { x: number; y: number };
     /** How it ended: `ALL SORTED!`, `TIME’S UP`. */
     end?: string | null;
+    /** Where that shows (its top), when the middle has something to see. */
+    endAt?: number;
     children: ReactNode;
   }
 >(function CoopShell(
-  { still = false, name, tier, meter, hint, hikers, toast, toastAt, end, children, ...pointer },
+  {
+    still = false,
+    name,
+    tier,
+    meter,
+    hint,
+    hikers,
+    toast,
+    toastAt,
+    end,
+    endAt,
+    children,
+    ...pointer
+  },
   sceneRef,
 ) {
   // A phone's hint is in its left strip; on a computer the game places its own.
@@ -59,7 +74,11 @@ export const CoopShell = forwardRef<
         )}
         <div className={`${ui.box} ${hud.tier}`}>TIER {TIER_LABELS[tier]}</div>
         {end ? (
-          <div className={`${ui.box} ${styles.end}`} role="status">
+          <div
+            className={`${ui.box} ${styles.end}`}
+            style={endAt === undefined ? undefined : { top: endAt }}
+            role="status"
+          >
             {end}
           </div>
         ) : (

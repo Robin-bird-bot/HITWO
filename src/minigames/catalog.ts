@@ -2801,6 +2801,19 @@ export const COOP_GAMES: readonly MinigameInfo[] = [
     countIn: true,
     settings: [TIER, HIKERS],
   },
+  {
+    id: 'buildTent',
+    name: 'Build-a-Tent',
+    baseGame: 'Fetch Quest (Mario Party 9)',
+    category: 'together',
+    coop: 'together',
+    players: [COOP_PLAYERS_MIN, COOP_PLAYERS_MAX],
+    online: 'hostWorld',
+    description: 'Camp is in the middle of a hedge maze. Fetch the tent’s pieces from its edges.',
+    status: 'ready',
+    countIn: true,
+    settings: [TIER, HIKERS],
+  },
 ];
 
 /** The testing tab's list: each category with its games, in order (empty ones left out). */

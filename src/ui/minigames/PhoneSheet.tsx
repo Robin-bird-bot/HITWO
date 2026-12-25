@@ -25,7 +25,7 @@ import {
 import { createPortal } from 'react-dom';
 import { BALANCE } from '../../config/balance';
 import type { GamePopup, Phrase, PhoneRow, TouchInput } from '../../minigames/popups';
-import { phoneRowsFor } from '../../minigames/popups/types';
+import { phoneRowsFor, rowsFor } from '../../minigames/popups/types';
 import { Tri, TriText } from '../icons/Tri';
 import { moreBelow } from '../layout/moreBelow';
 import { FADE_IN, fadeStyle } from '../loading/fade';
@@ -380,7 +380,8 @@ export function PhoneSheet({
                         </div>
                       );
                     })
-                  : popup?.controls.map((c) => (
+                  : popup &&
+                    rowsFor(popup.controls, settings).map((c) => (
                       <div key={c.action} className={styles.phoneRow}>
                         <span className={styles.what}>{c.action}</span>
                         <span className={styles.phoneHow}>

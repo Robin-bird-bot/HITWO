@@ -19,7 +19,15 @@ export interface ControlRow {
   /** In the pixel font: MOVE, TAP, PICK. */
   action: string;
   inputs: readonly Input[];
+  /** Only in some versions of the game (Build-a-Tent's flashlight, in the dark). */
+  onlyIf?(settings: MinigameSettings): boolean;
 }
+
+/** A game's control rows for this version of it. */
+export const rowsFor = (
+  rows: readonly ControlRow[],
+  settings?: MinigameSettings,
+): readonly ControlRow[] => rows.filter((r) => !r.onlyIf || !settings || r.onlyIf(settings));
 
 /**
  * One input in a Controls row in Phone mode (60-phone-controls.md, section

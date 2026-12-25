@@ -28,6 +28,21 @@ type Marks = readonly (readonly [number, number])[];
 /** A minigame's challenge tier, I to V (docs/design/15-challenge-tiers.md). */
 type MgTier = 1 | 2 | 3 | 4 | 5;
 
+/** Build-a-Tent's tiers (89-co-op-games.md, section 4.2). */
+interface TentTier {
+  /** The maze, in cells (a cell is two tiles). */
+  cols: number;
+  rows: number;
+  pieces: number;
+  gates: number;
+  dark: boolean;
+  /** Paths a lantern has lit go dark again. */
+  forgets: boolean;
+  raccoon: boolean;
+  /** How long each of 2 players walks, at least and at most (s). */
+  walk: readonly [number, number];
+}
+
 /** Sort Resource's tiers (89-co-op-games.md, section 3.5). */
 interface SortTier {
   /** Bins each, with 2, 3 and 4 players. */
@@ -4673,6 +4688,98 @@ export const BALANCE = {
       tries: 40,
       /** The bot: how long it takes over an item, by tier, and between tools (s). */
       bot: { itemSec: { 1: 4, 2: 4.5, 3: 5, 4: 6, 5: 7 } as Record<MgTier, number>, toolSec: 1.5 },
+    },
+
+    /**
+     * Build-a-Tent (section 4). Tiles are 12 px, and distances are in tiles.
+     * TODO(wyatt): every number in it.
+     */
+    buildTent: {
+      tiers: {
+        1: {
+          cols: 11,
+          rows: 7,
+          pieces: 4,
+          gates: 0,
+          dark: false,
+          forgets: false,
+          raccoon: false,
+          walk: [10, 18],
+        },
+        2: {
+          cols: 13,
+          rows: 8,
+          pieces: 5,
+          gates: 1,
+          dark: false,
+          forgets: false,
+          raccoon: false,
+          walk: [16, 28],
+        },
+        3: {
+          cols: 13,
+          rows: 8,
+          pieces: 5,
+          gates: 1,
+          dark: true,
+          forgets: false,
+          raccoon: false,
+          walk: [16, 28],
+        },
+        4: {
+          cols: 15,
+          rows: 9,
+          pieces: 6,
+          gates: 2,
+          dark: true,
+          forgets: false,
+          raccoon: false,
+          walk: [26, 42],
+        },
+        5: {
+          cols: 17,
+          rows: 10,
+          pieces: 7,
+          gates: 3,
+          dark: true,
+          forgets: true,
+          raccoon: true,
+          walk: [36, 58],
+        },
+      } as Record<MgTier, TentTier>,
+      /** With 3 or 4 players: cells more each way, and pieces more for each player past the second. */
+      more: { cells: 2, pieces: 1 },
+      /** Walking a tile (s). */
+      stepSec: 0.13,
+      /** The clock: a player's walking times this (in the light, in the dark), and these on top (s). */
+      lookTimes: 1.7,
+      lookTimesDark: 2.2,
+      baseSec: 10,
+      gateSec: 6,
+      leastSec: 45,
+      /** A gate's button: about this far from it, and at least. */
+      buttonAway: 9,
+      buttonLeast: 6,
+      /** A maze with too much or too little walking isn't used: the most it tries. */
+      tries: 150,
+      /** A lantern: how far it lights, and how far it sees down the paths. */
+      lantern: { light: 2.4, sees: 2.2 },
+      campLight: 3.4,
+      /** Where a lantern has been stays this bright (of 1). Tier V: it fades out over this long (s). */
+      seen: 0.42,
+      fadeSec: 4,
+      /** The flashlight's beam: how far, and how wide to each side (radians: 50° in all). */
+      beam: { far: 9, half: 0.44 },
+      /** From this many players there's a second flashlight in camp. */
+      secondFlashlight: 4,
+      /** The raccoon: a tile (s), and its rest once it's made someone drop a piece (s). */
+      raccoon: { stepSec: 0.34, restSec: 1.6 },
+      /** What a Food card adds to the clock in Prepare (s), [2] at most. */
+      foodSec: 10,
+      /** Out of time: what's still out there shows this long before the end screen (s). */
+      answerSec: 5,
+      /** The bot stands still this long before it goes for something else (s). */
+      bot: { thinkSec: 0.35 },
     },
   },
 

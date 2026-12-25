@@ -6,21 +6,26 @@
  * game's section. TODO(wyatt): check the words.
  */
 import { BALANCE } from '../../config/balance';
+import { usualSec } from '../coopGames/buildTent/maze';
 import { sortSec } from '../coopGames/sortResource/logic';
 import type { MinigameSettings } from '../types';
 import {
+  ARROWS,
   countBar,
   fromTier,
   hikerCount,
+  key,
   line,
   mostOver,
   mouse,
+  OR,
   phrases,
   plusSecOpt,
   prep,
   rulesOf,
   tierIn,
   timeBar,
+  WASD,
 } from './common';
 import type { GamePopup } from './types';
 
@@ -80,4 +85,61 @@ export const SORT_RESOURCE_POPUP: GamePopup = {
     ];
   },
   options: () => [plusSecOpt(SR.foodSec)],
+};
+
+// ── Build-a-Tent (section 4) ───────────────────────────────────────────────
+
+const BT = CG.buildTent;
+
+export const BUILD_TENT_POPUP: GamePopup = {
+  howToPlay: () =>
+    phrases(
+      'Camp is in the middle of a hedge maze, and the tent’s pieces are out at its edges. Walk onto a piece to pick it up, one at a time, and walk it back to camp. **Bring back every piece before time runs out.**',
+    ),
+  rules: (s) => {
+    const t = BT.tiers[tierIn(s)];
+    return rulesOf(
+      t.gates > 0 &&
+        line('A gate is open while someone stands on the button of its color.', fromTier(2)),
+      t.dark &&
+        line(
+          'It’s dark. The flashlight in camp shows hedges far off, but never pieces, and whoever holds it can’t carry.',
+          fromTier(3),
+        ),
+      t.raccoon && line('A raccoon makes whoever it meets drop their piece.', fromTier(5)),
+    );
+  },
+  controls: [
+    { action: 'WALK', inputs: [...ARROWS, OR, ...WASD] },
+    { action: 'DROP OR HAND OVER', inputs: [...key('E'), OR, ...key('SPACE')] },
+    {
+      action: 'FLASHLIGHT',
+      inputs: [mouse('Point')],
+      onlyIf: (s) => BT.tiers[tierIn(s)].dark,
+    },
+  ],
+  phoneControls: [
+    { action: 'WALK', inputs: [{ stick: 'LEFT' }] },
+    { action: 'DROP OR HAND OVER', inputs: [{ button: 'DROP' }] },
+    {
+      action: 'FLASHLIGHT',
+      inputs: [{ finger: 'Point' }],
+      onlyIf: (s) => BT.tiers[tierIn(s)].dark,
+    },
+  ],
+  chips: () => [TOGETHER],
+  ifFail: [{ who: 'everyone', label: 'A piece still out there:', value: 'fails' }],
+  bars: (s) => {
+    const n = (t: 1 | 2 | 3 | 4 | 5) => BT.tiers[t].pieces + BT.more.pieces * (players(s) - 2);
+    const sec = usualSec(tierIn(s));
+    return [
+      countBar('pieces', 'PIECES', n(tierIn(s)), n(tierIn(s)), mostOver(n)),
+      {
+        ...timeBar('sec', 'TIME', sec, sec + prep(s, 'prep.extraSec'), mostOver(usualSec)),
+        // Each maze has its own clock.
+        display: (v) => `ABOUT ${v} S`,
+      },
+    ];
+  },
+  options: () => [plusSecOpt(BT.foodSec)],
 };
