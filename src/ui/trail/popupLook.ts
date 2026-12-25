@@ -101,7 +101,7 @@ export const traderSign = (shop: Trader): string[] => [
 ];
 
 export const TRADER_GREET = 'Something of yours for something of mine. Fair’s fair.';
-export const TRADER_EMPTY = 'The Trader’s all traded out.';
+export const TRADER_EMPTY = 'Allen’s all traded out.';
 export const POPUP_FOOT = 'Click a tag to buy. Anyone on this tile can shop here.';
 
 /** The Merchant's pop-up buying and selling new stock (53-game-text.md, "The Merchant's pop-up"). */

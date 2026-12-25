@@ -204,7 +204,7 @@ export function validateFlip(state: GameState, action: FlipAction): string | und
   if (!open) return NOTHING_OPEN;
   if (action.cards.length === 0) return 'Pick a card to flip.';
   if (action.cards.some((i) => !open.cards[i])) return 'That card isn’t on the table.';
-  if (action.cards.every((i) => open.cards[i]?.tired)) return 'Fatigued: that card is greyed out.';
+  if (action.cards.every((i) => open.cards[i]?.tired)) return 'Fatigued: that card is grayed out.';
   return undefined;
 }
 
@@ -252,7 +252,7 @@ export function validateTake(state: GameState, action: TakeAction): string | und
   const card = open.cards[action.card];
   if (!card) return 'That card isn’t on the table.';
   if (card.taken) return 'That card is already taken.';
-  if (card.tired) return 'Fatigued: that card is greyed out.';
+  if (card.tired) return 'Fatigued: that card is grayed out.';
   if (!card.flipped) return 'Flip that card first.';
   const hiker = findHiker(state, open.hikerId);
   const reason = notActiveReason(hiker);

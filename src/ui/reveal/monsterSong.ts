@@ -13,3 +13,6 @@ export const HIS_SONG: MusicScene = {
   immediate: true,
   cut: true,
 };
+
+/** His gift's song, The Woods Welcome, the same way (91, section 2.2); The Woods Await without its file. */
+export const HIS_GIFT_SONG: MusicScene = { ...HIS_SONG, gift: true };

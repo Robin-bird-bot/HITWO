@@ -121,28 +121,6 @@
   color: var(--text-faint);
 }
 
-.tierTag {
-  font-family: var(--font-pixel);
-  font-size: 11px;
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: var(--morale);
-  color: var(--page);
-}
-
-.objectiveName {
-  font-family: var(--font-pixel);
-  font-size: 18px;
-  letter-spacing: 0.03em;
-  margin-top: -4px;
-}
-
-.objectiveText {
-  font-size: 12px;
-  line-height: 1.4;
-  color: #d8d1c2;
-}
-
 .caps {
   display: flex;
   align-items: center;

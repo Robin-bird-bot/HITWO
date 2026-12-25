@@ -171,7 +171,7 @@ function sellerReason(state: GameState, hiker: Hiker | undefined): string | unde
   const popup = state.section.popup;
   const shop = state.section.tiles[hiker.tileId]?.shop;
   if (popup?.tileId === hiker.tileId && shop?.kind === 'merchant') return undefined;
-  if (shop?.kind === 'trader') return 'The Traveling Trader doesn’t buy.';
+  if (shop?.kind === 'trader') return 'Allen doesn’t buy.';
   return `${hiker.name} isn’t at a station or a pop-up.`;
 }
 

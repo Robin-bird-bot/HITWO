@@ -1374,6 +1374,13 @@
    "bus": "ui",
    "status": "made"
   },
+  "talk.trader": {
+   "files": [
+    "talk-trader"
+   ],
+   "bus": "ui",
+   "status": "made"
+  },
   "station.leave": {
    "files": [
     "station-leave"

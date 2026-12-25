@@ -175,24 +175,6 @@ export function DayBar({ state }: { state: GameState }) {
   );
 }
 
-export function ObjectiveCard() {
-  return (
-    <Panel
-      id="objective"
-      paper
-      label="objective"
-      style={{ left: 1004, top: 84, width: 220 }}
-      title={<span className={panel.label}>OBJECTIVE</span>}
-      aside={<span className={styles.tierTag}>SOON</span>}
-    >
-      <span className={styles.objectiveName}>PARTY GOAL</span>
-      <span className={styles.objectiveText}>
-        Each section you’ll pick one party goal here. Objectives arrive in a later update.
-      </span>
-    </Panel>
-  );
-}
-
 /** Informative mode: the one Abundance bar with its number, and the party's caps. */
 export function AbundanceCard({ state }: { state: GameState }) {
   const abundance = useShownAbundance(state.abundance);
@@ -576,7 +558,10 @@ export function SettingsBody({
         </p>
       )}
       {/* The placeholder songs' credit (40-music-placeholders.md, section 4.3): remove it with the ut-* files. */}
-      <p className={styles.credit}>Placeholder music: UNDERTALE Soundtrack by Toby Fox</p>
+      <p className={styles.credit}>
+        Placeholder music: UNDERTALE Soundtrack by Toby Fox · Stardew Valley Soundtrack by
+        ConcernedApe
+      </p>
     </>
   );
 }

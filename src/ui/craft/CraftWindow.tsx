@@ -472,7 +472,7 @@ function Blueprint({
       disabled={locked}
       title={
         locked
-          ? `${def.name}: a Tier ${NUMERAL[def.tier]} blueprint. A ranger station’s workbench raises ${hiker.name}’s tier (Phase 9).`
+          ? `${def.name}: a Tier ${NUMERAL[def.tier]} blueprint. ${hiker.name} can craft up to Tier ${NUMERAL[craftTier(state, hiker, def.type)]}.`
           : `${def.name}${recipe ? `: ${recipeWords(recipe)}` : ''}`
       }
       {...withPreview({ onClick: onPick }, preview)}
@@ -645,7 +645,7 @@ export function PickBody({
               aria-pressed={kept(i) || (after ? after.taken === i : chosen === i)}
               aria-label={
                 grey && !isUp
-                  ? 'Fatigued: greyed out'
+                  ? 'Fatigued: grayed out'
                   : isUp
                     ? `${ITEMS[c.itemId]?.name ?? 'Item'}${quality(c.quality)}`
                     : canFlip

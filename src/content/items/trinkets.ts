@@ -29,7 +29,7 @@ const YT = each(NUM.youtubeTutorial?.pointsEach);
  * The catalogues (42-phase-12e.md, section 12): Keep trinkets. The carrier
  * crafts a type one tier higher than they could without it (never above
  * IV), and that extra tier is made at Quality [2] or less (Claude's call).
- * Two of the same don't stack. Art: the Instruction Manual's, as a placeholder.
+ * Two of the same don't stack.
  */
 const CAT = BALANCE.items.catalogue;
 function catalogue(
@@ -37,14 +37,14 @@ function catalogue(
   name: string,
   type: 'tool' | 'food' | 'clothes' | 'shelter',
   what: string,
+  art: string,
 ) {
   return trinket({
     id,
     name,
     tier: CAT.tier as ItemTier,
     trinket: 'keep',
-    // Placeholder art until Wyatt's: the Instruction Manual's book.
-    art: 'instruction-manual',
+    art,
     text: `While carried: craft ${what} one tier higher (at Quality ${CAT.quality} or less).${MANA}`,
     hooks: { craftTierBonus: (t) => (t === type ? 1 : 0) },
   });
@@ -53,8 +53,7 @@ function catalogue(
 /**
  * Magic Dust and Magic Hammer (53-dec-7, section 20): Keep trinkets that
  * change everything the carrier crafts, and use 1 Mana each craft they
- * change instead of 1 a day. Art: placeholders until Wyatt's (the Star's and
- * the Pickaxe's), listed in docs/ASSETS.md.
+ * change instead of 1 a day.
  */
 const DUST = BALANCE.items.magicDust;
 const HAMMER = BALANCE.items.magicHammer;
@@ -285,10 +284,10 @@ export const TRINKETS: readonly ItemDef[] = [
     use: { target: 'self', skillPoints: YT },
   }),
   // ── Phase 12e: the catalogues ──
-  catalogue('homeDepotCatalogue', 'Home Depot Catalogue', 'tool', 'Tools'),
-  catalogue('cookBook', 'Cook Book', 'food', 'Food'),
-  catalogue('macysCatalogue', 'Macy’s Catalogue', 'clothes', 'Clothes'),
-  catalogue('ikeaCatalogue', 'Ikea Catalogue', 'shelter', 'Shelters'),
+  catalogue('homeDepotCatalogue', 'Home Depot Catalogue', 'tool', 'Tools', 'home-depot-catalogue'),
+  catalogue('cookBook', 'Cook Book', 'food', 'Food', 'cook-book'),
+  catalogue('macysCatalogue', 'Macy’s Catalogue', 'clothes', 'Clothes', 'macys-catalogue'),
+  catalogue('ikeaCatalogue', 'Ikea Catalogue', 'shelter', 'Shelters', 'ikea-catalogue'),
   // ── Dec 7: Magic Dust and Magic Hammer ──
   trinket({
     id: 'magicDust',
@@ -297,8 +296,7 @@ export const TRINKETS: readonly ItemDef[] = [
     trinket: 'keep',
     mana: DUST.mana,
     manaPer: 'craft',
-    // Placeholder art: the Star's.
-    art: 'star',
+    art: 'magic-dust',
     values: { q: DUST.quality },
     text: 'Everything this hiker crafts is +{q} Quality. Uses 1 Mana a craft.',
     hooksAt: (v, self) => ({
@@ -325,8 +323,7 @@ export const TRINKETS: readonly ItemDef[] = [
     trinket: 'keep',
     mana: HAMMER.mana,
     manaPer: 'craft',
-    // Placeholder art: the Pickaxe's.
-    art: 'pickaxe',
+    art: 'magic-hammer',
     text: `Everything this hiker crafts is ${HAMMER_TIERS}. Uses 1 Mana a craft.`,
     hooksAt: (_v, self) => ({
       // Crafting never makes a V (37-item-tiers.md): a card already at IV stays IV.

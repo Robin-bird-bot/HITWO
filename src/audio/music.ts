@@ -20,7 +20,7 @@ import type { BiomeId, WeatherId } from '../engine';
 import { MINIGAME_BY_ID } from '../minigames/catalog';
 import type { MinigameCategory, Tier } from '../minigames/types';
 import { BIOMES, type BaseBiome } from '../content/biomes';
-import { areaDef } from '../content/areas';
+import { AREAS, areaDef } from '../content/areas';
 
 const M = BALANCE.audio.music;
 
@@ -152,6 +152,8 @@ export interface MusicScene {
   game?: string;
   tier?: Tier;
   boss?: boolean;
+  /** The Woods Monster's gift: The Woods Welcome in place of The Woods Await (91, section 2.2). */
+  gift?: true;
   /** A night event's group. */
   group?: 'nuisance' | 'danger' | 'eerie';
   /**
@@ -307,16 +309,17 @@ function tierPiece(game: string, category: MinigameCategory, tier: Tier = 1): st
 
 /**
  * The pieces a minigame could play, best first: its own, The Woods Await for
- * the Woods Monster (84-woods-monster-entrance-gift-and-song.md, section 6),
- * its tier's, then its group's.
+ * the Woods Monster (84-woods-monster-entrance-gift-and-song.md, section 6)
+ * or The Woods Welcome for his gift (91, section 2.2), its tier's, then its
+ * group's.
  */
-export function minigamePieces(game: string, boss = false, tier?: Tier): string[] {
+export function minigamePieces(game: string, boss = false, tier?: Tier, gift = false): string[] {
   if (SILENT_GAMES.includes(game)) return [];
   const category = MINIGAME_BY_ID.get(game)?.category;
   const byTier = category ? tierPiece(game, category, tier) : undefined;
   return [
     ...(OWN_PIECE[game] ?? []),
-    ...(boss && game === 'dodge' ? ['woodsAwait'] : []),
+    ...(boss && game === 'dodge' ? (gift ? ['woodsWelcome', 'woodsAwait'] : ['woodsAwait']) : []),
     ...(byTier ? [byTier] : []),
     ...(category ? [COOP_ACTION.includes(game) ? 'runForIt' : GROUP_PIECE[category]] : []),
   ];
@@ -345,7 +348,7 @@ export function piecesFor(scene: MusicScene): string[] {
     case 'shop':
       return [scene.place, 'andante'];
     case 'minigame':
-      return scene.game ? minigamePieces(scene.game, scene.boss, scene.tier) : [];
+      return scene.game ? minigamePieces(scene.game, scene.boss, scene.tier, scene.gift) : [];
     case 'nightEvent':
       return scene.group ? [NIGHT_PIECE[scene.group]] : [];
     default:
@@ -467,10 +470,14 @@ export function planMusic(
   };
 }
 
+/** Black Diamond's songs, one per area (91, section 2.1): the weather never touches them. */
+const AREA_PIECES: ReadonlySet<string> = new Set(AREAS.map((a) => a.music));
+
 /**
  * The weather's touch on whatever is playing: a filter sweep in wind, a
  * wobble in heat. Off while that weather's own song is the piece
- * (40-music-placeholders.md, section 4.1), so they don't fight it.
+ * (40-music-placeholders.md, section 4.1), so they don't fight it, and off
+ * for Black Diamond's songs (91, section 2.1).
  */
 export function weatherEffects(
   weather: WeatherId | undefined,
@@ -479,7 +486,9 @@ export function weatherEffects(
   sweep: boolean;
   wobble: boolean;
 } {
-  const ownSong = weather !== undefined && piece !== undefined && WEATHER_PIECE[weather] === piece;
+  const ownSong =
+    piece !== undefined &&
+    ((weather !== undefined && WEATHER_PIECE[weather] === piece) || AREA_PIECES.has(piece));
   return {
     sweep: weather === 'wind' && !ownSong,
     wobble: weather === 'heatwave' && !ownSong,

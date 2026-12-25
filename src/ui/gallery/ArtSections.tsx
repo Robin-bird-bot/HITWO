@@ -45,16 +45,10 @@ type Section = Exclude<ArtSection, 'posters'>;
 const A = BALANCE.ui.artGallery;
 const STILLS: ReadonlySet<string> = new Set(BALANCE.ui.menu.stills);
 
-/** A ranger's portrait, or the Trader's `?` shape. */
+/** A ranger's portrait: a station's, or Allen's own (91, section 3.1). */
 export function RangerArt({ ranger }: { ranger: ArtRanger }) {
-  const portrait = ranger.stations[0]?.shopkeeper.portrait;
-  return portrait ? (
-    <img src={asset(`shopkeepers/${portrait}.png`)} alt="" draggable={false} />
-  ) : (
-    <span className={css.trader} aria-hidden="true">
-      ?
-    </span>
-  );
+  const portrait = ranger.stations[0]?.shopkeeper.portrait ?? ranger.portrait;
+  return <img src={asset(`shopkeepers/${portrait}.png`)} alt="" draggable={false} />;
 }
 
 /** A biome's map still, or its own color if it has none. */

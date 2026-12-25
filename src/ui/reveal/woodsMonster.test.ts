@@ -17,7 +17,7 @@ import { popupFor } from '../challenge/minigameOnTile';
 import { describeLog } from '../log/describeLog';
 import { GiftTomes } from './GiftTomes';
 import { giftLine, giftLook, ITEM_TOMES, nextTome } from './monsterGifts';
-import { HIS_SONG } from './monsterSong';
+import { HIS_GIFT_SONG, HIS_SONG } from './monsterSong';
 import {
   MONSTER_WORDS,
   monsterCues,
@@ -200,6 +200,8 @@ describe('84 section 2: his entrance, step by step', () => {
       immediate: true,
       cut: true,
     });
+    // His gift's comes the same way (91, section 2.2).
+    expect(HIS_GIFT_SONG).toEqual({ ...HIS_SONG, gift: true });
   });
 });
 

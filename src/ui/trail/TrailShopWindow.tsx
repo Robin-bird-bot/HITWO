@@ -547,8 +547,8 @@ function goodLabel(g: Good): string {
 
 // ── The Traveling Trader ─────────────────────────────────────────────────
 
-/** The Trader has no voice yet: the line types out without blips. */
-const TRADER_KEEPER = { voice: '', letterMs: 34 };
+/** Allen's voice: a raspy crow "kaw" (91, section 3.2). */
+const TRADER_KEEPER = { voice: 'trader', letterMs: 34 };
 
 function TraderStall({
   state,
@@ -622,14 +622,17 @@ function TraderStall({
           </small>
         </div>
         <Bubble
-          who="The Trader"
+          who="Allen"
           line={TRADER_GREET}
           keeper={TRADER_KEEPER}
           at={{ left: 460, width: 380, top: 210 }}
         />
-        <div className={styles.silhouette} role="img" aria-label="The Trader">
-          ?
-        </div>
+        <img
+          className={styles.trader}
+          src={ASSETS.shopkeeper('trader-allen')}
+          alt="Allen, the Traveling Trader"
+          draggable={false}
+        />
         <div className={styles.crate} style={{ left: 1150, top: 380, width: 84, height: 74 }} />
         <div className={styles.crate} style={{ left: 300, top: 380, width: 70, height: 58 }} />
       </div>

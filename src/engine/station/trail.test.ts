@@ -108,7 +108,7 @@ describe('the Traveling Trader', () => {
       itemUid,
       tradeIndex,
     });
-    expect(validateAction(s, trade(other.uid))).toMatch(/The Trader wants/);
+    expect(validateAction(s, trade(other.uid))).toMatch(/Allen wants/);
     s = run(s, trade(mine.uid));
     const bag = hiker(s, 'ash').inventory.bag.map((i) => i.itemId);
     expect(bag).toContain(first.item.itemId);
