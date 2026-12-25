@@ -7,8 +7,14 @@
 import { useEffect, useRef } from 'react';
 import { codeOf, keyChanges } from './stickMath';
 
+/** The keys the controls hold now. They don't repeat like a keyboard's, so a game that starts late asks. */
+const holding = new Set<string>();
+export const keysHeld = (): readonly string[] => [...holding];
+
 /** Presses (or lets go of) a key, as the keyboard would. */
 export function sendKey(key: string, down: boolean): void {
+  if (down) holding.add(key);
+  else holding.delete(key);
   if (typeof document === 'undefined') return;
   const event = new KeyboardEvent(down ? 'keydown' : 'keyup', {
     key,

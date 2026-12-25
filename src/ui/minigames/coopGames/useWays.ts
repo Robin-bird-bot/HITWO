@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef } from 'react';
 import type { Way } from '../../../minigames/coopGames/walk';
+import { keysHeld } from '../phone/useVirtualKeys';
 import { useKeys } from '../quick/useQuick';
 import { KEY_WAY } from './useWalk';
 
@@ -45,6 +46,17 @@ export function useWays({
     },
     true,
   );
+  // A phone's stick pushed through the 3, 2, 1 counts from the start.
+  const start = useRef(() => {});
+  useEffect(() => {
+    start.current = () => {
+      const ways = keysHeld().map((k) => KEY_WAY[k]);
+      hold(mine.filter((w) => ways.includes(w)));
+    };
+  });
+  useEffect(() => {
+    if (playing && keysHeld().length) start.current();
+  }, [playing]);
   // A key held while the window loses focus never comes up: let go of them all.
   const letGo = useRef(() => {});
   useEffect(() => {
