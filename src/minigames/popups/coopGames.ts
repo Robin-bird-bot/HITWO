@@ -10,6 +10,7 @@ import { usualSec } from '../coopGames/buildTent/maze';
 import { lostSec } from '../coopGames/lostMaze/logic';
 import { canoeSec } from '../coopGames/canoeCarry/logic';
 import { berriesFor, coverSec } from '../coopGames/coverMe/logic';
+import { shadowSec } from '../coopGames/shadowPuppets/logic';
 import { mapSec } from '../coopGames/mapCompass/logic';
 import { sortSec } from '../coopGames/sortResource/logic';
 import { supplySec } from '../coopGames/supplyLine/logic';
@@ -491,4 +492,59 @@ export const COVER_ME_POPUP: GamePopup = {
     ];
   },
   options: () => [plusSecOpt(CM.foodSec)],
+};
+
+// ── Shadow Puppets (section 9) ─────────────────────────────────────────────
+
+const SP = CG.shadowPuppets;
+
+export const SHADOW_PUPPETS_POPUP: GamePopup = {
+  howToPlay: (s) =>
+    phrases(
+      `Your hands cast shadows on the tent wall. Pick a shape for ${
+        SP.tiers[tierIn(s)].hands > 1 ? 'each hand' : 'your hand'
+      }, so together you make the one on the card. **Make every shape before time runs out.**`,
+    ),
+  rules: (s) => {
+    const t = SP.tiers[tierIn(s)];
+    return rulesOf(
+      line('You see only your own hands’ shapes.'),
+      line('A shadow that’s right glows.'),
+      t.gap !== 'apart' && line('Only the whole outline shows.', fromTier(3)),
+      t.turns && line('Some hands are turned, and you swap spots.', fromTier(5)),
+    );
+  },
+  controls: [
+    { action: 'PICK', inputs: [mouse('Click'), OR, ...key('1–8')] },
+    {
+      action: 'RIGHT HAND',
+      inputs: key('Shift', '1–8'),
+      onlyIf: (s) => SP.tiers[tierIn(s)].hands > 1,
+    },
+    { action: 'TURN', inputs: key('R'), onlyIf: (s) => SP.tiers[tierIn(s)].turns },
+  ],
+  phoneControls: [{ action: 'PICK', inputs: [{ gesture: 'Tap' }] }],
+  chips: () => [TOGETHER],
+  ifFail: [{ who: 'everyone', label: 'Not every shape made in time:', value: 'fails' }],
+  bars: (s) => {
+    const sec = shadowSec(tierIn(s));
+    const { make } = SP.tiers[tierIn(s)];
+    return [
+      timeBar(
+        'sec',
+        'TIME',
+        sec,
+        sec + prep(s, 'prep.extraSec'),
+        mostOver((t) => shadowSec(t)),
+      ),
+      countBar(
+        'shapes',
+        'SHAPES',
+        make,
+        make,
+        mostOver((t) => SP.tiers[t].make),
+      ),
+    ];
+  },
+  options: () => [plusSecOpt(SP.foodSec)],
 };

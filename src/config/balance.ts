@@ -60,6 +60,17 @@ interface CanoeTier {
   logs: number;
 }
 
+/** Shadow Puppets' tiers (89-co-op-games.md, section 9.2). */
+interface ShadowTier {
+  hands: number;
+  shapes: number;
+  gap: 'apart' | 'touch' | 'overlap';
+  make: number;
+  sec: number;
+  swap: boolean;
+  turns: boolean;
+}
+
 /** Cover Me!'s tiers (89-co-op-games.md, section 11). */
 interface CoverTier {
   berries: number;
@@ -5190,6 +5201,44 @@ export const BALANCE = {
       answerSec: 2,
       /** The bot: how long after a pinecone it fires again (s, at least and more), how far off it aims, and how many dives it steps out of. */
       bot: { fireSec: 0.65, fireMore: 0.5, miss: 9, dodges: 0.6 },
+    },
+    shadowPuppets: {
+      /**
+       * By tier: hands for each player, hand shapes to pick from, how near
+       * the parts are, shapes to make, the clock (s), and at Tier V players
+       * who swap spots and hands that are turned.
+       * TODO(wyatt): every number here. The shapes to make and the times are the spec's.
+       */
+      tiers: {
+        1: { hands: 1, shapes: 4, gap: 'apart', make: 3, sec: 60, swap: false, turns: false },
+        2: { hands: 1, shapes: 8, gap: 'apart', make: 4, sec: 70, swap: false, turns: false },
+        3: { hands: 2, shapes: 8, gap: 'touch', make: 4, sec: 80, swap: false, turns: false },
+        4: { hands: 2, shapes: 8, gap: 'overlap', make: 4, sec: 90, swap: false, turns: false },
+        5: { hands: 2, shapes: 8, gap: 'overlap', make: 5, sec: 100, swap: true, turns: true },
+      } as Record<MgTier, ShadowTier>,
+      /** Parts on the wall at most, with 3 or 4 players. */
+      mostParts: 6,
+      /** Half a part's width: big with this many or fewer, small with more. And how far up or down one goes, big and small. */
+      r: { big: 24, small: 20 },
+      bigUpTo: 3,
+      upDown: { big: 9, small: 13 },
+      /** Parts apart: this far between. Overlapping: this much more than touching (at least and at most). And never nearer than this. */
+      apart: 12,
+      into: [7, 12] as readonly [number, number],
+      leastApart: 16,
+      /** A hand held any other way changes the shape by this many pixels at least. */
+      shows: 60,
+      /** Tier V: how many hands are turned. */
+      turnChance: 0.55,
+      /** A shape they've made glows this long, and the clock waits (s). */
+      glowSec: 1.4,
+      /** What a card adds to the clock in Prepare (s), [2] at most. */
+      foodSec: 5,
+      /** The last shape, and out of time: this long before the end screen (s). */
+      doneSec: 2.2,
+      answerSec: 2.8,
+      /** The bot: it looks, then picks and turns this often (s), and how many first picks are wrong. */
+      bot: { lookSec: 2.4, pickSec: 2.2, turnSec: 0.7, wrong: 0.35 },
     },
   },
 
