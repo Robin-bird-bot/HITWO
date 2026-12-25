@@ -14,8 +14,11 @@
  * `#debug-minigame?game=creepyStation&tier=2&seed=4&lit=1`. `&coop=1`: pass
  * and play (72-pass-and-play.md, section 7.4), through its pop-up like
  * `&popup=1`, with two pretend players (the first two hikers are player 1's).
+ * `&redraw=1`: everything redraws twice a second, as an online hike's screen
+ * does with its ping and the answer, so a wait a redraw starts over never runs
+ * out here either (93-co-op-continue-and-resume.md, section 1.4).
  */
-import { useState } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 import { defaultSettings, MINIGAME_BY_ID } from '../../minigames/catalog';
 import { spotHiker, testPack } from '../../minigames/hikers';
 import { PASS_AND_PLAY, pretendHikers, pretendTeams } from '../../minigames/coopTest';
@@ -35,8 +38,31 @@ import { Stage } from '../stage/Stage';
 /** `&countin=3`, `2`, `1` or `go`: the step to stay on. */
 const HOLD: Readonly<Record<string, number>> = { '3': 0, '2': 1, '1': 2, go: 3 };
 
+/** The keys that say how the page opens the game: never handed to it as settings. */
+const NOT_SETTINGS = [
+  'game',
+  'tier',
+  'hikers',
+  'seed',
+  'demo',
+  'countin',
+  'popup',
+  'coop',
+  'redraw',
+];
+
+/** `&redraw=1`: how often everything redraws, ms (online: the ping, then its answer). */
+const REDRAW_MS = 500;
+
 export function DebugMinigame({ hash }: { hash: string }) {
   const p = hashParams(hash);
+  const redraws = p.get('redraw') === '1';
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    if (!redraws) return;
+    const id = window.setInterval(redraw, REDRAW_MS);
+    return () => window.clearInterval(id);
+  }, [redraws]);
   const id = p.get('game') ?? 'resourceMemory';
   const info = MINIGAME_BY_ID.get(id);
   const Game = PUZZLES[id];
@@ -53,11 +79,7 @@ export function DebugMinigame({ hash }: { hash: string }) {
   // The four default colors, in order (58, section 19).
   const hikers = ids.map((h, i) => ({ ...spotHiker(h, i), pack: testPack(seed, h) }));
   // Anything else in the hash is a setting: &skin=rattlesnake, &floor=hot, &animal=bear.
-  const extra = Object.fromEntries(
-    [...p.entries()].filter(
-      ([k]) => !['game', 'tier', 'hikers', 'seed', 'demo', 'countin', 'popup', 'coop'].includes(k),
-    ),
-  );
+  const extra = Object.fromEntries([...p.entries()].filter(([k]) => !NOT_SETTINGS.includes(k)));
   const settings = {
     ...defaultSettings(info),
     ...extra,

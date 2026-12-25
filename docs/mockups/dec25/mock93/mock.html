@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: 'EditUndo'; src: url(edit-undo.ttf); }
+@font-face { font-family: 'Alfa'; src: url(alfa.woff2); }
+@font-face { font-family: 'DMS'; src: url(dmsans.woff2); font-weight: 100 1000; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { width: 1600px; height: 1000px; position: relative; overflow: hidden; background: #111; }
+.bg { position: absolute; inset: 0; width: 1600px; height: 1000px; }
+.abs { position: absolute; }
+.px { font-family: 'EditUndo', monospace; letter-spacing: 0.08em; text-transform: uppercase; }
+.slab { font-family: 'Alfa', serif; }
+.body { font-family: 'DMS', sans-serif; }
+.ink { color: #2b2520; }
+.teal { color: #2e7a68; }
+
+/* The top window, redrawn for Continue a Hike */
+.win { left: 124px; top: 14px; width: 1352px; height: 759px; background: #f3ead6; }
+.kicker { left: 34px; top: 27px; font-size: 13px; }
+.title { left: 32px; top: 46px; font-size: 52px; line-height: 1; }
+.col { left: 33px; top: 113px; width: 400px; height: 620px; display: flex; flex-direction: column; gap: 22px; }
+.save { position: relative; height: 192px; border: 3px solid #2b2520; box-shadow: 0 7px 0 #2b2520; color: #fff6e4; padding: 20px 22px 0 26px; overflow: hidden; }
+.save .mark { position: absolute; left: 26px; top: 24px; width: 56px; height: 56px; }
+.save .name { position: absolute; left: 112px; top: 18px; font-size: 40px; text-shadow: 0 3px 0 rgba(0,0,0,.22); }
+.save .line { position: absolute; left: 26px; top: 108px; font-size: 14px; }
+.save .who { position: absolute; left: 26px; bottom: 18px; display: flex; gap: 14px; font-size: 13px; align-items: center; }
+.save .who i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 2px #fff6e4; margin-right: 7px; vertical-align: -2px; }
+.save .thumb { position: absolute; right: 16px; top: 18px; width: 118px; height: 78px; border: 2px solid rgba(255,246,228,.85); background-size: cover; background-position: center 60%; }
+.save .tag { position: absolute; right: 16px; bottom: 16px; font-size: 11px; padding: 4px 8px 2px; background: rgba(43,37,32,.55); }
+.picked { outline: 5px solid #e9b44c; outline-offset: 4px; }
+.picked::after { content: ''; position: absolute; right: -3px; top: 50%; margin-top: -10px; border: 10px solid transparent; border-left: 10px solid #e9b44c; transform: translateX(10px); }
+.empty { height: 192px; border: 3px dashed #b9ae98; color: #8e8471; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 34px; font-size: 16px; line-height: 1.35; }
+.empty b { color: #2b2520; font-weight: 600; }
+
+.pane { left: 459px; top: 113px; width: 860px; height: 620px; background: #fbf5e6; border: 3px solid #2b2520; box-shadow: 0 7px 0 #2b2520; }
+.pname { left: 20px; top: 14px; font-size: 46px; color: #c1502e; }
+.pslot { right: 22px; top: 30px; font-size: 13px; color: #6b6253; }
+.pline { left: 22px; top: 72px; font-size: 17px; color: #2b2520; }
+.stats { left: 20px; top: 112px; width: 816px; display: flex; gap: 12px; }
+.stat { flex: 1; height: 74px; border: 2px solid #e2d6bd; background: #fff9ec; padding: 12px 14px; position: relative; }
+.stat .k { font-size: 10px; color: #6b6253; }
+.stat .v { font-size: 22px; margin-top: 4px; font-family: 'Alfa', serif; letter-spacing: 0; text-transform: none; color: #2b2520; }
+.stat .s { position: absolute; left: 92px; top: 40px; font-size: 12px; color: #6b6253; font-family: 'DMS'; text-transform: none; letter-spacing: 0; }
+.map { left: 20px; top: 202px; width: 816px; height: 284px; border: 3px solid #2b2520; background-size: cover; background-position: center 55%; }
+.map .cap { position: absolute; left: 10px; bottom: 8px; font-size: 12px; color: #fff6e4; text-shadow: 0 2px 0 rgba(0,0,0,.6); }
+.map .pin { position: absolute; padding: 5px 10px 3px; font-size: 11px; color: #fff6e4; background: #1f1b17; border: 2px solid #fff6e4; }
+.map .dot { position: absolute; width: 18px; height: 18px; border-radius: 50%; background: #fff6e4; border: 4px solid #c1502e; }
+.brow { left: 20px; top: 514px; width: 816px; height: 64px; }
+.btn { position: absolute; height: 58px; border: 3px solid #2b2520; box-shadow: 0 6px 0 #2b2520; font-family: 'Alfa', serif; font-size: 24px; display: flex; align-items: center; justify-content: center; gap: 12px; }
+.back { left: 0; top: 0; width: 128px; background: #fff9ec; color: #2b2520; }
+.done { right: 0; top: 0; width: 198px; background: #2f6fa8; color: #fff6e4; }
+.mid { left: 140px; right: 210px; top: 22px; text-align: center; font-size: 12px; color: #4b4337; }
+
+/* The co-op panel's middle and boxes */
+.mid-cover { left: 432px; top: 824px; width: 372px; height: 150px; background: #f2e8d3; }
+.ctl { position: absolute; display: flex; align-items: center; gap: 16px; }
+.ctl .lab { font-size: 11px; color: #4b4337; width: 46px; }
+.seg { display: flex; border: 3px solid #2b2520; height: 32px; }
+.seg span { padding: 0 12px; display: flex; align-items: center; font-size: 11px; color: #8e8471; background: #fbf5e6; }
+.seg span + span { border-left: 2px solid #2b2520; }
+.seg .on { background: #2e7a68; color: #fff6e4; }
+.seg .off { color: #b5ab97; }
+.help { position: absolute; left: 0; top: 98px; width: 372px; font-size: 15.5px; line-height: 1.35; color: #4b4337; }
+
+.boxes-cover { left: 806px; top: 830px; width: 660px; height: 148px; background: #f2e8d3; }
+.box { position: absolute; top: 836px; width: 148px; height: 126px; border: 3px solid #2b2520; box-shadow: 0 6px 0 #2b2520; color: #fff6e4; text-align: center; }
+.box img { width: 58px; height: 58px; border-radius: 50%; border: 3px solid #fff6e4; margin-top: 10px; object-fit: cover; background: #f2e8d3; }
+.box .n { font-size: 13px; margin-top: 6px; }
+.box .p { font-size: 10px; margin-top: 3px; opacity: .9; }
+.box.away { background: repeating-linear-gradient(135deg, #4a8fd4 0 10px, #5a9bdc 10px 20px); }
+.box .chip { position: absolute; right: 6px; top: 6px; font-size: 9px; padding: 3px 5px 1px; background: #2b2520; color: #fff6e4; }
+
+/* The clearing */
+.lbl-cover { left: 948px; top: 312px; width: 162px; height: 46px; }
+.lbl { position: absolute; padding: 6px 9px 4px; font-size: 11.5px; line-height: 1.55; color: #22301c; background: #c9d6a8; border: 2px solid #22301c; text-align: center; white-space: nowrap; }
+.toast { position: absolute; padding: 5px 13px 3px; font-size: 19px; line-height: 1.2; color: #1d2918; background: #e9b44c; border: 2px solid #1d2918; border-radius: 4px; white-space: nowrap; }
+.start { position: absolute; left: 1286px; top: 312px; width: 280px; height: 48px; background: #e9b44c; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #1d2918; }
+.ro { position: absolute; font-size: 12px; color: #6b6253; }
+.note { position: absolute; font-size: 13px; color: #6b6253; }
+</style>
+</head>
+<body>
+<script>
+const V = new URLSearchParams(location.search).get('v') || 'host';
+const H = [];
+const put = (s) => H.push(s);
+const hardMark = '<svg class="mark" viewBox="0 0 56 56"><path d="M28 6 L52 50 L4 50 Z" fill="#fff6e4"/></svg>';
+const medMark = '<svg class="mark" viewBox="0 0 56 56"><rect x="8" y="8" width="40" height="40" fill="#fff6e4"/></svg>';
+
+if (V === 'trailhead') {
+  put('<img class="bg" src="lobby.png">');
+  // the board's label: continuing
+  put('<div class="abs lbl-cover" style="background:#a8b886"></div>');
+  put('<div class="lbl px" style="left:936px;top:308px">CONTINUING · HARD · DAY 4<br>WYATT 2 · MOM 2</div>');
+  put('<div class="start px">CONTINUE HIKE</div>');
+  put('<div class="toast px" style="left:50%;transform:translateX(-50%);top:262px;margin-left:-180px">WYATT PICKED A SAVED HIKE · HARD · DAY 4</div>');
+} else {
+  put('<img class="bg" src="board.png">');
+  if (V !== 'new') {
+    const joiner = V === 'joiner';
+    put('<div class="abs win">');
+    put(`<div class="abs kicker px teal">ONLINE · ROOM MAPLE 42 · WYATT’S SLOT 1 · CONTINUING</div>`);
+    put('<div class="abs title slab ink">Continue a Hike</div>');
+    put('<div class="abs col">');
+    put(`<div class="save picked" style="background:#c1502e">${hardMark}<div class="name slab">Slot 1</div><div class="line px">HARD · DAY 4 · AFTERNOON</div><div class="thumb" style="background-image:url(borealForest.webp)"></div><div class="who px"><span><i style="background:#e2683c"></i>WYATT</span><span><i style="background:#4a8fd4"></i>MOM</span></div></div>`);
+    put(`<div class="save" style="background:#2f6fa8">${medMark}<div class="name slab">Slot 3</div><div class="line px">MEDIUM · DAY 1 · MORNING</div><div class="thumb" style="background-image:url(meadow.webp)"></div><div class="who px"><span><i style="background:#e2683c"></i>WYATT</span><span><i style="background:#4a8fd4"></i>MOM</span><span><i style="background:#9a5bd0"></i>JESS</span></div><div class="tag px">JESS ISN’T HERE</div></div>`);
+    if (joiner) put('<div class="empty body"><p>You have an online hike with Wyatt in your <b>Slot 2</b>. To play it, host a room and pick it here.</p></div>');
+    else put('<div class="empty body"><p>Only online hikes are here.</p></div>');
+    put('</div>');
+    // the picked one
+    put('<div class="abs pane">');
+    put('<div class="abs pname slab">Hard</div>');
+    put('<div class="abs pslot px">SLOT 1 · LAST PLAYED DEC 24</div>');
+    put('<div class="abs pline body">Day 4, Afternoon, in the Boreal Forest (biome 2 of 3).</div>');
+    put('<div class="abs stats">'
+      + '<div class="stat px"><div class="k">HIKERS</div><div class="v">4</div><div class="s">1 knocked out</div></div>'
+      + '<div class="stat px"><div class="k">LENGTH</div><div class="v">Full</div><div class="s" style="left:92px">3 biomes</div></div>'
+      + '<div class="stat px"><div class="k">CAPS</div><div class="v">23</div><div class="s">in the pouch</div></div>'
+      + '</div>');
+    put('<div class="abs map" style="background-image:url(borealForest.webp)"><div class="cap px">BOREAL FOREST · BIOME 2</div></div>');
+    put('<div class="abs brow">');
+    if (joiner) {
+      put('<div class="abs mid px" style="left:0;right:0">ONLY THE HOST, WYATT, CAN CHANGE THESE</div>');
+    } else {
+      put('<div class="btn back">◀ Back</div><div class="abs mid px">EVERYONE SEES THESE ON THE BOARD</div><div class="btn done">DONE ▶</div>');
+    }
+    put('</div></div>');
+    put('<div class="abs" style="left:1286px;top:18px;width:48px;height:52px;border:3px solid #2b2520;display:flex;align-items:center;justify-content:center;font:400 30px DMS;color:#2b2520;background:#f3ead6">✕</div>');
+    put('</div>');
+  }
+  // co-op panel middle
+  put('<div class="abs mid-cover">');
+  put('<div class="ctl" style="left:10px;top:12px"><span class="lab px">MODE</span><span class="seg px"><span class="on">CO-OP</span><span class="off">VERSUS · LATER</span></span></div>');
+  const cont = V !== 'new';
+  put(`<div class="ctl" style="left:10px;top:54px"><span class="lab px">HIKE</span><span class="seg px"><span class="${cont ? '' : 'on'}">NEW HIKE</span><span class="${cont ? 'on' : ''}">CONTINUE · 2</span></span></div>`);
+  put(`<div class="help body">${cont ? 'The save keeps who plays which hiker.' : 'Click a box to give that hiker to the next player, or leave it empty.'}</div>`);
+  put('</div>');
+  if (V !== 'new') {
+    put('<div class="abs boxes-cover"></div>');
+    const boxes = [
+      ['finn', 'FINN', 'WYATT', '#e2683c'],
+      ['ellie', 'ELLIE', 'WYATT', '#e2683c'],
+      ['gdog', 'GDOG', 'MOM', '#4a8fd4'],
+      ['wink', 'WINK', 'MOM', '#4a8fd4'],
+    ];
+    boxes.forEach(([id, n, p, c], i) => {
+      const out = id === 'wink';
+      put(`<div class="box px" style="left:${808 + i * 162}px;background:${c}"><img src="${id}.webp" style="${out ? 'filter:grayscale(1);opacity:.8' : ''}"><div class="n">${n}</div><div class="p">${p}</div>${out ? '<span class="chip">OUT</span>' : ''}</div>`);
+    });
+  }
+}
+document.body.insertAdjacentHTML('beforeend', H.join(''));
+</script>
+</body>
+</html>
