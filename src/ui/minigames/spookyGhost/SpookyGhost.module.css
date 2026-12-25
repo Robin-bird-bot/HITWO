@@ -99,9 +99,44 @@
   }
 }
 
-/* The sanity bar fills red, as in the mockup. */
+/* The sanity bar fills red, as in the mockup. (The gap is for a player's name before it, online.) */
+.sanity {
+  margin-left: 3px;
+}
+
 .sanity > span {
   background: #c8423a !important;
+}
+
+/* Online: the other players' sanity, a row of bars between the HUD and the field. */
+.others {
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  top: 20.5px;
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  pointer-events: none;
+}
+
+.others > span {
+  gap: 3px;
+  height: 7px;
+  padding: 0 3px;
+  font-size: 3.6px;
+}
+
+.others i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+}
+
+.others .sanity {
+  width: 36px;
+  height: 3px;
+  margin-left: 0;
 }
 
 /* Each hiker's finds, in their color. */

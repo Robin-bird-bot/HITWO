@@ -20,11 +20,12 @@ import {
   ledgeX,
   spikesOut,
   throwToward,
+  viewOf,
   type FloorIsLavaState,
+  type LavaAction,
 } from './logic';
 
 const FL = BALANCE.minigames.floorIsLava;
-export type LavaAction = { dir: number } | 'jump' | { throw: { x: number; y: number } };
 
 /** Where to throw now: at the nearest foe in range, led by its speed; or nowhere. */
 export function aimAt(s: FloorIsLavaState): { x: number; y: number } | null {
@@ -103,4 +104,21 @@ export function floorIsLavaBot(
     }
   }
   return dir !== s.dir ? { dir } : null;
+}
+
+/** Online, for a player who's gone: the same, starting afresh with each of their hikers. */
+export function floorIsLavaSeatBot(
+  s: FloorIsLavaState,
+  seat: number,
+  mem: Record<string, unknown>,
+  rng: RngState,
+): LavaAction | null {
+  const at = s.climbers?.[seat]?.turns.at;
+  if (at === undefined) return null;
+  if (mem.at !== at) {
+    delete mem.target;
+    delete mem.wait;
+    mem.at = at;
+  }
+  return floorIsLavaBot(viewOf(s, seat), mem, rng);
 }

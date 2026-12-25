@@ -973,6 +973,10 @@ function onMsg(s: SessionState, conn: number, msg: Msg, now: number): Step {
     case 'mg':
     case 'mgIs':
     case 'mgLive':
+    case 'galHikers':
+    case 'galPlay':
+    case 'galStop':
+    case 'gal':
       return same;
   }
 }
@@ -1024,7 +1028,22 @@ export type PosListener = (pos: Extract<Msg, { t: 'pos' }>, at: number, seat: nu
 /** The hike's own messages (87, section 5.1): the reducer doesn't need them. */
 export type HikeMsg = Extract<
   Msg,
-  { t: 'act' | 'applied' | 'refused' | 'fp' | 'state' | 'nudge' | 'mg' | 'mgIs' | 'mgLive' }
+  {
+    t:
+      | 'act'
+      | 'applied'
+      | 'refused'
+      | 'fp'
+      | 'state'
+      | 'nudge'
+      | 'mg'
+      | 'mgIs'
+      | 'mgLive'
+      | 'galHikers'
+      | 'galPlay'
+      | 'galStop'
+      | 'gal';
+  }
 >;
 const HIKE_MSGS = new Set<Msg['t']>([
   'act',
@@ -1036,6 +1055,11 @@ const HIKE_MSGS = new Set<Msg['t']>([
   'mg',
   'mgIs',
   'mgLive',
+  // The Gallery with friends goes by the same frames.
+  'galHikers',
+  'galPlay',
+  'galStop',
+  'gal',
 ]);
 const isHikeMsg = (m: Msg): m is HikeMsg => HIKE_MSGS.has(m.t);
 

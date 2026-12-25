@@ -3,7 +3,18 @@
  * back) while the elk is far away; otherwise waits.
  */
 import { playing } from '../quick/turns';
-import { COLS, DIRS, FENCE, OPEN, ROWS, onEdge, type CorralState, type Dir } from './logic';
+import {
+  canStep,
+  COLS,
+  DIRS,
+  FENCE,
+  OPEN,
+  ROWS,
+  onEdge,
+  viewOf,
+  type CorralState,
+  type Dir,
+} from './logic';
 
 const open = (s: CorralState, x: number, y: number) =>
   x > 0 && y > 0 && x < COLS - 1 && y < ROWS - 1 && s.cells[y * COLS + x] === OPEN;
@@ -56,4 +67,17 @@ export function corralBot(s: CorralState, mem: Record<string, unknown>): Dir | n
   const ny = y + DIRS[d][1];
   if (s.cells[ny * COLS + nx] === FENCE && s.rope.length) mem.plan = [];
   return d;
+}
+
+/** Online, for a player who's gone: the same, round anyone's rope that's in the way. */
+export function corralSeatBot(
+  s: CorralState,
+  seat: number,
+  mem: Record<string, unknown>,
+): Dir | null {
+  if (!s.ropers?.[seat]) return null;
+  const v = viewOf(s, seat);
+  const d = corralBot(v, mem);
+  if (d === null || canStep(v, d)) return d;
+  return ([1, 3, 2, 0] as const).map((k) => ((d + k) % 4) as Dir).find((w) => canStep(v, w)) ?? d;
 }

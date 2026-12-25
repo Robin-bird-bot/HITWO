@@ -15,14 +15,21 @@
  * tap picks what's under it), or Dark + windy. In Phone mode the dark
  * modes' light is the pop-up's pick (60-phone-controls.md, section 8.1):
  * FINGER (above the finger) or STICK (the right stick).
+ *
+ * Online (88-minigames-online.md, section 6): everyone searches this scene
+ * at once, each with their own light. What someone found pops in a ring of
+ * their color, and its slot keeps it.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useClockTicks } from '../sound';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
+import { speedOf } from '../../../minigames/customMods';
 import {
   atRisk,
+  cardUp,
   click,
+  FIND_OBJECT_RULES,
   isDark,
   isWindy,
   leftToFind,
@@ -31,6 +38,7 @@ import {
   nextRound,
   positionAt,
   result,
+  ROUND_PAUSE_SEC,
   SNACK_SIZE,
   tick,
   type Mode,
@@ -46,6 +54,8 @@ import styles from './FindObject.module.css';
 import { prepNumber } from '../../../minigames/prepare';
 import { frameSec, gameMs, useGameSpeed, useGameSpeedRef } from '../gameClock';
 import { PHONE, PHONE_DARK } from './phoneFindObject';
+import { useOnlinePlay, useSeats } from '../onlinePlay';
+import { useShared } from '../useShared';
 import { useFlashlight } from '../phone/useFlashlight';
 import { usePhoneInput } from '../phone/usePhoneInput';
 import { fromScreen } from '../../app/fromScreen';
@@ -60,6 +70,8 @@ const MODE_LINE: Record<Mode, string> = {
   dark: 'Dark: a flashlight follows the pointer',
   darkWindy: 'Dark + windy',
 };
+/** A found snack pops this long (s; the CSS's `pop`). */
+const POP_SEC = 0.25;
 const MODES: readonly Mode[] = ['still', 'windy', 'dark', 'darkWindy'];
 
 /** The dark line in Phone mode, by the switch's pick (Claude's words: the pointer is gone). */
@@ -86,6 +98,7 @@ export function FindObject({ settings, hikers, seed, onDone, still = false }: Pu
   const reduced = useReducedMotion();
   const sceneRef = useRef<HTMLDivElement>(null);
   const modeSetting = pickOf(settings, 'mode');
+  const seats = useSeats();
   const [game, setGame] = useState(() =>
     newFindObject(
       {
@@ -100,19 +113,35 @@ export function FindObject({ settings, hikers, seed, onDone, still = false }: Pu
         fewer: prepNumber(settings, 'prep.fewer'),
         flashlight: prepNumber(settings, 'prep.flashlight') > 0,
         ...(settings.skin === 'fossils' ? { skin: 'fossils' as const } : {}),
+        ...(seats ? { seats } : {}),
       },
       hikers.map((h) => h.id),
       seed,
     ),
   );
+  const shared = useShared(game, setGame, FIND_OBJECT_RULES, speedOf(settings));
+  const online = useOnlinePlay();
+  const { live } = game;
   const snack = snackIn(game.skin);
-  /** The round's card, then the field: seconds since the round's clock started. */
-  const [intro, setIntro] = useState(!still);
-  const [t, setT] = useState(0);
+  /** The round's card, then the field: seconds since the round's clock started. (Online, the game keeps both.) */
+  const [ownIntro, setIntro] = useState(!still);
+  const [ownT, setT] = useState(0);
+  const intro = live ? cardUp(game) : ownIntro;
+  const t = live ? live.t : ownT;
   const [light, setLight] = useState<{ x: number; y: number }>({ x: 160, y: 120 });
-  const [flash, setFlash] = useState<{ index: number; n: number } | null>(null);
-  const [popped, setPopped] = useState<number[]>([]);
-  const [shake, setShake] = useState(0);
+  const [ownFlash, setFlash] = useState<{ index: number; n: number } | null>(null);
+  const [ownPopped, setPopped] = useState<number[]>([]);
+  const [ownShake, setShake] = useState(0);
+  const flash = !live
+    ? ownFlash
+    : live.wrongItem === null
+      ? null
+      : { index: live.wrongItem, n: live.wrong };
+  const popped = live ? live.finds.flatMap((f) => (t - f.at < POP_SEC ? [f.item] : [])) : ownPopped;
+  const shake = live ? live.wrong : ownShake;
+  /** Online: the color of whoever found something. */
+  const finderColor = (found: { by: number } | undefined) =>
+    online?.players.find((p) => p.seat === found?.by)?.color;
   const press = useRef<{ x: number; y: number } | null>(null);
   const reported = useRef(false);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
@@ -120,18 +149,19 @@ export function FindObject({ settings, hikers, seed, onDone, still = false }: Pu
   // The round's card, then the clock.
   const clockSpeed = useGameSpeed();
   useEffect(() => {
-    if (!intro) return;
+    if (!ownIntro || shared.on) return;
     const id = window.setTimeout(() => setIntro(false), gameMs(F.introMs, clockSpeed));
     return () => window.clearTimeout(id);
-  }, [intro, clockSpeed]);
+  }, [ownIntro, shared.on, clockSpeed]);
 
   // The clock (and the wind): a frame loop while a round is on.
   const running = !intro && game.phase === 'playing' && !still;
   useClockTicks(game.timeLeft, running);
   // The game's clock: Slower Minigames slows it (56, section 9.7).
   const speed = useGameSpeedRef();
+  const ticking = running && !shared.on;
   useEffect(() => {
-    if (!running) return;
+    if (!ticking) return;
     let last = performance.now();
     let frame = requestAnimationFrame(function step(now) {
       const dt = frameSec(now - last, speed.current);
@@ -141,11 +171,11 @@ export function FindObject({ settings, hikers, seed, onDone, still = false }: Pu
       frame = requestAnimationFrame(step);
     });
     return () => cancelAnimationFrame(frame);
-  }, [running, speed]);
+  }, [ticking, speed]);
 
   // A round ended: a moment to see who went out, then the next round's card.
   useEffect(() => {
-    if (game.phase !== 'roundOver' || still) return;
+    if (game.phase !== 'roundOver' || still || shared.on) return;
     // real time: a pause between rounds, with no clock running.
     const id = window.setTimeout(() => {
       setGame((s) => nextRound(s));
@@ -153,9 +183,9 @@ export function FindObject({ settings, hikers, seed, onDone, still = false }: Pu
       setPopped([]);
       setFlash(null);
       setIntro(true);
-    }, 1800);
+    }, ROUND_PAUSE_SEC * 1000);
     return () => window.clearTimeout(id);
-  }, [game.phase, still]);
+  }, [game.phase, still, shared.on]);
 
   // The end: a moment to see it, then the results.
   useEffect(() => {
@@ -170,6 +200,10 @@ export function FindObject({ settings, hikers, seed, onDone, still = false }: Pu
 
   const pickScene = (p: { x: number; y: number }) => {
     if (!running) return;
+    if (shared.on) {
+      shared.act({ x: p.x, y: p.y });
+      return;
+    }
     const out = click(game, p, t, isDark(game.mode) ? p : undefined);
     setGame(out.state);
     if (out.outcome === 'found' && out.index !== null) setPopped((list) => [...list, out.index!]);
@@ -242,6 +276,7 @@ export function FindObject({ settings, hikers, seed, onDone, still = false }: Pu
             const at = positionAt(game, item, t);
             const gone = item.found && (reduced || !popped.includes(i));
             if (gone) return null;
+            const by = finderColor(live?.finds.find((f) => f.item === i));
             return (
               <img
                 key={`${game.round}-${i}`}
@@ -250,7 +285,13 @@ export function FindObject({ settings, hikers, seed, onDone, still = false }: Pu
                 src={snack(item.snack)}
                 alt=""
                 draggable={false}
-                style={{ left: at.x, top: at.y, width: SNACK_SIZE, height: SNACK_SIZE }}
+                style={{
+                  left: at.x,
+                  top: at.y,
+                  width: SNACK_SIZE,
+                  height: SNACK_SIZE,
+                  ...(by ? { borderRadius: '50%', boxShadow: `0 0 0 1.5px ${by}` } : {}),
+                }}
                 onAnimationEnd={() => setPopped((list) => list.filter((x) => x !== i))}
               />
             );
@@ -281,11 +322,19 @@ export function FindObject({ settings, hikers, seed, onDone, still = false }: Pu
       {/* FIND: a slot per target, checked when that snack is found. */}
       <div className={`${ui.box} ${styles.find}`}>
         <span className={styles.findWord}>FIND</span>
-        {game.targets.map((name, i) => (
-          <span key={i} className={styles.slot} data-found={game.found[i] || undefined}>
-            <img className={ui.sprite} src={snack(name)} alt={name} draggable={false} />
-          </span>
-        ))}
+        {game.targets.map((name, i) => {
+          const by = finderColor(live?.finds.find((f) => f.slot === i));
+          return (
+            <span
+              key={i}
+              className={styles.slot}
+              data-found={game.found[i] || undefined}
+              style={by ? { boxShadow: `inset 0 0 0 1.5px ${by}` } : undefined}
+            >
+              <img className={ui.sprite} src={snack(name)} alt={name} draggable={false} />
+            </span>
+          );
+        })}
       </div>
       <div className={`${ui.box} ${styles.roundBox}`}>
         R {game.round}/{game.rounds}

@@ -14,25 +14,38 @@
  * - A sign's post lights up when its tile is lit. Once every trailhead and
  *   every sign are connected at the same moment, everyone walks out
  *   together. The side panel counts the signs and hikers connected now.
+ * - Online (88-minigames-online.md, section 6) the hikers take turns, and
+ *   only the one who's up has their player turning tiles. The others watch,
+ *   and the hiker who's up is lit at their trailhead.
  */
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
+import { speedOf } from '../../../minigames/customMods';
+import { trailMapBot } from '../../../minigames/trailMap/bot';
 import {
+  canTurn,
   gateCell,
   lighting,
   newTrailMap,
   result,
   signsReached,
   timeUp,
+  TRAIL_MAP_RULES,
   trailOrder,
   turn,
+  upNow,
   type Gate,
 } from '../../../minigames/trailMap/logic';
 import { HikerToken } from '../HikerToken';
 import { PixelScreen } from '../PixelScreen';
 import { clock, tierOf, type PuzzleRunProps } from '../puzzleProps';
+import { isPlaying } from '../../online/onlineWords';
+import { useOnlinePlay, useSeats } from '../onlinePlay';
+import { useClockTicks, useTurnSound } from '../sound';
 import { useCountdown } from '../useCountdown';
+import { useSeatBots, useShared } from '../useShared';
+import { useTurnTag } from '../useTurnTag';
 import ui from '../gpsUi.module.css';
 import panel from '../panel.module.css';
 import styles from './TrailMap.module.css';
@@ -58,9 +71,11 @@ export function TrailMap({ settings, hikers, seed, onDone, still = false }: Puzz
     picked === 'off' || extra === 0
       ? picked
       : (picked === 'auto' ? T.tiers[tier].timeSec : picked) + extra;
+  const seats = useSeats();
   const [game, setGame] = useState(() =>
     newTrailMap(
       {
+        ...(seats ? { seats } : {}),
         tier,
         size: numberOr(settings.grid, 'auto'),
         time,
@@ -73,10 +88,25 @@ export function TrailMap({ settings, hikers, seed, onDone, still = false }: Puzz
   );
   /** Each tile's turn as drawn, counted on (so a turn always spins the short way). */
   const [spins, setSpins] = useState(() => game.tiles.map((t) => t.turn));
+  const shared = useShared(game, setGame, TRAIL_MAP_RULES, speedOf(settings));
+  const online = useOnlinePlay();
+  // Online a tile turns from anyone's device: each spins to its new turn the short way.
+  const [spun, setSpun] = useState(game.tiles);
+  if (shared.on && spun !== game.tiles) {
+    setSpun(game.tiles);
+    setSpins(
+      spins.map((v, k) => {
+        const by = (((game.tiles[k]!.turn - v) % 4) + 4) % 4;
+        return v + (by === 3 ? -1 : by);
+      }),
+    );
+  }
   const [cursor, setCursor] = useState<number | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [said, setMessage] = useState<string | null>(null);
   /** Hikers walking their trail out: the tiles, and how far along they are. */
-  const [walks, setWalks] = useState<Record<string, { route: number[]; step: number }>>({});
+  const [walked, setWalks] = useState<Record<string, { route: number[]; step: number }>>({});
+  /** Online: how far along everyone's walk out is. */
+  const [walkStep, setWalkStep] = useState(0);
   const reported = useRef(false);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
 
@@ -88,10 +118,32 @@ export function TrailMap({ settings, hikers, seed, onDone, still = false }: Puzz
   const reached = new Set(signsReached(game));
   const running = !game.over && !still;
 
-  const left$ = useCountdown(game.timeSec, running, () => {
+  const ownLeft = useCountdown(shared.on ? null : game.timeSec, running, () => {
     setGame((s) => timeUp(s));
     setMessage('Time’s up');
   });
+  const left$ = game.online ? game.online.timeLeft : ownLeft;
+  useClockTicks(game.online ? left$ : null, running);
+
+  // Online: whose turn it is, and the end, the same on every device.
+  const who = upNow(game);
+  const mine = canTurn(game, shared.me);
+  useTurnTag(shared.on ? who : undefined);
+  useTurnSound(shared.on && mine ? who : null);
+  useSeatBots(shared, game, game.over, trailMapBot);
+  const out = shared.on ? game.order.filter((id) => game.through[id]) : [];
+  const walks = shared.on
+    ? Object.fromEntries(out.map((id) => [id, { route: trailOrder(game, id), step: walkStep }]))
+    : walked;
+  const message = !shared.on
+    ? said
+    : who !== undefined
+      ? mine
+        ? null
+        : isPlaying(online?.players.find((p) => p.hikers.includes(who))?.name ?? byId(who).name)
+      : out.length
+        ? 'Everyone’s through!'
+        : 'Time’s up';
 
   // The end: a moment to see it, then the results.
   useEffect(() => {
@@ -112,23 +164,26 @@ export function TrailMap({ settings, hikers, seed, onDone, still = false }: Puzz
   useEffect(() => {
     if (!walking) return;
     // real time: the hikers walk out after the game is over.
-    const id = window.setInterval(
-      () =>
-        setWalks((ws) =>
-          Object.fromEntries(
-            Object.entries(ws).map(([k, w]) => [
-              k,
-              { ...w, step: Math.min(w.route.length, w.step + 1) },
-            ]),
-          ),
+    const id = window.setInterval(() => {
+      setWalkStep((k) => k + 1);
+      setWalks((ws) =>
+        Object.fromEntries(
+          Object.entries(ws).map(([k, w]) => [
+            k,
+            { ...w, step: Math.min(w.route.length, w.step + 1) },
+          ]),
         ),
-      T.walkSecPerTile * 1000,
-    );
+      );
+    }, T.walkSecPerTile * 1000);
     return () => window.clearInterval(id);
   }, [walking]);
 
   const turnTile = (cell: number, dir: 1 | -1) => {
     if (!running || game.tiles[cell]?.locked) return;
+    if (shared.on) {
+      if (mine) shared.act({ cell, dir });
+      return;
+    }
     const next = turn(game, cell, dir);
     setSpins((sp) => sp.map((v, i) => (i === cell ? v + dir : v)));
     const newly = next.order.filter((id) => next.through[id] && !game.through[id]);
@@ -353,7 +408,9 @@ export function TrailMap({ settings, hikers, seed, onDone, still = false }: Puzz
             <HikerToken
               hiker={byId(id)}
               size={16}
-              state={game.through[id] ? 'safe' : game.over ? 'out' : 'waiting'}
+              state={
+                game.through[id] ? 'safe' : game.over ? 'out' : id === who ? 'current' : 'waiting'
+              }
             />
           </span>
         );

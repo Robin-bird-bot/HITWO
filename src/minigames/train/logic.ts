@@ -26,15 +26,23 @@
  *   with nobody left, or whose hikers still in all have their grabs, skips
  *   the rest of their part (the clock is that much shorter); nobody left in
  *   the parts to come: it ends.
+ * - **Online** (88-minigames-online.md, section 2): a runner per player on
+ *   the same tracks, each with that player's hikers (`runners`). The trains
+ *   are everyone's, and so is the gear: whoever gets there first has it, and
+ *   there's more of it out with more players. Runners pass through each
+ *   other. A player with nobody left, or whose hikers still in all have their
+ *   grabs, is off the tracks, and it goes on for the others.
  */
 import { BALANCE } from '../../config/balance';
 import { int, nextFloat, seedRng, shuffle } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { cutPart, inPart, newRun, partIndexAt, sideOf, type CoopRun, type Side } from '../coop';
 import { passingResult } from '../passing';
+import type { SharedRules } from '../shared';
 import type { MinigameResult, Pay, Tier } from '../types';
 
 const T = BALANCE.minigames.train;
+const ONLINE = BALANCE.online.minigames.train;
 
 export type { Tier };
 export type CarKind = 'boxcar' | 'tanker';
@@ -67,6 +75,21 @@ export interface Train {
   enterAt: number;
   leaveAt: number;
 }
+
+/** Online: what's one player's own, as in the state: their hikers, the one who's up, and their sprite. */
+export type Runner = Pick<
+  TrainState,
+  | 'order'
+  | 'active'
+  | 'switchIn'
+  | 'track'
+  | 'hop'
+  | 'x'
+  | 'run'
+  | 'safeFor'
+  | 'lastGrab'
+  | 'lastHit'
+>;
 
 export interface TrainState {
   tier: Tier;
@@ -109,6 +132,8 @@ export interface TrainState {
    * still until the handoff's CONTINUE.
    */
   coop?: CoopRun;
+  /** Online: each player's runner, by seat (the sprite above isn't used; see `runnerOf`). */
+  runners?: Readonly<Record<number, Runner>>;
   rng: RngState;
 }
 
@@ -128,7 +153,60 @@ export interface TrainOptions {
   brighter?: number;
   /** Pass and play (72, section 7.3): each hiker's player; the clock is split between them. */
   coop?: Readonly<Record<string, Side>>;
+  /** Online: each hiker's player's seat. */
+  seats?: Readonly<Record<string, number>>;
 }
+
+/** Online: everyone on the middle track, apart. */
+function startRunners(
+  s: TrainState,
+  seats: Readonly<Record<string, number>>,
+): Record<number, Runner> {
+  const lines: Record<number, string[]> = {};
+  for (const id of s.order) (lines[seats[id] ?? 0] ??= []).push(id);
+  const all = Object.entries(lines);
+  return Object.fromEntries(
+    all.map(([seat, order], k) => [
+      seat,
+      {
+        ...ownOf(s),
+        order,
+        active: order[0]!,
+        x: s.x + (k - (all.length - 1) / 2) * ONLINE.apart,
+      },
+    ]),
+  );
+}
+
+/** What's a player's own in a game seen as theirs (`runnerOf`). */
+const ownOf = (s: TrainState): Runner => ({
+  order: s.order,
+  active: s.active,
+  switchIn: s.switchIn,
+  track: s.track,
+  x: s.x,
+  run: s.run,
+  safeFor: s.safeFor,
+  ...(s.hop ? { hop: s.hop } : {}),
+  ...(s.lastGrab ? { lastGrab: s.lastGrab } : {}),
+  ...(s.lastHit ? { lastHit: s.lastHit } : {}),
+});
+
+/** The game as one player has it: the tracks, with their own hikers and sprite (on one device, the game). */
+export const runnerOf = (s: TrainState, seat: number): TrainState =>
+  s.runners?.[seat] ? { ...s, ...s.runners[seat] } : s;
+
+/** Everyone on the tracks' own game, in seat order (on one device, the game). */
+export const runnersIn = (s: TrainState): TrainState[] =>
+  s.runners
+    ? Object.keys(s.runners)
+        .map((seat) => runnerOf(s, Number(seat)))
+        .filter((r) => !offTracks(r))
+    : [s];
+
+/** Online: a player with nobody left, or nothing left to grab, is off the tracks. */
+export const offTracks = (r: TrainState): boolean =>
+  !!r.runners && stillIn(r).length === passers(r).length;
 
 export function newTrain(
   options: TrainOptions,
@@ -170,6 +248,7 @@ export function newTrain(
     ...(options.coop ? { coop: newRun(options.coop, lengthSec, order) } : {}),
     rng: seedRng(seed),
   };
+  if (options.seats) s.runners = startRunners(s, options.seats);
   // The first gear is out from the start.
   return dropGear(s, s.rng);
 }
@@ -216,20 +295,26 @@ export const trackBusy = (s: TrainState, track: number): boolean =>
 export const fromSprite = (s: TrainState, track: number, x: number): number =>
   Math.hypot(x - s.x, (track - spriteAt(s)) * T.trackGap);
 
+/** How much gear is out at a time: [2], and online more for each player after the first who's on the tracks. */
+const gearOut = (s: TrainState): number =>
+  T.gearOut + ONLINE.moreGear * Math.max(0, runnersIn(s).length - 1);
+
 /**
  * New gear until [2] are out, each on a track with no train warned or
- * passing, not right next to the sprite or other gear. Where there's no such
+ * passing, not right next to a sprite or other gear. Where there's no such
  * spot now, it tries again next moment.
  */
 function dropGear(s: TrainState, rng: RngState): TrainState {
   let out = s;
   const free = Array.from({ length: s.tracks }, (_, k) => k).filter((k) => !trackBusy(s, k));
   if (!free.length) return s;
-  for (let tries = 0; out.gear.length < T.gearOut && tries < 40; tries++) {
+  const sprites = runnersIn(s);
+  const most = gearOut(s);
+  for (let tries = 0; out.gear.length < most && tries < 40; tries++) {
     const track = free[int(rng, 0, free.length - 1)]!;
     const x = T.gearMargin + nextFloat(rng) * (WIDTH - 2 * T.gearMargin);
     const kind = GEAR_KINDS[int(rng, 0, GEAR_KINDS.length - 1)]!;
-    if (fromSprite(out, track, x) < T.gearFar) continue;
+    if (sprites.some((r) => fromSprite(r, track, x) < T.gearFar)) continue;
     if (out.gear.some((g) => Math.hypot(g.x - x, (g.track - track) * T.trackGap) < T.gearFar))
       continue;
     out = {
@@ -350,21 +435,9 @@ function spawn(s: TrainState, rng: RngState): TrainState {
   return { ...s, nextTrain: s.time + 0.2 };
 }
 
-/** Time passes: switching, running and hops, grabs, trains, hits and the clock. */
-export function tick(s0: TrainState, dt: number): TrainState {
-  // Pass and play: still while the device passes.
-  if (s0.over || s0.coop?.wait) return s0;
-  const rng = [...s0.rng] as RngState;
-  let s: TrainState = { ...s0, rng, time: s0.time + dt, safeFor: Math.max(0, s0.safeFor - dt) };
-  // Pass and play: a new part starts (and stands still for the handoff).
-  if (s.coop) {
-    const at = partIndexAt(s.coop.parts, s.time);
-    if (at > s.coop.at) {
-      s = startPart(s, at);
-      if (s.over || s.coop?.wait) return s;
-    }
-  }
-
+/** The sprite's hikers switch, it runs along its track, and a hop lands. */
+function moveSprite(s0: TrainState, dt: number): TrainState {
+  let s = s0;
   // Switching hikers.
   const next = nextInLine(s, s.active);
   if (next) {
@@ -381,46 +454,74 @@ export function tick(s0: TrainState, dt: number): TrainState {
     s = { ...s, track: s.hop.to };
     delete s.hop;
   }
+  return s;
+}
 
-  // Trains come and go.
-  s = { ...s, trains: s.trains.filter((tr) => s.time <= tr.leaveAt) };
-  if (s.time >= s.nextTrain) s = spawn(s, rng);
+/** Trains come and go. */
+function moveTrains(s0: TrainState, rng: RngState): TrainState {
+  const s = { ...s0, trains: s0.trains.filter((tr) => s0.time <= tr.leaveAt) };
+  return s.time >= s.nextTrain ? spawn(s, rng) : s;
+}
 
-  // Gear the sprite reaches is grabbed for the active hiker; more drops.
+/** Gear the sprite reaches is grabbed for the active hiker. */
+function grabGear(s: TrainState): TrainState {
   const here = spriteTrack(s);
   const got = s.gear.find((g) => g.track === here && Math.abs(g.x - s.x) <= T.grabReach);
-  if (got) {
-    s = {
-      ...s,
-      gear: s.gear.filter((g) => g !== got),
-      grabs: { ...s.grabs, [s.active]: (s.grabs[s.active] ?? 0) + 1 },
-      lastGrab: { hikerId: s.active, at: s.time, x: got.x, track: got.track, kind: got.kind },
-    };
-  }
-  if (s.gear.length < T.gearOut) s = dropGear(s, rng);
+  if (!got) return s;
+  return {
+    ...s,
+    gear: s.gear.filter((g) => g !== got),
+    grabs: { ...s.grabs, [s.active]: (s.grabs[s.active] ?? 0) + 1 },
+    lastGrab: { hikerId: s.active, at: s.time, x: got.x, track: got.track, kind: got.kind },
+  };
+}
 
-  // A train at the sprite (its middle, either side) on its track is a hit.
-  if (s.safeFor <= 0) {
-    const track = spriteTrack(s);
-    const hitBy = s.trains.some((tr) => {
-      if (tr.track !== track) return false;
-      const span = trainSpan(tr, s.time);
-      return !!span && span.left < s.x + T.hitHalf && span.right > s.x - T.hitHalf;
-    });
-    if (hitBy) {
-      const who = s.active;
-      const lives = { ...s.lives, [who]: Math.max(0, (s.lives[who] ?? 0) - 1) };
-      s = { ...s, lives, safeFor: T.safeSec, lastHit: { hikerId: who, at: s.time } };
-      if (lives[who] === 0) {
-        const up = nextInLine(s, who);
-        s = up
-          ? { ...s, active: up, switchIn: s.switchSec }
-          : // Pass and play: the part's player has nobody left, so the rest of
-            // their part is skipped and the next part starts now.
-            startPart(skipRest(s), (s.coop?.at ?? 0) + 1);
-        if (s.over || s.coop?.wait) return s;
-      }
+/**
+ * A train at the sprite (its middle, either side) on its track is a hit: the
+ * active hiker's life, and the next hiker takes over from one with none left
+ * (if there is one).
+ */
+function trainHits(s: TrainState): TrainState {
+  if (s.safeFor > 0) return s;
+  const track = spriteTrack(s);
+  const hitBy = s.trains.some((tr) => {
+    if (tr.track !== track) return false;
+    const span = trainSpan(tr, s.time);
+    return !!span && span.left < s.x + T.hitHalf && span.right > s.x - T.hitHalf;
+  });
+  if (!hitBy) return s;
+  const who = s.active;
+  const lives = { ...s.lives, [who]: Math.max(0, (s.lives[who] ?? 0) - 1) };
+  const out = { ...s, lives, safeFor: T.safeSec, lastHit: { hikerId: who, at: s.time } };
+  const up = lives[who] === 0 ? nextInLine(out, who) : undefined;
+  return up ? { ...out, active: up, switchIn: s.switchSec } : out;
+}
+
+/** Time passes: switching, running and hops, grabs, trains, hits and the clock. */
+export function tick(s0: TrainState, dt: number): TrainState {
+  // Pass and play: still while the device passes.
+  if (s0.over || s0.coop?.wait) return s0;
+  if (s0.runners) return tickRunners(s0, dt);
+  const rng = [...s0.rng] as RngState;
+  let s: TrainState = { ...s0, rng, time: s0.time + dt, safeFor: Math.max(0, s0.safeFor - dt) };
+  // Pass and play: a new part starts (and stands still for the handoff).
+  if (s.coop) {
+    const at = partIndexAt(s.coop.parts, s.time);
+    if (at > s.coop.at) {
+      s = startPart(s, at);
+      if (s.over || s.coop?.wait) return s;
     }
+  }
+
+  s = moveTrains(moveSprite(s, dt), rng);
+  s = grabGear(s);
+  if (s.gear.length < gearOut(s)) s = dropGear(s, rng);
+  s = trainHits(s);
+  if ((s.lives[s.active] ?? 0) === 0) {
+    // Nobody's left. Pass and play: the part's player has nobody left, so the
+    // rest of their part is skipped and the next part starts now.
+    s = startPart(skipRest(s), (s.coop?.at ?? 0) + 1);
+    if (s.over || s.coop?.wait) return s;
   }
 
   // The clock runs out, or every hiker still in has their grabs.
@@ -433,6 +534,28 @@ export function tick(s0: TrainState, dt: number): TrainState {
   return s;
 }
 
+/** Online: the same trains and gear for everyone, and each player's runner in turn. */
+function tickRunners(s0: TrainState, dt: number): TrainState {
+  const rng = [...s0.rng] as RngState;
+  let s = moveTrains({ ...s0, rng, time: s0.time + dt }, rng);
+  for (const seat of Object.keys(s0.runners!).map(Number)) {
+    let r = runnerOf(s, seat);
+    if (offTracks(r)) continue;
+    r = moveSprite({ ...r, safeFor: Math.max(0, r.safeFor - dt) }, dt);
+    r = trainHits(grabGear(r));
+    s = {
+      ...s,
+      gear: r.gear,
+      grabs: r.grabs,
+      lives: r.lives,
+      runners: { ...s.runners, [seat]: ownOf(r) },
+    };
+  }
+  const on = runnersIn(s).length;
+  if (s.gear.length < gearOut(s)) s = dropGear(s, rng);
+  return s.time >= s.lengthSec || on === 0 ? { ...s, over: true } : s;
+}
+
 /** A passing challenge: hikers with lives left and their grabs move on; the rest lose Energy. */
 export function result(s: TrainState): MinigameResult {
   const pass = passers(s);
@@ -440,3 +563,20 @@ export function result(s: TrainState): MinigameResult {
   for (const id of s.order) if (!pass.includes(id)) costs[id] = { energy: T.failEnergy };
   return passingResult(s.order, s.tier, pass, costs);
 }
+
+/** What a player can do (88, section 2): hop a track, or run left, right or not at all. */
+export type TrainAct = { hop: -1 | 1 } | { run: -1 | 0 | 1 };
+const act = (s: TrainState, a: TrainAct): TrainState =>
+  'hop' in a ? hop(s, a.hop) : run(s, a.run);
+export const TRAIN_RULES: SharedRules<TrainState, TrainAct> = {
+  sec: 1 / 120,
+  step: tick,
+  act: (s, a, seat) => {
+    if (!s.runners) return act(s, a);
+    if (!s.runners[seat]) return s;
+    const was = runnerOf(s, seat);
+    const now = act(was, a);
+    return now === was ? s : { ...s, runners: { ...s.runners, [seat]: ownOf(now) } };
+  },
+  over: (s) => s.over,
+};

@@ -43,6 +43,18 @@ export const RAFTING_PHONE: PhoneScheme = {
   hint: 'TAP A PADDLE · THE RAFT KEEPS DRIFTING',
 };
 
+/**
+ * Rafting online (88-minigames-online.md, section 2): a player's own paddle
+ * only pushes one way, so only that way's button shows. A tap anywhere is a
+ * stroke of it too.
+ */
+const { left: PADDLE_LEFT, right: PADDLE_RIGHT, ...RAFTING_REST } = RAFTING_PHONE;
+export const RAFTING_PHONES: Readonly<Record<-1 | 0 | 1, PhoneScheme>> = {
+  [-1]: { ...RAFTING_REST, left: PADDLE_LEFT! },
+  0: RAFTING_PHONE,
+  1: { ...RAFTING_REST, right: PADDLE_RIGHT! },
+};
+
 /** Crossing: a tap hops forward (toward the goal at the top); a swipe hops its way. */
 export function crossingHop(gesture: { kind: 'tap' } | { kind: 'swipe'; way: Way }): LaneDir {
   return gesture.kind === 'tap' ? 'up' : (way4(gesture.way) ?? 'up');

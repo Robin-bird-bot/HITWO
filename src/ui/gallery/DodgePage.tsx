@@ -36,6 +36,7 @@ export function DodgePage({
   tier,
   onBack,
   onPlay,
+  friends,
   playing,
 }: {
   record: TileRecord;
@@ -50,6 +51,8 @@ export function DodgePage({
   tier: Tier;
   onBack(): void;
   onPlay(play: Playing): void;
+  /** Playing with friends: everyone's names. */
+  friends?: readonly string[];
   /** The game is being played over the page: its still comes down. */
   playing?: boolean;
 }) {
@@ -106,6 +109,7 @@ export function DodgePage({
       onTier={setPageTier}
       onBack={onBack}
       onPlay={onPlay}
+      {...(friends ? { friends } : {})}
       {...(playing ? { playing } : {})}
     />
   );

@@ -13,14 +13,23 @@
  * - **Modes:** Still (Tier I), Windy (Tier II: everything drifts and wraps
  *   around), Dark (a flashlight follows the pointer: only what's in its
  *   light can be seen and picked), and Dark + windy (Tier III: both).
+ * - **Online** (88-minigames-online.md, section 6): everyone searches the
+ *   same scene at once, each with their own light, and anyone can find
+ *   anything (`live`). The first press gets it. The rounds' cards, the wind
+ *   and the pauses go by the game's own clock there.
  */
 import { BALANCE } from '../../config/balance';
 import { int, nextFloat, seedRng, shuffle } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { passFailResult } from '../lineup';
+import { seatsIn } from '../online';
+import type { SharedRules } from '../shared';
 import type { MinigameResult, Tier } from '../types';
 
 const F = BALANCE.minigames.findObject;
+const ONLINE = BALANCE.online.minigames.findObject;
+/** After a round, how it went shows this long (s). */
+export const ROUND_PAUSE_SEC = 1.8;
 
 export type { Tier };
 export type Mode = 'still' | 'windy' | 'dark' | 'darkWindy';
@@ -92,6 +101,23 @@ export interface FindObjectOptions {
   flashlight?: boolean;
   /** Fossil Dig (47, section 9.1): find fossils, not snacks. */
   skin?: 'fossils';
+  /** Online: each hiker's player's seat. */
+  seats?: Readonly<Record<string, number>>;
+}
+
+/** Online: a round as everyone sees it. */
+export interface LiveRound {
+  /** The players in it (their seats): anyone else only looks on. */
+  seats: number[];
+  /** How long the round's card, or how the round went, still shows (s). */
+  wait: number;
+  /** Seconds since the round's clock started (the wind's). */
+  t: number;
+  /** What was found: which item, the slot it checked, who by (their seat), and when (in `t`). */
+  finds: { item: number; slot: number; by: number; at: number }[];
+  /** Wrong presses this round, and what the last one was on. */
+  wrong: number;
+  wrongItem: number | null;
 }
 
 export interface FindObjectState {
@@ -124,6 +150,7 @@ export interface FindObjectState {
   /** Playing a round; a round just ended (`lost` went out); or the game is over. */
   phase: 'playing' | 'roundOver' | 'over';
   lost: string[];
+  live?: LiveRound;
   rng: RngState;
 }
 
@@ -210,6 +237,10 @@ function startRound(s: FindObjectState, round: number): FindObjectState {
     timeLeft: time,
     phase: 'playing',
     lost: [],
+    // Online: its card first.
+    ...(s.live
+      ? { live: { ...s.live, wait: F.introMs / 1000, t: 0, finds: [], wrong: 0, wrongItem: null } }
+      : {}),
   };
 }
 
@@ -240,6 +271,18 @@ export function newFindObject(
       timeLeft: 0,
       phase: 'playing',
       lost: [],
+      ...(options.seats
+        ? {
+            live: {
+              seats: seatsIn(options.seats),
+              wait: 0,
+              t: 0,
+              finds: [],
+              wrong: 0,
+              wrongItem: null,
+            },
+          }
+        : {}),
       rng: seedRng(seed),
     },
     1,
@@ -372,6 +415,62 @@ export function tick(s: FindObjectState, seconds: number): FindObjectState {
   const next = { ...s, timeLeft };
   return timeLeft <= 0 ? endRound(next) : next;
 }
+
+/** Online: the round's card is up, and nothing can be found yet. */
+export const cardUp = (s: FindObjectState): boolean =>
+  s.phase === 'playing' && (s.live?.wait ?? 0) > 0;
+
+/** Online: a round that has just ended shows how it went for a moment. */
+const pauseAfter = (s: FindObjectState): FindObjectState =>
+  s.phase === 'roundOver' && s.live ? { ...s, live: { ...s.live, wait: ROUND_PAUSE_SEC } } : s;
+
+/** Online: time passes, with the cards and pauses between rounds. */
+function step(s: FindObjectState, dt: number): FindObjectState {
+  const l = s.live;
+  if (!l || s.phase === 'over') return s;
+  if (l.wait > 0) {
+    const wait = Math.max(0, l.wait - dt);
+    if (wait <= 0 && s.phase === 'roundOver') return nextRound(s);
+    return { ...s, live: { ...l, wait } };
+  }
+  return pauseAfter(tick({ ...s, live: { ...l, t: l.t + dt } }, dt));
+}
+
+/** What a player can do online (88, section 6): press somewhere, with their light there. */
+export interface FindObjectAct {
+  x: number;
+  y: number;
+}
+
+/**
+ * Online: a player's press. Two going for the same one: the first gets it,
+ * and the other's press costs nothing (it was still up on their screen).
+ */
+function press(s: FindObjectState, p: FindObjectAct, seat: number): FindObjectState {
+  const l = s.live;
+  if (!l?.seats.includes(seat) || s.phase !== 'playing' || l.wait > 0) return s;
+  const out = click(s, p, l.t, isDark(s.mode) ? p : undefined);
+  if (out.index === null) return s;
+  if (out.outcome === 'wrong') {
+    const late = l.finds.some((f) => {
+      if (f.by === seat || l.t - f.at > ONLINE.justFoundSec) return false;
+      const at = positionAt(s, s.items[f.item]!, l.t);
+      const [dx, dy] = [p.x - at.x, p.y - at.y];
+      return dx >= 0 && dx < SNACK_SIZE && dy >= 0 && dy < SNACK_SIZE;
+    });
+    if (late) return s;
+    return pauseAfter({ ...out.state, live: { ...l, wrong: l.wrong + 1, wrongItem: out.index } });
+  }
+  const find = { item: out.index, slot: out.slot!, by: seat, at: l.t };
+  return pauseAfter({ ...out.state, live: { ...l, finds: [...l.finds, find] } });
+}
+
+export const FIND_OBJECT_RULES: SharedRules<FindObjectState, FindObjectAct> = {
+  sec: 1 / 60,
+  step,
+  act: press,
+  over: (s) => s.phase === 'over',
+};
 
 /** Hikers still in at the end pass; hikers who went out fail. */
 export function result(s: FindObjectState): MinigameResult {

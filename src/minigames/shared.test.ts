@@ -142,6 +142,8 @@ describe('one game on several devices', () => {
     for (let k = 0; k < 40; k++) p = both.step(p, 1 / 60) as typeof p;
     expect(both.over(p)).toBe(true);
     expect(p.parts[0].t).toBe(100);
+    // From then on it's the same one: a screen's wait before the results isn't started over.
+    expect(both.step(p, 1 / 60)).toBe(p);
   });
 
   it('writes a game with nevers in it', () => {

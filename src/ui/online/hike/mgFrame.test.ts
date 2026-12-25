@@ -7,7 +7,7 @@ import { place } from '../../../engine/test/fixtures';
 import { MINIGAMES } from '../../../minigames/catalog';
 import { passFailResult } from '../../../minigames/lineup';
 import { mgHikeOf, mgStep, newFrame, type MgFrame } from '../../../net/mg';
-import { botInfo, frameChips, mgSeed, myGo, oneTeam } from './mgFrame';
+import { botInfo, frameChips, hikeMgRoom, mgSeed, myGo, oneTeam } from './mgFrame';
 
 /** Everyone's in a minigame challenge on L. */
 function inChallenge(): GameState {
@@ -19,7 +19,7 @@ function inChallenge(): GameState {
   ]);
 }
 const chips = (s: GameState, f: MgFrame, me: 0 | 1 = 0) =>
-  frameChips(viewFor(s, me), f, mgHikeOf(s)!);
+  frameChips(hikeMgRoom(viewFor(s, me)), f);
 
 describe('the frame’s chips', () => {
   it('say who’s READY, then nothing while it’s played, then who has pressed CONTINUE', () => {
@@ -36,15 +36,15 @@ describe('the frame’s chips', () => {
     ]);
     f = mgStep(f, { k: 'ready', on: true }, 0, hike)!;
     expect(chips(s, f)).toBeNull();
-    expect(myGo(viewFor(s, 0), f)).toBe(true);
-    expect(myGo(viewFor(s, 1), f)).toBe(false);
+    expect(myGo(0, f)).toBe(true);
+    expect(myGo(1, f)).toBe(false);
     f = mgStep(
       f,
       { k: 'result', turn: 0, result: passFailResult(['ash', 'birch'], () => true) },
       0,
       hike,
     )!;
-    expect(myGo(viewFor(s, 1), f)).toBe(true);
+    expect(myGo(1, f)).toBe(true);
     f = mgStep(
       f,
       { k: 'result', turn: 1, result: passFailResult(['cedar', 'dot'], () => false) },
@@ -63,7 +63,7 @@ describe('one player’s go', () => {
   });
 
   it('is one team in the player’s color, so nothing is handed over', () => {
-    const team = oneTeam(viewFor(inChallenge(), 0), 1, ['cedar', 'dot']);
+    const team = oneTeam(hikeMgRoom(viewFor(inChallenge(), 0)), 1, ['cedar', 'dot']);
     expect(team.owners).toEqual({ cedar: 0, dot: 0 });
     expect(team.players[0]).toEqual(team.players[1]);
     expect(team.players[0].name).toBe('Bo');

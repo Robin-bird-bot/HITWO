@@ -19,14 +19,23 @@
  *
  * Pure and seeded: the screen moves the light (`moveLight`), taps (`tap`)
  * and ticks.
+ *
+ * Online (88-minigames-online.md, section 3) everyone looks at once, each
+ * with a smaller light and their own sanity (`lookers`), and anyone can find
+ * anyone's mittens. New mittens and ghosts keep clear of every light, and a
+ * chaser drifts toward the nearest one. A player whose sanity runs out is
+ * done: their light goes out, and their hikers short of their finds fail.
  */
 import { BALANCE } from '../../config/balance';
 import { nextFloat, seedRng } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
+import { seatsIn } from '../online';
 import { quickResult } from '../quick/turns';
+import type { SharedRules } from '../shared';
 import type { MinigameResult, Tier } from '../types';
 
 const G = BALANCE.minigames.spookyGhost;
+const ONLINE = BALANCE.online.minigames.spookyGhost;
 
 export interface Point {
   x: number;
@@ -63,7 +72,12 @@ export interface SpookyGhostOptions {
   slower?: number;
   biggerLight?: number;
   calmGhosts?: boolean;
+  /** Online: each hiker's player's seat. */
+  seats?: Readonly<Record<string, number>>;
 }
+
+/** Online: a player's light and their sanity. */
+export type Looker = Pick<SpookyGhostState, 'light' | 'sanity' | 'draining'>;
 
 export interface SpookyGhostState {
   tier: Tier;
@@ -88,11 +102,28 @@ export interface SpookyGhostState {
   time: number;
   over: boolean;
   rng: RngState;
+  /** Online: each player's, by seat (the same fields above aren't used), and each hiker's player. */
+  lookers?: Readonly<Record<number, Looker>>;
+  seats?: Readonly<Record<string, number>>;
 }
 
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const between = (rng: RngState, a: number, b: number) => a + nextFloat(rng) * (b - a);
 const num = (v: number | 'auto' | undefined, auto: number) => (typeof v === 'number' ? v : auto);
+
+/** The game as one player has it: online, with their light and their sanity. */
+export const viewOf = (s: SpookyGhostState, seat: number): SpookyGhostState => ({
+  ...s,
+  ...s.lookers?.[seat],
+});
+
+/** Whether a player is looking: in it, with some sanity left. */
+export const isLooking = (s: SpookyGhostState, seat: number): boolean =>
+  !s.lookers || (s.lookers[seat]?.sanity ?? 0) > 0;
+
+/** Every light that's on. */
+export const lightsOf = (s: Pick<SpookyGhostState, 'light' | 'lookers'>): Point[] =>
+  s.lookers ? Object.values(s.lookers).flatMap((l) => (l.sanity > 0 ? [l.light] : [])) : [s.light];
 
 /** Keeps a point inside the field. */
 export function inField(p: Point): Point {
@@ -123,18 +154,25 @@ function spot(rng: RngState, ok: (p: Point) => number): Point {
   return best;
 }
 
+type Placing = Pick<SpookyGhostState, 'light' | 'lookers' | 'mittens'>;
+
 /** Where a new mitten goes: at least [80] from the light, and clear of the other mittens. */
-function mittenSpot(s: Pick<SpookyGhostState, 'light' | 'mittens'>, rng: RngState): Point {
+function mittenSpot(s: Placing, rng: RngState): Point {
+  const lights = lightsOf(s);
   return spot(rng, (p) =>
-    Math.min(dist(p, s.light) - G.newAway, ...s.mittens.map((m) => dist(p, m) - 16)),
+    Math.min(
+      ...lights.map((l) => dist(p, l) - G.newAway),
+      ...s.mittens.map((m) => dist(p, m) - 16),
+    ),
   );
 }
 
 /** Where a ghost (re)appears: never within [50] of the pointer, or [20] of a mitten. */
-function ghostSpot(s: Pick<SpookyGhostState, 'light' | 'mittens'>, rng: RngState): Point {
+function ghostSpot(s: Placing, rng: RngState): Point {
+  const lights = lightsOf(s);
   return spot(rng, (p) =>
     Math.min(
-      dist(p, s.light) - G.clearOfLight,
+      ...lights.map((l) => dist(p, l) - G.clearOfLight),
       ...s.mittens.map((m) => dist(p, m) - G.clearOfMitten),
     ),
   );
@@ -176,8 +214,33 @@ export const lit = (s: Pick<SpookyGhostState, 'light' | 'lightR'>, p: Point): bo
 export const nearGhost = (s: Pick<SpookyGhostState, 'light' | 'ghosts' | 'time'>): boolean =>
   s.ghosts.some((g) => ghostOpacity(g, s.time) > 0 && dist(g, s.light) <= G.ghostNear);
 
+/** Whether anyone's light shows this point. */
+export const litByAnyone = (
+  s: Pick<SpookyGhostState, 'light' | 'lightR' | 'lookers'>,
+  p: Point,
+): boolean => lightsOf(s).some((light) => lit({ light, lightR: s.lightR }, p));
+
 export const isDone = (s: Pick<SpookyGhostState, 'found' | 'need'>, id: string): boolean =>
   (s.found[id] ?? 0) >= s.need;
+
+/** Online: their player's sanity ran out before they had their finds. */
+export const isLost = (s: SpookyGhostState, id: string): boolean =>
+  !!s.seats && !isDone(s, id) && !isLooking(s, s.seats[id]!);
+
+/** Online: everyone's light, side by side across the field. */
+function lookersFor(
+  seats: Readonly<Record<string, number>>,
+  sanity: number,
+): Record<number, Looker> {
+  const f = G.field;
+  const all = seatsIn(seats);
+  return Object.fromEntries(
+    all.map((seat, k) => {
+      const x = f.left + ((f.right - f.left) * (k + 1)) / (all.length + 1);
+      return [seat, { light: { x, y: (f.top + f.bottom) / 2 }, sanity, draining: false }];
+    }),
+  );
+}
 
 export function newSpookyGhost(
   options: SpookyGhostOptions,
@@ -188,6 +251,9 @@ export function newSpookyGhost(
   const rng = seedRng(seed);
   const sanitySec = num(options.sanitySec, t.sanitySec);
   const f = G.field;
+  const { seats } = options;
+  const lookers = seats ? lookersFor(seats, sanitySec) : null;
+  const share = lookers && Object.keys(lookers).length > 1 ? ONLINE.lightShare : 1;
   const s: SpookyGhostState = {
     tier: options.tier,
     order,
@@ -197,7 +263,7 @@ export function newSpookyGhost(
     ghosts: [],
     nextGhostId: 1,
     light: { x: (f.left + f.right) / 2, y: (f.top + f.bottom) / 2 },
-    lightR: t.light + (options.biggerLight ?? 0),
+    lightR: (t.light + (options.biggerLight ?? 0)) * share,
     sanity: sanitySec,
     sanitySec,
     drain: Math.max(0.1, 1 - (options.slower ?? 0)),
@@ -207,6 +273,7 @@ export function newSpookyGhost(
     time: 0,
     over: order.length === 0,
     rng,
+    ...(lookers && seats ? { lookers, seats } : {}),
   };
   for (const owner of order) s.mittens.push({ owner, ...mittenSpot(s, rng), at: 0 });
   const count = Math.max(0, num(options.ghosts, t.ghosts));
@@ -252,11 +319,24 @@ export function tap(s0: SpookyGhostState, p: Point): SpookyGhostState {
   };
 }
 
+/** What a player does: moves their light, or taps. */
+export type SpookyAction = { kind: 'move'; to: Point } | { kind: 'tap'; at: Point };
+
+function act(s: SpookyGhostState, a: SpookyAction, seat: number): SpookyGhostState {
+  if (s.over || !isLooking(s, seat)) return s;
+  if (!s.lookers) return a.kind === 'tap' ? tap(s, a.at) : moveLight(s, a.to);
+  const light = inField(a.kind === 'tap' ? a.at : a.to);
+  const lookers = { ...s.lookers, [seat]: { ...s.lookers[seat]!, light } };
+  const moved = { ...s, lookers };
+  return a.kind === 'tap' ? { ...tap({ ...moved, light }, a.at), light: s.light } : moved;
+}
+
 /** Ghosts drift, come and go; sanity drains (faster near a ghost); at none, it's over. */
 export function tick(s0: SpookyGhostState, dt: number): SpookyGhostState {
   if (s0.over) return s0;
   const rng: RngState = [...s0.rng];
   const s: SpookyGhostState = { ...s0, time: s0.time + dt, ghosts: [], rng };
+  const lights = lightsOf(s);
   for (const g0 of s0.ghosts) {
     if (s.time >= g0.goneAt) {
       s.ghosts.push(newGhost(s, rng, s.time));
@@ -264,10 +344,12 @@ export function tick(s0: SpookyGhostState, dt: number): SpookyGhostState {
     }
     let g = g0;
     if (g.chaser) {
-      const d = dist(g, s.light);
+      const from = g;
+      const light = lights.reduce((a, b) => (dist(from, b) < dist(from, a) ? b : a));
+      const d = dist(g, light);
       if (d > 1) {
         const k = (G.drift * dt) / d;
-        g = { ...g, x: g.x + (s.light.x - g.x) * k, y: g.y + (s.light.y - g.y) * k };
+        g = { ...g, x: g.x + (light.x - g.x) * k, y: g.y + (light.y - g.y) * k };
       }
     } else if (g.vx || g.vy) {
       let { vx, vy } = g;
@@ -278,15 +360,39 @@ export function tick(s0: SpookyGhostState, dt: number): SpookyGhostState {
       if (y < f.top || y > f.bottom) vy = -vy;
       g = { ...g, ...inField({ x, y }), vx, vy };
     }
-    if (g.booAt === null && ghostOpacity(g, s.time) > 0 && lit(s, g)) g = { ...g, booAt: s.time };
+    if (g.booAt === null && ghostOpacity(g, s.time) > 0 && litByAnyone(s, g))
+      g = { ...g, booAt: s.time };
     s.ghosts.push(g);
   }
+  if (s.lookers) return drainAll(s, dt);
   const draining = nearGhost(s);
   const sanity = s.sanity - dt * s.drain * (draining ? s.ghostDrain : 1);
   if (sanity <= 0) return { ...s, sanity: 0, draining, over: true };
   return { ...s, sanity, draining };
 }
 
+/** Online: everyone's sanity drains. It's over once nobody still looking has mittens to find. */
+function drainAll(s: SpookyGhostState, dt: number): SpookyGhostState {
+  const lookers = Object.fromEntries(
+    Object.entries(s.lookers!).map(([seat, l]) => {
+      if (l.sanity <= 0) return [seat, l];
+      const draining = nearGhost({ ...s, light: l.light });
+      const sanity = Math.max(0, l.sanity - dt * s.drain * (draining ? s.ghostDrain : 1));
+      return [seat, { ...l, sanity, draining: draining && sanity > 0 }];
+    }),
+  );
+  const next = { ...s, lookers };
+  const mittens = s.mittens.filter((m) => !isLost(next, m.owner));
+  return { ...next, mittens, over: mittens.length === 0 };
+}
+
 /** Each hiker with all their finds passes; the rest fail (when sanity ran out). */
 export const result = (s: SpookyGhostState): MinigameResult =>
   quickResult(s.order, (id) => isDone(s, id));
+
+export const SPOOKY_GHOST_RULES: SharedRules<SpookyGhostState, SpookyAction> = {
+  sec: 1 / 120,
+  step: tick,
+  act,
+  over: (s) => s.over,
+};

@@ -6,17 +6,29 @@
  * on a post in the middle of the trail with REAL and FAKE under it.
  *
  * Keys: Space or Enter for I UNDERSTAND; Left or R for REAL, Right or F for FAKE.
+ *
+ * Online (88-minigames-online.md, section 6) each player sees only their own
+ * rules. The others' boxes show that they have some, with nothing to read, and
+ * on each sign what they say about it. The hiker who's up answers last.
  */
 import { useState } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
+import { speedOf } from '../../../minigames/customMods';
+import { fakeSignsBot } from '../../../minigames/fakeSigns/bot';
 import {
   answer,
+  FAKE_SIGNS_RULES,
   newFakeSigns,
   result,
+  ruleNumbers,
+  rulesOf,
   shownRules,
   tick,
   understand,
+  upSeat,
+  waitsFor,
+  wrongText,
 } from '../../../minigames/fakeSigns/logic';
 import { signText } from '../../../minigames/fakeSigns/rules';
 import { g, RED } from '../../../minigames/greens';
@@ -24,7 +36,10 @@ import { TIER_LABELS } from '../../../minigames/types';
 import { Bar } from '../Bar';
 import { PixelScreen } from '../PixelScreen';
 import { pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
-import { mgSfx, playSound } from '../sound';
+import { waitingFor } from '../../online/onlineWords';
+import { useOnlinePlay, useSeats } from '../onlinePlay';
+import { mgSfx, playSound, useFrameSounds, useTurnSound } from '../sound';
+import { useSeatBots, useShared } from '../useShared';
 import ui from '../gpsUi.module.css';
 import hud from '../hud.module.css';
 import q from '../quick/Quick.module.css';
@@ -45,9 +60,11 @@ const RULES_HINT = 'LEARN THE RULES. EVERY SIGN MUST FOLLOW ALL OF THEM.';
 export function FakeSigns({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
   const showOld = pickOf(settings, 'showOld');
+  const seats = useSeats();
   const [game, setGame] = useState(() =>
     newFakeSigns(
       {
+        ...(seats ? { seats, fewer: prepNumber(settings, 'prep.fewerSigns') } : {}),
         tier,
         // Prepare: −1 rule, −1 sign a round, and the old rules kept on screen.
         signs: Math.max(
@@ -75,17 +92,44 @@ export function FakeSigns({ settings, hikers, seed, onDone, still = false }: Puz
   );
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
   const running = !still && !game.over;
-  useFixedLoop(running, setGame, tick);
+  const shared = useShared(game, setGame, FAKE_SIGNS_RULES, speedOf(settings));
+  useFixedLoop(running && !shared.on, setGame, tick);
   useReportOnce(game, still, onDone, result);
 
+  // Online: everyone else's boxes, and who it all waits for.
+  const online = useOnlinePlay();
+  const { me } = shared;
+  const { team } = game;
+  const others = team ? (online?.players ?? []).filter((x) => x.seat !== me) : [];
+  const waits = waitsFor(game);
+  const up = upSeat(game);
+  const waitLine =
+    team && waits.length > 0 && !waits.includes(me)
+      ? waitingFor(waits.map((w) => online?.players.find((x) => x.seat === w)?.name ?? ''))
+      : null;
+  const canSay = !team || waits.includes(me) || (me !== up && team.players.includes(me));
+  useSeatBots(shared, game, game.over, fakeSignsBot);
+  useTurnSound(shared.on && up === me ? game.current : null);
+  // Online, everyone hears a word stamped, and how the answer went.
+  useFrameSounds(game, (a, b) => {
+    if (!shared.on || a.phase !== 'signs') return [];
+    const answered = b.phase !== 'signs' || b.index !== a.index || b.round !== a.round;
+    if (answered) playSound(b.phase === 'wrong' ? 'miss' : 'pop');
+    return answered || b.team?.said !== a.team?.said ? ['signs.stamp'] : [];
+  });
+
   const say = (said: 'real' | 'fake') => {
+    if (shared.on) {
+      if (canSay) shared.act({ k: 'say', round: game.round, index: game.index, said });
+      return;
+    }
     const out = answer(game, said);
     if (out === game) return;
     mgSfx('signs.stamp');
     playSound(out.phase === 'wrong' ? 'miss' : 'pop');
     setGame(out);
   };
-  const ok = () => setGame(understand);
+  const ok = () => (shared.on ? shared.act({ k: 'ok', round: game.round }) : setGame(understand));
   // Phone mode: REAL and FAKE in the strips; the hint goes to the left one.
   usePhoneInput(PHONE);
   const hintInStrip = usePhoneHint(game.phase === 'rules' ? RULES_HINT : PHONE_SIGNS_HINT);
@@ -98,7 +142,10 @@ export function FakeSigns({ settings, hikers, seed, onDone, still = false }: Puz
   });
 
   const who = game.current;
-  const shown = shownRules(game);
+  const shown = shownRules(game, me);
+  const ruleCount = rulesOf(game).length;
+  const myWord = team?.said[me];
+  const myColor = online?.players.find((x) => x.seat === me)?.color;
   const wrong = game.phase === 'wrong' ? game.wrong : undefined;
   const p = wrong ? wrong.sign : game.signs[game.index];
   const ticked = game.lastRight && game.time - game.lastRight.at < F.rightSec;
@@ -113,6 +160,27 @@ export function FakeSigns({ settings, hikers, seed, onDone, still = false }: Puz
         : id === who && !game.over
           ? 'NOW'
           : 'WAITING';
+
+  const rulesBox = (
+    <div className={`${ui.box} ${styles.rules}`}>
+      <span className={styles.rulesTitle}>THE RULES</span>
+      {shown.hidden > 0 && (
+        <span className={styles.hidden}>
+          + {shown.hidden} EARLIER RULE{shown.hidden === 1 ? '' : 'S'} STILL APPL
+          {shown.hidden === 1 ? 'IES' : 'Y'} (NOT SHOWN)
+        </span>
+      )}
+      {shown.rules.map((r) => (
+        <span key={r.n} className={styles.rule} data-newest={r.newest || undefined}>
+          <span className={styles.ruleN}>
+            {r.newest ? '+ ' : ''}
+            {r.n}.
+          </span>
+          <span>{r.text}</span>
+        </span>
+      ))}
+    </div>
+  );
 
   return (
     <PixelScreen measure={!still}>
@@ -165,7 +233,26 @@ export function FakeSigns({ settings, hikers, seed, onDone, still = false }: Puz
                 FIXED
               </span>
             )}
-            <p className={`${ui.text} ${styles.ask}`}>IS THIS SIGN REAL OR FAKE?</p>
+            {/* Online: what the others say, by rules this player can't see. */}
+            {team && (
+              <div className={styles.says}>
+                {others.map((x) => (
+                  <span
+                    key={x.seat}
+                    className={`${ui.box} ${styles.says1}`}
+                    style={{ borderColor: x.color }}
+                  >
+                    <span>{x.name.toUpperCase()}</span>
+                    {team.said[x.seat] ? (
+                      <b>{team.said[x.seat]!.toUpperCase()}</b>
+                    ) : (
+                      <span className={styles.blank} />
+                    )}
+                  </span>
+                ))}
+              </div>
+            )}
+            <p className={`${ui.text} ${styles.ask}`}>{waitLine ?? 'IS THIS SIGN REAL OR FAKE?'}</p>
             {(['real', 'fake'] as const).map((k) => (
               <button
                 key={k}
@@ -173,15 +260,19 @@ export function FakeSigns({ settings, hikers, seed, onDone, still = false }: Puz
                 className={`${ui.button} ${styles.choice}`}
                 style={{
                   left: k === 'real' ? 62 : 168,
-                  ...(wrong?.said === k ? { borderColor: RED, boxShadow: `0 0 0 1px ${RED}` } : {}),
+                  ...(wrong?.said === k
+                    ? { borderColor: RED, boxShadow: `0 0 0 1px ${RED}` }
+                    : myWord === k && !wrong
+                      ? { borderColor: myColor, boxShadow: `0 0 0 1px ${myColor}` }
+                      : {}),
                 }}
-                disabled={game.phase !== 'signs' || still}
+                disabled={game.phase !== 'signs' || still || !canSay}
                 onClick={() => say(k)}
               >
                 {k.toUpperCase()}
               </button>
             ))}
-            {wrong && <div className={`${ui.box} ${styles.why}`}>{wrong.text}</div>}
+            {wrong && <div className={`${ui.box} ${styles.why}`}>{wrongText(game, me)}</div>}
             {answers && !wrong && (
               <span className={`${ui.box} ${styles.answer}`}>
                 {p.fake ? `FAKE (RULE ${(p.breaks ?? 0) + 1})` : 'REAL'}
@@ -194,31 +285,37 @@ export function FakeSigns({ settings, hikers, seed, onDone, still = false }: Puz
         {game.phase === 'rules' && (
           <>
             <span className={styles.dim} />
-            <div className={`${ui.box} ${styles.rules}`}>
-              <span className={styles.rulesTitle}>THE RULES</span>
-              {shown.hidden > 0 && (
-                <span className={styles.hidden}>
-                  + {shown.hidden} EARLIER RULE{shown.hidden === 1 ? '' : 'S'} STILL APPL
-                  {shown.hidden === 1 ? 'IES' : 'Y'} (NOT SHOWN)
-                </span>
-              )}
-              {shown.rules.map((r) => (
-                <span key={r.n} className={styles.rule} data-newest={r.newest || undefined}>
-                  <span className={styles.ruleN}>
-                    {r.newest ? '+ ' : ''}
-                    {r.n}.
-                  </span>
-                  <span>{r.text}</span>
-                </span>
-              ))}
-            </div>
+            {team ? (
+              <div className={styles.team}>
+                {shown.rules.length > 0 && rulesBox}
+                <div className={styles.others}>
+                  {others.map((x) => (
+                    <span
+                      key={x.seat}
+                      className={`${ui.box} ${styles.other}`}
+                      style={{ borderColor: x.color }}
+                    >
+                      <span>{x.name.toUpperCase()}</span>
+                      {ruleNumbers(game, x.seat).map((n) => (
+                        <span key={n} className={styles.otherRule}>
+                          RULE {n}
+                          <span className={styles.blank} />
+                        </span>
+                      ))}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              rulesBox
+            )}
             <button
               type="button"
               className={`${ui.button} ${styles.understand}`}
-              disabled={still}
+              disabled={still || waitLine !== null}
               onClick={ok}
             >
-              I UNDERSTAND
+              {waitLine ?? 'I UNDERSTAND'}
             </button>
             {who && (
               <p className={`${ui.text} ${styles.whoNext}`}>
@@ -239,13 +336,13 @@ export function FakeSigns({ settings, hikers, seed, onDone, still = false }: Puz
         <div className={`${ui.box} ${hud.meter}`}>
           <span>
             {game.phase === 'rules'
-              ? `RULE ${game.rules.length}`
+              ? `RULE ${ruleCount}`
               : `SIGN ${Math.min(game.signs.length, game.index + 1)}/${game.signs.length}`}
           </span>
           <Bar
             value={
               game.phase === 'rules'
-                ? game.rules.length / game.cap
+                ? ruleCount / game.cap
                 : game.timePerSign
                   ? 1 - game.signTime / game.timePerSign
                   : (game.index + 1) / Math.max(1, game.signs.length)

@@ -27,6 +27,12 @@
  *   bags. At a part's end (or once that player's countdown runs out,
  *   skipping the rest of it) the other player's trash goes and the game
  *   stands still until the handoff's CONTINUE.
+ * - **Online** (88-minigames-online.md, section 2): a line per player, of
+ *   their own hikers (`lines`), on a board [25%] bigger. The trash is
+ *   everyone's: whoever gets to a piece first has the bag. Lines pass
+ *   through each other. A player's hikers count together, as in pass and
+ *   play, with the bags on their own line; the countdown starts once every
+ *   player has enough.
  *
  * Pure and seeded. Cells are (x, y), x across, y down.
  */
@@ -43,7 +49,9 @@ import {
   type CoopRun,
   type Side,
 } from '../coop';
+import { biggerBoard } from '../biggerBoard';
 import { quickResult } from '../quick/turns';
+import type { SharedRules } from '../shared';
 import type { MinigameResult, Tier } from '../types';
 
 const C = BALANCE.minigames.campCleanup;
@@ -109,14 +117,33 @@ export interface CampCleanupOptions {
   fewerObstacles?: number;
   /** Pass and play (72, section 7.3): each hiker's player; the time is split between them. */
   coop?: Readonly<Record<string, Side>>;
+  /** Online: each hiker's player's seat. */
+  seats?: Readonly<Record<string, number>>;
 }
 
 export type CampPhase = 'run' | 'crash' | 'wait' | 'done';
+
+/** Online: what's one player's own, as in the state: their hikers and their line. */
+export type CampLine = Pick<
+  CampCleanupState,
+  | 'order'
+  | 'snake'
+  | 'dir'
+  | 'queue'
+  | 'pending'
+  | 'phase'
+  | 'phaseLeft'
+  | 'stepLeft'
+  | 'lastCrash'
+  | 'lastPickup'
+>;
 
 export interface CampCleanupState {
   tier: Tier;
   cols: number;
   rows: number;
+  /** Online: a cell's size on the bigger board, when it's smaller to fit (scene units). */
+  cell?: number;
   /** Seconds a step takes. */
   stepSec: number;
   timeSec: number;
@@ -154,10 +181,36 @@ export interface CampCleanupState {
    * handoff's CONTINUE.
    */
   coop?: CoopRun;
-  /** Pass and play (72, section 7.4): each hiker's team, keyed by their player's first hiker. */
+  /** Pass and play (72, section 7.4) and online: each hiker's team, keyed by their player's first hiker. */
   teams?: Readonly<Record<string, string>>;
+  /** Online: each player's line, by seat (`snake` is empty; see `viewOf`). */
+  lines?: Readonly<Record<number, CampLine>>;
   rng: RngState;
 }
+
+/** What's a player's own in a game seen as theirs (`viewOf`). */
+const lineIn = (s: CampCleanupState): CampLine => ({
+  order: s.order,
+  snake: s.snake,
+  dir: s.dir,
+  queue: s.queue,
+  pending: s.pending,
+  phase: s.phase,
+  phaseLeft: s.phaseLeft,
+  stepLeft: s.stepLeft,
+  ...(s.lastCrash ? { lastCrash: s.lastCrash } : {}),
+  ...(s.lastPickup ? { lastPickup: s.lastPickup } : {}),
+});
+
+/** The game as one player has it: the board, with their own hikers and line (on one device, the game). */
+export function viewOf(s: CampCleanupState, seat: number): CampCleanupState {
+  const line = s.lines?.[seat];
+  return line ? { ...s, ...line, ...(s.over ? { phase: 'done' as const } : {}) } : s;
+}
+const seatsOf = (s: CampCleanupState): number[] => Object.keys(s.lines ?? {}).map(Number);
+/** The game as a hiker's player has it. */
+export const viewWith = (s: CampCleanupState, id: string): CampCleanupState =>
+  viewOf(s, seatsOf(s).find((seat) => s.lines![seat]!.order.includes(id)) ?? 0);
 
 const key = (x: number, y: number) => `${x},${y}`;
 export const inside = (s: Pick<CampCleanupState, 'cols' | 'rows'>, x: number, y: number) =>
@@ -248,9 +301,8 @@ function isDeadEnd(
   return free < 2;
 }
 
-/** The start: the hikers in line order at the left middle, heading right. */
-function startSnake(order: readonly string[], rows: number): Segment[] {
-  const y = Math.floor(rows / 2);
+/** The start: the hikers in line order at the left middle (online, on their player's row), heading right. */
+function startSnake(order: readonly string[], y: number): Segment[] {
   return order.map((owner, k) => ({ x: order.length - k, y, kind: 'hiker' as const, owner }));
 }
 
@@ -258,15 +310,16 @@ function startSnake(order: readonly string[], rows: number): Segment[] {
  * Obstacles (Tier III and up): never on the start row or within [3] cells
  * of the start, never closing off part of the board (every free cell stays
  * reachable from the start), and never leaving a dead end (every free cell
- * keeps 2 or more free neighbors).
+ * keeps 2 or more free neighbors). `starts`: the start rows (online, one
+ * for each player).
  */
 export function placeObstacles(
   rng: RngState,
   s: Pick<CampCleanupState, 'cols' | 'rows'>,
   count: number,
+  starts: readonly number[] = [Math.floor(s.rows / 2)],
 ): Obstacle[] {
   const out: Obstacle[] = [];
-  const startY = Math.floor(s.rows / 2);
   const total = s.cols * s.rows;
   for (let tries = 0; out.length < count && tries < 400; tries++) {
     const shape = pick(rng, OBSTACLE_KINDS);
@@ -278,8 +331,12 @@ export function placeObstacles(
       y: int(rng, 0, s.rows - shape.h),
     };
     const cells = cellsOf(o);
-    if (cells.some((c) => c.y === startY)) continue;
-    if (cells.some((c) => c.x <= C.startClear + 6 && Math.abs(c.y - startY) <= C.startClear))
+    if (cells.some((c) => starts.includes(c.y))) continue;
+    if (
+      cells.some(
+        (c) => c.x <= C.startClear + 6 && starts.some((y) => Math.abs(c.y - y) <= C.startClear),
+      )
+    )
       continue;
     const blocked = blockedCells({ obstacles: [...out, o] });
     if (
@@ -295,25 +352,28 @@ export function placeObstacles(
     )
       continue;
     // Everything free must still be reachable from the start.
-    if (room(s, { x: 1, y: startY }, blocked) !== total - blocked.size) continue;
+    if (room(s, { x: 1, y: starts[0]! }, blocked) !== total - blocked.size) continue;
     out.push(o);
   }
   return out;
 }
 
-/** A free cell for a new piece of trash: not the line, an obstacle or other trash, and [3] or more cells from the head. */
+/** A free cell for a new piece of trash: not a line, an obstacle or other trash, and [3] or more cells from a head. */
 function trashSpot(rng: RngState, s: CampCleanupState): { x: number; y: number } | null {
+  const lines = [s.snake, ...Object.values(s.lines ?? {}).map((l) => l.snake)].filter(
+    (l) => l.length > 0,
+  );
   const taken = new Set([
-    ...s.snake.map((g) => key(g.x, g.y)),
+    ...lines.flatMap((l) => l.map((g) => key(g.x, g.y))),
     ...blockedCells(s),
     ...s.trash.map((t) => key(t.x, t.y)),
   ]);
-  const head = s.snake[0]!;
+  const heads = lines.map((l) => l[0]!);
   const free: { x: number; y: number }[] = [];
   for (let y = 0; y < s.rows; y++) {
     for (let x = 0; x < s.cols; x++) {
       if (taken.has(key(x, y))) continue;
-      if (Math.abs(x - head.x) + Math.abs(y - head.y) < C.trashAway) continue;
+      if (heads.some((h) => Math.abs(x - h.x) + Math.abs(y - h.y) < C.trashAway)) continue;
       free.push({ x, y });
     }
   }
@@ -351,7 +411,19 @@ export function newCampCleanup(
         );
   const timeSec =
     (typeof options.timeSec === 'number' ? options.timeSec : t.timeSec) + (options.extraSec ?? 0);
-  const base = { cols: t.cols, rows: t.rows };
+  // Online: a line each, on rows of their own, on a bigger board.
+  const hikersOf: Record<number, string[]> = {};
+  if (options.seats) for (const id of order) (hikersOf[options.seats[id] ?? 0] ??= []).push(id);
+  const players = Object.entries(hikersOf);
+  const base = options.seats
+    ? biggerBoard(
+        { cols: t.cols, rows: t.rows, cell: C.cell },
+        { w: C.cols * C.cell, h: C.rows * C.cell },
+      )
+    : { cols: t.cols, rows: t.rows };
+  const starts = players.length
+    ? players.map((_, k) => Math.floor(((k + 0.5) * base.rows) / players.length))
+    : [Math.floor(base.rows / 2)];
   let s: CampCleanupState = {
     tier: options.tier,
     ...base,
@@ -359,12 +431,12 @@ export function newCampCleanup(
     timeSec,
     quota,
     order,
-    snake: startSnake(order, t.rows),
+    snake: options.seats ? [] : startSnake(order, starts[0]!),
     dir: 'right',
     queue: [],
     pending: [],
     trash: [],
-    obstacles: placeObstacles(rng, base, obstacleCount),
+    obstacles: placeObstacles(rng, base, obstacleCount, starts),
     phase: order.length ? 'run' : 'done',
     phaseLeft: 0,
     stepLeft: 1 / Math.max(0.5, speed),
@@ -378,6 +450,13 @@ export function newCampCleanup(
       : {}),
     rng,
   };
+  if (options.seats) {
+    const lines = players.map(([seat, ids], k) => [
+      seat,
+      { ...lineIn(s), order: ids, snake: startSnake(ids, starts[k]!) },
+    ]);
+    s = { ...s, teams: teamsOf(order, options.seats), lines: Object.fromEntries(lines) };
+  }
   // Pass and play: only the first part's player's trash.
   for (const id of order) if (inPart(s.coop, id)) s = newTrash(rng, s, id);
   return s;
@@ -489,11 +568,13 @@ function move(s: CampCleanupState, rng: RngState): CampCleanupState {
   let out: CampCleanupState = { ...s, snake: moved, dir: d, queue, pending };
   const got = out.trash.find((t) => t.x === next.x && t.y === next.y);
   if (got) {
+    // (Online, another player's piece is a bag for this line's own first hiker.)
+    const owner = s.lines && !s.order.includes(got.owner) ? s.order[0]! : got.owner;
     out = {
       ...out,
       trash: out.trash.filter((t) => t !== got),
-      pending: [...out.pending, got.owner],
-      lastPickup: { at: s.time, owner: got.owner, x: got.x, y: got.y },
+      pending: [...out.pending, owner],
+      lastPickup: { at: s.time, owner, x: got.x, y: got.y },
     };
     out = newTrash(rng, out, got.owner);
   }
@@ -528,6 +609,7 @@ export const everyoneHasEnough = (
 export function tick(s0: CampCleanupState, dt: number): CampCleanupState {
   // Pass and play: still while the device passes.
   if (s0.over || s0.coop?.wait) return s0;
+  if (s0.lines) return tickLines(s0, dt);
   const s = moveOn({ ...s0, time: s0.time + dt, timeLeft: s0.timeLeft - dt }, dt);
   // Time ran out first: the usual end.
   if (s.over) return s;
@@ -535,6 +617,22 @@ export function tick(s0: CampCleanupState, dt: number): CampCleanupState {
   if (s.coop) {
     const at = partIndexAt(s.coop.parts, gone(s));
     if (at > s.coop.at) return startPart(s, at);
+  }
+  return countDown(s, dt);
+}
+
+/** Online: every player's line moves in turn, in the same time, and the countdown is everyone's. */
+function tickLines(s0: CampCleanupState, dt: number): CampCleanupState {
+  let s: CampCleanupState = { ...s0, time: s0.time + dt, timeLeft: s0.timeLeft - dt };
+  if (s.timeLeft <= 0) return { ...s, timeLeft: 0, phase: 'done', over: true };
+  for (const seat of seatsOf(s)) {
+    const line = moveOn(viewOf(s, seat), dt);
+    s = {
+      ...s,
+      trash: line.trash,
+      rng: line.rng,
+      lines: { ...s.lines, [seat]: lineIn(line) },
+    };
   }
   return countDown(s, dt);
 }
@@ -562,7 +660,10 @@ function partDone(s: CampCleanupState): CampCleanupState {
  * own timer keeps running under it.
  */
 function countDown(s: CampCleanupState, dt: number): CampCleanupState {
-  if (!everyoneHasEnough(s)) return s.countdown === null ? s : { ...s, countdown: null };
+  const enough = s.lines
+    ? seatsOf(s).every((seat) => everyoneHasEnough(viewOf(s, seat)))
+    : everyoneHasEnough(s);
+  if (!enough) return s.countdown === null ? s : { ...s, countdown: null };
   // The step it starts on doesn't count down yet.
   if (s.countdown === null) return { ...s, countdown: s.countdownSec };
   const countdown = s.countdown - dt;
@@ -596,8 +697,25 @@ function moveOn(s0: CampCleanupState, dt: number): CampCleanupState {
 
 /**
  * Each hiker passes with at least their quota of bags when time runs out;
- * those who fail lose [1] energy. In pass and play a player's hikers pass or
- * fail together, each paying their own energy.
+ * those who fail lose [1] energy. In pass and play and online a player's
+ * hikers pass or fail together, each paying their own energy.
  */
 export const result = (s: CampCleanupState): MinigameResult =>
-  quickResult(s.order, (id) => hasEnough(s, id));
+  quickResult(s.order, (id) => hasEnough(viewWith(s, id), id));
+
+/** What a player can do (88, section 2): turn their line. */
+export interface CampCleanupAct {
+  turn: Dir;
+}
+export const CAMP_CLEANUP_RULES: SharedRules<CampCleanupState, CampCleanupAct> = {
+  sec: 1 / 120,
+  step: tick,
+  act: (s, a, seat) => {
+    if (!s.lines) return turn(s, a.turn);
+    if (!s.lines[seat]) return s;
+    const was = viewOf(s, seat);
+    const now = turn(was, a.turn);
+    return now === was ? s : { ...s, lines: { ...s.lines, [seat]: lineIn(now) } };
+  },
+  over: (s) => s.over,
+};

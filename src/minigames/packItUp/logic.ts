@@ -14,10 +14,16 @@
  * - **Results:** everything packed in time passes; otherwise that hiker
  *   fails and loses [1] energy, and the pieces left out are what the
  *   challenge's stake uses (Torn Pack: lost resources).
+ * - **Online** (88-minigames-online.md, section 6): still one hiker's pack at
+ *   a time, and everyone packs it together, a piece in each player's hand
+ *   (`online.hands`). Nobody can take or turn a piece in someone's hand.
+ *   One picked up from the pack keeps its place there until it's put down.
  */
 import { BALANCE } from '../../config/balance';
 import { nextFloat, seedRng, shuffle } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
+import { heldByOther, withHand, type Hands, type InHand } from '../hands';
+import { seatsIn } from '../online';
 import {
   allDone,
   current,
@@ -28,6 +34,7 @@ import {
   tickTurns,
   type Turns,
 } from '../quick/turns';
+import type { SharedRules } from '../shared';
 import type { MinigameResult, Tier } from '../types';
 
 const PU = BALANCE.minigames.packItUp;
@@ -56,6 +63,15 @@ export interface Piece {
   homeRot: number;
 }
 
+/** A piece in a player's hand: which of its cells they hold it by, and where that cell's middle is. */
+export interface HeldGear extends InHand {
+  cell: number;
+  x: number;
+  y: number;
+  /** It was taken out of the pack while in hand: the tray has no place for it yet. */
+  out?: boolean;
+}
+
 export interface PackItUpOptions {
   tier: Tier;
   /** The pack's size ("auto": the tier's), and spare cells ("auto": the tier's). */
@@ -67,6 +83,8 @@ export interface PackItUpOptions {
   sack?: boolean;
   /** Prepare MEND A TEAR: this many torn cells are mended into spare cells (24-challenges-reset.md, section 5). */
   mended?: number;
+  /** Online: each hiker's player's seat. */
+  seats?: Readonly<Record<string, number>>;
 }
 
 export interface PackItUpState {
@@ -87,6 +105,8 @@ export interface PackItUpState {
   seed: number;
   time: number;
   over: boolean;
+  /** Online: the players in it (their seats), and what's in their hands. */
+  online?: { seats: number[]; hands: Hands<HeldGear> };
   rng: RngState;
 }
 
@@ -226,6 +246,7 @@ export function newPackItUp(
     leftOut: {},
     time: 0,
     over: order.length === 0,
+    ...(options.seats ? { online: { seats: seatsIn(options.seats), hands: {} } } : {}),
     rng: seedRng(seed),
   };
 }
@@ -262,7 +283,12 @@ function finish(s: PackItUpState, passed: boolean): PackItUpState {
   const who = packer(s);
   const left = s.pieces.filter((p) => p.at === null && p.id !== s.sacked).length;
   const turns = endTurn(s.turns, passed);
-  const next = { ...s, turns, leftOut: who ? { ...s.leftOut, [who]: left } : s.leftOut };
+  const next = {
+    ...s,
+    turns,
+    leftOut: who ? { ...s.leftOut, [who]: left } : s.leftOut,
+    ...(s.online ? { online: { ...s.online, hands: {} } } : {}),
+  };
   if (allDone(turns)) return { ...next, over: true };
   return { ...next, ...packFor(s, turns.at), timeLeft: s.timeSec };
 }
@@ -300,6 +326,59 @@ export function tick(s0: PackItUpState, dt: number): PackItUpState {
   const timeLeft = s.timeLeft - dt;
   return timeLeft > 0 ? { ...s, timeLeft } : finish({ ...s, timeLeft: 0 }, false);
 }
+
+/** Online: the piece in a player's hand. */
+export const handOf = (s: PackItUpState, seat: number): HeldGear | null =>
+  s.online?.hands[seat] ?? null;
+
+/** Whether a player can pick a piece up, or turn it: it isn't in the sack or anyone else's hand. */
+export const canTake = (s: PackItUpState, id: number, seat: number): boolean =>
+  live(s) &&
+  !!s.online?.seats.includes(seat) &&
+  id !== s.sacked &&
+  s.pieces.some((p) => p.id === id) &&
+  !heldByOther(s.online.hands, id, seat);
+
+/**
+ * What a player does online (88, section 6): picks a piece up by one of its
+ * cells, moves it, turns it (in hand or not), takes it out of the pack while
+ * they hold it, and puts it down: in the pack (`at`, or `back` where it was
+ * if it doesn't fit there), or in the tray (`at` null). `let` only lets go.
+ */
+export type PackItUpAct =
+  | { k: 'grab'; id: number; cell: number; x: number; y: number }
+  | { k: 'move'; id: number; x: number; y: number }
+  | { k: 'turn'; id: number; by: 1 | 3 }
+  | { k: 'out'; id: number }
+  | { k: 'put'; id: number; at: Cell | null; back?: Cell }
+  | { k: 'let'; id: number };
+
+function act(s: PackItUpState, a: PackItUpAct, seat: number): PackItUpState {
+  if (!s.online || !canTake(s, a.id, seat)) return s;
+  const holds = (from: PackItUpState, h: HeldGear | null): PackItUpState => ({
+    ...from,
+    online: { ...s.online!, hands: withHand(s.online!.hands, seat, h) },
+  });
+  if (a.k === 'turn') return turn(s, a.id, a.by);
+  if (a.k === 'grab') return holds(s, { id: a.id, cell: a.cell, x: a.x, y: a.y });
+  const hand = handOf(s, seat);
+  // A late one never moves the next piece.
+  if (hand?.id !== a.id) return s;
+  if (a.k === 'move') return holds(s, { ...hand, x: a.x, y: a.y });
+  if (a.k === 'out') return holds(takeOut(s, a.id), { ...hand, out: true });
+  const free = holds(s, null);
+  if (a.k === 'let') return free;
+  if (!a.at) return takeOut(free, a.id);
+  if (fits(free, a.id, a.at)) return place(free, a.id, a.at);
+  return a.back ? place(free, a.id, a.back) : free;
+}
+
+export const PACK_IT_UP_RULES: SharedRules<PackItUpState, PackItUpAct> = {
+  sec: 1 / 60,
+  step: tick,
+  act,
+  over: (s) => s.over,
+};
 
 /** Everything packed in time passes; otherwise [1] energy (the challenge's stake uses the pieces left out). */
 export const result = (s: PackItUpState): MinigameResult =>

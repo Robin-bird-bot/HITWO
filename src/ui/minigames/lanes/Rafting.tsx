@@ -16,6 +16,10 @@
  * Pass and play (72-pass-and-play.md, section 7.3): the DOCK bar is cut into
  * the players' parts of the river, and the other player's hikers wait after
  * the current player's in LIVES, dimmed.
+ *
+ * Online (88-minigames-online.md, section 2): each player has a paddle on
+ * one side of the raft, in their color (this player's with a light edge, the
+ * others' see-through), and any stroke of theirs is that paddle's.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { asset } from '../../../config/assets';
@@ -27,10 +31,11 @@ import { raftingBot } from '../../../minigames/rafting/bot';
 import {
   livesLeft,
   newRafting,
+  pushOf,
+  RAFTING_RULES,
   result,
   ROW_KINDS,
   speedUp,
-  stroke,
   tick,
   type RaftingState,
 } from '../../../minigames/rafting/logic';
@@ -47,14 +52,17 @@ import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { toScene } from '../sceneCoords';
 import { useFrameSounds, type FrameSound } from '../sound';
 import styles from './Lanes.module.css';
-import { drawRiver, H, Pixels, W } from './raftingArt';
+import { drawRiver, H, Pixels, W, type PaddleLook } from './raftingArt';
 import { useMinigameColors } from '../useMinigameColor';
 import { usePhoneInput } from '../phone';
 import { usePhoneHintLine } from '../phone/playTouch';
-import { RAFTING_PHONE } from './phoneLanes';
+import { RAFTING_PHONE, RAFTING_PHONES } from './phoneLanes';
 import { inPart, partFirst, resumeRun } from '../../../minigames/coop';
 import { useCoopOwners, useCoopWait } from '../coopPlay';
 import { CoopTimerBar } from '../CoopTimerBar';
+import { speedOf } from '../../../minigames/customMods';
+import { SEE_THROUGH, useSeats } from '../onlinePlay';
+import { useSeatBots, useShared } from '../useShared';
 
 const R = BALANCE.minigames.rafting;
 const art = (f: string) => asset(`minigames/rafting/${f}`);
@@ -73,6 +81,7 @@ const KEY_WAY: Readonly<Record<string, -1 | 1>> = { ArrowLeft: -1, a: -1, ArrowR
 export function Rafting({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
   const coopOwners = useCoopOwners();
+  const seats = useSeats();
   const [game, setGame] = useState(() =>
     newRafting(
       {
@@ -86,11 +95,15 @@ export function Rafting({ settings, hikers, seed, onDone, still = false }: Puzzl
         sturdy: prepNumber(settings, 'prep.sturdy') > 0,
         // Pass and play (72, section 7.3): the river split between the players.
         ...(coopOwners ? { coop: coopOwners } : {}),
+        ...(seats ? { seats } : {}),
       },
       hikers.map((h) => h.id),
       seed,
     ),
   );
+  // Online: everyone's in the one raft, each with a paddle (88, section 2).
+  const shared = useShared(game, setGame, RAFTING_RULES, speedOf(settings));
+  const ownSide = game.paddles?.[shared.me]?.side ?? 0;
   // Pass and play: a new part stands still until the handoff's CONTINUE (and its 3-2-1).
   useCoopWait(game.coop, () => setGame((g) => (g.coop ? { ...g, coop: resumeRun(g.coop) } : g)));
   const sceneRef = useRef<HTMLDivElement>(null);
@@ -102,11 +115,12 @@ export function Rafting({ settings, hikers, seed, onDone, still = false }: Puzzl
 
   const running = !still && !game.over;
   const demo = useDemoMode();
-  useFixedLoop(running, setGame, tick);
+  useFixedLoop(running && !shared.on, setGame, tick);
   useReportOnce(game, still, onDone, result);
 
   // Paddling: each press is a stroke (a key held is one: no repeats), and a tap on a side.
-  const paddle = (dir: -1 | 1) => setGame((s) => stroke(s, dir));
+  // (Online, every way of pressing works this player's own paddle.)
+  const paddle = (dir: -1 | 1) => shared.act({ dir });
   useKeys(running && !demo, (key) => {
     const dir = Object.hasOwn(KEY_WAY, key) ? KEY_WAY[key] : undefined;
     if (dir === undefined) return false;
@@ -123,7 +137,7 @@ export function Rafting({ settings, hikers, seed, onDone, still = false }: Puzzl
   useFrameSounds(game, (a, b) => {
     const out: FrameSound[] = [];
     if (b.strokes > a.strokes) out.push('raft.paddle');
-    if (b.bump && b.bump !== a.bump)
+    if (b.bump && b.bump.at !== a.bump?.at)
       out.push(b.bump.kind === 'log' ? ['raft.log', { rate: R.sounds.logRate }] : 'raft.bump');
     const pulled = (s: RaftingState) => s.things.filter((th) => th.pulled).length;
     if (pulled(b) > pulled(a)) out.push(['raft.whirl', { rate: R.sounds.whirlRate }]);
@@ -133,11 +147,16 @@ export function Rafting({ settings, hikers, seed, onDone, still = false }: Puzzl
 
   // The pop-up's demo: the bot paddles, a stroke at a time.
   useDemoBot(demo && running, game, raftingBot, paddle);
+  // Online, it also works the paddle of someone who's gone: the strokes that go its way.
+  useSeatBots(shared, game, game.over, (g, seat, mem, rng, time) => {
+    const dir = raftingBot(g, mem, rng, time);
+    return dir !== null && dir === pushOf(g, seat, dir) ? { dir } : null;
+  });
 
   // Phone mode (60, section 8): ◀ PADDLE and PADDLE ▶ in the strips hold the
   // arrow keys (a stroke a press); a tap on a side still paddles. In the demo
   // the bot's stroke lights its paddle for a moment.
-  const phone = usePhoneInput(RAFTING_PHONE);
+  const phone = usePhoneInput(RAFTING_PHONES[ownSide === 1 ? -1 : ownSide === -1 ? 1 : 0]);
   const hint = usePhoneHintLine(phone, WORDS.hint, RAFTING_PHONE.hint!);
   const botLit =
     demo && game.lastStroke && game.time - game.lastStroke.at < R.stroke.dipSec
@@ -160,6 +179,11 @@ export function Rafting({ settings, hikers, seed, onDone, still = false }: Puzzl
           k: reduced ? 0.5 : sinceStroke / R.stroke.dipSec,
         }
       : null;
+  // Online: everyone's paddles, dipping the same way.
+  const paddles = paddleLooks(game, shared.me, reduced, (seat) => {
+    const h = hikers.find((x) => seats?.[x.id] === seat);
+    return h ? (colorNow[h.id] ?? hikerColor(h)) : '#d3dfaf';
+  });
   const safe = game.safeFor > 0;
   const raftShown = !safe || reduced || Math.floor(game.time / 0.1) % 2 === 0;
   const splashing = !reduced && game.time - game.splashAt < SHAKE_SEC;
@@ -173,7 +197,15 @@ export function Rafting({ settings, hikers, seed, onDone, still = false }: Puzzl
       pixels.current = { image, px: new Pixels(new Uint32Array(image.data.buffer)) };
     }
     const { image, px } = pixels.current;
-    drawRiver(px, game, { t: reduced ? 0 : game.time, colors, raftShown, shake, reduced, dip });
+    drawRiver(px, game, {
+      t: reduced ? 0 : game.time,
+      colors,
+      raftShown,
+      shake,
+      reduced,
+      dip,
+      ...(paddles.length ? { paddles } : {}),
+    });
     ctx.putImageData(image, 0, 0);
   });
   const toDock = game.distance - game.traveled;
@@ -251,4 +283,29 @@ export function Rafting({ settings, hikers, seed, onDone, still = false }: Puzzl
       </div>
     </PixelScreen>
   );
+}
+
+/** Online: how each player's paddle looks now, on its side of the raft (none on one device). */
+function paddleLooks(
+  game: RaftingState,
+  me: number,
+  reduced: boolean,
+  colorOf: (seat: number) => string,
+): PaddleLook[] {
+  const all = Object.entries(game.paddles ?? {}).flatMap(([seat, { side, at }]) =>
+    side ? [{ seat: Number(seat), side, at }] : [],
+  );
+  return all.map(({ seat, side, at }) => {
+    const mates = all.filter((p) => p.side === side);
+    const k = at === undefined ? 1 : (game.time - at) / R.stroke.dipSec;
+    return {
+      side,
+      k: mates.findIndex((p) => p.seat === seat),
+      of: mates.length,
+      // (Under reduced motion it holds the dip, the splash still.)
+      dip: k < 1 ? (reduced ? 0.5 : Math.max(0, k)) : null,
+      color: colorOf(seat),
+      opacity: seat === me ? 1 : SEE_THROUGH,
+    };
+  });
 }

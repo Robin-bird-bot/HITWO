@@ -31,12 +31,11 @@
  */
 import { BALANCE } from '../../../config/balance';
 import {
+  doAct,
   exitOpen,
   look,
-  pressE,
   steer,
-  unhide,
-  walkTo,
+  type CreepyAct,
   type CreepyState,
 } from '../../../minigames/creepyStation/logic';
 import { areaOf } from '../../../minigames/creepyStation/areas';
@@ -80,6 +79,23 @@ export const PHONE_CREEPY: PhoneScheme = {
     { gesture: 'double tap', does: 'run there', when: 'tap' },
     { gesture: 'tap', does: 'use the furniture or door there', when: 'sticks' },
   ],
+};
+
+/**
+ * Abandoned online, searching with only a small light (88-minigames-online.md,
+ * section 3): no headlamp to point.
+ */
+export const PHONE_CREEPY_DARK: PhoneScheme = {
+  ...PHONE_CREEPY,
+  right: PHONE_CREEPY.right!.filter((c) => c.kind === 'button'),
+};
+
+/** Abandoned online, on the cameras: honey for the room they're looking at, and a camera that's out held right. */
+export const PHONE_CAMERAS: PhoneScheme = {
+  game: 'creepyStation',
+  left: [{ kind: 'button', id: 'honey', label: 'HONEY', key: 'h' }],
+  right: [{ kind: 'button', id: 'fix', label: 'FIX', key: 'e' }],
+  onGame: [{ gesture: 'tap', does: 'look at that room, or the next area' }],
 };
 
 /** Bountiful's hint on a phone (59-60-game-text.md, Phone hints): STICKS's. */
@@ -213,12 +229,15 @@ export function creepyTarget(s: CreepyState, p: Pt, reach: number = T.pick): Sta
  * first tap was the one that hid them).
  */
 export function creepyTap(s: CreepyState, p: Pt, run = false): CreepyState {
+  const a = creepyTapAct(s, p, run);
+  return a ? doAct(s, a) : s;
+}
+
+/** What that tap does, or null. */
+export function creepyTapAct(s: CreepyState, p: Pt, run = false): CreepyAct | null {
   const t = creepyTarget(s, p);
-  if (s.hidden !== null) {
-    if (run && t?.what === 'piece' && t.id === s.hidden) return s;
-    return unhide(s);
-  }
-  return t ? walkTo(s, t.cell, run) : s;
+  if (s.hidden !== null) return run && t?.what === 'piece' && t.id === s.hidden ? null : 'unhide';
+  return t ? { walk: t.cell, run } : null;
 }
 
 /**
@@ -372,13 +391,16 @@ export function creepyButton(s: CreepyState): StationButton {
 }
 
 /** The button pressed on a phone: OPEN walks through the door; the rest is E. */
-export function creepyPress(s: CreepyState): CreepyState {
+export const creepyPress = (s: CreepyState): CreepyState => doAct(s, creepyPressAct(s));
+
+/** What that press does. */
+export function creepyPressAct(s: CreepyState): CreepyAct {
   const b = creepyButton(s);
   if (b.word === 'OPEN' && b.door !== undefined) {
     const d = s.doors[b.door]!;
-    return walkTo(s, { x: d.x, y: d.y });
+    return { walk: { x: d.x, y: d.y } };
   }
-  return pressE(s);
+  return 'press';
 }
 
 /** Bountiful Ranger Station's sticks this step (it walks; it doesn't run). */

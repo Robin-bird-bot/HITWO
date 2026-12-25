@@ -176,6 +176,18 @@ describe('the Minigame Gallery’s mode (50, section 1.1)', () => {
     );
     expect(games).toContain('MINIGAME GALLERY');
     expect(games).not.toContain('data-menu-map');
+    // Brought in by a friend's game with nobody picked: the picking, not a list with no one in it.
+    const nobody = renderToStaticMarkup(
+      createElement(GalleryMode, {
+        pass: pass(),
+        dev: false,
+        start: 'games',
+        onPicks: noop,
+        onExit: noop,
+      }),
+    );
+    expect(nobody).toContain('Who’s Playing?');
+    expect(nobody).not.toContain('data-tile=');
   });
 
   it('dev mode: every Locked hiker can play (WIP hikers still can’t)', () => {

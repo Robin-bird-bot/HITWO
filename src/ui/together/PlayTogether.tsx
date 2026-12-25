@@ -39,11 +39,14 @@ export function PlayTogether({
   hash,
   onClose,
   onHike,
+  onGallery,
 }: {
   hash: string;
   onClose(): void;
   /** The host's: an online hike to start (87-online-co-op.md, section 3). */
   onHike(hike: OnlineHike): void;
+  /** The lobby's GALLERY: to the Minigame Gallery, with the link still up (88, section 8). */
+  onGallery(): void;
 }) {
   const params = useMemo(() => togetherParams(hash), [hash]);
   const { active } = usePasses();
@@ -73,6 +76,7 @@ export function PlayTogether({
       params={params}
       onClose={onClose}
       onHike={onHike}
+      onGallery={onGallery}
     />
   );
 }
@@ -85,6 +89,7 @@ function LiveTogether({
   params,
   onClose,
   onHike,
+  onGallery,
 }: {
   me: { card: PlayerCard; colors: readonly string[] };
   pass: TrailPass | null;
@@ -93,6 +98,7 @@ function LiveTogether({
   params: TogetherParams;
   onClose(): void;
   onHike(hike: OnlineHike): void;
+  onGallery(): void;
 }) {
   const [pretend] = useState(() =>
     debug
@@ -103,11 +109,20 @@ function LiveTogether({
       : null,
   );
   const [unlocked] = useState(() => unlockedOf(pass, debug));
+  // The Gallery's own hikers as they are now (the Gallery says when they change).
+  const [picks] = useState(() => pass?.record.galleryHikers ?? []);
   // The room is the app's (onlineStore.ts): it goes on into the hike when these screens close.
   useEffect(() => {
-    onlineStore.open({ card: me.card, colors: me.colors, unlocked, pass: pass?.id ?? '', pretend });
+    onlineStore.open({
+      card: me.card,
+      colors: me.colors,
+      unlocked,
+      pass: pass?.id ?? '',
+      picks,
+      pretend,
+    });
     return () => onlineStore.release();
-  }, [me, unlocked, pretend, pass?.id]);
+  }, [me, unlocked, picks, pretend, pass?.id]);
   const state = useOnlineRoom();
   const session = onlineStore.get();
   if (!state || !session) {
@@ -133,6 +148,7 @@ function LiveTogether({
       params={params}
       onClose={onClose}
       onHike={onHike}
+      onGallery={onGallery}
     />
   );
 }
@@ -146,6 +162,7 @@ function LiveRoom({
   params,
   onClose,
   onHike,
+  onGallery,
 }: {
   state: SessionState;
   session: Session;
@@ -155,6 +172,7 @@ function LiveRoom({
   params: TogetherParams;
   onClose(): void;
   onHike(hike: OnlineHike): void;
+  onGallery(): void;
 }) {
   // Esc: a step back; on the first screen, back to the menu.
   useEffect(() => {
@@ -204,6 +222,7 @@ function LiveRoom({
       act={act}
       type={session.type}
       onClose={onClose}
+      onGallery={onGallery}
       test={
         showsTest(state) ? (
           <TogetherTest

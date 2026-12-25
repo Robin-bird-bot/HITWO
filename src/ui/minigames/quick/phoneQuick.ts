@@ -59,6 +59,17 @@ export const FALLEN_BRANCH_PHONE: PhoneScheme = {
 };
 
 /**
+ * Fallen Branch by what a player pulls: both ways, or online, two to a saw
+ * (88-minigames-online.md, section 2), only one, so only that button shows.
+ */
+const { left: SAW_LEFT, right: SAW_RIGHT, ...SAW_REST } = FALLEN_BRANCH_PHONE;
+export const FALLEN_BRANCH_PHONES: Readonly<Record<'both' | 'a' | 'd', PhoneScheme>> = {
+  both: FALLEN_BRANCH_PHONE,
+  a: { ...SAW_REST, left: SAW_LEFT! },
+  d: { ...SAW_REST, right: SAW_RIGHT! },
+};
+
+/**
  * Fallen Branch's back-and-forth swipe (§8.8): the finger's x, with a
  * stroke each time it turns, once it has come back [10] scene units from
  * the farthest it went the other way (a shake isn't a stroke). Its first

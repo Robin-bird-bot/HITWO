@@ -23,8 +23,8 @@ describe('88 sections 2 to 6: each game’s way', () => {
     expect(mode('dodge')).toBe('each');
     expect(mode('rockClimb')).toBe('each');
     expect(mode('thinIce')).toBe('one');
-    // One player at a time, until its own way is built.
-    expect(mode('safari')).toBe('queue');
+    // Everyone in one game (sections 2, 3 and 6).
+    for (const id of ['whackoon', 'creepyStation', 'traildle']) expect(mode(id)).toBe('one');
   });
 
   it('a game without a way is watched', () => {

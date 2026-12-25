@@ -88,7 +88,12 @@ const OURS = [
 
 describe('Play Together’s words (61-62-game-text.md)', () => {
   it('every word in the list is in the game text', () => {
-    for (const words of OURS) expect(SECTION, words).toContain(words);
+    // The lobby's way to the Gallery is with the Gallery's words (88).
+    const { gallery } = TOGETHER_WORDS.lobby;
+    expect(onlineText).toContain(`\`${gallery}\``);
+    for (const words of OURS.filter((w) => w !== gallery)) {
+      expect(SECTION, words).toContain(words);
+    }
   });
 
   it('every fixed word in the game text is in the list', () => {

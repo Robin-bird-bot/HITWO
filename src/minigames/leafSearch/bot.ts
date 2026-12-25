@@ -8,20 +8,21 @@ import { BALANCE } from '../../config/balance';
 import { nextFloat, pick, seedRng } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import {
-  drag,
-  grab,
+  applyMove,
+  handOf,
   middleOf,
   pieceAt,
-  release,
   samplesOf,
   tick,
+  type LeafSearchMove,
   type LeafSearchState,
 } from './logic';
 
 const LS = BALANCE.minigames.leafSearch;
+const HELD_PER_SEC = BALANCE.online.minigames.heldPerSec;
 const B = LS.bot;
 
-export type LeafSearchMove = { kind: 'grab' | 'move' | 'drop'; x: number; y: number };
+export { applyMove, type LeafSearchMove } from './logic';
 
 interface Plan {
   at: number;
@@ -51,7 +52,11 @@ function clearSpot(s: LeafSearchState, rng: RngState): { x: number; y: number } 
 }
 
 /** Where to press next: a covered spot of a hiker's thing still hidden (or, now and then, any leaf). */
-function nextPress(s: LeafSearchState, rng: RngState): { x: number; y: number } | null {
+function nextPress(
+  s: LeafSearchState,
+  rng: RngState,
+  seat: number,
+): { x: number; y: number } | null {
   if (nextFloat(rng) < B.missShare && s.cover.length > 0) {
     const c = pick(rng, s.cover);
     const p = { x: c.x + c.w / 2, y: c.y + c.h / 2 };
@@ -59,7 +64,8 @@ function nextPress(s: LeafSearchState, rng: RngState): { x: number; y: number } 
   }
   const hidden = s.things.filter((t) => t.owner !== null && t.foundAt === null);
   if (hidden.length === 0) return null;
-  const t = hidden[0]!;
+  // Online, each player's bot looks for another one.
+  const t = hidden[seat % hidden.length]!;
   const under = samplesOf(s, t).filter((p) => pieceAt(s, p.x, p.y));
   return under.length ? pick(rng, under) : null;
 }
@@ -68,12 +74,14 @@ export function leafSearchBot(
   s: LeafSearchState,
   mem: Record<string, unknown>,
   rng: RngState,
+  seat = 0,
 ): LeafSearchMove | null {
   if (s.over) return null;
+  const held = handOf(s, seat);
   const plan = mem.plan as Plan | undefined;
   if (plan) {
     const k = (s.time - plan.at) / B.dragSec;
-    if (k >= 1 || !s.held) {
+    if (k >= 1 || !held) {
       mem.plan = undefined;
       mem.next = s.time + B.waitSec;
       return { kind: 'drop', ...plan.to };
@@ -84,19 +92,29 @@ export function leafSearchBot(
       y: plan.from.y + (plan.to.y - plan.from.y) * k,
     };
   }
-  if (s.held) return { kind: 'drop', ...s.held.from };
+  if (held) return { kind: 'drop', ...held.from };
   if (s.time < ((mem.next as number | undefined) ?? 0)) return null;
-  const from = nextPress(s, rng);
+  const from = nextPress(s, rng, seat);
   if (!from) return null;
   mem.plan = { at: s.time, from, to: clearSpot(s, rng) } satisfies Plan;
   return { kind: 'grab', ...from };
 }
 
-/** A move, as the screen does it: press, move, or move and let go. */
-export function applyMove(s: LeafSearchState, m: LeafSearchMove): LeafSearchState {
-  if (m.kind === 'grab') return grab(s, m.x, m.y);
-  if (m.kind === 'move') return drag(s, m.x, m.y);
-  return release(drag(s, m.x, m.y), m.x, m.y);
+/**
+ * The bot for a player who's gone in an online hike (88-minigames-online.md,
+ * section 1): the same one, moving its piece as often as a player's hand does.
+ */
+export function leafSearchSeatBot(
+  s: LeafSearchState,
+  seat: number,
+  mem: Record<string, unknown>,
+  rng: RngState,
+  time: number,
+): LeafSearchMove | null {
+  if (time < ((mem.moved as number | undefined) ?? 0) + 1 / HELD_PER_SEC) return null;
+  const m = leafSearchBot(s, mem, rng, seat);
+  if (m) mem.moved = time;
+  return m;
 }
 
 /**

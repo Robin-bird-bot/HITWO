@@ -332,6 +332,30 @@
   animation-duration: 1.8s;
 }
 
+/* Online: another player's board, small and live, framed in their color (88, section 2). */
+.copy {
+  position: absolute;
+  overflow: hidden;
+  outline: 1px solid;
+  background: #3c4e2f;
+  pointer-events: none;
+}
+
+.copy > div {
+  position: relative;
+  transform-origin: 0 0;
+}
+
+/* (Shown smaller than its pixels, so they're blended, not dropped.) */
+.copy img,
+.copy .water {
+  image-rendering: auto;
+}
+
+.copy[data-out] > div {
+  opacity: 0.4;
+}
+
 /* The energy bar along the bottom. */
 .energyWord {
   position: absolute;

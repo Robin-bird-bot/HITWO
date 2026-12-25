@@ -27,11 +27,19 @@
  *   through.
  *
  * Pure and seeded. A log's cut is a share of it (0 to 1).
+ *
+ * Online (88-minigames-online.md, section 2): a crosscut saw for every two
+ * players (`saws`). They pull opposite ways in turn, so whatever a player
+ * presses is their own pull. A saw cuts its own players' hikers' logs, one
+ * after another, and every saw is on the one clock, which is for the saw with
+ * the most logs. A player left over saws alone, as on one device.
  */
 import { BALANCE } from '../../config/balance';
 import { nextFloat, seedRng } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
+import { seatsIn } from '../online';
 import { passingResult } from '../passing';
+import type { SharedRules } from '../shared';
 import type { MinigameResult, Tier } from '../types';
 
 const F = BALANCE.minigames.fallenBranch;
@@ -47,6 +55,8 @@ export interface FallenBranchOptions {
   sharpen?: number;
   wax?: number;
   knife?: number;
+  /** Online: each hiker's player's seat. */
+  seats?: Readonly<Record<string, number>>;
 }
 
 /**
@@ -59,6 +69,25 @@ export interface Knot {
   /** Where it starts (a share of the log), and how deep it runs. */
   at: number;
   span: number;
+}
+
+/** Online: one saw, with its own logs, rhythm and needle (`FallenBranchState`'s own fields on one device). */
+export interface Saw extends Pick<
+  FallenBranchState,
+  | 'order'
+  | 'knots'
+  | 'log'
+  | 'cut'
+  | 'rollUntil'
+  | 'intervals'
+  | 'lastKey'
+  | 'lastAt'
+  | 'boundUntil'
+  | 'needle'
+  | 'lastStroke'
+> {
+  /** Its players, by seat: the way each pulls. One alone pulls both ways. */
+  pulls: Readonly<Record<number, SawKey | 'both'>>;
 }
 
 export interface FallenBranchState {
@@ -94,6 +123,8 @@ export interface FallenBranchState {
   over: boolean;
   /** Every log was cut in time. */
   passed: boolean;
+  /** Online: every saw (the log, the rhythm and the needle above aren't used). */
+  saws?: readonly Saw[];
 }
 
 /** The clock for this many hikers at this tier: the start, plus a log's time each. */
@@ -107,7 +138,10 @@ export const sawyer = (s: FallenBranchState): string | undefined => s.order[s.lo
 export const nextUp = (s: FallenBranchState): string | undefined => s.order[s.log + 1];
 
 /** The hikers whose logs are cut, in line order. */
-export const cutLogs = (s: FallenBranchState): readonly string[] => s.order.slice(0, s.log);
+export const cutLogs = (s: FallenBranchState): readonly string[] =>
+  s.saws
+    ? s.order.filter((id) => s.saws!.some((w) => w.order.slice(0, w.log).includes(id)))
+    : s.order.slice(0, s.log);
 
 /** The knot the cut is in now, if any. */
 export const knotNow = (s: FallenBranchState): Knot | undefined =>
@@ -160,6 +194,33 @@ function makeKnots(tier: Tier, rng: RngState): Knot[] {
   return out;
 }
 
+/** Online: who saws together. Two to a saw, the one left over with the most logs; the first of two pulls `a`. */
+function pairsOf(
+  order: readonly string[],
+  seats: Readonly<Record<string, number>>,
+): Pick<Saw, 'pulls' | 'order'>[] {
+  const all = seatsIn(seats);
+  const logs = (seat: number) => order.filter((id) => seats[id] === seat).length;
+  const alone =
+    all.length % 2 === 0
+      ? undefined
+      : all.reduce((best, seat) => (logs(seat) >= logs(best) ? seat : best));
+  const two = all.filter((seat) => seat !== alone);
+  const saws: Saw['pulls'][] = [];
+  for (let k = 0; k < two.length; k += 2) saws.push({ [two[k]!]: 'a', [two[k + 1]!]: 'd' });
+  if (alone !== undefined) saws.push({ [alone]: 'both' });
+  return saws.map((pulls) => ({
+    pulls,
+    order: order.filter((id) => pulls[seats[id] ?? -1] !== undefined),
+  }));
+}
+
+/** Online: how many logs the busiest saw has: what the clock's for. */
+export const mostLogs = (
+  order: readonly string[],
+  seats: Readonly<Record<string, number>>,
+): number => Math.max(0, ...pairsOf(order, seats).map((p) => p.order.length));
+
 export function newFallenBranch(
   options: FallenBranchOptions,
   order: readonly string[],
@@ -167,11 +228,12 @@ export function newFallenBranch(
 ): FallenBranchState {
   const t = F.tiers[options.tier];
   const rng = seedRng(seed);
+  const pairs = options.seats && order.length > 0 ? pairsOf(order, options.seats) : undefined;
+  const logs = pairs ? mostLogs(order, options.seats!) : order.length;
   const clockSec =
-    (typeof options.clockSec === 'number'
-      ? options.clockSec
-      : clockFor(options.tier, order.length)) + Math.max(0, options.extraSec ?? 0);
-  return {
+    (typeof options.clockSec === 'number' ? options.clockSec : clockFor(options.tier, logs)) +
+    Math.max(0, options.extraSec ?? 0);
+  const s: FallenBranchState = {
     tier: options.tier,
     order,
     zone: t.zone,
@@ -195,6 +257,56 @@ export function newFallenBranch(
     over: order.length === 0,
     passed: false,
   };
+  if (!pairs) return s;
+  return {
+    ...s,
+    saws: pairs.map((p) => ({
+      ...ownOf(s),
+      ...p,
+      knots: p.order.map((id) => s.knots[order.indexOf(id)]!),
+      // (The knife is for the first log of all.)
+      cut: p.order[0] === order[0] ? s.cut : 0,
+    })),
+  };
+}
+
+/** A saw's own part of a game. */
+const ownOf = (s: FallenBranchState): Omit<Saw, 'pulls' | 'order' | 'knots'> => ({
+  log: s.log,
+  cut: s.cut,
+  rollUntil: s.rollUntil,
+  intervals: s.intervals,
+  lastKey: s.lastKey,
+  lastAt: s.lastAt,
+  boundUntil: s.boundUntil,
+  needle: s.needle,
+  ...(s.lastStroke ? { lastStroke: s.lastStroke } : {}),
+});
+
+/** Every log on a saw is cut. */
+const sawDone = (w: Saw): boolean => w.log >= w.order.length;
+
+/** Online: the game as one saw sees it, for everything that works with one saw (that saw's logs, its rhythm). */
+export function viewOf(s: FallenBranchState, w: Saw): FallenBranchState {
+  const done = sawDone(w);
+  return { ...s, ...w, over: s.over || done, passed: done };
+}
+
+/** Online: a player's saw. */
+export const sawOf = (s: FallenBranchState, seat: number): Saw | undefined =>
+  s.saws?.find((w) => w.pulls[seat] !== undefined);
+
+/** Online: a player's press on their own saw. Two at one saw each pull their own way, whatever they press. */
+function pull(s: FallenBranchState, key: SawKey, seat: number): FallenBranchState {
+  const w = sawOf(s, seat);
+  if (!w || s.over) return s;
+  const own = w.pulls[seat]!;
+  const v = viewOf(s, w);
+  const after = stroke(v, own === 'both' ? key : own);
+  if (after === v) return s;
+  const saws = s.saws!.map((x) => (x === w ? { ...x, ...ownOf(after) } : x));
+  const all = saws.every(sawDone);
+  return { ...s, saws, ...(all ? { over: true, passed: true } : {}) };
 }
 
 /** The rhythm starts again (after binding, after a long pause). */
@@ -246,6 +358,12 @@ export function tick(s0: FallenBranchState, dt: number): FallenBranchState {
   const time = s0.time + dt;
   const timeLeft = s0.timeLeft - dt;
   const s: FallenBranchState = { ...s0, time, timeLeft };
+  if (s.saws) {
+    const saws = s.saws.map((w) =>
+      sawDone(w) ? w : { ...w, needle: glide(w.needle, tempoTarget(viewOf(s, w)), dt) },
+    );
+    return { ...s, saws, ...(timeLeft <= 0 ? { timeLeft: 0, over: true } : {}) };
+  }
   const needle = glide(s0.needle, tempoTarget(s), dt);
   if (timeLeft <= 0) return { ...s, needle, timeLeft: 0, over: true, passed: false };
   return { ...s, needle };
@@ -254,3 +372,14 @@ export function tick(s0: FallenBranchState, dt: number): FallenBranchState {
 /** Each hiker whose log is cut in time passes; the rest go back (a passing challenge). */
 export const result = (s: FallenBranchState): MinigameResult =>
   passingResult(s.order, s.tier, cutLogs(s), {});
+
+/** What a player can do (88, section 2): a stroke. */
+export interface FallenBranchAct {
+  key: SawKey;
+}
+export const FALLEN_BRANCH_RULES: SharedRules<FallenBranchState, FallenBranchAct> = {
+  sec: 1 / 120,
+  step: tick,
+  act: (s, a, seat) => (s.saws ? pull(s, a.key, seat) : stroke(s, a.key)),
+  over: (s) => s.over,
+};

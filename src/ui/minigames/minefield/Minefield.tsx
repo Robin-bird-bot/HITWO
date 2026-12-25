@@ -13,26 +13,34 @@
  * - Phone mode (60-phone-controls.md, section 8.6): the BAG IT button moves
  *   to the right strip as a toggle, MOW / BAG IT, that springs back after a
  *   tap; a long press still bags.
+ * - Online (88-minigames-online.md, section 6): turns go round the players,
+ *   a square at a time, and everyone watches. Only the player whose hiker is
+ *   up can mow or bag.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { FIELD_SIZES } from '../../../minigames/catalog';
+import { minefieldBot } from '../../../minigames/minefield/bot';
+import { speedOf } from '../../../minigames/customMods';
 import {
-  check,
+  canPlay,
   count,
   front,
   holesLeft,
+  MINEFIELD_RULES,
   newMinefield,
   result,
   timeUp,
-  toggleFlag,
 } from '../../../minigames/minefield/logic';
 import { HikerToken } from '../HikerToken';
 import { PixelScreen } from '../PixelScreen';
 import { clock, pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
-import { mgSfx } from '../sound';
+import { useClockTicks, useFrameSounds, useTurnSound } from '../sound';
 import { useCountdown } from '../useCountdown';
+import { useSeats } from '../onlinePlay';
+import { useSeatBots, useShared } from '../useShared';
+import { useTurnTag } from '../useTurnTag';
 import ui from '../gpsUi.module.css';
 import panel from '../panel.module.css';
 import styles from './Minefield.module.css';
@@ -49,6 +57,7 @@ export function Minefield({ settings, hikers, seed, onDone, still = false }: Puz
   const demo = useDemoMode();
   const tier = tierOf(settings);
   const sizePick = pickOf(settings, 'grid');
+  const seats = useSeats();
   const size = FIELD_SIZES.find(([c, r]) => `${c}x${r}` === sizePick);
   const [game, setGame] = useState(() =>
     newMinefield(
@@ -65,15 +74,15 @@ export function Minefield({ settings, hikers, seed, onDone, still = false }: Puz
               : 'auto',
         // Prepare (23-minigames-final.md, section 10): POO BAGS and SCANNER.
         preBags: prepNumber(settings, 'prep.bags'),
+        ...(seats ? { seats } : {}),
       },
       hikers.map((h) => h.id),
       seed,
     ),
   );
+  const shared = useShared(game, setGame, MINEFIELD_RULES, speedOf(settings));
   const [flagMode, setFlagMode] = useState(false);
   const [cursor, setCursor] = useState<number | null>(null);
-  const [splash, setSplash] = useState<{ cell: number; n: number } | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const press = useRef<{ cell: number; timer: number; flagged: boolean } | null>(null);
   const reported = useRef(false);
   // Phone mode: the strip's toggle says what a tap does.
@@ -88,10 +97,11 @@ export function Minefield({ settings, hikers, seed, onDone, still = false }: Puz
   const gridTop = Math.floor((240 - game.rows * cell) / 2);
   const running = !still && !game.over;
 
-  const left = useCountdown(game.timeSec, running, () => {
-    setGame((s) => timeUp(s));
-    setMessage('Time’s up');
-  });
+  const ownClock = useCountdown(shared.on ? null : game.timeSec, running, () =>
+    setGame((s) => timeUp(s)),
+  );
+  const left = game.turns ? game.turns.timeLeft : ownClock;
+  useClockTicks(shared.on ? left : null, running && shared.on);
 
   useEffect(() => {
     if (!game.over || still || reported.current) return;
@@ -103,28 +113,37 @@ export function Minefield({ settings, hikers, seed, onDone, still = false }: Puz
     return () => window.clearTimeout(id);
   }, [game, still, onDone]);
 
+  // The dog sniffs a square; stepping in it squishes. (Online, everyone hears.)
+  const opened = (g: typeof game) => g.open.filter(Boolean).length;
+  useFrameSounds(game, (a, b) =>
+    b.fell.length > a.fell.length
+      ? ['minefield.squish']
+      : opened(b) > opened(a)
+        ? ['minefield.sniff']
+        : [],
+  );
+  const next = front(game);
+  const last = game.fell.at(-1);
+  const message = game.won
+    ? 'All clear!'
+    : game.over && game.fell.length < game.order.length
+      ? 'Time’s up'
+      : last
+        ? `Ew! ${byId(last).name} is out.${next ? ` ${byId(next).name} steps next.` : ''}`
+        : null;
+
+  // Online: the others' corner says who's playing, this player's own turn chimes,
+  // and the host's bot plays for someone who's gone.
+  const mine = canPlay(game, shared.me);
+  useTurnTag(shared.on && !game.over ? next : undefined);
+  useTurnSound(shared.on && mine ? next : null);
+  useSeatBots(shared, game, game.over, minefieldBot);
+
   const doCheck = (c: number) => {
-    if (!running) return;
-    const out = check(game, c);
-    if (out.state === game) return;
-    setGame(out.state);
-    // The dog sniffs a square; stepping in it squishes.
-    mgSfx(out.fell ? 'minefield.squish' : 'minefield.sniff');
-    if (out.fell) {
-      setSplash((s) => ({ cell: c, n: (s?.n ?? 0) + 1 }));
-      const next = front(out.state);
-      setMessage(
-        next
-          ? `Ew! ${byId(out.fell).name} is out. ${byId(next).name} steps next.`
-          : `Ew! ${byId(out.fell).name} is out.`,
-      );
-    } else if (out.state.won) {
-      setMessage('All clear!');
-    }
+    if (running && mine) shared.act({ k: 'mow', cell: c });
   };
   const doFlag = (c: number) => {
-    if (!running) return;
-    setGame((s) => toggleFlag(s, c));
+    if (running && mine) shared.act({ k: 'bag', cell: c });
   };
 
   // Tap to check (or flag, in flag mode); a long press flags.
@@ -184,7 +203,7 @@ export function Minefield({ settings, hikers, seed, onDone, still = false }: Puz
   });
 
   const flags = game.flags.filter(Boolean).length;
-  const next = front(game);
+  const splash = game.fellAt.at(-1);
 
   return (
     <PixelScreen measure={!still}>
@@ -328,13 +347,13 @@ export function Minefield({ settings, hikers, seed, onDone, still = false }: Puz
             </button>
           );
         })}
-        {splash && (
+        {splash !== undefined && (
           <span
-            key={splash.n}
+            key={game.fellAt.length}
             className={`${ui.text} ${styles.splash}`}
             style={{
-              left: (splash.cell % game.cols) * cell + cell / 2,
-              top: Math.floor(splash.cell / game.cols) * cell - 2,
+              left: (splash % game.cols) * cell + cell / 2,
+              top: Math.floor(splash / game.cols) * cell - 2,
             }}
           >
             EW!

@@ -21,12 +21,16 @@
  * - Pass and play (72-pass-and-play.md, section 7.3): a player's part is
  *   their hikers' chunks. Under the energy bar, the players' parts fill as
  *   the chunks are spent; the other player's chunks wait after, dimmed.
+ * - Online (88-minigames-online.md, section 2): everyone plays their own
+ *   board at once. This player's is the big one; the others' are small live
+ *   copies in the top corners, framed in their players' colors.
  */
 import { TIER_LABELS } from '../../../minigames/types';
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { g } from '../../../minigames/greens';
+import { trailBlocksBot } from '../../../minigames/trailBlocks/bot';
 import {
   activeHiker,
   animalsLeft,
@@ -35,18 +39,21 @@ import {
   chopHitSec,
   chunksSpent,
   circleRadius,
+  COPY_SCENE,
+  copyBoxes,
   frozen,
   markerAt,
   newTrailBlocks,
   powerAt,
-  press,
   release,
   result,
   stage,
   tick,
+  TRAIL_BLOCKS_RULES,
   VERSIONS,
   waterTop,
   whistlePose,
+  type TrailBlocksState,
   type Version,
 } from '../../../minigames/trailBlocks/logic';
 import { Bar } from '../Bar';
@@ -65,6 +72,10 @@ import { frameSec, useCountingIn, useGameSpeedRef } from '../gameClock';
 import { inPart, partFirst, resumeRun } from '../../../minigames/coop';
 import { useCoopOwners, useCoopWait } from '../coopPlay';
 import { CoopTimerBar } from '../CoopTimerBar';
+import { speedOf } from '../../../minigames/customMods';
+import { mergeResults } from '../../../minigames/mergeResults';
+import { useOnlinePlay } from '../onlinePlay';
+import { useParts, useSeatBots } from '../useShared';
 
 const B = BALANCE.minigames.trailBlocks;
 const FIXED = 1 / 120;
@@ -112,20 +123,26 @@ export function TrailBlocks({ settings, hikers, seed, onDone, still = false }: P
   const info = VERSIONS.find((v) => v.id === version)!;
   const showQuality = pickOf(settings, 'quality') === 'on';
   const coopOwners = useCoopOwners();
-  const [game, setGame] = useState(() =>
-    newTrailBlocks(
-      {
-        version,
-        tier,
-        lessWork: prepNumber(settings, 'prep.lessWork'),
-        snacks: prepNumber(settings, 'prep.snack'),
-        // Pass and play (72, section 7.3): the chunks split between the players.
-        ...(coopOwners ? { coop: coopOwners } : {}),
-      },
-      hikers.map((h) => h.id),
-      seed,
-    ),
+  const { game, setGame, playing, peers, all, over, shared } = useParts(
+    (ids, _, of) =>
+      newTrailBlocks(
+        {
+          version,
+          tier,
+          lessWork: prepNumber(settings, 'prep.lessWork'),
+          snacks: prepNumber(settings, 'prep.snack'),
+          // Pass and play (72, section 7.3): the chunks split between the players.
+          ...(coopOwners ? { coop: coopOwners } : {}),
+          ...(of > 1 ? { others: of - 1 } : {}),
+        },
+        ids,
+        seed,
+      ),
+    hikers.map((h) => h.id),
+    TRAIL_BLOCKS_RULES,
+    speedOf(settings),
   );
+  const players = useOnlinePlay()?.players;
   // Pass and play: a new part stands still until the handoff's CONTINUE (and its 3-2-1).
   useCoopWait(game.coop, () => setGame((g) => (g.coop ? { ...g, coop: resumeRun(g.coop) } : g)));
   const holding = useRef(false);
@@ -138,11 +155,12 @@ export function TrailBlocks({ settings, hikers, seed, onDone, still = false }: P
   );
 
   // The game loop: fixed steps, as fast as the screen draws.
-  const running = !still && (game.phase === 'play' || game.phase === 'swing');
+  const running = !still && playing && (game.phase === 'play' || game.phase === 'swing');
+  const ticking = running && !shared.on;
   // The game's clock: Slower Minigames slows it (56, section 9.7).
   const speed = useGameSpeedRef();
   useEffect(() => {
-    if (!running) return;
+    if (!ticking) return;
     let last = performance.now();
     let spare = 0;
     let frame = requestAnimationFrame(function loop(now) {
@@ -161,18 +179,28 @@ export function TrailBlocks({ settings, hikers, seed, onDone, still = false }: P
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [running, speed]);
+  }, [ticking, speed, setGame]);
 
-  // The end: a moment to see it, then the results.
+  // The end (online, once everyone's board is done): a moment to see it, then the results.
+  const ends = useRef(all);
   useEffect(() => {
-    if (still || reported.current || (game.phase !== 'cleared' && game.phase !== 'out')) return;
+    ends.current = all;
+  });
+  useEffect(() => {
+    if (!over || still || reported.current) return;
     // real time: the pause after the game ends, before the results.
     const id = window.setTimeout(() => {
       reported.current = true;
-      onDone(result(game));
+      const results = ends.current.map(result);
+      onDone(results.length > 1 ? mergeResults(results) : results[0]!);
     }, 1800);
     return () => window.clearTimeout(id);
-  }, [game, still, onDone]);
+  }, [over, still, onDone]);
+  // Online, the bot plays for someone who's gone.
+  useSeatBots(shared, peers, over, (boards, seat, mem, rng, time) => {
+    const theirs = boards.find((b) => b.seat === seat)?.game;
+    return theirs ? trailBlocksBot(theirs, mem, rng, time) : null;
+  });
 
   // A swing's sound.
   const swings = game.swings;
@@ -189,13 +217,18 @@ export function TrailBlocks({ settings, hikers, seed, onDone, still = false }: P
 
   const down = () => {
     if (!running) return;
-    if (version === 'rockslide') holding.current = true;
-    else setGame((s) => press(s));
+    if (version !== 'rockslide') {
+      shared.act({ swing: true });
+      return;
+    }
+    holding.current = true;
+    if (shared.on) shared.act({ hold: true });
   };
   const up = () => {
     if (version !== 'rockslide' || !holding.current) return;
     holding.current = false;
-    setGame((s) => release(s));
+    if (shared.on) shared.act({ hold: false });
+    else setGame((s) => release(s));
   };
 
   // Space: press (or hold, for the rockslide); not while it counts in (59, section 4).
@@ -228,25 +261,9 @@ export function TrailBlocks({ settings, hikers, seed, onDone, still = false }: P
     down();
   };
 
-  // What the tool shows: the axe chops on its own side; the whistle rests or
-  // leans; the pickaxe and bucket go ready → raised → strike → ready.
+  const colorOf = (g: TrailBlocksState) =>
+    byId(activeHiker(g) ?? g.order.at(-1) ?? '')?.color ?? '#d3dfaf';
   const since = game.lastSwing ? game.time - game.lastSwing.at : 99;
-  const pose = version === 'chop' ? axePose(game) : { side: 'right' as const, up: 1 };
-  const side = pose.side;
-  const still$ = frozen(game);
-  const whistle = version === 'animals' ? whistlePose(game) : null;
-  const toolFrame =
-    version === 'chop'
-      ? chopFrame(since)
-      : whistle
-        ? whistle.frame
-        : TOOL[version][since < 0.12 ? 1 : since < B.swingSec ? 2 : 0]!;
-  const toolFile = file(`${toolFrame}.png`);
-  const chopHit =
-    version === 'chop' && game.lastSwing && since >= chopHitSec() && since < chopHitSec() + 0.5;
-  const who = activeHiker(game);
-  const color = (who ? byId(who) : hikers.at(-1))?.color ?? '#d3dfaf';
-  const st = stage(game);
   const done = game.phase === 'cleared';
   const pop =
     game.lastSwing && since < 0.8
@@ -259,6 +276,12 @@ export function TrailBlocks({ settings, hikers, seed, onDone, still = false }: P
             : null
       : null;
 
+  // The panel's chunks: this player's hikers, then (online) everyone else's.
+  const chunks = [
+    ...partFirst(game.coop, game.order).map((id) => ({ id, g: game })),
+    ...peers.flatMap((p) => p.game.order.map((id) => ({ id, g: p.game }))),
+  ];
+
   return (
     <PixelScreen measure={!still}>
       <div
@@ -268,251 +291,37 @@ export function TrailBlocks({ settings, hikers, seed, onDone, still = false }: P
         onPointerCancel={up}
         onContextMenu={(e) => e.preventDefault()}
       >
-        <img
-          className={`${ui.sprite} ${styles.bg}`}
-          src={art('bg-trail.png')}
-          alt=""
-          draggable={false}
-        />
+        <Board game={game} color={colorOf(game)} washes={washes} />
 
-        {/* The obstacle. */}
-        {version === 'chop' &&
-          (done ? (
-            <>
-              <img
-                className={`${ui.sprite} ${styles.stump}`}
-                src={art('tree-stump.png')}
-                alt=""
-                draggable={false}
-              />
-              <img
-                className={`${ui.sprite} ${styles.tree} ${styles.felled}`}
-                src={art('tree-4.png')}
-                alt=""
-                draggable={false}
-                style={{ animationDuration: `${B.tipSec}s, 0.5s` }}
-              />
-            </>
-          ) : (
-            <img
-              className={`${ui.sprite} ${styles.tree}`}
-              src={art(`tree-${st}.png`)}
-              alt="A fallen tree across the trail"
-              draggable={false}
-            />
-          ))}
-        {version === 'rockslide' && (
-          <>
-            {/* rocks-4 is the whole pile, rocks-0 the pebbles left once it's cleared. */}
-            <img
-              className={`${ui.sprite} ${styles.rocks}`}
-              src={art(`rocks-${done ? 0 : 4 - st}.png`)}
-              alt="A rockslide on the trail"
-              draggable={false}
-            />
-            {game.lastSwing && game.lastSwing.quality !== 'miss' && since < 0.5 && (
-              <img
-                key={game.swings}
-                className={`${ui.sprite} ${styles.chips}`}
-                src={art('rock-chips.png')}
-                alt=""
-                draggable={false}
-              />
-            )}
-          </>
-        )}
-        {version === 'river' && (
-          <>
-            <span
-              className={styles.water}
+        {/* Online: the others' boards, small and live. */}
+        {copyBoxes(peers.length).map((box, k) => {
+          const { seat, game: theirs } = peers[k]!;
+          const { x, y, w, h, scale } = box;
+          return (
+            <div
+              key={seat}
+              className={styles.copy}
+              data-out={theirs.phase === 'out' || undefined}
               style={{
-                top: waterTop(game),
-                backgroundColor: g(5),
-                backgroundImage: `url(${art('water-surface.png')})`,
+                left: x,
+                top: y,
+                width: w,
+                height: h,
+                outlineColor: players?.find((p) => p.seat === seat)?.color,
               }}
-            />
-            {game.lastSwing && game.lastSwing.quality !== 'miss' && since < 0.6 && (
-              <img
-                key={game.swings}
-                className={`${ui.sprite} ${styles.splash}`}
-                src={art('splash.png')}
-                alt=""
-                draggable={false}
-              />
-            )}
-          </>
-        )}
-        {version === 'animals' && (
-          <>
-            {CROWD.map((a, k) => {
-              const gone = k >= animalsLeft(game);
-              return (
-                <img
-                  key={k}
-                  className={`${ui.sprite} ${styles.animal}`}
-                  data-gone={gone ? (a.x + a.w / 2 < 160 ? 'left' : 'right') : undefined}
-                  src={art(`animal-${a.kind}.png`)}
-                  alt=""
-                  draggable={false}
-                  style={{ left: a.x, top: a.y, width: a.w, height: a.h }}
-                />
-              );
-            })}
-            <svg className={styles.sky} viewBox="0 0 320 240" aria-hidden="true">
-              {/* The solid circle under the ring, then the ring (G7 with light edges). */}
-              {!done && game.phase !== 'out' && (
-                <circle cx={game.ring.x} cy={game.ring.y} r={circleRadius(game)} fill={g(2)} />
-              )}
-              <circle
-                cx={game.ring.x}
-                cy={game.ring.y}
-                r={B.animals.ring.r}
-                fill="none"
-                stroke={g(7)}
-                strokeOpacity={0.9}
-                strokeWidth={B.animals.thickness[tier]}
-              />
-              {[-1, 1].map((k) => (
-                <circle
-                  key={k}
-                  cx={game.ring.x}
-                  cy={game.ring.y}
-                  r={B.animals.ring.r + (k * B.animals.thickness[tier]) / 2}
-                  fill="none"
-                  stroke={g(9)}
-                  strokeWidth={0.5}
-                />
-              ))}
-              {still$ && (
-                <circle
-                  cx={game.ring.x}
-                  cy={game.ring.y}
-                  r={circleRadius(game) + 1.5}
-                  fill="none"
-                  stroke={g(9)}
-                  strokeWidth={0.75}
-                  strokeDasharray="2 1.5"
-                />
-              )}
-            </svg>
-            {/* The waves, from the leaning whistle's chamber toward the ring. */}
-            {whistle?.lean && game.lastSwing?.ring && since < 0.5 && (
-              <img
-                className={`${ui.sprite} ${styles.waves}`}
-                src={art('whistle-waves.png')}
-                alt=""
-                draggable={false}
-                style={(() => {
-                  const c = W.chamber[whistle.lean];
-                  const cx = W.x + c.x + whistle.dx;
-                  const cy = W.y + c.y + whistle.dy;
-                  const r = game.lastSwing.ring;
-                  const turn = (Math.atan2(r.y - cy, r.x - cx) * 180) / Math.PI + 135;
-                  return {
-                    left: cx - WAVES_FROM.x,
-                    top: cy - WAVES_FROM.y,
-                    transformOrigin: `${WAVES_FROM.x}px ${WAVES_FROM.y}px`,
-                    transform: `rotate(${turn}deg)`,
-                  };
-                })()}
-              />
-            )}
-          </>
-        )}
-
-        {/* The tool, swinging by itself, washed with the active hiker's color.
-            The axe is on the marker's side and slides down out of view
-            between an edge and the middle; the whistle leans toward the ring. */}
-        {!done && (
-          <span
-            className={version === 'animals' ? styles.whistle : styles.tool}
-            data-side={side}
-            style={
-              whistle
-                ? { transform: `translate(${whistle.dx}px, ${whistle.dy}px)` }
-                : {
-                    transform: `translateY(${(1 - pose.up) * 170}px)${side === 'left' ? ' scaleX(-1)' : ''}`,
-                  }
-            }
-          >
-            <img
-              className={ui.sprite}
-              src={washes[washKey(toolFile, color)] ?? art(`${toolFrame}.png`)}
-              alt=""
-              draggable={false}
-            />
-          </span>
-        )}
-        {chopHit && game.lastSwing?.quality !== 'miss' && (
-          <img
-            key={game.swings}
-            className={`${ui.sprite} ${styles.treeChips}`}
-            data-side={side}
-            src={art('rock-chips.png')}
-            alt=""
-            draggable={false}
-          />
-        )}
-
-        {/* The timing control. */}
-        {(version === 'chop' || version === 'river') && (
-          <div className={`${ui.box} ${styles.strip}`}>
-            <span className={styles.track}>
-              {version === 'chop' ? (
-                <>
-                  <span
-                    className={styles.zone}
-                    style={{ left: 0, width: `${B.chop.zone[tier] * 100}%` }}
-                  />
-                  <span
-                    className={styles.zone}
-                    style={{ right: 0, width: `${B.chop.zone[tier] * 100}%` }}
-                  />
-                </>
-              ) : (
-                game.spots.map((sp, k) =>
-                  sp.hit ? null : (
-                    <span
-                      key={`${k}-${sp.at}`}
-                      className={styles.zone}
-                      data-spot
-                      style={{
-                        left: `${(sp.at - B.river.spot[tier] / 2) * 100}%`,
-                        width: `${B.river.spot[tier] * 100}%`,
-                      }}
-                    />
-                  ),
-                )
-              )}
-              <span
-                className={styles.marker}
-                data-frozen={still$ || undefined}
-                style={{ left: `${markerAt(game) * 100}%` }}
-              />
-            </span>
-          </div>
-        )}
-        {version === 'rockslide' && (
-          <>
-            <div className={`${ui.box} ${styles.power}`}>
-              <span className={styles.powerTrack}>
-                <span
-                  className={styles.powerZone}
-                  style={{
-                    bottom: `${(game.zone - B.rockslide.zone[tier] / 2) * 100}%`,
-                    height: `${B.rockslide.zone[tier] * 100}%`,
-                  }}
-                />
-                <span
-                  className={styles.powerFill}
-                  data-frozen={still$ || undefined}
-                  style={{ height: `${powerAt(game) * 100}%`, background: color }}
-                />
-              </span>
+            >
+              <div
+                style={{
+                  width: COPY_SCENE.w,
+                  height: COPY_SCENE.h,
+                  transform: `scale(${scale})`,
+                }}
+              >
+                <Board game={theirs} color={colorOf(theirs)} washes={washes} />
+              </div>
             </div>
-            <span className={`${ui.text} ${styles.hold}`}>HOLD</span>
-          </>
-        )}
+          );
+        })}
 
         {/* Words over the scene. */}
         {pop && (
@@ -549,25 +358,27 @@ export function TrailBlocks({ settings, hikers, seed, onDone, still = false }: P
         <div className={`${ui.box} ${hud.tier}`}>TIER {TIER_LABELS[tier]}</div>
 
         {/* The energy bar: each hiker's chunk, in line order (in pass and
-            play the other player's wait after, dimmed: 72, section 7.3). */}
+            play the other player's wait after, dimmed: 72, section 7.3;
+            online everyone's are there). */}
         <div className={`${ui.box} ${hud.panel}`}>
           <span className={styles.energyWord}>ENERGY</span>
           <span className={styles.chunks}>
-            {partFirst(game.coop, game.order).map((id) => {
-              const k = game.order.indexOf(id);
-              const left = game.chunks[k] ?? 0;
+            {chunks.map(({ id, g }) => {
+              const k = g.order.indexOf(id);
+              const left = g.chunks[k] ?? 0;
               const out = left <= 0;
+              const on = !still && (g.phase === 'play' || g.phase === 'swing');
               return (
                 <span
                   key={id}
                   className={styles.chunk}
-                  data-active={(k === game.active && running) || undefined}
+                  data-active={(k === g.active && on) || undefined}
                   data-waiting={!inPart(game.coop, id) || undefined}
                 >
                   <span
                     className={styles.chunkFill}
                     style={{
-                      width: `${(left / game.chunkSize) * 100}%`,
+                      width: `${(left / g.chunkSize) * 100}%`,
                       background: byId(id).color,
                     }}
                   />
@@ -586,5 +397,288 @@ export function TrailBlocks({ settings, hikers, seed, onDone, still = false }: P
         </div>
       </div>
     </PixelScreen>
+  );
+}
+
+/**
+ * One board: the obstacle on the trail, the tool swinging by itself and the
+ * timing control, washed with the active hiker's `color`.
+ */
+function Board({
+  game,
+  color,
+  washes,
+}: {
+  game: TrailBlocksState;
+  color: string;
+  washes: Readonly<Record<string, string>>;
+}) {
+  const { version, tier } = game;
+  const st = stage(game);
+  const done = game.phase === 'cleared';
+  // What the tool shows: the axe chops on its own side; the whistle rests or
+  // leans; the pickaxe and bucket go ready → raised → strike → ready.
+  const since = game.lastSwing ? game.time - game.lastSwing.at : 99;
+  const pose = version === 'chop' ? axePose(game) : { side: 'right' as const, up: 1 };
+  const side = pose.side;
+  const still$ = frozen(game);
+  const whistle = version === 'animals' ? whistlePose(game) : null;
+  const toolFrame =
+    version === 'chop'
+      ? chopFrame(since)
+      : whistle
+        ? whistle.frame
+        : TOOL[version][since < 0.12 ? 1 : since < B.swingSec ? 2 : 0]!;
+  const toolFile = file(`${toolFrame}.png`);
+  const chopHit =
+    version === 'chop' && game.lastSwing && since >= chopHitSec() && since < chopHitSec() + 0.5;
+  return (
+    <>
+      <img
+        className={`${ui.sprite} ${styles.bg}`}
+        src={art('bg-trail.png')}
+        alt=""
+        draggable={false}
+      />
+
+      {/* The obstacle. */}
+      {version === 'chop' &&
+        (done ? (
+          <>
+            <img
+              className={`${ui.sprite} ${styles.stump}`}
+              src={art('tree-stump.png')}
+              alt=""
+              draggable={false}
+            />
+            <img
+              className={`${ui.sprite} ${styles.tree} ${styles.felled}`}
+              src={art('tree-4.png')}
+              alt=""
+              draggable={false}
+              style={{ animationDuration: `${B.tipSec}s, 0.5s` }}
+            />
+          </>
+        ) : (
+          <img
+            className={`${ui.sprite} ${styles.tree}`}
+            src={art(`tree-${st}.png`)}
+            alt="A fallen tree across the trail"
+            draggable={false}
+          />
+        ))}
+      {version === 'rockslide' && (
+        <>
+          {/* rocks-4 is the whole pile, rocks-0 the pebbles left once it's cleared. */}
+          <img
+            className={`${ui.sprite} ${styles.rocks}`}
+            src={art(`rocks-${done ? 0 : 4 - st}.png`)}
+            alt="A rockslide on the trail"
+            draggable={false}
+          />
+          {game.lastSwing && game.lastSwing.quality !== 'miss' && since < 0.5 && (
+            <img
+              key={game.swings}
+              className={`${ui.sprite} ${styles.chips}`}
+              src={art('rock-chips.png')}
+              alt=""
+              draggable={false}
+            />
+          )}
+        </>
+      )}
+      {version === 'river' && (
+        <>
+          <span
+            className={styles.water}
+            style={{
+              top: waterTop(game),
+              backgroundColor: g(5),
+              backgroundImage: `url(${art('water-surface.png')})`,
+            }}
+          />
+          {game.lastSwing && game.lastSwing.quality !== 'miss' && since < 0.6 && (
+            <img
+              key={game.swings}
+              className={`${ui.sprite} ${styles.splash}`}
+              src={art('splash.png')}
+              alt=""
+              draggable={false}
+            />
+          )}
+        </>
+      )}
+      {version === 'animals' && (
+        <>
+          {CROWD.map((a, k) => {
+            const gone = k >= animalsLeft(game);
+            return (
+              <img
+                key={k}
+                className={`${ui.sprite} ${styles.animal}`}
+                data-gone={gone ? (a.x + a.w / 2 < 160 ? 'left' : 'right') : undefined}
+                src={art(`animal-${a.kind}.png`)}
+                alt=""
+                draggable={false}
+                style={{ left: a.x, top: a.y, width: a.w, height: a.h }}
+              />
+            );
+          })}
+          <svg className={styles.sky} viewBox="0 0 320 240" aria-hidden="true">
+            {/* The solid circle under the ring, then the ring (G7 with light edges). */}
+            {!done && game.phase !== 'out' && (
+              <circle cx={game.ring.x} cy={game.ring.y} r={circleRadius(game)} fill={g(2)} />
+            )}
+            <circle
+              cx={game.ring.x}
+              cy={game.ring.y}
+              r={B.animals.ring.r}
+              fill="none"
+              stroke={g(7)}
+              strokeOpacity={0.9}
+              strokeWidth={B.animals.thickness[tier]}
+            />
+            {[-1, 1].map((k) => (
+              <circle
+                key={k}
+                cx={game.ring.x}
+                cy={game.ring.y}
+                r={B.animals.ring.r + (k * B.animals.thickness[tier]) / 2}
+                fill="none"
+                stroke={g(9)}
+                strokeWidth={0.5}
+              />
+            ))}
+            {still$ && (
+              <circle
+                cx={game.ring.x}
+                cy={game.ring.y}
+                r={circleRadius(game) + 1.5}
+                fill="none"
+                stroke={g(9)}
+                strokeWidth={0.75}
+                strokeDasharray="2 1.5"
+              />
+            )}
+          </svg>
+          {/* The waves, from the leaning whistle's chamber toward the ring. */}
+          {whistle?.lean && game.lastSwing?.ring && since < 0.5 && (
+            <img
+              className={`${ui.sprite} ${styles.waves}`}
+              src={art('whistle-waves.png')}
+              alt=""
+              draggable={false}
+              style={(() => {
+                const c = W.chamber[whistle.lean];
+                const cx = W.x + c.x + whistle.dx;
+                const cy = W.y + c.y + whistle.dy;
+                const r = game.lastSwing.ring;
+                const turn = (Math.atan2(r.y - cy, r.x - cx) * 180) / Math.PI + 135;
+                return {
+                  left: cx - WAVES_FROM.x,
+                  top: cy - WAVES_FROM.y,
+                  transformOrigin: `${WAVES_FROM.x}px ${WAVES_FROM.y}px`,
+                  transform: `rotate(${turn}deg)`,
+                };
+              })()}
+            />
+          )}
+        </>
+      )}
+
+      {/* The tool, swinging by itself, washed with the active hiker's color.
+          The axe is on the marker's side and slides down out of view
+          between an edge and the middle; the whistle leans toward the ring. */}
+      {!done && (
+        <span
+          className={version === 'animals' ? styles.whistle : styles.tool}
+          data-side={side}
+          style={
+            whistle
+              ? { transform: `translate(${whistle.dx}px, ${whistle.dy}px)` }
+              : {
+                  transform: `translateY(${(1 - pose.up) * 170}px)${side === 'left' ? ' scaleX(-1)' : ''}`,
+                }
+          }
+        >
+          <img
+            className={ui.sprite}
+            src={washes[washKey(toolFile, color)] ?? art(`${toolFrame}.png`)}
+            alt=""
+            draggable={false}
+          />
+        </span>
+      )}
+      {chopHit && game.lastSwing?.quality !== 'miss' && (
+        <img
+          key={game.swings}
+          className={`${ui.sprite} ${styles.treeChips}`}
+          data-side={side}
+          src={art('rock-chips.png')}
+          alt=""
+          draggable={false}
+        />
+      )}
+
+      {/* The timing control. */}
+      {(version === 'chop' || version === 'river') && (
+        <div className={`${ui.box} ${styles.strip}`}>
+          <span className={styles.track}>
+            {version === 'chop' ? (
+              <>
+                <span
+                  className={styles.zone}
+                  style={{ left: 0, width: `${B.chop.zone[tier] * 100}%` }}
+                />
+                <span
+                  className={styles.zone}
+                  style={{ right: 0, width: `${B.chop.zone[tier] * 100}%` }}
+                />
+              </>
+            ) : (
+              game.spots.map((sp, k) =>
+                sp.hit ? null : (
+                  <span
+                    key={`${k}-${sp.at}`}
+                    className={styles.zone}
+                    data-spot
+                    style={{
+                      left: `${(sp.at - B.river.spot[tier] / 2) * 100}%`,
+                      width: `${B.river.spot[tier] * 100}%`,
+                    }}
+                  />
+                ),
+              )
+            )}
+            <span
+              className={styles.marker}
+              data-frozen={still$ || undefined}
+              style={{ left: `${markerAt(game) * 100}%` }}
+            />
+          </span>
+        </div>
+      )}
+      {version === 'rockslide' && (
+        <>
+          <div className={`${ui.box} ${styles.power}`}>
+            <span className={styles.powerTrack}>
+              <span
+                className={styles.powerZone}
+                style={{
+                  bottom: `${(game.zone - B.rockslide.zone[tier] / 2) * 100}%`,
+                  height: `${B.rockslide.zone[tier] * 100}%`,
+                }}
+              />
+              <span
+                className={styles.powerFill}
+                data-frozen={still$ || undefined}
+                style={{ height: `${powerAt(game) * 100}%`, background: color }}
+              />
+            </span>
+          </div>
+          <span className={`${ui.text} ${styles.hold}`}>HOLD</span>
+        </>
+      )}
+    </>
   );
 }

@@ -18,11 +18,16 @@
  * Like Pac-Man's ghosts they never turn straight back, and at each tile they
  * take the way that's shortest to where they're headed (a wrong turn now and
  * then, more at low tiers).
+ *
+ * Online, with a hiker out for each player, each bear goes for the one
+ * nearest it that it can see.
  */
 import { BALANCE } from '../../config/balance';
 import { pick, roll } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import type { Bear, BearMode, BerryPatchState, Dir, Lure } from './logic';
+import { playing } from '../quick/turns';
+import { isFresh, seatsOf, viewOf } from './pickers';
 import { isSpare, spareOwners } from './spare';
 import {
   DIRS,
@@ -61,6 +66,23 @@ export function hikerTile(s: BerryPatchState): number {
   return keyOf(s.maze, h.x + DIRS[h.dir][0], h.y + DIRS[h.dir][1]);
 }
 
+/**
+ * The game with the hiker a bear at a tile goes for (online the nearest it can
+ * see, not one whose go has just begun), or null when it sees nobody.
+ */
+function preyOf(s: BerryPatchState, tile: number): BerryPatchState | null {
+  if (!s.pickers) return isHidden(s) ? null : s;
+  let best: BerryPatchState | null = null;
+  let bestD = Infinity;
+  for (const seat of seatsOf(s)) {
+    const v = viewOf(s, seat);
+    if (!playing(v.turns) || isFresh(v) || isHidden(v)) continue;
+    const d = tileDist(s.maze, tile, hikerTile(v));
+    if (d < bestD) [best, bestD] = [v, d];
+  }
+  return best;
+}
+
 /** The lure nearest a tile, within [6] tiles. */
 export function lureNear(s: BerryPatchState, tile: number): Lure | undefined {
   let best: Lure | undefined;
@@ -82,18 +104,17 @@ export function bearGoal(s: BerryPatchState, b: Bear): { mode: BearMode; to: num
   if (!b.out) return { mode: 'den', to: m.door };
   const lure = lureNear(s, here);
   if (lure) return { mode: 'lure', to: lure.tile };
-  const sees = !isHidden(s);
-  const chase = chasing(s);
-  const h = hikerTile(s);
+  const prey = chasing(s) ? preyOf(s, here) : null;
+  const h = prey ? hikerTile(prey) : -1;
   if (b.kind === 'grizzly') {
-    if (sees && chase && tileDist(m, here, h) <= BP.grizzlyRange) return { mode: 'charge', to: h };
+    if (prey && tileDist(m, here, h) <= BP.grizzlyRange) return { mode: 'charge', to: h };
     if (quarterOf(m, here) !== s.guard) return { mode: 'guard', to: cornerOf(m, s.guard) };
     return { mode: 'guard', to: -1 };
   }
-  if (!sees || !chase) return { mode: 'wander', to: -1 };
+  if (!prey) return { mode: 'wander', to: -1 };
   if (b.kind === 'cub') {
-    const ax = xOf(m, h) + DIRS[s.facing][0] * BP.cubAhead;
-    const ay = yOf(m, h) + DIRS[s.facing][1] * BP.cubAhead;
+    const ax = xOf(m, h) + DIRS[prey.facing][0] * BP.cubAhead;
+    const ay = yOf(m, h) + DIRS[prey.facing][1] * BP.cubAhead;
     const to = nearestPath(
       m,
       Math.max(0, Math.min(m.cols - 1, ax)),

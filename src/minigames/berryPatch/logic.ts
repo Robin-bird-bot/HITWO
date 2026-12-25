@@ -42,6 +42,12 @@
  *   the sum of their hikers', and reaching it passes all of them. A catch
  *   still fails only the hiker caught; their player's berries change color
  *   only when none of that player's hikers is left in the pool.
+ * - **Online** (88-minigames-online.md, section 3): one patch, with a hiker
+ *   out for each player at once (`pickers.ts`), and a player's hikers
+ *   counting together as above. Each bear goes for the hiker nearest it that
+ *   it can see. When a go ends, that player's next hiker starts at the start
+ *   while the others play on: the bears stay out, but leave them alone for
+ *   the first [3] s. The clock runs while anyone plays.
  *
  * Pure and seeded.
  */
@@ -58,7 +64,20 @@ import {
   type Turns,
 } from '../quick/turns';
 import { isTier, type MinigameResult, type MinigameSettings, type Tier } from '../types';
+import type { SharedRules } from '../shared';
 import { bearStep, hikerTile, isHidden } from './bears';
+import {
+  inForm,
+  isFresh,
+  isUp,
+  nextOf,
+  putBack,
+  seatsOf,
+  viewOf,
+  withPickers,
+  type BerryGame,
+  type Picker,
+} from './pickers';
 import { finished, goal, isSpare, pickedBy, spareOwners, teamOf } from './spare';
 import { teamsOf, type Side } from '../coop';
 import {
@@ -139,6 +158,8 @@ export interface BerryPatchOptions {
   setup?: Setup;
   /** Pass and play (72, section 7.4): each hiker's player; a player's hikers count together. */
   coop?: Readonly<Record<string, Side>>;
+  /** Online: each hiker's player's seat; a player's hikers count together, as in pass and play. */
+  seats?: Readonly<Record<string, number>>;
 }
 
 export interface BerryPatchState {
@@ -192,6 +213,8 @@ export interface BerryPatchState {
   time: number;
   over: boolean;
   rng: RngState;
+  /** Online: each player's own, by seat (the same fields above aren't used; see `viewOf`). */
+  pickers?: Readonly<Record<number, Picker>>;
 }
 
 const tierOf = (v: unknown): Tier => (isTier(v) ? v : 1);
@@ -277,7 +300,8 @@ export function newBerryPatch(
   for (const id of dealt.values()) own[id] = (own[id] ?? 0) + 1;
   const goalOf = (id: string) => Math.ceil(BP.tiers[options.tier].need * (own[id] ?? 0) - 1e-9);
   // Pass and play: the players' berries, and each player's goal the sum of their hikers'.
-  const team = options.coop ? teamsOf(order, options.coop) : undefined;
+  const owners = options.seats ?? options.coop;
+  const team = owners ? teamsOf(order, owners) : undefined;
   const owner = team ? toTeams(dealt, team) : dealt;
   const need: Record<string, number> = {};
   for (const id of order) need[team?.[id] ?? id] = (need[team?.[id] ?? id] ?? 0) + goalOf(id);
@@ -317,7 +341,8 @@ export function newBerryPatch(
     over: order.length === 0,
     rng,
   };
-  return options.setup ? setUp(s, options.setup) : s;
+  const out = options.setup ? setUp(s, options.setup) : s;
+  return options.seats ? withPickers(out, options.seats) : out;
 }
 
 export { goal, isSpare, leftOf, pickedBy, spareOwners } from './spare';
@@ -337,7 +362,7 @@ export function rowOf(s: BerryPatchState, id: string): BerryRow {
   if (s.passed.includes(id)) return 'passed';
   if (s.caught.includes(id)) return 'caught';
   if (finished(s, id)) return 'outOfTime';
-  return current(s.turns) === id ? 'now' : 'waiting';
+  return isUp(s, id) ? 'now' : 'waiting';
 }
 
 /** The clock ran out. */
@@ -446,15 +471,14 @@ function leavePool(s: BerryPatchState, id: string, passed: boolean): BerryPatchS
  * The next hiker still in the pool starts, after a hand-off, at the start
  * with the bears back in the den. No one left: the end.
  */
-function nextGo(s: BerryPatchState): BerryPatchState {
-  let next = s.turns.at + 1;
-  while (next < s.turns.order.length && s.turns.order[next]! in s.turns.done) next++;
+function nextGo(s: BerryPatchState, mine?: readonly string[]): BerryPatchState {
+  const next = nextOf(s.turns, s.turns.at + 1, mine);
   const turns: Turns = {
     ...s.turns,
     at: next,
     handoff: next < s.turns.order.length ? Q.handoffSec : 0,
   };
-  if (allDone(turns))
+  if (allDone(turns) && !s.pickers)
     return { ...s, turns, over: true, won: s.passed.length === turns.order.length };
   const honey = new Set(s.honey);
   // A pot carried goes back where it was.
@@ -468,16 +492,17 @@ function nextGo(s: BerryPatchState): BerryPatchState {
     still: 0,
     carrying: -1,
     honey,
-    bears: freshBears(s.maze, s.kinds, s.play),
-    goStart: s.play,
+    // (Online the bears stay out, for the others, and this hiker's go starts after the hand-off.)
+    bears: s.pickers ? s.bears : freshBears(s.maze, s.kinds, s.play),
+    goStart: s.pickers ? s.play + Q.handoffSec : s.play,
   };
 }
 
 /** The hiker playing is done: caught (they fail) or their goal reached (they pass). */
-function goEnds(s: BerryPatchState, passed: boolean): BerryPatchState {
+function goEnds(s: BerryPatchState, passed: boolean, mine?: readonly string[]): BerryPatchState {
   const id = current(s.turns)!;
   const out = leavePool(s, id, passed);
-  return nextGo(passed ? { ...out, passedAt: s.time } : { ...out, caughtAt: s.time });
+  return nextGo(passed ? { ...out, passedAt: s.time } : { ...out, caughtAt: s.time }, mine);
 }
 
 /** Time's up: everyone still in the pool fails; those who passed pass. */
@@ -490,11 +515,88 @@ function outOfTime(s: BerryPatchState): BerryPatchState {
     over: true,
     won: false,
     turns: { ...s.turns, at: s.turns.order.length, done, handoff: 0 },
+    ...(s.pickers
+      ? {
+          pickers: Object.fromEntries(
+            Object.entries(s.pickers).map(([seat, p]) => [
+              seat,
+              { ...p, at: s.turns.order.length, handoff: 0 },
+            ]),
+          ),
+        }
+      : {}),
   };
+}
+
+/** The bears' step, and the lures eaten up gone. */
+function bearsStep(s: BerryPatchState, dt: number): BerryPatchState {
+  const lures = s.lures.filter((l) => l.until === null || s.play < l.until).map((l) => ({ ...l }));
+  const rng: RngState = [...s.rng];
+  const out = { ...s, lures, rng };
+  out.bears = s.bears.map((b) => bearStep(out, b, dt, rng));
+  return out;
+}
+
+/** Hikers waiting whose goal is reached (by someone else's picking) pass and leave the pool. */
+function fillWaiting(s: BerryPatchState): BerryPatchState {
+  let now = s;
+  for (const id of poolOf(s)) {
+    if (isUp(s, id) || pickedBy(now, id) < goal(now, id)) continue;
+    now = { ...leavePool(now, id, true), filled: [...now.filled, { id, at: now.time }] };
+  }
+  return now;
+}
+
+/** A bear has the hiker who's out. A hidden one can't be caught: the bears walk right past. */
+function isCaught(s: BerryPatchState): boolean {
+  if (isHidden(s)) return false;
+  const h = posOf(s.hiker);
+  return s.bears.some((b) => {
+    if (!b.out || b.eating === 'lure') return false;
+    const p = posOf(b);
+    return Math.hypot(p.x - h.x, p.y - h.y) < BP.catchTiles;
+  });
+}
+
+/** Online: a step with a hiker out for each player. */
+function tickTogether(s0: BerryPatchState, dt: number): BerryPatchState {
+  const seats = seatsOf(s0);
+  let s: BerryPatchState = { ...s0, time: s0.time + dt };
+  for (const seat of seats) {
+    const v = viewOf(s, seat);
+    if (v.turns.handoff > 0) s = putBack(s, seat, { ...v, turns: tickTurns(v.turns, dt) });
+  }
+  // Between goes for everyone: the clock and the bears wait, as on one device.
+  const out = seats.filter((seat) => playing(viewOf(s, seat).turns));
+  if (!out.length) return s;
+  s = {
+    ...s,
+    play: s.play + dt,
+    clock: s.clock - dt,
+    berries: new Set(s.berries),
+    honey: new Set(s.honey),
+  };
+  if (s.clock <= 0) return outOfTime(s);
+  for (const seat of out) s = putBack(s, seat, walk(viewOf(s, seat), dt));
+  s = fillWaiting(bearsStep(s, dt));
+  const ends = (seat: number, passed: boolean) => {
+    s = putBack(s, seat, goEnds(viewOf(s, seat), passed, s.pickers![seat]!.mine));
+  };
+  for (const seat of seats) {
+    const who = current(viewOf(s, seat).turns);
+    if (who !== undefined && pickedBy(s, who) >= goal(s, who)) ends(seat, true);
+  }
+  for (const seat of out) {
+    const v = viewOf(s, seat);
+    if (playing(v.turns) && !isFresh(v) && isCaught(v)) ends(seat, false);
+  }
+  if (!seats.every((seat) => allDone(viewOf(s, seat).turns))) return s;
+  return { ...s, over: true, won: s.passed.length === s.turns.order.length };
 }
 
 export function tick(s0: BerryPatchState, dt: number): BerryPatchState {
   if (s0.over) return s0;
+  if (s0.pickers) return tickTogether(s0, dt);
   let s: BerryPatchState = { ...s0, time: s0.time + dt, turns: tickTurns(s0.turns, dt) };
   if (!playing(s.turns)) return s;
   s = {
@@ -505,30 +607,28 @@ export function tick(s0: BerryPatchState, dt: number): BerryPatchState {
     honey: new Set(s.honey),
   };
   if (s.clock <= 0) return outOfTime(s);
-  s = walk(s, dt);
-  // Lures eaten up are gone.
-  const lures = s.lures.filter((l) => l.until === null || s.play < l.until).map((l) => ({ ...l }));
-  const rng: RngState = [...s.rng];
-  const out = { ...s, lures, rng };
-  out.bears = s.bears.map((b) => bearStep(out, b, dt, rng));
-  const who = current(out.turns)!;
-  // A hiker waiting whose goal is reached (by someone else's picking) passes and leaves the pool.
-  let now: BerryPatchState = out;
-  for (const id of poolOf(out)) {
-    if (id === who || pickedBy(now, id) < goal(now, id)) continue;
-    now = { ...leavePool(now, id, true), filled: [...now.filled, { id, at: now.time }] };
-  }
+  const now = fillWaiting(bearsStep(walk(s, dt), dt));
+  const who = current(now.turns)!;
   if (pickedBy(now, who) >= goal(now, who)) return goEnds(now, true);
-  // A hidden hiker can't be caught: the bears walk right past.
-  if (isHidden(now)) return now;
-  const h = posOf(now.hiker);
-  for (const b of now.bears) {
-    if (!b.out || b.eating === 'lure') continue;
-    const p = posOf(b);
-    if (Math.hypot(p.x - h.x, p.y - h.y) < BP.catchTiles) return goEnds(now, false);
-  }
-  return now;
+  return isCaught(now) ? goEnds(now, false) : now;
 }
+
+/** What a player does: hold a way, let go (stop at the next tile), or drop the honey. */
+export type BerryMove = Dir | 'stop' | 'drop';
+
+export const BERRY_PATCH_RULES: SharedRules<BerryGame, BerryMove> = {
+  sec: 1 / 120,
+  step: (s, dt) => (s.over ? s : inForm(s, (live) => tick(live, dt))),
+  act: (s, a, seat) =>
+    inForm(s, (live) => {
+      if (live.pickers && !live.pickers[seat]) return live;
+      const v = viewOf(live, seat);
+      const out = a === 'drop' ? dropHoney(v) : steer(v, a === 'stop' ? null : a);
+      if (out === v) return live;
+      return live.pickers ? putBack(live, seat, out) : out;
+    }),
+  over: (s) => s.over,
+};
 
 export const result = (s: BerryPatchState): MinigameResult =>
   quickResult(s.turns.order, (id) => s.passed.includes(id));

@@ -9,6 +9,7 @@ import type { PlayerCard } from '../../net/protocol';
 import { startPretend, type PretendOptions } from '../../net/pretend';
 import type { CoopState } from '../../engine/coop';
 import type { Action } from '../../engine/types';
+import type { GalGame, GalPick } from '../../net/gallery';
 import type { LiveKind, MgFrame, MgOp } from '../../net/mg';
 import { hikeRoom, type HikeRoom, type LiveListener } from '../../net/hikeRoom';
 import { makeRoomCode, readRoomCode } from '../../net/roomCode';
@@ -30,6 +31,8 @@ export interface OnlineOptions {
   unlocked: readonly string[];
   /** The pass's id: a player who comes back gets their own hikers by it. */
   pass: string;
+  /** The hikers picked on Who's Playing?: this player's in the Gallery with friends. */
+  picks?: readonly string[];
   /** Where debug is on: the pretend player (61, section 9). */
   pretend?: PretendOptions | null;
 }
@@ -62,8 +65,10 @@ const keep = () => {
 /** Closing the page leaves the room, so the others aren't left waiting on it. */
 const bye = () => session?.stop();
 
-/** The hike is on its way (or on): the room outlives Play Together's screens. */
-export const roomGoesOn = inHike;
+/** This device went from the lobby to the Gallery (88, section 8): the link stays up. */
+let inGallery = false;
+/** The hike is on its way (or on), or everyone's in the Gallery: the room outlives Play Together's screens. */
+export const roomGoesOn = (s: SessionState): boolean => inHike(s) || inGallery;
 
 /** This device's card for a room, from its pass. */
 type Mine = Pick<OnlineOptions, 'card' | 'colors' | 'unlocked' | 'pass'>;
@@ -96,6 +101,7 @@ export const onlineStore = {
     });
     hike = room;
     room.mg.subscribe(tell);
+    room.gallery.picks(opts.picks ?? []);
     session.run();
     if (typeof window !== 'undefined') window.addEventListener('pagehide', bye);
     tell();
@@ -135,6 +141,17 @@ export const onlineStore = {
     hike?.mg.live(kind, data);
   },
   onLive: (fn: LiveListener): (() => void) => hike?.mg.onLive(fn) ?? (() => {}),
+  /** The Gallery with friends (88, section 8). */
+  gallery: {
+    /** This device is in the Gallery with the link still up, or back out of it. */
+    here(on: boolean): void {
+      inGallery = on;
+    },
+    game: (): GalGame | null => hike?.gallery.get() ?? null,
+    picks: (ids: readonly string[]): void => hike?.gallery.picks(ids),
+    play: (pick: GalPick): void => hike?.gallery.play(pick),
+    stop: (): void => hike?.gallery.stop(),
+  },
   onNews(fn: (n: HikeNews) => void): () => void {
     listeners.add(fn);
     return () => listeners.delete(fn);
@@ -154,6 +171,7 @@ export const onlineStore = {
   /** Leaves the room (saying `bye`). */
   close() {
     keep();
+    inGallery = false;
     if (!session) return;
     const old = session;
     session = null;
@@ -207,3 +225,25 @@ const hostUp = (): boolean => {
   return !s || s.screen !== 'hike' || hostHere(s);
 };
 export const useHostUp = (): boolean => useSyncExternalStore(onlineStore.subscribe, hostUp, hostUp);
+
+/** The Gallery's game that's on for everyone (88, section 8). */
+export const useGalGame = (): GalGame | null =>
+  useSyncExternalStore(onlineStore.subscribe, onlineStore.gallery.game, onlineStore.gallery.game);
+
+/** Is a Play Together link up, with everyone in the lobby (or the Gallery)? */
+const linked = (): boolean => {
+  const s = session?.get();
+  return !!s && s.screen === 'lobby' && s.seats.length > 1;
+};
+export const useLinked = (): boolean => useSyncExternalStore(onlineStore.subscribe, linked, linked);
+
+/** Where the room's own screens are, as the Gallery needs it: Hiker Select or the test calls everyone back. */
+const called = (): boolean => {
+  const at = session?.get().screen;
+  return at === 'select' || at === 'test';
+};
+export const useCalled = (): boolean => useSyncExternalStore(onlineStore.subscribe, called, called);
+
+/** This device's seat in the room. */
+const mySeat = (): number => session?.get().mySeat ?? 0;
+export const useMySeat = (): number => useSyncExternalStore(onlineStore.subscribe, mySeat, mySeat);

@@ -18,14 +18,27 @@
  * shadow where it'll land, and lands where it's drawn; and while it's held a
  * second finger's swipe (anywhere, the strips too) turns it about the held
  * cell (held.ts). The drag is the first finger's alone.
+ *
+ * Online (88-minigames-online.md, section 6) everyone packs the pack that's
+ * up together. A piece in someone's hand moves and turns on every screen,
+ * edged in their color, and nobody else can take it.
  */
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
-import { packItUpBot, type PackAction } from '../../../minigames/packItUp/bot';
+import { speedOf } from '../../../minigames/customMods';
+import { packItUpBot, packItUpSeatBot, type PackAction } from '../../../minigames/packItUp/bot';
 import {
+  canTake,
   fits,
+  handOf,
   newPackItUp,
+  PACK_IT_UP_RULES,
   packer,
   place,
   result,
@@ -43,7 +56,9 @@ import { Bar } from '../Bar';
 import { PixelScreen } from '../PixelScreen';
 import { clock, pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { toScene } from '../sceneCoords';
-import { mgSfx, useClockTicks } from '../sound';
+import { useOnlinePlay, useSeats } from '../onlinePlay';
+import { mgSfx, useClockTicks, useFrameSounds } from '../sound';
+import { useHeldAct, useSeatBots, useShared } from '../useShared';
 import ui from '../gpsUi.module.css';
 import hud from '../hud.module.css';
 import q from '../quick/Quick.module.css';
@@ -74,9 +89,11 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
   const size = /^\d+x\d+$/.test(sizePick)
     ? (sizePick.split('x').map(Number) as [number, number])
     : 'auto';
+  const seats = useSeats();
   const [game, setGame] = useState(() =>
     newPackItUp(
       {
+        ...(seats ? { seats } : {}),
         tier,
         size,
         spare: typeof settings.spare === 'number' ? settings.spare : 'auto',
@@ -92,7 +109,10 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
   );
   const demo = useDemoMode();
   const running = !still && !game.over;
-  useFixedLoop(running, setGame, tick);
+  const shared = useShared(game, setGame, PACK_IT_UP_RULES, speedOf(settings));
+  const carry = useHeldAct(shared);
+  const online = useOnlinePlay();
+  useFixedLoop(running && !shared.on, setGame, tick);
   useReportOnce(game, still, onDone, result);
   const sceneRef = useRef<HTMLDivElement>(null);
   /**
@@ -112,6 +132,14 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
     lifted: boolean;
   } | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
+  // Online it's in this player's hand only while the game says so (someone else may have been first).
+  const inHand = drag && (!shared.on || handOf(game, shared.me)?.id === drag.id) ? drag : null;
+  /** Online: what the others hold, and in whose color. */
+  const others = (online?.players ?? []).flatMap((p) => {
+    const h = p.seat === shared.me ? null : handOf(game, p.seat);
+    return h ? [{ ...h, color: p.color }] : [];
+  });
+  const inOthers = (id: number) => others.some((h) => h.id === id);
   const who = packer(game);
 
   // The pack: cells as big as fit on the left.
@@ -142,8 +170,25 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
       });
   };
   useDemoBot(demo && running, game, packItUpBot, act);
+  useSeatBots(shared, game, game.over, packItUpSeatBot);
+  // Online, everyone hears a piece go in or turn.
+  useFrameSounds(game, (a, b) => {
+    if (!shared.on) return [];
+    if (b.turns.at !== a.turns.at) return b.turns.done[packer(a) ?? ''] ? ['pack.drop'] : [];
+    const was = new Map(a.pieces.map((p) => [p.id, p]));
+    const now = (f: (p: Piece, old: Piece) => boolean) =>
+      b.pieces !== a.pieces && b.pieces.some((p) => was.has(p.id) && f(p, was.get(p.id)!));
+    return [
+      ...(now((p, old) => !!p.at && p.at !== old.at) ? ['pack.drop'] : []),
+      ...(now((p, old) => p.rot !== old.rot) ? ['pack.rotate'] : []),
+    ];
+  });
   const turnPiece = (id: number | null, by: 1 | 3 = 1) => {
     if (id === null || !running) return;
+    if (shared.on) {
+      shared.act({ k: 'turn', id, by });
+      return;
+    }
     mgSfx('pack.rotate');
     setGame((s) => turn(s, id, by));
   };
@@ -155,7 +200,11 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
   });
 
   // The tray's slots: the pieces still out, three to a row.
-  const out = game.pieces.filter((p) => p.at === null && p.id !== game.sacked);
+  // One that someone else has just taken out of the pack has no place in it yet.
+  const out = game.pieces.filter(
+    (p) =>
+      p.at === null && p.id !== game.sacked && !others.some((h) => h.id === p.id && h.out === true),
+  );
   const slotOf = (k: number) => ({
     x: TRAY.x + 8 + (k % 3) * (trayCell(out.length) * 4 + 6),
     y: TRAY.y + 14 + Math.floor(k / 3) * (trayCell(out.length) * 4 + 6),
@@ -197,7 +246,9 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
     e.preventDefault();
     e.stopPropagation();
     if (e.button === 2) return turnPiece(p.id);
+    if (shared.on && !canTake(game, p.id, shared.me)) return;
     const pt = scene(e);
+    if (shared.on) shared.act({ k: 'grab', id: p.id, cell: k, x: pt.x, y: pt.y });
     setPicked(p.id);
     setDrag({
       id: p.id,
@@ -215,6 +266,7 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
     if (!drag || e.pointerId !== drag.finger) return;
     const pt = scene(e);
     setDrag({ ...drag, x: pt.x, y: pt.y });
+    if (shared.on) carry({ k: 'move', id: drag.id, x: pt.x, y: pt.y });
     touch.current?.samples.push(sample(e));
   };
   /** Where the held piece lands, and whether it's over the pack (from where it's drawn). */
@@ -231,6 +283,12 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
     return { at, overPack };
   };
   const drop = (d: NonNullable<typeof drag>) => {
+    if (shared.on) {
+      const l = landing(d, game);
+      const back = d.from && pieceTouch.on ? { back: d.from } : {};
+      if (l) shared.act({ k: 'put', id: d.id, at: l.overPack ? l.at : null, ...back });
+      return;
+    }
     setGame((s) => {
       const l = landing(d, s);
       if (!l) return s;
@@ -250,6 +308,7 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
     const t = touch.current;
     touch.current = null;
     if (phone.on && t?.placed && classifyGesture([...t.samples, sample(e)])?.kind === 'tap') {
+      if (shared.on) shared.act({ k: 'let', id: d.id });
       turnPiece(d.id);
       return;
     }
@@ -261,7 +320,7 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
   const pickable = (): PieceShape<number>[] => {
     const shapes: PieceShape<number>[] = [];
     for (const p of game.pieces) {
-      if (!p.at) continue;
+      if (!p.at || inOthers(p.id)) continue;
       const at = p.at;
       shapes.push({
         id: p.id,
@@ -274,6 +333,7 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
       });
     }
     out.forEach((p, k) => {
+      if (inOthers(p.id)) return;
       const t = inTray(p, k);
       shapes.push({
         id: p.id,
@@ -290,7 +350,10 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
   // A placed piece held still is taken out of the pack once it lifts (it's in the air).
   const liftHeld = (d: NonNullable<typeof drag>) => {
     if (d.lifted) return d;
-    if (d.from) setGame((s) => takeOut(s, d.id));
+    if (d.from) {
+      if (shared.on) shared.act({ k: 'out', id: d.id });
+      else setGame((s) => takeOut(s, d.id));
+    }
     return { ...d, lifted: true };
   };
   // A tap (not a drag) is told by the kit: it comes just before that finger's onUp.
@@ -306,6 +369,7 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
         const hit = pickPiece(at, pickable(), pieceTouch.reach);
         const p = hit && game.pieces.find((x) => x.id === hit.id);
         if (!hit || !p) return;
+        if (shared.on) shared.act({ k: 'grab', id: p.id, cell: hit.box, x: at.x, y: at.y });
         setPicked(p.id);
         setDrag({
           id: p.id,
@@ -321,7 +385,9 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
       onDrag(_by, at, far, finger) {
         if (!drag || finger !== drag.finger) return;
         const moved = { ...drag, x: at.x, y: at.y };
-        setDrag(far > BALANCE.phone.gesture.tapPx ? liftHeld(moved) : moved);
+        const next = far > BALANCE.phone.gesture.tapPx ? liftHeld(moved) : moved;
+        setDrag(next);
+        if (shared.on && next.lifted) carry({ k: 'move', id: drag.id, x: at.x, y: at.y - lift });
       },
       onSwipe(way, _at, finger) {
         // A second finger's swipe turns the held piece a quarter, about the held cell.
@@ -344,6 +410,7 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
         setDrag(null);
         // A tap on a placed piece turns it, as today.
         if (tap && !drag.lifted) {
+          if (shared.on) shared.act({ k: 'let', id: drag.id });
           if (drag.from) turnPiece(drag.id);
           return;
         }
@@ -354,7 +421,15 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
     true,
   );
 
-  const drawPiece = (p: Piece, x: number, y: number, size: number, grab: boolean) => {
+  const drawPiece = (
+    p: Piece,
+    x: number,
+    y: number,
+    size: number,
+    grab: boolean,
+    /** Online: whose hand it's in, by their color. */
+    holder?: string,
+  ) => {
     const cells = turned(p.cells, p.rot);
     const w = Math.max(...cells.map((c) => c.col)) + 1;
     const h = Math.max(...cells.map((c) => c.row)) + 1;
@@ -362,8 +437,17 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
       <span
         key={p.id}
         className={styles.piece}
-        data-picked={(picked === p.id && !demo) || undefined}
-        style={{ left: x, top: y, width: w * size, height: h * size }}
+        data-picked={(picked === p.id && !demo && !holder) || undefined}
+        data-held={!!holder || undefined}
+        style={
+          {
+            left: x,
+            top: y,
+            width: w * size,
+            height: h * size,
+            ...(holder ? { '--holder': holder } : {}),
+          } as CSSProperties
+        }
       >
         {cells.map((c, k) => {
           // A dark outline only on the piece's outside edges (42-phase-12e.md, section 3).
@@ -435,16 +519,33 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
           );
         })}
         {game.pieces
-          .filter((p) => p.at && !(p.id === drag?.id && drag.lifted))
+          .filter((p) => p.at && !(p.id === inHand?.id && inHand.lifted) && !inOthers(p.id))
           .map((p) =>
             drawPiece(p, gridX + p.at!.col * cell, gridY + p.at!.row * cell, cell, !phone.on),
           )}
+        {/* The place kept in the pack for a piece someone else picked up from it. */}
+        {game.pieces
+          .filter((p) => p.at && inOthers(p.id))
+          .flatMap((p) =>
+            turned(p.cells, p.rot).map((c, k) => (
+              <span
+                key={`kept-${p.id}-${k}`}
+                className={styles.shadow}
+                style={{
+                  left: gridX + (p.at!.col + c.col) * cell,
+                  top: gridY + (p.at!.row + c.row) * cell,
+                  width: cell,
+                  height: cell,
+                }}
+              />
+            )),
+          )}
         {/* On a phone, a faint shadow where the held piece will land. */}
         {pieceTouch.on &&
-          drag?.lifted &&
+          inHand?.lifted &&
           (() => {
-            const p = game.pieces.find((x) => x.id === drag.id);
-            const l = landing(drag, game);
+            const p = game.pieces.find((x) => x.id === inHand.id);
+            const l = landing(inHand, game);
             if (!p || !l?.overPack || !fits(game, p.id, l.at)) return null;
             return turned(p.cells, p.rot).map((c, k) => (
               <span
@@ -475,14 +576,21 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
         </div>
         {tray
           ? out
-              .filter((p) => !(p.id === drag?.id && drag.lifted))
+              .filter((p) => !(p.id === inHand?.id && inHand.lifted) && !inOthers(p.id))
               .map((p, k) => {
                 const t = inTray(p, k);
                 return drawPiece(p, t.x, t.y, t.size, false);
               })
-          : out
-              .filter((p) => p.id !== drag?.id)
-              .map((p, k) => drawPiece(p, slotOf(k).x, slotOf(k).y, trayCell(out.length), true))}
+          : shared.on
+            ? // The rest keep their places while pieces are in hand.
+              out.map((p, k) =>
+                p.id === inHand?.id || inOthers(p.id)
+                  ? null
+                  : drawPiece(p, slotOf(k).x, slotOf(k).y, trayCell(out.length), true),
+              )
+            : out
+                .filter((p) => p.id !== drag?.id)
+                .map((p, k) => drawPiece(p, slotOf(k).x, slotOf(k).y, trayCell(out.length), true))}
         {/* On a phone TURN is in the strip. */}
         {!phone.on && (
           <button
@@ -498,12 +606,19 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
           <span className={`${ui.muted} ${styles.sack}`}>THE BIGGEST PIECE IS IN THE SACK</span>
         )}
 
+        {/* The others' pieces, in their colors. */}
+        {others.map((h) => {
+          const p = game.pieces.find((x) => x.id === h.id);
+          if (!p) return null;
+          const top = heldTopLeft(p.cells, p.rot, h.cell, h, cell, 0);
+          return drawPiece(p, top.x, top.y, cell, false, h.color);
+        })}
         {/* The piece being dragged, at the pack's cell size (lifted above the finger on a phone). */}
-        {drag?.lifted &&
+        {inHand?.lifted &&
           (() => {
-            const p = game.pieces.find((x) => x.id === drag.id);
+            const p = game.pieces.find((x) => x.id === inHand.id);
             if (!p) return null;
-            const top = heldTopLeft(p.cells, p.rot, drag.k, drag, cell, lift);
+            const top = heldTopLeft(p.cells, p.rot, inHand.k, inHand, cell, lift);
             return drawPiece(p, top.x, top.y, cell, false);
           })()}
 

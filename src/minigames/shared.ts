@@ -34,6 +34,14 @@ export interface SharedRules<S, A> {
   over(s: S): boolean;
 }
 
+/** The same rules for a game that's only there when it's shared (on one device: null, and nothing happens). */
+export const whenShared = <S, A>(rules: SharedRules<S, A>): SharedRules<S | null, A> => ({
+  sec: rules.sec,
+  step: (s, dt) => s && rules.step(s, dt),
+  act: (s, a, seat) => s && rules.act(s, a, seat),
+  over: (s) => !s || rules.over(s),
+});
+
 /** An act as its player's device sends it to the host. */
 export interface SaidAct<A> {
   seat: number;
@@ -238,11 +246,18 @@ export interface Parts<S> {
 }
 export const partsOf = <S, A>(rules: SharedRules<S, A>): SharedRules<Parts<S>, A> => ({
   sec: rules.sec,
-  step: (p, dt) => ({
-    parts: Object.fromEntries(
-      Object.entries(p.parts).map(([seat, s]) => [seat, rules.over(s) ? s : rules.step(s, dt)]),
-    ),
-  }),
+  // Once everyone's done it's the same object from then on: a screen waits on that to give the result.
+  step: (p, dt) =>
+    Object.values(p.parts).every(rules.over)
+      ? p
+      : {
+          parts: Object.fromEntries(
+            Object.entries(p.parts).map(([seat, s]) => [
+              seat,
+              rules.over(s) ? s : rules.step(s, dt),
+            ]),
+          ),
+        },
   act: (p, a, seat) => {
     const was = p.parts[seat];
     if (was === undefined) return p;

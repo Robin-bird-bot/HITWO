@@ -34,6 +34,12 @@
  *   handoff's CONTINUE. The hiker, the rake and the plain leaves stay where
  *   they are.
  *
+ * - **Online** (88-minigames-online.md, section 2): one yard for everyone,
+ *   with more plain leaves in it for each player after the first, and a rake
+ *   for each player at once (`rakes`), held by their first hiker. Everyone's
+ *   leaves are out from the start and anyone can rake any of them. A player's
+ *   hikers count together, as in pass and play.
+ *
  * Pure and seeded. Scene units (320 × 240); a leaf's (x, y) is its middle,
  * the hiker's is their middle at hand height.
  */
@@ -43,9 +49,12 @@ import type { RngState } from '../../engine/types';
 import { LEAF_KINDS, type LeafKind } from '../leafSearch/shapes';
 import { cutPart, inPart, newRun, partIndexAt, teamsOf, type CoopRun, type Side } from '../coop';
 import { passFailResult } from '../lineup';
+import { seatsIn } from '../online';
+import type { SharedRules } from '../shared';
 import type { MinigameResult, Tier } from '../types';
 
 const LR = BALANCE.minigames.leafRaker;
+const ONLINE = BALANCE.online.minigames.leafRaker;
 
 /** `play`: raking; `done`: the words at the end, before the results. */
 export type Stage = 'play' | 'done';
@@ -78,6 +87,12 @@ export interface Lawn {
   leaves: readonly Leaf[];
   gusts: readonly Gust[];
 }
+
+/** Online: a player's rake, and the hiker holding it. */
+export type OwnRake = Pick<
+  LeafRakerState,
+  'x' | 'y' | 'angle' | 'pointer' | 'walkX' | 'walkY' | 'drag' | 'touching' | 'catchAt'
+>;
 
 export interface LeafRakerState {
   tier: Tier;
@@ -128,10 +143,13 @@ export interface LeafRakerState {
    * handoff's CONTINUE.
    */
   coop?: CoopRun;
-  /** Pass and play (72, section 7.4): each hiker's team, keyed by their player's first hiker. */
+  /** Pass and play (72, section 7.4), and online: each hiker's team, keyed by their player's first hiker. */
   teams?: Readonly<Record<string, string>>;
   /** Pass and play: the leaves on the tarp of the hikers whose part is over, as it ended. */
   banked?: Readonly<Record<string, number>>;
+  /** Online: each player's rake, by seat (`x` to `drag`, `touching` and `catchAt` above aren't used), and who holds it. */
+  rakes?: Readonly<Record<number, OwnRake>>;
+  holders?: Readonly<Record<number, string>>;
   rng: RngState;
 }
 
@@ -146,6 +164,8 @@ export interface LeafRakerOptions {
   edge?: 'auto' | 'on' | 'off';
   /** Pass and play (72, section 7.3): each hiker's player; the clock is split between them. */
   coop?: Readonly<Record<string, Side>>;
+  /** Online: each hiker's player's seat. */
+  seats?: Readonly<Record<string, number>>;
 }
 
 /** Seconds between gusts: the tier's (from III), or the override's (0: none). */
@@ -353,11 +373,13 @@ export function newLeafRaker(
   const tier = opts.tier;
   const goal = Math.max(1, Math.round(opts.goal ?? LR.tiers[tier].goal));
   const sec = Math.max(1, opts.sec ?? secFor(order.length));
-  const lawn = newLawn(rng, order, goal, LR.tiers[tier].plain, sec, gustEveryFor(tier, opts.gusts));
+  const all = opts.seats ? seatsIn(opts.seats) : [0];
+  const plain = Math.round(LR.tiers[tier].plain * (1 + ONLINE.morePlain * (all.length - 1)));
+  const lawn = newLawn(rng, order, goal, plain, sec, gustEveryFor(tier, opts.gusts));
   // Pass and play: only the first part's player's leaves (and the plain ones) are out.
   const run = opts.coop ? newRun(opts.coop, sec, order) : undefined;
   const out = (l: Leaf) => l.owner === null || inPart(run, l.owner);
-  return {
+  const s: LeafRakerState = {
     tier,
     order,
     goal,
@@ -386,7 +408,44 @@ export function newLeafRaker(
     ...(run && opts.coop ? { coop: run, teams: teamsOf(order, opts.coop), banked: {} } : {}),
     rng,
   };
+  if (!opts.seats) return s;
+  const first = (seat: number) => order.find((id) => opts.seats![id] === seat)!;
+  return {
+    ...s,
+    teams: teamsOf(order, opts.seats),
+    // They start side by side.
+    rakes: Object.fromEntries(
+      all.map((seat, k) => [
+        seat,
+        { ...ownOf(s), x: LR.start.x + (k - (all.length - 1) / 2) * ONLINE.apart },
+      ]),
+    ),
+    holders: Object.fromEntries(all.map((seat) => [seat, first(seat)])),
+  };
 }
+
+/** A player's own part of a game. */
+const ownOf = (s: LeafRakerState): OwnRake => ({
+  x: s.x,
+  y: s.y,
+  angle: s.angle,
+  pointer: s.pointer,
+  walkX: s.walkX,
+  walkY: s.walkY,
+  drag: s.drag,
+  touching: s.touching,
+  catchAt: s.catchAt,
+});
+
+/** The game as one player sees it: online, with their own rake. */
+export const viewOf = (s: LeafRakerState, seat: number): LeafRakerState => ({
+  ...s,
+  ...s.rakes?.[seat],
+});
+
+/** Every rake on the lawn: online one for each player, in seat order. */
+const everyRake = (s: LeafRakerState): readonly OwnRake[] =>
+  s.rakes ? Object.values(s.rakes) : [s];
 
 /** The raker: the first hiker in line (in pass and play, the part's player's first). */
 export const raker = (s: Pick<LeafRakerState, 'order' | 'coop'>): string | undefined =>
@@ -445,8 +504,11 @@ export function dragStep(
   return { x, y, angle: Math.hypot(ax, ay) >= LR.minAim ? Math.atan2(ay, ax) : null };
 }
 
-/** One short step: the hiker walks, the rake turns, the head moves the leaves it touches. */
-function step(s: LeafRakerState, leaves: Leaf[], h: number): LeafRakerState {
+/**
+ * One short step: the hiker walks, the rake turns, the head moves the leaves
+ * it touches. (Online the leaves only drift in the last rake's step, so once.)
+ */
+function step(s: LeafRakerState, leaves: Leaf[], h: number, drifts = true): LeafRakerState {
   // The hiker walks (diagonals no faster); with a finger down (DRAG), toward it.
   let x = s.x;
   let y = s.y;
@@ -518,7 +580,7 @@ function step(s: LeafRakerState, leaves: Leaf[], h: number): LeafRakerState {
       vy = 0;
     }
     // Drifting after a gust.
-    if (vx !== 0 || vy !== 0) {
+    if (drifts && (vx !== 0 || vy !== 0)) {
       lx += vx * h;
       ly += vy * h;
       vx *= drag;
@@ -537,9 +599,19 @@ function step(s: LeafRakerState, leaves: Leaf[], h: number): LeafRakerState {
   return { ...s, x, y, angle, touching };
 }
 
-/** Whether a gust moves this leaf: not against the rake, and off the tarp (or near its edge, from Tier IV). */
-function loose(s: LeafRakerState, h: Head, l: Leaf): boolean {
-  if (against(h, l)) return false;
+/** One short step of every player's rake. */
+function stepAll(s: LeafRakerState, leaves: Leaf[], h: number): LeafRakerState {
+  if (!s.rakes) return step(s, leaves, h);
+  const seats = Object.keys(s.rakes).map(Number);
+  const rakes: Record<number, OwnRake> = {};
+  for (const [k, seat] of seats.entries())
+    rakes[seat] = ownOf(step(viewOf(s, seat), leaves, h, k === seats.length - 1));
+  return { ...s, rakes };
+}
+
+/** Whether a gust moves this leaf: not against a rake, and off the tarp (or near its edge, from Tier IV). */
+function loose(s: LeafRakerState, heads: readonly Head[], l: Leaf): boolean {
+  if (heads.some((h) => against(h, l))) return false;
   if (!onTarp(l.x, l.y)) return true;
   return s.edge && tarpDepth(l.x, l.y) < LR.edgeBand;
 }
@@ -547,11 +619,11 @@ function loose(s: LeafRakerState, h: Head, l: Leaf): boolean {
 /** A gust: each loose leaf starts drifting a short way, about the gust's way. */
 function blow(s: LeafRakerState, leaves: Leaf[], g: Gust): LeafRakerState {
   const rng = [...s.rng] as RngState;
-  const h = headOf(s);
+  const heads = everyRake(s).map(headOf);
   const G = LR.gust;
   for (let k = 0; k < leaves.length; k++) {
     const l = leaves[k]!;
-    if (!loose(s, h, l)) continue;
+    if (!loose(s, heads, l)) continue;
     const a = g.angle + (nextFloat(rng) * 2 - 1) * G.spread;
     const dist = G.dist[0] + nextFloat(rng) * (G.dist[1] - G.dist[0]);
     // Slowing at `drag`, a leaf drifts its speed ÷ `drag`.
@@ -561,13 +633,19 @@ function blow(s: LeafRakerState, leaves: Leaf[], g: Gust): LeafRakerState {
 }
 
 function finish(s: LeafRakerState, outcome: Outcome): LeafRakerState {
+  const still = { walkX: 0, walkY: 0, drag: null } as const;
   return {
     ...s,
     stage: 'done',
     stageTime: 0,
-    walkX: 0,
-    walkY: 0,
-    drag: null,
+    ...still,
+    ...(s.rakes
+      ? {
+          rakes: Object.fromEntries(
+            Object.entries(s.rakes).map(([seat, r]) => [seat, { ...r, ...still }]),
+          ),
+        }
+      : {}),
     outcome,
     final: counts(s),
   };
@@ -621,18 +699,25 @@ function rake(s0: LeafRakerState, dt: number): LeafRakerState {
   const n = Math.max(1, Math.ceil(dt / LR.maxStep - 1e-9));
   const h = dt / n;
   let s = s0;
-  const before = s0.touching;
   for (let k = 0; k < n; k++) {
-    s = step(s, leaves, h);
+    s = stepAll(s, leaves, h);
     const t = s.stageTime + h;
     s = { ...s, stageTime: t };
     const g = s.lawn.gusts[s.nextGust];
     if (g && t >= g.at) s = { ...blow(s, leaves, g), nextGust: s.nextGust + 1 };
   }
   // The rake catching leaves (for its sound), not too often.
-  const caught =
-    before === 0 && s.touching > 0 && (s.catchAt === null || s.time - s.catchAt >= LR.catchGapSec);
-  s = { ...s, leaves, ...(caught ? { catchAt: s.time } : {}) };
+  const caught = (was: OwnRake, now: OwnRake) =>
+    was.touching === 0 &&
+    now.touching > 0 &&
+    (now.catchAt === null || s.time - now.catchAt >= LR.catchGapSec);
+  if (s.rakes) {
+    const rakes = Object.entries(s.rakes).map(([seat, r]) => [
+      seat,
+      caught(s0.rakes![Number(seat)]!, r) ? { ...r, catchAt: s.time } : r,
+    ]);
+    s = { ...s, leaves, rakes: Object.fromEntries(rakes) as Record<number, OwnRake> };
+  } else s = { ...s, leaves, ...(caught(s0, s) ? { catchAt: s.time } : {}) };
   // (In pass and play, the part's player's hikers.)
   if (s.order.every((id) => !inPart(s.coop, id) || !needs(s, id))) return enough(s);
   const timeLeft = Math.max(0, s.timeLeft - dt);
@@ -668,3 +753,28 @@ export const made = (s: LeafRakerState, id: string): boolean =>
 export function result(s: LeafRakerState): MinigameResult {
   return passFailResult(s.order, (id) => made(s, id));
 }
+
+/** What a player can do with their rake (88, section 2): walk, point it, or drag it (a phone's finger, or none). */
+export type LeafRakerAct =
+  | { walk: readonly [number, number] }
+  | { aim: { x: number; y: number } }
+  | { drag: { x: number; y: number } | null };
+
+const did = (s: LeafRakerState, a: LeafRakerAct): LeafRakerState => {
+  if ('walk' in a) return walk(s, a.walk[0], a.walk[1]);
+  if ('aim' in a) return aimAt(s, a.aim.x, a.aim.y);
+  return dragTo(s, a.drag);
+};
+
+export const LEAF_RAKER_RULES: SharedRules<LeafRakerState, LeafRakerAct> = {
+  sec: 1 / 120,
+  step: tick,
+  act: (s, a, seat) => {
+    if (!s.rakes) return did(s, a);
+    if (!s.rakes[seat] || s.stage !== 'play') return s;
+    const v = viewOf(s, seat);
+    const next = did(v, a);
+    return next === v ? s : { ...s, rakes: { ...s.rakes, [seat]: ownOf(next) } };
+  },
+  over: (s) => s.over,
+};

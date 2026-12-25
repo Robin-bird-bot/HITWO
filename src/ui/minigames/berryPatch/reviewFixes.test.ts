@@ -17,7 +17,7 @@ describe('53 §13: Berry Patch after the review', () => {
     expect(source).toContain("window.addEventListener('blur', blur)");
     // Dec 8 (57 §4): after any go ends, a catch or a full basket.
     expect(source).toContain('const goes = caught + passedCount;');
-    expect(source).toContain('if (goes > 0 && way !== undefined) setGame((s) => steer(s, way));');
+    expect(source).toContain('if ((goes > 0 || started) && way !== undefined) walk(way);');
   });
 
   it('on a phone, the maze is drawn whole: WALK and HONEY are in the strips (60, section 8)', () => {

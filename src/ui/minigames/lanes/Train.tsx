@@ -11,23 +11,29 @@
  * or down it hops a track, once per push; a swipe up or down hops too
  * (phoneLanes.ts). In pass and play (72-pass-and-play.md, section 7.3) the
  * clock is cut into the players' parts, and the other player's hikers wait
- * after the current player's, dimmed.
+ * after the current player's, dimmed. Online (88-minigames-online.md, section
+ * 2) every player runs at once on the same tracks: the others' sprites are
+ * see-through, and whoever gets to a piece of gear first has it.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { g } from '../../../minigames/greens';
 import {
-  hop,
   newTrain,
+  offTracks,
   result,
   run,
+  runnerOf,
+  runnersIn,
   spriteAt,
   tick,
+  TRAIN_RULES,
   trainSpan,
   type Gear,
   type GearKind,
   type Train as TrainT,
+  type TrainAct,
 } from '../../../minigames/train/logic';
 import { TIER_LABELS } from '../../../minigames/types';
 import { PixelHeart } from '../../icons/PixelHeart';
@@ -54,6 +60,9 @@ import { frameSec, useCountingIn, useGameSpeedRef } from '../gameClock';
 import { inPart, resumeRun } from '../../../minigames/coop';
 import { useCoopOwners, useCoopWait } from '../coopPlay';
 import { CoopTimerBar } from '../CoopTimerBar';
+import { speedOf } from '../../../minigames/customMods';
+import { SEE_THROUGH, useSeats } from '../onlinePlay';
+import { useHeldAct, useSeatBots, useShared } from '../useShared';
 
 const T = BALANCE.minigames.train;
 const FIXED = 1 / 120;
@@ -149,7 +158,8 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
   const tier = tierOf(settings);
   const fogPick = pickOf(settings, 'fog');
   const coopOwners = useCoopOwners();
-  const [game, setGame] = useState(() =>
+  const seats = useSeats();
+  const [all, setGame] = useState(() =>
     newTrain(
       {
         tier,
@@ -162,17 +172,29 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
         brighter: prepNumber(settings, 'prep.brighter'),
         // Pass and play (72, section 7.3): the clock split between the players.
         ...(coopOwners ? { coop: coopOwners } : {}),
+        ...(seats ? { seats } : {}),
       },
       hikers.map((h) => h.id),
       seed,
     ),
   );
+  const shared = useShared(all, setGame, TRAIN_RULES, speedOf(settings));
+  const sayRun = useHeldAct<TrainAct>(shared);
+  // The game as this player has it (one who's only looking on: as the first player does).
+  const own = all.runners?.[shared.me] ? shared.me : Number(Object.keys(all.runners ?? {})[0] ?? 0);
+  const game = runnerOf(all, own);
+  const playing = !all.runners || own === shared.me;
+  /** Online: this player's done and off the tracks, while the others run on. */
+  const off = offTracks(game);
+  const peers = Object.keys(all.runners ?? {})
+    .filter((seat) => Number(seat) !== own)
+    .map((seat) => runnerOf(all, Number(seat)));
   const sceneRef = useRef<HTMLDivElement>(null);
   const reported = useRef(false);
   const tints = useTinted(hikers.map((h) => h.color));
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
 
-  const running = !still && !game.over;
+  const running = !still && !game.over && playing && !off;
   const demo = useDemoMode();
   // Phone mode (60, section 8): the RUN stick (its keys run), its push up or down hops.
   const phone = usePhoneInput(TRAIN_PHONE, { active: byId(game.active) });
@@ -180,6 +202,7 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
   useEffect(() => {
     phoneRef.current = phone;
   });
+  const { on: together, act } = shared;
   const hopArmed = useRef(true);
   const botStick = useRef({ x: 0, y: 0 });
   const counting = useCountingIn();
@@ -199,12 +222,10 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
       if (ph.on && !demo && !counting) {
         const pushed = stickHop(hopArmed.current, ph.stick('run').y);
         hopArmed.current = pushed.armed;
-        if (pushed.hop) {
-          const dir = pushed.hop;
-          setGame((s) => hop(s, dir));
-        }
+        if (pushed.hop) act({ hop: pushed.hop });
       }
-      if (steps > 0) {
+      // (Online the shared game keeps its own time.)
+      if (steps > 0 && !together) {
         setGame((s) => {
           let out = s;
           for (let i = 0; i < steps && !out.over; i++) out = tick(out, FIXED);
@@ -214,7 +235,7 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [running, speed, demo, counting]);
+  }, [running, together, act, speed, demo, counting]);
 
   const hitAt = game.lastHit?.at;
   useEffect(() => {
@@ -233,18 +254,18 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
   });
   useMgLoop(
     'train.crossing',
-    running && game.trains.some((t) => game.time >= t.warnAt && game.time < t.leaveAt),
+    !still && !game.over && game.trains.some((t) => game.time >= t.warnAt && game.time < t.leaveAt),
   );
 
   useEffect(() => {
-    if (!game.over || still || reported.current) return;
+    if (!all.over || still || reported.current) return;
     // real time: the pause after the game ends, before the results.
     const id = window.setTimeout(() => {
       reported.current = true;
-      onDone(result(game));
+      onDone(result(all));
     }, 1000);
     return () => window.clearTimeout(id);
-  }, [game, still, onDone]);
+  }, [all, still, onDone]);
 
   // The tracks, centered between the HUDs.
   const trackY = (k: number) => 112 - ((game.tracks - 1) * T.trackGap) / 2 + k * T.trackGap;
@@ -254,19 +275,23 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
     sceneRef,
     axes: 'vertical',
     anchor: () => ({ x: 160, y: trackY(at) }),
-    onDir: (d) => setGame((s) => hop(s, d === 'up' ? -1 : 1)),
+    onDir: (d) => act({ hop: d === 'up' ? -1 : 1 }),
   });
   // On a phone a swipe up or down hops too (a tap does nothing there).
   const touch = usePlayerTouch(sceneRef, phone, running, {
     onSwipe: (way) => {
-      if (way === 'up' || way === 'down') setGame((s) => hop(s, way === 'up' ? -1 : 1));
+      if (way === 'up' || way === 'down') act({ hop: way === 'up' ? -1 : 1 });
     },
   });
   const hint = usePhoneHintLine(phone, WORDS.hint, TRAIN_PHONE.hint!);
 
   // Running: A D or the arrows held (or the RUN stick's), the last one pressed winning.
   const held = useRef<(-1 | 1)[]>([]);
-  const steer = () => setGame((s) => run(s, held.current.at(-1) ?? 0));
+  const steer = () => {
+    const dir = held.current.at(-1) ?? 0;
+    if (together) sayRun({ run: dir });
+    else setGame((s) => run(s, dir));
+  };
   const hold = (dir: -1 | 1, on: boolean) => {
     held.current = held.current.filter((d) => d !== dir);
     if (on) held.current.push(dir);
@@ -329,17 +354,27 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
 
   const warnings = game.trains.filter((tr) => game.time >= tr.warnAt && game.time < tr.enterAt);
   const who = game.active;
+  /** Who's on the tracks now. */
+  const up = runnersIn(all).map((r) => r.active);
   const color = byId(who)?.color ?? '#d3dfaf';
   const left = Math.max(0, game.lengthSec - game.time);
   const got = game.grabs[who] ?? 0;
-  const grab = game.lastGrab && game.time - game.lastGrab.at < 0.5 ? game.lastGrab : null;
+  const grabbed = [game, ...peers].flatMap((r) =>
+    r.lastGrab && game.time - r.lastGrab.at < 0.5 ? [r.lastGrab] : [],
+  );
+  const blinkOn = Math.floor(game.time / 0.1) % 2 === 0;
 
   // The pop-up's demo: the bot runs and hops through the same handlers.
   useDemoBot(demo && running, game, trainBot, (a) => {
     // On a phone, the demo moves the RUN stick's knob as the bot runs and hops.
     botStick.current = 'hop' in a ? { ...botStick.current, y: a.hop } : { x: a.run, y: 0 };
     phone.mirror('run', botStick.current);
-    setGame((s) => ('hop' in a ? hop(s, a.hop) : run(s, a.run)));
+    act(a);
+  });
+  // Online, it also plays for someone who's gone.
+  useSeatBots(shared, all, all.over, (g, seat, mem, rng, time) => {
+    const theirs = runnerOf(g, seat);
+    return g.runners?.[seat] && !offTracks(theirs) ? trainBot(theirs, mem, rng, time) : null;
   });
   return (
     <PixelScreen ref={sceneRef} measure={!still}>
@@ -361,7 +396,26 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
 
         {/* Trains, then the sprite (facing the way it runs, with a little dust behind). */}
         {game.trains.map(drawTrain)}
-        {game.run !== 0 &&
+        {peers
+          .filter((r) => !offTracks(r))
+          .map((r) => (
+            <img
+              key={`r${r.active}`}
+              className={`${ui.sprite} ${styles.hiker}`}
+              data-hop={r.hop ? '' : undefined}
+              data-left={r.run < 0 || undefined}
+              src={tints[byId(r.active).color] ?? dodgeArt('person.png')}
+              alt=""
+              draggable={false}
+              style={{
+                left: r.x - T.hitHalf,
+                top: trackY(spriteAt(r)) - 11,
+                opacity: r.safeFor > 0 && !blinkOn ? SEE_THROUGH / 2 : SEE_THROUGH,
+              }}
+            />
+          ))}
+        {!off &&
+          game.run !== 0 &&
           [0, 1, 2].map((k) => (
             <span
               key={`d${k}`}
@@ -369,16 +423,18 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
               style={{ left: game.x - game.run * (9 + k * 4) - 1.5, top: trackY(at) - 5 + k * 1.5 }}
             />
           ))}
-        <img
-          className={`${ui.sprite} ${styles.hiker}`}
-          data-hop={game.hop ? '' : undefined}
-          data-safe={game.safeFor > 0 || undefined}
-          data-left={game.run < 0 || undefined}
-          src={tints[color] ?? dodgeArt('person.png')}
-          alt=""
-          draggable={false}
-          style={{ left: game.x - T.hitHalf, top: trackY(at) - 11 }}
-        />
+        {!off && (
+          <img
+            className={`${ui.sprite} ${styles.hiker}`}
+            data-hop={game.hop ? '' : undefined}
+            data-safe={game.safeFor > 0 || undefined}
+            data-left={game.run < 0 || undefined}
+            src={tints[color] ?? dodgeArt('person.png')}
+            alt=""
+            draggable={false}
+            style={{ left: game.x - T.hitHalf, top: trackY(at) - 11 }}
+          />
+        )}
 
         {/* Fog over the far side(s) trains come from. */}
         {game.fog && (
@@ -408,13 +464,13 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
         {game.gear.map((gr) => (
           <GearSprite key={gr.id} gear={gr} top={trackY(gr.track) - 1} />
         ))}
-        {grab && (
+        {grabbed.map((grab) => (
           <span
             className={styles.burst}
             style={{ left: grab.x, top: trackY(grab.track) - 1 }}
-            key={`g${grab.at}`}
+            key={`g${grab.hikerId}${grab.at}`}
           />
-        )}
+        ))}
 
         {/* Warnings: the headlight flashing at the edge it comes from, and a "!" (dimmed in fog). */}
         {warnings.map((tr) => {
@@ -485,13 +541,15 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
                 who,
               ),
               ...game.order.filter((id) => !inPart(game.coop, id)),
+              // Online, everyone else's after them.
+              ...peers.flatMap((r) => stripIds(r.order, r.active)),
             ].map((id) => {
               const lives = game.lives[id] ?? 0;
               return (
                 <span
                   key={id}
                   className={styles.slot}
-                  data-active={(id === who && running) || undefined}
+                  data-active={(up.includes(id) && !still && !game.over) || undefined}
                   data-out={lives === 0 || undefined}
                   data-waiting={!inPart(game.coop, id) || undefined}
                 >

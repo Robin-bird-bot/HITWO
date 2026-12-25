@@ -6,7 +6,7 @@
  * ground, the rope being laid and its stakes, the elk and the fox.
  */
 import { asset } from '../../../config/assets';
-import { COLS, FENCE, OPEN, ROPE, ROWS } from '../../../minigames/corral/logic';
+import { COLS, FENCE, OPEN, ROPE, ROWS, type Cells } from '../../../minigames/corral/logic';
 import { g } from '../../../minigames/greens';
 import type { Px } from '../shell/pixelPlacement';
 import type { PixelColors } from '../shell/pixelSprites';
@@ -66,7 +66,7 @@ const edgeCell = (x: number, y: number) => x === 0 || y === 0 || x === COLS - 1 
  * the fence's own cells beside them, so it runs right up to the fence as in
  * the mock-up. 1 where trampled.
  */
-export function trampled(cells: Uint8Array): Uint8Array {
+export function trampled(cells: Cells): Uint8Array {
   const out = new Uint8Array(COLS * ROWS);
   const claimed = (x: number, y: number) => !edgeCell(x, y) && cells[at(x, y)] === FENCE;
   for (let y = 0; y < ROWS; y++)
@@ -105,7 +105,7 @@ export function trampledRects(t: Uint8Array): Px[] {
  * The old rope line round the roped-off ground: a dark pixel line along the
  * trampled side of every edge it shares with open meadow (or rope being laid).
  */
-export function claimedEdge(cells: Uint8Array, t: Uint8Array): Px[] {
+export function claimedEdge(cells: Cells, t: Uint8Array): Px[] {
   const out: Px[] = [];
   const open = (x: number, y: number) =>
     inGrid(x, y) && !t[at(x, y)] && (cells[at(x, y)] === OPEN || cells[at(x, y)] === ROPE);

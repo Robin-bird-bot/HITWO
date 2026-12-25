@@ -26,6 +26,12 @@
  *   into the players' parts (`coop`); at the end of a part the game stands
  *   still until the handoff's CONTINUE, and the next player steers on. The
  *   length to beat stays the party's.
+ * - **Online** (88-minigames-online.md, section 2): a line per player, of
+ *   their own hikers (`players`), on a board [25%] bigger with more crumbs.
+ *   Everything on it is everyone's, and first come has it. Another player's
+ *   line is as solid as the ants'. The ants go for whichever head is
+ *   nearest. Every line starts as long as the ants', and each player passes
+ *   if theirs is longer than the ants' at the end.
  *
  * Pure and seeded. Cells are (x, y), x across, y down.
  */
@@ -33,10 +39,13 @@ import { BALANCE } from '../../config/balance';
 import { int, nextFloat, seedRng } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { newRun, partIndexAt, type CoopRun, type Side } from '../coop';
+import { biggerBoard, type Board } from '../biggerBoard';
 import { quickResult } from '../quick/turns';
+import type { SharedRules } from '../shared';
 import type { MinigameResult, Tier } from '../types';
 
 const LO = BALANCE.minigames.lineOff;
+const ONLINE = BALANCE.online.minigames.lineOff;
 
 export type Cell = readonly [number, number];
 export type Dir = 'up' | 'down' | 'left' | 'right';
@@ -79,6 +88,16 @@ export interface Obstacle {
   upright?: true;
 }
 
+/** Whose line: the party's, the ants', or online a player's, by seat. */
+type Who = 'party' | 'ants' | number;
+
+/** Online: a player's hikers, their line, and whether it was longer than the ants' at the end. */
+export interface LineOffPlayer {
+  order: readonly string[];
+  line: Line;
+  won: boolean;
+}
+
 export interface LineOffState {
   tier: Tier;
   order: readonly string[];
@@ -95,6 +114,8 @@ export interface LineOffState {
     at: number;
     kind: 'eat' | 'sugar' | 'crash';
     who: 'party' | 'ants';
+    /** Online: whose line. */
+    seat?: number;
     x: number;
     y: number;
   }[];
@@ -106,12 +127,43 @@ export interface LineOffState {
    * the clock. A new part stands still until the handoff's CONTINUE.
    */
   coop?: CoopRun;
+  /** Online: each player's line, by seat (`party` isn't used; see `viewOf`). */
+  players?: Readonly<Record<number, LineOffPlayer>>;
+  /** Online: the bigger board. */
+  board?: Board;
   rng: RngState;
 }
 
 const key = (c: Cell) => `${c[0]},${c[1]}`;
 const add = (c: Cell, d: Dir): Cell => [c[0] + DIRS[d][0], c[1] + DIRS[d][1]];
-const inside = (c: Cell) => c[0] >= 0 && c[1] >= 0 && c[0] < LO.cols && c[1] < LO.rows;
+type Sized = Pick<LineOffState, 'board'>;
+/** The board's size, and its cells'. */
+export const boardOf = (s: Sized): Board => s.board ?? LO;
+const inside = (s: Sized, c: Cell) =>
+  c[0] >= 0 && c[1] >= 0 && c[0] < boardOf(s).cols && c[1] < boardOf(s).rows;
+
+const lineOf = (s: LineOffState, who: Who): Line =>
+  typeof who === 'number' ? s.players![who]!.line : s[who];
+const withLine = (s: LineOffState, who: Who, line: Line): LineOffState =>
+  typeof who === 'number'
+    ? { ...s, players: { ...s.players, [who]: { ...s.players![who]!, line } } }
+    : { ...s, [who]: line };
+const seatsOf = (s: Pick<LineOffState, 'players'>): number[] =>
+  Object.keys(s.players ?? {}).map(Number);
+
+type Lines = Pick<LineOffState, 'party' | 'ants' | 'players'>;
+/** The hikers' lines: the party's, or online each player's. */
+const hikerLines = (s: Lines): Line[] =>
+  s.players ? Object.values(s.players).map((p) => p.line) : [s.party];
+/** Every other line's cells. */
+const restOf = (s: Lines, line: Line): Cell[] =>
+  [...hikerLines(s), s.ants].filter((l) => l !== line).flatMap((l) => l.cells);
+
+/** The game as one player has it, with their own line as the party's (on one device, the game). */
+export function viewOf(s: LineOffState, seat: number): LineOffState {
+  const p = s.players?.[seat];
+  return p ? { ...s, order: p.order, party: p.line, won: p.won } : s;
+}
 
 function makeLine(head: Cell, dir: Dir, length: number, least: number, stepSec: number): Line {
   const back = OPPOSITE[dir];
@@ -141,25 +193,32 @@ const obstacleCells = (s: Pick<LineOffState, 'obstacles'>): Cell[] =>
 /**
  * The obstacles: `pairs` of them, each placed on the left half and mirrored
  * onto the right. Rocks and a stick, in turn. Never on the middle rows,
- * where the lines start, and never touching each other.
+ * where the lines start (nor online on `starts`, the players' own rows), and
+ * never touching each other.
  */
-function makeObstacles(pairs: number, rng: RngState): Obstacle[] {
+function makeObstacles(
+  pairs: number,
+  rng: RngState,
+  { cols, rows }: Board,
+  starts: readonly number[],
+): Obstacle[] {
   const out: Obstacle[] = [];
-  const mid = Math.floor(LO.rows / 2);
+  const mid = Math.floor(rows / 2);
   const taken = new Set<string>();
-  const mirror = (c: Cell): Cell => [LO.cols - 1 - c[0], c[1]];
+  const mirror = (c: Cell): Cell => [cols - 1 - c[0], c[1]];
   for (let k = 0; k < pairs; k++) {
     const kind: Obstacle['kind'] = k % 2 === 1 ? 'stick' : 'rock';
     const upright = kind === 'stick' && nextFloat(rng) < 0.5;
     const [w, h] = kind === 'rock' ? [2, 2] : upright ? [1, 4] : [4, 1];
     for (let tries = 0; tries < 60; tries++) {
-      const x = int(rng, 3, Math.floor(LO.cols / 2) - w - 2);
-      const y = int(rng, 1, LO.rows - h - 1);
+      const x = int(rng, 3, Math.floor(cols / 2) - w - 2);
+      const y = int(rng, 1, rows - h - 1);
       const cells: Cell[] = [];
       for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) cells.push([x + i, y + j]);
       const clash = cells.some(
         (c) =>
           Math.abs(c[1] - mid) <= 1 ||
+          starts.includes(c[1]) ||
           [-1, 0, 1].some((dx) => [-1, 0, 1].some((dy) => taken.has(key([c[0] + dx, c[1] + dy])))),
       );
       if (clash) continue;
@@ -174,28 +233,29 @@ function makeObstacles(pairs: number, rng: RngState): Obstacle[] {
 }
 
 function freeCell(
-  s: Pick<LineOffState, 'party' | 'ants' | 'food'> &
+  s: Pick<LineOffState, 'party' | 'ants' | 'food' | 'players' | 'board'> &
     Partial<Pick<LineOffState, 'sugar' | 'obstacles'>>,
   rng: RngState,
 ): Cell {
+  const { cols, rows } = boardOf(s);
+  const lines = [...hikerLines(s), s.ants];
   const taken = new Set(
     [
-      ...s.party.cells,
-      ...s.ants.cells,
+      ...lines.flatMap((l) => l.cells),
       ...s.food,
       ...(s.sugar ?? []),
       ...obstacleCells({ obstacles: s.obstacles ?? [] }),
     ].map(key),
   );
   for (let k = 0; k < 200; k++) {
-    const c: Cell = [int(rng, 1, LO.cols - 2), int(rng, 1, LO.rows - 2)];
+    const c: Cell = [int(rng, 1, cols - 2), int(rng, 1, rows - 2)];
     // Not right in front of a head.
     if (taken.has(key(c))) continue;
     const near = (h: Cell) => Math.abs(h[0] - c[0]) + Math.abs(h[1] - c[1]) < 3;
-    if (near(s.party.cells[0]!) || near(s.ants.cells[0]!)) continue;
+    if (lines.some((l) => near(l.cells[0]!))) continue;
     return c;
   }
-  return [Math.floor(LO.cols / 2), 1];
+  return [Math.floor(cols / 2), 1];
 }
 
 export function newLineOff(
@@ -204,20 +264,37 @@ export function newLineOff(
     clockSec?: number;
     /** Pass and play (72, section 7.3): each hiker's player; the clock is split between them. */
     coop?: Readonly<Record<string, Side>>;
+    /** Online: each hiker's player's seat. */
+    seats?: Readonly<Record<string, number>>;
   },
   order: readonly string[],
   seed: number,
 ): LineOffState {
   const rng = seedRng(seed);
-  const mid = Math.floor(LO.rows / 2);
-  const length = order.length + LO.startExtra;
-  const obstacles = makeObstacles(LO.tiers[options.tier].obstacles, rng);
+  const hikersOf: Record<number, string[]> = {};
+  if (options.seats) for (const id of order) (hikersOf[options.seats[id] ?? 0] ??= []).push(id);
+  const teams = Object.entries(hikersOf);
+  const board = options.seats
+    ? biggerBoard(LO, { w: LO.cols * LO.cell, h: LO.rows * LO.cell })
+    : undefined;
+  const { cols, rows } = board ?? LO;
+  const mid = Math.floor(rows / 2);
+  // Everyone's line starts as long as the ants' (online, the longest player's).
+  const most = options.seats ? Math.max(0, ...teams.map(([, ids]) => ids.length)) : order.length;
+  const length = most + LO.startExtra;
+  const startRow = (k: number) => Math.floor(((k + 0.5) * rows) / teams.length);
+  const obstacles = makeObstacles(
+    LO.tiers[options.tier].obstacles,
+    rng,
+    board ?? LO,
+    teams.map((_, k) => startRow(k)),
+  );
   const s: LineOffState = {
     tier: options.tier,
     order,
     party: makeLine([length + 1, mid], 'right', length, order.length, LO.stepSec),
     ants: makeLine(
-      [LO.cols - length - 2, mid],
+      [cols - length - 2, mid],
       'left',
       length,
       length,
@@ -233,29 +310,45 @@ export function newLineOff(
     over: order.length === 0,
     won: false,
     ...(options.coop ? { coop: newRun(options.coop, options.clockSec ?? LO.clockSec, order) } : {}),
+    ...(board
+      ? {
+          board,
+          players: Object.fromEntries(
+            teams.map(([seat, ids], k) => [
+              seat,
+              {
+                order: ids,
+                line: makeLine([length + 1, startRow(k)], 'right', length, ids.length, LO.stepSec),
+                won: false,
+              },
+            ]),
+          ),
+        }
+      : {}),
     rng,
   };
   const food: Cell[] = [];
-  for (let k = 0; k < LO.food; k++) food.push(freeCell({ ...s, food }, rng));
+  const crumbs = LO.food + ONLINE.moreFood * Math.max(0, teams.length - 1);
+  for (let k = 0; k < crumbs; k++) food.push(freeCell({ ...s, food }, rng));
   const sugar: Cell[] = [];
   for (let k = 0; k < LO.speedFood.count; k++) sugar.push(freeCell({ ...s, food, sugar }, rng));
   return { ...s, food, sugar };
 }
 
 /** Steering the party: queued, at most two turns ahead, never straight back (nor while the device passes). */
-export function turn(s: LineOffState, d: Dir): LineOffState {
+export function turn(s: LineOffState, d: Dir, who: Who = 'party'): LineOffState {
   if (s.over || s.coop?.wait) return s;
-  const p = s.party;
+  const p = lineOf(s, who);
   const last = p.queue.at(-1) ?? p.dir;
   if (d === last || d === OPPOSITE[last] || p.queue.length >= 2) return s;
-  return { ...s, party: { ...p, queue: [...p.queue, d] } };
+  return withLine(s, who, { ...p, queue: [...p.queue, d] });
 }
 
 /** Free cells (not a wall, not a line) from a cell, counted a few steps out: for picking the roomier side. */
-function room(blocked: Set<string>, from: Cell, d: Dir): number {
+function room(s: Sized, blocked: Set<string>, from: Cell, d: Dir): number {
   let c = add(from, d);
   let n = 0;
-  while (inside(c) && !blocked.has(key(c)) && n < 12) {
+  while (inside(s, c) && !blocked.has(key(c)) && n < 12) {
     n++;
     c = add(c, d);
   }
@@ -264,6 +357,7 @@ function room(blocked: Set<string>, from: Cell, d: Dir): number {
 
 /** Shortest path's first step from `from` to any of `goals` (null: none). */
 function firstStep(
+  s: Sized,
   blocked: Set<string>,
   from: Cell,
   facing: Dir,
@@ -274,7 +368,7 @@ function firstStep(
   for (const d of Object.keys(DIRS) as Dir[]) {
     if (d === OPPOSITE[facing]) continue;
     const c = add(from, d);
-    if (!inside(c) || blocked.has(key(c)) || seen.has(key(c))) continue;
+    if (!inside(s, c) || blocked.has(key(c)) || seen.has(key(c))) continue;
     seen.set(key(c), d);
     frontier.push({ c, first: d });
   }
@@ -284,7 +378,7 @@ function firstStep(
       if (goals(f.c)) return { dir: f.first, dist };
       for (const d of Object.keys(DIRS) as Dir[]) {
         const c = add(f.c, d);
-        if (!inside(c) || blocked.has(key(c)) || seen.has(key(c))) continue;
+        if (!inside(s, c) || blocked.has(key(c)) || seen.has(key(c))) continue;
         seen.set(key(c), f.first);
         next.push({ c, first: f.first });
       }
@@ -298,7 +392,7 @@ function firstStep(
  * How much room the party's head has: the cells it can reach, counted up to
  * `LO.encircle.count`, with `extra` blocked too (the ants' next cell).
  */
-function roomAround(blocked: Set<string>, from: Cell, extra: Cell): number {
+function roomAround(s: Sized, blocked: Set<string>, from: Cell, extra: Cell): number {
   const seen = new Set([key(extra)]);
   let frontier: Cell[] = [from];
   let n = 0;
@@ -308,7 +402,7 @@ function roomAround(blocked: Set<string>, from: Cell, extra: Cell): number {
       for (const d of Object.keys(DIRS) as Dir[]) {
         const to = add(c, d);
         const k = key(to);
-        if (!inside(to) || blocked.has(k) || seen.has(k)) continue;
+        if (!inside(s, to) || blocked.has(k) || seen.has(k)) continue;
         seen.add(k);
         next.push(to);
         n++;
@@ -326,11 +420,11 @@ function antDir(s: LineOffState, blocked: Set<string>, rng: RngState): Dir {
   const ahead = (Object.keys(DIRS) as Dir[]).filter((d) => d !== OPPOSITE[a.dir]);
   // Low tiers: now and then they blunder into the party's line beside them.
   if (t.blunder > 0) {
-    const party = new Set(s.party.cells.map(key));
+    const party = new Set(hikerLines(s).flatMap((l) => l.cells.map(key)));
     const into = ahead.filter((d) => party.has(key(add(head, d))));
     if (into.length && nextFloat(rng) < t.blunder) return into[0]!;
   }
-  const safe = ahead.filter((d) => inside(add(head, d)) && !blocked.has(key(add(head, d))));
+  const safe = ahead.filter((d) => inside(s, add(head, d)) && !blocked.has(key(add(head, d))));
   if (!safe.length) return a.dir;
   if (nextFloat(rng) < t.wrong) return safe[Math.floor(nextFloat(rng) * safe.length)]!;
   const isFood = (c: Cell) => [...s.food, ...s.sugar].some((f) => f[0] === c[0] && f[1] === c[1]);
@@ -340,34 +434,39 @@ function antDir(s: LineOffState, blocked: Set<string>, rng: RngState): Dir {
     if (!near) return safe[0]!;
     return safe.sort((p, q) => manhattan(add(head, p), near) - manhattan(add(head, q), near))[0]!;
   }
-  const ph = s.party.cells[0]!;
+  // (Online, the nearest player's.)
+  const party = hikerLines(s).reduce((p, l) =>
+    manhattan(head, l.cells[0]!) < manhattan(head, p.cells[0]!) ? l : p,
+  );
+  const ph = party.cells[0]!;
   if (manhattan(head, ph) <= t.hunt) {
     // Encircling (Tier V): when a move shrinks the room the party's head
     // has (it's partly closed in already), the move that shrinks it most.
     if (t.brain === 'encircle') {
-      const rooms = safe.map((d) => roomAround(blocked, ph, add(head, d)));
+      const rooms = safe.map((d) => roomAround(s, blocked, ph, add(head, d)));
       const least = Math.min(...rooms);
       if (least < Math.max(...rooms) || least < LO.encircle.count)
         return safe[rooms.indexOf(least)]!;
     }
     // Aggressive (Tier III and up): cut across the party's head.
-    const front = add(add(ph, s.party.dir), s.party.dir);
-    const step = firstStep(blocked, head, a.dir, (c) => c[0] === front[0] && c[1] === front[1]);
+    const front = add(add(ph, party.dir), party.dir);
+    const step = firstStep(s, blocked, head, a.dir, (c) => c[0] === front[0] && c[1] === front[1]);
     if (step && safe.includes(step.dir)) return step.dir;
   }
-  const step = firstStep(blocked, head, a.dir, isFood);
+  const step = firstStep(s, blocked, head, a.dir, isFood);
   if (step && safe.includes(step.dir)) return step.dir;
-  return safe.sort((p, q) => room(blocked, head, q) - room(blocked, head, p))[0]!;
+  return safe.sort((p, q) => room(s, blocked, head, q) - room(s, blocked, head, p))[0]!;
 }
 
 /** One step for a line: turn, move, eat or crash. */
-function stepLine(s: LineOffState, who: 'party' | 'ants', rng: RngState): LineOffState {
-  const line = s[who];
-  const other = who === 'party' ? s.ants : s.party;
+function stepLine(s: LineOffState, who: Who, rng: RngState): LineOffState {
+  const line = lineOf(s, who);
+  // Whose it is, for the events.
+  const by = typeof who === 'number' ? { who: 'party' as const, seat: who } : { who };
   let dir = line.dir;
   let queue = line.queue;
   const blocked = new Set(
-    [...line.cells.slice(0, -1), ...other.cells, ...obstacleCells(s)].map(key),
+    [...line.cells.slice(0, -1), ...restOf(s, line), ...obstacleCells(s)].map(key),
   );
   if (who === 'ants') dir = antDir(s, blocked, rng);
   else if (queue.length) {
@@ -377,21 +476,21 @@ function stepLine(s: LineOffState, who: 'party' | 'ants', rng: RngState): LineOf
   const head = line.cells[0]!;
   let next = add(head, dir);
   // A crash: after the pause, turn toward the most room if nobody steered.
-  if (!inside(next) || blocked.has(key(next))) {
+  if (!inside(s, next) || blocked.has(key(next))) {
     if (
       s.time >= line.pausedUntil &&
       line.pausedUntil > 0 &&
       s.time - line.pausedUntil < LO.crash.pauseSec
     ) {
       const turns = (Object.keys(DIRS) as Dir[]).filter((d) => d !== OPPOSITE[dir]);
-      const best = turns.sort((p, q) => room(blocked, head, q) - room(blocked, head, p))[0]!;
-      if (room(blocked, head, best) > 0) {
+      const best = turns.sort((p, q) => room(s, blocked, head, q) - room(s, blocked, head, p))[0]!;
+      if (room(s, blocked, head, best) > 0) {
         dir = best;
         next = add(head, dir);
       }
     }
   }
-  if (!inside(next) || blocked.has(key(next))) {
+  if (!inside(s, next) || blocked.has(key(next))) {
     const keep = Math.max(line.least, line.cells.length - LO.crash.lose);
     const crashed: Line = {
       ...line,
@@ -402,11 +501,10 @@ function stepLine(s: LineOffState, who: 'party' | 'ants', rng: RngState): LineOf
       slowUntil: s.time + LO.crash.slowSec,
     };
     return {
-      ...s,
-      [who]: crashed,
+      ...withLine(s, who, crashed),
       events: [
         ...s.events.filter((e) => s.time - e.at < 1.5),
-        { at: s.time, kind: 'crash', who, x: head[0], y: head[1] },
+        { at: s.time, kind: 'crash', ...by, x: head[0], y: head[1] },
       ],
     };
   }
@@ -415,17 +513,14 @@ function stepLine(s: LineOffState, who: 'party' | 'ants', rng: RngState): LineOf
   const sweet = s.sugar.findIndex(at);
   const grows = ate >= 0 || sweet >= 0;
   const cells = [next, ...(grows ? line.cells : line.cells.slice(0, -1))];
-  let out: LineOffState = {
-    ...s,
-    [who]: {
-      ...line,
-      dir,
-      queue,
-      cells,
-      eaten: line.eaten + (grows ? 1 : 0),
-      ...(sweet >= 0 ? { fastUntil: s.time + LO.speedFood.sec } : {}),
-    },
-  };
+  let out = withLine(s, who, {
+    ...line,
+    dir,
+    queue,
+    cells,
+    eaten: line.eaten + (grows ? 1 : 0),
+    ...(sweet >= 0 ? { fastUntil: s.time + LO.speedFood.sec } : {}),
+  });
   if (sweet >= 0) {
     out = {
       ...out,
@@ -433,7 +528,7 @@ function stepLine(s: LineOffState, who: 'party' | 'ants', rng: RngState): LineOf
       nextSugar: s.time + LO.speedFood.respawnSec,
       events: [
         ...out.events.filter((e) => s.time - e.at < 1.5),
-        { at: s.time, kind: 'sugar', who, x: next[0], y: next[1] },
+        { at: s.time, kind: 'sugar', ...by, x: next[0], y: next[1] },
       ],
     };
   }
@@ -444,7 +539,7 @@ function stepLine(s: LineOffState, who: 'party' | 'ants', rng: RngState): LineOf
       food: [...food, freeCell({ ...out, food }, rng)],
       events: [
         ...out.events.filter((e) => s.time - e.at < 1.5),
-        { at: s.time, kind: 'eat', who, x: next[0], y: next[1] },
+        { at: s.time, kind: 'eat', ...by, x: next[0], y: next[1] },
       ],
     };
   }
@@ -463,8 +558,12 @@ export function tick(s0: LineOffState, dt: number): LineOffState {
   if (s0.over || s0.coop?.wait) return s0;
   let s: LineOffState = { ...s0, time: s0.time + dt, left: s0.left - dt };
   if (s.left <= 0) {
-    const won = s.party.cells.length > s.ants.cells.length;
-    return { ...s, left: 0, over: true, won };
+    const longer = (l: Line) => l.cells.length > s.ants.cells.length;
+    if (!s.players) return { ...s, left: 0, over: true, won: longer(s.party) };
+    const players = Object.fromEntries(
+      Object.entries(s.players).map(([seat, p]) => [seat, { ...p, won: longer(p.line) }]),
+    );
+    return { ...s, left: 0, over: true, players };
   }
   // Pass and play: a new part starts and stands still for the handoff.
   if (s.coop) {
@@ -475,29 +574,48 @@ export function tick(s0: LineOffState, dt: number): LineOffState {
   // A new sugar cube when there are too few and its time has come.
   if (s.sugar.length < LO.speedFood.count && s.time >= s.nextSugar)
     s = { ...s, sugar: [...s.sugar, freeCell(s, rng)], nextSugar: Infinity };
-  for (const who of ['party', 'ants'] as const) {
-    const l = s[who];
+  for (const who of s.players ? [...seatsOf(s), 'ants' as const] : (['party', 'ants'] as const)) {
+    const l = lineOf(s, who);
     if (s.time < l.pausedUntil) continue;
     const acc = l.acc + dt;
     const step = stepTime(l, s.time);
     if (acc < step) {
-      s = { ...s, [who]: { ...l, acc } };
+      s = withLine(s, who, { ...l, acc });
       continue;
     }
-    s = stepLine({ ...s, [who]: { ...l, acc: acc - step } }, who, rng);
+    s = stepLine(withLine(s, who, { ...l, acc: acc - step }), who, rng);
   }
   return { ...s, rng };
 }
 
-/** Everyone passes if the party's line is longer at the end; otherwise everyone fails. */
-export const result = (s: LineOffState): MinigameResult => quickResult(s.order, () => s.won);
+/** Whether a hiker's line was longer than the ants' at the end. */
+export const passed = (s: LineOffState, id: string): boolean =>
+  (Object.values(s.players ?? {}).find((p) => p.order.includes(id)) ?? s).won;
+
+/**
+ * Everyone passes if the party's line is longer at the end; otherwise
+ * everyone fails. Online, that's each player's own line and hikers.
+ */
+export const result = (s: LineOffState): MinigameResult =>
+  quickResult(s.order, (id) => passed(s, id));
 
 /** The party bot: the shortest way to the nearest food (a sugar cube counts). */
 export function partyBotDir(s: LineOffState): Dir | null {
   const p = s.party;
-  const blocked = new Set([...p.cells.slice(0, -1), ...s.ants.cells, ...obstacleCells(s)].map(key));
-  const step = firstStep(blocked, p.cells[0]!, p.queue.at(-1) ?? p.dir, (c) =>
+  const blocked = new Set([...p.cells.slice(0, -1), ...restOf(s, p), ...obstacleCells(s)].map(key));
+  const step = firstStep(s, blocked, p.cells[0]!, p.queue.at(-1) ?? p.dir, (c) =>
     [...s.food, ...s.sugar].some((f) => f[0] === c[0] && f[1] === c[1]),
   );
   return step?.dir ?? null;
 }
+
+/** What a player can do (88, section 2): turn their line. */
+export interface LineOffAct {
+  turn: Dir;
+}
+export const LINE_OFF_RULES: SharedRules<LineOffState, LineOffAct> = {
+  sec: 1 / 120,
+  step: tick,
+  act: (s, a, seat) => (!s.players ? turn(s, a.turn) : s.players[seat] ? turn(s, a.turn, seat) : s),
+  over: (s) => s.over,
+};

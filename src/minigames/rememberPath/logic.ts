@@ -8,11 +8,17 @@
  * tile it used. Each hiker, in line-up order, gets a new path: the ranger
  * walks it, then they repeat it. A wrong step costs a strike; the last
  * strike fails the hiker. Reaching the end passes.
+ *
+ * Online (88-minigames-online.md, section 6): one path on every screen.
+ * Each player walks their own hikers' turns and the others watch. The
+ * ranger's walk, a wrong tile's flash and the rest between hikers go by the
+ * game's own clock there (`live`).
  */
 import { BALANCE } from '../../config/balance';
 import { int, seedRng, shuffle } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { passFailResult } from '../lineup';
+import type { SharedRules } from '../shared';
 import type { MinigameResult, Tier } from '../types';
 
 const R = BALANCE.minigames.rememberPath;
@@ -72,6 +78,27 @@ export function makePath(
   return Array.from({ length: rows }, (_, i) => ({ c, r: rows - 1 - i }));
 }
 
+/**
+ * The ranger's route in tile units (rows = the strip just below the grid):
+ * from below the middle, along under the grid to the start tile's column,
+ * up into it, along the path, and off the top edge.
+ */
+export function rangerRoute(path: readonly Tile[], cols: number, rows: number): Tile[] {
+  const start = path[0];
+  if (!start) return [];
+  const route: Tile[] = [{ c: (cols - 1) / 2, r: rows }];
+  let c = route[0]!.c;
+  while (c !== start.c) {
+    c = start.c > c ? Math.floor(c) + 1 : Math.ceil(c) - 1;
+    route.push({ c, r: rows });
+  }
+  route.push(...path, { c: path.at(-1)!.c, r: -1 });
+  return route;
+}
+
+/** A hiker made it or is out: a moment to read it (s), then the next one. */
+export const REST_SEC = 0.9;
+
 /** Each hiker starts below the grid, in the middle. */
 export const BELOW = -1;
 
@@ -107,7 +134,23 @@ export interface RememberPathState {
   /** The ranger walks the path; the hiker repeats it; everyone is done. */
   phase: 'watch' | 'repeat' | 'over';
   results: Record<string, 'passed' | 'failed'>;
+  live?: LiveWalk;
   rng: RngState;
+}
+
+/** Online: what the screen's timers do on one device, the same for everyone. */
+export interface LiveWalk {
+  /** Each hiker's player's seat. */
+  seats: Readonly<Record<string, number>>;
+  /** The ranger: a step this often (s), how long until the next, and where he is on his route (−1: not there yet). */
+  stepSec: number;
+  wait: number;
+  walk: number;
+  /** The hiker's done: how long that still shows (s). */
+  rest: number;
+  /** The last wrong step, and how long it still flashes (s). */
+  wrong: { tile: Tile; n: number } | null;
+  flash: number;
 }
 
 function forHiker(s: RememberPathState, index: number): RememberPathState {
@@ -127,6 +170,9 @@ function forHiker(s: RememberPathState, index: number): RememberPathState {
     pos: BELOW,
     strikesLeft: tier.strikes + (s.extraStrikes ?? 0),
     phase: 'watch',
+    ...(s.live
+      ? { live: { ...s.live, wait: s.live.stepSec, walk: -1, rest: 0, wrong: null, flash: 0 } }
+      : {}),
   };
 }
 
@@ -140,6 +186,8 @@ export function newRememberPath(
   crumbCount = 0,
   /** A Custom hike's Extra Heart: more strikes each. */
   extraStrikes = 0,
+  /** Online: each hiker's player's seat, and Prepare's SLOWER RANGER (times as long a step). */
+  online?: { seats: Readonly<Record<string, number>>; slow: number },
 ): RememberPathState {
   const t = R.tiers[tier];
   return forHiker(
@@ -158,6 +206,19 @@ export function newRememberPath(
       ...(extraStrikes ? { extraStrikes } : {}),
       phase: 'watch',
       results: {},
+      ...(online
+        ? {
+            live: {
+              seats: online.seats,
+              stepSec: (t.stepMs / 1000) * online.slow,
+              wait: 0,
+              walk: -1,
+              rest: 0,
+              wrong: null,
+              flash: 0,
+            },
+          }
+        : {}),
       rng: seedRng(seed),
     },
     0,
@@ -209,6 +270,54 @@ export function step(
 export function nextHiker(s: RememberPathState): RememberPathState {
   return forHiker(s, s.current + 1);
 }
+
+/** Whether this player's hiker is walking now (on one device, any). */
+export const canWalk = (s: RememberPathState, seat = 0): boolean => {
+  const who = currentHiker(s);
+  if (s.phase !== 'repeat' || who === undefined) return false;
+  return !s.live || (s.live.rest <= 0 && s.live.seats[who] === seat);
+};
+
+/** Online: a player's step. */
+function press(s: RememberPathState, tile: Tile, seat: number): RememberPathState {
+  if (!canWalk(s, seat)) return s;
+  const { state, outcome, passed, failed } = step(s, { c: tile.c, r: tile.r });
+  const l = state.live;
+  if (!l || outcome === 'ignored') return state;
+  return {
+    ...state,
+    live: {
+      ...l,
+      rest: passed || failed ? REST_SEC : 0,
+      ...(outcome === 'wrong'
+        ? { wrong: { tile, n: (l.wrong?.n ?? 0) + 1 }, flash: R.wrongFlashMs / 1000 }
+        : {}),
+    },
+  };
+}
+
+/** Online: the ranger's walk, the flash and the rest between hikers. */
+function goOn(s: RememberPathState, dt: number): RememberPathState {
+  const l = s.live;
+  if (!l || s.phase === 'over') return s;
+  if (s.phase === 'watch') {
+    if (l.wait > dt) return { ...s, live: { ...l, wait: l.wait - dt } };
+    const walk = l.walk + 1;
+    const next = { ...s, live: { ...l, wait: l.stepSec, walk } };
+    return walk > rangerRoute(s.path, s.cols, s.rows).length ? watched(next) : next;
+  }
+  if (l.rest <= 0 && l.flash <= 0) return s;
+  if (l.rest > 0 && l.rest <= dt) return nextHiker(s);
+  const [rest, flash] = [Math.max(0, l.rest - dt), Math.max(0, l.flash - dt)];
+  return { ...s, live: { ...l, rest, flash } };
+}
+
+export const REMEMBER_PATH_RULES: SharedRules<RememberPathState, Tile> = {
+  sec: 1 / 60,
+  step: goOn,
+  act: press,
+  over: (s) => s.phase === 'over',
+};
 
 export function result(s: RememberPathState): MinigameResult {
   return passFailResult(s.order, (id) => s.results[id] === 'passed');

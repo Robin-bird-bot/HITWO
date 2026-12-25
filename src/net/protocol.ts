@@ -8,6 +8,7 @@
  * needs. A player's **seat** is their place in the room, the host's 0.
  */
 import type { Action } from '../engine';
+import { parseGalGame, parseGalPick, parsePicks, type GalGame, type GalPick } from './gallery';
 import { parseSelect, parseSelectOp, type SelectOp, type SelectShared } from './selectRules';
 import type { LinkKind } from './transport';
 import { LIVE_KINDS, parseMgFrame, parseMgOp, type LiveKind, type MgFrame, type MgOp } from './mg';
@@ -86,6 +87,14 @@ export type Msg =
    * (88, sections 2 to 5). The host passes a joiner's on, with their seat.
    */
   | { t: 'mgLive'; id: string; k: LiveKind; d: unknown; p?: number }
+  // The Gallery with friends (88, section 8).
+  /** A joiner's hikers from Who's Playing?, for when a game starts… */
+  | { t: 'galHikers'; ids: string[] }
+  /** …a game they start for everyone, or stop… */
+  | { t: 'galPlay'; pick: GalPick }
+  | { t: 'galStop' }
+  /** …and the host's word: the game that's on, or none. */
+  | { t: 'gal'; game: GalGame | null }
   /** The host: someone is waiting for you. */
   | { t: 'nudge' }
   | { t: 'ping'; id: number }
@@ -229,6 +238,19 @@ export function parseMsg(raw: unknown): Msg | null {
           ...(isCount(raw.p) ? { p: raw.p } : {}),
         };
       }
+      case 'galHikers': {
+        const ids = parsePicks(raw.ids);
+        return ids && { t: 'galHikers', ids };
+      }
+      case 'galPlay': {
+        const pick = parseGalPick(raw.pick);
+        return pick && { t: 'galPlay', pick };
+      }
+      case 'gal': {
+        if (raw.game === null) return { t: 'gal', game: null };
+        const game = parseGalGame(raw.game);
+        return game && { t: 'gal', game };
+      }
       case 'ping':
       case 'pong':
         return isNum(raw.id) ? { t: raw.t, id: raw.id } : null;
@@ -236,6 +258,7 @@ export function parseMsg(raw: unknown): Msg | null {
       case 'start':
       case 'back':
       case 'nudge':
+      case 'galStop':
       case 'bye':
         return { t: raw.t };
       default:

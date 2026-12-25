@@ -168,3 +168,88 @@
   font-size: 3.6px;
   text-align: center;
 }
+
+/* Online (88-minigames-online.md, section 6): this player's rules, and under them a box
+   for each other player, edged in their color, with nothing to read in it. */
+.team {
+  position: absolute;
+  left: 20px;
+  top: 30px;
+  width: 280px;
+  height: 128px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.team > .rules {
+  position: static;
+  flex: 1 1 auto;
+  width: auto;
+  min-height: 0;
+  max-height: none;
+  padding: 5px 10px;
+}
+
+.team .rulesTitle {
+  margin-bottom: 1px;
+}
+
+.others {
+  flex: none;
+  display: flex;
+  gap: 4px;
+}
+
+.other {
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 3px 6px;
+  font-size: 4.2px;
+  text-align: left;
+}
+
+.otherRule {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #a0b37d;
+  font-size: 3.6px;
+}
+
+/* A rule that isn't this player's to read, or a word still to come. */
+.blank {
+  flex: 1 1 auto;
+  min-width: 12px;
+  height: 3px;
+  border-radius: 1px;
+  background: #52653f;
+}
+
+/* On a sign: each other player, and what they say. */
+.says {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 34px;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.says1 {
+  min-width: 62px;
+  height: 15px;
+  gap: 5px;
+  padding: 0 6px;
+  font-size: 4.2px;
+}
+
+.says1 > b {
+  color: #f4f8dc;
+  font-size: 5px;
+  font-weight: normal;
+}

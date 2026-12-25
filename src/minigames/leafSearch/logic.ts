@@ -19,6 +19,9 @@
  *   drifts down near a thing still hidden; a wave shifts a few stones).
  * - **Pass and fail, per hiker:** when time runs out, each hiker whose
  *   thing is still hidden fails. Finding every hiker's ends it early.
+ * - **Online** (88-minigames-online.md, section 6): everyone sweeps the same
+ *   pile at once, a piece in each player's hand (`hands`, not `held`). A
+ *   piece in someone's hand can't be taken, and anyone can find anything.
  *
  * The cover lies in piles, and every thing is under one, with as many
  * piles again that hide nothing (Claude's call: so a pile doesn't give its
@@ -29,6 +32,8 @@ import { BALANCE } from '../../config/balance';
 import { int, nextFloat, pick, seedRng, shuffle } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { passFailResult } from '../lineup';
+import { seatsIn } from '../online';
+import type { SharedRules } from '../shared';
 import type { MinigameResult, Tier } from '../types';
 import {
   bigLeafRows,
@@ -71,6 +76,8 @@ export interface Thing {
   flip: boolean;
   /** When it was found (hikers' things only). */
   foundAt: number | null;
+  /** Online: whose hand uncovered it (their seat). A wave can too: then nobody's. */
+  foundBy?: number;
 }
 
 /** The piece in hand: where on it it was grabbed, and since when. */
@@ -96,6 +103,9 @@ export interface LeafSearchState {
   cover: Cover[];
   things: Thing[];
   held: Held | null;
+  /** Online: the players in it (their seats), and the piece in each one's hand. */
+  seats?: number[];
+  hands?: Record<number, Held>;
   nextId: number;
   /** Falling cover: seconds between, and when the next comes (null: none). */
   fallEvery: number;
@@ -120,6 +130,8 @@ export interface LeafSearchOptions {
   /** Prepare: seconds added, and leaves (stones) fewer. */
   extraSec?: number;
   fewer?: number;
+  /** Online: each hiker's player's seat. */
+  seats?: Readonly<Record<string, number>>;
 }
 
 /** The tier's falling cover, or the override's. */
@@ -392,6 +404,7 @@ export function newLeafSearch(
     cover: shuffle(rng, cover),
     things,
     held: null,
+    ...(opts.seats ? { seats: seatsIn(opts.seats), hands: {} } : {}),
     nextId: id,
     fallEvery,
     nextFall: fallEvery > 0 ? fallEvery : null,
@@ -402,8 +415,32 @@ export function newLeafSearch(
   });
 }
 
-/** Any hiker's thing that shows enough now counts as found; all found ends it. */
-function checkFound(s: LeafSearchState): LeafSearchState {
+/** The piece in a player's hand. */
+export const handOf = (s: LeafSearchState, seat = 0): Held | null =>
+  s.hands ? (s.hands[seat] ?? null) : s.held;
+
+/** Every piece in hand. */
+export const handsOf = (s: LeafSearchState): Held[] =>
+  s.hands ? Object.values(s.hands) : s.held ? [s.held] : [];
+
+/** Puts a piece in a player's hand, or takes it out. */
+function withHand(s: LeafSearchState, seat: number, held: Held | null): LeafSearchState {
+  if (!s.hands) return { ...s, held };
+  const hands = { ...s.hands };
+  if (held) hands[seat] = held;
+  else delete hands[seat];
+  return { ...s, hands };
+}
+
+/** The game's over: every hand is empty. */
+const letGo = (s: LeafSearchState): Partial<LeafSearchState> =>
+  s.hands ? { hands: {} } : { held: null };
+
+/**
+ * Any hiker's thing that shows enough now counts as found; all found ends it.
+ * `by`: whose hand it was.
+ */
+function checkFound(s: LeafSearchState, by?: number): LeafSearchState {
   let lastFound = s.lastFound;
   let changed = false;
   const things = s.things.map((t) => {
@@ -411,53 +448,54 @@ function checkFound(s: LeafSearchState): LeafSearchState {
     if (shownShare(s, t) < LS.foundShare) return t;
     changed = true;
     lastFound = { owner: t.owner, at: s.time };
-    return { ...t, foundAt: s.time };
+    return { ...t, foundAt: s.time, ...(s.hands && by !== undefined ? { foundBy: by } : {}) };
   });
   if (!changed) return s;
   const over = things.every((t) => t.owner === null || t.foundAt !== null);
-  return { ...s, things, lastFound, over, ...(over ? { held: null } : {}) };
+  return { ...s, things, lastFound, over, ...(over ? letGo(s) : {}) };
 }
 
 /**
  * Press on the topmost piece under the pointer: it comes up into the hand.
  * It still covers what's under it, so nothing is found until it moves.
  */
-export function grab(s: LeafSearchState, x: number, y: number): LeafSearchState {
-  if (s.over || s.held) return s;
+export function grab(s: LeafSearchState, x: number, y: number, seat = 0): LeafSearchState {
+  if (s.over || handOf(s, seat)) return s;
   const c = pieceAt(s, x, y);
-  if (!c) return s;
+  if (!c || handsOf(s).some((h) => h.id === c.id)) return s;
   const cover = [...s.cover.filter((p) => p.id !== c.id), c];
-  return {
-    ...s,
-    cover,
-    held: { id: c.id, dx: x - c.x, dy: y - c.y, at: s.time, from: { x, y }, moved: 0 },
-  };
+  const held = { id: c.id, dx: x - c.x, dy: y - c.y, at: s.time, from: { x, y }, moved: 0 };
+  return withHand({ ...s, cover }, seat, held);
 }
 
-/** Move the piece in hand with the pointer: what it uncovers counts at once. */
-export function drag(s: LeafSearchState, x: number, y: number): LeafSearchState {
-  const h = s.held;
+/** The piece in hand, where the pointer is: only moved, with nothing found yet. */
+export function carried(s: LeafSearchState, x: number, y: number, seat = 0): LeafSearchState {
+  const h = handOf(s, seat);
   if (s.over || !h) return s;
   const c = s.cover.find((p) => p.id === h.id);
   if (!c) return s;
   const at = placed(c.w, c.h, x - h.dx + c.w / 2, y - h.dy + c.h / 2);
   const moved = Math.max(h.moved, Math.hypot(x - h.from.x, y - h.from.y));
-  if (at.x === c.x && at.y === c.y) return moved === h.moved ? s : { ...s, held: { ...h, moved } };
-  return checkFound({
-    ...s,
-    cover: s.cover.map((p) => (p.id === c.id ? { ...p, ...at } : p)),
-    held: { ...h, moved },
-  });
+  const still = at.x === c.x && at.y === c.y;
+  if (still && moved === h.moved) return s;
+  const cover = still ? s.cover : s.cover.map((p) => (p.id === c.id ? { ...p, ...at } : p));
+  return withHand({ ...s, cover }, seat, { ...h, moved });
+}
+
+/** Move the piece in hand with the pointer: what it uncovers counts at once. */
+export function drag(s: LeafSearchState, x: number, y: number, seat = 0): LeafSearchState {
+  const out = carried(s, x, y, seat);
+  return out.cover === s.cover ? out : checkFound(out, seat);
 }
 
 /** Let go: it drops where it is, or a quick tap flicks it away from the finger. */
-export function release(s: LeafSearchState, x: number, y: number): LeafSearchState {
-  const h = s.held;
+export function release(s: LeafSearchState, x: number, y: number, seat = 0): LeafSearchState {
+  const h = handOf(s, seat);
   if (!h) return s;
   const c = s.cover.find((p) => p.id === h.id);
-  if (s.over || !c) return { ...s, held: null };
+  if (s.over || !c) return withHand(s, seat, null);
   const tap = s.time - h.at <= LS.tapSec && h.moved < LS.tapMove;
-  if (!tap) return checkFound({ ...s, held: null });
+  if (!tap) return checkFound(withHand(s, seat, null), seat);
   const rng = [...s.rng] as RngState;
   const mx = c.x + c.w / 2;
   const my = c.y + c.h / 2;
@@ -473,19 +511,16 @@ export function release(s: LeafSearchState, x: number, y: number): LeafSearchSta
     dy /= len;
   }
   const at = placed(c.w, c.h, mx + dx * LS.flick, my + dy * LS.flick);
-  return checkFound({
-    ...s,
-    cover: s.cover.map((p) => (p.id === c.id ? { ...p, ...at } : p)),
-    held: null,
-    rng,
-  });
+  const cover = s.cover.map((p) => (p.id === c.id ? { ...p, ...at } : p));
+  return checkFound(withHand({ ...s, cover, rng }, seat, null), seat);
 }
 
 /** Falling cover: a leaf drifts down near a thing still hidden, or a wave shifts stones. */
 function fall(s: LeafSearchState): LeafSearchState {
   const rng = [...s.rng] as RngState;
+  const inHand = new Set(handsOf(s).map((h) => h.id));
   if (s.skin === 'beachGlass') {
-    const loose = s.cover.filter((c) => c.id !== s.held?.id);
+    const loose = s.cover.filter((c) => !inHand.has(c.id));
     const moved = new Map<number, { x: number; y: number }>();
     for (const c of shuffle(rng, loose).slice(0, LS.wave.stones)) {
       const d = LS.wave.dist;
@@ -515,9 +550,12 @@ function fall(s: LeafSearchState): LeafSearchState {
     m.y + (nextFloat(rng) * 2 - 1) * LS.fallNear,
     s.time,
   );
-  // It lands on top, under the piece in hand.
-  const held = s.held ? s.cover.find((c) => c.id === s.held!.id) : undefined;
-  const cover = held ? [...s.cover.filter((c) => c !== held), leaf, held] : [...s.cover, leaf];
+  // It lands on top, under any piece in hand.
+  const cover = [
+    ...s.cover.filter((c) => !inHand.has(c.id)),
+    leaf,
+    ...s.cover.filter((c) => inHand.has(c.id)),
+  ];
   return { ...s, cover, nextId: s.nextId + 1, lastFall: s.time, rng };
 }
 
@@ -528,9 +566,36 @@ export function tick(s: LeafSearchState, dt: number): LeafSearchState {
   if (out.nextFall !== null && out.time >= out.nextFall) {
     out = fall({ ...out, nextFall: out.nextFall + out.fallEvery });
   }
-  if (out.timeLeft <= 0) return { ...out, timeLeft: 0, held: null, over: true };
+  if (out.timeLeft <= 0) return { ...out, timeLeft: 0, ...letGo(out), over: true };
   return out;
 }
+
+/**
+ * What a player does: press, move, or move and let go. `id`: online, the piece
+ * they're moving, so a late move never moves the next one.
+ */
+export interface LeafSearchMove {
+  kind: 'grab' | 'move' | 'drop';
+  x: number;
+  y: number;
+  id?: number;
+}
+
+/** A move, as the screen does it. */
+export function applyMove(s: LeafSearchState, m: LeafSearchMove, seat = 0): LeafSearchState {
+  if (s.seats && !s.seats.includes(seat)) return s;
+  if (m.kind === 'grab') return grab(s, m.x, m.y, seat);
+  if (m.id !== undefined && handOf(s, seat)?.id !== m.id) return s;
+  if (m.kind === 'move') return drag(s, m.x, m.y, seat);
+  return release(drag(s, m.x, m.y, seat), m.x, m.y, seat);
+}
+
+export const LEAF_SEARCH_RULES: SharedRules<LeafSearchState, LeafSearchMove> = {
+  sec: 1 / 60,
+  step: tick,
+  act: applyMove,
+  over: (s) => s.over,
+};
 
 /** Each hiker whose thing was found passes; the rest fail. */
 export const result = (s: LeafSearchState): MinigameResult =>

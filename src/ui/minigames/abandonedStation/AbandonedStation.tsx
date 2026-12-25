@@ -21,34 +21,50 @@
  * the ghost wails and takes time off the clock. Haunted boxes shake in the
  * light; opening one says BOO! and takes time.
  */
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { abandonedBot } from '../../../minigames/abandonedStation/bot';
 import {
   ghostLit,
-  look,
+  doAct,
   nearest,
   newAbandoned,
   rangerBeam,
   result,
-  search,
   shaking,
-  steer,
   tick,
-  walkTo,
+  type AbandonedState,
+  type StationAct,
 } from '../../../minigames/abandonedStation/logic';
+import {
+  BOUNTIFUL_RULES,
+  bountifulSeatBot,
+  newBountifulTogether,
+  seenBy,
+  viewFor,
+} from '../../../minigames/abandonedStation/together';
+import { speedOf } from '../../../minigames/customMods';
 import { g, RED } from '../../../minigames/greens';
 import { prizeLabel, resourcePool } from '../../../minigames/prizes/prizes';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
-import { lit } from '../../../minigames/station/sight';
+import { whenShared } from '../../../minigames/shared';
+import { lampPolygon, lit } from '../../../minigames/station/sight';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { useDemoBot, useDemoMode } from '../demo';
 import { clock, tierOf, type PuzzleRunProps } from '../puzzleProps';
+import { SEE_THROUGH, useSeats } from '../onlinePlay';
 import { toScene } from '../sceneCoords';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
+import { HikerFigure } from '../shell/HikerFigure';
 import { sx, sy, toCell } from '../station/coords';
 import { demoTapAt } from '../station/demoTaps';
 import { StationScene } from '../station/StationScene';
@@ -57,7 +73,8 @@ import {
   bountifulButton,
   bountifulLight,
   bountifulSticks,
-  bountifulTap,
+  bountifulTarget,
+  lookAngle,
   PHONE_BOUNTIFUL,
   ringOpacity,
   walkTarget,
@@ -65,6 +82,7 @@ import {
 import { usePlayerTouch } from '../phone/playTouch';
 import { hintFor } from '../phone/scheme';
 import { usePhoneInput } from '../phone/usePhoneInput';
+import { useHeldAct, useSeatBots, useShared } from '../useShared';
 
 const AS = BALANCE.minigames.abandonedStation;
 const ST = BALANCE.minigames.station;
@@ -79,10 +97,13 @@ const KEYS: Readonly<Record<string, [number, number]>> = {
   d: [1, 0],
   ArrowRight: [1, 0],
 };
+/** An angle or a stick as it's sent to the others. */
+const rounded = (v: number) => Math.round(v * 100) / 100;
 /** The words (53-game-text.md). */
 const BOO = (n: number) => `BOO! −${n} S`;
 /** How long BOO! and its ghost puff show (seconds). */
 const BOO_SEC = 1.4;
+const TOGETHER = whenShared(BOUNTIFUL_RULES);
 const num = (v: unknown): number | undefined => (typeof v === 'number' ? v : undefined);
 
 export function AbandonedStation({
@@ -93,24 +114,51 @@ export function AbandonedStation({
   still = false,
 }: PuzzleRunProps) {
   const tier = tierOf(settings);
-  const [game, setGame] = useState(() => {
+  const seats = useSeats();
+  const [start] = useState(() => {
     const sec = num(settings.sec);
     const rangers = num(settings.rangers);
     const ghosts = num(settings.ghosts);
     const haunted = num(settings.haunted);
-    return newAbandoned(
-      {
-        tier,
-        pool: resourcePool(settings),
-        ...(sec !== undefined ? { sec } : {}),
-        ...(rangers !== undefined ? { rangers } : {}),
-        ...(ghosts !== undefined ? { ghosts } : {}),
-        ...(haunted !== undefined ? { haunted: haunted / 100 } : {}),
-      },
-      hikers.map((h) => h.id),
-      seed,
-    );
+    const options = {
+      tier,
+      pool: resourcePool(settings),
+      ...(sec !== undefined ? { sec } : {}),
+      ...(rangers !== undefined ? { rangers } : {}),
+      ...(ghosts !== undefined ? { ghosts } : {}),
+      ...(haunted !== undefined ? { haunted: haunted / 100 } : {}),
+    };
+    const ids = hikers.map((h) => h.id);
+    return {
+      one: newAbandoned(options, ids, seed),
+      // Online: everyone's in one station at once (88, section 3).
+      all: seats && !still ? newBountifulTogether(options, ids, seats, seed) : null,
+    };
   });
+  const [one, setOne] = useState(start.one);
+  const [all, setAll] = useState(start.all);
+  const shared = useShared(all, setAll, TOGETHER, speedOf(settings));
+  // The station as this player's hiker's. Once they're out, as someone's who's still in it.
+  const shown = all && seenBy(all, shared.me);
+  const game = useMemo(() => (all && shown ? viewFor(all, shown) : one), [all, shown, one]);
+  const inIt = !all || shown?.seat === shared.me;
+  /** Does what this says about the game as it is. */
+  const doIt = (what: (s: AbandonedState) => StationAct | null) => {
+    if (all) {
+      const a = inIt ? what(game) : null;
+      if (a) shared.act(a);
+      return;
+    }
+    setOne((s) => {
+      const a = what(s);
+      return a ? doAct(s, a) : s;
+    });
+  };
+  const sayWay = useHeldAct<StationAct>(shared);
+  const sayLook = useHeldAct<StationAct>(shared);
+  /** Online, the headlamp follows this device's own pointer at once. */
+  const [aim, setAim] = useState<number | null>(null);
+  const facing = all && inIt && game.aimed && aim !== null ? aim : game.facing;
   const sceneRef = useRef<HTMLDivElement>(null);
   const held = useRef(new Set<string>());
   const running = !still && !game.over;
@@ -128,8 +176,8 @@ export function AbandonedStation({
   // MOVE: TAP (64, section 5): taps on the game, and the LIGHT stick.
   const tapPick = phone.on && phone.choice === 'tap';
   useFixedLoop(
-    running,
-    setGame,
+    running && !all,
+    setOne,
     sticks
       ? (s, dt) => {
           const ph = phoneRef.current;
@@ -142,8 +190,22 @@ export function AbandonedStation({
         }
       : tick,
   );
+  // Online the sticks are asked as the game goes on, and said as they change.
+  useEffect(() => {
+    if (!all || !running || !inIt || !sticks || demo) return;
+    const angle = lookAngle(phone.stick('look'));
+    if (angle !== null) sayLook({ look: rounded(angle) });
+    else if (tapPick && game.aimed) sayLook({ look: null });
+    const w = phone.stick('walk');
+    if (!tapPick && (w.x || w.y || game.move.x || game.move.y))
+      sayWay({ steer: { x: rounded(w.x), y: rounded(w.y) } });
+  });
   // A tap: walk to what it picks and search it there (no running here: a double tap walks too).
-  const tapAt = (p: { x: number; y: number }) => setGame((s) => bountifulTap(s, toCell(p)));
+  const tapAt = (p: { x: number; y: number }) =>
+    doIt((s) => {
+      const t = bountifulTarget(s, toCell(p));
+      return t && { walk: t.cell };
+    });
   const touch = usePlayerTouch(
     sceneRef,
     phone,
@@ -154,6 +216,8 @@ export function AbandonedStation({
     G.stationDoubleMs,
   );
   useReportOnce(game, still, onDone, result);
+  // Online: the host's bot searches for someone who's gone.
+  useSeatBots(shared, all, game.over, (s, seat, mem) => s && bountifulSeatBot(s, seat, mem));
   const button = bountifulButton(game);
   useEffect(() => {
     phone.show('search', { lit: button.lit, label: button.word });
@@ -195,16 +259,33 @@ export function AbandonedStation({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [last?.at]);
 
-  const update = () => {
+  const heldWay = () => {
     let x = 0;
     let y = 0;
     for (const k of held.current) {
       x += KEYS[k]![0];
       y += KEYS[k]![1];
     }
-    setGame((s) => steer(s, x, y));
+    return { x, y };
   };
-  const doSearch = (id: number) => setGame((s) => search(s, id));
+  const update = () => {
+    const steer = heldWay();
+    if (all) sayWay({ steer }, true);
+    else doIt(() => ({ steer }));
+  };
+  const doSearch = (id: number) => doIt(() => ({ search: id }));
+  // Online nothing counts before a round starts: a key held since then does now.
+  const live = !!all && all.time > 0 && all.handoff <= 0;
+  const early = useRef(() => {});
+  useEffect(() => {
+    early.current = () => {
+      const steer = heldWay();
+      if (running && inIt && (steer.x || steer.y)) shared.act({ steer });
+    };
+  });
+  useEffect(() => {
+    if (live) early.current();
+  }, [live]);
   useKeys(
     running,
     (k) => {
@@ -229,13 +310,20 @@ export function AbandonedStation({
   const onMove = (e: ReactPointerEvent) => {
     if (!running || demo || e.pointerType !== 'mouse') return;
     const p = toCell(toScene(sceneRef.current, e.clientX, e.clientY));
-    setGame((s) => look(s, Math.atan2(p.y - s.pos.y, p.x - s.pos.x)));
+    const angle = (s: AbandonedState) => Math.atan2(p.y - s.pos.y, p.x - s.pos.x);
+    if (!all) {
+      doIt((s) => ({ look: angle(s) }));
+      return;
+    }
+    if (!inIt) return;
+    setAim(angle(game));
+    sayLook({ look: rounded(angle(game)) });
   };
   const onDown = (e: ReactPointerEvent) => {
     if (!running || demo) return;
     const p = toCell(toScene(sceneRef.current, e.clientX, e.clientY));
     const cell = { x: Math.floor(p.x), y: Math.floor(p.y) };
-    setGame((s) => walkTo(s, cell));
+    doIt(() => ({ walk: cell }));
   };
   useDemoBot(demo && running, game, abandonedBot, (a) => {
     // TAP's demo (64-touch-reworks.md, section 13): a tap ring where the bot walks to or clicks.
@@ -243,10 +331,11 @@ export function AbandonedStation({
       const at = demoTapAt(a, game.plan.furniture, game.pos);
       if (at) phone.mark({ kind: 'tap', ...at });
     }
-    if ('walk' in a) setGame((s) => walkTo(s, a.walk));
-    else setGame((s) => search(s, a.search));
+    doIt(() => a);
   });
 
+  // Online: the other hikers searching the station.
+  const others = all ? all.searchers.filter((h) => h !== shown && h.kicked === null) : [];
   const found = game.found && game.time - game.found.at < 1.6 ? game.found : null;
   const foundPiece = found ? game.plan.furniture.find((f) => f.id === found.id) : undefined;
   const inReach = game.kicked === null ? nearest(game) : undefined;
@@ -285,7 +374,7 @@ export function AbandonedStation({
           : 'CLICK TO WALK. NEXT TO SOMETHING, CLICK IT (OR PRESS E) TO SEARCH IT. KEEP AWAY FROM RANGERS. LOOK AWAY FROM GHOSTS.'
       }
       banner={
-        game.over || !who
+        game.over || !who || !inIt
           ? null
           : !playing(game.turns)
             ? `${name}, YOUR TURN`
@@ -297,7 +386,11 @@ export function AbandonedStation({
       word={(id) =>
         game.turns.done[id] !== undefined || game.over
           ? `${count(id)} FOUND`
-          : turnWord(game.turns, id)
+          : all
+            ? all.rounds[all.round]?.includes(id)
+              ? 'NOW'
+              : 'WAITING'
+            : turnWord(game.turns, id)
       }
       active={game.over ? undefined : who}
       {...(tapPick ? touch : { onPointerDown: onDown, onPointerMove: onMove })}
@@ -308,7 +401,7 @@ export function AbandonedStation({
           plan={game.plan}
           look="dusty"
           pos={game.pos}
-          facing={game.facing}
+          facing={facing}
           hiker={who ? byId(who) : undefined}
           searched={game.searched}
           pose={walking ? (Math.floor(game.time * 8) % 2 ? 'walk1' : 'walk2') : 'stand'}
@@ -319,6 +412,11 @@ export function AbandonedStation({
             points: rangerBeam(game.plan, r),
             tint: r.mode === 'chase' ? RED : g(9),
             opacity: r.mode === 'chase' ? 0.2 : 0.08,
+          }))}
+          lamps={others.map((h) => ({
+            points: lampPolygon(game.plan, h.pos, h.facing),
+            tint: g(9),
+            opacity: 0.05,
           }))}
           shaking={{ ids: shaking(game), t: reduced ? 0 : game.time }}
           lit={
@@ -389,6 +487,24 @@ export function AbandonedStation({
                   </g>
                 );
               })}
+              {/* Online: the others, wherever they are. */}
+              {others.map((h) => (
+                <g key={h.id} opacity={SEE_THROUGH}>
+                  <HikerFigure
+                    hiker={byId(h.id)}
+                    x={sx(h.pos.x)}
+                    y={sy(h.pos.y) + 4}
+                    scale={0.9}
+                    pose={
+                      h.path.length || h.move.x || h.move.y
+                        ? Math.floor(game.time * 8) % 2
+                          ? 'walk1'
+                          : 'walk2'
+                        : 'stand'
+                    }
+                  />
+                </g>
+              ))}
               {/* A lit ghost's ring fills; full, it takes time. */}
               {game.ghosts.map((gh, k) => {
                 if (gh.litFor <= 0) return null;

@@ -259,7 +259,7 @@ export function PhoneSheet({
         <header className={styles.phoneBanner}>
           <span>{corner}</span>
           <h2>{name}</h2>
-          {testMode && onBack && !result && (
+          {onBack && !result && (
             <button
               type="button"
               className={styles.phoneClose}

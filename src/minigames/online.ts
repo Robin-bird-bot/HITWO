@@ -2,12 +2,12 @@
  * Minigames on several devices (88-minigames-online.md). Each game plays one
  * of five ways (`MinigameInfo.online`):
  *
- * - **live:** every player's hikers are in the game at once. Each device runs
- *   its own, and draws the others see-through from the places they send. The
- *   world comes from the seed and the moment it starts, so it's the same on
- *   every device.
- * - **hostWorld:** the same, but the world reacts to the players, so the host
- *   runs it and sends it.
+ * - **live:** every player's hikers are in the game at once. The world comes
+ *   from the seed and the moment it starts, so it's the same on every device.
+ *   The others are drawn see-through. (In Dodge each device sends where its
+ *   own hiker is; the rest are one shared game, `shared.ts`.)
+ * - **hostWorld:** the same, and the world reacts to the players: one shared
+ *   game, with the host's copy the one that counts.
  * - **side:** each player plays their own hikers' turns at the same time, on
  *   their own device. A corner strip shows how the others are doing.
  * - **watch:** one hiker at a time, since each turn changes the next. Their
@@ -34,24 +34,13 @@ export const wayOf = (info: Pick<MinigameInfo, 'online'>): OnlineWay => info.onl
  * - **one:** everyone's in one game, and the host's copy gives its result
  *   (`watch`, `puzzle`, `hostWorld`, and the other `live` games; see
  *   `shared.ts`).
- * - **queue:** a game whose way isn't built yet: one player at a time plays
- *   their own hikers.
+ * - **queue:** a game nobody knows (an older device's, say): one player at a
+ *   time plays their own hikers.
  */
 export type OnlineMode = 'each' | 'one' | 'queue';
 
-/** The games everyone's in at once that are built (88, sections 2, 3 and 6). */
-const SHARED_NOW: ReadonlySet<string> = new Set([
-  'crossing',
-  'sleepingBear',
-  'traildle',
-  'whackoon',
-]);
-
-export function modeOf(info: Pick<MinigameInfo, 'id' | 'online'>): OnlineMode {
-  const way = wayOf(info);
-  if (way === 'side' || info.id === 'dodge') return 'each';
-  return way === 'watch' || SHARED_NOW.has(info.id) ? 'one' : 'queue';
-}
+export const modeOf = (info: Pick<MinigameInfo, 'id' | 'online'>): OnlineMode =>
+  wayOf(info) === 'side' || info.id === 'dodge' ? 'each' : 'one';
 
 /** Live games with a pointer: the others' show, as they do in every shared puzzle (88, section 6). */
 const POINTED: ReadonlySet<string> = new Set(['whackoon']);
@@ -85,6 +74,31 @@ export const hasBot = (id: string): boolean => !NO_BOT.has(id);
 /** One of `n` players, picked from the seed: the same on every device. */
 export const pickSeat = (seed: number, what: number | string, n: number): number =>
   n > 1 ? int(seedRng(hashText(`${seed}|seat|${what}`)), 0, n - 1) : 0;
+
+/**
+ * Turns that go round the players (88, section 6): each player's first hiker,
+ * in seat order, then their second ones. A player's own hikers keep their
+ * order in the line.
+ */
+export function roundOrder(
+  order: readonly string[],
+  seats: Readonly<Record<string, number>>,
+): string[] {
+  const lines = seatsIn(seats).map((seat) => order.filter((id) => seats[id] === seat));
+  const most = Math.max(0, ...lines.map((l) => l.length));
+  return Array.from({ length: most }, (_, k) => lines.flatMap((l) => l[k] ?? [])).flat();
+}
+
+/** The seats of the players in a game, in order. */
+export const seatsIn = (seats: Readonly<Record<string, number>>): number[] =>
+  [...new Set(Object.values(seats))].sort((a, b) => a - b);
+
+/** The most hikers any one player has in a game. */
+export const longestLine = (
+  order: readonly string[],
+  seats: Readonly<Record<string, number>>,
+): number =>
+  Math.max(0, ...seatsIn(seats).map((seat) => order.filter((id) => seats[id] === seat).length));
 
 /** How many players have hikers in a game (`seats`: each hiker's player's seat). */
 export const playersIn = (seats: Readonly<Record<string, number>>): number =>

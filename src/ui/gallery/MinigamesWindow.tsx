@@ -6,6 +6,9 @@
  *
  * - **BACK** returns to Who's Playing?; **EXIT** (or Esc on the grid, or ✕)
  *   goes back to the menu. Esc on a page goes back to the grid.
+ * - **With friends** (88-minigames-online.md, section 8): while a Play Together
+ *   link is up there's a PLAY TOGETHER toggle, and with it on, PLAY starts the
+ *   game on every device in the room (`FriendsGame`).
  * - In a game, the TrailMate's side buttons STOP it (49, section 2).
  */
 import { useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
@@ -24,6 +27,9 @@ import { GamePage } from './GamePage';
 import { MinigameGrid, TierMode } from './MinigameGrid';
 import styles from './Gallery.module.css';
 import { passColors } from '../../store/playerColors';
+import { onlineStore, useGalGame, useLinked } from '../online/onlineStore';
+import { TogetherToggle } from './TogetherToggle';
+import { useFriends } from './useFriends';
 
 /** Where the window sits on the stage: nearly all of it. */
 const BOX = { left: 30, top: 24, width: 1540, height: 952 } as const;
@@ -31,6 +37,8 @@ const BOX = { left: 30, top: 24, width: 1540, height: 952 } as const;
 const GRID_PX = 1440;
 
 export interface Playing {
+  /** The Gallery's tile (its key). */
+  tile: string;
   challenge: MinigameChallenge;
   hikers: readonly MinigameHiker[];
   settings: MinigameSettings;
@@ -79,15 +87,23 @@ export function MinigamesWindow({
     if (!tile) onPlace((p) => ({ ...p, scrollTop: scrollTop.current }));
     onBack();
   };
+  // The Gallery with friends (88, section 8): PLAY starts it on every device in the room.
+  const linked = useLinked();
+  const friends = useFriends(linked && place.together);
+  const friendsGame = !!useGalGame();
   const page = tile && {
     hikerIds,
     colors,
     dev,
     tier: place.tier,
     onBack: () => setTile(null),
-    onPlay: setPlaying,
+    onPlay: (play: Playing) =>
+      friends
+        ? onlineStore.gallery.play({ tile: play.tile, settings: play.settings })
+        : setPlaying(play),
+    ...(friends ? { friends } : {}),
     // Its still is muted while up, so it comes down while the game plays over it (76, section 6).
-    playing: !!playing,
+    playing: !!playing || friendsGame,
   };
 
   return (
@@ -99,7 +115,7 @@ export function MinigamesWindow({
         box={BOX}
         className={styles.window}
         dimCloses={false}
-        holdEscape={!!playing}
+        holdEscape={!!playing || friendsGame}
         onEscape={tile ? () => setTile(null) : onExit}
         onClose={onExit}
       >
@@ -142,7 +158,15 @@ export function MinigamesWindow({
             }}
             onPick={open}
             aside={
-              <TierMode tier={place.tier} onTier={(tier) => onPlace((p) => ({ ...p, tier }))} />
+              <span className={styles.aside}>
+                {linked && (
+                  <TogetherToggle
+                    on={place.together}
+                    onChange={(together) => onPlace((p) => ({ ...p, together }))}
+                  />
+                )}
+                <TierMode tier={place.tier} onTier={(tier) => onPlace((p) => ({ ...p, tier }))} />
+              </span>
             }
           />
         )}

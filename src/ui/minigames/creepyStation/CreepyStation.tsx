@@ -32,39 +32,58 @@
  * with the sound effects off, paw marks flash at the screen's edge instead.
  * The station is drawn torn up by the bears (57, section 2).
  */
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { BALANCE } from '../../../config/balance';
 import { creepyBot } from '../../../minigames/creepyStation/bot';
 import {
   areaOf,
   bearFor,
+  doAct,
   exitHeading,
   exitOpen,
-  hide,
   keysByArea,
-  look,
   newCreepy,
   pickedCount,
   result,
-  search,
-  steer,
   tick,
-  unhide,
-  pressE,
-  walkTo,
   type AreaDoor,
+  type CreepyAct,
+  type CreepyState,
 } from '../../../minigames/creepyStation/logic';
+import {
+  cameraOut,
+  CREEPY_RULES,
+  creepySeatBot,
+  honeyWait,
+  newCreepyTogether,
+  onCameras,
+  searcherOf,
+  seenBy,
+  viewFor,
+  watched,
+  type CreepyTeamAct,
+} from '../../../minigames/creepyStation/together';
+import { speedOf } from '../../../minigames/customMods';
 import { asset } from '../../../config/assets';
-import { g, RED } from '../../../minigames/greens';
+import { g } from '../../../minigames/greens';
 import { prizeLabel, resourcePool } from '../../../minigames/prizes/prizes';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
-import { lit } from '../../../minigames/station/sight';
+import { whenShared } from '../../../minigames/shared';
+import { clearLine, lit } from '../../../minigames/station/sight';
 import { useDemoBot, useDemoMode } from '../demo';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
+import { SEE_THROUGH, useSeats } from '../onlinePlay';
 import { toScene } from '../sceneCoords';
 import { mgSfx, useMgLoop } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
+import { HikerFigure } from '../shell/HikerFigure';
 import { cameraShift, sx, sy, toCellAt } from '../station/coords';
 import { demoTapAt } from '../station/demoTaps';
 import { StationScene } from '../station/StationScene';
@@ -73,17 +92,23 @@ import {
   creepyButton,
   creepyHint,
   creepyLight,
-  creepyPress,
+  creepyPressAct,
   creepySticks,
-  creepyTap,
+  creepyTapAct,
+  PHONE_CAMERAS,
   PHONE_CREEPY,
+  PHONE_CREEPY_DARK,
   ringOpacity,
   walkTarget,
 } from '../station/phoneStation';
 import { usePlayerTouch } from '../phone/playTouch';
 import { usePhoneInput } from '../phone/usePhoneInput';
+import { useHeldAct, useSeatBots, useShared } from '../useShared';
 import { useJumpScares } from '../../app/lookSettings';
 import { useReducedMotion } from '../../app/useReducedMotion';
+import { BearMark } from './BearMark';
+import { CAMERA_WORDS, cameraTarget, onHoney } from './cameraSpots';
+import { CameraRoom, HoneyPot } from './CameraRoom';
 import { Jumpscare } from './Jumpscare';
 import { scareLength } from './scareTimeline';
 import { SniffMarks } from './SniffMarks';
@@ -95,6 +120,15 @@ const ST = BALANCE.minigames.station;
 const G = BALANCE.phone.gesture;
 /** The middle of an area (cells): the camera that shows it whole. */
 const areaMiddle = (area: number) => ({ x: area * ST.cols + ST.cols / 2, y: ST.rows / 2 });
+
+const ONLINE = BALANCE.online.minigames.creepyStation;
+const TOGETHER = whenShared(CREEPY_RULES);
+/** Online, a catch holds a place as long as the longest jumpscare: the same on every device. */
+const CAUGHT_SEC = Math.max(CS.caughtSec, scareLength({ on: true, reduced: false }));
+/** How long YOU'RE ON THE CAMERAS shows (s). */
+const ROLE_SEC = 2.5;
+/** A stick as it's sent to the others. */
+const rounded = (v: number) => Math.round(v * 100) / 100;
 
 const KEYS: Readonly<Record<string, [number, number]>> = {
   w: [0, -1],
@@ -118,18 +152,59 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
   const scares = useJumpScares();
   const reduced = useReducedMotion();
   const scare = !still && !demo ? { on: scares, reduced } : null;
-  const [game, setGame] = useState(() =>
-    newCreepy(
-      {
-        tier,
-        pool: resourcePool(settings),
-        ...(typeof settings.rooms === 'number' ? { rooms: settings.rooms } : {}),
-        ...(scare ? { caughtSec: Math.max(CS.caughtSec, scareLength(scare)) } : {}),
-      },
-      hikers.map((h) => h.id),
-      seed,
-    ),
-  );
+  const seats = useSeats();
+  const [start] = useState(() => {
+    const options = {
+      tier,
+      pool: resourcePool(settings),
+      ...(typeof settings.rooms === 'number' ? { rooms: settings.rooms } : {}),
+    };
+    const ids = hikers.map((h) => h.id);
+    return {
+      one: newCreepy(
+        {
+          ...options,
+          ...(scare ? { caughtSec: Math.max(CS.caughtSec, scareLength(scare)) } : {}),
+        },
+        ids,
+        seed,
+      ),
+      // Online: some search, and the others are on the cameras (88, section 3).
+      all:
+        seats && !still
+          ? newCreepyTogether({ ...options, caughtSec: CAUGHT_SEC }, ids, seats, seed)
+          : null,
+    };
+  });
+  const [one, setGame] = useState(start.one);
+  const [all, setAll] = useState(start.all);
+  const shared = useShared(all, setAll, TOGETHER, speedOf(settings));
+  const { me } = shared;
+  const own = all ? searcherOf(all, me) : undefined;
+  // The station as this player's hiker's; on the cameras, as a searcher's.
+  const game = useMemo(() => (all ? viewFor(all, seenBy(all, me)) : one), [all, me, one]);
+  /** On the cameras (or, with nobody in the game, looking on). */
+  const cam = !!all && !own;
+  const onCam = !!all && onCameras(all, me);
+  /** Searching with only a small light: someone's on the cameras. */
+  const small = !!all && watched(all);
+  /** Does what this says about the game as it is. */
+  const doIt = (what: (s: CreepyState) => CreepyAct | null) => {
+    if (all) {
+      const a = own ? what(game) : null;
+      if (a) shared.act(a);
+      return;
+    }
+    setGame((s) => {
+      const a = what(s);
+      return a ? doAct(s, a) : s;
+    });
+  };
+  const sayWay = useHeldAct<CreepyTeamAct>(shared);
+  const sayLook = useHeldAct<CreepyTeamAct>(shared);
+  // YOU'RE ON THE CAMERAS, for a moment, whenever this player comes to them.
+  const [role, setRole] = useState({ cam, at: 0 });
+  if (role.cam !== cam) setRole({ cam, at: game.time });
   const sceneRef = useRef<HTMLDivElement>(null);
   const held = useRef(new Set<string>());
   const shift = useRef(false);
@@ -138,7 +213,9 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
   const who = current(game.turns);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
   // Phone mode (60, section 8.2): the WALK and LOOK sticks, read every step, and SEARCH.
-  const phone = usePhoneInput(PHONE_CREEPY, { active: who ? byId(who) : undefined });
+  const phone = usePhoneInput(cam ? PHONE_CAMERAS : small ? PHONE_CREEPY_DARK : PHONE_CREEPY, {
+    active: who ? byId(who) : undefined,
+  });
   const phoneRef = useRef(phone);
   useEffect(() => {
     phoneRef.current = phone;
@@ -147,7 +224,7 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
   // MOVE: TAP (64, section 5): taps on the game, and the LIGHT stick.
   const tapPick = phone.on && phone.choice === 'tap';
   useFixedLoop(
-    running,
+    running && !all,
     setGame,
     sticks
       ? (s, dt) => {
@@ -161,6 +238,17 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
         }
       : tick,
   );
+  // Online the sticks are asked as the game goes on, and said as they change.
+  useEffect(() => {
+    if (!all || !running || !own || !sticks) return;
+    const w = phone.stick('walk');
+    if (!tapPick && (w.x || w.y || own.move.x || own.move.y))
+      sayWay({ steer: { x: rounded(w.x), y: rounded(w.y) }, run: w.full });
+    if (small) return;
+    const l = phone.stick('look');
+    if (l.x || l.y) sayLook({ look: rounded(Math.atan2(l.y, l.x)) });
+    else if (tapPick && own.aimed) sayLook({ look: null });
+  });
   // A tap: walk to what it picks (its cell in the hiker's area); a double tap runs there.
   const cellAt = (s: typeof game, p: { x: number; y: number }) =>
     toCellAt(p, areaMiddle(areaOf(s, s.pos)));
@@ -169,21 +257,70 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
     phone,
     running && tapPick,
     {
-      onTap: (p) => setGame((s) => creepyTap(s, cellAt(s, p))),
-      onDoubleTap: (p) => setGame((s) => creepyTap(s, cellAt(s, p), true)),
+      onTap: (p) => doIt((s) => creepyTapAct(s, cellAt(s, p))),
+      onDoubleTap: (p) => doIt((s) => creepyTapAct(s, cellAt(s, p), true)),
     },
     4,
     false,
     G.stationDoubleMs,
   );
   useReportOnce(game, still, onDone, result);
+  // Online: the host's bot searches, or watches the cameras, for someone who's gone.
+  useSeatBots(
+    shared,
+    all,
+    game.over,
+    (s, seat, mem, rng, time) => s && creepySeatBot(s, seat, mem, rng, time),
+  );
   const button = creepyButton(game);
   useEffect(() => {
     phone.show('search', { lit: button.lit, label: button.word });
   }, [phone, button.lit, button.word]);
 
-  // The area the hiker's in, shown whole, and its bears.
-  const area = areaOf(game, game.pos);
+  // The cameras: the room being looked at, and the honey.
+  const camRoom = all && cam ? (all.cams.at[me] ?? game.plan.startRooms[0] ?? 0) : null;
+  const honeyIn = all && onCam ? Math.ceil(honeyWait(all)) : 0;
+  const camDown = !!all && camRoom !== null && cameraOut(all, camRoom);
+  useEffect(() => {
+    if (!cam) return;
+    phone.show('honey', {
+      lit: honeyIn === 0,
+      label: honeyIn ? CAMERA_WORDS.wait(honeyIn) : CAMERA_WORDS.honey,
+    });
+    phone.show('fix', { lit: camDown, label: 'FIX' });
+  }, [phone, cam, honeyIn, camDown]);
+  const lookAt = (room: number) => {
+    if (room === camRoom) return;
+    mgSfx('ui.click', { volume: 0.6 });
+    shared.act({ cam: room });
+  };
+  const honey = () => {
+    if (all && onCam && honeyWait(all) <= 0) shared.act('honey');
+  };
+  const fix = (on: boolean) => {
+    if (onCam) shared.act({ fix: on });
+  };
+  const onCamDown = (e: ReactPointerEvent) => {
+    if (!running || !all || !onCam || camRoom === null) return;
+    const shift = cameraShift(areaMiddle(area));
+    const at = toScene(sceneRef.current, e.clientX, e.clientY);
+    const p = { x: at.x - shift.x, y: at.y - shift.y };
+    if (!phone.on && !camDown && onHoney(p, game.plan.rooms[camRoom]!)) {
+      honey();
+      return;
+    }
+    const room = cameraTarget(game, area, p);
+    if (room === null) return;
+    lookAt(room);
+    fix(cameraOut(all, room));
+  };
+  const onCamUp = () => fix(false);
+
+  // The area the hiker's in (or the camera's), shown whole, and its bears.
+  const area = areaOf(
+    game,
+    camRoom === null ? game.pos : { x: game.plan.rooms[camRoom]!.x0, y: 0 },
+  );
   const camera = areaMiddle(area);
   const here = game.bears.filter((b) => areaOf(game, b.pos) === area);
   // A heartbeat while a bear is close, loud while one sniffs at the hiding
@@ -192,7 +329,7 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
   const sniffed = game.hidden !== null && here.some((b) => b.mode === 'sniff');
   useMgLoop(
     'ghost.heartbeat',
-    running && (close || sniffed) && game.stage === 'search',
+    running && !cam && (close || sniffed) && game.stage === 'search',
     sniffed ? CS.heartbeat.sniff : CS.heartbeat.near,
   );
   // The bears' steps (57, 1.1): each one heard as it lands, louder as the bear
@@ -202,7 +339,7 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
   useEffect(() => {
     const fresh = game.steps.filter((st) => st.n > heardTo.current);
     heardTo.current = game.stepCount;
-    if (!running || silent) return;
+    if (!running || silent || cam) return;
     for (const st of fresh)
       if (st.heard)
         mgSfx('station.bearStep', {
@@ -225,23 +362,61 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
       mgSfx('bridge.creak', { volume: last.kind === 'follow' ? 0.8 : 0.5 });
     if (last.kind === 'sniff') mgSfx('minefield.sniff');
     // The jumpscare has its own sounds.
-    if (last.kind === 'caught' && !scare) mgSfx('dodge.hurt');
+    if (last.kind === 'caught' && (!scare || (all && own?.stage !== 'caught'))) mgSfx('dodge.hurt');
     // Only when a new event comes in.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [last?.at]);
 
-  const update = () => {
+  // Online: a camera goes out, or comes back; the honey's put out.
+  const outCount = all ? all.cams.out.length : 0;
+  const wasOut = useRef(0);
+  useEffect(() => {
+    if (running && cam && outCount !== wasOut.current)
+      mgSfx(outCount > wasOut.current ? 'station.radioOff' : 'station.radioOn', { volume: 0.7 });
+    wasOut.current = outCount;
+  }, [outCount, running, cam]);
+  const honeyOut = !!all?.honey;
+  useEffect(() => {
+    if (honeyOut && running) mgSfx('berryPatch.honeyDrop');
+    // Only as it's put out.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [honeyOut]);
+
+  const heldWay = () => {
     let x = 0;
     let y = 0;
     for (const k of held.current) {
       x += KEYS[k]![0];
       y += KEYS[k]![1];
     }
-    setGame((s) => steer(s, x, y, shift.current));
+    return { steer: { x, y }, run: shift.current };
   };
+  const update = () => {
+    const way = heldWay();
+    if (!all) doIt(() => way);
+    else if (own) sayWay(way, true);
+  };
+  // Online nothing counts before this player's hiker starts: a key held since then does now.
+  const live = !!own && game.time > 0 && own.wait <= 0;
+  const early = useRef(() => {});
+  useEffect(() => {
+    early.current = () => {
+      const way = heldWay();
+      if (running && (way.steer.x || way.steer.y)) shared.act(way);
+    };
+  });
+  useEffect(() => {
+    if (live) early.current();
+  }, [live]);
   useKeys(
     running,
     (k) => {
+      if (cam) {
+        if (k === 'h') honey();
+        else if (k === 'e' || k === ' ') fix(true);
+        else return false;
+        return true;
+      }
       if (k === 'Shift') {
         shift.current = true;
         update();
@@ -254,12 +429,13 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
       }
       if (k === 'e' || k === ' ') {
         // On a phone SEARCH is E, and OPEN at a door too.
-        setGame((s) => (sticks ? creepyPress(s) : pressE(s)));
+        doIt((s) => (sticks ? creepyPressAct(s) : 'press'));
         return true;
       }
       return false;
     },
     (k) => {
+      if (cam && (k === 'e' || k === ' ')) fix(false);
       if (k === 'Shift') shift.current = false;
       else if (KEYS[k]) held.current.delete(k);
       else return;
@@ -269,13 +445,15 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
   const hiding =
     game.hidden !== null ? game.plan.furniture.find((f) => f.id === game.hidden) : undefined;
   const onMove = (e: ReactPointerEvent) => {
-    if (!running || demo || e.pointerType !== 'mouse') return;
+    if (!running || demo || small || e.pointerType !== 'mouse') return;
     // The headlamp aims from the hiker toward the pointer.
     const p = toScene(sceneRef.current, e.clientX, e.clientY);
-    setGame((s) => {
+    const angle = (s: CreepyState) => {
       const c = toCellAt(p, areaMiddle(areaOf(s, s.pos)));
-      return look(s, Math.atan2(c.y - s.pos.y, c.x - s.pos.x));
-    });
+      return Math.atan2(c.y - s.pos.y, c.x - s.pos.x);
+    };
+    if (all) sayLook({ look: rounded(angle(game)) });
+    else doIt((s) => ({ look: angle(s) }));
   };
   const onDown = (e: ReactPointerEvent) => {
     if (!running || demo) return;
@@ -289,7 +467,7 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
       Math.abs(cell.x - lastTap.current.x) + Math.abs(cell.y - lastTap.current.y) <=
         G.stationDoubleCells;
     lastTap.current = { at: t, ...cell };
-    setGame((s) => walkTo(s, cell, twice || shift.current));
+    doIt(() => ({ walk: cell, run: twice || shift.current }));
   };
   // The pop-up's demo on a phone: the WALK knob leans the way the bot walks.
   const shownPos = useRef(game.pos);
@@ -307,10 +485,7 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
       const at = demoTapAt(a, game.plan.furniture, game.pos, cameraShift(camera));
       if (at) phone.mark({ kind: 'tap', ...at });
     }
-    if (a === 'unhide') setGame((s) => unhide(s));
-    else if ('walk' in a) setGame((s) => walkTo(s, a.walk, a.run));
-    else if ('search' in a) setGame((s) => search(s, a.search));
-    else setGame((s) => hide(s, a.hide));
+    doIt(() => a);
   });
 
   const name = who ? byId(who).name.toUpperCase() : '';
@@ -319,6 +494,15 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
     game.events.filter((e) => e.kind === kind && game.time - e.at < 1.4);
   const open = exitOpen(game);
   const justOpened = recent('open').length > 0;
+  // Online: whoever else is searching this area, and the honey if it's there.
+  const others = all ? all.searchers.filter((h) => h !== own && areaOf(game, h.pos) === area) : [];
+  const pot = all?.honey && areaOf(game, all.honey.cell) === area ? all.honey : null;
+  /** Whether the hiker's light falls there. */
+  const inLight = (at: { x: number; y: number }) =>
+    small
+      ? Math.hypot(at.x - game.pos.x, at.y - game.pos.y) <= ONLINE.light &&
+        clearLine(game.plan, game.pos, at)
+      : lit(game.plan, game.pos, game.facing, at);
   const arrow = game.stage === 'search' ? exitHeading(game) : null;
   const door = game.plan.backDoor;
   const unsearched = game.plan.furniture
@@ -348,25 +532,58 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
         label: `KEYS ${Math.min(game.keysFound, needed)}/${needed}`,
         value: game.keysFound / needed,
         ...(game.areas > 1
-          ? { body: <AreaStrip count={game.areas} here={area} keys={keysByArea(game)} /> }
+          ? {
+              body: (
+                <AreaStrip
+                  count={game.areas}
+                  here={area}
+                  keys={keysByArea(game)}
+                  {...(cam && all
+                    ? { searching: all.searchers.map((h) => areaOf(game, h.pos)) }
+                    : {})}
+                />
+              ),
+            }
           : {}),
       }}
-      hint={creepyHint(game, tapPick)}
+      hint={
+        !cam
+          ? creepyHint(game, tapPick)
+          : !onCam
+            ? CAMERA_WORDS.watching
+            : phone.on
+              ? CAMERA_WORDS.phone
+              : CAMERA_WORDS.hint
+      }
       banner={
-        game.stage === 'caught'
-          ? 'CAUGHT!'
-          : !game.over && who && !playing(game.turns)
-            ? `${name}, YOUR TURN`
-            : game.over
-              ? game.escaped
-                ? 'OUT THE BACK DOOR!'
-                : 'EVERYONE GOT CAUGHT'
-              : justOpened
-                ? 'THE BACK DOOR IS OPEN!'
-                : null
+        cam && !game.over
+          ? onCam && game.time - role.at < ROLE_SEC
+            ? CAMERA_WORDS.banner
+            : justOpened
+              ? 'THE BACK DOOR IS OPEN!'
+              : null
+          : game.stage === 'caught'
+            ? 'CAUGHT!'
+            : !game.over && who && !playing(game.turns)
+              ? `${name}, YOUR TURN`
+              : game.over
+                ? game.escaped
+                  ? 'OUT THE BACK DOOR!'
+                  : 'EVERYONE GOT CAUGHT'
+                : justOpened
+                  ? 'THE BACK DOOR IS OPEN!'
+                  : null
       }
       hikers={hikers}
-      word={(id) => (game.caught.includes(id) && !game.over ? 'CAUGHT' : turnWord(game.turns, id))}
+      word={(id) =>
+        game.caught.includes(id) && !game.over
+          ? 'CAUGHT'
+          : all && !game.over
+            ? all.searchers.some((h) => h.id === id)
+              ? 'NOW'
+              : 'WAITING'
+            : turnWord(game.turns, id)
+      }
       extra={(id) =>
         pickedCount(game, id) > 0 ? (
           <span style={{ color: g(9) }}>+{pickedCount(game, id)}</span>
@@ -374,258 +591,257 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
       }
       active={game.over ? undefined : who}
       {...(tapPick ? touch : { onPointerDown: onDown, onPointerMove: onMove })}
+      {...(cam
+        ? {
+            onPointerDown: onCamDown,
+            onPointerMove: undefined,
+            onPointerUp: onCamUp,
+            onPointerCancel: onCamUp,
+          }
+        : {})}
       overlay={
-        scare && game.stage === 'caught' ? (
+        scare && !cam && game.stage === 'caught' ? (
           <Jumpscare key={game.events.findLast((e) => e.kind === 'caught')?.at} options={scare} />
         ) : undefined
       }
     >
       <Scene>
         <rect width={320} height={240} fill="#0b1209" />
-        <StationScene
-          plan={game.plan}
-          look="torn"
-          pos={hiding ? { x: hiding.x + hiding.w / 2, y: hiding.y + 0.5 } : game.pos}
-          facing={game.facing}
-          hiker={who ? byId(who) : undefined}
-          searched={game.searched}
-          hidden={game.hidden !== null}
-          darkness={allLit ? 0 : 0.96}
-          camera={camera}
-          highlight={unsearched}
-          pose={
-            walking
-              ? Math.floor(game.time * (game.running ? 12 : 8)) % 2
-                ? 'walk1'
-                : 'walk2'
-              : 'stand'
-          }
-          lit={
-            <>
-              {/* Resources lying about. */}
-              {game.loose.map((l) => (
-                <image
-                  key={`r${l.id}`}
-                  href={asset(`resources-green/${l.resource}.png`)}
-                  x={sx(l.x) - 3}
-                  y={sy(l.y) - 3}
-                  width={6}
-                  height={6}
-                  style={{ imageRendering: 'pixelated' }}
-                />
-              ))}
-              {/* Doors and stairs to the other areas. */}
-              {ways.map((d) => (
-                <Way key={`w${d.x},${d.y}`} d={d} />
-              ))}
-              {/* The back door, locked: a door with a padlock. */}
-              {door && !open && (
-                <g>
+        {all && cam ? (
+          <CameraRoom
+            team={all}
+            me={me}
+            area={area}
+            hikers={hikers}
+            reduced={reduced}
+            phone={phone.on}
+          />
+        ) : (
+          <StationScene
+            plan={game.plan}
+            look="torn"
+            pos={hiding ? { x: hiding.x + hiding.w / 2, y: hiding.y + 0.5 } : game.pos}
+            facing={game.facing}
+            hiker={who ? byId(who) : undefined}
+            searched={game.searched}
+            hidden={game.hidden !== null}
+            darkness={allLit ? 0 : 0.96}
+            {...(small ? { ring: ONLINE.light } : {})}
+            camera={camera}
+            highlight={unsearched}
+            pose={
+              walking
+                ? Math.floor(game.time * (game.running ? 12 : 8)) % 2
+                  ? 'walk1'
+                  : 'walk2'
+                : 'stand'
+            }
+            lit={
+              <>
+                {/* Resources lying about. */}
+                {game.loose.map((l) => (
+                  <image
+                    key={`r${l.id}`}
+                    href={asset(`resources-green/${l.resource}.png`)}
+                    x={sx(l.x) - 3}
+                    y={sy(l.y) - 3}
+                    width={6}
+                    height={6}
+                    style={{ imageRendering: 'pixelated' }}
+                  />
+                ))}
+                {/* Doors and stairs to the other areas. */}
+                {ways.map((d) => (
+                  <Way key={`w${d.x},${d.y}`} d={d} />
+                ))}
+                {/* The back door, locked: a door with a padlock. */}
+                {door && !open && (
+                  <g>
+                    <rect
+                      x={sx(door.x) + 0.8}
+                      y={sy(door.y) + 1}
+                      width={ST.cell - 1.6}
+                      height={ST.cell - 1}
+                      fill={g(3)}
+                      stroke={g(0)}
+                      strokeWidth={0.4}
+                    />
+                    <rect
+                      x={sx(door.x) + ST.cell / 2 - 1.3}
+                      y={sy(door.y) + 4}
+                      width={2.6}
+                      height={2.2}
+                      fill={g(7)}
+                    />
+                    <path
+                      d={`M${sx(door.x) + ST.cell / 2 - 0.8} ${sy(door.y) + 4} v-1 a0.8 0.8 0 0 1 1.6 0 v1`}
+                      fill="none"
+                      stroke={g(7)}
+                      strokeWidth={0.5}
+                    />
+                  </g>
+                )}
+                {/* Bears and their sight, where the light falls on them. */}
+                {game.bears.map((b, k) =>
+                  allLit || inLight(b.pos) ? (
+                    <BearMark key={k} bear={b} sight={bearFor(tier).sight} />
+                  ) : null,
+                )}
+              </>
+            }
+            over={
+              <>
+                {/* Online: the other one searching, and the honey, wherever they are. */}
+                {pot && <HoneyPot cell={pot.cell} />}
+                {others.map((h) =>
+                  h.hidden === null && h.stage === 'search' ? (
+                    <g key={h.id} opacity={SEE_THROUGH}>
+                      <HikerFigure
+                        hiker={byId(h.id)}
+                        x={sx(h.pos.x)}
+                        y={sy(h.pos.y) + 4}
+                        scale={0.9}
+                        pose={
+                          h.path.length || h.move.x || h.move.y
+                            ? Math.floor(game.time * 8) % 2
+                              ? 'walk1'
+                              : 'walk2'
+                            : 'stand'
+                        }
+                      />
+                    </g>
+                  ) : null,
+                )}
+                {/* Doors and stairs show faintly in the dark, so they can be found. */}
+                {ways.map((d) => (
                   <rect
-                    x={sx(door.x) + 0.8}
-                    y={sy(door.y) + 1}
-                    width={ST.cell - 1.6}
+                    key={`o${d.x},${d.y}`}
+                    x={sx(d.x) + 0.5}
+                    y={sy(d.y) + 0.5}
+                    width={ST.cell - 1}
                     height={ST.cell - 1}
-                    fill={g(3)}
-                    stroke={g(0)}
-                    strokeWidth={0.4}
-                  />
-                  <rect
-                    x={sx(door.x) + ST.cell / 2 - 1.3}
-                    y={sy(door.y) + 4}
-                    width={2.6}
-                    height={2.2}
-                    fill={g(7)}
-                  />
-                  <path
-                    d={`M${sx(door.x) + ST.cell / 2 - 0.8} ${sy(door.y) + 4} v-1 a0.8 0.8 0 0 1 1.6 0 v1`}
                     fill="none"
                     stroke={g(7)}
                     strokeWidth={0.5}
+                    opacity={0.45}
                   />
-                </g>
-              )}
-              {/* Bears and their sight, where the light falls on them. */}
-              {game.bears.map((b, k) => {
-                if (!allLit && !lit(game.plan, game.pos, game.facing, b.pos)) return null;
-                const half = (CS.bear.coneDeg * Math.PI) / 360;
-                const r = bearFor(tier).sight * ST.cell;
-                const x = sx(b.pos.x);
-                const y = sy(b.pos.y);
-                return (
-                  <g key={k}>
-                    <path
-                      d={`M${x} ${y} L${x + Math.cos(b.facing - half) * r} ${y + Math.sin(b.facing - half) * r} A${r} ${r} 0 0 1 ${x + Math.cos(b.facing + half) * r} ${y + Math.sin(b.facing + half) * r}z`}
-                      fill={b.mode === 'chase' ? RED : g(9)}
-                      opacity={0.14}
-                    />
-                    <ellipse cx={x} cy={y} rx={4.5} ry={4} fill={g(0)} />
-                    <circle
-                      cx={x + Math.cos(b.facing) * 3.5}
-                      cy={y + Math.sin(b.facing) * 3.5}
-                      r={2.4}
-                      fill={g(0)}
-                    />
-                    <circle
-                      cx={x + Math.cos(b.facing - 0.9) * 3}
-                      cy={y + Math.sin(b.facing - 0.9) * 3}
-                      r={1.2}
-                      fill={g(1)}
-                    />
-                    <circle
-                      cx={x + Math.cos(b.facing + 0.9) * 3}
-                      cy={y + Math.sin(b.facing + 0.9) * 3}
-                      r={1.2}
-                      fill={g(1)}
-                    />
-                    {b.mode === 'chase' && (
-                      <text
-                        x={x}
-                        y={y - 6}
-                        fontSize={7}
-                        textAnchor="middle"
-                        fill={RED}
-                        fontFamily="var(--font-pixel)"
-                      >
-                        !
-                      </text>
-                    )}
-                  </g>
-                );
-              })}
-            </>
-          }
-          over={
-            <>
-              {/* Doors and stairs show faintly in the dark, so they can be found. */}
-              {ways.map((d) => (
-                <rect
-                  key={`o${d.x},${d.y}`}
-                  x={sx(d.x) + 0.5}
-                  y={sy(d.y) + 0.5}
-                  width={ST.cell - 1}
-                  height={ST.cell - 1}
-                  fill="none"
-                  stroke={g(7)}
-                  strokeWidth={0.5}
-                  opacity={0.45}
-                />
-              ))}
-              {/* The back door, open: light from outside. */}
-              {door && open && (
-                <rect
-                  x={sx(door.x) + 0.6}
-                  y={sy(door.y)}
-                  width={ST.cell - 1.2}
-                  height={ST.cell}
-                  fill={g(9)}
-                  opacity={0.85}
-                />
-              )}
-              {/* The arrow beside the hiker, pointing the way out. */}
-              {arrow !== null && (
-                <path
-                  d="M4 -2.4 L8.5 0 L4 2.4 Z"
-                  transform={`translate(${sx(game.pos.x)} ${sy(game.pos.y)}) rotate(${(arrow * 180) / Math.PI}) translate(3 0)`}
-                  fill={g(9)}
-                  stroke={g(0)}
-                  strokeWidth={0.5}
-                />
-              )}
-              {recent('pickup').map((e, k) => (
-                <text
-                  key={`p${k}`}
-                  x={sx(e.x)}
-                  y={sy(e.y) - 4}
-                  fontSize={4.5}
-                  textAnchor="middle"
-                  fill={g(9)}
-                  fontFamily="var(--font-pixel)"
-                >
-                  +{prizeLabel({ kind: 'resources', ids: [e.resource ?? ''] })}
-                </text>
-              ))}
-              {/* TAP: the piece the hiker's headed for blinks; a floor target's ring fades on arrival. */}
-              {headedPiece && blinkOn(game.time, reduced) && (
-                <rect
-                  x={sx(headedPiece.x) - 0.5}
-                  y={sy(headedPiece.y) - 0.5}
-                  width={headedPiece.w * ST.cell + 1}
-                  height={ST.cell + 1}
-                  fill="none"
-                  stroke={g(9)}
-                  strokeWidth={0.8}
-                />
-              )}
-              {headed && 'floor' in headed && (
-                <circle
-                  cx={sx(headed.floor.x + 0.5)}
-                  cy={sy(headed.floor.y + 0.5)}
-                  r={ST.cell * 0.55}
-                  fill="none"
-                  stroke={g(9)}
-                  strokeWidth={0.7}
-                  opacity={ringOpacity(headed.left)}
-                />
-              )}
-              {hiding && (
-                <rect
-                  x={sx(hiding.x) - 0.5}
-                  y={sy(hiding.y) - 0.5}
-                  width={hiding.w * ST.cell + 1}
-                  height={ST.cell + 1}
-                  fill="none"
-                  stroke={g(9)}
-                  strokeWidth={0.8}
-                />
-              )}
-              {/* A "?" over each bear sniffing at a hiding spot (55, 2.3): always shown. */}
-              <SniffMarks game={game} />
-              {game.searching && (
-                <text
-                  x={sx(game.pos.x)}
-                  y={sy(game.pos.y) - 9}
-                  fontSize={4.5}
-                  textAnchor="middle"
-                  fill={g(9)}
-                  fontFamily="var(--font-pixel)"
-                >
-                  SEARCHING…
-                </text>
-              )}
-              {recent('key').map((e, k) => (
-                <text
-                  key={`k${k}`}
-                  x={sx(e.x)}
-                  y={sy(e.y) - 4}
-                  fontSize={5.5}
-                  textAnchor="middle"
-                  fill={g(9)}
-                  fontFamily="var(--font-pixel)"
-                >
-                  A KEY!
-                </text>
-              ))}
-              {recent('empty').map((e, k) => (
-                <text
-                  key={`e${k}`}
-                  x={sx(e.x)}
-                  y={sy(e.y) - 4}
-                  fontSize={4.5}
-                  textAnchor="middle"
-                  fill={g(5)}
-                  fontFamily="var(--font-pixel)"
-                >
-                  EMPTY
-                </text>
-              ))}
-            </>
-          }
-        />
-        {silent && running && (
+                ))}
+                {/* The back door, open: light from outside. */}
+                {door && open && (
+                  <rect
+                    x={sx(door.x) + 0.6}
+                    y={sy(door.y)}
+                    width={ST.cell - 1.2}
+                    height={ST.cell}
+                    fill={g(9)}
+                    opacity={0.85}
+                  />
+                )}
+                {/* The arrow beside the hiker, pointing the way out. */}
+                {arrow !== null && (
+                  <path
+                    d="M4 -2.4 L8.5 0 L4 2.4 Z"
+                    transform={`translate(${sx(game.pos.x)} ${sy(game.pos.y)}) rotate(${(arrow * 180) / Math.PI}) translate(3 0)`}
+                    fill={g(9)}
+                    stroke={g(0)}
+                    strokeWidth={0.5}
+                  />
+                )}
+                {recent('pickup').map((e, k) => (
+                  <text
+                    key={`p${k}`}
+                    x={sx(e.x)}
+                    y={sy(e.y) - 4}
+                    fontSize={4.5}
+                    textAnchor="middle"
+                    fill={g(9)}
+                    fontFamily="var(--font-pixel)"
+                  >
+                    +{prizeLabel({ kind: 'resources', ids: [e.resource ?? ''] })}
+                  </text>
+                ))}
+                {/* TAP: the piece the hiker's headed for blinks; a floor target's ring fades on arrival. */}
+                {headedPiece && blinkOn(game.time, reduced) && (
+                  <rect
+                    x={sx(headedPiece.x) - 0.5}
+                    y={sy(headedPiece.y) - 0.5}
+                    width={headedPiece.w * ST.cell + 1}
+                    height={ST.cell + 1}
+                    fill="none"
+                    stroke={g(9)}
+                    strokeWidth={0.8}
+                  />
+                )}
+                {headed && 'floor' in headed && (
+                  <circle
+                    cx={sx(headed.floor.x + 0.5)}
+                    cy={sy(headed.floor.y + 0.5)}
+                    r={ST.cell * 0.55}
+                    fill="none"
+                    stroke={g(9)}
+                    strokeWidth={0.7}
+                    opacity={ringOpacity(headed.left)}
+                  />
+                )}
+                {hiding && (
+                  <rect
+                    x={sx(hiding.x) - 0.5}
+                    y={sy(hiding.y) - 0.5}
+                    width={hiding.w * ST.cell + 1}
+                    height={ST.cell + 1}
+                    fill="none"
+                    stroke={g(9)}
+                    strokeWidth={0.8}
+                  />
+                )}
+                {/* A "?" over each bear sniffing at a hiding spot (55, 2.3): always shown. */}
+                <SniffMarks game={game} />
+                {game.searching && (
+                  <text
+                    x={sx(game.pos.x)}
+                    y={sy(game.pos.y) - 9}
+                    fontSize={4.5}
+                    textAnchor="middle"
+                    fill={g(9)}
+                    fontFamily="var(--font-pixel)"
+                  >
+                    SEARCHING…
+                  </text>
+                )}
+                {recent('key').map((e, k) => (
+                  <text
+                    key={`k${k}`}
+                    x={sx(e.x)}
+                    y={sy(e.y) - 4}
+                    fontSize={5.5}
+                    textAnchor="middle"
+                    fill={g(9)}
+                    fontFamily="var(--font-pixel)"
+                  >
+                    A KEY!
+                  </text>
+                ))}
+                {recent('empty').map((e, k) => (
+                  <text
+                    key={`e${k}`}
+                    x={sx(e.x)}
+                    y={sy(e.y) - 4}
+                    fontSize={4.5}
+                    textAnchor="middle"
+                    fill={g(5)}
+                    fontFamily="var(--font-pixel)"
+                  >
+                    EMPTY
+                  </text>
+                ))}
+              </>
+            }
+          />
+        )}
+        {silent && running && !cam && (
           <StepMarks game={game} shift={cameraShift(camera)} reduced={reduced} />
         )}
-        {fade > 0 && <rect width={320} height={240} fill="#000" opacity={fade} />}
+        {fade > 0 && !cam && <rect width={320} height={240} fill="#000" opacity={fade} />}
       </Scene>
     </GameShell>
   );
@@ -671,7 +887,18 @@ function Way({ d }: { d: AreaDoor }) {
  * The strip of areas in the meter (55, 2.1): a box for each, the one the
  * hiker's in lit, a key in each for every key found there.
  */
-function AreaStrip({ count, here, keys }: { count: number; here: number; keys: number[] }) {
+function AreaStrip({
+  count,
+  here,
+  keys,
+  searching = [],
+}: {
+  count: number;
+  here: number;
+  keys: number[];
+  /** On the cameras: the areas someone's searching, each with a small hiker's head. */
+  searching?: readonly number[];
+}) {
   const W = 94;
   const H = 8;
   const gap = 3;
@@ -694,6 +921,9 @@ function AreaStrip({ count, here, keys }: { count: number; here: number; keys: n
               stroke={lit ? g(9) : g(5)}
               strokeWidth={0.6}
             />
+            {searching.includes(a) && (
+              <circle cx={x + w - 4} cy={H / 2} r={1.8} fill={ink} stroke="none" />
+            )}
             {Array.from({ length: keys[a] ?? 0 }, (_, k) => {
               const kx = x + 2 + k * 6;
               return (

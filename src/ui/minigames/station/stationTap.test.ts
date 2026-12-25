@@ -415,7 +415,7 @@ describe('a double tap runs (Abandoned only)', () => {
       );
     }
     expect(creepySource).toContain(
-      'onDoubleTap: (p) => setGame((s) => creepyTap(s, cellAt(s, p), true)),',
+      'onDoubleTap: (p) => doIt((s) => creepyTapAct(s, cellAt(s, p), true)),',
     );
     expect(abandonedSource).toContain('{ onTap: tapAt, onDoubleTap: tapAt },');
   });

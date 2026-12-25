@@ -20,13 +20,25 @@
  * (60-phone-controls.md, section 8): the WALK stick (four ways) and HONEY
  * in the strips. MOVE: SWIPE (64-touch-reworks.md, section 7): a swipe
  * anywhere keeps walking that way, a tap stops at the next tile.
+ *
+ * Online (88-minigames-online.md, section 3) each player has a hiker out in
+ * the one patch, the others' see-through. A hiker the bears leave alone at
+ * the start of a go is drawn as one hidden in the grass is.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { berryPatchBot, type BerryMove } from '../../../minigames/berryPatch/bot';
 import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type SetStateAction,
+} from 'react';
+import { berryPatchBot, berrySeatBot } from '../../../minigames/berryPatch/bot';
+import {
+  BERRY_PATCH_RULES,
   clockFor,
   clockText,
-  dropHoney,
   goal,
   hidden,
   newBerryPatch,
@@ -35,15 +47,25 @@ import {
   posOf,
   result,
   rowOf,
-  steer,
   tick,
   timeUp,
   type Bear,
   type BearKind,
+  type BerryMove,
   type BerryPatchState,
   type BerryRow,
   type Dir,
 } from '../../../minigames/berryPatch/logic';
+import {
+  isFresh,
+  liveOf,
+  plainOf,
+  seatsOf,
+  viewOf,
+  type BerryGame,
+} from '../../../minigames/berryPatch/pickers';
+import { speedOf } from '../../../minigames/customMods';
+import type { MinigameHiker } from '../../../minigames/types';
 import { BALANCE } from '../../../config/balance';
 import { groundAt, xOf, yOf, type Maze } from '../../../minigames/berryPatch/mazes';
 import { g } from '../../../minigames/greens';
@@ -52,6 +74,8 @@ import { useReducedMotion } from '../../app/useReducedMotion';
 import styles from './BerryPatch.module.css';
 import { useDemoBot, useDemoMode } from '../demo';
 import { useCoopTeamOwners } from '../coopPlay';
+import { SEE_THROUGH, useSeats } from '../onlinePlay';
+import { useSeatBots, useShared } from '../useShared';
 import type { PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
 import { wentUp } from '../wentUp';
@@ -59,10 +83,11 @@ import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { HikerFigure } from '../shell/HikerFigure';
 import { usePhoneInput } from '../phone';
+import type { Way } from '../phone/gestures';
 import { DIR_WAY } from '../phone/markShapes';
 import { usePlayerTouch } from '../phone/playTouch';
 import { hintFor } from '../phone/scheme';
-import { BERRY_PATCH_PHONE, berryEarly, berrySwipe, DIR_VECTOR } from './phoneBerryPatch';
+import { BERRY_PATCH_PHONE, berryEarly, DIR_VECTOR, swipeMove } from './phoneBerryPatch';
 import { NO_TURN, type EarlyTurn } from '../phone/earlyTurn';
 import { useMinigameColors } from '../useMinigameColor';
 
@@ -116,14 +141,33 @@ const hash = (k: number, salt = 0): number =>
 export function BerryPatch({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   // Pass and play (72, section 7.4): a player's hikers count together.
   const coopOwners = useCoopTeamOwners();
-  const [game, setGame] = useState(() =>
-    newBerryPatch(
-      { ...optionsFrom(settings), ...(coopOwners ? { coop: coopOwners } : {}) },
+  const seats = useSeats();
+  const [sent, setSent] = useState<BerryGame>(() => {
+    const s = newBerryPatch(
+      {
+        ...optionsFrom(settings),
+        ...(coopOwners ? { coop: coopOwners } : {}),
+        ...(seats ? { seats } : {}),
+      },
       hikers.map((h) => h.id),
       seed,
-    ),
-  );
-  const running = !still && !game.over;
+    );
+    return seats ? plainOf(s) : s;
+  });
+  const shared = useShared(sent, setSent, BERRY_PATCH_RULES, speedOf(settings));
+  const { act } = shared;
+  // One device's game goes on here; a shared one only through `act`.
+  const setGame = useCallback((next: SetStateAction<BerryPatchState>) => {
+    setSent((was) => (typeof next === 'function' ? next(liveOf(was)) : next));
+  }, []);
+  // Online: the patch with this player's own hiker. (One with no hikers in it watches the first player's.)
+  const all = useMemo(() => liveOf(sent), [sent]);
+  const inIt = !all.pickers || !!all.pickers[shared.me];
+  const shownSeat = inIt ? shared.me : seatsOf(all)[0]!;
+  const game = useMemo(() => viewOf(all, shownSeat), [all, shownSeat]);
+  const running = !still && !game.over && inIt;
+  /** Holds a way, or lets go. */
+  const walk = useCallback((way: Dir | null) => act(way ?? 'stop'), [act]);
   const demo = useDemoMode();
   const reduced = useReducedMotion();
   const who = current(game.turns);
@@ -132,14 +176,18 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
   const phone = usePhoneInput(BERRY_PATCH_PHONE, who ? { active: byId(who) } : {});
   // MOVE: SWIPE (64-touch-reworks.md, section 7): swipes and taps anywhere, the strips too.
   const swipe = phone.on && phone.choice === 'swipe';
+  const swiped = (way: Way | 'tap') => {
+    const a = swipeMove(way);
+    if (a !== null) act(a);
+  };
   const sceneRef = useRef<HTMLDivElement>(null);
   const touch = usePlayerTouch(
     sceneRef,
     phone,
     running && swipe,
     {
-      onSwipe: (way) => setGame((s) => berrySwipe(s, way)),
-      onTap: () => setGame((s) => berrySwipe(s, 'tap')),
+      onSwipe: swiped,
+      onTap: () => swiped('tap'),
     },
     4,
     true,
@@ -157,14 +205,28 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
     turn.current = e.turn;
     return e.state;
   };
-  useFixedLoop(running, setGame, early ? (s, dt) => tick(give(s), dt) : tick);
-  useReportOnce(game, still, onDone, result);
+  useFixedLoop(
+    !still && !all.over && !shared.on,
+    setGame,
+    early ? (s, dt) => tick(give(s), dt) : tick,
+  );
+  // (Online the same as the game moves on, and only a change is sent.)
+  const giveOnline = () => {
+    const next = give(game);
+    if (next !== game) walk(next.want);
+  };
+  useEffect(() => {
+    if (shared.on && early && running) giveOnline();
+  });
+  useReportOnce(all, still, onDone, result);
+  useSeatBots(shared, all, all.over, berrySeatBot);
   const hold = (d: Dir, on: boolean) => {
     held.current = [...held.current.filter((x) => x !== d), ...(on ? [d] : [])];
-    const way = held.current.at(-1) ?? null;
-    setGame((s) => (early ? give(s) : steer(s, way)));
+    if (!early) walk(held.current.at(-1) ?? null);
+    else if (shared.on) giveOnline();
+    else setGame(give);
   };
-  const drop = () => setGame((s) => dropHoney(s));
+  const drop = () => act('drop');
   useKeys(
     running,
     (k) => {
@@ -188,17 +250,16 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
   useEffect(() => {
     const blur = () => {
       held.current = [];
-      setGame((s) => steer(s, null));
+      walk(null);
     };
     window.addEventListener('blur', blur);
     return () => window.removeEventListener('blur', blur);
-  }, []);
+  }, [walk]);
   // SWIPE's demo (64-touch-reworks.md, section 13): a swipe arrow from the hiker as the bot
   // turns, and a tap ring as it stops.
   const demoWay = useRef<BerryMove | null>(null);
   useDemoBot(demo && running, game, berryPatchBot, (a: BerryMove) => {
-    if (a === 'drop') drop();
-    else setGame((s) => steer(s, a === 'stop' ? null : a));
+    act(a);
     // On a phone the demo moves the WALK stick's knob as the bot walks.
     if (a !== 'drop') phone.mirror('walk', a === 'stop' ? { x: 0, y: 0 } : DIR_VECTOR[a]!);
     if (swipe && a !== 'drop' && a !== demoWay.current) {
@@ -246,23 +307,18 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
     caughtHeard.current = caught;
   }, [caught, still]);
   // After a go ends (caught or a full basket) the next hiker starts over: a way still held keeps walking.
+  // (Online also as it starts for everyone: nothing counts before.)
   const goes = caught + passedCount;
+  const started = shared.on && all.time > 0;
   useEffect(() => {
     const way = held.current.at(-1);
-    if (goes > 0 && way !== undefined) setGame((s) => steer(s, way));
-  }, [goes]);
+    if ((goes > 0 || started) && way !== undefined) walk(way);
+  }, [goes, started, walk]);
 
   const m = game.maze;
   const X0 = 160 - (m.cols * CELL) / 2;
   const name = who ? byId(who).name.toUpperCase() : '';
   const field = useMemo(() => <Field maze={m} x0={X0} />, [m, X0]);
-  const h = posOf(game.hiker);
-  const hx = X0 + (h.x + 0.5) * CELL;
-  const hy = Y0 + (h.y + 0.5) * CELL;
-  // Tall grass in front of a hiker standing in it.
-  const [gx, gy] = [Math.round(h.x), Math.round(h.y)];
-  const onGrass = groundAt(m, gx, gy) === 'grass';
-  const isHidden = hidden(game);
   // Each berry in its hiker's color this frame: an animated party color moves (58, section 19).
   const colorNow = useMinigameColors(hikers);
   const colorOf = (id: string | undefined) => (id !== undefined ? colorNow[id] : undefined) ?? g(9);
@@ -312,7 +368,7 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
       meter={{
         label: WORDS.time(game.clock),
         value: game.clock / Math.max(1, startClock),
-        live: running,
+        live: !still && !game.over,
       }}
       hint={phone.on ? hintFor(BERRY_PATCH_PHONE, phone.choice) : WORDS.hint}
       banner={banner}
@@ -349,31 +405,64 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
             />
           ))}
           <Bears game={game} x0={X0} />
-          {who && playing(game.turns) && (
-            <g>
-              <HikerFigure
-                hiker={byId(who)}
-                x={hx}
-                y={hy + CELL / 2 - 1}
-                scale={0.8}
-                pose={
-                  game.hiker.dir === null
-                    ? 'stand'
-                    : reduced || Math.floor(game.time * 8) % 2
-                      ? 'walk1'
-                      : 'walk2'
-                }
-                flip={game.hiker.dir === 3}
-                opacity={isHidden ? 0.45 : 1}
-              />
-              {carrying && <HoneyPot x={hx + 5} y={hy - 2} size={0.6} />}
-              {onGrass && <Blades x={X0 + gx * CELL} y={Y0 + gy * CELL} front />}
-            </g>
-          )}
+          {seatsOf(all)
+            .filter((seat) => seat !== shownSeat)
+            .map((seat) => (
+              <g key={seat} opacity={SEE_THROUGH}>
+                <Walker game={viewOf(all, seat)} hikers={hikers} x0={X0} reduced={reduced} />
+              </g>
+            ))}
+          <Walker game={game} hikers={hikers} x0={X0} reduced={reduced} />
           <NomBubbles game={game} x0={X0} />
         </g>
       </Scene>
     </GameShell>
+  );
+}
+
+/** The hiker who's out: walking, with the pot they carry, behind the tall grass they stand in. */
+function Walker({
+  game,
+  hikers,
+  x0,
+  reduced,
+}: {
+  game: BerryPatchState;
+  hikers: readonly MinigameHiker[];
+  x0: number;
+  reduced: boolean;
+}) {
+  const who = current(game.turns);
+  const hiker = hikers.find((h) => h.id === who);
+  if (!hiker || !playing(game.turns)) return null;
+  const h = posOf(game.hiker);
+  const hx = x0 + (h.x + 0.5) * CELL;
+  const hy = Y0 + (h.y + 0.5) * CELL;
+  // Tall grass in front of a hiker standing in it.
+  const [gx, gy] = [Math.round(h.x), Math.round(h.y)];
+  const safe = hidden(game) || (game.goStart > 0 && isFresh(game));
+  return (
+    <g>
+      <HikerFigure
+        hiker={hiker}
+        x={hx}
+        y={hy + CELL / 2 - 1}
+        scale={0.8}
+        pose={
+          game.hiker.dir === null
+            ? 'stand'
+            : reduced || Math.floor(game.time * 8) % 2
+              ? 'walk1'
+              : 'walk2'
+        }
+        flip={game.hiker.dir === 3}
+        opacity={safe ? 0.45 : 1}
+      />
+      {game.carrying >= 0 && <HoneyPot x={hx + 5} y={hy - 2} size={0.6} />}
+      {groundAt(game.maze, gx, gy) === 'grass' && (
+        <Blades x={x0 + gx * CELL} y={Y0 + gy * CELL} front />
+      )}
+    </g>
   );
 }
 

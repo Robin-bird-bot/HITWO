@@ -38,7 +38,12 @@ const CLOSE = 3;
 const CALM = 6;
 const AWAY = 4;
 
-export function creepyBot(s: CreepyState, mem: Record<string, unknown>): CreepyAction | null {
+export function creepyBot(
+  s: CreepyState,
+  mem: Record<string, unknown>,
+  /** Pieces to leave to someone else (online). */
+  taken: readonly number[] = [],
+): CreepyAction | null {
   if (s.over || !playing(s.turns) || s.stage !== 'search' || s.searching) return null;
   const here = areaOf(s, s.pos);
   const mine = s.bears.filter((b) => areaOf(s, b.pos) === here);
@@ -95,7 +100,9 @@ export function creepyBot(s: CreepyState, mem: Record<string, unknown>): CreepyA
     if (at.x === exit.x && at.y === exit.y) return null;
     return { walk: { x: exit.x, y: exit.y } };
   }
-  const left = s.plan.furniture.filter((f) => !s.searched.includes(f.id) && !hiding(f));
+  const left = s.plan.furniture.filter(
+    (f) => !s.searched.includes(f.id) && !hiding(f) && !taken.includes(f.id),
+  );
   const areasLeft = [...new Set(left.map((f) => areaOf(s, f)))].sort(
     (a, b) => Math.abs(a - here) - Math.abs(b - here),
   );

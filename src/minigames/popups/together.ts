@@ -1,0 +1,158 @@
+/**
+ * The pop-up's words with several players in the game, each on their own
+ * device (88-minigames-online.md): one line says how they play it together,
+ * and what's only so on one device ("One hiker at a time.") goes.
+ *
+ * The lines are Claude's, in 87-89-game-text.md. TODO(wyatt)
+ */
+import { BALANCE } from '../../config/balance';
+import { mostLogs } from '../fallenBranch/logic';
+import { longestLine, playersIn, wayOf } from '../online';
+import type { MinigameInfo, MinigameSettings } from '../types';
+import { line } from './common';
+import type { GamePopup, Phrase, RuleLine } from './types';
+
+/** The tag on a line that's only for several players. */
+export const TOGETHER_TAG = 'TOGETHER';
+const AT_ONCE = 'EVERYONE AT ONCE';
+const IN_TURN: ReadonlySet<string> = new Set(['ONE AT A TIME', 'TAKE TURNS', 'IN PAIRS']);
+
+interface OnlineWords {
+  /** How they play it together. `players`: how many have hikers in it. */
+  line: string | ((players: number) => string);
+  /** What How to play says on one device, and what it says instead. */
+  swap?: readonly [string, string];
+  /** They do go one at a time, or take turns: the chip stays. */
+  turns?: true;
+}
+
+const HOLD = 'Anyone can move a piece. One that someone’s holding is theirs until they let go.';
+
+export const TOGETHER_WORDS: Readonly<Record<string, OnlineWords>> = {
+  // Live and with a world that reacts (sections 2 and 3).
+  dodge: { line: 'Each player has a hiker in the box, all at once.' },
+  crossing: { line: 'Each player crosses with a hiker of their own, all at once.' },
+  train: { line: 'Each player runs with a hiker of their own, all at once.' },
+  rafting: { line: 'Each player paddles on one side of the raft.' },
+  campCleanup: {
+    line: 'Each player steers a line of their own hikers. Everyone still needs their bags.',
+    swap: ['You’re all one long line. Steer', 'Steer your line'],
+  },
+  lineOff: {
+    line: 'Each player steers a line of their own hikers, and theirs has to be longer than the ants’.',
+    swap: ['Steer the party’s line', 'Steer your line'],
+  },
+  trailBlocks: { line: 'Each player clears a way of their own.' },
+  whackoon: { line: 'One raccoon, one whack: the first to whack it gets it.' },
+  fallenBranch: {
+    line: (n) =>
+      n === 2
+        ? 'You share a saw: one pulls left, one pulls right.'
+        : 'Two players share a saw: one pulls left, one pulls right.',
+  },
+  emberWatch: { line: 'Everyone throws, in every wave.', swap: [' One wave each.', ''] },
+  campfireSingAlong: { line: 'Everyone sings at once, each with their own notes.' },
+  leafRaker: { line: 'Each player has a rake of their own.' },
+  sleepingBear: {
+    line: 'Everyone sneaks past at the same time.',
+    swap: ['One at a time, sneak', 'Sneak'],
+  },
+  berryPatch: { line: 'Each player picks with a hiker of their own, all at once.' },
+  corral: { line: 'Each player lays rope with a hiker of their own, all at once.' },
+  cocoaCounter: { line: 'Each player has a hiker and a tray of their own.' },
+  spookyGhost: {
+    line: 'Each player has a smaller light and their own sanity. Anyone can find anyone’s mittens.',
+  },
+  floorIsLava: {
+    line: 'Each player climbs with a hiker of their own, all at once.',
+    swap: [' One hiker at a time.', ''],
+  },
+  abandonedStation: {
+    line: 'Each player searches with a hiker of their own, all at once.',
+    swap: [' One hiker at a time.', ''],
+  },
+  creepyStation: {
+    line: (n) =>
+      n === 2
+        ? 'One of you searches with only a small light. The other watches the cameras, and puts honey out to draw the bears.'
+        : 'Two of you search with only a small light. The rest watch the cameras, and put honey out to draw the bears.',
+  },
+  // Shared puzzles (section 6).
+  traildle: {
+    line: 'Everyone guesses, whoever’s pair it is. The guesses are split between you.',
+    turns: true,
+  },
+  fakeSigns: {
+    line: 'Each player has a rule only they can see, and real signs follow all of them.',
+  },
+  memory: { line: 'The picks go round the players, one card each, so a match takes two of you.' },
+  findObject: { line: 'Anyone can find anything.' },
+  leafSearch: { line: 'Anyone can find anyone’s mitten.' },
+  rememberPath: { line: 'You walk your own hikers’ paths. Everyone can see them.', turns: true },
+  trailMap: { line: 'You turn the tiles while your hiker’s up.' },
+  picturePuzzle: { line: HOLD, turns: true },
+  crackedPots: { line: HOLD, turns: true },
+  packItUp: { line: HOLD, turns: true },
+  minefield: { line: 'Turns go round the players, one square each.', turns: true },
+  safari: { line: 'The questions go round the players.' },
+};
+
+const SIDE = 'Everyone plays at once, each with their own hikers.';
+/** Side by side it's one at a time for each player. */
+const yours = (text: string) =>
+  text.replace(/\b(one) hiker at a time/i, '$1 of your hikers at a time');
+const WATCH = 'You play your own hikers’ turns, and watch the others’.';
+
+/** What a game's pop-up says with these players in it, each with their hikers. */
+export function withPlayers(
+  popup: GamePopup,
+  info: Pick<MinigameInfo, 'id' | 'online'>,
+  turns: readonly { seat: number; hikers: readonly string[] }[],
+): GamePopup {
+  const order = turns.flatMap((t) => t.hikers);
+  const seats = Object.fromEntries(turns.flatMap((t) => t.hikers.map((id) => [id, t.seat])));
+  const players = playersIn(seats);
+  if (players < 2) return popup;
+  const way = wayOf(info);
+  const words = TOGETHER_WORDS[info.id] ?? { line: way === 'side' ? SIDE : WATCH };
+  const inTurn = words.turns || way === 'watch';
+  const added = line(
+    typeof words.line === 'string' ? words.line : words.line(players),
+    TOGETHER_TAG,
+  );
+  const how = (all: Phrase[]): Phrase[] => {
+    const [from, to] = words.swap ?? ['', ''];
+    const now = (t: string) => (way === 'side' ? yours(t) : from ? t.replace(from, to) : t);
+    return all.map((p) => ({ ...p, text: now(p.text) })).filter((p) => p.text);
+  };
+  const rules = (all: RuleLine[]): RuleLine[] => {
+    const kept = [...all];
+    // Room for one more: the last line that isn't the tier's goes.
+    if (kept.length >= BALANCE.minigames.prepare.ruleLines) {
+      const at = kept.findLastIndex((r) => !r.when);
+      kept.splice(at >= 0 ? at : kept.length - 1, 1);
+    }
+    return [added, ...kept];
+  };
+  // Everyone's at it at once, so the clock is for whoever has the most to do.
+  const most =
+    info.id === 'fallenBranch'
+      ? mostLogs(order, seats)
+      : info.id === 'sleepingBear'
+        ? longestLine(order, seats)
+        : order.length;
+  const timed = (s: MinigameSettings): MinigameSettings =>
+    Array.isArray(s.hikers) ? { ...s, hikers: s.hikers.slice(0, most) } : s;
+  return {
+    ...popup,
+    howToPlay: (s) => how(popup.howToPlay(s)),
+    rules: (s) => rules(popup.rules(s)),
+    ...(popup.phoneHowToPlay ? { phoneHowToPlay: (s) => how(popup.phoneHowToPlay!(s)) } : {}),
+    ...(popup.phoneRules ? { phoneRules: (s) => rules(popup.phoneRules!(s)) } : {}),
+    bars: (s) => popup.bars(timed(s)),
+    chips: (s) => {
+      const chips = popup.chips(timed(s));
+      return inTurn ? chips : [...new Set(chips.map((c) => (IN_TURN.has(c) ? AT_ONCE : c)))];
+    },
+  };
+}

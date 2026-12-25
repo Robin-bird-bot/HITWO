@@ -29,6 +29,7 @@
  */
 import { BALANCE } from '../../../config/balance';
 import {
+  actAs,
   BREWER_AT,
   BREWER_H,
   BREWER_W,
@@ -37,8 +38,7 @@ import {
   KITCHEN,
   press,
   release,
-  walkTo,
-  walkToSpot,
+  type CocoaAct,
   type CocoaCounterState,
 } from '../../../minigames/cocoaCounter/logic';
 import type { Way } from '../phone/gestures';
@@ -117,19 +117,25 @@ export function tapTarget(
   return null;
 }
 
-/** A tap (TAP): walk to what it picks (a new tap also clears the swipes kept on the way). */
-export function cocoaTap(s: CocoaCounterState, at: { x: number; y: number }): CocoaCounterState {
+const doIt = (s: CocoaCounterState, a: CocoaAct | null): CocoaCounterState => (a ? actAs(s, a) : s);
+
+/** What a tap (TAP) does: a walk to what it picks, or nothing. */
+export function tapAct(s: CocoaCounterState, at: { x: number; y: number }): CocoaAct | null {
   const t = tapTarget(s, at.x, at.y);
-  if (!t) return s;
-  return t.what === 'floor' ? walkTo(s, t.x, t.y) : walkToSpot(s, t.spot);
+  return t && { to: t.what === 'floor' ? { x: t.x, y: t.y } : t.spot };
 }
 
+/** What a swipe does: down takes a mug, left slides one. */
+export const swipeAct = (way: Way): CocoaAct | null =>
+  way === 'down' ? 'take' : way === 'left' ? 'slide' : null;
+
+/** A tap (TAP): walk to what it picks (a new tap also clears the swipes kept on the way). */
+export const cocoaTap = (s: CocoaCounterState, at: { x: number; y: number }): CocoaCounterState =>
+  doIt(s, tapAct(s, at));
+
 /** Swipe down at a brewer takes a mug (E down and up); left at a counter's end slides one. Else nothing. */
-export function swipeAt(s: CocoaCounterState, way: Way): CocoaCounterState {
-  const does = eDoes(s);
-  const fits = (way === 'down' && does === 'take') || (way === 'left' && does === 'slide');
-  return fits ? release(press(s)) : s;
-}
+export const swipeAt = (s: CocoaCounterState, way: Way): CocoaCounterState =>
+  doIt(s, swipeAct(way));
 
 /** Is the hiker on the way to a spot? Then a swipe is kept for their arrival. */
 export const onTheWay = (s: Pick<CocoaCounterState, 'goal'>): boolean => s.goal !== null;

@@ -15,6 +15,12 @@
   image-rendering: pixelated;
 }
 
+/* Online: a bigger board, shrunk to fit the same space (88, section 2). */
+.fitted {
+  position: absolute;
+  inset: 0;
+}
+
 /* Everyone has enough: the countdown box over the field's lower right (mockup 58). */
 .countdown {
   position: absolute;
