@@ -3,6 +3,7 @@
  * pass, bad shapes and unknown `t` are dropped (never thrown), the version
  * check, and the joiner's color when it clashes.
  */
+import { DEFAULT_SETUP, newSettings } from './roomSettings';
 import { newSelect } from './selectRules';
 import { describe, expect, it } from 'vitest';
 import {
@@ -35,6 +36,35 @@ describe('good messages', () => {
     },
     { t: 'select', n: 3, op: { op: 'color', colorId: 'teal' } },
     { t: 'selected', state: newSelect(['orange', 'blue', 'yellow']) },
+    { t: 'selected', state: newSelect(['orange', 'blue'], [0, 1, 1, null]) },
+    { t: 'settings', settings: newSettings(DEFAULT_SETUP, 2) },
+    {
+      t: 'settings',
+      settings: { ...newSettings(DEFAULT_SETUP, 2), presets: ['Cozy'], preset: 0, level: 'custom' },
+      news: { kind: 'preset', name: 'Cozy' },
+    },
+    { t: 'color', colorId: 'teal' },
+    { t: 'colorNo', seat: 0 },
+    { t: 'pass', unlocked: ['loki'], colors: ['blue', 'teal'] },
+    { t: 'lob', seq: 4, at: [{ x: 160.5, y: 200, f: -1, d: 'sit:2 roast' }] },
+    {
+      t: 'lob',
+      seq: 5,
+      at: [{ x: 160, y: 200, f: 1, d: '' }, null],
+      camp: {
+        cone: { x: 59, y: 125, vx: 0, vy: 0 },
+        score: [2, 1],
+        best: 5,
+        left: [3, 3, 2, 0, 3, 3, 3],
+        waited: 1.2,
+      },
+    },
+    { t: 'kick', vx: 72, vy: 0 },
+    { t: 'take', spot: 'rock' },
+    { t: 'took', spot: 'rock', ok: true },
+    { t: 'lobEvent', p: 1, e: { k: 'find', res: 'stone', n: 2 } },
+    { t: 'lobEvent', p: 1, e: { k: 'give', to: 0, id: 'coffee' } },
+    { t: 'give', to: 0, id: 'coffee', q: 4 },
     { t: 'full' },
     { t: 'version', v: 1 },
     { t: 'start' },
@@ -105,6 +135,14 @@ describe('bad shapes and unknown kinds', () => {
     { t: 'select', n: 1, op: { op: 'mine', party: ['nobody', null, null, null], starts: {} } },
     { t: 'selected', state: { ...newSelect(['orange', 'blue']), owners: [0, 1, 2, 3] } },
     { t: 'version' },
+    { t: 'settings', settings: { ...newSettings(DEFAULT_SETUP, 2), level: 'nightmare' } },
+    { t: 'settings', settings: { ...newSettings(DEFAULT_SETUP, 2), boxes: [0, 0, 1] } },
+    { t: 'lob', seq: 1 },
+    { t: 'kick', vx: Number.NaN, vy: 0 },
+    { t: 'take', spot: 'bell' },
+    { t: 'lobEvent', p: 0, e: { k: 'find', res: 'gold', n: 1 } },
+    { t: 'lobEvent', p: 0, e: { k: 'made', id: 'toString' } },
+    { t: 'give', to: 1, id: 'coffee', q: 9 },
     { t: 'pos', seq: 1, x: 1, y: 2 },
     { t: 'pos', seq: -1, x: 1, y: 2, moving: true },
     { t: 'pos', seq: 1.5, x: 1, y: 2, moving: true },
@@ -125,8 +163,8 @@ describe('bad shapes and unknown kinds', () => {
 });
 
 describe('the version', () => {
-  it('is 6 (the co-op jobs), and only the same version matches', () => {
-    expect(PROTOCOL_VERSION).toBe(6);
+  it('is 7 (the Trailhead), and only the same version matches', () => {
+    expect(PROTOCOL_VERSION).toBe(7);
     expect(sameVersion(PROTOCOL_VERSION)).toBe(true);
     expect(sameVersion(PROTOCOL_VERSION + 1)).toBe(false);
     expect(sameVersion(0)).toBe(false);

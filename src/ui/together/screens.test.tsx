@@ -19,6 +19,10 @@ import { paintHiker, paintTent, walkerOf } from './pixelArt';
 import { fitGame, isNumbersKey, PHONE_TEST } from './testLook';
 import { isTogetherHash, openAddress, togetherParams } from './togetherRoute';
 import { TogetherScreens } from './TogetherScreens';
+import { PlayTogetherRow } from './PlayTogetherRow';
+import { SettingsBody } from '../panels/TopBar';
+import topBarSource from '../panels/TopBar.tsx?raw';
+import { CannedTrailhead } from './trailhead/CannedTrailhead';
 import { cardOf, PRETEND_COLORS, showsTest } from './togetherState';
 import { startPlace, walk } from './walk';
 import { testBox } from '../../net/testBox';
@@ -52,6 +56,7 @@ const render = (
       act: () => undefined,
       type: () => undefined,
       onClose: () => undefined,
+      trailhead: (box) => createElement(CannedTrailhead, { state, box }),
       ...extra,
     }),
   );
@@ -173,50 +178,44 @@ describe('Joining (§6.4)', () => {
   });
 });
 
-describe('The lobby (§6.5)', () => {
-  it('the host’s: a card each, the link chip, START HIKE and START TEST', () => {
+describe('The Trailhead (87, section 2.3)', () => {
+  it('the host’s: the code, a card each, START HIKE and the test', () => {
     const html = show('lobby');
-    expect(html).toContain('PLAY TOGETHER · ROOM MAPLE 42');
-    expect(html).toContain('You’re connected!');
     const t = text(html);
-    expect(t).toContain('PLAYER 1 P1 Wyatt THIS COMPUTER · HOST');
-    expect(t).toContain(`PLAYER 2 P2 ${PRETEND_NAME} JOINED`);
+    expect(t).toContain('ROOM CODE MAPLE 42');
+    expect(t).toMatch(/WYATT (JOINING…|HERE) HOST/);
+    expect(t).toContain(`${PRETEND_NAME.toUpperCase()} HERE`);
     expect(t).toContain('DIRECT ON YOUR WI-FI · 9 MS');
     // Two spots left (87-online-co-op.md, section 2).
     expect(t.match(/WAITING FOR A PLAYER…/g)).toHaveLength(2);
-    expect(html).toContain('In the test, you each move your own hiker in Dodge’s box');
-    expect(html).toContain('LEAVE');
-    expect(html).toMatch(/data-go=""[^>]*>START HIKE</);
+    expect(html).toMatch(/<button type="button"[^>]*>START HIKE</);
     expect(html).toMatch(/>START TEST</);
+    expect(html).toContain('In the test, you each move your own hiker in Dodge’s box');
+    expect(html).toContain('>LEAVE<');
     expect(html).not.toMatch(/disabled=""[^>]*>START/);
     expect(html).not.toContain('Needs at least one more player.');
+    expect(t).toContain('MEDIUM · NORMAL');
   });
 
-  it('the joiner’s: the host first, and a dim WAITING FOR {HOST} TO START', () => {
-    const t = text(show('lobbyJoiner'));
-    expect(t).toContain(`PLAYER 1 P1 ${PRETEND_NAME} HOST`);
-    expect(t).toContain('PLAYER 2 P2 Wyatt THIS COMPUTER');
-    expect(show('lobbyJoiner')).toMatch(/disabled="">WAITING FOR PRETEND TO START</);
+  it('the joiner’s: the host first, and a greyed {NAME} STARTS THE HIKE', () => {
+    const html = show('lobbyJoiner');
+    const t = text(html);
+    expect(t.indexOf(PRETEND_NAME.toUpperCase())).toBeLessThan(t.indexOf('WYATT HERE'));
+    expect(html).toMatch(/disabled=""[^>]*>PRETEND STARTS THE HIKE</);
     expect(t).not.toContain('START TEST');
     expect(t).not.toContain('START HIKE');
   });
 
-  it('the ribbons in each player’s color (colorBar), the portraits of their favorites', () => {
+  it('everyone’s dot in their color', () => {
     const html = show('lobby');
-    expect(html).toContain('data-player-color="orange"');
-    expect(html).toContain('data-player-color="blue"');
-    // The 400 px copy (71-phone-select-and-audit.md, section 2).
-    expect(html).toMatch(/portraits\/list\/finn\.webp/);
-    // An animated color moves (its look), with no solid background over it.
-    const lava = show('lobby', { ...WYATT, colorId: 'lavaLamp' });
-    expect(lava).toContain('data-player-color="lavaLamp"');
-    expect(lava).toContain('data-look="lavaLamp"');
-    expect(lava).not.toContain('background:#E0457A');
+    expect(html).toContain('data-swatch="orange"');
+    expect(html).toContain('data-swatch="blue"');
+    expect(show('lobby', { ...WYATT, colorId: 'lavaLamp' })).toContain('data-swatch="lavaLamp"');
   });
 
   it('full: four cards, and nobody waited for', () => {
     const t = text(show('lobbyFull'));
-    expect(t).toContain('PLAYER 4 P4');
+    expect(t).toContain('PLAYER 4 HERE');
     expect(t).not.toContain('WAITING FOR A PLAYER…');
   });
 
@@ -227,20 +226,23 @@ describe('The lobby (§6.5)', () => {
     expect(html).toContain('Needs at least one more player.');
     expect(html).toMatch(/disabled=""[^>]*>START TEST/);
     expect(html).not.toContain('DIRECT ON');
+    expect(text(html)).toContain('WAITING FOR PLAYERS');
   });
 
   it('no pass: Player 1 and Player 2, Finn and the first default color', () => {
     const { card, colors } = cardOf(null);
     expect(card).toEqual({ name: '', portrait: 'finn', colorId: 'orange' });
     expect(colors).toEqual(COLORS);
-    const html = show('lobby', card);
-    expect(text(html)).toContain('PLAYER 1 P1 Player 1 THIS COMPUTER · HOST');
+    expect(text(show('lobby', card))).toContain('PLAYER 1 HERE');
     const pass = {
       name: 'Mom',
       favorite: 'coco',
       style: { colors: ['purple', 'blue', 'yellow', 'orange'] },
     } as unknown as TrailPass;
     expect(cardOf(pass).card).toEqual({ name: 'Mom', portrait: 'coco', colorId: 'purple' });
+    // The color picked in the tent last time comes first (87, section 2.3).
+    const picked = { ...pass, style: { ...pass.style, roomColor: 'yellow' } } as TrailPass;
+    expect(cardOf(picked).card.colorId).toBe('yellow');
   });
 
   it('the pretend player brings the next free color', () => {
@@ -341,9 +343,28 @@ describe('Where it lives (§6.1)', () => {
     );
     expect(html).toContain('<b>Pass and Play</b>');
     expect(html).toContain('<b>Play Together</b>');
-    expect(html).toContain('Two to four players, each on their own device.');
+    expect(html).toContain('2 to 4 players, each on their own device.');
     expect(html).not.toContain('COMING LATER');
     expect(menuSource).toMatch(/<MultiWindow[^]*?onTogether=\{openTogether\}/);
+  });
+
+  it('Settings → TESTING: Play Together and its small line, where debug is on', () => {
+    const settings = () =>
+      renderToStaticMarkup(
+        createElement(SettingsBody, {
+          list: 'all',
+          moreTesting: createElement(PlayTogetherRow, { onOpen: () => undefined }),
+        }),
+      );
+    const html = settings();
+    expect(html).toContain('>Play Together<');
+    expect(html).toContain('· Test the connection between two devices.');
+    expect(html.indexOf('Play Together')).toBeGreaterThan(html.indexOf('TESTING'));
+    vi.stubEnv('DEV', false);
+    expect(settings()).not.toContain('Play Together');
+    // Only the main menu's Settings, not a hike's.
+    expect(menuSource).toMatch(/<SettingsWindow[^]*?moreTesting=\{<PlayTogetherRow/);
+    expect(topBarSource).toMatch(/<SettingsBody moreTesting=\{moreTesting\} \/>/);
   });
 
   it('#play-together, once a pass is picked; #debug-together still opens it', () => {

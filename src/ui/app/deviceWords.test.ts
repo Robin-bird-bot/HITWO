@@ -60,6 +60,25 @@ const BOTH: readonly { file: string; text: string }[] = [
 /** Constants in word files, and where each is shown switched by device. */
 const WRAPPED: readonly { file: string; text: string; shown: string; use: RegExp }[] = [
   {
+    file: '/src/ui/together/trailhead/trailheadWords.ts',
+    text: 'Click a box to give that hiker',
+    shown: '/src/ui/together/trailhead/SettingsBoard.tsx',
+    use: /deviceLine\(P\.help, phone\)/,
+  },
+  {
+    file: '/src/ui/together/trailhead/trailheadWords.ts',
+    text: 'or the arrow keys to walk, or click where to go.',
+    shown: '/src/ui/together/trailhead/Trailhead.tsx',
+    use: /\(phone \? PHONE_HELP : HELP_LINES\)/,
+  },
+  {
+    // E is USE on a phone, in every hint.
+    file: '/src/ui/together/trailhead/trailheadWords.ts',
+    text: 'HOLD E: ',
+    shown: '/src/ui/together/trailhead/Scene.tsx',
+    use: /phone \? phoneHint\(hint\) : hint/,
+  },
+  {
     file: '/src/ui/hikeGraph/graphWords.ts',
     text: 'Click a hiker to hide or show them.',
     shown: '/src/ui/hikeGraph/HikeGraphWindow.tsx',

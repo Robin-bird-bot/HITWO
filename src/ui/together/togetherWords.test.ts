@@ -22,12 +22,9 @@ import {
   numbersLines,
   openLine,
   playerName,
-  ribbonWords,
   ROOM_LINES,
-  roomLine,
   STEP_LINES,
   TOGETHER_WORDS,
-  waitingFor,
   youChip,
 } from './togetherWords';
 
@@ -79,7 +76,7 @@ const flat = (v: unknown): string[] =>
 const OURS = [
   ...flat(TOGETHER_WORDS),
   ...Object.values(KIND_WORDS),
-  ...[1, 2].flatMap((n) => [...Object.values(ribbonWords(n)), noPassName(n), youChip(n)]),
+  ...[1, 2].flatMap((n) => [noPassName(n), youChip(n)]),
   PRETEND_NAME,
   moveLine(true),
   moveLine(false),
@@ -91,15 +88,20 @@ describe('Play Together’s words (61-62-game-text.md)', () => {
     // The lobby's way to the Gallery is with the Gallery's words (88).
     const { gallery } = TOGETHER_WORDS.lobby;
     expect(onlineText).toContain(`\`${gallery}\``);
-    for (const words of OURS.filter((w) => w !== gallery)) {
+    // TODO(wyatt): the way to the Trailhead while nobody has joined is Claude's call.
+    const { trailhead } = TOGETHER_WORDS.hosting;
+    for (const words of OURS.filter((w) => w !== gallery && w !== trailhead)) {
       expect(SECTION, words).toContain(words);
     }
   });
 
   it('every fixed word in the game text is in the list', () => {
     const chunks = [...SECTION.matchAll(/`([^`]+)`/g)].map((m) => m[1]!);
-    // Not the button in Settings → TESTING, which is gone.
-    const gone = ['Play Together', '· Test the connection between two devices.'];
+    // The old lobby's cards: the Trailhead has its own words (trailhead/trailheadWords.ts).
+    const gone = [
+      ...['PLAYER 1', 'P1', 'PLAYER 2', 'P2', 'JOINED', 'HOST', 'START HIKE', 'START TEST'],
+      ...['THIS COMPUTER · HOST', 'THIS COMPUTER', 'WAITING FOR A PLAYER…'],
+    ];
     const fixed = chunks.filter((c) => !c.includes('{') && c !== 'N' && !gone.includes(c));
     expect(fixed.length).toBeGreaterThan(30);
     expect(fixed.filter((c) => !OURS.includes(c))).toEqual([]);
@@ -108,9 +110,6 @@ describe('Play Together’s words (61-62-game-text.md)', () => {
   it('fills in the names, codes and numbers as the game text has them', () => {
     expect(SECTION).toContain(`\`${openLine('{address}')}\``);
     expect(SECTION).toContain(`**${joiningHeading('{CODE}')}**`);
-    expect(SECTION).toContain(`\`${roomLine('{CODE}')}\``);
-    expect(waitingFor('Wyatt')).toBe('WAITING FOR WYATT TO START');
-    expect(SECTION).toContain('`WAITING FOR {HOST} TO START`');
     for (const why of ['noRoom', 'unreachable', 'full', 'version'] as const) {
       expect(SECTION).toContain(joinErrorLine(why, '{CODE}'));
     }
@@ -155,15 +154,10 @@ describe('Play Together’s words (61-62-game-text.md)', () => {
   });
 
   it('the lobby for four, as 87-89-game-text.md has it', () => {
-    const L = TOGETHER_WORDS.lobby;
-    expect(LOBBY).toContain(`\`${L.empty}\``);
-    expect(LOBBY).toContain(`\`${L.hike}\` · \`${L.start}\``);
-    expect(LOBBY).toContain(L.alone);
     expect(LOBBY).toContain(joinErrorLine('full', 'MAPLE 42'));
   });
 
   it('Players 3 and 4 read like Player 2', () => {
-    expect(ribbonWords(4)).toEqual({ left: 'PLAYER 4', right: 'P4' });
     expect(noPassName(3)).toBe('Player 3');
     expect(youChip(3)).toBe('YOU: P3');
   });

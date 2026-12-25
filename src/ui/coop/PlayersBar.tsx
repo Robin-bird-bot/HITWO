@@ -197,7 +197,6 @@ export function OwnerTag({
   owner,
   players,
   onOwner,
-  hint,
   className,
   children,
 }: {
@@ -205,10 +204,8 @@ export function OwnerTag({
   hikerName: string | null;
   owner: PlayerIndex;
   players: readonly SelectPlayer[];
-  /** Left out (online, a spot that can't be given): only the name. */
+  /** Left out (online, where the settings board hands out the spots): only the name. */
   onOwner?: ((player: PlayerIndex) => void) | undefined;
-  /** Under the question (DM Sans). */
-  hint?: string;
   className?: string;
   /** The tag's look, when the spot has its own (the phone's tiles). */
   children?: ReactNode;
@@ -256,7 +253,6 @@ export function OwnerTag({
       {open && (
         <div className={styles.owners} role="listbox" aria-label={title} data-owner-pick={spot + 1}>
           <p className={styles.ownersTitle}>{title}</p>
-          {hint && <p className={styles.ownersHint}>{hint}</p>}
           {players.map((who, p) => (
             <button
               key={p}

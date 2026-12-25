@@ -2,14 +2,20 @@
  * The pretend player (61-play-together-test.md, section 9): a small bot at
  * the other end of a `memoryPair`, for testing without a second computer.
  * It joins as `Pretend` with Finn's portrait and the next free color,
- * answers pings, and in the test walks slow loops around the box. It sends
- * a little late and unevenly, and drops some of its `pos` messages, so
- * smoothing has something to do.
+ * answers pings, finds things to do at the Trailhead (trailheadBot.ts), and in
+ * the test walks slow loops around the box. It sends a little late and
+ * unevenly, and drops some of its `pos` messages, so smoothing has something
+ * to do.
  */
 import { BALANCE } from '../config/balance';
 import type { Box } from '../minigames/dodge/geometry';
 import { TREES_BY_HIKER } from '../content/trails/trees';
-import { helloOf, type Msg } from './protocol';
+import { isCampMsg } from './campMsgs';
+import { campRoom, type Camp } from './campRoom';
+import { whoIs } from './campLink';
+import { helloOf, type Msg, type PlayerCard } from './protocol';
+import { boxesOf, type RoomSettings } from './roomSettings';
+import { trailheadBot } from './trailheadBot';
 import { pickedAll, spotsOf, takenBy, type SelectShared } from './selectRules';
 import { testBox } from './testBox';
 import { memoryPair, type Transport } from './transport';
@@ -60,7 +66,7 @@ export function startPretend(opts: PretendOptions): PretendPlayer {
       lagMs: P.lagMs,
       wobbleMs: P.wobbleMs,
       drop: P.dropPos,
-      dropOnly: (m) => m.t === 'pos',
+      dropOnly: (m) => m.t === 'pos' || m.t === 'lob',
     },
     ...(opts.random ? { random: opts.random } : {}),
   });
@@ -93,6 +99,50 @@ export function startPretend(opts: PretendOptions): PretendPlayer {
   const goQuiet = () => {
     quiet = true;
     stopWalking();
+    leaveCamp();
+  };
+
+  // ── The Trailhead (87, section 2.3): its own camp, played by a bot ──
+  let cards: PlayerCard[] = [];
+  let board: RoomSettings | null = null;
+  let here = true;
+  let camp: Camp | null = null;
+  let thinking: ReturnType<typeof setInterval> | null = null;
+  const toHost = (msg: Msg) => say(msg);
+  const atCamp = () => {
+    if (camp) {
+      camp.roomChanged();
+      return;
+    }
+    const random = opts.random ?? Math.random;
+    camp = campRoom({
+      random,
+      link: {
+        now: () => ({
+          host: false,
+          mySeat: seat,
+          who: cards.map(whoIs),
+          names: cards.map((c) => c.name),
+          colors: cards.map((c) => c.colorId),
+          hikers: cards.map((_, i) => (board ? boxesOf(board.boxes, i) : 1)),
+          here,
+        }),
+        send: (_seat, msg) => toHost(msg),
+        toAll: toHost,
+        start: () => undefined,
+      },
+    });
+    camp.run();
+    const think = trailheadBot(camp, () => seat, random);
+    thinking = setInterval(() => {
+      if (here) think();
+    }, P.thinkMs);
+  };
+  const leaveCamp = () => {
+    camp?.stop();
+    camp = null;
+    if (thinking) clearInterval(thinking);
+    thinking = null;
   };
 
   /** Which player it is (the host's `welcome`). */
@@ -130,16 +180,31 @@ export function startPretend(opts: PretendOptions): PretendPlayer {
   bot.onMessage((msg) => {
     if (quiet) return;
     if (msg.t === 'ping') say({ t: 'pong', id: msg.id });
-    else if (msg.t === 'welcome' || msg.t === 'lobby') seat = msg.you;
-    else if (msg.t === 'selected') pick(msg.state);
-    else if (msg.t === 'start') startWalking();
-    else if (msg.t === 'back') stopWalking();
-    else if (msg.t === 'bye' || msg.t === 'full' || msg.t === 'version') {
+    else if (msg.t === 'welcome' || msg.t === 'lobby') {
+      seat = msg.you;
+      cards = msg.t === 'welcome' ? msg.cards : msg.spots.map((x) => x.card);
+      atCamp();
+    } else if (msg.t === 'settings') board = msg.settings;
+    else if (isCampMsg(msg)) camp?.hear(msg, 0);
+    else if (msg.t === 'selected') {
+      here = false;
+      pick(msg.state);
+    } else if (msg.t === 'start') {
+      here = false;
+      startWalking();
+    } else if (msg.t === 'back') {
+      here = true;
       stopWalking();
+    } else if (msg.t === 'bye' || msg.t === 'full' || msg.t === 'version') {
+      stopWalking();
+      leaveCamp();
       bot.close();
     }
   });
-  bot.onClose(stopWalking);
+  bot.onClose(() => {
+    stopWalking();
+    leaveCamp();
+  });
 
   const colorId = opts.colors[0] ?? '';
   say(helloOf({ name: PRETEND_NAME, portrait: PRETEND_PORTRAIT, colorId }, opts.colors));

@@ -1,0 +1,277 @@
+/* The settings board (87-online-co-op.md, section 2.3; docs/mockups/dec24/87-lobby-settings-*.png). Stage pixels. */
+
+/* Over the clearing, which goes on behind it. */
+.over {
+  position: relative;
+  z-index: 6;
+}
+/* The whole window dims, past the stage's edges too (a phone is wider than it). */
+.over > div {
+  background: rgba(8, 10, 8, 0.72);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+.pickSlot {
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  color: #b23a2a;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.pickSlot:hover,
+.pickSlot:focus-visible {
+  text-decoration: underline;
+  outline: none;
+}
+
+.label {
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 2px;
+  color: #6e5a44;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.seg {
+  display: flex;
+  overflow: hidden;
+  border: 3px solid #2b2520;
+  border-radius: 5px;
+}
+.seg > * {
+  padding: 7px 12px 8px;
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 1.5px;
+  color: #2b2520;
+  background: #fff6e4;
+  border: 0;
+  white-space: nowrap;
+}
+.seg > button {
+  cursor: pointer;
+}
+.seg > * + * {
+  border-left: 3px solid #2b2520;
+}
+.seg > [data-on] {
+  color: #fff6e4;
+  background: var(--c);
+}
+.seg > [data-later] {
+  color: #a0907c;
+}
+.seg > button:disabled {
+  cursor: default;
+}
+.seg > button:disabled:not([data-on]) {
+  color: #a0907c;
+}
+.seg > button:focus-visible {
+  outline: 3px solid #2f6fa8;
+  outline-offset: -5px;
+}
+
+/* ── Custom's pane ── */
+.custom p {
+  margin: 6px 0 0;
+  font: 400 17px/1.4 var(--font-body);
+  color: #4a3e30;
+}
+.custom .row {
+  margin-top: 16px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.chips button {
+  padding: 9px 15px 10px;
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 1.5px;
+  color: #2b2520;
+  background: #fff6e4;
+  border: 3px solid #2b2520;
+  border-radius: 20px;
+  box-shadow: 0 3px 0 #2b2520;
+  cursor: pointer;
+}
+.chips button[data-on] {
+  color: #fff6e4;
+  background: var(--c);
+}
+.chips button:disabled {
+  cursor: default;
+}
+.chips button:disabled:not([data-on]) {
+  color: #a0907c;
+}
+.chips button:focus-visible {
+  outline: 3px solid #2f6fa8;
+  outline-offset: 2px;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 18px;
+}
+.cards > div {
+  min-width: 0;
+  padding: 10px 12px;
+  background: #fff8ec;
+  border: 2px solid #d9ccb0;
+  border-radius: 6px;
+}
+.cards small {
+  display: block;
+  font: 400 11px var(--font-pixel);
+  letter-spacing: 1.8px;
+  color: #8a7560;
+}
+.cards b {
+  display: block;
+  margin-top: 4px;
+  font: 400 22px/1 var(--font-slab);
+  color: #2b2520;
+  white-space: nowrap;
+}
+.cards i {
+  display: block;
+  margin-top: 4px;
+  font: 400 13px/1.35 var(--font-body);
+  font-style: normal;
+  color: #6e5a44;
+}
+.hardness {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 20px;
+}
+.custom .caps {
+  margin: 0;
+  font: 400 13px/1.9 var(--font-pixel);
+  letter-spacing: 1.5px;
+  text-align: right;
+  color: #4a3e30;
+}
+.caps b {
+  font: 400 19px/1 var(--font-slab);
+  color: #2b2520;
+}
+.edit {
+  margin-left: auto;
+}
+
+/* ── The co-op panel, under How Hard? ── */
+.panel {
+  position: absolute;
+  left: 120px;
+  top: 790px;
+  z-index: calc(var(--layer-windows) + 1);
+  width: 1360px;
+  height: 196px;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 262px 342px 1fr;
+  gap: 24px;
+  align-items: center;
+  padding: 14px 34px 18px;
+  animation: rise 0.2s ease-out both;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+.kicker {
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 2px;
+  color: #2e7d6b;
+}
+.panel h2 {
+  margin: 4px 0 0;
+  font: 400 42px/1 var(--font-slab);
+  color: #2b2520;
+}
+.panel p {
+  min-height: 46px;
+  margin: 12px 0 0;
+  font: 400 16px/1.4 var(--font-body);
+  color: #4a3e30;
+}
+.panel .bad {
+  font: 400 13px/1.7 var(--font-pixel);
+  letter-spacing: 1.2px;
+  color: #b23a2a;
+}
+.boxes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-top: 7px;
+}
+.box {
+  position: relative;
+  min-width: 0;
+  height: 128px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 6px 6px;
+  color: #fff6e4;
+  border: 3px solid #2b2520;
+  border-radius: 6px;
+  box-shadow: 0 5px 0 #2b2520;
+  cursor: pointer;
+}
+.box[data-ink='dark'] {
+  color: #2b2520;
+}
+.box b {
+  max-width: 100%;
+  overflow: hidden;
+  font: 400 15px var(--font-pixel);
+  letter-spacing: 1.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.box small {
+  font: 400 12px var(--font-pixel);
+  letter-spacing: 1.5px;
+  opacity: 0.85;
+}
+.box em {
+  height: 48px;
+  font: 400 30px/48px var(--font-body);
+}
+.box[data-empty] {
+  color: #8a7560;
+  background: #efe7d6;
+  border: 3px dashed #a0907c;
+  box-shadow: none;
+}
+.box:not(:disabled):hover {
+  filter: brightness(1.07);
+}
+.box:disabled {
+  cursor: default;
+}
+.box:focus-visible {
+  outline: 3px solid #e9b44c;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    animation: none;
+  }
+}

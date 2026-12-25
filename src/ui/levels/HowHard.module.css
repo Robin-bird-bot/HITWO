@@ -117,15 +117,6 @@
   gap: 12px;
   margin-top: 14px;
 }
-/* Online: the turn timer, across from the level's name (87, section 5.4). */
-.timerRow {
-  position: absolute;
-  right: 20px;
-  top: 24px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
 .label {
   font: 400 13px var(--font-pixel);
   letter-spacing: 2px;
@@ -383,4 +374,66 @@
   margin: 0;
   font: 400 20px var(--font-slab);
   color: #2b2520;
+}
+
+/* ── The settings board online (87-online-co-op.md, section 2.3; docs/mockups/dec24/87-lobby-settings-*.png) ── */
+
+/* Five levels, over the co-op panel. */
+.body[data-online] {
+  height: 618px;
+}
+.body[data-online] .levels {
+  gap: 13px;
+}
+.body[data-online] .level {
+  font-size: 38px;
+}
+.body[data-online] .added {
+  margin-top: 12px;
+}
+/* What's left over is the map's: a level that adds challenges shows less of it. */
+.body[data-online] .map {
+  flex: 1;
+  min-height: 0;
+  margin-top: 0;
+}
+/* Custom has no map to push it down. */
+.body[data-online] .foot {
+  margin-top: auto;
+}
+.body[data-online] .mapFrame {
+  max-height: 100%;
+  box-sizing: border-box;
+}
+.body[data-online] .mapFrame svg {
+  display: block;
+}
+/* Looking on: what the host hasn't picked is faded. */
+.body[data-look] .level {
+  cursor: default;
+  filter: none;
+}
+.body[data-look] .level:not([data-on]) {
+  opacity: 0.5;
+}
+.body[data-look] .seg button {
+  cursor: default;
+}
+.body[data-look] .seg button:not([data-on]) {
+  color: #a0907c;
+  background: #fff6e4;
+}
+.level:disabled {
+  transform: none;
+}
+.note {
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 1.5px;
+  color: #6e5a44;
+}
+.note[data-look] {
+  padding: 7px 12px 6px;
+  border-radius: 4px;
+  background: #2b2520;
+  color: #fff6e4;
 }

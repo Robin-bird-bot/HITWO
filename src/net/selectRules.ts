@@ -8,19 +8,20 @@
  *   pass has (`Locks`).
  * - Two players can't have the same hiker (or two versions of one): the
  *   first to reach the host keeps them.
- * - With 3 players the host gives the second hiker to anyone.
+ * - The spots are the settings board's hiker boxes (section 2.3): an empty
+ *   box is no spot.
  * - Everyone presses READY; changing your hikers takes it back.
  */
-import { BALANCE } from '../config/balance';
 import { isPlayerColorId } from '../content/playerColors';
 import { lockOf } from '../content/hikerLocks';
 import { blockedBy, ROSTER_BY_ID } from '../content/roster';
 import { TREES_BY_HIKER } from '../content/trails/trees';
+import { usualSplit } from './roomSettings';
 
 export const SELECT_SPOTS = 4;
 
-/** Where the setup is: picking hikers, the host picking how hard, or the host getting the hike ready. */
-export type SelectStage = 'hikers' | 'level' | 'going';
+/** Where the setup is: picking hikers, or the host getting the hike ready. */
+export type SelectStage = 'hikers' | 'going';
 
 export interface SelectShared {
   stage: SelectStage;
@@ -28,8 +29,8 @@ export interface SelectShared {
   party: (string | null)[];
   /** Each picked hiker's starting path (a tree id). */
   starts: Record<string, string>;
-  /** Each spot's player (their seat). */
-  owners: number[];
+  /** Each spot's player (their seat), or null for no spot. */
+  owners: (number | null)[];
   /** Each player's color. */
   colors: string[];
   /** Who has pressed READY. */
@@ -45,22 +46,22 @@ export type SelectOp =
   | { op: 'ready'; on: boolean }
   /** A hiker unlocked with a key on their pass, just now. */
   | { op: 'unlocked'; ids: string[] }
-  /** The host's: with 3 players, who takes two hikers. */
-  | { op: 'owner'; spot: number; player: number }
-  /** The host's: on to How Hard? and the hike, and back. */
+  /** The host's: on to the hike, and back. */
   | { op: 'stage'; stage: SelectStage };
 
 /** What the host knows of each player's pass: the Locked hikers it has opened. */
 export type Locks = readonly (readonly string[])[];
 
-/** Hiker Select opens: the spots shared out by how many play, everyone in their own color. */
-export function newSelect(colors: readonly string[]): SelectShared {
-  const n = Math.min(4, Math.max(2, colors.length)) as 2 | 3 | 4;
+/** Hiker Select opens: the spots as the board's boxes have them, everyone in their own color. */
+export function newSelect(
+  colors: readonly string[],
+  boxes: readonly (number | null)[] = usualSplit(colors.length),
+): SelectShared {
   return {
     stage: 'hikers',
     party: Array.from({ length: SELECT_SPOTS }, () => null),
     starts: {},
-    owners: [...BALANCE.online.spots[n]],
+    owners: [...boxes],
     colors: [...colors],
     ready: colors.map(() => false),
     heard: colors.map(() => 0),
@@ -79,19 +80,6 @@ export function takenBy(s: SelectShared, id: string, seat: number): number | nul
     if (other === id || blockedBy([other], id)) return s.owners[i] ?? null;
   }
   return null;
-}
-
-/** Whether the host may give this spot to this player: only with 3, only the second hiker's spots. */
-export function canGive(s: SelectShared, spot: number, player: number): boolean {
-  if (s.colors.length !== 3) return false;
-  const from = s.owners[spot];
-  return (
-    from !== undefined &&
-    from !== player &&
-    player >= 0 &&
-    player < s.colors.length &&
-    spotsOf(s, from).length > 1
-  );
 }
 
 /** Their hiker is ready to go: one at least, and each with a path picked. */
@@ -153,12 +141,10 @@ export function applySelect(
 ): SelectShared {
   if (seat < 0 || seat >= s.colors.length) return s;
   if (op.op === 'stage') {
-    if (seat !== 0 || (op.stage !== 'hikers' && !allReady(s))) return s;
-    // How Hard? comes before the hike.
-    if (op.stage === 'going' && s.stage !== 'level') return s;
+    if (seat !== 0 || (op.stage === 'going' && !allReady(s))) return s;
     return { ...s, stage: op.stage };
   }
-  // The hikers are settled while the host picks how hard.
+  // The hikers are settled once the hike is on its way.
   if (s.stage !== 'hikers') return s;
   switch (op.op) {
     case 'mine':
@@ -172,17 +158,6 @@ export function applySelect(
     case 'unlocked':
       // The host keeps each player's list (session.ts); nothing on the screen changes.
       return s;
-    case 'owner': {
-      if (seat !== 0 || !canGive(s, op.spot, op.player)) return s;
-      const from = s.owners[op.spot]!;
-      // The spot's hiker was the other player's pick: it comes out.
-      return trimStarts({
-        ...s,
-        owners: s.owners.map((o, i) => (i === op.spot ? op.player : o)),
-        party: s.party.map((id, i) => (i === op.spot ? null : id)),
-        ready: s.ready.map((r, i) => (i === from || i === op.player ? false : r)),
-      });
-    }
   }
 }
 
@@ -222,7 +197,7 @@ function readStarts(v: unknown): Record<string, string> | null {
   return out;
 }
 
-const isStage = (v: unknown): v is SelectStage => v === 'hikers' || v === 'level' || v === 'going';
+const isStage = (v: unknown): v is SelectStage => v === 'hikers' || v === 'going';
 
 export function parseSelectOp(v: unknown): SelectOp | null {
   if (!isObj(v)) return null;
@@ -240,10 +215,6 @@ export function parseSelectOp(v: unknown): SelectOp | null {
       return Array.isArray(v.ids) && v.ids.every(isStr)
         ? { op: 'unlocked', ids: [...(v.ids as string[])] }
         : null;
-    case 'owner':
-      return isCount(v.spot) && isCount(v.player)
-        ? { op: 'owner', spot: v.spot, player: v.player }
-        : null;
     case 'stage':
       return isStage(v.stage) ? { op: 'stage', stage: v.stage } : null;
     default:
@@ -260,7 +231,7 @@ export function parseSelect(v: unknown): SelectShared | null {
   const n = colors.length;
   if (n < 2 || n > 4) return null;
   if (!Array.isArray(owners) || owners.length !== SELECT_SPOTS) return null;
-  if (!owners.every((o) => isCount(o) && o < n)) return null;
+  if (!owners.every((o) => o === null || (isCount(o) && o < n))) return null;
   if (!Array.isArray(ready) || ready.length !== n) return null;
   if (!ready.every((r) => typeof r === 'boolean')) return null;
   if (!Array.isArray(heard) || heard.length !== n || !heard.every(isCount)) return null;
@@ -268,7 +239,7 @@ export function parseSelect(v: unknown): SelectShared | null {
     stage: v.stage,
     party,
     starts,
-    owners: [...(owners as number[])],
+    owners: [...(owners as (number | null)[])],
     colors: [...(colors as string[])],
     ready: [...(ready as boolean[])],
     heard: [...(heard as number[])],

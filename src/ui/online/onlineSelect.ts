@@ -6,7 +6,6 @@
 import type { PlayerColorId } from '../../content/playerColors';
 import {
   allReady,
-  canGive,
   pickedAll,
   takenBy,
   waitingOn,
@@ -35,9 +34,8 @@ export const hasThem = (name: string): string => `${up(name)} HAS THEM`;
 export const waitingForName = (name: string): string => `WAITING FOR ${up(name)}…`;
 export const READY = 'READY';
 export const START_HIKE = 'START HIKE';
-/** The host, with 3 players (DM Sans). */
-export const GIVE_HINT = 'Tap a player to give them this spot.';
-export const pickingHowHard = (host: string): string => `${up(host)} IS PICKING HOW HARD`;
+/** A spot the settings board left empty. */
+export const NO_HIKER = 'NO HIKER';
 
 /** The spot's player color, for a shared color id. */
 export const colorsOf = (s: SelectShared): PlayerColorId[] => s.colors as PlayerColorId[];
@@ -46,12 +44,13 @@ export const colorsOf = (s: SelectShared): PlayerColorId[] => s.colors as Player
 export const spotTakes = (s: SelectShared, seat: number, id: string, spot: number): boolean =>
   s.owners[spot] === seat && takenBy(s, id, seat) === null;
 
-/** Whose a spot is, when it's another player's (their name). */
+/** Whose a spot is, when it's another player's (their name); '' when it's nobody's. */
 export const theirName = (
   o: Pick<OnlineSelect, 'seat' | 'players' | 'shared'>,
   spot: number,
 ): string | null => {
-  const owner = o.shared.owners[spot] ?? 0;
+  const owner = o.shared.owners[spot] ?? null;
+  if (owner === null) return '';
   return owner === o.seat ? null : (o.players[owner]?.name ?? '');
 };
 
@@ -64,11 +63,8 @@ export function takenName(
   return by === null ? null : (o.players[by]?.name ?? '');
 }
 
-/** The host's: who could take this spot (3 players, the spots of whoever has two). */
-export const canGiveSpot = (o: Pick<OnlineSelect, 'seat' | 'shared'>, spot: number): boolean =>
-  o.seat === 0 && o.shared.owners[spot] !== undefined && o.shared.colors.length === 3
-    ? o.shared.colors.some((_, p) => canGive(o.shared, spot, p))
-    : false;
+/** What another player's empty spot says ('' is nobody's). */
+export const theirEmpty = (name: string): string => (name ? waitingForName(name) : NO_HIKER);
 
 /** Each hiker's path: this player's own picks, and the others' as the host has them. */
 export function mergeStarts(

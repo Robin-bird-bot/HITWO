@@ -23,7 +23,7 @@ import { HikerPortrait } from '../../hikers/HikerPortrait';
 import { Icon } from '../../icons/Icon';
 import { CLASS_GLYPHS } from '../../trails/glyphPaths';
 import { Glyph } from '../../trails/classGlyphs';
-import { waitingForName } from '../../online/onlineSelect';
+import { theirEmpty } from '../../online/onlineSelect';
 import { SpotColorTag } from '../parts';
 import { TAP_A_HIKER } from './words';
 import styles from './PhoneSelect.module.css';
@@ -228,7 +228,7 @@ function PartyTile({
           <TileFace hikerId={hikerId} start={start} />
         </button>
       ) : !mine ? (
-        <div className={styles.empty}>{waitingForName(theirs)}</div>
+        <div className={styles.empty}>{theirEmpty(theirs)}</div>
       ) : (
         <div className={styles.empty}>
           <span className={styles.plus}>

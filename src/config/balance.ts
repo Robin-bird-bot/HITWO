@@ -4466,6 +4466,71 @@ export const BALANCE = {
     timers: [0, 30, 60, 90, 120] as const,
     /** HERE WE GO shows this long as the moves start (s). TODO(wyatt): 1.6, Claude's call. */
     hereWeGoSec: 1.6,
+    /**
+     * The Trailhead, the lobby (87, section 2.3), in its 320 x 240 pixels:
+     * the prototype's numbers. Where everything stands is
+     * content/trailheadMap.ts. TODO(wyatt): every one of them.
+     */
+    trailhead: {
+      /** Walking (px a second), and how wide a walker is against things (px). */
+      speed: 62,
+      radius: 4,
+      /** Places go over the network this often (times a second): [15]. */
+      sendPerSec: 15,
+      /**
+       * The pinecone: how close is a touch (px; a follower's a little less),
+       * the kick's speed (px a second; a follower's is a share of it), how much
+       * of its speed is left after a second, what a bounce keeps, and how long
+       * a goal shows before it's back in the middle (s).
+       */
+      touch: 7,
+      followerTouch: 6,
+      kick: 72,
+      followerKick: 0.8,
+      coneDrag: 0.05,
+      coneRadius: 3,
+      bounce: 0.6,
+      goalSec: 0.9,
+      /** How fast the kicker's own pinecone eases to the host's (a second's share). Claude's call: 8. */
+      coneEase: 8,
+      /** The marshmallow: GOOEY under [2] s, GOLDEN under [4.5], TOASTY under [6.5], then BURNT!. */
+      roast: [2, 4.5, 6.5],
+      /** A stone skips up to this many times, low counts most often: [7]. */
+      skips: 7,
+      /** Finds at each spot for the whole room, how long one takes to come back (s), and how often a find is 2. */
+      finds: 3,
+      findBackSec: 6,
+      twoChance: 0.25,
+      /** The most of each resource a pouch holds: [9]. */
+      pouchMax: 9,
+      /** Fishing: the wait for a bite (s, from and to), and how long it holds on (s). */
+      biteSec: [1.5, 4],
+      biteWindowSec: 0.8,
+      /** A player's other hikers follow this far apart (px): [11]. */
+      followGap: 11,
+      /** Handing something over works this near (px): [28]. */
+      giveReach: 28,
+      /** Everyone stands under the arch this long, and the hike starts (s): [3]. */
+      archSec: 3,
+      /** How long things show (s): a saying, a find floating up, a picture held up, a toast, GOAL!. */
+      saySec: 2.2,
+      findSec: 1.2,
+      showSec: 2.5,
+      toastSec: 2.4,
+      goalShowSec: 1.4,
+      /** A tent pops up, or folds away, in this long (s). */
+      tentSec: 0.35,
+      /** A player who left fades out in this long (s). TODO(wyatt) */
+      fadeSec: 0.5,
+      /** The kitchen steams this long after cooking (s). */
+      steamSec: 3,
+      /**
+       * The sound: the fire's crackle beside it, and how far it carries (px);
+       * your own steps; what the others do, against your own; and how far left
+       * and right things sit. TODO(wyatt): all five, Claude's calls.
+       */
+      audio: { fire: 0.8, fireReach: 110, steps: 0.25, others: 0.6, pan: 0.5 },
+    },
     /** Minigames online (88-minigames-online.md). */
     minigames: {
       /**
@@ -5329,6 +5394,8 @@ export const BALANCE = {
       walkSpeed: 30,
       /** Its loop keeps this far inside the box's walls (scene units). TODO(wyatt): 22, Claude's call. */
       loopInset: 22,
+      /** At the Trailhead it looks around this often (ms). TODO(wyatt): 100, Claude's call. */
+      thinkMs: 100,
     },
   },
   /**

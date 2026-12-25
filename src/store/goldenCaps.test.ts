@@ -314,6 +314,20 @@ describe('55 §21: the pass’s version 2', () => {
     expect(p.record.bestTier).toEqual({ mom: 4, finn: 1 });
   });
 
+  it('the Trailhead’s color stays with the pass, if it owns it (87, section 2.3)', () => {
+    const { pass } = newPass();
+    const saved = (roomColor: unknown) =>
+      normalizePass({
+        ...JSON.parse(JSON.stringify(pass)),
+        style: { ...pass.style, roomColor },
+      })!.style.roomColor;
+    expect(saved('yellow')).toBe('yellow');
+    // The Trading Post's, not bought; not a color; and older passes have none.
+    expect(saved('lavaLamp')).toBeUndefined();
+    expect(saved('mauve-ish')).toBeUndefined();
+    expect(saved(undefined)).toBeUndefined();
+  });
+
   it('Past Hikes keep what a hike earned, and older ones have none', () => {
     const kept = readPastHikes([
       {

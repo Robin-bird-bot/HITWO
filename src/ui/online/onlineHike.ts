@@ -7,9 +7,10 @@ import type { PlayerColorId } from '../../content/playerColors';
 import type { CoopPlayer, CoopPlayers, PlayerIndex } from '../../engine/coop';
 import type { HikerSetup } from '../../engine/newGame';
 import type { SelectShared } from '../../net/selectRules';
+import type { RoomSettings } from '../../net/roomSettings';
 import type { SessionState } from '../../net/session';
 import { spotColorsOf, withPlayers } from '../coop/coopSetup';
-import type { LevelPick } from '../levels/howHard';
+import { lengthOn, type LevelPick } from '../levels/howHard';
 import { startingParty } from '../select/selection';
 import { playerName } from '../together/togetherWords';
 import { colorsOf } from './onlineSelect';
@@ -20,9 +21,23 @@ export interface OnlineHike {
   level: LevelPick;
 }
 
+/** The settings board's pick: a level and its length, or Custom's rules on Medium, as the menu's. */
+export function levelOf(board: RoomSettings): LevelPick {
+  if (board.level !== 'custom') {
+    return { difficulty: board.level, length: lengthOn(board.level, board.length) };
+  }
+  const preset = board.preset === null ? null : (board.presets[board.preset] ?? null);
+  return {
+    difficulty: 'medium',
+    length: 'normal',
+    custom: { rules: board.rules, preset },
+  };
+}
+
 /** The run's hikers from the room's picks, each with their player, in their color. */
 export function hikersOf(shared: SelectShared): HikerSetup[] {
-  const owners = shared.owners as PlayerIndex[];
+  // A spot with no player has no hiker, so nobody's is never read as the host's.
+  const owners = shared.owners.map((o) => o ?? 0) as PlayerIndex[];
   const colors = spotColorsOf(owners, colorsOf(shared));
   return withPlayers(startingParty(shared.party, shared.starts, colors), shared.party, owners);
 }

@@ -4,17 +4,23 @@
  * level's pane on the right: its line, the length, three cards, what it adds,
  * and the trail map (or Black Diamond's tracker). Mock-ups in
  * docs/mockups/dec7b/how-hard-*.png.
+ *
+ * Online it's the Trailhead's settings board (87-online-co-op.md, section
+ * 2.3): shorter, with Custom as a fifth level, everyone looking at the host's
+ * picks, and only the host changing them (`online`).
  */
-import { useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import {
+  CUSTOM_COLOR,
+  CUSTOM_NAME,
   DIFFICULTY,
   DIFFICULTY_IDS,
   type DifficultyId,
   type HikeLength,
 } from '../../config/difficulty';
-import { BALANCE } from '../../config/balance';
 import { AREAS } from '../../content/areas';
 import type { MapTrailId } from '../../content/howHardTrails';
+import type { BoardLevel } from '../../net/roomSettings';
 import type { PassRecord } from '../../store/passes';
 import { useTrailMapLook } from '../app/lookSettings';
 import { useReducedMotion } from '../app/useReducedMotion';
@@ -40,17 +46,36 @@ import { LevelMark } from './LevelMark';
 import styles from './HowHard.module.css';
 import { TrailLine } from './TrailLine';
 import { TrailMap } from './TrailMap';
-import { TIMER } from '../online/onlineWords';
 import { InjuryDiamonds } from '../hikers/InjuryDiamonds';
 
 const WIN = { left: 120, top: 20, width: 1360, height: 960 };
+/** Over the co-op panel (the mock-up's 1360 x 765). */
+const ONLINE_WIN = { left: 120, top: 10, width: 1360, height: 768 };
 const STANDARD = '#2E7D6B';
+/** Online, Custom comes after the four levels. */
+const ONLINE_LEVELS: readonly BoardLevel[] = [...DIFFICULTY_IDS, 'custom'];
+
+/** The settings board: the room's level and length, which only the host changes. */
+export interface OnlineBoard {
+  kicker: ReactNode;
+  level: BoardLevel;
+  length: HikeLength;
+  /** Black Diamond is open on the host's pass. */
+  black: boolean;
+  /** Everyone but the host: they only look. */
+  readOnly: boolean;
+  onLevel(level: BoardLevel): void;
+  onLength(length: HikeLength): void;
+  /** Custom's pane, under its name. */
+  custom: ReactNode;
+  /** The bottom row's middle line, and the button's word. */
+  note: string;
+  done: string;
+}
 
 interface Props {
   /** The slot the new hike goes in. */
   slot: number;
-  /** The kicker's word: an online hike's is ONLINE (87, section 3). */
-  mode?: string;
   record: Pick<PassRecord, 'lastDifficulty' | 'lastLength' | 'summitsBy'>;
   /** Black Diamond's best and tries on this pass. */
   tracker: BlackDiamondTracker;
@@ -58,8 +83,9 @@ interface Props {
   openAll: boolean;
   /** Dev builds: the Open every level switch, here too. */
   dev?: { on: boolean; toggle(): void } | undefined;
-  /** An online hike's TURN TIMER (87, section 5.4): seconds a round, 0 for OFF. */
-  timer?: { sec: number; onPick(sec: number): void };
+  online?: OnlineBoard;
+  /** Something is open over it, with an Esc of its own. */
+  holdEscape?: boolean;
   onStart(difficulty: DifficultyId, length: HikeLength): void;
   onBack(): void;
   onClose(): void;
@@ -67,43 +93,59 @@ interface Props {
 
 export function HowHardWindow({
   slot,
-  mode = 'STANDARD',
   record,
   tracker,
   openAll,
   dev,
-  timer,
+  online,
+  holdEscape = false,
   onStart,
   onBack,
   onClose,
 }: Props) {
-  const reduced = useReducedMotion();
-  const look = useTrailMapLook();
   const [start] = useState(() => startingPick(record, openAll));
-  const [level, setLevel] = useState<DifficultyId>(start.difficulty);
+  const [own, setOwn] = useState<BoardLevel>(start.difficulty);
+  const level = online?.level ?? own;
+  const setLevel = online?.onLevel ?? setOwn;
   // The length picked for the levels that choose one; Hard and Black Diamond are always full.
-  const [picked, setPicked] = useState<HikeLength>(start.length);
-  const length = lengthOn(level, picked);
-  const d = DIFFICULTY[level];
-  const facts = levelFacts(level);
-  const added = addedChallenges(level);
-  const open = levelOpen(record, level, openAll);
+  const [ownLength, setOwnLength] = useState<HikeLength>(start.length);
+  const picked = online?.length ?? ownLength;
+  const setPicked = online?.onLength ?? setOwnLength;
+  const readOnly = !!online?.readOnly;
 
+  const levels = online ? ONLINE_LEVELS : DIFFICULTY_IDS;
+  const isOpen = (id: BoardLevel): boolean =>
+    id === 'custom' ||
+    (online ? online.black || id !== 'blackDiamond' : levelOpen(record, id, openAll));
+  // Online a locked level can't be picked: everyone would be looking at it.
+  const shut = (id: BoardLevel): boolean => !!online && !isOpen(id);
   const move = (dir: 1 | -1) => {
-    const at = DIFFICULTY_IDS.indexOf(level);
-    const next = DIFFICULTY_IDS[(at + dir + DIFFICULTY_IDS.length) % DIFFICULTY_IDS.length];
-    if (next) setLevel(next);
+    if (readOnly) return;
+    for (let at = levels.indexOf(level) + dir + levels.length, i = 0; i < levels.length; i++) {
+      const next = levels[(at + i * dir + levels.length * 2) % levels.length];
+      if (next && !shut(next)) {
+        setLevel(next);
+        return;
+      }
+    }
   };
+  const colorOf = (id: BoardLevel) => (id === 'custom' ? CUSTOM_COLOR : DIFFICULTY[id].color);
 
   return (
     <ParchWindow
-      kicker={`${mode} · SLOT ${slot + 1}`}
+      kicker={online?.kicker ?? `STANDARD · SLOT ${slot + 1}`}
       kickerColor={STANDARD}
       title="How Hard?"
-      box={WIN}
+      box={online ? ONLINE_WIN : WIN}
+      clear={online !== undefined}
       onClose={onClose}
+      holdEscape={holdEscape}
     >
-      <div className={styles.body}>
+      <div
+        className={styles.body}
+        data-online={online ? '' : undefined}
+        data-look={readOnly ? '' : undefined}
+      >
         <div
           className={styles.levels}
           role="radiogroup"
@@ -114,8 +156,8 @@ export function HowHardWindow({
             move(e.key === 'ArrowDown' ? 1 : -1);
           }}
         >
-          {DIFFICULTY_IDS.map((id) => {
-            const locked = !levelOpen(record, id, openAll);
+          {levels.map((id) => {
+            const locked = !isOpen(id);
             return (
               <button
                 key={id}
@@ -124,169 +166,207 @@ export function HowHardWindow({
                 aria-checked={id === level}
                 tabIndex={id === level ? 0 : -1}
                 className={styles.level}
-                style={{ '--c': DIFFICULTY[id].color } as CSSProperties}
+                style={{ '--c': colorOf(id) } as CSSProperties}
                 data-on={id === level || undefined}
                 data-locked={locked || undefined}
+                disabled={readOnly || shut(id)}
+                title={shut(id) ? OPENS_AFTER : undefined}
                 onClick={() => setLevel(id)}
               >
                 <span className={styles.mark}>
                   <LevelMark level={id} size={72} />
                 </span>
-                <span className={styles.name}>{DIFFICULTY[id].name}</span>
+                <span className={styles.name}>
+                  {id === 'custom' ? CUSTOM_NAME : DIFFICULTY[id].name}
+                </span>
                 {locked && <Lock />}
               </button>
             );
           })}
         </div>
 
-        <section className={styles.pane} style={{ '--c': d.color } as CSSProperties}>
-          <h3 className={styles.title}>{d.name}</h3>
-          <p className={styles.line}>{LEVEL_LINES[level]}</p>
-
-          <div className={styles.lengthRow}>
-            {facts.areas ? (
-              // Black Diamond's one trail in areas (56, section 17.1): no length to pick.
-              <span className={styles.chip}>{facts.areas.names}</span>
-            ) : (
-              <span className={styles.label}>LENGTH</span>
-            )}
-            {facts.areas ? null : facts.choosesLength ? (
-              <span className={styles.seg} role="radiogroup" aria-label="Length">
-                {(['normal', 'full'] as const).map((l) => (
-                  <button
-                    key={l}
-                    type="button"
-                    role="radio"
-                    aria-checked={length === l}
-                    data-on={length === l || undefined}
-                    onClick={() => setPicked(l)}
-                  >
-                    {LENGTH_WORDS[l]}
-                  </button>
-                ))}
-              </span>
-            ) : (
-              <span className={styles.chip}>3 BIOMES</span>
-            )}
-            <span className={styles.tiles}>
-              {facts.areas ? (
-                <AreaTiles n={facts.tiles} parts={facts.areas.count} />
-              ) : (
-                <TileRow n={facts.tiles} color={d.color} />
-              )}
-              <b>{tilesWords(facts)}</b>
-            </span>
-          </div>
-
-          {timer && (
-            <div className={styles.timerRow}>
-              <span className={styles.label}>{TIMER.label}</span>
-              <span className={styles.seg} role="radiogroup" aria-label="Turn timer">
-                {BALANCE.online.timers.map((sec) => (
-                  <button
-                    key={sec}
-                    type="button"
-                    role="radio"
-                    aria-checked={timer.sec === sec}
-                    data-on={timer.sec === sec || undefined}
-                    onClick={() => timer.onPick(sec)}
-                  >
-                    {TIMER.value(sec)}
-                  </button>
-                ))}
-              </span>
-            </div>
+        <section className={styles.pane} style={{ '--c': colorOf(level) } as CSSProperties}>
+          {level === 'custom' ? (
+            <>
+              <h3 className={styles.title}>{CUSTOM_NAME}</h3>
+              {online?.custom}
+            </>
+          ) : (
+            <LevelPane
+              level={level}
+              picked={picked}
+              onLength={setPicked}
+              readOnly={readOnly}
+              open={isOpen(level)}
+              tracker={online ? null : tracker}
+            />
           )}
-
-          <div className={styles.cards}>
-            <div
-              className={styles.card}
-              title="How many injuries a hiker can take. The next one makes them pass out."
-            >
-              <InjuryPips n={facts.injuries} />
-              <span>
-                <small>INJURIES ALLOWED</small>
-                <b>{facts.injuries || 'None'}</b>
-                <i>{facts.injuryLine}</i>
-              </span>
-            </div>
-            <div className={styles.card}>
-              <Density of10={facts.challengesOf10} />
-              <span>
-                <small>CHALLENGES</small>
-                <b>{facts.challengeWords}</b>
-              </span>
-            </div>
-            <div className={styles.card}>
-              <TierCard tier={facts.tier} />
-              <span>
-                <small>STARTING TIER</small>
-                <b>Tier {ROMAN[facts.tier]}</b>
-                <i>{facts.tierLine}</i>
-              </span>
-            </div>
-          </div>
-
-          {facts.startLine && <p className={styles.startLine}>{facts.startLine}</p>}
-
-          {added.length > 0 && (
-            <div className={styles.added}>
-              <h4>ADDED CHALLENGES</h4>
-              <ul>
-                {added.map((t) => (
-                  <li key={t}>{t}</li>
-                ))}
-              </ul>
-              {endlessLine(level) && <p className={styles.endless}>{endlessLine(level)}</p>}
-            </div>
-          )}
-
-          <div className={styles.map}>
-            {level === 'blackDiamond' ? (
-              open ? (
-                <Tracker tracker={tracker} />
-              ) : (
-                <div className={styles.locked}>
-                  <Lock big />
-                  <p>Opens after a summit on Hard.</p>
-                </div>
-              )
-            ) : (
-              <div className={styles.mapFrame}>
-                <TrailMap
-                  picked={level as MapTrailId}
-                  length={length}
-                  look={look}
-                  reduced={reduced}
-                />
-              </div>
-            )}
-          </div>
 
           <div className={styles.foot}>
-            <button type="button" className={parch.btn} onClick={onBack}>
-              <Tri dir="left" /> Back
-            </button>
+            {readOnly ? (
+              <span />
+            ) : (
+              <button type="button" className={parch.btn} onClick={onBack}>
+                <Tri dir="left" /> Back
+              </button>
+            )}
             {dev && (
               <label className={styles.dev}>
                 <input type="checkbox" checked={dev.on} onChange={dev.toggle} />
                 DEV · OPEN EVERY LEVEL
               </label>
             )}
+            {online && (
+              <span className={styles.note} data-look={readOnly ? '' : undefined}>
+                {online.note}
+              </span>
+            )}
             <button
               type="button"
               className={`${parch.btn} ${parch.go} ${styles.start}`}
-              style={{ '--c': d.color } as CSSProperties}
-              disabled={!open}
-              data-sound="title.start"
-              onClick={() => onStart(level, length)}
+              style={{ '--c': colorOf(level) } as CSSProperties}
+              disabled={!isOpen(level)}
+              data-sound={online ? 'ui.confirm' : 'title.start'}
+              onClick={() => {
+                if (online) onClose();
+                else if (level !== 'custom') onStart(level, lengthOn(level, picked));
+              }}
             >
-              START <Tri dir="right" />
+              {online ? online.done : 'START'} <Tri dir="right" />
             </button>
           </div>
         </section>
       </div>
     </ParchWindow>
+  );
+}
+
+const OPENS_AFTER = 'Opens after a summit on Hard.';
+
+/** A level's pane: its line, the length, three cards, what it adds, and the map or the tracker. */
+function LevelPane({
+  level,
+  picked,
+  onLength,
+  readOnly,
+  open,
+  tracker,
+}: {
+  level: DifficultyId;
+  picked: HikeLength;
+  onLength(length: HikeLength): void;
+  readOnly: boolean;
+  open: boolean;
+  /** Black Diamond's, or null online (a joiner's device hasn't the host's). */
+  tracker: BlackDiamondTracker | null;
+}) {
+  const reduced = useReducedMotion();
+  const look = useTrailMapLook();
+  const d = DIFFICULTY[level];
+  const length = lengthOn(level, picked);
+  const facts = levelFacts(level);
+  const added = addedChallenges(level);
+  return (
+    <>
+      <h3 className={styles.title}>{d.name}</h3>
+      <p className={styles.line}>{LEVEL_LINES[level]}</p>
+
+      <div className={styles.lengthRow}>
+        {facts.areas ? (
+          // Black Diamond's one trail in areas (56, section 17.1): no length to pick.
+          <span className={styles.chip}>{facts.areas.names}</span>
+        ) : (
+          <span className={styles.label}>LENGTH</span>
+        )}
+        {facts.areas ? null : facts.choosesLength ? (
+          <span className={styles.seg} role="radiogroup" aria-label="Length">
+            {(['normal', 'full'] as const).map((l) => (
+              <button
+                key={l}
+                type="button"
+                role="radio"
+                aria-checked={length === l}
+                data-on={length === l || undefined}
+                disabled={readOnly}
+                onClick={() => onLength(l)}
+              >
+                {LENGTH_WORDS[l]}
+              </button>
+            ))}
+          </span>
+        ) : (
+          <span className={styles.chip}>3 BIOMES</span>
+        )}
+        <span className={styles.tiles}>
+          {facts.areas ? (
+            <AreaTiles n={facts.tiles} parts={facts.areas.count} />
+          ) : (
+            <TileRow n={facts.tiles} color={d.color} />
+          )}
+          <b>{tilesWords(facts)}</b>
+        </span>
+      </div>
+
+      <div className={styles.cards}>
+        <div
+          className={styles.card}
+          title="How many injuries a hiker can take. The next one makes them pass out."
+        >
+          <InjuryPips n={facts.injuries} />
+          <span>
+            <small>INJURIES ALLOWED</small>
+            <b>{facts.injuries || 'None'}</b>
+            <i>{facts.injuryLine}</i>
+          </span>
+        </div>
+        <div className={styles.card}>
+          <Density of10={facts.challengesOf10} />
+          <span>
+            <small>CHALLENGES</small>
+            <b>{facts.challengeWords}</b>
+          </span>
+        </div>
+        <div className={styles.card}>
+          <TierCard tier={facts.tier} />
+          <span>
+            <small>STARTING TIER</small>
+            <b>Tier {ROMAN[facts.tier]}</b>
+            <i>{facts.tierLine}</i>
+          </span>
+        </div>
+      </div>
+
+      {facts.startLine && <p className={styles.startLine}>{facts.startLine}</p>}
+
+      {added.length > 0 && (
+        <div className={styles.added}>
+          <h4>ADDED CHALLENGES</h4>
+          <ul>
+            {added.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+          {endlessLine(level) && <p className={styles.endless}>{endlessLine(level)}</p>}
+        </div>
+      )}
+
+      <div className={styles.map}>
+        {level === 'blackDiamond' ? (
+          open ? (
+            tracker && <Tracker tracker={tracker} />
+          ) : (
+            <div className={styles.locked}>
+              <Lock big />
+              <p>{OPENS_AFTER}</p>
+            </div>
+          )
+        ) : (
+          <div className={styles.mapFrame}>
+            <TrailMap picked={level as MapTrailId} length={length} look={look} reduced={reduced} />
+          </div>
+        )}
+      </div>
+    </>
   );
 }
 

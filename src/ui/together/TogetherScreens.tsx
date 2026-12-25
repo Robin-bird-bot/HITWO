@@ -2,23 +2,20 @@
  * Play Together's screens (61-play-together-test.md, sections 6.2–6.6),
  * drawn from the session's state: HOST or JOIN, Hosting, Joining, the
  * lobby, Lost the connection and The host left. The test itself is
- * `TogetherTest`, passed in, so Lost the connection can sit over it.
+ * `TogetherTest`, passed in, so Lost the connection can sit over it. The
+ * lobby is the Trailhead (87-online-co-op.md, section 2.3), passed in too:
+ * it needs the live camp.
  *
  * It fills the window at the window's own size, like How are you playing?,
  * over the Who's Hiking backdrop.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { signalBars } from '../../net/ping';
 import { formatRoomCode, readRoomCode } from '../../net/roomCode';
-import { canStartHike, type Seat, type SessionAction, type SessionState } from '../../net/session';
-import { BALANCE } from '../../config/balance';
-import { playerColor } from '../../content/playerColors';
+import type { SessionAction, SessionState } from '../../net/session';
 import { useIsPhone } from '../app/device';
-import { colorBar } from '../cosmetics/playerColorBar';
 import { PixelIcon } from '../device/PixelIcon';
 import { SelectBackground } from '../select/background/SelectBackground';
-import { portraitSrc } from '../who/passWords';
 import { paintHiker, paintTent, walkerOf } from './pixelArt';
 import { showsTest } from './togetherState';
 import { DetailsPanel } from './Details';
@@ -27,16 +24,12 @@ import {
   hostLeftWhy,
   joinErrorLine,
   joiningHeading,
-  linkLine,
   lostWhy,
   openLine,
   playerName,
-  ribbonWords,
   ROOM_LINES,
-  roomLine,
   STEP_LINES,
   TOGETHER_WORDS as W,
-  waitingFor,
 } from './togetherWords';
 import styles from './Together.module.css';
 
@@ -56,8 +49,8 @@ export interface TogetherScreensProps {
   type(text: string): void;
   /** BACK on the first screen. */
   onClose(): void;
-  /** The lobby's GALLERY (88-minigames-online.md, section 8). */
-  onGallery?(): void;
+  /** The lobby: the Trailhead, with its Details panel. */
+  trailhead?(box: DetailsBox): ReactNode;
   /** The test, when it's showing (and under Lost the connection when it was lost there). */
   test?: ReactNode;
   /** The Details panel as it looks, with nothing asked (canned.ts). */
@@ -72,11 +65,15 @@ export function TogetherScreens(props: TogetherScreensProps) {
   const box = useDetails(state, props.cannedDetails ?? null);
   return (
     <div className={styles.screen} data-together={state.screen}>
-      {showsTest(state) ? props.test : <SelectBackground preset="who" />}
+      {showsTest(state)
+        ? props.test
+        : state.screen !== 'lobby' && <SelectBackground preset="who" />}
       {state.screen === 'pick' ? (
         <Pick {...props} />
       ) : state.screen === 'test' ? (
         <TestDetails box={box} />
+      ) : state.screen === 'lobby' ? (
+        props.trailhead?.(box)
       ) : (
         <>
           <div className={styles.dim} />
@@ -163,8 +160,6 @@ function Panel(props: PanelProps) {
     case 'joining':
     case 'connecting':
       return <Joining {...props} />;
-    case 'lobby':
-      return <Lobby {...props} />;
     case 'lost':
     case 'hostLeft':
       return <Lost {...props} />;
@@ -224,6 +219,16 @@ function Hosting({ state, address, act, box }: PanelProps) {
           onClick={() => act('leave')}
         >
           {W.hosting.cancel}
+        </button>
+        {/* The camp's open while you wait (87, section 2.3); the code is there too. */}
+        <button
+          type="button"
+          className={styles.button}
+          data-go=""
+          data-sound="ui.confirm"
+          onClick={() => act('toTrailhead')}
+        >
+          {W.hosting.trailhead}
         </button>
       </div>
       <div className={styles.note}>{W.hosting.note}</div>
@@ -317,135 +322,6 @@ function Joining({ state, act, type, box }: PanelProps) {
       </div>
       <DetailsPanel box={box} />
     </form>
-  );
-}
-
-/** Signal bars: as many lit as the ping earns (§4). */
-export function Bars({ ms, className }: { ms: number | null; className?: string }) {
-  const lit = signalBars(ms);
-  return (
-    <span className={className ?? styles.bars} aria-hidden="true">
-      {[5, 9, 13, 17].map((h, i) => (
-        <i key={h} style={{ height: `${(h / 17) * 100}%` }} data-lit={i < lit ? '' : undefined} />
-      ))}
-    </span>
-  );
-}
-
-/**
- * A player's spot (§6.5; 87, section 2): the ribbon in their color, their
- * favorite's portrait, their name, who they are, and their link to the host.
- */
-function PlayerCardView({ n, seat, who }: { n: number; seat: Seat; who: string }) {
-  const { card } = seat;
-  const c = playerColor(card.colorId);
-  const bar = colorBar(c.id);
-  const ribbon = ribbonWords(n);
-  return (
-    <div className={styles.card} data-player={n}>
-      <div
-        {...bar}
-        className={`${styles.ribbon} ${bar.className}`}
-        style={{ ...bar.style, ...(c.look ? {} : { background: c.shade }) }}
-      >
-        <span>{ribbon.left}</span>
-        <span>{ribbon.right}</span>
-      </div>
-      <div className={styles.body}>
-        <img src={portraitSrc(card.portrait)} alt="" draggable={false} />
-        <div>
-          <div className={styles.name}>{playerName(card, n)}</div>
-          <div className={styles.who}>{who}</div>
-        </div>
-      </div>
-      {n > 1 && (seat.kind || seat.ping !== null) && (
-        <div className={styles.link} data-kind={seat.kind ?? undefined}>
-          <Bars ms={seat.ping} />
-          <span>{linkLine(seat.kind, seat.ping)}</span>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/**
- * The lobby (§6.5; 87, section 2): four spots, the host first, then START
- * HIKE and START TEST for the host.
- */
-function Lobby({ state, act, onGallery, box }: PanelProps) {
-  const host = state.role === 'host';
-  const spots = Array.from({ length: BALANCE.online.players }, (_, i) => state.seats[i] ?? null);
-  const who = (i: number): string => {
-    const mine = i === state.mySeat;
-    if (i === 0) return mine ? W.lobby.thisHost : W.lobby.host;
-    return mine ? W.lobby.thisJoiner : W.lobby.joined;
-  };
-  const ready = canStartHike(state);
-  return (
-    <div className={styles.panel} data-lobby="">
-      <small>{state.code ? roomLine(formatRoomCode(state.code)) : W.lost.small}</small>
-      <h1>{W.lobby.heading}</h1>
-      <div className={styles.players}>
-        {spots.map((seat, i) =>
-          seat ? (
-            <PlayerCardView key={i} n={i + 1} seat={seat} who={who(i)} />
-          ) : (
-            <div key={i} className={styles.card} data-empty="">
-              {W.lobby.empty}
-            </div>
-          ),
-        )}
-      </div>
-      <div className={styles.buttons}>
-        <button
-          type="button"
-          className={styles.button}
-          data-sound="ui.cancel"
-          onClick={() => act('leave')}
-        >
-          {W.lobby.leave}
-        </button>
-        <button
-          type="button"
-          className={styles.button}
-          data-sound="ui.confirm"
-          disabled={state.seats.length < 2}
-          onClick={onGallery}
-        >
-          {W.lobby.gallery}
-        </button>
-        {host ? (
-          <>
-            <button
-              type="button"
-              className={styles.button}
-              data-sound="ui.confirm"
-              disabled={!ready}
-              title={W.lobby.test}
-              onClick={() => act('start')}
-            >
-              {W.lobby.start}
-            </button>
-            <button
-              type="button"
-              className={styles.button}
-              data-go=""
-              data-sound="ui.confirm"
-              disabled={!ready}
-              onClick={() => act('startHike')}
-            >
-              {W.lobby.hike}
-            </button>
-          </>
-        ) : (
-          <button type="button" className={styles.button} disabled>
-            {waitingFor(playerName(state.seats[0]?.card ?? { name: '' }, 1))}
-          </button>
-        )}
-      </div>
-      {host && !ready && <p className={styles.alone}>{W.lobby.alone}</p>}
-      <DetailsPanel box={box} />
-    </div>
   );
 }
 
