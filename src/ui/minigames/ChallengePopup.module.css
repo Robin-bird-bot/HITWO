@@ -1485,6 +1485,22 @@
   font-size: 17px;
 }
 
+/* After a practice game, two buttons share the row with the result: the way back wraps. */
+.phonePlay[data-again] .phoneGo {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 18px;
+}
+
+.phonePlay[data-again] .phoneSecondary {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+}
+
 .phoneSecondary[data-on] {
   background: #2a2420;
   color: #fbf4e2;

@@ -336,7 +336,7 @@ export function NightCamp({
   );
 
   return (
-    <div className={styles.camp} onPointerDown={() => skip()} data-sound="none">
+    <div className={styles.camp} onPointerDown={() => skip()} data-sound="none" data-wide-dim="">
       <div className={styles.cover} aria-hidden="true" />
       <div className={styles.flies} aria-hidden="true">
         {flies.map((f, i) => (

@@ -105,6 +105,7 @@ export function CrateScreen({
       role="dialog"
       aria-modal="true"
       aria-label="Reward crates"
+      data-wide-dim=""
       data-reduced={reduced || undefined}
     >
       <div className={styles.veil} />

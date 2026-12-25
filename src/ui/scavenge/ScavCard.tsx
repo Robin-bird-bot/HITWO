@@ -24,6 +24,7 @@ import { ItemBack } from './ItemBack';
 import { ItemCard } from '../items/ItemCard';
 import { withPreview, type PreviewHandlers } from '../preview/preview';
 import { Icon } from '../icons/Icon';
+import { useIsPhone } from '../app/device';
 import { WEATHERS } from '../../content/weather';
 import { WEATHER_COLOR, WEATHER_ICON } from '../weather/weatherLook';
 import styles from './ScavCard.module.css';
@@ -49,7 +50,7 @@ export interface ScavCardProps {
   faceUp: boolean;
   /** Under the card: name, line and rarity ('full', Informative), name and pips ('simple'), or nothing. */
   caption?: 'full' | 'simple' | 'none';
-  /** The caption while face down (defaults to "TAP TO FLIP"). */
+  /** The caption while face down (defaults to CLICK TO FLIP, or TAP on a phone). */
   backCaption?: string;
   selected?: boolean;
   dim?: boolean;
@@ -67,7 +68,7 @@ export function ScavCard({
   size: S,
   faceUp,
   caption = 'full',
-  backCaption = 'TAP TO FLIP',
+  backCaption,
   selected,
   dim,
   reveal,
@@ -75,6 +76,7 @@ export function ScavCard({
   preview,
   index,
 }: ScavCardProps) {
+  const phone = useIsPhone();
   const def = SCAVENGE_CARDS[card.type];
   const revealed = reveal && !!def.glyph && !!card.resources?.length;
   const title = revealed ? resourcesTitle(card.resources ?? []) : cardTitle(card);
@@ -121,7 +123,7 @@ export function ScavCard({
       {caption !== 'none' && (
         <div className={styles.caption}>
           <span className={styles.name} data-selected={selected ? 'true' : undefined}>
-            {faceUp ? title : backCaption}
+            {faceUp ? title : (backCaption ?? (phone ? 'TAP TO FLIP' : 'CLICK TO FLIP'))}
           </span>
           {faceUp && caption === 'full' && <span className={styles.text}>{cardText(card)}</span>}
           {faceUp && !card.empty && (

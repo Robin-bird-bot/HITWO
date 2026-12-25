@@ -170,7 +170,7 @@ export const LOOK_SETTINGS = [
     name: 'Scavenge reveal',
     setting: SCAVENGE_REVEAL_SETTING,
     choices: [
-      { id: 'deal', label: 'Deal and flip', text: 'Cards are dealt face down. Tap to flip.' },
+      { id: 'deal', label: 'Deal and flip', text: 'Cards are dealt face down. Click to flip.' },
       { id: 'brush', label: 'Brush', text: 'Brush leaves, pebbles, grass or stone off each card.' },
     ],
   } satisfies LookSetting<ScavengeReveal>,

@@ -33,6 +33,7 @@ import { HikerPortrait } from '../hikers/HikerPortrait';
 import { Icon } from '../icons/Icon';
 import { ItemCard } from '../items/ItemCard';
 import { TYPE_ICON, TYPE_LOOK } from '../items/itemLook';
+import { useMapBox } from '../stage/StageContext';
 import { geoCacheLine, openerWord } from './geoCacheWords';
 import styles from './GeoCacheScreen.module.css';
 
@@ -51,6 +52,8 @@ export function GeoCacheScreen({
 }) {
   const offer = state.geoCache;
   const reduced = useReducedMotion();
+  // On a phone the blur runs under the notch and the home bar, as the map does.
+  const map = useMapBox();
   const count = offer?.capsules.length ?? 0;
   const opened = offer?.capsules.filter((c) => c.openedBy).length ?? 0;
   const seenOpen = useRef(opened);
@@ -90,6 +93,12 @@ export function GeoCacheScreen({
     '--scale': phone ? G.phone.scale : 1,
     '--name-px': `${G.phone.namePx}px`,
   } as CSSProperties;
+  const veil: CSSProperties = {
+    left: map.left,
+    top: map.top,
+    width: map.right - map.left,
+    height: map.bottom - map.top,
+  };
   const chipId = givingCapsule?.openedBy ?? next;
 
   return (
@@ -103,7 +112,7 @@ export function GeoCacheScreen({
       data-giving={givingCapsule ? '' : undefined}
       data-reduced={reduced || undefined}
     >
-      <div className={styles.veil} />
+      <div className={styles.veil} style={veil} />
       <h2 className={styles.title}>GEOCACHE FOUND!</h2>
       <p className={styles.line} data-geo-line>
         {geoCacheLine(offer)}

@@ -162,6 +162,7 @@ function Screen({
     <div
       ref={rootRef}
       className={styles.screen}
+      data-wide-dim=""
       data-edge-window="Level-up"
       style={vars}
       data-skip={skipped || undefined}

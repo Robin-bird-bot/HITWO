@@ -229,6 +229,7 @@ const WARNINGS: { id: TraitWarnings; label: string; text: string }[] = [
  */
 function LookRow<T extends string>({ look }: { look: LookSetting<T> }) {
   const value = useLook(look);
+  const phone = useIsPhone();
   return (
     <div className={styles.setting}>
       <span className={styles.settingName}>{look.name}</span>
@@ -246,7 +247,9 @@ function LookRow<T extends string>({ look }: { look: LookSetting<T> }) {
           </button>
         ))}
       </div>
-      <span className={styles.small}>{look.choices.find((c) => c.id === value)?.text}</span>
+      <span className={styles.small}>
+        {deviceLine(look.choices.find((c) => c.id === value)?.text ?? '', phone)}
+      </span>
     </div>
   );
 }

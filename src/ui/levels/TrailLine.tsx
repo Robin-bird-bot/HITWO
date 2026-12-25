@@ -136,9 +136,10 @@ export function TrailLine({
         <g>
           <circle cx={bestX} cy={y} r={7} fill={CREAM} stroke={MUTED} strokeWidth={3} />
           <text
-            x={bestX}
+            // At the line's end the mountain is right beside it: the words run left instead.
+            x={x1 - bestX < 30 ? bestX + 10 : bestX}
             y={bestHitsFlag ? y - 44 : y - 18}
-            textAnchor="middle"
+            textAnchor={x1 - bestX < 30 ? 'end' : 'middle'}
             fill={MUTED}
             style={{ font: `400 ${small}px var(--font-pixel)`, letterSpacing: 1.5 }}
           >

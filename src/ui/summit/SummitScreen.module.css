@@ -386,12 +386,16 @@
   width: 660px;
   display: flex;
   justify-content: center;
-  gap: 34px;
+  gap: 12px;
   opacity: 0;
   pointer-events: none;
 }
 
+/* Even columns, so how each hike ended fits on one line. */
 .party > div {
+  flex: 0 1 156px;
+  min-width: 0;
+  text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;

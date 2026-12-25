@@ -25,6 +25,11 @@
   }
 }
 
+/* On a phone it runs past the box to the screen's edges (`data-wide-dim`). */
+.camp[data-wide-dim] .cover {
+  inset: 0 -800px;
+}
+
 /* The fireflies stay above the blur. */
 .flies {
   position: absolute;
