@@ -28,7 +28,7 @@ import { CARDS } from '../content/challenges';
 import { WOODS_MONSTER_ID } from '../content/minigameChallenges';
 import { versionKey } from '../content/posters';
 import type { ChallengeDef } from '../engine/challenges/types';
-import { MINIGAMES_BY_CATEGORY } from './catalog';
+import { COOP_GAMES, MINIGAMES_BY_CATEGORY } from './catalog';
 import { VERSIONS as TRAIL_BLOCK_VERSIONS } from './trailBlocks/logic';
 import type { MinigameCategory, MinigameInfo, MinigameSettings, Tier } from './types';
 
@@ -159,8 +159,19 @@ export const GALLERY_TILES: readonly GalleryTile[] = READY.flatMap((info) => {
   ];
 });
 
+/**
+ * The co-op games' tiles (88-minigames-online.md, section 8), in a list of
+ * their own: they're played only with friends, there's nothing to unlock, and
+ * Custom's list, the DEV code and the unlock counts leave them out.
+ */
+export const COOP_TILES: readonly GalleryTile[] = COOP_GAMES.filter(
+  (m) => m.status === 'ready',
+).flatMap((info) =>
+  MINIGAME_CARDS.filter((c) => c.minigame!.game === info.id).flatMap((c) => cardTiles(c, info)),
+);
+
 export const TILE_BY_KEY: ReadonlyMap<string, GalleryTile> = new Map(
-  GALLERY_TILES.map((t) => [t.key, t]),
+  [...GALLERY_TILES, ...COOP_TILES].map((t) => [t.key, t]),
 );
 
 /** The keys DEV adds to `seenCards`: every card tile's. */

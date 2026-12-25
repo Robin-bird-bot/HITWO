@@ -37,6 +37,7 @@ import {
   trial,
   type ChallengeInput,
 } from './cardBuilders';
+import { COOP_CARDS } from './coopCards';
 import { COST_CARDS } from './costCards';
 import { MINIGAME_CHALLENGES, WOODS_MONSTER, WOODS_MONSTER_GIFT } from './minigameChallenges';
 
@@ -779,11 +780,15 @@ export { slug } from './cardBuilders';
 /**
  * Every card by id. The Woods Monster and his gift are here but in no list a
  * pool or a pick draws from: only a reveal opens them (53-dec-7, section 17;
- * 84, section 4).
+ * 84, section 4). So are the co-op games' cards: only pair tiles hold them (89).
  */
 export const CARDS: Readonly<Record<string, CardDef>> = Object.fromEntries(
-  [...CHALLENGES, WOODS_MONSTER, WOODS_MONSTER_GIFT, ...OPPORTUNITIES, ...TRIALS].map((c) => [
-    c.id,
-    c,
-  ]),
+  [
+    ...CHALLENGES,
+    ...COOP_CARDS,
+    WOODS_MONSTER,
+    WOODS_MONSTER_GIFT,
+    ...OPPORTUNITIES,
+    ...TRIALS,
+  ].map((c) => [c.id, c]),
 );

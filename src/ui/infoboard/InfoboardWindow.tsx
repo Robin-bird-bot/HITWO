@@ -36,7 +36,7 @@ import { boardOf, posterIds, tilesLeft } from '../../engine/challenges/infoboard
 import { useReducedMotion } from '../app/useReducedMotion';
 import styles from './InfoboardWindow.module.css';
 import { Icon } from '../icons/Icon';
-import { SPECIAL_LOOK } from '../map/looks';
+import { pairNames, SPECIAL_LOOK } from '../map/looks';
 import { signShown } from '../../engine/challenges/trailSign';
 import {
   CAP_ICON,
@@ -864,6 +864,9 @@ function FoundCard({
   const { tiles, r, lines } = miniMap(state.section, 708, 420, 30, signShown(state));
   const steps = stepsTo(state.section, tileId);
   const name = poster?.name ?? 'That challenge';
+  // A pair tile shows both its games (89-co-op-games.md, section 1).
+  const found = state.section.tiles[tileId];
+  const pair = found && pairNames(found);
   return (
     <div className={styles.reveal} onClick={(e) => e.stopPropagation()}>
       <div className={styles.revealCard}>
@@ -873,6 +876,11 @@ function FoundCard({
           revealed now, and its challenge is face up.
           {poster?.left === 0 ? ' That was the last one: the poster is ALL FOUND.' : ''}
         </p>
+        {pair && (
+          <p className={styles.pairLine} data-pair-names>
+            {pair.alone} · {pair.together}
+          </p>
+        )}
         <svg viewBox="0 0 708 420" aria-hidden>
           {lines.map(([a, b]) => (
             <line

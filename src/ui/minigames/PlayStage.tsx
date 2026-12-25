@@ -32,6 +32,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { endInfo } from '../../minigames/catalog';
 import { countsIn } from '../../minigames/countIn';
 import { beforeGameMs, useBegun } from './startTogether';
+import { placesOf, swapJobs } from '../../minigames/coopGames/frame';
 import { needsLineUp, playersOf } from '../../minigames/lineup';
 import {
   isOpportunityGame,
@@ -50,6 +51,7 @@ import { useHeldUpright } from '../device/heldUpright';
 import { EndScreen, type ChangesByHiker } from './EndScreen';
 import { CountingIn, GameSpeed } from './gameClock';
 import { LineUp } from './LineUp';
+import { LineUpJobs } from './LineUpJobs';
 import { PUZZLES } from './runners';
 import { mgSfx } from './sound';
 
@@ -174,6 +176,19 @@ export function PlayStage({
   if (!Game) return null;
 
   const ordered = players.flatMap((id) => hikers.filter((h) => h.id === id));
+  // A co-op game's jobs, on one device: every hiker's a player (89-co-op-games.md, section 2).
+  if (step === 'lineup' && info.jobs) {
+    const places = placesOf(ordered);
+    const each = hikers.map((h, seat) => ({ seat, hikers: [h.id] }));
+    return (
+      <LineUpJobs
+        places={places.map((p) => ({ ...p, seat: hikers.findIndex((h) => h.id === p.hiker.id) }))}
+        jobs={info.jobs(places.length)}
+        onSwap={(seat, to) => setOrder(swapJobs(order, each, seat, to))}
+        onGo={() => setStep('game')}
+      />
+    );
+  }
   if (step === 'lineup') {
     return (
       <LineUp

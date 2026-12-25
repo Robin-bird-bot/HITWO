@@ -39,6 +39,7 @@ import { useIsPhone } from '../../app/device';
 import { useBusy } from '../../app/busyMarker';
 import type { ClockIntro } from '../../minigames/AbundanceClock';
 import { ChallengePopup } from '../../minigames/ChallengePopup';
+import { CoopSeats } from '../../minigames/coopGames/coopSeats';
 import { DemoContext } from '../../minigames/demo';
 import { DemoRunner } from '../../minigames/DemoRunner';
 import { EndScreen, type ChangesByHiker } from '../../minigames/EndScreen';
@@ -116,8 +117,11 @@ export function OnlineMinigame({
   });
   // The pop-up says how they play it together.
   const said = useMemo(
-    () => (popup && info && hike ? withPlayers(popup, info, hike.turns) : popup),
-    [popup, info, hike],
+    () =>
+      popup && info && hike
+        ? withPlayers(popup, info, hike.turns, (seat) => room.players[seat]?.name ?? '')
+        : popup,
+    [popup, info, hike, room.players],
   );
   // Prepare offers only this player's own hikers' things.
   const mine = useMemo(() => {
@@ -365,12 +369,15 @@ export function OnlineMinigame({
 
   const demo =
     lightDemo === 'off' ? null : (
-      <DemoRunner
-        gameId={challenge.minigame}
-        settings={prepared}
-        hikers={hikers}
-        still={skip || lightDemo === 'still'}
-      />
+      // A co-op game's demo has the real players' places (89, section 2).
+      <CoopSeats.Provider value={hike?.turns ?? null}>
+        <DemoRunner
+          gameId={challenge.minigame}
+          settings={prepared}
+          hikers={hikers}
+          still={skip || lightDemo === 'still'}
+        />
+      </CoopSeats.Provider>
     );
   const amReady = frame.ready.includes(me);
   // In the corner: how the others are doing while everyone plays at once (its own screen

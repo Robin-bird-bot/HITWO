@@ -125,8 +125,8 @@ describe('bad shapes and unknown kinds', () => {
 });
 
 describe('the version', () => {
-  it('is 5 (shared games), and only the same version matches', () => {
-    expect(PROTOCOL_VERSION).toBe(5);
+  it('is 6 (the co-op jobs), and only the same version matches', () => {
+    expect(PROTOCOL_VERSION).toBe(6);
     expect(sameVersion(PROTOCOL_VERSION)).toBe(true);
     expect(sameVersion(PROTOCOL_VERSION + 1)).toBe(false);
     expect(sameVersion(0)).toBe(false);

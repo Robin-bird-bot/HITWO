@@ -232,7 +232,15 @@ export type MinigameSettings = Record<string, MinigameSettingValue>;
  * lists the games under these, in this order.
  */
 export type MinigameCategory =
-  'move' | 'puzzle' | 'memory' | 'search' | 'reaction' | 'rhythm' | 'luck' | 'opportunity';
+  | 'move'
+  | 'puzzle'
+  | 'memory'
+  | 'search'
+  | 'reaction'
+  | 'rhythm'
+  | 'luck'
+  | 'opportunity'
+  | 'together';
 
 export const CATEGORIES: readonly { id: MinigameCategory; name: string }[] = [
   { id: 'move', name: 'Movement and dodging' },
@@ -244,6 +252,8 @@ export const CATEGORIES: readonly { id: MinigameCategory; name: string }[] = [
   { id: 'luck', name: 'Guess and luck' },
   // The opportunity games (47-opportunities-and-new-challenges.md, section 6): nobody fails; each hiker wins things.
   { id: 'opportunity', name: 'Opportunities' },
+  // The co-op games (89-co-op-games.md, section 2): 2 to 4 players, each on their own device.
+  { id: 'together', name: 'Together' },
 ];
 
 /**
@@ -313,10 +323,20 @@ export interface MinigameInfo {
    * `src/minigames/online.ts`). A game without it is watched.
    */
   online?: OnlineWay;
+  /** A co-op game (89-co-op-games.md): only for this many players, on their own devices. */
+  players?: readonly [number, number];
+  /**
+   * What each place in line does in a co-op game, by how many play: Line up
+   * shows it, one row a player. A game without it has no jobs to share out.
+   */
+  jobs?(players: number): readonly string[];
   settings: readonly MinigameSetting[];
   /** A note for the testing tab, shown under the hikers when it applies (Rock Climb with 5 or 6 hikers). */
   note?(settings: MinigameSettings): string | null;
 }
+
+/** A co-op game (89): it needs two players or more. */
+export const isCoopGame = (info: Pick<MinigameInfo, 'players'>): boolean => !!info.players;
 
 /** An opportunity game: listed under Opportunities, or marked as one (Hiker Dice). */
 export const isOpportunityGame = (info: Pick<MinigameInfo, 'category' | 'opportunity'>): boolean =>

@@ -6,6 +6,7 @@ import { ASSETS, asset } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
 import { isAccomplished, isRevealed, type Tile, type TileNode } from '../../engine';
 import { nameFor } from '../../engine/challenges/minigame';
+import { pairOn } from '../../engine/challenges/pairs';
 import { CARDS, ITEMS } from '../../content';
 import { WONDER_BY_ID } from '../../content/wonders';
 import { Icon } from '../icons/Icon';
@@ -16,7 +17,7 @@ import type { DropProps } from '../drag/drag';
 import type { ShopIconLook } from '../trail/popupLook';
 import styles from './MapView.module.css';
 import smogStyles from './NightmareLayers.module.css';
-import { shownTierWords } from './looks';
+import { PAIR_TIP, pairNames, shownTierWords } from './looks';
 import { tipProps } from './tipProps';
 import {
   FEATURE_LOOK,
@@ -226,6 +227,7 @@ export const MapTile = memo(function MapTile({
   // A Trail Sign's tile says so instead (51, section 6.2); its icon names the card.
   const bySign = signShown !== undefined;
   const known = knownCard(tile, goggles || bySign);
+  const paired = !!pairOn(tile);
   const cardOut = !!tile.revealedCard && (!tile.revealedCard.hidden || goggles || bySign);
   // The centred row (51, section 4): the special (until visited), the Wonder, the shops.
   const rowCount = (specialCentered ? 1 : 0) + (wonderName ? 1 : 0) + shops.length;
@@ -356,8 +358,15 @@ export const MapTile = memo(function MapTile({
         </div>
       )}
 
+      {/* A pair tile's two hikers, even before it's scouted (89, section 1). */}
+      {paired && (
+        <div className={styles.pair} data-pair-tile {...tipProps(PAIR_TIP)}>
+          <Icon name="users" size={16} strokeWidth={2.5} />
+        </div>
+      )}
+
       {tile.scan && !tile.visited && !(tile.scan.seeker && cardOut) && (
-        <ScanBadge scan={tile.scan} />
+        <ScanBadge scan={tile.scan} pair={paired} />
       )}
       {/* Red Nose: a red ! until the challenge is known, where its poster's icon would be, or on
           the edge when the tile has another icon there (85, section 5.2). */}
@@ -404,6 +413,7 @@ export const MapTile = memo(function MapTile({
           cardId={tile.revealedCard.cardId}
           alternative={tile.revealedCard.alternative}
           version={tile.revealedCard.version}
+          together={pairOn(tile)?.cardId}
         />
       )}
 
@@ -678,7 +688,7 @@ const SCAN_LOOK = {
  * Security Camera looked), or a quiet check for nothing there. Wywee's
  * Seeker marks nothing there with a dash (58, section 5).
  */
-function ScanBadge({ scan }: { scan: NonNullable<Tile['scan']> }) {
+function ScanBadge({ scan, pair }: { scan: NonNullable<Tile['scan']>; pair: boolean }) {
   if (!scan.has && scan.seeker) {
     return (
       <div className={styles.scan} data-has="false" {...tipProps('Seeker: no challenge here.')}>
@@ -698,6 +708,8 @@ function ScanBadge({ scan }: { scan: NonNullable<Tile['scan']> }) {
     );
   }
   const look = scan.kind ? SCAN_LOOK[scan.kind] : SCAN_LOOK.challenge;
+  // Its kind and tier are known, and it's a pair tile (89, section 1).
+  const pairScan = pair && scan.kind === 'challenge' && !!scan.tier;
   const tier = scan.tier ? ' ' + tierLabel(scan.tier) : '';
   return (
     <div
@@ -708,6 +720,7 @@ function ScanBadge({ scan }: { scan: NonNullable<Tile['scan']> }) {
         `${scan.seeker ? 'Seeker' : 'Scouted'}: ${
           scan.kind ? `a Tier${tier} ${look.word.toLowerCase()} here.` : 'a challenge here.'
         }`,
+        pairScan ? `CHALLENGE · TIER${tier} · PAIR` : undefined,
       )}
     >
       <span className={styles.scanBang}>!</span>
@@ -729,6 +742,8 @@ function cardName(id: string, version?: number): string {
 function knownCard(tile: Tile, goggles: boolean): string | undefined {
   const c = tile.revealedCard;
   if (!c || (c.hidden && !goggles)) return undefined;
+  const pair = pairNames(tile);
+  if (pair) return `${pair.alone} · ${pair.together} · Tier ${shownTierWords(tile)}`;
   const names = [c.cardId, c.alternative]
     .filter((id): id is string => !!id)
     .map((id) => cardName(id, id === c.cardId ? c.version : undefined));
@@ -766,12 +781,15 @@ function PlacedName({
   cardId,
   alternative,
   version,
+  together,
 }: {
   cardId: string;
   alternative?: string | undefined;
   version?: number | undefined;
+  /** A pair tile's co-op game. */
+  together?: string | undefined;
 }) {
-  const names = [cardId, alternative]
+  const names = [cardId, alternative, together]
     .filter((id): id is string => !!id)
     .map((id) => cardName(id, id === cardId ? version : undefined));
   return (

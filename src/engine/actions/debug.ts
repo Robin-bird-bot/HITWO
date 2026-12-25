@@ -17,7 +17,7 @@ import { CONDITIONS } from '../../content/conditions';
 import { pickForTile, playable } from '../challenges/pick';
 import { challengeTiles, pickVersion, placedTier, placePool } from '../challenges/pool';
 import { makeCrateOffer } from '../challenges/crates';
-import { openCard, revealCardOn } from '../challenges/reveal';
+import { openCard, peekTile, revealCardOn } from '../challenges/reveal';
 import { ITEMS, findableItems } from '../../content';
 import { addCondition, removeCondition } from '../conditions';
 import { changeWeather } from '../weather';
@@ -518,6 +518,7 @@ export function applyDebug(state: GameState, op: DebugOp): void {
       delete tile.opportunity;
       delete tile.revealedCard;
       delete tile.guess;
+      delete tile.together;
       delete tile.scan;
       delete tile.noseSafe;
       if (wasShown) revealCardOn(state, tile.id, 'the debug panel');
@@ -525,6 +526,15 @@ export function applyDebug(state: GameState, op: DebugOp): void {
         kind: 'debug',
         note: `${op.tileId} is ${op.special ? `a ${op.special} space` : 'a plain tile'}`,
       });
+      break;
+    }
+    case 'setTogether': {
+      const tile = state.section.tiles[op.tileId];
+      if (!tile || tile.kind !== 'normal') return;
+      // Beside a challenge: one's picked if the tile has none.
+      if (!tile.revealedCard) peekTile(state, tile.id);
+      tile.together = { cardId: op.cardId };
+      pushEvent(state, { kind: 'debug', note: `${op.tileId} is a pair tile` });
       break;
     }
     case 'offerCrates': {
@@ -564,7 +574,9 @@ export function applyDebug(state: GameState, op: DebugOp): void {
       if (op.on) state.testing = { ...state.testing, minigamesOnly: true };
       else delete state.testing;
       for (const t of challengeTiles(state)) {
-        if (t.id !== state.challenge?.tileId) delete t.revealedCard;
+        if (t.id === state.challenge?.tileId) continue;
+        delete t.revealedCard;
+        delete t.together;
       }
       delete state.section.infoboard;
       placePool(state);

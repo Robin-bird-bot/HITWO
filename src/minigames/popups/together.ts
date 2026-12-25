@@ -106,9 +106,22 @@ const WATCH = 'You play your own hikers’ turns, and watch the others’.';
 /** What a game's pop-up says with these players in it, each with their hikers. */
 export function withPlayers(
   popup: GamePopup,
-  info: Pick<MinigameInfo, 'id' | 'online'>,
+  info: Pick<MinigameInfo, 'id' | 'online' | 'players'>,
   turns: readonly { seat: number; hikers: readonly string[] }[],
+  /** Each player's name, for a co-op game's chip. */
+  nameOf?: (seat: number) => string,
 ): GamePopup {
+  // A co-op game is only ever played together: it says so itself, and here who's in it (89, section 1).
+  if (info.players) {
+    const names = nameOf ? [turns.map((t) => nameOf(t.seat).toUpperCase()).join(', ')] : [];
+    return {
+      ...popup,
+      chips: (s) => {
+        const [tag, ...rest] = popup.chips(s);
+        return [...(tag ? [tag] : []), ...names, ...rest];
+      },
+    };
+  }
   const order = turns.flatMap((t) => t.hikers);
   const seats = Object.fromEntries(turns.flatMap((t) => t.hikers.map((id) => [id, t.seat])));
   const players = playersIn(seats);

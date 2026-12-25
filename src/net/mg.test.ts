@@ -112,6 +112,20 @@ describe('everyone at once, and everyone in one game', () => {
     expect(step(one)(going, 1, { k: 'place', hiker: 'cedar', to: 0 })).toBe(going);
   });
 
+  it('a co-op game: a player takes a place in line, and whoever had it takes theirs', () => {
+    const on = run(newFrame(hike.id, 'one'), ...both);
+    const set = step(one)(on, 0, { k: 'set' });
+    const swapped = step(one)(set, 1, { k: 'job', to: 0 });
+    expect(swapped.line).toEqual(['cedar', 'ash', 'birch']);
+    expect(swapped.set).toEqual([]);
+    // There are two players, so there's no third place; and their own changes nothing.
+    expect(step(one)(set, 1, { k: 'job', to: 2 })).toBe(set);
+    expect(step(one)(set, 1, { k: 'job', to: 1 })).toBe(set);
+    expect(step(one)({ ...set, goAt: 5 }, 1, { k: 'job', to: 0 })).toMatchObject({ line: on.line });
+    expect(parseMgOp({ k: 'job', to: 1 })).toEqual({ k: 'job', to: 1 });
+    expect(parseMgOp({ k: 'job', to: 'first' })).toBeNull();
+  });
+
   it('one game: one result, from the host’s copy', () => {
     const on = run(newFrame(hike.id, 'one'), ...both);
     expect(on.results).toEqual([null]);

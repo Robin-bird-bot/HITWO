@@ -14,7 +14,10 @@ import type {
   Tile,
   TileId,
 } from '../../engine';
+import { CARDS } from '../../content/challenges';
 import { adjacentTileIds } from '../../engine';
+import { nameFor } from '../../engine/challenges/minigame';
+import { pairOn } from '../../engine/challenges/pairs';
 import type { IconName } from '../icons/paths';
 import { tierLabel } from '../../minigames/types';
 
@@ -205,6 +208,24 @@ export function tileLook(section: Section, tile: Tile, currentTileId: TileId | n
   if (tile.nodes.some((n) => n.revealed)) return 'revealed';
   const nearVisited = adjacentTileIds(section, tile.id).some((id) => section.tiles[id]?.visited);
   return nearVisited ? 'revealed' : 'fog';
+}
+
+/** The badge a pair tile wears, even before it's scouted (89-co-op-games.md, section 1). */
+export const PAIR_TIP = 'A pair tile: land here with another player’s hiker for a co-op game.';
+
+/**
+ * A pair tile's two games, once its card is known (89, section 1): "ALONE:
+ * ROCK CLIMB · TOGETHER: SORT RESOURCE". Nothing on any other tile.
+ */
+export function pairNames(tile: Tile): { alone: string; together: string } | undefined {
+  const pair = pairOn(tile);
+  const solo = tile.revealedCard && CARDS[tile.revealedCard.cardId];
+  const coop = pair && CARDS[pair.cardId];
+  if (!solo || !coop) return undefined;
+  return {
+    alone: `ALONE: ${nameFor(solo, tile.revealedCard!.version).toUpperCase()}`,
+    together: `TOGETHER: ${nameFor(coop, pair.version).toUpperCase()}`,
+  };
 }
 
 /**

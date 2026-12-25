@@ -8,7 +8,7 @@ import { CARDS } from '../../content';
 import type { GameState, TileId } from '../../engine';
 import { nameFor } from '../../engine/challenges/minigame';
 import { Icon } from '../icons/Icon';
-import { shownTierWords } from '../map/looks';
+import { pairNames, shownTierWords } from '../map/looks';
 import { tileName } from '../panels/hikerInfo';
 import { cardText } from './cardText';
 import styles from './RevealedCard.module.css';
@@ -29,6 +29,8 @@ export function RevealedCard({
   const card = shown && CARDS[shown.cardId];
   if (!tile || !shown || !card) return null;
   const other = shown.alternative ? CARDS[shown.alternative] : undefined;
+  // A pair tile's two games (89-co-op-games.md, section 1).
+  const pair = pairNames(tile);
   // The version's own name (Traffic Crossing…; 49, section 8.2).
   const name = nameFor(card, shown.version);
   const kind =
@@ -55,6 +57,12 @@ export function RevealedCard({
             {label} · TIER {shownTierWords(tile)} · {tileName(tile).toUpperCase()}
           </span>
           <h2 className={styles.name}>{name.toUpperCase()}</h2>
+          {pair && (
+            <span className={styles.pair} data-pair-names>
+              <span>{pair.alone}</span>
+              <span>{pair.together}</span>
+            </span>
+          )}
           {other && <span className={styles.kind}>OR {other.name.toUpperCase()} (CHOICE)</span>}
         </header>
         <div className={styles.body}>

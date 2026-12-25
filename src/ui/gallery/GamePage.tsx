@@ -77,6 +77,7 @@ const CATEGORY_WORD: Readonly<Record<string, string>> = {
   rhythm: 'RHYTHM',
   luck: 'LUCK',
   opportunity: 'OPPORTUNITY',
+  together: 'TOGETHER',
 };
 
 /** A slider's value as it reads: a time in seconds, a level, a count (or the bar's own words). */

@@ -160,6 +160,13 @@ export interface Tile {
     /** Shown without its tier (58, section 4: Always Prepared before II). */
     tierHidden?: true;
   };
+  /**
+   * A pair tile (89-co-op-games.md, section 1), in online hikes only: the co-op
+   * game it plays when hikers of two or more players land in one round.
+   * Otherwise its own card plays. It's kept beside the card, not in it, since
+   * the card may be picked again (a tier lower, or another game) and this stays.
+   */
+  together?: { cardId: string; version?: number };
   /** No card here: a quiet tile (Phase 10.6 difficulty), or a Fire Flower burned it away. */
   quiet?: true;
   /** A plain tile that holds an opportunity, not a challenge (Phase 10.6 difficulty). */
@@ -1951,6 +1958,8 @@ export type DebugOp =
   | { kind: 'openSpace'; tileId: TileId; space: 'choice' | 'challenge' | 'extreme' | 'opportunity' }
   /** Makes a tile a special space (or a plain tile); its card is picked again when someone lands. */
   | { kind: 'setSpecial'; tileId: TileId; special: SpecialSpace | null }
+  /** Makes a tile a pair tile with this co-op game (89-co-op-games.md), beside a challenge of its own. */
+  | { kind: 'setTogether'; tileId: TileId; cardId: string }
   /** Opens reward crates for the hikers on a tile, as if they'd passed a challenge space there. */
   | { kind: 'offerCrates'; tileId: TileId; tier?: number; extreme?: boolean }
   /** Shows the rolled X and Y numbers in the challenge pop-up. */

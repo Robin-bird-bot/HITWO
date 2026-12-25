@@ -14,14 +14,15 @@
  * XP, stats or anything else in a run.
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { listName, MINIGAMES, MINIGAMES_BY_CATEGORY } from '../../minigames/catalog';
+import { listName, MINIGAME_BY_ID, MINIGAMES, TESTING_LIST } from '../../minigames/catalog';
 import { spotHiker, type TestPacks } from '../../minigames/hikers';
 import { PASS_AND_PLAY, pretendHikers, pretendTeams } from '../../minigames/coopTest';
-import type {
-  MinigameInfo,
-  MinigameSetting,
-  MinigameSettings,
-  PickOption,
+import {
+  isCoopGame,
+  type MinigameInfo,
+  type MinigameSetting,
+  type MinigameSettings,
+  type PickOption,
 } from '../../minigames/types';
 import { HikerPortrait } from '../hikers/HikerPortrait';
 import { MinigameIcon } from './MinigameIcon';
@@ -44,7 +45,7 @@ const picked = (s: MinigameSettings, id: string): readonly string[] => {
 
 export function MinigameTesting({ onBack }: { onBack(): void }) {
   const [activeId, setActiveId] = useState('dodge');
-  const active = MINIGAMES.find((m) => m.id === activeId) ?? MINIGAMES[0]!;
+  const active = MINIGAME_BY_ID.get(activeId) ?? MINIGAMES[0]!;
   const [settings, setSettings] = useState<MinigameSettings>(() =>
     readTestingSettings(browserStorage(), active.id),
   );
@@ -73,7 +74,12 @@ export function MinigameTesting({ onBack }: { onBack(): void }) {
     [hikerKey, packs],
   );
   // PASS AND PLAY (72, section 7.4): two pretend players, two hikers each.
-  const coop = useMemo(() => pretendTeams(hikers, settings), [hikers, settings]);
+  // A co-op game has no pass and play: bots play the other hikers (89, section 2).
+  const together = isCoopGame(active);
+  const coop = useMemo(
+    () => (together ? undefined : pretendTeams(hikers, settings)),
+    [hikers, settings, together],
+  );
   const coopHikers = useMemo(() => pretendHikers(hikers, coop), [hikers, coop]);
 
   return (
@@ -91,7 +97,7 @@ export function MinigameTesting({ onBack }: { onBack(): void }) {
           <nav className={styles.list} aria-label="Minigames">
             <span className={styles.label}>MINIGAMES</span>
             <div className={styles.listScroll}>
-              {MINIGAMES_BY_CATEGORY.map((c) => (
+              {TESTING_LIST.map((c) => (
                 <div key={c.id} className={styles.category} role="group" aria-label={c.name}>
                   <span className={styles.categoryName}>{c.name}</span>
                   {c.games.map((m) => (
@@ -137,7 +143,7 @@ export function MinigameTesting({ onBack }: { onBack(): void }) {
                 ))}
 
               <div className={styles.settings}>
-                {[...active.settings, PASS_AND_PLAY]
+                {[...active.settings, ...(together ? [] : [PASS_AND_PLAY])]
                   .filter(
                     (s) =>
                       s.kind === 'range' ||
