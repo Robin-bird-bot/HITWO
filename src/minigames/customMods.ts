@@ -114,6 +114,7 @@ export const NO_LIVES: Readonly<Record<string, string>> = {
   hikerDice: 'double or nothing: nothing is counted',
   campfireSingAlong: 'scored by how well you sing, nothing to lose',
   berryPatch: OUT_ON_CATCH,
+  sortResource: 'a wrong bin costs time: nothing is counted',
   corral: 'a snapped rope puts the hiker out: nothing is counted',
   logjam: TIMED,
   leafSearch: TIMED,

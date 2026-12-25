@@ -1,0 +1,455 @@
+/* Sort Resource (89-sort-t2.png, 89-sort-t4.png), in scene units (320 × 240). */
+
+/* ── The notes: pale paper, ruled ── */
+.notes {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 0 8px;
+  overflow: hidden;
+  border-bottom: 1px solid #1d2918;
+  background: #d3dfaf;
+  color: #1d2918;
+}
+
+.notes[data-touch-look] {
+  padding: 0 5px;
+  border-right: 1px solid #1d2918;
+  border-bottom: 0;
+}
+
+.notesHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 13px;
+}
+
+.notesHead > span {
+  font-size: 5px;
+  color: #52653f;
+}
+
+.notes[data-touch-look] .notesHead > span {
+  font-size: 5.4px;
+  letter-spacing: 0;
+}
+
+.mistakes {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.mistakes > i {
+  width: 5px;
+  height: 5px;
+  border: 0.75px solid #1d2918;
+}
+
+.mistakes > i[data-on] {
+  background: #c8423a;
+}
+
+.notes ul {
+  margin: 0;
+  padding: 0;
+  column-gap: 10px;
+  list-style: none;
+  font: 500 var(--font) / var(--line) var(--font-body);
+  background: repeating-linear-gradient(
+    transparent 0 calc(var(--line) - 0.5px),
+    #bac995 calc(var(--line) - 0.5px) var(--line)
+  );
+}
+
+.notes li {
+  break-inside: avoid;
+  /* A note's second line is set in, so each is told apart. */
+  padding-left: 5px;
+  text-indent: -5px;
+}
+
+.binName {
+  white-space: nowrap;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 1px;
+}
+
+.notes li[data-crossed] {
+  color: #6a7e51;
+  text-decoration: line-through;
+}
+
+.notes li[data-radio] {
+  padding: 0 2px;
+  text-indent: 0;
+  background: #1d2918;
+  color: #d3dfaf;
+  font-family: var(--font-pixel);
+  font-size: calc(var(--font) * 0.86);
+  text-transform: uppercase;
+}
+
+/* ── The tools ── */
+.tray {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  border-bottom: 1px solid #1d2918;
+  background: #2b3a23;
+}
+
+.tray[data-touch-look] {
+  justify-content: center;
+  padding: 0 4px;
+}
+
+.trayName {
+  color: #a0b37d;
+  font: 400 4.6px var(--font-pixel);
+  letter-spacing: 0.05em;
+}
+
+.tray button {
+  position: relative;
+  gap: 3px;
+  height: 14px;
+  padding: 0 5px 0 2px;
+  overflow: hidden;
+}
+
+.tray[data-touch-look] button {
+  flex: 1;
+  height: 23px;
+  padding: 0 3px 0 2px;
+  font-size: 5.4px;
+  letter-spacing: 0;
+  white-space: normal;
+}
+
+.tray button[aria-pressed='true'] {
+  border-color: #e9b44c;
+  background: #52653f;
+}
+
+.tray button[data-cooling] {
+  color: #859a66;
+}
+
+.tray button[data-cooling] .tool {
+  opacity: 0.5;
+}
+
+.tool {
+  flex: none;
+  border-radius: 1px;
+  background: #a0b37d;
+}
+
+.cool {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 1.5px;
+  background: #bac995;
+}
+
+.trayHint {
+  margin-left: auto;
+  color: #a0b37d;
+  font: 400 5px var(--font-body);
+}
+
+/* ── The table ── */
+.table {
+  position: absolute;
+  background: repeating-linear-gradient(#6a7e51 0 14px, #5d7047 14px 15px);
+}
+
+.table[data-armed] {
+  cursor: crosshair;
+}
+
+.thing {
+  position: absolute;
+  width: var(--size);
+  height: var(--size);
+  margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
+  cursor: grab;
+  transition:
+    left 0.22s ease-out,
+    top 0.22s ease-out;
+}
+
+.thing > svg {
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 1px 0 rgba(17, 26, 16, 0.45));
+}
+
+.thing[data-held] {
+  z-index: 4;
+  cursor: grabbing;
+  transition: none;
+}
+
+/* Sorted: into its bin, or off to someone else's. */
+.thing[data-going] {
+  z-index: 3;
+  opacity: 0;
+  transition:
+    left 0.3s ease-in,
+    top 0.3s ease-in,
+    opacity 0.15s ease 0.27s;
+}
+
+.thing[data-going='away'] {
+  translate: 0 -12px;
+  transition:
+    translate 0.35s ease-in,
+    opacity 0.35s ease;
+}
+
+.thing[data-going='away']::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 1.5px solid var(--c);
+  border-radius: 50%;
+}
+
+/* Under the lamp. */
+.thing[data-glows]::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -5px;
+  border-radius: 50%;
+  background: radial-gradient(#f4f8dc 25%, rgba(244, 248, 220, 0) 70%);
+}
+
+/* Someone points at it. */
+.ring {
+  position: absolute;
+  inset: -4px;
+  border: 1.75px solid var(--c);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 0.75px #111a10,
+    inset 0 0 0 0.75px #111a10;
+  animation: ring 0.55s ease-in-out infinite alternate;
+}
+
+@keyframes ring {
+  to {
+    transform: scale(1.14);
+  }
+}
+
+.found,
+.name {
+  position: absolute;
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+  border-radius: 1.5px;
+  background: #1d2918;
+  color: #d3dfaf;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.found {
+  top: calc(100% - 1px);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 3px 1px 1px;
+  font: 400 4.8px var(--font-pixel);
+}
+
+.name {
+  bottom: calc(100% + 1px);
+  display: none;
+  padding: 1px 4px;
+  font: 500 5px/1.3 var(--font-body);
+}
+
+.thing[data-edge='left'] :is(.found, .name) {
+  left: 0;
+  transform: none;
+}
+
+.thing[data-edge='right'] :is(.found, .name) {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+.thing:hover .name,
+.thing[data-held] .name {
+  display: block;
+}
+
+.thing[data-going] .name,
+.thing[data-going] .found {
+  display: none;
+}
+
+/* ── The bins ── */
+.bin {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #111a10;
+  border-radius: 2px;
+  background: #3c4e2f;
+  transition: transform 0.12s ease;
+}
+
+.lid {
+  flex: none;
+  display: grid;
+  place-items: center;
+  height: var(--lid);
+  border-bottom: 1px solid #111a10;
+  background: var(--c);
+  color: #111a10;
+  font: 400 6.4px var(--font-pixel);
+  letter-spacing: 0.04em;
+}
+
+.crate {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-end;
+  justify-content: center;
+  gap: 1px;
+  padding: 1px;
+  overflow: hidden;
+  background: repeating-linear-gradient(#3c4e2f 0 5px, #2b3a23 5px 6px);
+}
+
+.bin[data-lit] {
+  transform: translateY(-3px);
+  box-shadow: 0 0 0 1.5px #f1eadb;
+}
+
+.bin[data-wrong] {
+  animation: shake 0.4s ease;
+}
+
+.bin[data-wrong] .lid {
+  background: #c8423a;
+}
+
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(-2.5px);
+  }
+  40%,
+  80% {
+    transform: translateX(2.5px);
+  }
+}
+
+/* ── Where the rest goes ── */
+.answers {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  top: 22px;
+  bottom: 0;
+  box-sizing: border-box;
+  padding: 7px 9px;
+  background: #1d2918;
+  color: #d3dfaf;
+}
+
+.answers h3 {
+  margin: 0 0 5px;
+  color: #e2685a;
+  font: 400 11px var(--font-pixel);
+}
+
+.answers ul {
+  display: grid;
+  gap: 3px 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.answers[data-many] ul {
+  grid-template-columns: 1fr 1fr;
+}
+
+.answers li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.answers li > svg {
+  flex: none;
+}
+
+.answers p {
+  flex: 1;
+  margin: 0;
+  font: 400 4.7px/1.25 var(--font-body);
+}
+
+.answers[data-few] ul {
+  row-gap: 7px;
+}
+
+.answers[data-few] p {
+  font-size: 6px;
+}
+
+.answers p b {
+  font: 400 0.85em var(--font-pixel);
+  text-transform: uppercase;
+}
+
+.answerBin {
+  flex: none;
+  min-width: 26px;
+  padding: 1.5px 3px;
+  border-radius: 1.5px;
+  color: #111a10;
+  font: 400 5px var(--font-pixel);
+  text-align: center;
+}
+
+.answers[data-brief] ul {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 9px 6px;
+}
+
+.answers[data-brief] .answerBin {
+  font-size: 6.6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thing,
+  .thing[data-going],
+  .bin {
+    transition: none;
+  }
+
+  .ring,
+  .bin[data-wrong] {
+    animation: none;
+  }
+}

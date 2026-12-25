@@ -5,7 +5,7 @@
  * games' source and finds each `PhoneScheme` object's `game: '<id>'`.
  */
 import { describe, expect, it } from 'vitest';
-import { MINIGAMES } from '../../../minigames/catalog';
+import { COOP_GAMES, MINIGAMES } from '../../../minigames/catalog';
 
 const SOURCES = import.meta.glob<string>('../**/*.{ts,tsx}', {
   query: '?raw',
@@ -34,12 +34,12 @@ describe('every minigame on a phone (section 8)', () => {
 
   it('every catalog id has a PHONE scheme', () => {
     const ids = schemeIds();
-    const missing = MINIGAMES.map((m) => m.id).filter((id) => !ids.has(id));
+    const missing = [...MINIGAMES, ...COOP_GAMES].map((m) => m.id).filter((id) => !ids.has(id));
     expect(missing).toEqual([]);
   });
 
   it('every scheme is a catalog id', () => {
-    const known = new Set(MINIGAMES.map((m) => m.id));
+    const known = new Set([...MINIGAMES, ...COOP_GAMES].map((m) => m.id));
     expect([...schemeIds()].filter((id) => !known.has(id))).toEqual([]);
   });
 });

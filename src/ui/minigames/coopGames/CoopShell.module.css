@@ -1,0 +1,43 @@
+/* The co-op games' screen, in scene units (320 × 240). */
+
+.count {
+  margin-right: 3px;
+  white-space: nowrap;
+}
+
+.toast,
+.end {
+  position: absolute;
+  left: 50%;
+  z-index: 6;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.toast {
+  top: 26px;
+  padding: 1.5px 6px;
+  font-size: 5px;
+  letter-spacing: 0;
+  white-space: nowrap;
+  animation: drop 0.2s ease-out;
+}
+
+.end {
+  top: 104px;
+  padding: 8px 16px;
+  font-size: 11px;
+}
+
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}

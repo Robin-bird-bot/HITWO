@@ -114,10 +114,20 @@ export function withPlayers(
   // A co-op game is only ever played together: it says so itself, and here who's in it (89, section 1).
   if (info.players) {
     const names = nameOf ? [turns.map((t) => nameOf(t.seat).toUpperCase()).join(', ')] : [];
+    // Its numbers go by players, whoever's hikers ride along: one hiker for each.
+    const each = (s: MinigameSettings): MinigameSettings => ({
+      ...s,
+      hikers: turns.flatMap((t) => t.hikers.slice(0, 1)),
+    });
     return {
       ...popup,
+      howToPlay: (s) => popup.howToPlay(each(s)),
+      rules: (s) => popup.rules(each(s)),
+      ...(popup.phoneHowToPlay ? { phoneHowToPlay: (s) => popup.phoneHowToPlay!(each(s)) } : {}),
+      ...(popup.phoneRules ? { phoneRules: (s) => popup.phoneRules!(each(s)) } : {}),
+      bars: (s) => popup.bars(each(s)),
       chips: (s) => {
-        const [tag, ...rest] = popup.chips(s);
+        const [tag, ...rest] = popup.chips(each(s));
         return [...(tag ? [tag] : []), ...names, ...rest];
       },
     };

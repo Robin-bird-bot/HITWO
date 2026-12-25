@@ -16,7 +16,7 @@ import { emptyPassList, makePass, type TrailPass } from '../../store/passes';
 import { GALLERY_CHOICES, MENU_BUTTONS, menuStep } from '../menu/menuFlow';
 import { MenuScreen } from '../menu/MenuScreen';
 import { DodgePage } from './DodgePage';
-import { CREATURE_LOCKED, galleryHikers, START_PLACE } from './gallery';
+import { CREATURE_LOCKED, galleryHikers, GRID_TILES, START_PLACE } from './gallery';
 import { GalleryChooser } from './GalleryChooser';
 import { GalleryMode } from './GalleryMode';
 import { GalleryWindow } from './GalleryWindow';
@@ -243,7 +243,7 @@ describe('the minigames window', () => {
     expect(html).toContain('data-tile="game:dodge"');
     expect(html).not.toContain('aria-label="Bee Attack!"');
     // A tile for every card and version but Dodge's.
-    const main = GALLERY_TILES.filter((t) => t.family !== 'dodge');
+    const main = GRID_TILES.filter((t) => t.family !== 'dodge');
     expect(count(html, 'data-tile=')).toBe(main.length);
     expect(html).toMatch(/aria-pressed="false"[^>]*>DODGE<b>14<\/b>/);
   });

@@ -8,6 +8,34 @@
  * The spec gives no punishments, so each has one from the short list
  * (24-challenges-reset.md, section 2). TODO(wyatt): pick them after playing.
  */
-import type { ChallengeDef } from '../engine/challenges/types';
+import type { ChallengeDef, Effect } from '../engine/challenges/types';
+import { listed, P } from './cardBuilders';
 
-export const COOP_CARDS: readonly ChallengeDef[] = [];
+/** One co-op game's card: on any tile, from Tier I (the tile gives the tier). */
+const coop = (input: {
+  name: string;
+  game: string;
+  penalty: readonly Effect[];
+  penaltyText: string;
+}): ChallengeDef =>
+  listed({
+    name: input.name,
+    art: false,
+    tier: 1,
+    nodes: 'any',
+    scope: 'each',
+    cost: [],
+    costText: [],
+    penalty: input.penalty,
+    penaltyText: [input.penaltyText],
+    minigame: { game: input.game },
+  });
+
+export const COOP_CARDS: readonly ChallengeDef[] = [
+  coop({
+    name: 'Sort Resource',
+    game: 'sortResource',
+    penalty: [P.random],
+    penaltyText: 'If failed: lose {x} random resources.',
+  }),
+];
