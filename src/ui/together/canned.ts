@@ -7,6 +7,7 @@ import type { PlayerCard } from '../../net/protocol';
 import type { CannedDetails } from './useDetails';
 import { PRETEND_NAME, PRETEND_PORTRAIT } from '../../net/pretend';
 import type { RoomCode } from '../../net/roomCode';
+import { DEFAULT_SETUP, newSettings } from '../../net/roomSettings';
 import { initialSession, type Seat, type SessionState } from '../../net/session';
 
 export const CANNED = [
@@ -95,6 +96,8 @@ export function cannedState(
   });
   const mine = seat(card, null, null);
   const theirs = { ...seat(other, 'lan', 9), conn: 1 };
+  /** The settings board, for so many players. */
+  const board = (players: number) => newSettings(DEFAULT_SETUP, players);
   switch (show) {
     case 'pick':
       return s;
@@ -143,7 +146,7 @@ export function cannedState(
     case 'connectingStill':
       return { ...typed, ...found, screen: 'connecting', joinStep: 'still' };
     case 'lobby':
-      return { ...host, ...linked, screen: 'lobby', other, seats: [mine, theirs] };
+      return { ...host, ...linked, screen: 'lobby', other, seats: [mine, theirs], board: board(2) };
     case 'lobbyJoiner':
       return {
         ...joiner,
@@ -154,6 +157,7 @@ export function cannedState(
         other,
         seats: [seat(other, null, null), seat(card, 'lan', 9)],
         mySeat: 1,
+        board: board(2),
       };
     case 'lobbyFull':
       return {
@@ -162,9 +166,10 @@ export function cannedState(
         screen: 'lobby',
         other,
         seats: [mine, theirs, seat(THIRD, 'internet', 48), seat(FOURTH, 'relay', 96)],
+        board: board(4),
       };
     case 'lobbyEmpty':
-      return { ...host, screen: 'lobby', other: null, seats: [mine] };
+      return { ...host, screen: 'lobby', other: null, seats: [mine], board: board(1) };
     case 'lostLobby':
       return { ...host, ...dropped, screen: 'lost', lostOver: 'lobby', other };
     case 'lost':

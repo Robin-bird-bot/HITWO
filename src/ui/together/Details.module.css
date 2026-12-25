@@ -1,6 +1,6 @@
 /* The Details panel (65-play-together-fix.md, section 5), in the Play Together screens' style. */
 .details {
-  margin-top: 2vh;
+  margin-top: var(--details-gap, 2vh);
   font-family: var(--font-pixel);
 }
 

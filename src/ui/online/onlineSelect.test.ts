@@ -9,15 +9,15 @@ import { BALANCE } from '../../config/balance';
 import { TREES_BY_HIKER } from '../../content/trails/trees';
 import { applySelect, newSelect, type SelectShared } from '../../net/selectRules';
 import {
-  canGiveSpot,
-  GIVE_HINT,
   hasThem,
   mergeStarts,
   mineOp,
   onlineButton,
+  NO_HIKER,
   READY,
   START_HIKE,
   takenName,
+  theirEmpty,
   theirName,
   waitingForName,
 } from './onlineSelect';
@@ -44,11 +44,9 @@ const ready = (s: SelectShared, seat: number) =>
 
 describe('the words (87-89-game-text.md, "Hiker Select")', () => {
   it('are used exactly', () => {
-    // `pickingHowHard` goes with How Hard?, which moves to the settings board (section 2.3).
-    for (const w of [hasThem('{NAME}'), waitingForName('{NAME}'), READY, START_HIKE]) {
+    for (const w of [hasThem('{NAME}'), waitingForName('{NAME}'), READY, START_HIKE, NO_HIKER]) {
       expect(gameText).toContain(`\`${w}\``);
     }
-    expect(gameText).toContain(GIVE_HINT);
   });
 });
 
@@ -63,16 +61,17 @@ describe('whose spots, and who has whom', () => {
     expect(takenName({ seat: 1, players, shared: s }, A)).toBeNull();
   });
 
-  it('only the host gives a spot, only with 3 players, only one of two', () => {
-    // Wyatt has spots 1 and 2, Mom 3, Ellie 4.
-    expect([0, 1, 2, 3].map((i) => canGiveSpot({ seat: 0, shared: s }, i))).toEqual([
-      true,
-      true,
-      false,
-      false,
-    ]);
-    expect(canGiveSpot({ seat: 1, shared: s }, 0)).toBe(false);
-    expect(canGiveSpot({ seat: 0, shared: newSelect(['orange', 'blue']) }, 0)).toBe(false);
+  it('the spots are the settings board’s boxes; an empty box is nobody’s', () => {
+    const boxes = newSelect(['orange', 'blue'], [0, 1, 1, null]);
+    const mom = { seat: 1, players, shared: boxes };
+    expect([0, 1, 2, 3].map((i) => theirName(mom, i))).toEqual(['Wyatt', null, null, '']);
+    expect(theirEmpty('')).toBe('NO HIKER');
+    expect(theirEmpty('Mom')).toBe('WAITING FOR MOM…');
+    const full = put(boxes, 1, A, B);
+    expect(full.party).toEqual([null, A, B, null]);
+    // Nobody fills a spot that isn't there.
+    const op = { op: 'mine' as const, party: [C, null, null, D], starts: {} };
+    expect(applySelect(full, 0, op, []).party).toEqual([C, A, B, null]);
   });
 
   it('sends only my own spots, and only when something changed', () => {

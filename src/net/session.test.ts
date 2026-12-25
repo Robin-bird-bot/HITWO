@@ -16,6 +16,7 @@ import {
   canStartHike,
   createSession,
   initialSession,
+  noHiker,
   posDue,
   reduce,
   shownSelect,
@@ -163,6 +164,23 @@ function inbox(t: Transport): Msg[] {
   t.onMessage((m) => got.push(m));
   return got;
 }
+
+const [A, B, C, D] = BALANCE.keys.openFromStart as [string, string, string, string];
+/** A Locked hiker, and one nobody else is a version of. */
+const LOCKED = readyHikerIds().find(
+  (id) => lockOf(id, [], false) === 'locked' && !blockedBy([A, B, C], id),
+)!;
+const treeOf = (id: string) => TREES_BY_HIKER.get(id)!.trees[0]!.id;
+/** This player's own spots, filled in order, with each hiker's first path. */
+const mine = (s: Session, ...ids: string[]) => {
+  const now = shownSelect(s.get())!;
+  const party = [...now.party];
+  spotsOf(now, s.get().mySeat).forEach((spot, i) => (party[spot] = ids[i] ?? null));
+  const starts = Object.fromEntries(
+    ids.filter((id) => TREES_BY_HIKER.has(id)).map((id) => [id, treeOf(id)]),
+  );
+  s.select({ op: 'mine', party, starts });
+};
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -322,6 +340,90 @@ describe('a full room, and another version', () => {
   });
 });
 
+describe('the Trailhead (section 2.3)', () => {
+  it('the host waits there alone, and START HIKE needs someone else', () => {
+    const host = make(WYATT, memoryNet().links);
+    host.act('host');
+    host.act('toTrailhead');
+    expect(host.get()).toMatchObject({ screen: 'lobby', other: null });
+    expect(host.get().board!.boxes).toEqual([0, 0, null, null]);
+    host.act('startHike');
+    expect(host.get().screen).toBe('lobby');
+  });
+
+  it('a joiner sees the host’s board as it stands, and each change with what it was', async () => {
+    const { host, joiners } = await room('Mom');
+    const mom = joiners[0]!;
+    expect(mom.get().board).toEqual(host.get().board);
+    host.board({ set: 'level', level: 'hard' });
+    await wait();
+    expect(mom.get().board!.level).toBe('hard');
+    expect(mom.get().boardNews).toEqual({ n: 1, news: { kind: 'level', level: 'hard' } });
+    // Only the host changes them.
+    mom.board({ set: 'level', level: 'easy' });
+    await wait();
+    expect(host.get().board!.level).toBe('hard');
+    expect(mom.get().board!.level).toBe('hard');
+  });
+
+  it('the boxes follow who comes and goes', async () => {
+    const { host, joiners } = await room('Mom', 'Ellie');
+    expect(host.get().board!.boxes).toEqual([0, 0, 1, 2]);
+    joiners[0]!.act('leave');
+    await wait();
+    expect(host.get().board!.boxes).toEqual([0, 0, 1, 1]);
+    expect(joiners[1]!.get().board!.boxes).toEqual([0, 0, 1, 1]);
+    expect(joiners[1]!.get().mySeat).toBe(1);
+  });
+
+  it('a color from the tent shows everywhere; one that’s taken is refused, by whom', async () => {
+    const { host, joiners } = await room('Mom', 'Ellie');
+    const [mom, ellie] = joiners as [Session, Session];
+    mom.color('teal');
+    host.color('purple');
+    await wait();
+    for (const s of [host, mom, ellie]) {
+      expect(
+        s
+          .get()
+          .seats.map((x) => x.card.colorId)
+          .slice(0, 2),
+      ).toEqual(['purple', 'teal']);
+    }
+    expect(mom.get().me.colorId).toBe('teal');
+    ellie.color('teal');
+    expect(ellie.get().clash).toEqual({ n: 1, seat: 1 });
+    // Two at once: the first to reach the host has it.
+    mom.color('green');
+    ellie.color('green');
+    await wait();
+    expect(host.get().seats[1]!.card.colorId).toBe('green');
+    expect(host.get().seats[2]!.card.colorId).not.toBe('green');
+    expect(ellie.get().clash).toEqual({ n: 2, seat: 1 });
+  });
+
+  it('a hiker from the Trading Post can be picked after', async () => {
+    const { host, joiners } = await room('Mom');
+    joiners[0]!.pass([LOCKED], ['blue', 'teal']);
+    await wait();
+    host.act('startHike');
+    await wait();
+    mine(joiners[0]!, LOCKED);
+    await wait();
+    expect(host.get().select!.party[2]).toBe(LOCKED);
+  });
+
+  it('the camp’s messages go to the camp, with whose they are, and only from the room', async () => {
+    const { net, host, joiners, code } = await room('Mom');
+    const got: [string, number][] = [];
+    host.onCamp((m, seat) => got.push([m.t, seat]));
+    joiners[0]!.send(0, { t: 'kick', vx: 1, vy: 0 });
+    net.raw(code).send({ t: 'kick', vx: 9, vy: 0 });
+    await wait();
+    expect(got).toEqual([['kick', 1]]);
+  });
+});
+
 describe('lost, and leaving', () => {
   it('5 s of silence is lost, over whatever was showing', async () => {
     const net = memoryNet();
@@ -335,7 +437,17 @@ describe('lost, and leaving', () => {
     await wait(T.lostAfterSec * 1000 - 1500);
     expect(host.get().screen).toBe('lobby');
     await wait(2000);
-    expect(host.get()).toMatchObject({ screen: 'lost', lostOver: 'lobby', conn: null, other: MOM });
+    // At the Trailhead the host waits there again (87, section 2.3).
+    expect(host.get()).toMatchObject({ screen: 'lobby', conn: null, other: null });
+    expect(names(host)).toEqual(['Wyatt']);
+
+    // In the test it's over what was showing.
+    const next = net.raw(host.get().code!);
+    next.send(helloOf(MOM, SPOTS));
+    await wait();
+    host.act('start');
+    await wait(T.lostAfterSec * 1000 + 600);
+    expect(host.get()).toMatchObject({ screen: 'lost', lostOver: 'test', conn: null, other: MOM });
 
     // TRY AGAIN: the host waits again with the same code.
     const code = host.get().code;
@@ -680,22 +792,6 @@ describe('up to four players (87-online-co-op.md, section 2)', () => {
 });
 
 describe('Hiker Select, on every device (section 3)', () => {
-  const [A, B, C, D] = BALANCE.keys.openFromStart as [string, string, string, string];
-  /** A Locked hiker, and one nobody else is a version of. */
-  const LOCKED = readyHikerIds().find(
-    (id) => lockOf(id, [], false) === 'locked' && !blockedBy([A, B, C], id),
-  )!;
-  const treeOf = (id: string) => TREES_BY_HIKER.get(id)!.trees[0]!.id;
-  /** This player's own spots, filled in order, with each hiker's first path. */
-  const mine = (s: Session, ...ids: string[]) => {
-    const now = shownSelect(s.get())!;
-    const party = [...now.party];
-    spotsOf(now, s.get().mySeat).forEach((spot, i) => (party[spot] = ids[i] ?? null));
-    const starts = Object.fromEntries(
-      ids.filter((id) => TREES_BY_HIKER.has(id)).map((id) => [id, treeOf(id)]),
-    );
-    s.select({ op: 'mine', party, starts });
-  };
   const setup = async (...who: string[]) => {
     const r = await room(...who);
     r.host.act('startHike');
@@ -721,6 +817,23 @@ describe('Hiker Select, on every device (section 3)', () => {
         expect(s.get().select!.owners).toEqual(owners);
       }
     }
+  });
+
+  it('the spots are the settings board’s boxes, and everyone needs one', async () => {
+    const { host, joiners } = await room('Mom');
+    // Hiker 2 to Mom, Hiker 4 empty.
+    host.board({ set: 'box', box: 1 });
+    host.board({ set: 'box', box: 3 });
+    host.act('startHike');
+    await wait();
+    expect(joiners[0]!.get().select!.owners).toEqual([0, 1, 1, null]);
+    host.act('toLobby');
+    await wait();
+    // Hiker 1 goes to Mom too: Wyatt has none, so it can't start.
+    host.board({ set: 'box', box: 0 });
+    host.act('startHike');
+    expect(host.get().screen).toBe('lobby');
+    expect(noHiker(host.get())).toEqual([0]);
   });
 
   it('a pick shows on every device, and the first to take a hiker keeps them', async () => {
@@ -764,7 +877,7 @@ describe('Hiker Select, on every device (section 3)', () => {
     expect(host.get().select!.party[2]).toBe(LOCKED);
   });
 
-  it('READY from everyone, then How Hard?; changing hikers takes READY back', async () => {
+  it('READY from everyone, then the hike; changing hikers takes READY back', async () => {
     const { host, joiners } = await setup('Mom');
     const mom = joiners[0]!;
     mine(host, A);
@@ -779,17 +892,17 @@ describe('Hiker Select, on every device (section 3)', () => {
     mine(mom, C);
     await wait();
     expect(allReady(host.get().select!)).toBe(false);
-    host.select({ op: 'stage', stage: 'level' });
+    host.select({ op: 'stage', stage: 'going' });
     expect(host.get().select!.stage).toBe('hikers');
     mom.select({ op: 'ready', on: true });
     await wait();
     // Only the host goes on.
-    mom.select({ op: 'stage', stage: 'level' });
+    mom.select({ op: 'stage', stage: 'going' });
     await wait();
     expect(host.get().select!.stage).toBe('hikers');
-    host.select({ op: 'stage', stage: 'level' });
+    host.select({ op: 'stage', stage: 'going' });
     await wait();
-    expect(mom.get().select!.stage).toBe('level');
+    expect(mom.get().select!.stage).toBe('going');
   });
 
   it('the pretend player picks its hikers and gets ready', async () => {

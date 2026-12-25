@@ -55,6 +55,7 @@ export function MultiWindow({
           className={styles.mode}
           style={{ '--c': '#3E7F8C' } as CSSProperties}
           data-together=""
+          aria-label="Play Together"
           onClick={onTogether}
         >
           <span className={styles.ic}>
@@ -62,10 +63,10 @@ export function MultiWindow({
           </span>
           <span className={styles.txt}>
             <b>Play Together</b>
-            <small>Two to four players, each on their own device.</small>
+            <small>2 to 4 players, each on their own device.</small>
           </span>
           <span className={`${styles.pix} ${styles.side}`}>
-            HOST OR JOIN <Tri dir="right" />
+            ONLINE <Tri dir="right" />
           </span>
         </button>
       </div>

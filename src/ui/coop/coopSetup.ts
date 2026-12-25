@@ -110,11 +110,11 @@ export function eachHasHiker(
   return has(0) && has(1);
 }
 
-/** The spots' colors: each spot wears its player's. */
+/** The spots' colors: each spot wears its player's (online, one that's nobody's is never worn). */
 export const spotColorsOf = (
-  owners: readonly PlayerIndex[],
+  owners: readonly (PlayerIndex | null)[],
   colors: readonly PlayerColorId[],
-): PlayerColorId[] => owners.map((o) => colors[o] ?? 'orange');
+): PlayerColorId[] => owners.map((o) => (o === null ? null : colors[o]) ?? 'orange');
 
 /** The run's hikers with their players: `startingParty` skips empty spots, so each is found by its spot. */
 export function withPlayers(

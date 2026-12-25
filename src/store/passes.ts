@@ -17,7 +17,11 @@ import {
   type HikeLength,
 } from '../config/difficulty';
 import { BIOME_IDS } from '../content/biomes';
-import { DEFAULT_PLAYER_COLORS, type PlayerColorId } from '../content/playerColors';
+import {
+  isPlayerColorId,
+  DEFAULT_PLAYER_COLORS,
+  type PlayerColorId,
+} from '../content/playerColors';
 import { openHikerIds } from '../content/hikerLocks';
 import { isPackId, RETIRED_CHOICE_PACKS, type PackId } from '../content/packs';
 import { ROSTER } from '../content/roster';
@@ -322,6 +326,8 @@ export interface PassStyle {
    * are gone (19.2).
    */
   colors: PlayerColorId[];
+  /** The color picked in the tent at the Trailhead (87-online-co-op.md, section 2.3). */
+  roomColor?: PlayerColorId;
 }
 
 /**
@@ -785,6 +791,8 @@ function readStyle(v: unknown, cosmetics: readonly string[]): PassStyle {
     const pick = str(o[k]);
     if (pick) style[k] = pick;
   }
+  const room = str(o.roomColor);
+  if (room && isPlayerColorId(room) && ownsColor(has, room)) style.roomColor = room;
   return style;
 }
 

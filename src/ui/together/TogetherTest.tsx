@@ -41,7 +41,7 @@ import { PixelScreen } from '../minigames/PixelScreen';
 import { useMinigameColor } from '../minigames/useMinigameColor';
 import { StageContext } from '../stage/StageContext';
 import { STAGE_HEIGHT, STAGE_WIDTH, type StageFit } from '../stage/fitStage';
-import { Bars } from './TogetherScreens';
+import { Bars } from './Bars';
 import {
   linkLine,
   moveLine,

@@ -23,6 +23,7 @@ import {
 import type { TrailPass } from '../../store/passes';
 import { usePasses } from '../app/gameStore';
 import { debugEnabled } from '../debug/debugEnabled';
+import { openLevelsNow } from '../levels/openLevels';
 import type { OnlineHike } from '../online/onlineHike';
 import { OnlineSetup } from '../online/OnlineSetup';
 import { onlineStore, useOnlineRoom } from '../online/onlineStore';
@@ -32,6 +33,9 @@ import { openAddress, togetherParams, type TogetherParams } from './togetherRout
 import { cardOf, PRETEND_COLORS, showsTest, unlockedOf } from './togetherState';
 import { TogetherScreens } from './TogetherScreens';
 import { TogetherTest } from './TogetherTest';
+import { CannedTrailhead } from './trailhead/CannedTrailhead';
+import { hostSetup } from './trailhead/hostSetup';
+import { Trailhead } from './trailhead/Trailhead';
 
 const here = () => (typeof window === 'undefined' ? null : openAddress(window.location));
 
@@ -62,6 +66,7 @@ export function PlayTogether({
         debug={debug}
         address={address}
         lit={params.hover}
+        pass={active}
         details={params.details}
         onClose={onClose}
       />
@@ -111,6 +116,7 @@ function LiveTogether({
   const [unlocked] = useState(() => unlockedOf(pass, debug));
   // The Gallery's own hikers as they are now (the Gallery says when they change).
   const [picks] = useState(() => pass?.record.galleryHikers ?? []);
+  const [setup] = useState(() => (pass ? hostSetup(pass, openLevelsNow()) : undefined));
   // The room is the app's (onlineStore.ts): it goes on into the hike when these screens close.
   useEffect(() => {
     onlineStore.open({
@@ -119,10 +125,11 @@ function LiveTogether({
       unlocked,
       pass: pass?.id ?? '',
       picks,
+      ...(setup ? { setup } : {}),
       pretend,
     });
     return () => onlineStore.release();
-  }, [me, unlocked, picks, pretend, pass?.id]);
+  }, [me, unlocked, picks, setup, pretend, pass?.id]);
   const state = useOnlineRoom();
   const session = onlineStore.get();
   if (!state || !session) {
@@ -177,8 +184,10 @@ function LiveRoom({
   // Esc: a step back; on the first screen, back to the menu.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // Hiker Select and How Hard? have their own Esc.
-      if (e.key !== 'Escape' || session.get().screen === 'select') return;
+      // Hiker Select has its own Esc; at the Trailhead it only shuts windows
+      // (one press too many mustn't close the room: LEAVE does that).
+      const at = session.get().screen;
+      if (e.key !== 'Escape' || at === 'select' || at === 'lobby') return;
       e.preventDefault();
       if (session.get().screen === 'pick') onClose();
       else session.act('leave');
@@ -211,6 +220,7 @@ function LiveRoom({
     [session, pass],
   );
 
+  const camp = onlineStore.camp();
   if (state.screen === 'select') {
     return <OnlineSetup state={state} session={session} pass={pass} onHike={onHike} />;
   }
@@ -222,7 +232,21 @@ function LiveRoom({
       act={act}
       type={session.type}
       onClose={onClose}
-      onGallery={onGallery}
+      trailhead={(box) =>
+        camp && (
+          <Trailhead
+            state={state}
+            camp={camp}
+            pass={pass}
+            box={box}
+            act={act}
+            onBoard={session.board}
+            onColor={session.color}
+            onPass={session.pass}
+            onGallery={onGallery}
+          />
+        )
+      }
       test={
         showsTest(state) ? (
           <TogetherTest
@@ -246,6 +270,7 @@ function CannedTogether({
   address,
   lit,
   details,
+  pass,
   onClose,
 }: {
   show: Canned;
@@ -256,6 +281,7 @@ function CannedTogether({
   lit: 'host' | 'join' | null;
   /** The Details panel open (`details=1`). */
   details: boolean;
+  pass: TrailPass | null;
   onClose(): void;
 }) {
   const state = cannedState(show, me.card, me.colors);
@@ -277,6 +303,7 @@ function CannedTogether({
       act={() => undefined}
       type={setTyped}
       onClose={onClose}
+      trailhead={(box) => <CannedTrailhead state={state} pass={pass} box={box} />}
     />
   );
 }

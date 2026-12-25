@@ -10,7 +10,7 @@ import { useFocusOnOpen } from '../app/useFocusOnOpen';
 import styles from './parchment.module.css';
 
 interface ParchWindowProps {
-  kicker: string;
+  kicker: ReactNode;
   /** The kicker's color. */
   kickerColor?: string;
   title: string;

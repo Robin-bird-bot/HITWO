@@ -1,0 +1,470 @@
+/* The Trailhead (87-online-co-op.md, section 2.3; docs/mockups/dec24/87-lobby.png). Window pixels. */
+
+.camp {
+  --side: 312px;
+  --gap: 16px;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gap);
+  box-sizing: border-box;
+  padding: calc(16px + var(--safe-top)) calc(18px + var(--safe-right))
+    calc(16px + var(--safe-bottom)) calc(18px + var(--safe-left));
+  background: #0d140b;
+}
+
+/* ── The clearing: 4 to 3, as big as fits beside the panel ── */
+.scene {
+  --h: min(
+    100vh - 32px - var(--safe-top) - var(--safe-bottom),
+    (100vw - 36px - var(--side) - var(--gap) - var(--safe-left) - var(--safe-right)) * 0.75
+  );
+  position: relative;
+  flex: none;
+  height: calc(var(--h));
+  width: calc(var(--h) * 4 / 3);
+  box-sizing: border-box;
+  overflow: hidden;
+  background: #111a10;
+  border: 2px solid #3c4e2f;
+  border-radius: 8px;
+}
+.scene canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  cursor: pointer;
+  touch-action: none;
+}
+.words {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.tag {
+  position: absolute;
+  translate: -50% -50%;
+  /* The words grow with the picture, and never get too small to read. */
+  font: 400 max(13px, calc(var(--h) / 60)) / 1.2 var(--font-pixel);
+  white-space: nowrap;
+  color: #d3dfaf;
+}
+.tag[data-kind='sign'] {
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 0 #111a10;
+}
+.tag[data-kind='name'] {
+  padding: 2px 6px 1px;
+  font-size: max(13px, calc(var(--h) / 64));
+  background: rgba(17, 26, 16, 0.78);
+  border-radius: 3px;
+}
+.tag[data-kind='hint'] {
+  z-index: 1;
+  padding: 3px 8px 2px;
+  color: #1d2918;
+  background: #bac995;
+  border-radius: 3px;
+}
+.tag[data-kind='bubble'] {
+  z-index: 2;
+  padding: 3px 9px 2px;
+  font-size: max(14px, calc(var(--h) / 52));
+  color: #1d2918;
+  background: #d3dfaf;
+  border: 2px solid #1d2918;
+  border-radius: 6px;
+}
+.tag[data-kind='board'] {
+  padding: 3px 8px 2px;
+  font-size: max(12px, calc(var(--h) / 68));
+  line-height: 1.4;
+  text-align: center;
+  color: #1d2918;
+  background: #bac995;
+  border: 1px solid #1d2918;
+  border-radius: 3px;
+}
+.tag[data-kind='board'][data-faded] {
+  opacity: 0.25;
+}
+.tag[data-kind='board'] i {
+  display: block;
+  font-style: normal;
+}
+.tag[data-kind='bang'] {
+  z-index: 2;
+  width: 28px;
+  height: 28px;
+  font: 400 20px/28px var(--font-callout);
+  text-align: center;
+  color: #1d2918;
+  background: #e9b44c;
+  border: 2px solid #1d2918;
+  border-radius: 50%;
+}
+.tag[data-kind='find'] {
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 17px;
+  text-shadow:
+    0 2px 0 #111a10,
+    0 -1px 0 #111a10,
+    1px 0 0 #111a10,
+    -1px 0 0 #111a10;
+}
+.tag[data-kind='find'] img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+}
+.tag[data-kind='item'] {
+  z-index: 2;
+  padding: 3px;
+  background: #d3dfaf;
+  border: 2px solid #1d2918;
+  border-radius: 6px;
+}
+.tag[data-kind='item'] img {
+  display: block;
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+}
+
+/* The top line: over an open window too. */
+.toasts {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 27%;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.toasts[data-high] {
+  top: 8px;
+}
+.toasts span {
+  padding: 5px 13px 3px;
+  font: 400 19px/1.2 var(--font-pixel);
+  letter-spacing: 0.04em;
+  text-align: center;
+  color: #1d2918;
+  background: #e9b44c;
+  border: 2px solid #1d2918;
+  border-radius: 4px;
+}
+
+.pouch {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  z-index: 1;
+  max-width: calc(100% - 16px);
+  min-height: 34px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px 4px;
+  font: 400 14px var(--font-pixel);
+  color: #d3dfaf;
+  background: rgba(17, 26, 16, 0.84);
+  border: 2px solid #52653f;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.pouch:hover:not(:disabled) {
+  border-color: #a0b37d;
+}
+.pouch:disabled {
+  cursor: default;
+}
+.pouch b {
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  color: #a0b37d;
+}
+.pouch small {
+  font-size: 13px;
+  color: #859a66;
+}
+.pouch em {
+  padding: 2px 6px 1px;
+  font-style: normal;
+  font-size: 13px;
+  color: #1d2918;
+  background: #bac995;
+  border-radius: 3px;
+}
+
+/* A phone's USE and SAY. */
+.touch {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 3;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+.touch button {
+  min-width: 64px;
+  height: 56px;
+  padding: 0 12px;
+  font: 400 16px var(--font-pixel);
+  color: #d3dfaf;
+  background: rgba(29, 41, 24, 0.88);
+  border: 2px solid #a0b37d;
+  border-radius: 10px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.touch .use {
+  width: 92px;
+  color: #1d2918;
+  background: #e9b44c;
+  border-color: #1d2918;
+}
+.says {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.says button {
+  height: 48px;
+}
+
+/* ── The room ── */
+.side {
+  --details-gap: 0;
+  flex: none;
+  width: var(--side);
+  max-height: 100%;
+  box-sizing: border-box;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 14px;
+  color: #d3dfaf;
+  background: #1d2918;
+  border: 2px solid #3c4e2f;
+  border-radius: 8px;
+  font-family: var(--font-pixel);
+}
+.side > * {
+  flex: none;
+}
+.code {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.code span {
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: #a0b37d;
+}
+.code b {
+  font-weight: 400;
+  font-size: 29px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  color: #e9b44c;
+}
+.spots {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.spots li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  column-gap: 9px;
+  row-gap: 4px;
+  align-items: center;
+  min-height: 46px;
+  box-sizing: border-box;
+  padding: 7px 10px 5px;
+  background: #2b3a23;
+  border-radius: 6px;
+}
+.spots li > :first-child {
+  grid-row: span 2;
+}
+.spots li[data-empty] {
+  display: flex;
+  font-size: 13px;
+  color: #859a66;
+  background: #232f1c;
+}
+.spots b {
+  overflow: hidden;
+  font-weight: 400;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.spots em {
+  font-style: normal;
+  font-size: 12px;
+  color: #a0b37d;
+}
+.spots em[data-ready] {
+  color: #e9b44c;
+}
+.spots small {
+  grid-column: 2 / 4;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 13px;
+  font-size: 12px;
+  color: #a0b37d;
+}
+.bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 11px;
+}
+.bars i {
+  width: 3px;
+  background: #52653f;
+}
+.bars i[data-lit] {
+  background: #bac995;
+}
+.best {
+  display: flex;
+  gap: 18px;
+  margin: 0;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: #bac995;
+}
+.start {
+  min-height: 48px;
+  padding: 8px 10px 6px;
+  font: 400 17px var(--font-pixel);
+  color: #111a10;
+  background: #e9b44c;
+  border: 2px solid #e9b44c;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.start:hover:not(:disabled),
+.start:focus-visible {
+  border-color: #fff;
+  outline: none;
+}
+.start:disabled {
+  color: #a0b37d;
+  background: #2b3a23;
+  border-color: #3c4e2f;
+  cursor: default;
+}
+.why,
+.help p {
+  margin: 0;
+  font: 400 14px/1.45 var(--font-body);
+  color: #a0b37d;
+}
+.why {
+  text-align: center;
+}
+.bad {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #f0a094;
+}
+.buttons {
+  display: flex;
+  gap: 6px;
+}
+.buttons button {
+  flex: 1;
+  min-height: 38px;
+  padding: 6px 4px 4px;
+  font: 400 13px var(--font-pixel);
+  color: #d3dfaf;
+  background: #2b3a23;
+  border: 2px solid #52653f;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.buttons button:hover:not(:disabled),
+.buttons button:focus-visible {
+  border-color: #d3dfaf;
+  outline: none;
+}
+.buttons button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.help {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.help b {
+  font-weight: 700;
+  color: #d3dfaf;
+}
+
+/* The Trading Post over it all. */
+.shop {
+  position: relative;
+  z-index: 8;
+}
+
+/* A phone, held sideways: a narrower panel, and less around the edges. */
+@media (max-height: 560px) {
+  .camp {
+    --side: min(264px, 32vw);
+    --gap: 8px;
+    padding: calc(6px + var(--safe-top)) calc(6px + var(--safe-right))
+      calc(6px + var(--safe-bottom)) calc(6px + var(--safe-left));
+  }
+  .scene {
+    --h: min(
+      100vh - 12px - var(--safe-top) - var(--safe-bottom),
+      (100vw - 12px - var(--side) - var(--gap) - var(--safe-left) - var(--safe-right)) * 0.75
+    );
+  }
+  .side {
+    gap: 8px;
+    padding: 10px;
+  }
+  .code b {
+    font-size: 23px;
+  }
+  .buttons button {
+    min-height: 48px;
+  }
+  .toasts span {
+    font-size: 15px;
+  }
+  .tag[data-kind='bubble'] {
+    font-size: 14px;
+  }
+  .pouch {
+    min-height: 48px;
+  }
+}

@@ -56,11 +56,6 @@
   background: var(--c);
 }
 
-.ownersHint {
-  margin: -4px 0 2px;
-  font: 400 14px/1.3 var(--font-body);
-}
-
 .bar[data-compact] .chip {
   height: 30px;
   font-size: 13px;

@@ -50,6 +50,7 @@ import { usePhoneLayout } from '../app/device';
 import { PastHikesWindow } from '../gallery/PastHikesWindow';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { PassSettings, SettingsWindow } from '../panels/TopBar';
+import { PlayTogetherRow } from '../together/PlayTogetherRow';
 import { openTogether } from '../together/togetherRoute';
 import { Cap } from '../parchment/Cap';
 import parch from '../parchment/parchment.module.css';
@@ -660,6 +661,7 @@ export function MenuScreen({
       {win === 'settings' && (
         <SettingsWindow
           onClose={() => step('close')}
+          moreTesting={<PlayTogetherRow onOpen={openTogether} />}
           top={
             <PassSettings
               name={pass.name}

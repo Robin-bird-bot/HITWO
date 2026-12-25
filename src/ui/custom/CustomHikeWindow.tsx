@@ -58,6 +58,9 @@ export interface PresetActions {
 interface Props {
   /** The slot the new hike goes in. */
   slot: number;
+  /** The kicker online, and the button's word: it goes back to the settings board (87, section 2.3). */
+  kicker?: string;
+  startWord?: string;
   record: TileRecord & {
     lastCustom: CustomRules | null;
     customPresets: readonly CustomPreset[];
@@ -69,8 +72,9 @@ interface Props {
   presets: PresetActions;
   /** START: the rules, and the preset's name when one is loaded and unchanged. */
   onStart(rules: CustomRules, preset: string | null): void;
-  onBack(): void;
-  onClose(): void;
+  /** With the rules as they are: the settings board keeps them (87, section 2.3). */
+  onBack(rules: CustomRules, preset: string | null): void;
+  onClose(rules: CustomRules, preset: string | null): void;
 }
 
 type Asking =
@@ -80,6 +84,8 @@ type Asking =
 
 export function CustomHikeWindow({
   slot,
+  kicker,
+  startWord = 'START',
   record,
   dev,
   nextName,
@@ -102,6 +108,8 @@ export function CustomHikeWindow({
   const loadedPreset = loaded === null ? undefined : list[loaded];
   const dirty = presetDirty(loadedPreset, rules);
   const blocked = startBlock(rules);
+  /** The picked preset's, while the rules are still its. */
+  const picked = loadedPreset && !dirty ? loadedPreset.name : null;
   const hardness = hardnessView(rules);
   const caps = capsLine(rules);
   const def = CUSTOM_TABS.find((t) => t.id === tab) ?? CUSTOM_TABS[0]!;
@@ -129,11 +137,11 @@ export function CustomHikeWindow({
   return (
     <>
       <ParchWindow
-        kicker={`CUSTOM · SLOT ${slot + 1}`}
+        kicker={kicker ?? `CUSTOM · SLOT ${slot + 1}`}
         kickerColor={CUSTOM_GREY}
         title="Custom Hike"
         box={WIN}
-        onClose={onClose}
+        onClose={() => onClose(rules, picked)}
         holdEscape={!!asking || menu !== null || picking !== null}
       >
         <div className={styles.body}>
@@ -321,7 +329,7 @@ export function CustomHikeWindow({
               )}
             </div>
             <div className={styles.fbtns}>
-              <button type="button" className={parch.btn} onClick={onBack}>
+              <button type="button" className={parch.btn} onClick={() => onBack(rules, picked)}>
                 <Tri dir="left" /> Back
               </button>
               <button
@@ -331,11 +339,9 @@ export function CustomHikeWindow({
                 disabled={!!blocked}
                 title={blocked ?? undefined}
                 data-sound="title.start"
-                onClick={() =>
-                  !blocked && onStart(rules, loadedPreset && !dirty ? loadedPreset.name : null)
-                }
+                onClick={() => !blocked && onStart(rules, picked)}
               >
-                START <Tri dir="right" />
+                {startWord} <Tri dir="right" />
               </button>
               {blocked && <span className={styles.blocked}>{blocked}</span>}
             </div>

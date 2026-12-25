@@ -12,7 +12,10 @@ import { passColors } from '../../store/playerColors';
 
 /** This computer's card and its spots' colors, from the pass picked on Who's Hiking? (or none). */
 export function cardOf(pass: TrailPass | null): { card: PlayerCard; colors: string[] } {
-  const colors = passColors(pass);
+  const spots = passColors(pass);
+  // The color picked in the tent comes first, for the next room (87, section 2.3).
+  const room = pass?.style.roomColor;
+  const colors = room ? [room, ...spots.filter((c) => c !== room)] : spots;
   return {
     // An empty name reads as Player 1 or Player 2 (togetherWords.ts, `playerName`).
     card: { name: pass?.name ?? '', portrait: pass?.favorite ?? 'finn', colorId: colors[0]! },

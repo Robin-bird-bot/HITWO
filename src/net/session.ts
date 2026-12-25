@@ -25,9 +25,11 @@
  * The reducer returns the next state and what to do (send, close, open a
  * room, join): the driver does those. `pos` messages skip the reducer (30 a
  * second would redraw the screens for nothing): the test reads them through
- * `onPos`. The hike's own messages (every action) skip it too: `onHike`.
+ * `onPos`. The hike's own messages (every action) skip it too: `onHike`; and
+ * so do the Trailhead's (87, section 2.3): `onCamp`.
  */
 import { BALANCE } from '../config/balance';
+import { isPlayerColorId } from '../content/playerColors';
 import { hostLocal, joinLocal } from './localLink';
 import { addRoundTrip, averagePing } from './ping';
 import {
@@ -40,6 +42,19 @@ import {
   type PlayerCard,
 } from './protocol';
 import { makeRoomCode, readRoomCode, sameRoom, type RoomCode } from './roomCode';
+import { isCampMsg, type CampMsg } from './campMsgs';
+import {
+  boxesAfterJoin,
+  boxesAfterLeave,
+  changeBoard,
+  DEFAULT_SETUP,
+  newSettings,
+  withoutHiker,
+  type BoardChange,
+  type BoardNews,
+  type BoardSetup,
+  type RoomSettings,
+} from './roomSettings';
 import {
   applySelect,
   hearSelect,
@@ -119,6 +134,8 @@ export interface SessionState {
   myColors: readonly string[];
   myUnlocked: readonly string[];
   myPass: string;
+  /** What this pass gives the settings board when it hosts. */
+  mySetup: BoardSetup;
   /** Everyone in the room, the host first; and which is this device. */
   seats: readonly Seat[];
   mySeat: number;
@@ -150,6 +167,12 @@ export interface SessionState {
   /** Hiker Select online as the host has it (87, section 3), and this device's changes not heard yet. */
   select: SelectShared | null;
   asked: readonly { n: number; op: SelectOp }[];
+  /** The settings board (87, section 2.3) as the host has it. */
+  board: RoomSettings | null;
+  /** What the host last changed on it, counting up, for the toast. */
+  boardNews: { n: number; news: BoardNews } | null;
+  /** The player whose color this device asked for, counting up, for the toast. */
+  clash: { n: number; seat: number } | null;
   /** When the lobby last went out (ms). */
   lobbySent: number;
   /** A joiner in a hike whose host is gone: looking for the room now, and since when (ms). */
@@ -167,6 +190,14 @@ export type SessionEvent =
   | { type: 'type'; text: string }
   | { type: 'submit'; now: number }
   | { type: 'start' }
+  /** The host, alone with the code: waiting at the Trailhead. */
+  | { type: 'toTrailhead' }
+  /** The host changes the settings board. */
+  | { type: 'board'; change: BoardChange }
+  /** This player's color, from their tent. */
+  | { type: 'color'; colorId: string }
+  /** This device's pass has more now (the Trading Post). */
+  | { type: 'pass'; unlocked: readonly string[]; colors: readonly string[] }
   /** START HIKE: Hiker Select opens on every device. */
   | { type: 'startHike' }
   /** A change in Hiker Select. */
@@ -220,6 +251,7 @@ export function initialSession(
   colors: readonly string[],
   unlocked: readonly string[] = [],
   pass = '',
+  setup: BoardSetup = DEFAULT_SETUP,
 ): SessionState {
   return {
     screen: 'pick',
@@ -231,6 +263,7 @@ export function initialSession(
     myColors: [...colors],
     myUnlocked: [...unlocked],
     myPass: pass,
+    mySetup: setup,
     seats: [],
     mySeat: 0,
     me: card,
@@ -250,6 +283,9 @@ export function initialSession(
     pretend: false,
     select: null,
     asked: [],
+    board: null,
+    boardNews: null,
+    clash: null,
     lobbySent: 0,
     seeking: false,
     soughtAt: 0,
@@ -258,7 +294,7 @@ export function initialSession(
 
 /** Back to the start, keeping this device's card. */
 const fresh = (s: SessionState): SessionState =>
-  initialSession(s.myCard, s.myColors, s.myUnlocked, s.myPass);
+  initialSession(s.myCard, s.myColors, s.myUnlocked, s.myPass, s.mySetup);
 
 /** The host's own seat, as a room opens. */
 const hostSeat = (s: SessionState): Seat => ({
@@ -360,9 +396,48 @@ function lobbyOut(s: SessionState): Effect[] {
   );
 }
 
-/** Whether the host has anyone to play with. */
+/** The players with no hiker on the settings board, by seat. */
+export const noHiker = (s: SessionState): number[] =>
+  s.board ? withoutHiker(s.board.boxes, s.seats.length) : [];
+
+/** Whether the host has anyone to play with, and everyone a hiker. */
 export const canStartHike = (s: SessionState): boolean =>
-  s.role === 'host' && s.screen === 'lobby' && s.seats.length > 1;
+  s.role === 'host' && s.screen === 'lobby' && s.seats.length > 1 && !noHiker(s).length;
+
+/** The host's board to every joiner. */
+const boardOut = (s: SessionState, news?: BoardNews): Effect[] =>
+  s.board ? toAll(s, { t: 'settings', settings: s.board, ...(news ? { news } : {}) }) : [];
+
+/** One more thing for everyone to hear about the board. */
+const withNews = (s: SessionState, news: BoardNews | null | undefined): SessionState =>
+  news ? { ...s, boardNews: { n: (s.boardNews?.n ?? 0) + 1, news } } : s;
+
+/** Another player's color can't be taken. */
+const withClash = (s: SessionState, seat: number): SessionState => ({
+  ...s,
+  clash: { n: (s.clash?.n ?? 0) + 1, seat },
+});
+
+/** The host: this seat's color from now on, or whose it is already. */
+function wear(
+  s: SessionState,
+  seat: number,
+  colorId: string,
+): { state: SessionState; by?: number } {
+  const by = s.seats.findIndex((x, i) => i !== seat && x.card.colorId === colorId);
+  if (by >= 0) return { state: s, by };
+  const card = { ...s.seats[seat]!.card, colorId };
+  const seats = s.seats.map((x, i) => (i === seat ? { ...x, card } : x));
+  return {
+    state: withMain({ ...s, seats, ...(seat === s.mySeat ? { me: card, myCard: card } : {}) }),
+  };
+}
+
+/** More on a player's pass, from the Trading Post. */
+const withPass = (s: SessionState, seat: number, unlocked: readonly string[]): SessionState => ({
+  ...s,
+  seats: s.seats.map((x, i) => (i === seat ? { ...x, unlocked: [...unlocked] } : x)),
+});
 
 /**
  * Hiker Select as this device shows it: the host's word, with this player's
@@ -415,6 +490,7 @@ export function reduce(s: SessionState, e: SessionEvent): Step {
           code: e.code,
           room: 'starting',
           seats: [hostSeat(s)],
+          board: newSettings(s.mySetup),
         },
         { do: 'openHost', code: e.code },
       );
@@ -428,6 +504,7 @@ export function reduce(s: SessionState, e: SessionEvent): Step {
           code: e.code,
           pretend: true,
           seats: [hostSeat(s)],
+          board: newSettings(s.mySetup),
         },
         { do: 'openPretend' },
       );
@@ -445,9 +522,43 @@ export function reduce(s: SessionState, e: SessionEvent): Step {
     case 'start':
       if (s.role !== 'host' || s.screen !== 'lobby' || s.conn === null) return same;
       return to({ ...s, screen: 'test' }, ...toAll(s, { t: 'start' }));
+    case 'toTrailhead':
+      return s.screen === 'hosting' ? to({ ...s, screen: 'lobby' }) : same;
+    case 'board': {
+      if (s.role !== 'host' || !s.board || inHike(s)) return same;
+      const { settings, news } = changeBoard(s.board, e.change, s.seats.length);
+      if (settings === s.board) return same;
+      const state = withNews({ ...s, board: settings }, news);
+      return to(state, ...boardOut(state, news ?? undefined));
+    }
+    case 'color': {
+      if (s.screen !== 'lobby' || !isPlayerColorId(e.colorId) || e.colorId === s.me.colorId) {
+        return same;
+      }
+      if (s.role !== 'host') {
+        const by = s.seats.findIndex((x, i) => i !== s.mySeat && x.card.colorId === e.colorId);
+        if (by >= 0) return to(withClash(s, by));
+        return to(s, ...toAll(s, { t: 'color', colorId: e.colorId }));
+      }
+      const { state, by } = wear(s, 0, e.colorId);
+      return by === undefined ? to(state, ...lobbyOut(state)) : to(withClash(s, by));
+    }
+    case 'pass': {
+      const mine = withPass(
+        { ...s, myUnlocked: [...e.unlocked], myColors: [...e.colors] },
+        s.mySeat,
+        e.unlocked,
+      );
+      if (s.role !== 'joiner') return to(mine);
+      const msg: Msg = { t: 'pass', unlocked: [...e.unlocked], colors: [...e.colors] };
+      return to(mine, ...toAll(s, msg));
+    }
     case 'startHike': {
-      if (!canStartHike(s)) return same;
-      const select = newSelect(s.seats.map((x) => x.card.colorId));
+      if (!canStartHike(s) || !s.board) return same;
+      const select = newSelect(
+        s.seats.map((x) => x.card.colorId),
+        s.board.boxes,
+      );
       return to(
         { ...s, screen: 'select', select, asked: [] },
         ...toAll(s, { t: 'selected', state: select }),
@@ -620,7 +731,7 @@ const lose = (s: SessionState): SessionState => ({
  * The host: a joiner is gone, by leaving (`bye`) or losing the link. The
  * others move up a spot and carry on; Hiker Select goes back to the lobby,
  * as its spots were shared out for one more. Losing the only one shows Lost
- * the connection.
+ * the connection, but at the Trailhead the host just waits there again.
  */
 function dropSeat(s: SessionState, conn: number, how: 'bye' | 'lost'): Step {
   if (inHike(s)) {
@@ -636,15 +747,17 @@ function dropSeat(s: SessionState, conn: number, how: 'bye' | 'lost'): Step {
       effects: [...(how === 'bye' ? [{ do: 'close', conn } as const] : []), ...lobbyOut(state)],
     };
   }
+  const seat = seatOfConn(s, conn);
   const seats = s.seats.filter((x) => x.conn !== conn);
+  const board = s.board && { ...s.board, boxes: boxesAfterLeave(s.board, seat, seats.length) };
   const gone = s.seats.find((x) => x.conn === conn)?.card ?? null;
   const alone = seats.length < 2;
   const close: Effect[] = how === 'bye' ? [{ do: 'close', conn }] : [];
-  if (!isIn(s)) return { state: withMain({ ...s, seats }), effects: close };
-  if (alone && how === 'lost') {
-    return { state: { ...lose(s), seats, other: gone }, effects: [] };
+  if (!isIn(s)) return { state: withMain({ ...s, seats, board }), effects: close };
+  if (alone && how === 'lost' && s.screen !== 'lobby') {
+    return { state: { ...lose(s), seats, board, other: gone }, effects: [] };
   }
-  const base: SessionState = { ...s, seats, ...(alone ? { conn: null, other: null } : {}) };
+  const base: SessionState = { ...s, seats, board, ...(alone ? { conn: null, other: null } : {}) };
   const next = withMain(base);
   const home = alone || s.screen === 'select';
   const state: SessionState = home ? { ...next, screen: 'lobby', select: null, asked: [] } : next;
@@ -654,6 +767,7 @@ function dropSeat(s: SessionState, conn: number, how: 'bye' | 'lost'): Step {
       ...close,
       ...(s.screen === 'select' ? toAll(state, { t: 'back' }) : []),
       ...lobbyOut(state),
+      ...boardOut(state),
     ],
   };
 }
@@ -793,7 +907,8 @@ function onHello(s: SessionState, conn: number, msg: Extract<Msg, { t: 'hello' }
     pass: msg.pass,
   };
   const seats = [...s.seats, seat];
-  const state = withMain({ ...s, screen: 'lobby', lostOver: null, seats });
+  const board = s.board && { ...s.board, boxes: boxesAfterJoin(s.board, seats.length) };
+  const state = withMain({ ...s, screen: 'lobby', lostOver: null, seats, board });
   return {
     state,
     effects: [
@@ -803,6 +918,7 @@ function onHello(s: SessionState, conn: number, msg: Extract<Msg, { t: 'hello' }
         msg: { t: 'welcome', you: seats.length - 1, cards: seats.map((x) => x.card) },
       },
       ...lobbyOut(state).filter((fx) => fx.do === 'send' && fx.conn !== conn),
+      ...boardOut(state),
     ],
   };
 }
@@ -911,6 +1027,20 @@ function onMsg(s: SessionState, conn: number, msg: Msg, now: number): Step {
         other: msg.spots[0]!.card,
       });
     }
+    case 'settings':
+      if (!joiner || !isIn(s)) return same;
+      return to(withNews({ ...s, board: msg.settings }, msg.news));
+    case 'color': {
+      if (s.role !== 'host' || s.screen !== 'lobby' || !isPlayerColorId(msg.colorId)) return same;
+      const { state, by } = wear(s, seat, msg.colorId);
+      return by === undefined
+        ? to(state, ...lobbyOut(state))
+        : to(s, { do: 'send', conn, msg: { t: 'colorNo', seat: by } });
+    }
+    case 'colorNo':
+      return joiner && s.seats[msg.seat] ? to(withClash(s, msg.seat)) : same;
+    case 'pass':
+      return s.role === 'host' ? to(withPass(s, seat, msg.unlocked)) : same;
     case 'full':
     case 'version':
       // Another room has this code now: not this hike's.
@@ -977,6 +1107,12 @@ function onMsg(s: SessionState, conn: number, msg: Msg, now: number): Step {
     case 'galPlay':
     case 'galStop':
     case 'gal':
+    case 'lob':
+    case 'kick':
+    case 'take':
+    case 'took':
+    case 'lobEvent':
+    case 'give':
       return same;
   }
 }
@@ -1003,6 +1139,8 @@ export interface SessionDeps {
   unlocked?: readonly string[];
   /** This device's pass (its id): how a hike's host knows a player who comes back. */
   pass?: string;
+  /** What the pass gives the settings board when it hosts. */
+  setup?: BoardSetup;
   links: Links;
   /** The pretend player's link (where debug is on). */
   pretend?: () => Transport;
@@ -1070,11 +1208,15 @@ export interface HikeListener {
   back?(seat: number): void;
 }
 
+/** The Trailhead's: every camp message, and whose it is (their seat). */
+export type CampListener = (msg: CampMsg, seat: number, at: number) => void;
+
 export type SessionAction =
   | 'host'
   | 'pretend'
   | 'join'
   | 'submit'
+  | 'toTrailhead'
   | 'start'
   | 'startHike'
   | 'toLobby'
@@ -1088,6 +1230,12 @@ export interface Session {
   act(a: SessionAction): void;
   /** The joining box's text. */
   type(text: string): void;
+  /** The host's change on the settings board. */
+  board(change: BoardChange): void;
+  /** This player's color, from their tent. */
+  color(colorId: string): void;
+  /** What this device's pass has now, after the Trading Post. */
+  pass(unlocked: readonly string[], colors: readonly string[]): void;
   /** A change in Hiker Select online. */
   select(op: SelectOp): void;
   /** In the test: where this device's hiker is (scene units). */
@@ -1100,6 +1248,8 @@ export interface Session {
   toAll(msg: Msg): void;
   /** The hike's messages (one listener: the hike's). */
   onHike(listener: HikeListener | null): void;
+  /** The Trailhead's messages (one listener: the camp's). */
+  onCamp(listener: CampListener | null): void;
   /** The host opens a saved hike's room again. */
   reopen(code: RoomCode, players: readonly HikePlayer[]): void;
   /** The host: this player has left the hike for good. */
@@ -1114,7 +1264,7 @@ export interface Session {
 export function createSession(deps: SessionDeps): Session {
   const random = deps.random ?? Math.random;
   const now = () => Date.now();
-  let state = initialSession(deps.card, deps.colors, deps.unlocked, deps.pass);
+  let state = initialSession(deps.card, deps.colors, deps.unlocked, deps.pass, deps.setup);
   const subs = new Set<() => void>();
   const posFns = new Set<PosListener>();
   const links = new Map<number, { t: Transport; off: () => void; heard: number }>();
@@ -1131,6 +1281,7 @@ export function createSession(deps: SessionDeps): Session {
   const queue: SessionEvent[] = [];
   let busy = false;
   let hike: HikeListener | null = null;
+  let camp: CampListener | null = null;
   let again: ReturnType<typeof setTimeout> | null = null;
 
   const recent = (list: number[], at: number) => list.filter((t) => at - t < 1000);
@@ -1162,10 +1313,12 @@ export function createSession(deps: SessionDeps): Session {
         if (state.screen === 'test') onPlace(conn, msg, at);
         return;
       }
-      if (isHikeMsg(msg)) {
-        // Only from someone in the hike.
+      if (isHikeMsg(msg) || isCampMsg(msg)) {
+        // Only from someone in the room.
         const seat = state.role === 'host' ? seatOfConn(state, conn) : conn === state.conn ? 0 : -1;
-        if (seat >= 0) hike?.msg(msg, seat);
+        if (seat < 0) return;
+        if (isCampMsg(msg)) camp?.(msg, seat, at);
+        else hike?.msg(msg, seat);
         return;
       }
       dispatch({ type: 'msg', conn, msg, now: at });
@@ -1348,6 +1501,7 @@ export function createSession(deps: SessionDeps): Session {
       case 'pretend':
         return dispatch({ type: a, code: makeRoomCode(random) });
       case 'join':
+      case 'toTrailhead':
       case 'start':
       case 'startHike':
       case 'toLobby':
@@ -1368,6 +1522,9 @@ export function createSession(deps: SessionDeps): Session {
     },
     act,
     type: (text) => dispatch({ type: 'type', text }),
+    board: (change) => dispatch({ type: 'board', change }),
+    color: (colorId) => dispatch({ type: 'color', colorId }),
+    pass: (unlocked, colors) => dispatch({ type: 'pass', unlocked, colors }),
     select: (op) => dispatch({ type: 'select', op }),
     sendPos(x, y, moving) {
       if (state.screen !== 'test') return;
@@ -1389,6 +1546,9 @@ export function createSession(deps: SessionDeps): Session {
     },
     onHike(listener) {
       hike = listener;
+    },
+    onCamp(listener) {
+      camp = listener;
     },
     reopen: (code, players) => dispatch({ type: 'reopen', code, players }),
     gone: (seat) => dispatch({ type: 'gone', seat }),
@@ -1423,6 +1583,7 @@ export function createSession(deps: SessionDeps): Session {
       if (again) clearTimeout(again);
       again = null;
       hike = null;
+      camp = null;
       for (const fx of byeAndClose(state)) run(fx);
       joining?.cancel();
       joining = null;

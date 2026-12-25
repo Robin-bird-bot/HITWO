@@ -6,6 +6,12 @@ import type { LinkKind, RoomState } from '../../net/transport';
 import type { JoinError, JoinStep } from '../../net/session';
 
 export const TOGETHER_WORDS = {
+  /** Settings → TESTING, for the test (87, section 2.1). */
+  menu: {
+    button: 'Play Together',
+    small: '· Test the connection between two devices.',
+  },
+
   /** HOST or JOIN. */
   pick: {
     chip: 'PLAY TOGETHER',
@@ -29,6 +35,8 @@ export const TOGETHER_WORDS = {
     waiting: 'WAITING FOR PLAYER 2',
     dots: '...',
     cancel: 'CANCEL',
+    /** To the lobby, to wait there. TODO(wyatt): the button is Claude's call. */
+    trailhead: 'WAIT AT THE TRAILHEAD',
     note: 'TWO WINDOWS ON THIS COMPUTER WORK TOO',
   },
 
@@ -44,22 +52,13 @@ export const TOGETHER_WORDS = {
     cancel: 'CANCEL',
   },
 
+  /** The Trailhead's buttons (its other words: trailhead/trailheadWords.ts). */
   lobby: {
-    heading: 'You’re connected!',
-    /** DM Sans. */
+    /** What START TEST does, on hover. */
     test: 'In the test, you each move your own hiker in Dodge’s box, with nothing to dodge. You’ll see the other hiker too, a little see-through.',
     leave: 'LEAVE',
-    hike: 'START HIKE',
-    start: 'START TEST',
     /** The Minigame Gallery with everyone here (88, section 8). TODO(wyatt): the button is Claude's call. */
     gallery: 'GALLERY',
-    empty: 'WAITING FOR A PLAYER…',
-    /** DM Sans, under a dim START HIKE. */
-    alone: 'Needs at least one more player.',
-    thisHost: 'THIS COMPUTER · HOST',
-    host: 'HOST',
-    joined: 'JOINED',
-    thisJoiner: 'THIS COMPUTER',
   },
 
   test: {
@@ -80,15 +79,8 @@ export const TOGETHER_WORDS = {
 /** Where to open the game, under the steps (not on localhost). */
 export const openLine = (address: string): string => `OPEN ${address}`;
 
-/** WAITING FOR {HOST} TO START: the joiner's dim button in the lobby. */
-export const waitingFor = (hostName: string): string =>
-  `WAITING FOR ${hostName.toUpperCase()} TO START`;
-
 /** Joining {CODE}. */
 export const joiningHeading = (code: string): string => `Joining ${code}`;
-
-/** PLAY TOGETHER · ROOM {CODE}. */
-export const roomLine = (code: string): string => `PLAY TOGETHER · ROOM ${code}`;
 
 /** Hosting: the line under the code (65-game-text.md). */
 export const ROOM_LINES: Readonly<Record<RoomState, string>> = {
@@ -138,9 +130,6 @@ export function linkLine(kind: LinkKind | null, ms: number | null): string {
     .filter(Boolean)
     .join(' · ');
 }
-
-/** The card ribbon: PLAYER 1 … P1. */
-export const ribbonWords = (n: number) => ({ left: `PLAYER ${n}`, right: `P${n}` });
 
 /** A player with no pass. */
 export const noPassName = (n: number): string => `Player ${n}`;

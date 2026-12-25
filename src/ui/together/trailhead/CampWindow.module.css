@@ -1,0 +1,420 @@
+/* The Trailhead's windows (87-online-co-op.md, section 2.3; docs/mockups/dec24/87-lobby-{tent,kitchen,bench,pouch}.png). */
+
+.over {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  box-sizing: border-box;
+}
+
+.window {
+  width: min(640px, 100%);
+  max-height: 100%;
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 16px 18px;
+  color: #d3dfaf;
+  background: #1d2918;
+  border: 3px solid #a0b37d;
+  border-radius: 8px;
+  box-shadow: 0 0 0 4px #111a10;
+  font-family: var(--font-pixel);
+  text-align: left;
+  outline: none;
+}
+.window[data-wide] {
+  width: min(820px, 100%);
+}
+.window header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.window h2 {
+  margin: 0;
+  font: 400 22px var(--font-pixel);
+  letter-spacing: 0.06em;
+}
+.window h4 {
+  margin: 12px 0 6px;
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 0.08em;
+  color: #a0b37d;
+}
+.window h4 small {
+  margin-left: 6px;
+  font-size: 13px;
+  color: #859a66;
+}
+
+.btn {
+  min-height: 34px;
+  padding: 6px 11px 4px;
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 0.04em;
+  color: #d3dfaf;
+  background: #2b3a23;
+  border: 2px solid #52653f;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.btn:hover:not(:disabled),
+.btn:focus-visible {
+  border-color: #d3dfaf;
+  outline: none;
+}
+.btn[data-on] {
+  color: #1d2918;
+  background: #bac995;
+  border-color: #d3dfaf;
+}
+.btn:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.btn[data-on]:disabled {
+  opacity: 0.85;
+}
+.make {
+  width: 100%;
+  min-height: 42px;
+  margin-top: 12px;
+  font-size: 15px;
+  color: #1d2918;
+  background: #bac995;
+  border-color: #d3dfaf;
+}
+.make:disabled {
+  opacity: 1;
+  color: #a0b37d;
+  background: #2b3a23;
+  border-color: #3c4e2f;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.words {
+  margin: 10px 0 0;
+  font: 400 14px/1.45 var(--font-body);
+  color: #a0b37d;
+}
+.words em {
+  font-style: normal;
+  color: #e9b44c;
+}
+
+/* The pouch's finds, in a row. */
+.pouchline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  margin-top: 10px;
+  padding: 5px 9px 4px;
+  font-size: 14px;
+  background: #111a10;
+  border-radius: 5px;
+}
+.pouchline b {
+  font-weight: 400;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: #a0b37d;
+}
+.none {
+  color: #859a66;
+}
+.it {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.it img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+/* The recipes, and the one picked. */
+.craft {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  gap: 12px;
+  margin-top: 10px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
+  gap: 6px;
+  align-content: start;
+  max-height: 400px;
+  padding: 2px;
+  overflow: auto;
+}
+.square {
+  position: relative;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  background: #2b3a23;
+  border: 2px solid #3c4e2f;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.square img {
+  width: 86%;
+  height: 86%;
+  object-fit: contain;
+  opacity: 0.55;
+}
+.square i {
+  position: absolute;
+  left: 4px;
+  top: 2px;
+  font: 400 12px var(--font-pixel);
+  color: #a0b37d;
+}
+.square[data-can] {
+  background: #3c4e2f;
+  border-color: #859a66;
+}
+.square[data-can] img,
+.square[data-on] img {
+  opacity: 1;
+}
+.square[data-on] {
+  background: #52653f;
+  border-color: #d3dfaf;
+}
+.square:focus-visible {
+  outline: 2px solid #e9b44c;
+}
+.square[data-locked] {
+  font-size: 20px;
+  color: #52653f;
+  background: #1d2918;
+  border-style: dashed;
+  cursor: default;
+}
+.detail {
+  box-sizing: border-box;
+  padding: 11px;
+  background: #2b3a23;
+  border: 2px solid #52653f;
+  border-radius: 8px;
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.head h3 {
+  margin: 0;
+  font: 400 17px/1.15 var(--font-pixel);
+}
+.head small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  letter-spacing: 0.05em;
+  color: #a0b37d;
+}
+.big {
+  flex: none;
+  width: 92px;
+  height: 92px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #d3dfaf;
+  border: 3px solid #111a10;
+  border-radius: 8px;
+}
+.big img {
+  width: 80px;
+  height: 80px;
+  object-fit: contain;
+}
+.qualities {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
+}
+.qualities .btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.diamonds {
+  display: inline-flex;
+  gap: 1px;
+}
+.diamonds i {
+  width: 5px;
+  height: 5px;
+  rotate: 45deg;
+  border: 1px solid currentColor;
+  scale: 0.8;
+}
+.diamonds i[data-on] {
+  background: currentColor;
+}
+.text {
+  min-height: 42px;
+  margin: 8px 0 0;
+  padding: 8px 9px;
+  font: 400 14px/1.45 var(--font-body);
+  background: #1d2918;
+  border-radius: 5px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px 1px 3px;
+  font-size: 13px;
+  background: #1d2918;
+  border: 1px solid #52653f;
+  border-radius: 4px;
+}
+.chip img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+.chip small {
+  font-size: 11px;
+  color: #a0b37d;
+}
+.chip[data-any] {
+  padding: 5px 8px 3px;
+}
+.chip[data-short] {
+  color: #e89a8f;
+  border: 1px dashed #c8423a;
+}
+
+/* Your pouch. */
+.finds {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 5px;
+}
+.finds span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 5px 2px 3px;
+  background: #2b3a23;
+  border-radius: 5px;
+}
+.finds img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+.finds b {
+  font-weight: 400;
+  font-size: 15px;
+}
+.finds small {
+  font-size: 11px;
+  color: #a0b37d;
+}
+.finds [data-none] {
+  opacity: 0.38;
+}
+.made {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 300px;
+  overflow: auto;
+}
+.made > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 9px 5px 5px;
+  background: #2b3a23;
+  border: 2px solid #859a66;
+  border-radius: 6px;
+}
+.made > div > img {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  background: #d3dfaf;
+  border-radius: 4px;
+}
+.made > div > span {
+  flex: 1;
+  min-width: 0;
+}
+.made b {
+  display: block;
+  font-weight: 400;
+  font-size: 14px;
+}
+.made small {
+  font-size: 12px;
+  color: #a0b37d;
+}
+
+/* Your tent. */
+.colors {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 6px;
+  max-height: 300px;
+  overflow: auto;
+}
+.colors .btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 2px 5px;
+}
+.colors .btn span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.colors .btn[data-on] {
+  color: #d3dfaf;
+  background: #3c4e2f;
+}
+
+/* On a phone the window covers the panel too. */
+@media (max-height: 560px) {
+  .over {
+    position: fixed;
+    padding: calc(8px + var(--safe-top)) calc(8px + var(--safe-right))
+      calc(8px + var(--safe-bottom)) calc(8px + var(--safe-left));
+  }
+  .window {
+    padding: 10px 14px;
+  }
+  .grid,
+  .made,
+  .colors {
+    max-height: none;
+    overflow: visible;
+  }
+}

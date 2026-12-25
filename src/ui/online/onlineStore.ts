@@ -11,6 +11,9 @@ import type { CoopState } from '../../engine/coop';
 import type { Action } from '../../engine/types';
 import type { GalGame, GalPick } from '../../net/gallery';
 import type { LiveKind, MgFrame, MgOp } from '../../net/mg';
+import { campOf } from '../../net/campLink';
+import type { Camp } from '../../net/campRoom';
+import type { BoardSetup } from '../../net/roomSettings';
 import { hikeRoom, type HikeRoom, type LiveListener } from '../../net/hikeRoom';
 import { makeRoomCode, readRoomCode } from '../../net/roomCode';
 import {
@@ -33,6 +36,8 @@ export interface OnlineOptions {
   pass: string;
   /** The hikers picked on Who's Playing?: this player's in the Gallery with friends. */
   picks?: readonly string[];
+  /** What this pass gives the settings board, if it hosts (87, section 2.3). */
+  setup?: BoardSetup;
   /** Where debug is on: the pretend player (61, section 9). */
   pretend?: PretendOptions | null;
 }
@@ -48,6 +53,14 @@ export type HikeNews =
 
 let session: Session | null = null;
 let hike: HikeRoom | null = null;
+/** The Trailhead's camp: the room's while everyone's in the lobby (87, section 2.3). */
+let camp: Camp | null = null;
+/** It runs with the lobby, the Gallery and all: the host passes everyone's places on. */
+const runCamp = () => {
+  const at = session?.get().screen;
+  if (at === 'lobby') camp?.run();
+  else camp?.stop();
+};
 const listeners = new Set<(n: HikeNews) => void>();
 const hear = (n: HikeNews) => {
   for (const fn of [...listeners]) fn(n);
@@ -71,10 +84,11 @@ let inGallery = false;
 export const roomGoesOn = (s: SessionState): boolean => inHike(s) || inGallery;
 
 /** This device's card for a room, from its pass. */
-type Mine = Pick<OnlineOptions, 'card' | 'colors' | 'unlocked' | 'pass'>;
+type Mine = Pick<OnlineOptions, 'card' | 'colors' | 'unlocked' | 'pass' | 'setup'>;
 
 export const onlineStore = {
   get: (): Session | null => session,
+  camp: (): Camp | null => camp,
   /** A room to set up: the one still going, or a new one. */
   open(opts: OnlineOptions): Session {
     keep();
@@ -87,9 +101,12 @@ export const onlineStore = {
       unlocked: opts.unlocked,
       pass: opts.pass,
       links: realLinks(),
+      ...(opts.setup ? { setup: opts.setup } : {}),
       ...(pretend ? { pretend: () => startPretend(pretend).transport } : {}),
     });
     session.subscribe(tell);
+    camp = campOf(session);
+    session.subscribe(runCamp);
     const room = hikeRoom({
       session,
       store: gameStore,
@@ -175,6 +192,8 @@ export const onlineStore = {
     if (!session) return;
     const old = session;
     session = null;
+    camp?.stop();
+    camp = null;
     hike?.stop();
     hike = null;
     if (typeof window !== 'undefined') window.removeEventListener('pagehide', bye);

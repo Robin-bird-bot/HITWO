@@ -20,6 +20,7 @@ import {
   type DetailsRow,
 } from './detailsWords';
 import { TogetherScreens } from './TogetherScreens';
+import { CannedTrailhead } from './trailhead/CannedTrailhead';
 
 vi.mock('react', async (original) => {
   const react = await original<typeof import('react')>();
@@ -175,6 +176,7 @@ describe('the panel on the screens', () => {
         type: () => undefined,
         onClose: () => undefined,
         cannedDetails: { ...CANNED_DETAILS, open },
+        trailhead: (box) => createElement(CannedTrailhead, { state: canned(s), box }),
       }),
     );
 

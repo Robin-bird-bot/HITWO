@@ -9,12 +9,14 @@
  */
 import type { Action } from '../engine';
 import { parseGalGame, parseGalPick, parsePicks, type GalGame, type GalPick } from './gallery';
+import { isCampMsg, parseCampMsg, type CampMsg } from './campMsgs';
+import { parseNews, parseSettings, type BoardNews, type RoomSettings } from './roomSettings';
 import { parseSelect, parseSelectOp, type SelectOp, type SelectShared } from './selectRules';
 import type { LinkKind } from './transport';
 import { LIVE_KINDS, parseMgFrame, parseMgOp, type LiveKind, type MgFrame, type MgOp } from './mg';
 
 /** Every device must run the same version; the host refuses another. */
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 
 /** A player: their pass's name, its favorite hiker (a hiker id) and a player color id. */
 export interface PlayerCard {
@@ -61,6 +63,17 @@ export type Msg =
   /** The host opens the test, and ends it or Hiker Select (everyone back to the lobby). */
   | { t: 'start' }
   | { t: 'back' }
+  // The Trailhead (87, section 2.3).
+  /** The host: the settings board, and what it just changed there. */
+  | { t: 'settings'; settings: RoomSettings; news?: BoardNews }
+  /** A joiner's color from their tent… */
+  | { t: 'color'; colorId: string }
+  /** …and the host's no: this seat has it. */
+  | { t: 'colorNo'; seat: number }
+  /** A joiner back from the Trading Post: what their pass has now. */
+  | { t: 'pass'; unlocked: string[]; colors: string[] }
+  /** The camp's own, many times a second. */
+  | CampMsg
   /** Hiker Select online: a player's change, counting up… */
   | { t: 'select'; n: number; op: SelectOp }
   /** …and the host's word on how it stands. */
@@ -190,6 +203,20 @@ export function parseMsg(raw: unknown): Msg | null {
         const state = parseSelect(raw.state);
         return state ? { t: 'selected', state } : null;
       }
+      case 'settings': {
+        const settings = parseSettings(raw.settings);
+        const news = raw.news === undefined ? null : parseNews(raw.news);
+        return settings && { t: 'settings', settings, ...(news ? { news } : {}) };
+      }
+      case 'color':
+        return isStr(raw.colorId) ? { t: 'color', colorId: raw.colorId } : null;
+      case 'colorNo':
+        return isCount(raw.seat) ? { t: 'colorNo', seat: raw.seat } : null;
+      case 'pass': {
+        const unlocked = strings(raw.unlocked);
+        const colors = strings(raw.colors);
+        return unlocked && colors && { t: 'pass', unlocked, colors };
+      }
       case 'version':
         return isNum(raw.v) ? { t: 'version', v: raw.v } : null;
       case 'pos': {
@@ -262,7 +289,7 @@ export function parseMsg(raw: unknown): Msg | null {
       case 'bye':
         return { t: raw.t };
       default:
-        return null;
+        return isCampMsg(raw as { t: string }) ? parseCampMsg(raw) : null;
     }
   } catch {
     // A getter that throws, or anything stranger: not a message.

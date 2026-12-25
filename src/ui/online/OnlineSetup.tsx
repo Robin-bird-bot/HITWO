@@ -1,32 +1,25 @@
 /**
  * Setting up an online hike (87-online-co-op.md, section 3), on every device
- * at once: Hiker Select, then the host's How Hard? while the others wait,
- * then the hike getting ready. The host's hike goes in their next free slot
- * (with none free, Pick a Trail Slot asks which to replace).
+ * at once: Hiker Select, then the hike getting ready, with the level, the
+ * rules and the slot from the Trailhead's settings board. With no slot free
+ * and none picked there, Pick a Trail Slot asks the host which to replace.
  */
-import { useEffect, useMemo, useState } from 'react';
-import { BALANCE } from '../../config/balance';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { PlayerColorId } from '../../content/playerColors';
 import { shownSelect, type Session, type SessionState } from '../../net/session';
 import type { SlotIndex, TrailPass } from '../../store/passes';
 import { ownedColors } from '../../store/playerColors';
-import { gameStore, passStore } from '../app/gameStore';
-import { loadAllMetas, MAP_STILLS } from '../menu/menuMaps';
-import type { MapMeta } from '../menu/menuPlan';
-import { slotViews } from '../menu/menuFlow';
-import { SlotsWindow } from '../menu/SlotsWindow';
+import { passStore } from '../app/gameStore';
 import { debugEnabled } from '../debug/debugEnabled';
-import { trackerOf, type LevelPick } from '../levels/howHard';
-import { HowHardWindow } from '../levels/HowHardWindow';
-import { OPEN_LEVELS_SETTING, useOpenLevels } from '../levels/openLevels';
 import { SelectBackground } from '../select/background/SelectBackground';
 import { HikerSelect } from '../select/HikerSelect';
 import { SelectStage } from '../select/SelectStage';
 import { Stage } from '../stage/Stage';
 import { EMPTY_BUILDS } from '../select/teamBuilder';
 import { playerName } from '../together/togetherWords';
-import { hikersOf, playersOf, type OnlineHike } from './onlineHike';
-import { pickingHowHard, waitingForName, type OnlineSelect } from './onlineSelect';
+import { HostSlots } from '../together/trailhead/HostSlots';
+import { hikersOf, levelOf, playersOf, type OnlineHike } from './onlineHike';
+import { waitingForName, type OnlineSelect } from './onlineSelect';
 import styles from './Online.module.css';
 
 export function OnlineSetup({
@@ -60,6 +53,36 @@ export function OnlineSetup({
       },
     [shared, seat, state.seats, pass, session],
   );
+  // The spots are full: the host's hike starts, on the board's settings.
+  const { board } = state;
+  const going = state.role === 'host' && shared?.stage === 'going';
+  const started = useRef(false);
+  const start = useCallback(
+    (slot: SlotIndex) => {
+      if (started.current || !board || !shared || !pass) return;
+      started.current = true;
+      const level = levelOf(board);
+      // How Hard? and the Custom Hike window open on these next time.
+      if (level.custom) passStore.setLastCustom(pass.id, level.custom.rules);
+      else passStore.setLastLevel(pass.id, level.difficulty, level.length);
+      onHike({
+        hikers: hikersOf(shared),
+        level: {
+          ...level,
+          online: {
+            slot,
+            players: playersOf(state, shared, pass.id),
+            ...(level.custom && board.timer ? { timer: board.timer } : {}),
+          },
+        },
+      });
+    },
+    [board, shared, pass, state, onHike],
+  );
+  const slot = board?.slot ?? null;
+  useEffect(() => {
+    if (going && slot !== null) start(slot as SlotIndex);
+  }, [going, slot, start]);
   if (!online || !shared) return null;
 
   if (shared.stage === 'hikers') {
@@ -86,109 +109,15 @@ export function OnlineSetup({
       </SelectStage>
     );
   }
-  if (state.role === 'host' && shared.stage === 'level' && pass) {
-    return (
-      <Stage backdrop={<SelectBackground />}>
-        <HostLevel
-          pass={pass}
-          onBack={() => session.select({ op: 'stage', stage: 'hikers' })}
-          onPick={(slot, level, timer) => {
-            session.select({ op: 'stage', stage: 'going' });
-            onHike({
-              hikers: hikersOf(shared),
-              level: {
-                ...level,
-                online: {
-                  slot,
-                  players: playersOf(state, shared, pass.id),
-                  ...(timer ? { timer } : {}),
-                },
-              },
-            });
-          }}
-        />
-      </Stage>
-    );
-  }
   return (
     <Stage backdrop={<SelectBackground />}>
-      <div className={styles.waiting} role="status" data-online-waiting="">
-        {shared.stage === 'level' ? pickingHowHard(hostName) : waitingForName(hostName)}
-      </div>
+      {going && slot === null && pass ? (
+        <HostSlots pass={pass} onPick={start} onBack={() => session.act('toLobby')} />
+      ) : (
+        <div className={styles.waiting} role="status" data-online-waiting="">
+          {waitingForName(hostName)}
+        </div>
+      )}
     </Stage>
-  );
-}
-
-/** The host's How Hard? for the next free slot; with none free, the slots first. */
-function HostLevel({
-  pass,
-  onPick,
-  onBack,
-}: {
-  pass: TrailPass;
-  /** `timer`: TURN TIMER's seconds, 0 for OFF. */
-  onPick(slot: SlotIndex, level: LevelPick, timer: number): void;
-  onBack(): void;
-}) {
-  const openAll = useOpenLevels();
-  const views = slotViews(pass, (slot) => passStore.peekSlot(pass.id, slot));
-  const free = views.find((v) => v.kind === 'empty')?.slot ?? null;
-  const [picked, setPicked] = useState<SlotIndex | null>(null);
-  const [timer, setTimer] = useState<number>(BALANCE.online.timers[0]);
-  const [now] = useState(() => new Date());
-  const [metas, setMetas] = useState<ReadonlyMap<string, MapMeta>>(new Map());
-  const slot = picked ?? free;
-  const asks = slot === null;
-  useEffect(() => {
-    if (!asks) return;
-    let live = true;
-    void loadAllMetas(MAP_STILLS).then(
-      (all) => live && setMetas(new Map(all.map((m) => [m.biome, m]))),
-    );
-    return () => {
-      live = false;
-    };
-  }, [asks]);
-  if (slot === null) {
-    return (
-      <SlotsWindow
-        pass={pass}
-        views={views}
-        mode="new"
-        newMode="online"
-        metas={metas}
-        now={now}
-        onBack={onBack}
-        onClose={onBack}
-        onContinue={() => undefined}
-        onStart={setPicked}
-        onDelete={(at) => {
-          const open = gameStore.where();
-          if (open?.passId === pass.id && open.slot === at) gameStore.close();
-          passStore.clearSlot(pass.id, at);
-        }}
-      />
-    );
-  }
-  return (
-    <HowHardWindow
-      slot={slot}
-      mode="ONLINE"
-      record={pass.record}
-      tracker={trackerOf(pass.record)}
-      openAll={openAll}
-      dev={
-        debugEnabled()
-          ? { on: openAll, toggle: () => OPEN_LEVELS_SETTING.set(openAll ? 'off' : 'on') }
-          : undefined
-      }
-      timer={{ sec: timer, onPick: setTimer }}
-      onStart={(difficulty, length) => {
-        passStore.setLastLevel(pass.id, difficulty, length);
-        onPick(slot, { difficulty, length }, timer);
-      }}
-      onBack={picked !== null ? () => setPicked(null) : onBack}
-      onClose={onBack}
-    />
   );
 }

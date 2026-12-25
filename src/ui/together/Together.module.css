@@ -534,102 +534,7 @@
   }
 }
 
-/* The lobby's four spots, two to a row (87, section 2). */
-.players {
-  display: grid;
-  grid-template-columns: repeat(2, min(30vw, 370px));
-  justify-content: center;
-  gap: 1.8vh 1.6vw;
-  margin-top: 2.6vh;
-}
-
-.panel[data-lobby] {
-  padding-top: 3.4vh;
-  padding-bottom: 3vh;
-}
-
-.panel[data-lobby] .buttons {
-  margin-top: 2.8vh;
-}
-
-.panel p.alone {
-  margin-top: 1.4vh;
-}
-
-.card {
-  background: rgba(255, 255, 255, 0.06);
-  border: 2px solid rgba(255, 255, 255, 0.2);
-  border-radius: 18px;
-  overflow: hidden;
-  text-align: left;
-}
-
-.ribbon {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  height: max(26px, 4.2vh);
-  padding: 0 1.2vw;
-  font-size: max(13px, 2.2vh);
-  letter-spacing: 0.08em;
-  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35);
-}
-
-.body {
-  display: flex;
-  gap: 1.1vw;
-  align-items: center;
-  padding: 1.5vh 1.2vw;
-}
-
-.body img {
-  flex: none;
-  width: max(56px, 9.5vh);
-  height: max(56px, 9.5vh);
-  border-radius: 50%;
-  object-fit: cover;
-  border: 3px solid #fff;
-  background: #d9c9a8;
-}
-
-.name {
-  font-size: max(22px, 4.4vh);
-  line-height: 1;
-  overflow-wrap: anywhere;
-  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
-}
-
-.who {
-  margin-top: 0.9vh;
-  font-size: max(10px, 1.5vh);
-  /* 0.1em keeps THIS COMPUTER · HOST on one line beside the portrait, as in the mock-up. */
-  letter-spacing: 0.1em;
-  color: rgba(255, 255, 255, 0.65);
-}
-
-.card[data-empty] {
-  border-style: dashed;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: max(92px, 17vh);
-  color: rgba(255, 255, 255, 0.55);
-  font-size: max(12px, 1.9vh);
-  letter-spacing: 0.14em;
-}
-
-/* A joiner's link to the host, along the bottom of their spot. */
-.link {
-  display: flex;
-  align-items: center;
-  gap: 0.8vw;
-  padding: 0.7vh 1.2vw;
-  background: rgba(87, 196, 120, 0.16);
-  border-top: 2px solid rgba(120, 220, 150, 0.5);
-  font-size: max(10px, 1.6vh);
-  letter-spacing: 0.1em;
-}
-
+/* The link's bars, on a card of the Trailhead's panel. */
 .bars {
   display: inline-flex;
   align-items: flex-end;
@@ -645,40 +550,6 @@
 
 .bars i:not([data-lit]) {
   opacity: 0.25;
-}
-
-/* A phone held sideways: four spots, the buttons and DETAILS all fit. */
-@media (max-height: 480px) {
-  .panel[data-lobby] {
-    padding-top: 8px;
-    padding-bottom: 6px;
-  }
-
-  .panel[data-lobby] .players,
-  .panel[data-lobby] .buttons {
-    margin-top: 7px;
-  }
-
-  .panel[data-lobby] .ribbon {
-    height: 22px;
-  }
-
-  .panel[data-lobby] .body {
-    padding: 3px 12px;
-  }
-
-  .panel[data-lobby] .body img {
-    width: 46px;
-    height: 46px;
-  }
-
-  .panel[data-lobby] .name {
-    font-size: 19px;
-  }
-
-  .panel[data-lobby] .card[data-empty] {
-    min-height: 76px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
