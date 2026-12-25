@@ -8,6 +8,7 @@
 import { BALANCE } from '../../config/balance';
 import { usualSec } from '../coopGames/buildTent/maze';
 import { sortSec } from '../coopGames/sortResource/logic';
+import { supplySec } from '../coopGames/supplyLine/logic';
 import { crewSec } from '../coopGames/trailCrew/logic';
 import type { MinigameSettings } from '../types';
 import {
@@ -203,4 +204,51 @@ export const TRAIL_CREW_POPUP: GamePopup = {
     ];
   },
   options: () => [plusSecOpt(TC.foodSec)],
+};
+
+// ── Supply Line (section 6) ────────────────────────────────────────────────
+
+const SL = CG.supplyLine;
+
+export const SUPPLY_LINE_POPUP: GamePopup = {
+  howToPlay: () =>
+    phrases(
+      'A basket of supplies rides a line through the canyon, and you steer it together. Each of you has your own directions: hold one to speed up that way. **Reach camp before time runs out.**',
+    ),
+  rules: (s) => {
+    const { things } = SL.tiers[tierIn(s)];
+    return rulesOf(
+      line(`${SL.bumps} bumps send it back to the last post. The count starts over at each post.`),
+      line(`Clocks by the walls add ${SL.clockSec} seconds each.`),
+      things.includes('waterfall') &&
+        line('Rocks, water and swinging logs come and go. Wait for your moment.', fromTier(3)),
+      things.includes('gust') && line('A gust pushes the basket. Steer against it.', fromTier(4)),
+    );
+  },
+  controls: [{ action: 'STEER YOUR WAYS', inputs: [...ARROWS, OR, ...WASD] }],
+  phoneControls: [
+    { action: 'STEER YOUR WAYS', inputs: [{ button: '▲ UP' }, { button: '▼ DOWN' }] },
+  ],
+  chips: () => [TOGETHER],
+  ifFail: [{ who: 'everyone', label: 'Not at camp in time:', value: 'fails' }],
+  bars: (s) => {
+    const sec = supplySec(tierIn(s));
+    return [
+      timeBar(
+        'sec',
+        'TIME',
+        sec,
+        sec + prep(s, 'prep.extraSec'),
+        mostOver((t) => supplySec(t)),
+      ),
+      countBar(
+        'm',
+        'METERS TO CAMP',
+        SL.tiers[tierIn(s)].m,
+        SL.tiers[tierIn(s)].m,
+        mostOver((t) => SL.tiers[t].m),
+      ),
+    ];
+  },
+  options: () => [plusSecOpt(SL.foodSec)],
 };

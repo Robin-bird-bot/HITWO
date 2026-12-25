@@ -49,6 +49,17 @@ interface CrewTier {
   critterBackSec: number;
 }
 
+/** Supply Line's tiers (89-co-op-games.md, section 6.3). */
+interface SupplyTier {
+  m: number;
+  sec: number;
+  wall: number;
+  narrow: number;
+  apart: number;
+  clocks: number;
+  things: readonly ('branch' | 'bird' | 'swing' | 'rock' | 'waterfall' | 'gust')[];
+}
+
 /** Sort Resource's tiers (89-co-op-games.md, section 3.5). */
 interface SortTier {
   /** Bins each, with 2, 3 and 4 players. */
@@ -4817,6 +4828,90 @@ export const BALANCE = {
       answerSec: 4,
       /** The bot: a moment before each new thing to do, and when someone who hasn't moved counts as away (s). */
       bot: { thinkSec: 0.35, awaySec: 3 },
+    },
+    /**
+     * Supply Line (section 6): a basket on a line through a canyon, and each
+     * player steers their own directions. Distances are in scene units, [4]
+     * a meter. TODO(wyatt): the numbers in [brackets].
+     */
+    supplyLine: {
+      /**
+       * By tier: the course (m), the clock (s), how far the walls are from
+       * the middle (`narrow` on some stretches), how far apart what's in the
+       * way is, how many clocks, and what's in the way.
+       */
+      tiers: {
+        1: { m: 300, sec: 60, wall: 32, narrow: 32, apart: 150, clocks: 3, things: ['branch'] },
+        2: {
+          m: 400,
+          sec: 70,
+          wall: 27,
+          narrow: 22,
+          apart: 115,
+          clocks: 4,
+          things: ['branch', 'bird'],
+        },
+        3: {
+          m: 500,
+          sec: 80,
+          wall: 26,
+          narrow: 21,
+          apart: 100,
+          clocks: 5,
+          things: ['branch', 'bird', 'swing', 'rock', 'waterfall'],
+        },
+        4: {
+          m: 600,
+          sec: 90,
+          wall: 25,
+          narrow: 20,
+          apart: 95,
+          clocks: 5,
+          things: ['branch', 'bird', 'swing', 'rock', 'waterfall', 'gust'],
+        },
+        5: {
+          m: 800,
+          sec: 110,
+          wall: 22,
+          narrow: 18,
+          apart: 90,
+          clocks: 7,
+          things: ['branch', 'bird', 'swing', 'rock', 'waterfall', 'gust'],
+        },
+      } as Record<MgTier, SupplyTier>,
+      /** Scene units in a meter. */
+      perM: 4,
+      /** The basket: its top speed ([60] units a second), how it speeds up, brakes and slows by itself (units a second, a second). */
+      speed: 60,
+      accel: 110,
+      brake: 170,
+      slow: 75,
+      /** Half its width and height, for touching things. */
+      half: 6,
+      /** A bump: [3] and it's back to the last post. Touching again within `againSec` is the same bump; it bounces off at this much of its speed. */
+      bumps: 3,
+      againSec: 0.5,
+      bounce: 0.45,
+      /** Going back to a post (s). */
+      backSec: 0.9,
+      /** About how far apart the posts are (m). */
+      postM: 80,
+      /** A clock adds this (s). */
+      clockSec: 5,
+      /** How what's in the way moves: a full turn (s), and how much of it a rock falls or water pours. */
+      bird: { sec: 4.4 },
+      swing: { sec: 3.6 },
+      rock: { sec: 3, falling: 0.4 },
+      waterfall: { sec: 4.2, pouring: 0.5 },
+      /** A gust: a full turn (s), how much of it blows, how fast it carries a basket (units a second), and how hard it is on one that's steered (units a second, a second). */
+      gust: { sec: 4, blowing: 0.4, speed: 30, push: 45 },
+      /** What a Food card adds to the clock in Prepare (s), [2] at most. */
+      foodSec: 10,
+      /** At camp, and out of time: this long before the end screen (s). */
+      doneSec: 1.4,
+      answerSec: 3,
+      /** The bot: how often it looks (s), and how far ahead (s). */
+      bot: { lookSec: 0.14, aheadSec: 1.7 },
     },
   },
 

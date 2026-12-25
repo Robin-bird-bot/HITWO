@@ -45,6 +45,13 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
       <path d="M10 8l-3 3M14 8l3 3" />
     </>
   ),
+  // A basket on a line (Supply Line).
+  supplyLine: (
+    <>
+      <path d="M2 5l20-2M12 4v5M7 12l5-3 5 3" />
+      <path d="M6 12h12l-2 8H8zM7 16h10" />
+    </>
+  ),
   // An axe and a pickaxe, crossed (Trail Crew).
   trailCrew: (
     <>

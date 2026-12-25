@@ -8,7 +8,7 @@ import type { Mover, Way } from '../../../minigames/coopGames/walk';
 import { useKeys } from '../quick/useQuick';
 import { forget, press, release, waysNow, type HeldWay } from './ways';
 
-const KEY_WAY: Readonly<Record<string, Way>> = {
+export const KEY_WAY: Readonly<Record<string, Way>> = {
   ArrowUp: 0,
   w: 0,
   ArrowRight: 1,
