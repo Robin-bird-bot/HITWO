@@ -9,6 +9,7 @@ import { BALANCE } from '../../config/balance';
 import { ghostRows, type GhostSpot } from './ghostNames';
 import type { Ghost } from '../../minigames/ghosts';
 import { useOnlinePlay, type OnlinePlayer } from './onlinePlay';
+import { SmallName } from './SmallName';
 import { useGhosts } from './useGhosts';
 
 const G = BALANCE.online.minigames.ghost;
@@ -62,24 +63,7 @@ export function GhostMarks({
       ))}
       {ghostRows(spots).map((y, k) => {
         const { player, x } = spots[k]!;
-        return (
-          <text
-            key={player.seat}
-            x={Math.round(x)}
-            y={y}
-            fontSize={5}
-            textAnchor="middle"
-            fill={player.color}
-            stroke={player.light ? '#1d2820' : '#f4f8dc'}
-            strokeWidth={1.4}
-            strokeLinejoin="round"
-            paintOrder="stroke"
-            opacity={G.nameOpacity}
-            fontFamily="var(--font-pixel)"
-          >
-            {player.name.toUpperCase()}
-          </text>
-        );
+        return <SmallName key={player.seat} player={player} x={x} y={y} opacity={G.nameOpacity} />;
       })}
     </g>
   );

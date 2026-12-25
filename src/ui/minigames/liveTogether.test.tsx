@@ -1,8 +1,8 @@
 /**
- * Five more games with every player in them at once, as they're drawn on one
+ * Six more games with every player in them at once, as they're drawn on one
  * of several devices (88-minigames-online.md, sections 2 and 3): Leaf Raker,
- * Fallen Branch, Ember Watch, Campfire Sing-Along and Corral, with everyone
- * in the panel. On one device nothing of it shows.
+ * Fallen Branch, Ember Watch, Campfire Sing-Along, Corral and Hailstorm
+ * (96-online-movement-games.md, section 2), with everyone in the panel. On one device nothing of it shows.
  */
 import type { ComponentType } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -11,6 +11,7 @@ import type { MinigameHiker } from '../../minigames/types';
 import { CampfireSingAlong } from './campfireSingAlong/CampfireSingAlong';
 import { Corral } from './corral/Corral';
 import { EmberWatch } from './emberWatch/EmberWatch';
+import { Hailstorm } from './hailstorm/Hailstorm';
 import { LeafRaker } from './leafRaker/LeafRaker';
 import { OnlinePlay, SEE_THROUGH, type OnlinePlayContext } from './onlinePlay';
 import type { PuzzleRunProps } from './puzzleProps';
@@ -63,6 +64,7 @@ const GAMES: [string, ComponentType<PuzzleRunProps>][] = [
   ['Ember Watch', EmberWatch],
   ['Campfire Sing-Along', CampfireSingAlong],
   ['Corral', Corral],
+  ['Hailstorm', Hailstorm],
 ];
 
 describe.each(GAMES)('%s on several devices', (_, Game) => {
@@ -79,6 +81,14 @@ describe.each(GAMES)('%s on several devices', (_, Game) => {
 describe('the others', () => {
   it('Leaf Raker: a see-through raker for each', () => {
     expect([1, 2, 3, 4].map((n) => seeThrough(draw(LeafRaker, n)))).toEqual([0, 1, 2, 3]);
+  });
+
+  it('Hailstorm: the others in the clearing, see-through and named, and only this player’s aim', () => {
+    expect([1, 2, 3, 4].map((n) => seeThrough(draw(Hailstorm, n)))).toEqual([0, 1, 2, 3]);
+    const html = draw(Hailstorm, 3, 1);
+    expect(['P0', 'P1', 'P2'].filter((n) => html.includes(`>${n}</text>`))).toEqual(['P0', 'P2']);
+    // Someone with no hikers in it sees everyone else's.
+    expect(seeThrough(draw(Hailstorm, 2, 2))).toBe(2);
   });
 
   it('nobody’s see-through on one device', () => {

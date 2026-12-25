@@ -4742,6 +4742,13 @@ export const BALANCE = {
        */
       emberWatch: { moreTents: 1, tentsBetween: [45, 275] as const, moreEmbers: 0.75 },
       /**
+       * Hailstorm, one clearing (96-online-movement-games.md, section 2): the
+       * hikers stand this far `apart` (scene units), each one after the first
+       * brings this many more big stones, and the storm is this much `longer`
+       * with that many hikers or more. TODO(wyatt): [36], [2] and [4] s with 3 or 4.
+       */
+      hailstorm: { apart: 36, moreStones: 2, longer: { from: 3, sec: 4 } },
+      /**
        * Campfire Sing-Along, everyone at once: a press counts from when its
        * player pressed, up to this long ago (s), and the others' instruments
        * play this loud. TODO(wyatt): 1 and 0.35, Claude's calls.

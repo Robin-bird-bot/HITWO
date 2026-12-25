@@ -2482,7 +2482,7 @@ export const HAILSTORM: MinigameInfo = {
   baseGame: 'Asteroids',
   category: 'move',
   coop: 'turns',
-  online: 'side',
+  online: 'live',
   description: 'Break the hail with snowballs before it breaks you.',
   status: 'ready',
   countIn: true,

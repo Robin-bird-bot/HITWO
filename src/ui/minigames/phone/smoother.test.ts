@@ -383,7 +383,7 @@ describe('AIM: TAP · STICK (63, section 11)', () => {
       true,
       (x) => {
         const next = throwThrough(x, mark);
-        if (next.lastThrow !== x.lastThrow) n++;
+        if (next.throwers[0]!.lastThrow !== x.throwers[0]!.lastThrow) n++;
         return next;
       },
       hailTick,
@@ -391,9 +391,10 @@ describe('AIM: TAP · STICK (63, section 11)', () => {
     );
     const cool = BALANCE.minigames.hailstorm.coolSec;
     expect(throws).toBe(Math.ceil(1 / (Math.ceil(cool / FRAME - 1e-9) * FRAME)));
-    expect(s.aim).toBeCloseTo((Math.atan2(mark.y - HERO.y, mark.x - HERO.x) * 180) / Math.PI);
+    const { aim } = s.throwers[0]!;
+    expect(aim).toBeCloseTo((Math.atan2(mark.y - HERO.y, mark.x - HERO.x) * 180) / Math.PI);
     // Right by the hiker the aim stays as it was.
-    expect(aimThrough(s, { x: HERO.x + 2, y: HERO.y }).aim).toBe(s.aim);
+    expect(aimThrough(s, { x: HERO.x + 2, y: HERO.y }).throwers[0]!.aim).toBe(aim);
   });
 
   it('Ember Watch: water at the aim, as often as the game’s wait allows', () => {
