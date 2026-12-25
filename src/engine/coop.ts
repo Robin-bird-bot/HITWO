@@ -384,6 +384,7 @@ const ACTORS: Record<Action['type'], Actors> = {
   smogNotice: party,
   keepGoing: party,
   endHike: party,
+  cashOut: party,
   rollLevel: party,
   giveRollTrinket: party,
   pickTrait: party,

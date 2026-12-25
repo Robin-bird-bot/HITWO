@@ -8,6 +8,8 @@
  * - **New hike:** any slot. Start Here ▶ on an empty or finished one;
  *   Replace ▶ on an unfinished one asks first. The old save goes only when
  *   the new hike starts.
+ * - **Cash out** (95-injuries-and-cash-out.md, section 3): an unfinished hike's
+ *   gold button says what it pays now, and asks first.
  * - **Delete** (47-opportunities-and-new-challenges.md, section 15.3): a
  *   filled slot's DELETE, in both modes, asks first; the pass's record stays.
  *
@@ -28,7 +30,17 @@ import { hikerColor } from '../../content/characters';
 import { biome } from '../../content/biomes';
 import { DAILY_LEVEL_WORDS } from '../../content/dailies';
 import type { GameState } from '../../engine';
+import { cashOutCaps } from '../../store/cashOut';
+import type { CapsAmount } from '../../store/goldenCaps';
 import type { SlotIndex, SlotPlace, TrailPass } from '../../store/passes';
+import {
+  CASH_OUT,
+  KEEP_HIKING,
+  cashOutButton,
+  cashOutLine,
+  cashOutTitle,
+} from '../cashOut/cashOutWords';
+import { Cap } from '../parchment/Cap';
 import { CUSTOM_GREY } from '../../content/customRules';
 import { ParchConfirm, ParchWindow } from '../parchment/ParchWindow';
 import parch from '../parchment/parchment.module.css';
@@ -103,6 +115,7 @@ export function SlotsWindow({
   onContinue,
   onStart,
   onDelete,
+  onCashOut,
 }: {
   pass: TrailPass;
   views: readonly SlotView[];
@@ -122,6 +135,8 @@ export function SlotsWindow({
   onStart(slot: SlotIndex): void;
   /** Deletes this slot's hike (after its question). */
   onDelete(slot: SlotIndex): void;
+  /** Ends this slot's hike where it is, for its caps (after its question). */
+  onCashOut?(slot: SlotIndex): void;
 }) {
   const open = mode === 'continue' ? daily : null;
   const [sel, setSel] = useState<SlotPlace | null>(() =>
@@ -129,6 +144,9 @@ export function SlotsWindow({
   );
   const [asking, setAsking] = useState(false);
   const [deleting, setDeleting] = useState<SlotView | null>(null);
+  const [cashing, setCashing] = useState<{ slot: SlotIndex; caps: CapsAmount } | null>(null);
+  // What each unfinished hike would pay now.
+  const pays = views.map((v) => (v.kind === 'hike' && v.state ? cashOutCaps(pass, v.state) : null));
   /** An online hike picked: wait for the others, or play on alone? */
   const [reopen, setReopen] = useState<SlotView | null>(null);
   const dailyOn = sel === 'daily' && !!open;
@@ -197,7 +215,7 @@ export function SlotsWindow({
         title="Pick a Trail Slot"
         box={open ? WIN_FOUR : WIN}
         onClose={onClose}
-        holdEscape={asking || !!deleting || !!reopen}
+        holdEscape={asking || !!deleting || !!cashing || !!reopen}
       >
         <div
           ref={list}
@@ -220,15 +238,28 @@ export function SlotsWindow({
                 onGo={() => mode === 'continue' && canPick(v, mode) && go(v)}
               />
               {v.kind !== 'empty' && (
-                <button
-                  type="button"
-                  className={`${styles.pix} ${styles.delete}`}
-                  aria-label={`Delete Slot ${v.slot + 1}`}
-                  onClick={() => setDeleting(v)}
-                >
-                  <Icon name="trash" size={14} strokeWidth={2.5} color="currentColor" />
-                  DELETE
-                </button>
+                <span className={styles.slotButtons}>
+                  <button
+                    type="button"
+                    className={`${styles.pix} ${styles.delete}`}
+                    aria-label={`Delete Slot ${v.slot + 1}`}
+                    onClick={() => setDeleting(v)}
+                  >
+                    <Icon name="trash" size={14} strokeWidth={2.5} color="currentColor" />
+                    DELETE
+                  </button>
+                  {pays[v.slot] && (
+                    <button
+                      type="button"
+                      className={`${styles.pix} ${styles.delete} ${styles.cashOut}`}
+                      aria-label={`Cash out Slot ${v.slot + 1} for ${pays[v.slot]!.gold} golden caps`}
+                      onClick={() => setCashing({ slot: v.slot, caps: pays[v.slot]! })}
+                    >
+                      <Cap kind="gold" size={16} />
+                      {cashOutButton(pays[v.slot]!)}
+                    </button>
+                  )}
+                </span>
               )}
             </div>
           ))}
@@ -288,6 +319,20 @@ export function SlotsWindow({
           cancelLabel={REOPEN.back}
           onConfirm={() => onContinue(reopen.slot, 'wait')}
           onCancel={() => setReopen(null)}
+        />
+      )}
+      {cashing && (
+        <ParchConfirm
+          title={cashOutTitle(cashing.slot)}
+          message={cashOutLine(cashing.caps)}
+          confirmLabel={CASH_OUT}
+          cancelLabel={KEEP_HIKING}
+          confirmColor="#8a5f12"
+          onConfirm={() => {
+            setCashing(null);
+            onCashOut?.(cashing.slot);
+          }}
+          onCancel={() => setCashing(null)}
         />
       )}
       {deleting && (

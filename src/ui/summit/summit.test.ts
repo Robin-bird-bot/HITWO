@@ -9,8 +9,17 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
 import { scoreHike } from '../../engine/score';
 import { fixtureGame } from '../../engine/test/fixtures';
+import { pastHikeOf } from '../../store/pastHikes';
 import { selectionOf } from '../select/selection';
-import { countUp, gradeKey, spriteOf, summitLookOf, summitViewOf } from './summitParty';
+import {
+  countUp,
+  gradeKey,
+  spriteOf,
+  summitLookOf,
+  summitViewOf,
+  summitViewOfHike,
+  summitWords,
+} from './summitParty';
 import css from './SummitScreen.module.css?raw';
 import { SummitScreen } from './SummitScreen';
 import { previewCard } from './summitPreview';
@@ -130,6 +139,17 @@ describe('43 test 13: Hike Abandoned', () => {
     expect(out).toContain('TRY AGAIN');
     expect(out).toContain('NO ONE IS LEFT WHO CAN KEEP HIKING');
     expect(out).toContain('data-look="abandoned"');
+  });
+
+  it('a cashed out hike says so, on the screen and in Past Hikes (95, section 3)', () => {
+    const s = { ...fixtureGame(), cashedOut: true as const };
+    const kept = summitViewOfHike(pastHikeOf(s, '2026-12-25T10:00:00.000Z'));
+    for (const view of [summitViewOf(s), kept]) {
+      expect(summitWords(view, true)).toMatchObject({
+        title: 'HIKE ABANDONED',
+        sub: `CASHED OUT · DAY ${s.day}`,
+      });
+    }
   });
 
   it('TRY AGAIN keeps the party, their spots and their starting trees', () => {

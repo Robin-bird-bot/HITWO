@@ -193,6 +193,8 @@ export interface PastHike {
    * section 2). Co-op hikes from before Dec 25 have none.
    */
   coopHikers?: HikerColumn[];
+  /** It was cashed out where it was (95-injuries-and-cash-out.md, section 3.2). */
+  cashedOut?: true;
   /** An online hike this pass left before its end (87-online-co-op.md, section 5.3). */
   leftEarly?: true;
   /**
@@ -323,6 +325,7 @@ export function pastHikeOf(
     day: state.day,
     // Endless went on past the summit: it was reached (56, section 15.1).
     summit: summitReached(state),
+    ...(state.cashedOut ? { cashedOut: true as const } : {}),
     peak: peakOf(state),
     look: summitLookFor(state),
     card: {
@@ -551,6 +554,7 @@ function hikeFrom(v: unknown): PastHike | null {
     ...(typeof v.minigameFails === 'number' && Number.isFinite(v.minigameFails)
       ? { minigameFails: Math.max(0, Math.round(v.minigameFails)) }
       : {}),
+    ...(v.cashedOut === true ? { cashedOut: true as const } : {}),
     ...coopFrom(v),
     ...stampsField(v.stamps),
     ...dailyField(v.daily),

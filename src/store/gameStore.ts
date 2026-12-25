@@ -107,6 +107,7 @@ export type ActionListener = (
 ) => void;
 
 const NO_HIKE = 'There’s no hike in progress.';
+const IN_A_ROOM = 'Close the room first, then cash out from your trail slots.';
 
 export function createGameStore({
   storage,
@@ -196,6 +197,8 @@ export function createGameStore({
     },
     dispatch(action, then) {
       if (!state) return { ok: false, reason: NO_HIKE };
+      // It would end the hike for everyone in the room (95, section 3.1).
+      if (port && action.type === 'cashOut') return { ok: false, reason: IN_A_ROOM };
       if (port) {
         let now = false;
         const reason = port.act(action, (before, after) => {

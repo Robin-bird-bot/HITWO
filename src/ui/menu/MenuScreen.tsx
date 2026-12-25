@@ -105,6 +105,8 @@ interface MenuScreenProps {
   intro: boolean;
   /** Continue a hike: one of the 3 slots, or the daily slot's try (74, section 4.6). */
   onContinue(slot: SlotPlace, online?: OnlineReopen): void;
+  /** Cashes out a slot's hike, and opens it on its end (95-injuries-and-cash-out.md, section 3). */
+  onCashOut?(slot: SlotIndex): void;
   /** The Daily Challenge's Start (74, section 4.10): today's daily, straight to packing. */
   onDaily?(dayKey: string): void;
   /** A new hike in this slot, at the level and length picked on How Hard?. */
@@ -140,6 +142,7 @@ export function MenuScreen({
   pass,
   intro,
   onContinue,
+  onCashOut,
   onNewHike,
   onSwitchPass,
   testPicker,
@@ -603,6 +606,7 @@ export function MenuScreen({
             setHardSlot(slot);
             step(newMode === 'custom' ? 'customHike' : 'howHard');
           }}
+          {...(onCashOut ? { onCashOut } : {})}
           onDelete={(slot) => {
             // A deleted slot that's still open in the game store lets go of it first.
             const open = gameStore.where();

@@ -96,11 +96,13 @@ export function countdownAtCamp(state: GameState): void {
   }
 }
 
-/** The hike is over: the party reached the summit, or nobody is left to go on (passed out or abandoned). */
+/** The hike is over: the party reached the summit, nobody is left to go on (passed out or abandoned), or it was cashed out. */
 export function isHikeOver(state: GameState): boolean {
   // Everyone checked in is a station visit, not a game over; the summit ends it.
   if (state.summit) return true;
   // Custom's Speed Hike ran out (56, section 9.7).
   if (state.outOfTime) return true;
+  // Cashed out (95, section 3).
+  if (state.cashedOut) return true;
   return !state.hikers.some((h) => h.status === 'active' || h.status === 'checkedIn');
 }
