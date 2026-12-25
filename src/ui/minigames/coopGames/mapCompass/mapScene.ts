@@ -17,7 +17,8 @@ import { g } from '../../../../minigames/greens';
 import { mixHex } from '../../../../minigames/hikerColor';
 import { drawHiker, drawYou } from '../hikerArt';
 import { blob, layer, line, px, type Paint } from '../pixelCanvas';
-import { drawCompass, drawDeer, drawFlag, drawMark, drawTree } from './mapArt';
+import { drawGrass, drawTree } from '../woods';
+import { drawCompass, drawDeer, drawFlag, drawMark } from './mapArt';
 
 const MC = BALANCE.coopGames.mapCompass;
 
@@ -48,16 +49,8 @@ export function layersOf(s: MapState): MapLayers {
   const f = s.forest;
   const [w, h] = [(f.w + 2 * PAST.x) * Z, (f.h + 2 * PAST.y) * Z];
   const ground = layer(w, h);
-  px(ground, 0, 0, w, h, g(7));
-  // Tufts of grass, scattered evenly: nothing on the ground shows the trail.
-  let n = 7919;
-  const next = (of: number) => (n = (n * 16807) % 2147483647) % of;
-  for (let k = 0; k < (w * h) / 60; k++) {
-    const [x, y] = [next(w), next(h)];
-    px(ground, x, y, 1, 2, g(6));
-    px(ground, x - 1, y + 1, 1, 1, g(6));
-    px(ground, x + 1, y + 1, 1, 1, g(6));
-  }
+  // Nothing on the ground shows the trail.
+  drawGrass(ground, w, h);
   const things: Thing[] = [
     ...f.trees.map((t) => ({
       ...at(t),

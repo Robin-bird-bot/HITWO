@@ -17,6 +17,7 @@ import {
   rankFor,
 } from './dodge/animals';
 import type { EagleVersion } from './dodge/types';
+import { canoeJobs } from './coopGames/canoeCarry/logic';
 import { COOP_PLAYERS_MAX, COOP_PLAYERS_MIN } from './coopGames/frame';
 import type { TileThing } from './endScreen';
 import { VERSIONS as CROSSING_VERSIONS } from './crossing/logic';
@@ -2880,6 +2881,22 @@ export const COOP_GAMES: readonly MinigameInfo[] = [
     settings: [TIER, HIKERS],
     lineUp: true,
     jobs: (n) => ['WALKS', 'READS THE MAP', 'WALKS', 'READS THE MAP'].slice(0, n),
+  },
+  {
+    id: 'canoeCarry',
+    name: 'Canoe Carry',
+    baseGame: 'Carry the Glass',
+    category: 'together',
+    coop: 'together',
+    players: [COOP_PLAYERS_MIN, COOP_PLAYERS_MAX],
+    online: 'hostWorld',
+    description:
+      'Carry a canoe through the woods to the lake without bumping it. Each of you walks your own end.',
+    status: 'ready',
+    countIn: true,
+    settings: [TIER, HIKERS],
+    lineUp: true,
+    jobs: canoeJobs,
   },
 ];
 

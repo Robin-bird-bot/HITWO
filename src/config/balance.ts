@@ -49,6 +49,17 @@ interface CrewTier {
   critterBackSec: number;
 }
 
+/** Canoe Carry's tiers (89-co-op-games.md, section 10). */
+interface CanoeTier {
+  gap: number;
+  sec: number;
+  long: number;
+  bend: readonly [number, number];
+  apart: number;
+  gullies: number;
+  logs: number;
+}
+
 /** Map & Compass's tiers (89-co-op-games.md, section 8.2). */
 interface MapTier {
   turns: number;
@@ -5022,6 +5033,49 @@ export const BALANCE = {
       answerSec: 4.5,
       /** The bot: how long it listens before a turn (s), at least and this much more. */
       bot: { turnSec: 0.7, turnMore: 0.9 },
+    },
+    canoeCarry: {
+      /**
+       * By tier: the way's width (units; the canoe's 14 wide), the clock (s),
+       * how long the way is, how far it bends to a side, the room between two
+       * trees, the gullies rocks roll down, and the logs to lift over.
+       * TODO(wyatt): every number here. The times and the logs' [0.5] s are the spec's.
+       */
+      tiers: {
+        1: { gap: 64, sec: 50, long: 760, bend: [30, 60], apart: 16, gullies: 0, logs: 0 },
+        2: { gap: 54, sec: 55, long: 900, bend: [40, 75], apart: 10, gullies: 0, logs: 0 },
+        3: { gap: 48, sec: 60, long: 950, bend: [45, 85], apart: 7, gullies: 2, logs: 0 },
+        4: { gap: 42, sec: 65, long: 1000, bend: [45, 90], apart: 6, gullies: 2, logs: 1 },
+        5: { gap: 38, sec: 70, long: 1050, bend: [50, 95], apart: 5, gullies: 3, logs: 2 },
+      } as Record<MgTier, CanoeTier>,
+      /** The canoe: its length and half its width. */
+      long: 60,
+      half: 7,
+      /** Each end (units a second), and how fast one drags the other along, standing still (times that). */
+      speed: 40,
+      dragging: 0.55,
+      /** Scratches that crack it; no other for this long after one (s), and off a tree this long before it can bump it again. */
+      scratches: 5,
+      safeSec: 1,
+      sameSec: 0.4,
+      /** Into the lake this far. */
+      lakeIn: 8,
+      /** Rocks rolling down a gully: their size, speed (units a second), one every so often by tier (s), and how high a gully is. */
+      rolling: { r: 7, speed: 58, everySec: [6, 6, 6, 5.5, 4.8], high: 36 },
+      /** A log stops it this far over; everyone's LIFT within this long of each other (s; with 3 or 4 players). */
+      logReach: 14,
+      liftSec: 0.5,
+      liftMoreSec: 0.8,
+      /** The middle carrier: how near the canoe's middle has hold of it, and how fast they walk. */
+      middleReach: 15,
+      middleSpeed: 48,
+      /** Four players pulling its sides apart: from how hard, tipping in this long (s), settling in this long, and set down for this long. */
+      tip: { from: 0.6, sec: 1.6, settleSec: 1.5, downSec: 1 },
+      /** What a card adds to the clock in Prepare (s), [2] at most. */
+      foodSec: 5,
+      /** In the lake, and lost: this long before the end screen (s). */
+      doneSec: 2.4,
+      answerSec: 2.6,
     },
   },
 

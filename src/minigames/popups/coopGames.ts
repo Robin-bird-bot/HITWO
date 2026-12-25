@@ -8,6 +8,7 @@
 import { BALANCE } from '../../config/balance';
 import { usualSec } from '../coopGames/buildTent/maze';
 import { lostSec } from '../coopGames/lostMaze/logic';
+import { canoeSec } from '../coopGames/canoeCarry/logic';
 import { mapSec } from '../coopGames/mapCompass/logic';
 import { sortSec } from '../coopGames/sortResource/logic';
 import { supplySec } from '../coopGames/supplyLine/logic';
@@ -355,4 +356,81 @@ export const MAP_COMPASS_POPUP: GamePopup = {
     ];
   },
   options: () => [plusSecOpt(MC.foodSec)],
+};
+
+// ── Canoe Carry (section 10) ───────────────────────────────────────────────
+
+const CC = CG.canoeCarry;
+
+export const CANOE_CARRY_POPUP: GamePopup = {
+  howToPlay: (s) =>
+    phrases(
+      `Carry a canoe up through the woods, ${
+        ['one at each end', 'one at each end and one in the middle', 'one at each corner'][
+          players(s) - 2
+        ]
+      }. Each of you walks your own part, and it turns between you. **Get it in the lake before time runs out.**`,
+    ),
+  rules: (s) => {
+    const t = CC.tiers[tierIn(s)];
+    const n = players(s);
+    return rulesOf(
+      line(`Every bump scratches it, and ${CC.scratches} scratches crack it.`),
+      n === 2 && line('Walk together: dragging the other end along is slow.'),
+      n === 3 && line('While the middle one keeps up, a bump only counts half.'),
+      n === 4 && line('Pull its two sides apart, and it tips.'),
+      t.gullies > 0 && line('Rocks roll down the gullies. Wait for a gap.', fromTier(3)),
+      t.logs > 0 && line('A log stops it. Press LIFT together to get it over.', fromTier(4)),
+    );
+  },
+  controls: [
+    { action: 'WALK', inputs: [...WASD, OR, ...ARROWS] },
+    { action: 'LIFT', inputs: key('SPACE'), onlyIf: (s) => CC.tiers[tierIn(s)].logs > 0 },
+  ],
+  phoneControls: [
+    { action: 'WALK', inputs: [{ stick: 'LEFT' }] },
+    {
+      action: 'LIFT',
+      inputs: [{ button: 'LIFT' }],
+      onlyIf: (s) => CC.tiers[tierIn(s)].logs > 0,
+    },
+  ],
+  chips: () => [TOGETHER],
+  ifFail: [{ who: 'everyone', label: 'Cracked, or not at the lake in time:', value: 'fails' }],
+  bars: (s) => {
+    const sec = canoeSec(tierIn(s));
+    const { gullies, logs } = CC.tiers[tierIn(s)];
+    return [
+      timeBar(
+        'sec',
+        'TIME',
+        sec,
+        sec + prep(s, 'prep.extraSec'),
+        mostOver((t) => canoeSec(t)),
+      ),
+      ...(gullies
+        ? [
+            countBar(
+              'gullies',
+              'GULLIES',
+              gullies,
+              gullies,
+              mostOver((t) => CC.tiers[t].gullies),
+            ),
+          ]
+        : []),
+      ...(logs
+        ? [
+            countBar(
+              'logs',
+              'LOGS',
+              logs,
+              logs,
+              mostOver((t) => CC.tiers[t].logs),
+            ),
+          ]
+        : []),
+    ];
+  },
+  options: () => [plusSecOpt(CC.foodSec)],
 };
