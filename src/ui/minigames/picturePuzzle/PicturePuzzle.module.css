@@ -53,7 +53,14 @@
 .cell {
   position: absolute;
   box-sizing: border-box;
-  border: 0.25px solid rgba(29, 41, 24, 0.22);
+}
+
+/* A canvas of jigsaw pieces (JigsawArt.tsx), at half-unit pixels. */
+.art {
+  position: absolute;
+  max-width: none;
+  image-rendering: pixelated;
+  pointer-events: none;
 }
 
 .cell[data-selected] {
@@ -66,7 +73,6 @@
   left: 0;
   top: 0;
   display: block;
-  image-rendering: pixelated;
   cursor: grab;
   touch-action: none;
 }
@@ -83,8 +89,19 @@
 .dragging {
   z-index: 5;
   pointer-events: none;
-  box-shadow: 0 2px 4px rgba(17, 26, 16, 0.5);
   cursor: grabbing;
+}
+
+/* Over the piece in hand on a computer, clear of its top tab. */
+.dragging .turnTag {
+  position: absolute;
+  left: 50%;
+  padding: 2px 2.5px;
+  background: #1d2918;
+  color: #d3dfaf;
+  font-size: 4px;
+  line-height: 1;
+  transform: translateX(-50%);
 }
 
 .tray {
@@ -97,7 +114,7 @@
   background: #2b3a23;
 }
 
-.trayWords {
+.tray .trayWords {
   position: absolute;
   left: 0;
   right: 0;
@@ -126,9 +143,9 @@
   border: 0.75px dashed #6a7e51;
 }
 
-.count {
+.pile .count {
   position: absolute;
-  top: 60%;
+  top: 0;
   color: #d3dfaf;
   font-size: 4px;
 }

@@ -14,6 +14,11 @@
  * - **The clock:** seconds per piece × the round's pieces. The first time a
  *   piece lands in its own spot, the clock gains the right-spot bonus (Nov
  *   25); moving it out and back in doesn't add more.
+ * - **A jigsaw** (94-practice-postcards-and-version.md, section 3): each piece
+ *   has a tab or a hole on every side that's inside the picture (`shapeOf`),
+ *   and flat edges go around the outside. At Tiers IV and V the pieces start
+ *   turned by quarters, and one is in its own spot only when it's upright too
+ *   (`turn`). The shapes are clues: a cell still takes any piece.
  * - **Done:** when every piece of a picture is in its own spot, it locks and
  *   its hiker passes. When the clock runs out, unfinished pictures fail.
  * - **Online** (88-minigames-online.md, section 6): the same rounds, and
@@ -22,7 +27,7 @@
  *   goes on its cell. Taken off a pile, it shows the next one, for anyone.
  */
 import { BALANCE } from '../../config/balance';
-import { seedRng, shuffle } from '../../engine/rng';
+import { int, nextFloat, seedRng, shuffle } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { heldByOther, holderOf, withHand, type Hands, type InHand } from '../hands';
 import { passFailResult } from '../lineup';
@@ -41,6 +46,12 @@ export interface Piece {
   cell: number;
 }
 
+/** One side of a piece: flat on the picture's edge, else a tab or the hole for its neighbour's. */
+export type Side = 'flat' | 'tab' | 'hole';
+/** A piece's sides, clockwise from the top, as it was cut (upright). */
+export type Shape = readonly [top: Side, right: Side, bottom: Side, left: Side];
+export type Grid = 4 | 5 | 6 | 7;
+
 /** Where a piece can be: on a pile, or in a cell of one of the round's pictures. */
 export type Spot = { kind: 'pile'; pile: number } | { kind: 'cell'; picture: number; cell: number };
 
@@ -54,7 +65,9 @@ export const BETWEEN_SEC = 1.8;
 
 export interface PicturePuzzleState {
   tier: Tier;
-  grid: 4 | 5 | 6;
+  grid: Grid;
+  /** Pieces start turned by quarters (Tiers IV and V). */
+  turns: boolean;
   secPerPiece: number;
   /** Prepare's +10 S: seconds more each round. */
   extraSec: number;
@@ -70,6 +83,10 @@ export interface PicturePuzzleState {
   pictureOf: Record<string, PictureName>;
   /** This round: its hikers' pictures (one or two), the pieces, the piles (top last) and the grids. */
   pieces: Piece[];
+  /** How each of this round's pictures is cut: the seed its tabs come from. */
+  cuts: number[];
+  /** Each piece's quarter turns clockwise from upright, 0 to 3. */
+  turned: number[];
   piles: number[][];
   grids: (number | null)[][];
   locked: boolean[];
@@ -92,7 +109,9 @@ export interface PicturePuzzleState {
 
 export interface PicturePuzzleOptions {
   tier: Tier;
-  grid?: 'auto' | 4 | 5 | 6;
+  grid?: 'auto' | Grid;
+  /** The testing tab's Turned pieces; by tier when left out. */
+  turns?: 'auto' | boolean;
   secPerPiece?: 'auto' | number;
   rightSpotSec?: 'auto' | number;
   /** The testing tab's Picture: the first hiker's photo (the others are different ones). */
@@ -107,6 +126,35 @@ export interface PicturePuzzleOptions {
 
 export const isPictureName = (v: unknown): v is PictureName =>
   (P.pictures as readonly unknown[]).includes(v);
+
+export const isGrid = (v: unknown): v is Grid => v === 4 || v === 5 || v === 6 || v === 7;
+
+/** Whether the seam between two neighbouring cells has its tab on the first one (the left, or the upper). */
+function tabFirst(cut: number, grid: number, cell: number, down: boolean): boolean {
+  return nextFloat(seedRng((cut + (cell * 2 + (down ? 1 : 0)) * 7919 + grid * 104729) >>> 0)) < 0.5;
+}
+
+/** A cell's sides in a picture cut this way: the same on every device. */
+export function cutOf(cut: number, grid: number, cell: number): Shape {
+  const col = cell % grid;
+  const row = Math.floor(cell / grid);
+  const first = (at: number, down: boolean): Side =>
+    tabFirst(cut, grid, at, down) ? 'tab' : 'hole';
+  const second = (at: number, down: boolean): Side =>
+    tabFirst(cut, grid, at, down) ? 'hole' : 'tab';
+  return [
+    row === 0 ? 'flat' : second(cell - grid, true),
+    col === grid - 1 ? 'flat' : first(cell, false),
+    row === grid - 1 ? 'flat' : first(cell, true),
+    col === 0 ? 'flat' : second(cell - 1, false),
+  ];
+}
+
+/** A piece's sides as it was cut: clockwise from the top, before any turn. */
+export function shapeOf(s: PicturePuzzleState, id: number): Shape {
+  const p = s.pieces[id]!;
+  return cutOf(s.cuts[p.picture]!, s.grid, p.cell);
+}
 
 /** Hikers in pairs, in line order. */
 export const pairsOf = (order: readonly string[]): string[][] =>
@@ -138,11 +186,15 @@ function startRound(s: PicturePuzzleState, round: number): PicturePuzzleState {
   pieces.forEach((p, id) => {
     if (placed(id)) grids[p.picture]![p.cell] = id;
   });
+  const cuts = who.map(() => int(rng, 0, 2 ** 31 - 1));
+  const turned = pieces.map((_, id) => (s.turns && !placed(id) ? int(rng, 0, 3) : 0));
   return {
     ...s,
     rng,
     round,
     pieces,
+    cuts,
+    turned,
     piles,
     grids,
     locked: pieces.map((_, id) => placed(id)),
@@ -170,7 +222,8 @@ export function newPicturePuzzle(
   const names = first ? [first, ...shuffled.filter((n) => n !== first)] : shuffled;
   const base: PicturePuzzleState = {
     tier: options.tier,
-    grid: options.grid === 4 || options.grid === 5 || options.grid === 6 ? options.grid : t.grid,
+    grid: isGrid(options.grid) ? options.grid : t.grid,
+    turns: typeof options.turns === 'boolean' ? options.turns : t.turns,
     secPerPiece: typeof options.secPerPiece === 'number' ? options.secPerPiece : t.secPerPiece,
     extraSec: options.extraSec ?? 0,
     corners: !!options.corners,
@@ -180,6 +233,8 @@ export function newPicturePuzzle(
     round: 0,
     pictureOf: Object.fromEntries(order.map((id, i) => [id, names[i % names.length]!])),
     pieces: [],
+    cuts: [],
+    turned: [],
     piles: [],
     grids: [],
     locked: [],
@@ -225,10 +280,11 @@ export function spotOf(s: PicturePuzzleState, id: number): Spot | null {
   return null;
 }
 
+/** Whether a piece is in its right spot here: its own cell, and upright. */
 const inOwnSpot = (s: PicturePuzzleState, id: number, picture: number, cell: number) =>
-  s.pieces[id]!.picture === picture && s.pieces[id]!.cell === cell;
+  s.pieces[id]!.picture === picture && s.pieces[id]!.cell === cell && s.turned[id] === 0;
 
-/** Whether a picture's every cell holds its own piece. */
+/** Whether a picture's every cell holds its own piece, upright. */
 export const complete = (s: PicturePuzzleState, picture: number): boolean =>
   (s.grids[picture] ?? []).every((id, cell) => id !== null && inOwnSpot(s, id, picture, cell));
 
@@ -257,7 +313,7 @@ function moveId(
     from.picture === to.picture &&
     from.cell === to.cell
   )
-    return s;
+    return lands(s, id);
   const piles = s.piles.map((p) => [...p]);
   const grids = s.grids.map((g) => [...g]);
   if (to.kind === 'cell') {
@@ -329,6 +385,30 @@ function settle(s0: PicturePuzzleState): PicturePuzzleState {
   };
 }
 
+/**
+ * A piece put back where it lay. One turned while it was in hand counts now,
+ * if that made it right; nothing else changes.
+ */
+export function lands(s: PicturePuzzleState, id: number): PicturePuzzleState {
+  const at = spotOf(s, id);
+  return at?.kind === 'cell' && !s.locked[id] && inOwnSpot(s, id, at.picture, at.cell)
+    ? settle(s)
+    : s;
+}
+
+/**
+ * Turns a piece a quarter clockwise (94, section 3.3): a pile's top piece, one
+ * in a cell, or the one in a player's hand (`inHand`), which counts only once
+ * it's put down. A locked piece, or one under others, doesn't turn.
+ */
+export function turn(s: PicturePuzzleState, id: number, inHand = false): PicturePuzzleState {
+  if (s.phase !== 'play' || !s.turns || !s.pieces[id] || s.locked[id]) return s;
+  const at = spotOf(s, id);
+  if (!at || (pieceAt(s, at) !== id && !carried(s, id))) return s;
+  const next = { ...s, turned: s.turned.map((t, k) => (k === id ? (t + 1) % 4 : t)) };
+  return inHand ? next : lands(next, id);
+}
+
 /** Online: takes these pieces out of everyone's hands (a finished picture's go back in it). */
 function letGo(
   s: PicturePuzzleState,
@@ -375,12 +455,13 @@ export function canGrab(s: PicturePuzzleState, id: number, seat: number): boolea
 /**
  * What a player does online (88, section 6): picks a piece up (letting go of
  * any other), moves it (its middle), and puts it down (`to` null: back where
- * it was).
+ * it was). Turning one works on any loose piece that's in nobody else's hand.
  */
 export type PicturePuzzleAct =
   | { k: 'grab'; id: number }
   | { k: 'move'; id: number; x: number; y: number }
-  | { k: 'put'; id: number; to: Spot | null };
+  | { k: 'put'; id: number; to: Spot | null }
+  | { k: 'turn'; id: number };
 
 function act(s: PicturePuzzleState, a: PicturePuzzleAct, seat: number): PicturePuzzleState {
   if (!s.online) return s;
@@ -389,12 +470,13 @@ function act(s: PicturePuzzleState, a: PicturePuzzleAct, seat: number): PictureP
     online: { ...s.online!, hands: withHand(s.online!.hands, seat, h) },
   });
   if (a.k === 'grab') return canGrab(s, a.id, seat) ? holds({ id: a.id, at: null }) : s;
+  if (a.k === 'turn') return canGrab(s, a.id, seat) ? turn(s, a.id, carried(s, a.id)) : s;
   // A late one never moves the next piece.
   if (handOf(s, seat)?.id !== a.id) return s;
   if (a.k === 'move') return holds({ id: a.id, at: { x: a.x, y: a.y } });
   const from = spotOf(s, a.id);
   const free = holds(null);
-  return a.to && from ? moveId(free, a.id, from, a.to) : free;
+  return a.to && from ? moveId(free, a.id, from, a.to) : lands(free, a.id);
 }
 
 /** Online: the round's clock, and the pause before the next pair. */

@@ -168,8 +168,8 @@ describe('bad shapes and unknown kinds', () => {
 });
 
 describe('the version', () => {
-  it('is 11 (practice before a minigame), and only the same version matches', () => {
-    expect(PROTOCOL_VERSION).toBe(11);
+  it('is 12 (Picture Puzzle’s jigsaw pieces), and only the same version matches', () => {
+    expect(PROTOCOL_VERSION).toBe(12);
     expect(sameVersion(PROTOCOL_VERSION)).toBe(true);
     expect(sameVersion(PROTOCOL_VERSION + 1)).toBe(false);
     expect(sameVersion(0)).toBe(false);

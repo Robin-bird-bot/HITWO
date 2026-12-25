@@ -107,6 +107,45 @@ describe('Picture Puzzle together', () => {
     expect(two.online!.hands).toEqual({ 0: { id: b, at: null } });
   });
 
+  it('a turn shows on every device, and one in someone else’s hand doesn’t turn', () => {
+    const t = sharedTable(game(3, 5), RULES, [0, 3, 6]);
+    t.run(2);
+    const s0 = t.sims[0]!.now();
+    const [a, b] = [top(s0, 0), top(s0, 1)];
+    t.act(0, { k: 'grab', id: a });
+    t.act(0, { k: 'move', id: a, x: 80, y: 60 });
+    t.run(14);
+    t.act(0, { k: 'turn', id: a });
+    // Bo turns one where it lies, then tries the one Ana holds.
+    t.act(1, { k: 'turn', id: b });
+    t.act(1, { k: 'turn', id: a });
+    t.run(16);
+    for (const sim of t.sims) {
+      const s = sim.now();
+      expect([s.turned[a], s.turned[b]]).toEqual([
+        (s0.turned[a]! + 1) % 4,
+        (s0.turned[b]! + 1) % 4,
+      ]);
+      expect(handOf(s, 0)?.id).toBe(a);
+      expect(s).toEqual(t.sims[0]!.now());
+    }
+  });
+
+  it('one turned upright in hand over its own cell counts when it’s let go', () => {
+    let s = game(3, 5);
+    const id = top(s, 0);
+    const own = cell(s.pieces[id]!.picture, s.pieces[id]!.cell);
+    s = { ...s, turned: s.turned.map((q, k) => (k === id ? 3 : q)) };
+    s = RULES.act(RULES.act(s, { k: 'grab', id }, 0), { k: 'put', id, to: own }, 0);
+    const { timeLeft } = s;
+    s = RULES.act(s, { k: 'grab', id }, 1);
+    s = RULES.act(s, { k: 'move', id, x: 100, y: 60 }, 1);
+    s = RULES.act(s, { k: 'turn', id }, 1);
+    expect([s.turned[id], s.timeLeft]).toEqual([0, timeLeft]);
+    s = RULES.act(s, { k: 'put', id, to: null }, 1);
+    expect(s.timeLeft).toBe(timeLeft + s.rightSpotSec);
+  });
+
   it('the time running out empties every hand, and the next pair comes by itself', () => {
     let s = game();
     s = RULES.act(s, { k: 'grab', id: top(s, 0) }, 2);

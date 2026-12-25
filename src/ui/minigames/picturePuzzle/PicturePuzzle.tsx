@@ -2,7 +2,9 @@
  * Picture Puzzle on the GPS (docs/design/13-minigames-puzzles-2.md, section
  * 3; mockups 6-picture-puzzle.png and 10-picture-photos.png), in scene
  * units (320 × 240). Pictures are Wyatt's photos, 120 × 120, cut into 4 × 4
- * (30-unit), 5 × 5 (24-unit) or 6 × 6 (20-unit) pieces.
+ * to 7 × 7 jigsaw pieces (94-practice-postcards-and-version.md, section 3;
+ * mock-ups 94-postcards-tier*.png). JigsawArt.tsx draws them; a piece's square
+ * is what's grabbed and dropped, not its tabs.
  *
  * - Drag the top piece of a pile onto any cell, or tap it and then tap a
  *   cell. Pieces in a grid can be dragged to another cell (they swap) or
@@ -11,6 +13,10 @@
  *   the next pair plays after.
  * - Tier I: a piece in its own spot clicks and locks, and a thumbnail of
  *   the finished picture shows. A finished picture glows and locks.
+ * - Tiers I and II: an empty cell shows the outline of its piece.
+ * - Tiers IV and V: pieces start turned. R turns the one in hand (or tapped),
+ *   and a right-click any loose one; on a phone, TURN, or a second finger's
+ *   tap while one's dragged.
  * - The first time a piece lands in its own spot, the clock gains time and
  *   "+2 S" shows over it.
  * - Online (88-minigames-online.md, section 6) every player moves pieces at
@@ -18,17 +24,22 @@
  *   else can take it.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { speedOf } from '../../../minigames/customMods';
 import { holderOf } from '../../../minigames/hands';
-import { picturePuzzleBot } from '../../../minigames/picturePuzzle/bot';
+import {
+  picturePuzzleBot,
+  picturePuzzleDemo,
+  type PicturePuzzleTap,
+} from '../../../minigames/picturePuzzle/bot';
 import {
   BETWEEN_SEC,
   canGrab,
   carried,
   handOf,
+  isGrid,
   isPictureName,
+  lands,
   move,
   newPicturePuzzle,
   nextRound,
@@ -39,9 +50,11 @@ import {
   result,
   spotOf,
   tick,
+  turn,
   type PicturePuzzleState,
   type Spot,
 } from '../../../minigames/picturePuzzle/logic';
+import { useDemoBot, useDemoMode } from '../demo';
 import { HikerToken } from '../HikerToken';
 import { PixelScreen } from '../PixelScreen';
 import { clock, pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
@@ -51,7 +64,10 @@ import ui from '../gpsUi.module.css';
 import styles from './PicturePuzzle.module.css';
 import { prepNumber } from '../../../minigames/prepare';
 import { frameSec, useGameSpeedRef } from '../gameClock';
-import { PHONE } from './phonePicturePuzzle';
+import { useKeys } from '../quick/useQuick';
+import { BoardArt, PieceArt } from './JigsawArt';
+import { PHONE, PHONE_TURNS } from './phonePicturePuzzle';
+import { pictureArt, useJigsaw } from './useJigsaw';
 import { pickPiece, usePieceTouch, type PieceShape } from '../phone/pieces';
 import { usePhoneInput } from '../phone/usePhoneInput';
 import { useOnlinePlay, useSeats } from '../onlinePlay';
@@ -59,7 +75,6 @@ import { useHeldAct, useSeatBots, useShared } from '../useShared';
 
 const PP = BALANCE.minigames.picturePuzzle;
 const PICTURE = 120;
-const pictureArt = (name: string) => asset(`minigames/picture-puzzle/picture-${name}.png`);
 const FIXED = 1 / 60;
 
 /** Where things are on the screen for a round: each grid's top-left, and each pile. */
@@ -76,20 +91,21 @@ function layout(s: PicturePuzzleState) {
   const slot = 312 / s.piles.length;
   const piles = s.piles.map((_, k) => ({
     x: 4 + slot * k + (slot - piece - 10) / 2,
-    y: trayTop + 18 + (30 - piece) / 2,
+    // Clear of the hint, tabs and all.
+    y: trayTop + 37 - piece / 2,
   }));
   return { grids, piles, piece, trayTop };
 }
 
 export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
-  usePhoneInput(PHONE);
   // On a phone (64-touch-reworks.md, section 11): the held piece is drawn [30 px] above the
   // finger, with a faint shadow where it'll land, and lands there; a finger on no piece
   // picks the nearest within [12 px]. The pieces keep their size.
   const pieceTouch = usePieceTouch();
   const lift = pieceTouch.lift;
   const tier = tierOf(settings);
-  const gridPick = pickOf(settings, 'grid');
+  const gridPick = Number(pickOf(settings, 'grid'));
+  const turnsPick = pickOf(settings, 'turns');
   const thumbPick = pickOf(settings, 'thumbnail');
   const picturePick = pickOf(settings, 'picture');
   const seats = useSeats();
@@ -98,7 +114,8 @@ export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }:
       {
         ...(seats ? { seats } : {}),
         tier,
-        grid: gridPick === '4' ? 4 : gridPick === '5' ? 5 : gridPick === '6' ? 6 : 'auto',
+        grid: isGrid(gridPick) ? gridPick : 'auto',
+        turns: turnsPick === 'on' ? true : turnsPick === 'off' ? false : 'auto',
         secPerPiece: typeof settings.secPerPiece === 'number' ? settings.secPerPiece : 'auto',
         rightSpotSec: typeof settings.rightSpot === 'number' ? settings.rightSpot : 'auto',
         picture: isPictureName(picturePick) ? picturePick : 'random',
@@ -109,6 +126,9 @@ export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }:
       seed,
     ),
   );
+  // Phone mode: with turned pieces, TURN is in the right strip.
+  const phone = usePhoneInput(game.turns ? PHONE_TURNS : PHONE);
+  const sprite = useJigsaw(game);
   const shared = useShared(game, setGame, PICTURE_PUZZLE_RULES, speedOf(settings));
   const carry = useHeldAct(shared);
   const online = useOnlinePlay();
@@ -184,7 +204,9 @@ export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }:
   useFrameSounds(game, (a, b) =>
     shared.on && b.round === a.round && b.locked.some((l, id) => l && !a.locked[id])
       ? ['puzzle.snap']
-      : [],
+      : shared.on && b.round === a.round && b.turned !== a.turned
+        ? ['mg.turn']
+        : [],
   );
 
   /** Online: the piece in this player's hand. One tapped and not moved stays where it lies. */
@@ -238,7 +260,56 @@ export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }:
     setGame(next);
   };
 
+  /** A quarter turn, clockwise. One that's in the air counts once it's put down. */
+  const turnPiece = (id: number | null) => {
+    if (id === null || !running) return;
+    if (shared.on) {
+      shared.act({ k: 'turn', id });
+      return;
+    }
+    const next = turn(game, id, held?.id === id && held.moved);
+    if (next === game) return;
+    mgSfx('mg.turn');
+    setGame(next);
+  };
+  const inHandOrPicked = held?.id ?? (selected ? pieceAt(game, selected) : null);
+  useKeys(running && game.turns, (key) => {
+    if (key !== 'r') return false;
+    turnPiece(inHandOrPicked);
+    return true;
+  });
+  /** A press while a piece is dragged: a second finger's turns it, and nothing else picks one up. */
+  const busy = (e: ReactPointerEvent): boolean => {
+    if (!held) return false;
+    e.stopPropagation();
+    if (e.pointerType === 'touch' && e.pointerId !== held.pointer) turnPiece(held.id);
+    return true;
+  };
+
+  // The pop-up's demo: the bot taps a piece, turns it and taps its cell.
+  const demo = useDemoMode();
+  const middleOf = (s: Spot) => {
+    const g = s.kind === 'cell' ? L.grids[s.picture]! : L.piles[s.pile]!;
+    const [col, row] =
+      s.kind === 'cell' ? [s.cell % game.grid, Math.floor(s.cell / game.grid)] : [0, 0];
+    return { x: g.x + (col + 0.5) * L.piece, y: g.y + (row + 0.5) * L.piece };
+  };
+  useDemoBot(demo && running, game, picturePuzzleDemo, (a: PicturePuzzleTap) => {
+    if (a.k === 'turn') {
+      phone.mirror('turn', true);
+      // real time: the demo's TURN stays lit a moment.
+      window.setTimeout(() => phone.mirror('turn', false), 200);
+      setGame((s) => turn(s, a.id));
+      return;
+    }
+    phone.mark({ kind: 'tap', ...middleOf(a.k === 'pick' ? a.from : a.to) });
+    if (a.k === 'put') setGame((s) => move(s, a.from, a.to));
+    setPicked(a.k === 'pick' ? a.from : null);
+  });
+
   const onDown = (e: ReactPointerEvent, from: Spot) => {
+    // A right-click turns (onContextMenu); it doesn't pick up.
+    if (busy(e) || e.button !== 0 || e.ctrlKey) return;
     if (!running || pieceAt(game, from) === null) return;
     const id = pieceAt(game, from)!;
     if (game.locked[id] || (shared.on && !canGrab(game, id, shared.me))) return;
@@ -260,7 +331,7 @@ export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }:
   // On a phone, a finger on no piece (and nothing picked to put down) picks the nearest
   // movable one within [12 px]: a pile's top, or an unlocked piece in a picture.
   const onDownNear = (e: ReactPointerEvent) => {
-    if (!pieceTouch.on || !running || held || selected) return;
+    if (busy(e) || !pieceTouch.on || !running || selected) return;
     const p = toScene(sceneRef.current, e.clientX, e.clientY);
     const near: PieceShape<Spot>[] = [];
     game.grids.forEach((g, picture) => {
@@ -315,7 +386,10 @@ export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }:
         return;
       }
       if (held.moved) {
-        if (to) doMove(held.from, to);
+        const away = !to || JSON.stringify(to) === JSON.stringify(held.from);
+        // Let go where it was: one turned upright in hand counts now.
+        if (away) setGame(lands(game, held.id));
+        else doMove(held.from, to);
         setPicked(null);
       } else {
         // A tap: pick it up (or put it down where something else is selected).
@@ -339,18 +413,6 @@ export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }:
     setHeld(null);
   };
 
-  const pieceStyle = (id: number, size: number) => {
-    const p = game.pieces[id]!;
-    const name = game.pictureOf[who[p.picture]!]!;
-    const scale = size / L.piece;
-    return {
-      width: size,
-      height: size,
-      backgroundImage: `url(${pictureArt(name)})`,
-      backgroundSize: `${PICTURE * scale}px ${PICTURE * scale}px`,
-      backgroundPosition: `${-(p.cell % game.grid) * size}px ${-Math.floor(p.cell / game.grid) * size}px`,
-    };
-  };
   const isSel = (s: Spot) => selected !== null && JSON.stringify(selected) === JSON.stringify(s);
   // Online it's only in this player's hand while the game says so (someone else may have been first).
   const heldId = !held?.moved
@@ -363,11 +425,27 @@ export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }:
   /** Pieces off the board, in someone's hand. */
   const away = (id: number) => id === heldId || carried(game, id);
 
+  /** What helps with this tier's pieces (94, section 3.4). */
+  const hint = game.turns
+    ? pieceTouch.look
+      ? 'TURN turns the piece you hold.'
+      : 'R or right-click turns a piece.'
+    : tier <= PP.outlinesUpTo
+      ? 'The shapes show what fits where.'
+      : 'Flat edges go around the outside.';
+
   return (
     <PixelScreen ref={sceneRef} measure={!still}>
       <div
         className={styles.play}
-        onPointerDown={pieceTouch.on ? onDownNear : undefined}
+        onPointerDown={onDownNear}
+        onContextMenu={(e) => {
+          // A right-click turns a piece where it lies (or in hand). A finger's long press doesn't.
+          e.preventDefault();
+          if (pieceTouch.look || demo) return;
+          const spot = spotAt(toScene(sceneRef.current, e.clientX, e.clientY));
+          turnPiece(held?.id ?? (spot && pieceAt(game, spot)));
+        }}
         onPointerMove={onMove}
         onPointerUp={onUp}
         onPointerCancel={onCancel}
@@ -402,6 +480,13 @@ export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }:
                 data-done={game.done[picture] || undefined}
                 style={{ left: at.x, top: at.y, width: PICTURE, height: PICTURE }}
               >
+                <BoardArt
+                  cells={JSON.stringify(g.map((id) => (id === null || away(id) ? null : id)))}
+                  grid={game.grid}
+                  cut={game.cuts[picture]!}
+                  outlines={tier <= PP.outlinesUpTo}
+                  sprite={sprite}
+                />
                 {g.map((id, cell) => {
                   const spot: Spot = { kind: 'cell', picture, cell };
                   const x = (cell % game.grid) * L.piece;
@@ -417,7 +502,7 @@ export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }:
                         <span
                           className={styles.piece}
                           data-locked={game.locked[id] || undefined}
-                          style={{ ...pieceStyle(id, L.piece), ...edge(id) }}
+                          style={{ width: L.piece, height: L.piece, ...edge(id) }}
                           onPointerDown={(e) => onDown(e, spot)}
                         />
                       )}
@@ -446,13 +531,7 @@ export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }:
 
         {/* The tray: piles where only the top piece shows. */}
         <div className={styles.tray} style={{ top: L.trayTop }}>
-          <span className={`${ui.text} ${styles.trayWords}`}>
-            {game.rightSpotSec > 0
-              ? 'A piece in its right spot (the first time) adds time.'
-              : game.grids.length === 2
-                ? 'One tray for both pictures. Taking a piece shows the one under it.'
-                : 'Taking a piece shows the one under it.'}
-          </span>
+          <span className={`${ui.text} ${styles.trayWords}`}>{hint}</span>
         </div>
         {game.piles.map((_, k) => {
           const pile = pileNow(game, k);
@@ -475,12 +554,15 @@ export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }:
                 />
               ))}
               {top !== undefined && top !== heldId ? (
-                <span
-                  className={styles.piece}
-                  data-selected={isSel(spot) || undefined}
-                  style={{ ...pieceStyle(top, L.piece), ...edge(top) }}
-                  onPointerDown={(e) => onDown(e, spot)}
-                />
+                <>
+                  <PieceArt id={top} grid={game.grid} sprite={sprite} />
+                  <span
+                    className={styles.piece}
+                    data-selected={isSel(spot) || undefined}
+                    style={{ width: L.piece, height: L.piece, ...edge(top) }}
+                    onPointerDown={(e) => onDown(e, spot)}
+                  />
+                </>
               ) : (
                 <span className={styles.empty} style={{ width: L.piece, height: L.piece }} />
               )}
@@ -522,12 +604,15 @@ export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }:
               key={h.id}
               className={`${styles.piece} ${styles.dragging}`}
               style={{
-                ...pieceStyle(h.id, L.piece),
+                width: L.piece,
+                height: L.piece,
                 ...edge(h.id),
                 left: h.at.x - L.piece / 2,
                 top: h.at.y - L.piece / 2,
               }}
-            />
+            >
+              <PieceArt id={h.id} grid={game.grid} sprite={sprite} lifted />
+            </span>
           ) : null,
         )}
 
@@ -536,11 +621,22 @@ export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }:
           <span
             className={`${styles.piece} ${styles.dragging}`}
             style={{
-              ...pieceStyle(heldId, L.piece),
+              width: L.piece,
+              height: L.piece,
               left: held.at.x - L.piece / 2,
               top: held.at.y - lift - L.piece / 2,
             }}
-          />
+          >
+            <PieceArt id={heldId} grid={game.grid} sprite={sprite} lifted />
+            {game.turns && !pieceTouch.look && (
+              <span
+                className={`${ui.text} ${styles.turnTag}`}
+                style={{ bottom: L.piece * (1 + PP.tab.knob + PP.tab.reach) + 1.5 }}
+              >
+                R: turn
+              </span>
+            )}
+          </span>
         )}
 
         {message && (
