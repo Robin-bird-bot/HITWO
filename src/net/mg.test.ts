@@ -5,8 +5,10 @@ import { passFailResult } from '../minigames/lineup';
 import {
   allIn,
   allSeen,
+  goDue,
   mgStep,
   newFrame,
+  notSet,
   parseMgFrame,
   parseMgOp,
   started,
@@ -18,6 +20,7 @@ import {
 
 const hike: MgHike = {
   id: 'L:bees:4',
+  mode: 'queue',
   turns: [
     { seat: 0, hikers: ['ash', 'birch'] },
     { seat: 1, hikers: ['cedar'] },
@@ -60,6 +63,61 @@ describe('Prepare', () => {
     const f = run(newFrame(hike.id), [0, { k: 'ready', on: true }]);
     const alone = { ...hike, turns: [{ seat: 0, hikers: ['ash', 'birch', 'cedar'] }], here: [0] };
     expect(started(f, alone).turns).toEqual(alone.turns);
+  });
+});
+
+describe('everyone at once, and everyone in one game', () => {
+  const both: [number, MgOp][] = [
+    [0, { k: 'ready', on: true }],
+    [1, { k: 'ready', on: true }],
+  ];
+  const each = { ...hike, mode: 'each' as const };
+  const one = { ...hike, mode: 'one' as const };
+  const step = (h: MgHike) => (f: MgFrame, by: number, op: MgOp) => mgStep(f, op, by, h);
+
+  it('starts once every player’s game is up and their Line up is done', () => {
+    const on = run(newFrame(hike.id, 'each'), ...both);
+    expect(notSet(on, each)).toEqual([0, 1]);
+    expect(goDue(on, each)).toBe(false);
+    const set = step(each)(step(each)(on, 0, { k: 'set' }), 1, { k: 'set' });
+    expect(goDue(set, each)).toBe(true);
+    // Once it's been told when, that's it.
+    expect(goDue({ ...set, goAt: 5 }, each)).toBe(false);
+    // A player whose link is lost isn't waited for.
+    expect(goDue(step(each)(on, 0, { k: 'set' }), { ...each, away: [1] })).toBe(true);
+    // Nor does one with nobody in it count.
+    expect(step(each)(on, 2, { k: 'set' })).toBe(on);
+  });
+
+  it('at once: a result from each player, in any order', () => {
+    const on = run(newFrame(hike.id, 'each'), ...both);
+    expect(on.results).toEqual([null, null]);
+    const f = step(each)(on, 1, { k: 'result', turn: 1, result: won('cedar') });
+    expect(allIn(f)).toBe(false);
+    expect(allIn(step(each)(f, 0, { k: 'result', turn: 0, result: won('ash') }))).toBe(true);
+  });
+
+  it('one game: a shared line where each player moves their own hikers', () => {
+    const on = run(newFrame(hike.id, 'one'), ...both);
+    expect(on.line).toEqual(['ash', 'birch', 'cedar']);
+    const set = step(one)(on, 0, { k: 'set' });
+    const moved = step(one)(set, 1, { k: 'place', hiker: 'cedar', to: 0 });
+    expect(moved.line).toEqual(['cedar', 'ash', 'birch']);
+    // The line they were set for has changed, so it asks again.
+    expect(moved.set).toEqual([]);
+    expect(step(one)(set, 1, { k: 'place', hiker: 'ash', to: 2 })).toBe(set);
+    expect(step(one)(set, 1, { k: 'place', hiker: 'cedar', to: 2 })).toBe(set);
+    // Nothing moves once it's told to start.
+    const going = { ...set, goAt: 5 };
+    expect(step(one)(going, 1, { k: 'place', hiker: 'cedar', to: 0 })).toBe(going);
+  });
+
+  it('one game: one result, from the host’s copy', () => {
+    const on = run(newFrame(hike.id, 'one'), ...both);
+    expect(on.results).toEqual([null]);
+    const all = won('ash', 'birch', 'cedar');
+    expect(step(one)(on, 1, { k: 'result', turn: 0, result: all })).toBe(on);
+    expect(allIn(step(one)(on, 0, { k: 'result', turn: 0, result: all }))).toBe(true);
   });
 });
 

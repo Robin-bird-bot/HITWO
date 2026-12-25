@@ -242,7 +242,7 @@ export const TALON_DROP: AttackDef = {
 
 const TALON_RULES: PartRules<TalonPart> = {
   // The shadow follows the sprite until it stops.
-  update: (p, w) => (w.time < p.stopAt ? { part: { ...p, x: w.pos.x, y: w.pos.y } } : { part: p }),
+  update: (p, w) => (w.time < p.stopAt ? { part: { ...p, x: w.aim.x, y: w.aim.y } } : { part: p }),
   shapes: (p, w) =>
     w.time >= p.activeAt && w.time < p.activeAt + E.talon.showSec
       ? [{ kind: 'circle', x: p.x, y: p.y, r: E.talon.radius }]

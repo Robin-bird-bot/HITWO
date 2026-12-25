@@ -972,6 +972,7 @@ function onMsg(s: SessionState, conn: number, msg: Msg, now: number): Step {
     case 'nudge':
     case 'mg':
     case 'mgIs':
+    case 'mgLive':
       return same;
   }
 }
@@ -1023,7 +1024,7 @@ export type PosListener = (pos: Extract<Msg, { t: 'pos' }>, at: number, seat: nu
 /** The hike's own messages (87, section 5.1): the reducer doesn't need them. */
 export type HikeMsg = Extract<
   Msg,
-  { t: 'act' | 'applied' | 'refused' | 'fp' | 'state' | 'nudge' | 'mg' | 'mgIs' }
+  { t: 'act' | 'applied' | 'refused' | 'fp' | 'state' | 'nudge' | 'mg' | 'mgIs' | 'mgLive' }
 >;
 const HIKE_MSGS = new Set<Msg['t']>([
   'act',
@@ -1034,6 +1035,7 @@ const HIKE_MSGS = new Set<Msg['t']>([
   'nudge',
   'mg',
   'mgIs',
+  'mgLive',
 ]);
 const isHikeMsg = (m: Msg): m is HikeMsg => HIKE_MSGS.has(m.t);
 

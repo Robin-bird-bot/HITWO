@@ -239,7 +239,7 @@ export const AIMED_SHOT: AttackDef = {
 
 const SHOT_RULES: PartRules<ShotPart> = {
   update(p, w) {
-    if (w.time < p.lockAt) return { part: { ...p, aim: { ...w.pos } } };
+    if (w.time < p.lockAt) return { part: { ...p, aim: { ...w.aim } } };
     return { part: p.dir ? p : lock(p, w.box) };
   },
   shapes(p, w, t0) {
@@ -309,10 +309,10 @@ export function holeFits(parts: readonly Part[], box: Box, r: number): boolean {
 const CROSSHAIR_RULES: PartRules<CrosshairPart> = {
   update(p, w) {
     // Before it shows, it sits on the sprite; then it follows, a little slower.
-    if (w.time < p.warnAt) return { part: { ...p, x: w.pos.x, y: w.pos.y } };
+    if (w.time < p.warnAt) return { part: { ...p, x: w.aim.x, y: w.aim.y } };
     if (w.time < p.lockAt) {
-      const dx = w.pos.x - p.x;
-      const dy = w.pos.y - p.y;
+      const dx = w.aim.x - p.x;
+      const dy = w.aim.y - p.y;
       const d = Math.hypot(dx, dy);
       const stepBy = Math.min(d, p.speed * w.dt);
       return d > 1e-9
@@ -428,7 +428,7 @@ const TRAP_RULES: PartRules<TrapPart> = {
     // Landing: never right by the sprite (or past the most open at once).
     if (p.gone || w.time < p.activeAt || w.time - w.dt >= p.activeAt) return { part: p };
     const others = openTraps(w.parts, w.time).filter((q) => q.id !== p.id);
-    if (dist(p, w.pos) < T.away || others.length >= T.maxOpen) {
+    if (w.sprites.some((at) => dist(p, at) < T.away) || others.length >= T.maxOpen) {
       return { part: { ...p, gone: true } };
     }
     return { part: p };
@@ -674,7 +674,7 @@ export const QUICK_DRAW: AttackDef = {
 
 const QUICK_DRAW_RULES: PartRules<QuickDrawPart> = {
   update: (p, w) =>
-    p.col === undefined && w.time >= p.activeAt ? { part: { ...p, col: w.pos.x } } : { part: p },
+    p.col === undefined && w.time >= p.activeAt ? { part: { ...p, col: w.aim.x } } : { part: p },
   shapes(p, w, t0) {
     const bands = quickDrawBands(p, w.box);
     const firing = (at: number) => w.time >= at && t0 < at + Q.blastSec;

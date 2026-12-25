@@ -12,6 +12,10 @@
  * doesn't play and can't lose anything. The players are numbered in the
  * order they play. With everyone sitting out, Go shakes and says
  * "Someone has to play!".
+ *
+ * Online, in a game everyone's in (88-minigames-online.md, section 1), the
+ * line is shared: each player moves only their own hikers, everyone sees it,
+ * and it starts once they've all pressed Go.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { BALANCE } from '../../config/balance';
@@ -27,9 +31,21 @@ import { fromScreen } from '../app/fromScreen';
 const CARD = { w: 47, h: 72, gap: 13, top: 78 };
 const DRAG_PX = BALANCE.minigames.lineUp.dragStartPx;
 
+/** A line several players share (88, section 1): the host keeps it. */
+export interface SharedLine {
+  /** The order everyone sees, front first. */
+  order: readonly string[];
+  /** This player's hikers: the only cards they can move. */
+  mine: ReadonlySet<string>;
+  onPlace(id: string, to: number): void;
+  /** This player has pressed Go: what the button says while it waits for the others. */
+  waiting: string | null;
+}
+
 export function LineUp({
   hikers,
   initial,
+  shared,
   why = 'The front of the line takes the most risk.',
   sitOut = false,
   onGo,
@@ -39,15 +55,34 @@ export function LineUp({
   why?: string;
   /** The order to start from (the last one, after Play again). */
   initial?: readonly string[];
+  /** Online, in a game everyone's in: one line for all of them. */
+  shared?: SharedLine;
   /** Each hiker can SIT OUT (Hiker Dice). */
   sitOut?: boolean;
   /** Go: the line, and who sits out. */
   onGo(order: string[], sitting: string[]): void;
 }) {
   const sceneRef = useRef<HTMLDivElement>(null);
-  const [order, setOrder] = useState<string[]>(() =>
+  const [own, setOrder] = useState<string[]>(() =>
     initial && initial.length === hikers.length ? [...initial] : hikers.map((h) => h.id),
   );
+  const order = shared?.order ?? own;
+  const [held, setDrag] = useState<{
+    id: string;
+    pointerId: number;
+    sx: number;
+    sy: number;
+    x: number;
+    moving: boolean;
+  } | null>(null);
+  /** A card to a new place: in this line, or asked of the shared one. */
+  const place = (from: number, to: number) => {
+    if (shared) shared.onPlace(order[from]!, to);
+    else setOrder(moveTo(order, from, to));
+  };
+  // By hiker, not place: a shared line can move under it.
+  const drag = held && { ...held, from: order.indexOf(held.id) };
+  const canMove = (i: number) => !shared || shared.mine.has(order[i]!);
   const [picked, setPicked] = useState<number | null>(null);
   // Who sits out, and how many times Go was pressed with nobody playing (it shakes each time).
   const [sitting, setSitting] = useState<string[]>([]);
@@ -57,16 +92,8 @@ export function LineUp({
       setNobody((k) => k + 1);
       return;
     }
-    onGo(order, sitOut ? sitting : []);
+    if (!shared?.waiting) onGo([...order], sitOut ? sitting : []);
   };
-  const [drag, setDrag] = useState<{
-    from: number;
-    pointerId: number;
-    sx: number;
-    sy: number;
-    x: number;
-    moving: boolean;
-  } | null>(null);
   const n = order.length;
   const pitch = CARD.w + CARD.gap;
   const left0 = (320 - (n * CARD.w + (n - 1) * CARD.gap)) / 2;
@@ -81,22 +108,23 @@ export function LineUp({
       if (e.pointerId !== drag.pointerId) return;
       const at = fromScreen(e.clientX, e.clientY);
       const far = Math.hypot(at.x - drag.sx, at.y - drag.sy) > DRAG_PX;
-      if (!drag.moving && !far) return;
-      setDrag({ ...drag, moving: true, x: toScene(sceneRef.current, e.clientX, e.clientY).x });
+      if ((!drag.moving && !far) || !canMove(drag.from)) return;
+      setDrag({ ...held!, moving: true, x: toScene(sceneRef.current, e.clientX, e.clientY).x });
     };
     const up = (e: PointerEvent) => {
       if (e.pointerId !== drag.pointerId) return;
       setDrag(null);
       if (drag.moving) {
-        setOrder(moveTo(order, drag.from, slotOf(drag.x)));
+        place(drag.from, slotOf(drag.x));
         setPicked(null);
         return;
       }
       // A tap: pick this card, or swap it with the one picked.
-      if (picked === null) setPicked(drag.from);
+      if (picked === null) setPicked(canMove(drag.from) ? drag.from : null);
       else if (picked === drag.from) setPicked(null);
       else {
-        setOrder(swap(order, picked, drag.from));
+        if (shared) place(picked, drag.from);
+        else setOrder(swap(order, picked, drag.from));
         setPicked(null);
       }
     };
@@ -119,9 +147,9 @@ export function LineUp({
       } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && picked !== null) {
         e.preventDefault();
         const to = Math.max(0, Math.min(n - 1, picked + (e.key === 'ArrowLeft' ? -1 : 1)));
-        setOrder(moveTo(order, picked, to));
+        place(picked, to);
         setPicked(to);
-      } else if (/^[1-4]$/.test(e.key) && Number(e.key) <= n) {
+      } else if (/^[1-4]$/.test(e.key) && Number(e.key) <= n && canMove(Number(e.key) - 1)) {
         setPicked(Number(e.key) - 1);
       }
     };
@@ -133,7 +161,7 @@ export function LineUp({
     if (e.button > 0) return;
     const at = fromScreen(e.clientX, e.clientY);
     setDrag({
-      from: i,
+      id: order[i]!,
       pointerId: e.pointerId,
       sx: at.x,
       sy: at.y,
@@ -144,7 +172,7 @@ export function LineUp({
 
   // While dragging, the others make room where the card would land.
   const dragging = drag?.moving ? drag : null;
-  const shown = dragging ? moveTo(order, dragging.from, slotOf(dragging.x)) : order;
+  const shown = dragging ? moveTo(order, dragging.from, slotOf(dragging.x)) : [...order];
   // The players' numbers: their place among those who play.
   const players = playersOf(shown, sitting);
 
@@ -167,6 +195,7 @@ export function LineUp({
               data-picked={(!dragging && picked === i) || undefined}
               data-dragging={isDragged || undefined}
               data-out={out || undefined}
+              data-theirs={!canMove(i) || undefined}
               role="button"
               tabIndex={0}
               aria-label={out ? `${byId(id).name} sits out` : `${number}: ${byId(id).name}`}
@@ -222,9 +251,11 @@ export function LineUp({
         type="button"
         className={`${ui.button} ${styles.go}`}
         data-shake={nobody > 0 || undefined}
+        data-waiting={!!shared?.waiting || undefined}
+        aria-disabled={!!shared?.waiting || undefined}
         onClick={go}
       >
-        GO
+        {shared?.waiting ?? 'GO'}
       </button>
     </PixelScreen>
   );

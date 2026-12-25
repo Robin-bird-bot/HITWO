@@ -9,8 +9,8 @@ import type { PlayerCard } from '../../net/protocol';
 import { startPretend, type PretendOptions } from '../../net/pretend';
 import type { CoopState } from '../../engine/coop';
 import type { Action } from '../../engine/types';
-import type { MgFrame, MgOp } from '../../net/mg';
-import { hikeRoom, type HikeRoom } from '../../net/hikeRoom';
+import type { LiveKind, MgFrame, MgOp } from '../../net/mg';
+import { hikeRoom, type HikeRoom, type LiveListener } from '../../net/hikeRoom';
 import { makeRoomCode, readRoomCode } from '../../net/roomCode';
 import {
   createSession,
@@ -130,6 +130,11 @@ export const onlineStore = {
     hike?.mg.send(op);
   },
   frame: (): MgFrame | null => hike?.mg.get() ?? null,
+  /** …and what goes past it, straight to the others in it (88, sections 2 to 5). */
+  live(kind: LiveKind, data: unknown): void {
+    hike?.mg.live(kind, data);
+  },
+  onLive: (fn: LiveListener): (() => void) => hike?.mg.onLive(fn) ?? (() => {}),
   onNews(fn: (n: HikeNews) => void): () => void {
     listeners.add(fn);
     return () => listeners.delete(fn);

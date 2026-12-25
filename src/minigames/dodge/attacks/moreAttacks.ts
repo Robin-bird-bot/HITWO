@@ -760,7 +760,7 @@ const SCURRY_RULES: PartRules<ScurryPart> = {
       const prev = nutThrowAt(p, sq.k, Math.max(0, j - 1));
       const due = [at, prev].find((t) => t > t0 && t <= w.time);
       if (due === undefined) continue;
-      const dir = unit({ x: w.pos.x - sq.at.x, y: w.pos.y - sq.at.y });
+      const dir = unit({ x: w.aim.x - sq.at.x, y: w.aim.y - sq.at.y });
       nuts.push({
         kind: 'nut',
         id: w.nextId(),

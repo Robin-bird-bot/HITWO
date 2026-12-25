@@ -442,8 +442,8 @@ function wallFlames(p: FireRowsPart, w: World): FlamePart[] {
     w.rng,
     n,
     p.safe,
-    rowsAt(w.box, n, w.pos.y),
-    slicesNear(e.top, w.box.h, n, w.pos.y),
+    rowsAt(w.box, n, w.aim.y),
+    slicesNear(e.top, w.box.h, n, w.aim.y),
   );
   const flame = (c: number, wall: 'left' | 'right'): FlamePart => {
     const activeAt = wall === 'left' ? p.leftAt : p.rightAt;
@@ -566,7 +566,7 @@ const HAND_RULES: PartRules<HandPart> = {
   update(p, w) {
     // Each one where the sprite is when its crack shows.
     if (!p.aimPending || w.time < p.warnAt) return { part: p };
-    const part: HandPart = { ...p, x: w.pos.x, y: w.pos.y };
+    const part: HandPart = { ...p, x: w.aim.x, y: w.aim.y };
     delete part.aimPending;
     return { part };
   },
@@ -622,7 +622,7 @@ const WISP_RULES: PartRules<WispPart> = {
       const at = candleAt(p.candle, w.box);
       return { part: at.x === p.x && at.y === p.y ? p : { ...p, x: at.x, y: at.y } };
     }
-    const want = unit({ x: w.pos.x - p.x, y: w.pos.y - p.y });
+    const want = unit({ x: w.aim.x - p.x, y: w.aim.y - p.y });
     let dir: Point;
     if (!p.vx && !p.vy) {
       dir = want;
@@ -1199,7 +1199,7 @@ const ARM_RULES: PartRules<ArmPart> = {
   update(p, w) {
     // It aims where the sprite is as its wind-up starts.
     if (p.target || w.time < p.warnAt) return { part: p };
-    return { part: { ...p, target: { ...w.pos } } };
+    return { part: { ...p, target: { ...w.aim } } };
   },
   shapes(p, w) {
     if (w.time < p.activeAt || w.time > p.endAt) return [];

@@ -238,7 +238,7 @@ const LEAP_RULES: PartRules<LeapPart> = {
   // A prowl aims at the sprite as it stops.
   update(p, w) {
     if (!p.prowl || w.time < p.prowl.aimAt || p.to !== p.from) return { part: p };
-    return { part: { ...p, ...leapPath(w.box, p.from, w.pos) } };
+    return { part: { ...p, ...leapPath(w.box, p.from, w.aim) } };
   },
   shapes(p, w) {
     if (w.time < p.activeAt) return [];

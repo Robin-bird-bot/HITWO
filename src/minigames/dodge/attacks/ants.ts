@@ -425,8 +425,8 @@ const MILL_RULES: PartRules<MillPart> = {
   update(p, w) {
     if (!p.drift || w.time < p.activeAt) return { part: p };
     // Level 2: drift toward the sprite, staying in the box and clear of the column.
-    const dx = w.pos.x - p.cx;
-    const dy = w.pos.y - p.cy;
+    const dx = w.aim.x - p.cx;
+    const dy = w.aim.y - p.cy;
     const d = Math.hypot(dx, dy);
     if (d < 1e-6) return { part: p };
     const e = edges(w.box);
@@ -595,8 +595,8 @@ const HILL_RULES: PartRules<AntHillPart> = {
     const spawn: WalkerPart[] = [];
     let next = p.nextShot;
     while (next <= w.time && next < p.downAt) {
-      const dx = w.pos.x - p.x;
-      const dy = w.pos.y - p.y;
+      const dx = w.aim.x - p.x;
+      const dy = w.aim.y - p.y;
       const d = Math.hypot(dx, dy) || 1;
       spawn.push({
         kind: 'walker',

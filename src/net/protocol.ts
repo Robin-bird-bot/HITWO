@@ -10,10 +10,10 @@
 import type { Action } from '../engine';
 import { parseSelect, parseSelectOp, type SelectOp, type SelectShared } from './selectRules';
 import type { LinkKind } from './transport';
-import { parseMgFrame, parseMgOp, type MgFrame, type MgOp } from './mg';
+import { LIVE_KINDS, parseMgFrame, parseMgOp, type LiveKind, type MgFrame, type MgOp } from './mg';
 
 /** Every device must run the same version; the host refuses another. */
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 
 /** A player: their pass's name, its favorite hiker (a hiker id) and a player color id. */
 export interface PlayerCard {
@@ -79,8 +79,13 @@ export type Msg =
   | { t: 'state'; n: number; i: number; of: number; part: string }
   /** A minigame (88, section 1): what a player did in the one with this id… */
   | { t: 'mg'; id: string; op: MgOp }
-  /** …and the host's word on how it stands. */
-  | { t: 'mgIs'; frame: MgFrame }
+  /** …and the host's word on how it stands. `goIn`: it starts this many ms from now (or did, ago)… */
+  | { t: 'mgIs'; frame: MgFrame; goIn?: number }
+  /**
+   * …and what goes many times a second in it: a hiker's place, a watched game
+   * (88, sections 2 to 5). The host passes a joiner's on, with their seat.
+   */
+  | { t: 'mgLive'; id: string; k: LiveKind; d: unknown; p?: number }
   /** The host: someone is waiting for you. */
   | { t: 'nudge' }
   | { t: 'ping'; id: number }
@@ -210,7 +215,19 @@ export function parseMsg(raw: unknown): Msg | null {
       }
       case 'mgIs': {
         const frame = parseMgFrame(raw.frame);
-        return frame ? { t: 'mgIs', frame } : null;
+        if (!frame) return null;
+        return { t: 'mgIs', frame, ...(isNum(raw.goIn) ? { goIn: raw.goIn } : {}) };
+      }
+      case 'mgLive': {
+        const k = LIVE_KINDS.find((x) => x === raw.k);
+        if (!k || !isStr(raw.id) || raw.d === undefined) return null;
+        return {
+          t: 'mgLive',
+          id: raw.id,
+          k,
+          d: raw.d,
+          ...(isCount(raw.p) ? { p: raw.p } : {}),
+        };
       }
       case 'ping':
       case 'pong':

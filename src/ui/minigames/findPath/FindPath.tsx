@@ -25,11 +25,13 @@ import {
   newFindPath,
   pick,
   result,
+  type FindPathState,
   type Tile,
 } from '../../../minigames/findPath/logic';
 import { g } from '../../../minigames/greens';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { HikerToken, type TokenState } from '../HikerToken';
+import { useWatched } from '../onlinePlay';
 import { PixelScreen } from '../PixelScreen';
 import { toScene } from '../sceneCoords';
 import { pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
@@ -48,7 +50,7 @@ const same = (a: Tile, b: Tile) => a.c === b.c && a.r === b.r;
 
 export function FindPath({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   usePhoneInput(PHONE);
-  const demo = useDemoMode();
+  const bot = useDemoMode();
   const reduced = useReducedMotion();
   const sceneRef = useRef<HTMLDivElement>(null);
   const fogSetting = pickOf(settings, 'fog');
@@ -71,6 +73,9 @@ export function FindPath({ settings, hikers, seed, onDone, still = false }: Puzz
       seed,
     ),
   );
+  // Online, only the hiker's own player plays; the others watch it live (88, section 5).
+  const watching = useWatched(game, setGame, currentHiker);
+  const demo = bot || watching;
   /** Where the token is drawn, along the trail it has walked (it walks the known trail at the start of a turn). */
   const walked = trailTo(game, game.at);
   const [shown, setShown] = useState(walked.length - 1);
@@ -118,29 +123,47 @@ export function FindPath({ settings, hikers, seed, onDone, still = false }: Puzz
   };
 
   const tryPick = (tile: Tile) => {
-    if (busy) return;
+    if (busy || watching) return;
     const out = pick(game, tile);
     if (out.outcome === 'ignored') return;
     // The self-check: a trail tile must never show as trees (Phase 10.8 step 2b).
     if (out.fixed) console.error('Find the Path: the way forward was marked as trees; fixed.');
     const next = out.state;
+    shownFor.current = next;
     setGame(next);
-    if (next.revealed && next.revealed.pick === next.picks) {
+    follow(game, next);
+  };
+
+  /** What a pick changed, drawn: a reveal, the energy, and the token's walk. */
+  const follow = (was: FindPathState, next: FindPathState) => {
+    if (next.revealed && next.revealed.pick === next.picks && next.picks !== was.picks) {
       const t = next.revealed.tile;
       setBang(t);
       // real time: a flash on the tile.
       window.setTimeout(() => setBang((b) => (b && same(b, t) ? null : b)), P.revealMarkMs);
     }
-    if (next.energy && !game.energy) {
+    if (next.energy && !was.energy) {
       setEnergy(true);
       // real time: a flash on the hiker.
       window.setTimeout(() => setEnergy(false), 1600);
     }
     // A new turn: the next hiker starts at the trailhead (and walks the trail, once someone is through).
     const end = trailTo(next, next.at).length - 1;
-    if (currentHiker(next) !== who || next.over) walkTo(0, end);
+    if (currentHiker(next) !== currentHiker(was) || next.over) walkTo(0, end);
     else setShown(end);
   };
+  // A pick made on another player's device.
+  const shownFor = useRef(game);
+  const followRef = useRef(follow);
+  useEffect(() => {
+    followRef.current = follow;
+  });
+  useEffect(() => {
+    const was = shownFor.current;
+    if (game === was) return;
+    shownFor.current = game;
+    followRef.current(was, game);
+  }, [game]);
 
   // ← ↑ → pick the tile that way.
   useEffect(() => {
@@ -162,7 +185,7 @@ export function FindPath({ settings, hikers, seed, onDone, still = false }: Puzz
     return c >= 0 && c < game.cols && r >= 0 && r < game.rows ? { c, r } : null;
   };
 
-  const open = busy ? [] : choices(game);
+  const open = busy || watching ? [] : choices(game);
   const center = (t: Tile) => ({ x: t.c * TILE + TILE / 2, y: t.r * TILE + TILE / 2 });
   const at = walked[Math.min(shown, walked.length - 1)] ?? game.at;
   const visible = (t: Tile) => isVisible(game, t);

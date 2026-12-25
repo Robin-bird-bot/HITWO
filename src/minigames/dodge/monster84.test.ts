@@ -57,7 +57,14 @@ function fire(tier: Tier, seed: number, pos?: Point) {
   const rows = parts.find((p): p is FireRowsPart => p.kind === 'fireRows');
   let id = 5000;
   const world = (time: number): World =>
-    ({ ...s, time, pos: at, rng: seedRng(seed + 99), nextId: () => id++ }) as unknown as World;
+    ({
+      ...s,
+      time,
+      pos: at,
+      aim: at,
+      rng: seedRng(seed + 99),
+      nextId: () => id++,
+    }) as unknown as World;
   const walls = rows
     ? ((rulesFor(rows).update!(rows, world(rows.activeAt + 0.001)).spawn ?? []) as FlamePart[])
     : [];

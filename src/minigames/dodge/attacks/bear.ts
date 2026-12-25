@@ -279,7 +279,7 @@ export const BITE: AttackDef = {
 export const BITE_RULES: PartRules<BitePart> = {
   update(p, w) {
     if (!p.aimPending || w.time < p.warnAt) return { part: p };
-    const at = zoneAround(w.box, w.pos, p.w, p.h);
+    const at = zoneAround(w.box, w.aim, p.w, p.h);
     const part: BitePart = { ...p, cx: at.x, cy: at.y };
     delete part.aimPending;
     return { part };

@@ -68,11 +68,14 @@ export function PhoneControls({
 export function PhoneGameLayer({
   children,
   onStop,
+  corner,
 }: {
   /** The game screen, laid out at 1280 × 960. */
   children: ReactNode;
   /** The Gallery: a STOP at the top of the right strip (the GPS's side buttons on a computer). */
   onStop?: (() => void) | undefined;
+  /** Online: how the other players are doing, at the top of the right strip (88, section 4). */
+  corner?: ReactNode;
 }) {
   const [store] = useState(createPhoneStore);
   useStoreVersion(store);
@@ -108,6 +111,7 @@ export function PhoneGameLayer({
           STOP
         </button>
       )}
+      {side === 'right' && corner}
       <div className={styles.controls}>
         <PhoneControls
           controls={controlsFor(side === 'left' ? scheme?.left : scheme?.right, choice)}

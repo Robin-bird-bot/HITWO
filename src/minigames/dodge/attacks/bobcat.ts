@@ -81,7 +81,7 @@ export const POUNCE: AttackDef = {
 export const POUNCE_RULES: PartRules<PouncePart> = {
   update(p, w) {
     if (!p.aimPending || w.time < p.warnAt) return { part: p };
-    const part: PouncePart = { ...p, cx: w.pos.x, cy: w.pos.y };
+    const part: PouncePart = { ...p, cx: w.aim.x, cy: w.aim.y };
     delete part.aimPending;
     return { part };
   },
@@ -168,7 +168,7 @@ export const STALK_RULES: PartRules<StalkPart> = {
     // Each hop aims where the sprite is when its aim shows; it leaves through the nearest wall.
     const k = p.hops.findIndex((h) => !h.to && w.time >= h.aimAt);
     if (k >= 0) {
-      const hops = p.hops.map((h, i) => (i === k ? { ...h, to: landing(w.box, w.pos) } : h));
+      const hops = p.hops.map((h, i) => (i === k ? { ...h, to: landing(w.box, w.aim) } : h));
       return { part: { ...p, hops } };
     }
     if (!p.exit && w.time >= p.leaveAt) {

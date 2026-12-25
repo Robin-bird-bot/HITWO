@@ -1,0 +1,161 @@
+/* A minigame everyone plays at once (88-minigames-online.md, section 4). */
+
+/* The other players' hikers, in the top corner: on the turned TrailMate's body, left of its screen. */
+.corner {
+  position: absolute;
+  /* Over the TrailMate (70), under the flow's top layer (80). */
+  z-index: 75;
+  left: 14px;
+  top: 38px;
+  width: 178px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.cornerPlayer {
+  display: flex;
+  gap: 9px;
+  padding: 6px 8px;
+  border-radius: 24px;
+  background: rgba(29, 34, 32, 0.92);
+  box-shadow: 0 0 0 2px var(--c);
+}
+
+/* A phone: the top of the right strip, one player under another. */
+.corner[data-phone] {
+  position: static;
+  width: auto;
+  align-items: center;
+  gap: 5px;
+}
+
+.corner[data-phone] .cornerPlayer {
+  gap: 7px;
+  padding: 3px 5px;
+}
+
+.watchTag {
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: rgba(29, 34, 32, 0.92);
+  box-shadow: 0 0 0 2px var(--c);
+  color: #f1eadb;
+  font-family: var(--font-pixel);
+  font-size: 18px;
+  line-height: 1.3;
+  letter-spacing: 0.04em;
+}
+
+.corner[data-phone] .watchTag {
+  padding: 5px 8px;
+  font-size: 14px;
+  text-align: center;
+}
+
+.face {
+  position: relative;
+  display: inline-block;
+  flex: none;
+}
+
+.faceArt {
+  border-radius: 50%;
+}
+
+/* Playing now: a light ring. */
+.face[data-now] .faceArt {
+  box-shadow: 0 0 0 2px #f1eadb;
+}
+
+.face[data-mark='failed'] .faceArt {
+  opacity: 0.55;
+}
+
+.mark {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 1.05em;
+  height: 1.05em;
+  border-radius: 50%;
+  background: #7fc29b;
+  color: #1d2220;
+}
+
+.face[data-mark='failed'] .mark {
+  background: #e5624a;
+}
+
+.mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.score {
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  min-width: 1.15em;
+  padding: 0 0.2em;
+  border-radius: 0.6em;
+  background: #e9b44c;
+  color: #1d2220;
+  font-family: var(--font-pixel);
+  line-height: 1.15em;
+  text-align: center;
+}
+
+/* ── On the game's screen (320 × 240): waiting to start ── */
+.wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.waitLine {
+  margin: 0;
+  max-width: 280px;
+  padding: 7px 14px 6px;
+  font-size: 10px;
+  line-height: 1.4;
+  letter-spacing: 0.06em;
+  text-align: center;
+}
+
+/* ── In the TrailMate's own 1280 × 960: once you're done ── */
+.rows {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 40px;
+  color: #cfe3a4;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 34px;
+}
+
+.rowFaces {
+  display: flex;
+  gap: 26px;
+}
+
+.line {
+  margin: 0;
+  padding: 16px 32px;
+  border: 6px solid var(--c, #cfe3a4);
+  font-family: var(--font-pixel);
+  font-size: 52px;
+  letter-spacing: 0.06em;
+  text-align: center;
+}
