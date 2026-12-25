@@ -4353,10 +4353,26 @@ export const BALANCE = {
     /** Minigames online (88-minigames-online.md). */
     minigames: {
       /**
-       * A player who's gone when it's their go: the host waits this long, then
-       * the game's bot plays for their hikers (s, 88 section 1). TODO(wyatt): [10].
+       * A result that hasn't come: the host waits this long after a game with
+       * a clock ends, or after a player is gone, then the game's bot plays
+       * for their hikers (s, 88 section 1). TODO(wyatt): [10].
        */
       lateSec: 10,
+      /** Each device sends its hiker's place this many times a second (88 section 2). TODO(wyatt): [15]. */
+      posPerSec: 15,
+      /** The other players' hikers are drawn this see-through (88 section 2). TODO(wyatt): [0.55]. */
+      otherOpacity: 0.55,
+      /** The host sends a world it runs this many times a second (88 section 3). TODO(wyatt): [15]. */
+      worldPerSec: 15,
+      /** A watched game's state goes out this many times a second (88 section 5). TODO(wyatt): [10]. */
+      watchPerSec: 10,
+      /** How a player's hikers are doing goes out as it changes, and again this often (s). TODO(wyatt): 2, Claude's call. */
+      againSec: 2,
+      /**
+       * Once everyone's game is up, it starts together this much later (ms), so
+       * the word reaches every device first (88 section 1). TODO(wyatt): 400, Claude's call.
+       */
+      goLeadMs: 400,
     },
   },
 

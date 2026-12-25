@@ -11,6 +11,14 @@ import type { PlayerIndex } from '../engine/coop';
 import { done, finishScavenge, game, plan, play } from '../engine/online/testing';
 import { DEFAULT_PARTY } from '../content/roster';
 import { createGame, type Action, type GameState } from '../engine';
+import { run } from '../minigames/dodge/clock';
+import { newDodge } from '../minigames/dodge/logic';
+import {
+  parseDodgePlace,
+  placeOf,
+  playTogether,
+  type DodgePlace,
+} from '../minigames/dodge/together';
 import { passFailResult } from '../minigames/lineup';
 import { createGameStore, type GameStore } from '../store/gameStore';
 import { hikeRoom, type HikeRoom } from './hikeRoom';
@@ -395,19 +403,35 @@ describe('87 section 5.4: a nudge', () => {
 });
 
 describe('88 section 1: a minigame, host-run', () => {
-  /** Ash (Ana's) and Cedar (Bo's) have landed on the bees. */
-  const bees = () => {
-    const s = game([0, 0, 1, 1], { seed: 3, challenges: true });
+  /** Ash (Ana's) and Cedar (Bo's), with others in a bigger party, have landed on a challenge. */
+  const landed = (cardId = 'bee-attack', owners: readonly PlayerIndex[] = [0, 0, 1, 1]) => {
+    const s = game(owners, { seed: 3, challenges: true });
     s.section.tiles.L!.revealedCard = {
-      cardId: 'bee-attack',
+      cardId,
       tier: 1,
       scale: 1,
       shownTier: 1,
       hidden: true,
     };
-    return play(s, [0, plan('ash', 'L')], [1, plan('cedar', 'L')], done(0), done(1));
+    const ids = ['ash', 'birch', 'cedar', 'dot'];
+    const firsts = [...new Set(owners)].map(
+      (p) => [p, plan(ids[owners.indexOf(p)]!, 'L')] as const,
+    );
+    return play(
+      s,
+      ...firsts.map(([p, a]) => [p, a] as [PlayerIndex, Action]),
+      ...firsts.map(([p]) => done(p)),
+    );
   };
+  const bees = () => landed();
   const won = (id: string) => passFailResult([id], () => true);
+  /** Everyone's READY, and everyone's Line up is done. */
+  const goes = async (...all: Device[]) => {
+    for (const d of all) d.room.mg.send({ k: 'ready', on: true });
+    await wait();
+    for (const d of all) d.room.mg.send({ k: 'set' });
+    await wait(50);
+  };
 
   it('everyone has the same frame: READY, each player’s result, CONTINUE', async () => {
     const { host, one } = await hike([0, 0, 1, 1], bees());
@@ -445,5 +469,101 @@ describe('88 section 1: a minigame, host-run', () => {
     });
     await wait();
     expect(host.room.mg.get()).toBeNull();
+  });
+
+  it('starts at one moment everywhere, once everyone’s Line up is done', async () => {
+    const { host, one } = await hike([0, 0, 1, 1], bees());
+    host.room.mg.send({ k: 'ready', on: true });
+    one.room.mg.send({ k: 'ready', on: true });
+    await wait();
+    host.room.mg.send({ k: 'set' });
+    await wait();
+    expect(host.room.mg.get()).toMatchObject({ mode: 'each', set: [0], goAt: null });
+    one.room.mg.send({ k: 'set' });
+    await wait(50);
+    const [a, b] = [host.room.mg.get()!.goAt!, one.room.mg.get()!.goAt!];
+    expect(a).toBeGreaterThan(Date.now());
+    expect(Math.abs(a - b)).toBeLessThanOrEqual(50);
+    // Later news of the game doesn't move it.
+    host.room.mg.send({ k: 'result', turn: 0, result: won('ash') });
+    await wait();
+    expect(one.room.mg.get()!.results[0]).not.toBeNull();
+    expect(one.room.mg.get()!.goAt).toBe(b);
+  });
+
+  it('what a player sends mid-game reaches everyone else, with whose it is', async () => {
+    const { all, host, one } = await hike([0, 0, 1, 2], landed('bee-attack', [0, 0, 1, 2]));
+    const two = all[2]!;
+    await goes(...all);
+    const heard: string[][] = all.map(() => []);
+    all.forEach((d, i) =>
+      d.room.mg.onLive((kind, data, seat) =>
+        heard[i]!.push(`${seat} ${kind} ${JSON.stringify(data)}`),
+      ),
+    );
+    one.room.mg.live('pos', { x: 1 });
+    two.room.mg.live('marks', { dot: { mark: 'passed' } });
+    host.room.mg.live('pos', { x: 0 });
+    await wait();
+    const [zero, first, second] = [
+      '0 pos {"x":0}',
+      '1 pos {"x":1}',
+      '2 marks {"dot":{"mark":"passed"}}',
+    ];
+    expect(heard[0]!.sort()).toEqual([first, second]);
+    expect(heard[1]!.sort()).toEqual([zero, second]);
+    expect(heard[2]!.sort()).toEqual([zero, first]);
+  });
+
+  it('two devices play Dodge, and each sees the other’s hiker where they are', async () => {
+    const { host, one } = await hike([0, 0, 1, 1], bees());
+    await goes(host, one);
+    let games = ['ash', 'cedar'].map((id, me) =>
+      playTogether(newDodge({ animal: 'bees', tier: 1 }, [id], 7), { seed: 7, me, seats: [0, 1] }),
+    );
+    const places: (DodgePlace | null)[] = [null, null];
+    [host, one].forEach((d, i) =>
+      d.room.mg.onLive((kind, data) => {
+        if (kind === 'pos') places[i] = parseDodgePlace(data);
+      }),
+    );
+    // Ana goes left, and Bo up, for a second.
+    for (let n = 0; n < 60; n++) {
+      games = games.map((g, i) => run(g, 2, i ? { x: 0, y: -1 } : { x: -1, y: 0 }));
+      if (n % 4 === 0)
+        [host, one].forEach((d, i) => d.room.mg.live('pos', placeOf(games[i]!, n / 4)));
+      await wait(1000 / 60);
+    }
+    [host, one].forEach((d, i) => d.room.mg.live('pos', placeOf(games[i]!, 99)));
+    await wait();
+    [0, 1].forEach((i) => {
+      const them = games[1 - i]!;
+      expect(places[i]!.x).toBeCloseTo(them.pos.x, 0);
+      expect(places[i]!.y).toBeCloseTo(them.pos.y, 0);
+    });
+    // Each on their own spot, in the same moment of the same game.
+    expect(places[0]!.y).toBeLessThan(places[1]!.y);
+    expect(games[0]!.time).toBeCloseTo(games[1]!.time);
+  });
+
+  it('one who drops out as it starts isn’t waited for, and has it all when they’re back', async () => {
+    const { host, one, code, links } = await hike([0, 0, 1, 1], landed('thin-ice'));
+    host.room.mg.send({ k: 'ready', on: true });
+    one.room.mg.send({ k: 'ready', on: true });
+    await wait();
+    expect(host.room.mg.get()?.mode).toBe('one');
+    host.room.mg.send({ k: 'set' });
+    await wait();
+    expect(host.room.mg.get()?.goAt).toBeNull();
+    one.session.stop();
+    one.room.stop();
+    await wait(BALANCE.together.lostAfterSec * 1000 + 1500);
+    expect(host.room.mg.get()?.goAt).not.toBeNull();
+    const back = device(1, links);
+    join(back, code);
+    await wait(500);
+    // It started a while ago, on their clock too.
+    expect(back.room.mg.get()?.goAt).toBeLessThan(Date.now());
+    expect(back.room.mg.get()?.turns).toEqual(host.room.mg.get()?.turns);
   });
 });

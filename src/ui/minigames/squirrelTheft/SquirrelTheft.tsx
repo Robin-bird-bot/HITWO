@@ -37,6 +37,7 @@ import { useDemoBot, useDemoMode } from '../demo';
 import { Bar } from '../Bar';
 import { usePhoneInput } from '../phone';
 import { usePhoneHintLine } from '../phone/playTouch';
+import { useOnlinePlay } from '../onlinePlay';
 import { PixelScreen } from '../PixelScreen';
 import { pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { toScene } from '../sceneCoords';
@@ -165,6 +166,9 @@ export function SquirrelTheft({ settings, hikers, seed, onDone, still = false }:
   const last = game.last && game.time - game.last.at < 0.7 ? game.last : null;
   const lineShare = Math.min(1, game.line / Math.max(1, game.nutsAll));
   const ended = game.phase === 'end';
+  // Online, each player has squirrels and a bar of their own (88, section 4).
+  const online = useOnlinePlay();
+  const mine = online?.players.find((p) => p.seat === online.me);
   const word = (id: string) => {
     const w = turnWord(game.turns, id);
     return w === 'NOW' ? 'THROWING' : w;
@@ -288,7 +292,7 @@ export function SquirrelTheft({ settings, hikers, seed, onDone, still = false }:
         {/* The top HUD: the HAPPY bar and its line. */}
         <div className={`${ui.box} ${hud.name}`}>SQUIRREL THEFT</div>
         <div className={`${ui.box} ${hud.meter}`}>
-          <span>HAPPY</span>
+          <span>{mine ? `${mine.name.toUpperCase()}’S HAPPY` : 'HAPPY'}</span>
           <Bar value={game.happy / Math.max(1, game.nutsAll)}>
             <i className={styles.line} style={{ left: `${lineShare * 100}%` }} />
           </Bar>

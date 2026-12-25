@@ -39,6 +39,7 @@ import { TIER_LABELS } from '../../../minigames/types';
 import { useDemoBot, useDemoMode } from '../demo';
 import { HikerToken } from '../HikerToken';
 import { Bar } from '../Bar';
+import { useWatched } from '../onlinePlay';
 import { PixelScreen } from '../PixelScreen';
 import { clock, pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { mgSfx, playSound, useClockTicks } from '../sound';
@@ -75,9 +76,12 @@ export function ThinIce({ settings, hikers, seed, onDone, still = false }: Puzzl
       seed,
     ),
   );
-  const demo = useDemoMode();
+  const bot = useDemoMode();
+  // Online, only the crossing hiker's player plays; the others watch it live (88, section 5).
+  const watching = useWatched(game, setGame, crossing);
+  const demo = bot || watching;
   const running = !still && !game.over;
-  useFixedLoop(running, setGame, tick);
+  useFixedLoop(running && !watching, setGame, tick);
   useReportOnce(game, still, onDone, result);
   const press = useRef<{ cell: number; timer: number; flagged: boolean } | null>(null);
   const [hover, setHover] = useState<number | null>(null);
@@ -126,7 +130,7 @@ export function ThinIce({ settings, hikers, seed, onDone, still = false }: Puzzl
     } else playSound('pop');
     setGame(out);
   };
-  useDemoBot(demo && running, game, thinIceBot, act);
+  useDemoBot(bot && !watching && running, game, thinIceBot, act);
   useClockTicks(game.timeLeft, running);
 
   const tapCell = (c: number) => {

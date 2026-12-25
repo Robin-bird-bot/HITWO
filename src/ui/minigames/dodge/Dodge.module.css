@@ -123,6 +123,45 @@
   animation: safeBlink 0.15s steps(2) infinite;
 }
 
+/* Online: another player's sprite, at its middle (88-minigames-online.md, section 2). */
+.other {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.otherPerson {
+  position: absolute;
+  left: -5px;
+  top: -6px;
+  width: 10px;
+  height: 12px;
+}
+
+.otherPerson[data-safe] {
+  animation: safeBlink 0.15s steps(2) infinite;
+}
+
+.otherName {
+  position: absolute;
+  bottom: 7px;
+  padding: 0.9px 1.5px 0.7px;
+  border-radius: 1px;
+  transform: translateX(-50%);
+  font-family: var(--font-pixel);
+  font-size: 3.5px;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* By the box's top: under the sprite. */
+.otherName[data-under] {
+  top: 7px;
+  bottom: auto;
+}
+
 @keyframes safeBlink {
   50% {
     opacity: 0.2;
@@ -332,7 +371,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .person[data-safe] {
+  .person[data-safe],
+  .otherPerson[data-safe] {
     animation-duration: 0.4s;
   }
 }

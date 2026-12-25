@@ -9,7 +9,7 @@ import { hashText } from '../../../engine/rng';
 import { playerColor } from '../../../content/playerColors';
 import type { CoopTeams } from '../../../minigames/coop';
 import type { MinigameInfo } from '../../../minigames/types';
-import { allIn, mgHikeOf, newFrame, turnNow, type MgFrame } from '../../../net/mg';
+import { allIn, mgHikeOf, newFrame, turnNow, turnOf, type MgFrame } from '../../../net/mg';
 import { useMgFrame } from '../onlineStore';
 import { meOf, nameOfPlayer } from '../trail';
 import type { ReadyChip } from './ReadyStrip';
@@ -24,7 +24,8 @@ export function useFrame(state: GameState): { frame: MgFrame; hike: ReturnType<t
   const got = useMgFrame();
   const hike = useMemo(() => (isOnline(state) ? mgHikeOf(state) : null), [state]);
   const id = hike?.id ?? '';
-  const frame = useMemo(() => (got?.id === id ? got : newFrame(id)), [got, id]);
+  const mode = hike?.mode;
+  const frame = useMemo(() => (got?.id === id ? got : newFrame(id, mode)), [got, id, mode]);
   return { frame, hike };
 }
 
@@ -52,9 +53,14 @@ export function botInfo(info: MinigameInfo): MinigameInfo {
   return bot;
 }
 
-/** Is this device's player in the middle of their go? */
-export const myGo = (state: GameState, frame: MgFrame): boolean =>
-  frame.turns?.[turnNow(frame)]?.seat === meOf(state);
+/** Is this device's player in the middle of their go? (In a game everyone's in, everyone is.) */
+export function myGo(state: GameState, frame: MgFrame): boolean {
+  if (!frame.turns) return false;
+  if (frame.mode === 'one') return !allIn(frame);
+  const me = meOf(state);
+  if (frame.mode === 'each') return frame.results[turnOf(frame, me)] === null;
+  return frame.turns[turnNow(frame)]?.seat === me;
+}
 
 /**
  * One player's hikers as pass and play's teams (72, section 7.4): they share

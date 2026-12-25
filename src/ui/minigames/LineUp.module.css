@@ -45,6 +45,12 @@
   transition: left 0.18s ease;
 }
 
+/* Online: another player's hiker, whose place is theirs to choose. */
+.card[data-theirs] {
+  background: #8aa16b;
+  cursor: default;
+}
+
 .card[data-picked] {
   border-color: #d3dfaf;
   box-shadow: 0 0 0 1px #d3dfaf;
@@ -98,6 +104,15 @@
   width: 75px;
   height: 22px;
   font-size: 6px;
+}
+
+/* Online: pressed, and waiting for the others. */
+.go[data-waiting] {
+  width: 130px;
+  border-color: #1d2918;
+  background: #a0b37d;
+  color: #1d2918;
+  cursor: default;
 }
 
 /* SIT OUT (Hiker Dice): a toggle under each card; a hiker sitting out is dimmed. */

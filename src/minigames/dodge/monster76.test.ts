@@ -70,6 +70,8 @@ const worldAt = (s: DodgeState, time: number, pos: Point, parts: readonly Part[]
     easy: false,
     box: s.box,
     pos,
+    aim: pos,
+    sprites: [pos],
     rng: seedRng(1),
     nextId: () => id++,
     parts,

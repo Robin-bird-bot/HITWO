@@ -46,11 +46,16 @@
  *   hiker still in takes over and the game stands still until the handoff's
  *   CONTINUE. A player with nobody left skips the rest of their part (the
  *   clock is that much shorter); nobody left in the parts to come: it ends.
+ * - **Online** (88-minigames-online.md, section 2): everyone's in the box at
+ *   once, each player's hikers on their own device (`together`, together.ts).
+ *   The attacks, the box and the weather are the same on every device: they
+ *   come from a copy of the game with nobody in it. An attack that aims goes
+ *   for one player, picked from the seed.
  *
  * Positions are in scene units (320 × 240).
  */
 import { BALANCE } from '../../config/balance';
-import { int, nextFloat, seedRng, weightedPick } from '../../engine/rng';
+import { hashText, int, nextFloat, seedRng, weightedPick } from '../../engine/rng';
 import { cutPart, inPart, newRun, partIndexAt, sideOf, type Side } from '../coop';
 import type { RngState } from '../../engine/types';
 import { passFailResult } from '../lineup';
@@ -74,6 +79,7 @@ import { between, clampToBox, coin, edges, SPRITE_HALF, type Box } from './geome
 import { ATTACKS, rulesFor } from './library';
 import { onCellsAt, onSandAt, placeSand } from './sand';
 import { touches, type Point, type Shape } from './shapes';
+import { aimAt, allOut } from './together';
 import {
   heatSpeed,
   isDodgeWeather,
@@ -89,6 +95,7 @@ import type {
   AnimalId,
   AttackCtx,
   AttackId,
+  AttackStart,
   Attacker,
   Block,
   BoxMove,
@@ -642,6 +649,43 @@ function pick(s: DodgeState, rng: RngState): PoolEntry | undefined {
   return undefined;
 }
 
+/** Several devices: an attack's own randomness, the same on each (or none, with one device). */
+const roundRng = (s: DodgeState, no: number): RngState | undefined =>
+  s.roundSeed === undefined ? undefined : seedRng(hashText(`${s.roundSeed}|round|${no}`));
+
+/** An attack's parts as it starts in a box, going for a place. */
+function attackParts(
+  state: DodgeState,
+  entry: PoolEntry,
+  at: { box: Box; pos: Point; no: number; rng: RngState },
+): { started: AttackStart; parts: Part[]; nextId: number } {
+  let nextId = state.nextId;
+  const ctx: AttackCtx = {
+    level: state.level,
+    easy: state.easy,
+    time: state.time,
+    box: at.box,
+    pos: { ...at.pos },
+    rng: at.rng,
+    speed: state.speed,
+    round: at.no,
+    nextId: () => nextId++,
+    tweak: entry.tweak,
+    state,
+  };
+  const started = ATTACKS[entry.attack].start(ctx);
+  const parts = [...started.parts];
+  // Bear with a Sword: sometimes a row of claws comes in on top of a sword attack.
+  if (
+    entry.tweak.withClaws &&
+    state.only === 'all' &&
+    coin(at.rng, D.claws.withSword[state.level])
+  ) {
+    parts.push(oneClawRow(ctx, state.time));
+  }
+  return { started, parts, nextId };
+}
+
 /**
  * Starts a round of an attack: its parts, the box it happens in (the
  * attacker's, unless other attacks are already running in the current
@@ -664,27 +708,13 @@ function startRound(s: DodgeState, rng: RngState, entry: PoolEntry): DodgeState 
   const alone = !state.rounds.some((r) => r.kind !== 'changer');
   const overlapped = state.rounds.some((r) => r.kind !== 'changer');
   const box = alone ? targetBox(entry.attacker, state).box : state.boxMove.to;
-  let nextId = state.nextId;
-  const ctx: AttackCtx = {
-    level: state.level,
-    easy: state.easy,
-    time: state.time,
+  const { started, parts, nextId } = attackParts(state, entry, {
     box,
-    pos: { ...state.pos },
-    rng,
-    speed: state.speed,
-    round: state.roundNo,
-    nextId: () => nextId++,
-    tweak: entry.tweak,
-    state,
-  };
+    pos: state.pos,
+    no: state.roundNo,
+    rng: roundRng(state, state.roundNo) ?? rng,
+  });
   const def = ATTACKS[entry.attack];
-  const started = def.start(ctx);
-  const parts = [...started.parts];
-  // Bear with a Sword: sometimes a row of claws comes in on top of a sword attack.
-  if (entry.tweak.withClaws && state.only === 'all' && coin(rng, D.claws.withSword[state.level])) {
-    parts.push(oneClawRow(ctx, state.time));
-  }
   const calmAt = Math.min(...parts.filter((p) => !p.child).map((p) => p.activeAt));
   const next: DodgeState = {
     ...state,
@@ -699,6 +729,7 @@ function startRound(s: DodgeState, rng: RngState, entry: PoolEntry): DodgeState 
         kind: def.kind,
         endsAt: started.endsAt,
         calmAt: Number.isFinite(calmAt) ? calmAt : state.time,
+        box,
       },
     ],
     history: [...state.history, { attacker: entry.attacker, attack: entry.attack }].slice(-6),
@@ -741,6 +772,79 @@ function schedule(s0: DodgeState, rng: RngState): DodgeState {
   };
 }
 
+// ── Several devices (88-minigames-online.md, section 2) ─────────────────────
+
+const STILL: Point = { x: 0, y: 0 };
+
+/** The copy with nobody in it moves on: the same on every device. */
+function stepWorld(world: DodgeState, dt: number): DodgeState {
+  const next = step(world, dt, STILL);
+  return { ...next, pos: { x: next.box.cx, y: next.box.cy } };
+}
+
+/** The game takes what's the same on every device from that copy: the clock's attacks, the box, the weather. */
+function followWorld(s: DodgeState, world: DodgeState): DodgeState {
+  const taken = new Set(s.together?.sunTaken);
+  return {
+    ...s,
+    secondHalf: world.secondHalf,
+    box: world.box,
+    boxMove: world.boxMove,
+    shrunk: world.shrunk,
+    shrunkFor: world.shrunkFor,
+    rounds: world.rounds,
+    history: world.history,
+    starts: world.starts,
+    nextAttackAt: world.nextAttackAt,
+    showing: world.showing,
+    roundNo: world.roundNo,
+    ...(world.wind ? { wind: world.wind } : {}),
+    ...(world.sun && s.sun
+      ? {
+          sun: {
+            ...s.sun,
+            spots: world.sun.spots.filter((sp) => !taken.has(sp.id)),
+            nextAt: world.sun.nextAt,
+            nextId: world.sun.nextId,
+          },
+        }
+      : {}),
+  };
+}
+
+/** The attacks the copy has just started, started here too: going for one of the players. */
+function startSame(s0: DodgeState, world: DodgeState, from: number, rng: RngState): DodgeState {
+  let s = s0;
+  for (const r of world.rounds) {
+    if (r.no < from) continue;
+    const entry = pool(s.animal, rankOf(s), s.only, s.hudTier, s.eagle).find(
+      (e) => e.attack === r.attack && e.attacker === r.attacker,
+    );
+    const own = roundRng(s, r.no);
+    if (!entry || !own) continue;
+    // What's already on the board is the copy's, so it's the same on every device.
+    const board = { ...s, parts: world.parts.filter((p) => p.round !== r.no) };
+    const { parts, nextId } = attackParts(board, entry, {
+      box: r.box,
+      pos: aimAt(s, r.no),
+      no: r.no,
+      rng: own,
+    });
+    // What it rolls later (where the fire's safe gaps are) starts from the same place too.
+    Object.assign(rng, seedRng(hashText(`${s.roundSeed}|later|${r.no}`)));
+    s = { ...s, parts: [...s.parts, ...parts], nextId };
+  }
+  return s;
+}
+
+/** A sun spot taken here is gone here, though it's still there for the others. */
+function tookSun(s: DodgeState, before: DodgeState['sun']): DodgeState {
+  if (!s.together || !before || !s.sun || s.sun.taken === before.taken) return s;
+  const left = new Set(s.sun.spots.map((sp) => sp.id));
+  const gone = before.spots.filter((sp) => !left.has(sp.id)).map((sp) => sp.id);
+  return { ...s, together: { ...s.together, sunTaken: [...s.together.sunTaken, ...gone] } };
+}
+
 // ── A step ─────────────────────────────────────────────────────────────────
 
 /**
@@ -762,9 +866,12 @@ function hit(s: DodgeState, damage = 1): DodgeState {
     const nextUp = nextInLine(next, who);
     next = nextUp
       ? { ...next, active: nextUp, switchIn: next.switchSec }
-      : // Pass and play: the part's player has nobody left, so the rest of
-        // their part is skipped and the next part starts now.
-        startPart(skipRest(next), (next.coop?.at ?? 0) + 1);
+      : next.together
+        ? // Several players: this one watches the rest of it.
+          { ...next, together: { ...next.together, out: true } }
+        : // Pass and play: the part's player has nobody left, so the rest of
+          // their part is skipped and the next part starts now.
+          startPart(skipRest(next), (next.coop?.at ?? 0) + 1);
   }
   return next;
 }
@@ -818,6 +925,13 @@ function burnAtWalls(s: DodgeState): DodgeState {
   };
 }
 
+/** Every sprite in the box: this device's, and the other players'. (The world with nobody in it has none.) */
+function spritesIn(s: DodgeState): readonly Point[] {
+  if (!s.together) return s.roundSeed === undefined ? [s.pos] : [];
+  const others = s.together.others.filter((o) => !o.out).map((o) => o.pos);
+  return s.together.out ? others : [s.pos, ...others];
+}
+
 const worldOf = (s: DodgeState, dt: number, rng: RngState, ids: { next: number }): World => ({
   time: s.time,
   dt,
@@ -825,6 +939,8 @@ const worldOf = (s: DodgeState, dt: number, rng: RngState, ids: { next: number }
   easy: s.easy,
   box: effectiveBox(s),
   pos: s.pos,
+  aim: s.pos,
+  sprites: spritesIn(s),
   rng,
   nextId: () => ids.next++,
   parts: s.parts,
@@ -891,6 +1007,13 @@ export function step(s0: DodgeState, dt: number, input: Point): DodgeState {
       if (s.over || s.coop?.wait) return s;
     }
   }
+  // Several devices: the copy that's the same on each moves on first.
+  const world = s.together && stepWorld(s.together.world, dt);
+  if (world) {
+    s = followWorld({ ...s, together: { ...s.together!, world } }, world);
+  }
+  /** This player's hikers are all out: they're only watching. */
+  const watching = !!s.together?.out;
   const rng = [...s.rng] as RngState;
   s.rng = rng;
 
@@ -905,7 +1028,7 @@ export function step(s0: DodgeState, dt: number, input: Point): DodgeState {
   s.safeFor = Math.max(0, s.safeFor - dt);
 
   // The Woods Monster: at half time the woods close in (at every tier).
-  if (s.animal === 'monster' && !s.secondHalf && s.time >= s.lengthSec / 2) {
+  if (!world && s.animal === 'monster' && !s.secondHalf && s.time >= s.lengthSec / 2) {
     s = { ...s, secondHalf: true };
     s.boxMove = moveBoxTo(s, targetBox('monster', s).box, D.monster.shrinkSec);
   }
@@ -915,7 +1038,7 @@ export function step(s0: DodgeState, dt: number, input: Point): DodgeState {
   s.box = boxAt(s.boxMove, s.time);
   // The weather moves on (53, section 9): the wind's gusts and lulls, and
   // the sun spots coming and going, from the weather's own stream.
-  if (s.wxRng && (s.wind || s.sun)) {
+  if (!world && s.wxRng && (s.wind || s.sun)) {
     const wx = [...s.wxRng] as RngState;
     s.wxRng = wx;
     if (s.wind) s.wind = windAt(s.wind, s.time, wx);
@@ -983,10 +1106,13 @@ export function step(s0: DodgeState, dt: number, input: Point): DodgeState {
   }
   s.vel = vel;
   // A sun spot under the sprite is taken (53, section 9.4).
-  if (s.sun?.spots.length) s.sun = takeSun(s.sun, s.time, s.pos);
+  if (s.sun?.spots.length && !watching) {
+    const sun = s.sun;
+    s = tookSun({ ...s, sun: takeSun(sun, s.time, s.pos) }, sun);
+  }
 
   // The next attack, when it's due.
-  s = schedule(s, rng);
+  s = world ? startSame(s, world, s0.roundNo, rng) : schedule(s, rng);
 
   // The parts move (and can make new ones: shrapnel, crumbs, puddles, nuts).
   const ids = { next: s.nextId };
@@ -994,7 +1120,9 @@ export function step(s0: DodgeState, dt: number, input: Point): DodgeState {
   const parts: Part[] = [];
   for (const p0 of s.parts) {
     const rules = rulesFor(p0);
-    const moved = rules.update ? rules.update(p0, w) : { part: p0 };
+    // With several players, each attack is after one of them.
+    const at = world ? { ...w, aim: aimAt(s, p0.round) } : w;
+    const moved = rules.update ? rules.update(p0, at) : { part: p0 };
     if (!rules.done(moved.part, w)) parts.push(moved.part);
     if (moved.spawn) parts.push(...moved.spawn);
   }
@@ -1002,7 +1130,7 @@ export function step(s0: DodgeState, dt: number, input: Point): DodgeState {
 
   // Any that touch the sprite hit (once its safety is over): the most
   // hearts any of them costs, and a trap snaps shut and slows it.
-  if (s.safeFor <= 0) {
+  if (s.safeFor <= 0 && !watching) {
     const wNow = { ...w, box: effectiveBox(s), parts: s.parts };
     let damage = 0;
     let slowSec = 0;
@@ -1024,16 +1152,19 @@ export function step(s0: DodgeState, dt: number, input: Point): DodgeState {
   // The sprite is pushed back inside if the box moved under it (and out of any new hole).
   s = { ...s, pos: keepOut(s.pos, effectiveBox(s), blocksNow(s)) };
   // Fire walls (56, section 10.3): touching one while not safe burns a heart, and pushes it back in.
-  if (s.fireWalls && s.safeFor <= 0 && !s.over) s = burnAtWalls(s);
+  if (s.fireWalls && s.safeFor <= 0 && !s.over && !watching) s = burnAtWalls(s);
 
   // Finished attacks go; once none holds up the next, it comes after the level's gap.
-  const rounds = s.rounds.filter((r) => !roundOver(s, r));
-  if (rounds.length !== s.rounds.length) s = { ...s, rounds, showing: showingNow(s, rounds) };
-  if (s.nextAttackAt === null && !s.rounds.some((r) => holdsUp(s, r))) {
-    s = { ...s, nextAttackAt: s.time + gapOf(s) };
+  // (With several devices, the copy says.)
+  if (!world) {
+    const rounds = s.rounds.filter((r) => !roundOver(s, r));
+    if (rounds.length !== s.rounds.length) s = { ...s, rounds, showing: showingNow(s, rounds) };
+    if (s.nextAttackAt === null && !s.rounds.some((r) => holdsUp(s, r))) {
+      s = { ...s, nextAttackAt: s.time + gapOf(s) };
+    }
   }
   // The clock.
-  if (s.time >= s.lengthSec) s = { ...s, over: true };
+  if (s.time >= s.lengthSec || allOut(s)) s = { ...s, over: true };
   return s;
 }
 

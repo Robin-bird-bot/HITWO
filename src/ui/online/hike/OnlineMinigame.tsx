@@ -6,9 +6,10 @@
  * - **The pop-up:** each player fills Prepare from their own hikers and
  *   presses READY; it starts once everyone who plays has. SKIP IT passes
  *   everyone, as it does alone.
- * - **The game:** one player at a time plays their own hikers, on their own
- *   device, while the others see `{NAME} IS PLAYING`. A player who's gone has
- *   the game's bot play for them, on the host's screen.
+ * - **The game:** its own way (`TogetherGame`): everyone at once, or in one
+ *   game. One whose way isn't built yet is played one player at a time, on
+ *   their own device, while the others see `{NAME} IS PLAYING`. A player
+ *   who's gone has the game's bot play for them, on the host's screen.
  * - **The end screen** is everyone's together, and waits for everyone's
  *   CONTINUE. Then the host gives the hike its result, once.
  */
@@ -24,6 +25,7 @@ import { playerColor } from '../../../content/playerColors';
 import { endInfo } from '../../../minigames/catalog';
 import type { MinigameMods } from '../../../minigames/customMods';
 import { passFailResult } from '../../../minigames/lineup';
+import { hasBot } from '../../../minigames/online';
 import { mergeResults } from '../../../minigames/mergeResults';
 import {
   emptySlot,
@@ -34,7 +36,7 @@ import {
   type Spent,
 } from '../../../minigames/prepare';
 import type { MinigameHiker, MinigameResult, MinigameSettings } from '../../../minigames/types';
-import { allIn, allSeen, turnNow } from '../../../net/mg';
+import { allIn, allSeen, turnNow, turnOf } from '../../../net/mg';
 import { useIsPhone } from '../../app/device';
 import { useBusy } from '../../app/busyMarker';
 import type { ClockIntro } from '../../minigames/AbundanceClock';
@@ -49,13 +51,17 @@ import { HikerToken } from '../../minigames/HikerToken';
 import flowStyles from '../../minigames/MinigameFlow.module.css';
 import { PartyGps } from '../../minigames/PartyGps';
 import { PhoneGameLayer } from '../../minigames/phone';
+import type { OnlinePlayer } from '../../minigames/onlinePlay';
 import { PlayStage } from '../../minigames/PlayStage';
 import { useStage } from '../../stage/StageContext';
 import { isPlaying, resultLate, waitingFor } from '../onlineWords';
 import { READY } from '../onlineSelect';
 import { onlineStore } from '../onlineStore';
 import { meOf, nameOfPlayer } from '../trail';
+import { CornerStrip, WatchTag } from './CornerStrip';
 import { botInfo, mgSeed, oneTeam, useFrame } from './mgFrame';
+import { useSeatMarks } from './seatMarks';
+import { TogetherGame } from './TogetherGame';
 import styles from './onlineHike.module.css';
 
 const G = BALANCE.minigames.gps;
@@ -142,6 +148,13 @@ export function OnlineMinigame({
     }, 0);
     return () => window.clearTimeout(t);
   }, [startedNow, stage, phone]);
+  // The host has only just opened the hike again: this game starts over for everyone.
+  const startsOver = !straight && !frame.turns && stage !== 'popup';
+  useEffect(() => {
+    if (!startsOver) return;
+    const t = window.setTimeout(() => setStage('popup'), 0);
+    return () => window.clearTimeout(t);
+  }, [startsOver]);
   useEffect(() => {
     if (stage !== 'turning') return;
     const t = window.setTimeout(() => setStage('playing'), flowSteps(phone).playingAfterMs);
@@ -158,6 +171,26 @@ export function OnlineMinigame({
     return () => window.clearInterval(t);
   }, [autoReady, frame.id]);
 
+  // ── A game everyone's in at once ──
+  const together = frame.mode !== 'queue';
+  const players = useMemo<OnlinePlayer[]>(
+    () =>
+      (frame.turns ?? []).map((t) => ({
+        seat: t.seat,
+        name: nameOfPlayer(state, t.seat as PlayerIndex),
+        color: playerColor(playerAt(state.coop!, t.seat as PlayerIndex).colorId).shade,
+        light: playerColor(playerAt(state.coop!, t.seat as PlayerIndex).colorId).light,
+        hikers: t.hikers,
+      })),
+    // Who plays never changes mid-game.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [frame.turns],
+  );
+  const out = state.coop?.out;
+  const goneSeats = useMemo(() => [...new Set([...away, ...(out ?? [])])].sort(), [away, out]);
+  const [upSeat, setUpSeat] = useState<number | null>(null);
+  const marks = useSeatMarks(frame, frame.mode === 'each' && !!frame.turns);
+
   // ── Whose go it is ──
   const now = turnNow(frame);
   const turn = now >= 0 ? frame.turns![now]! : null;
@@ -169,19 +202,24 @@ export function OnlineMinigame({
   const skipped = host && skip && !!turn;
   useEffect(() => {
     if (!skipped || !turn) return;
-    onlineStore.mg({ k: 'result', turn: now, result: passFailResult(turn.hikers, () => true) });
-  }, [skipped, turn, now]);
+    const who = frame.mode === 'one' ? frame.line : turn.hikers;
+    onlineStore.mg({ k: 'result', turn: now, result: passFailResult(who, () => true) });
+  }, [skipped, turn, now, frame.mode, frame.line]);
   // A player who's gone for a while: the host's bot plays their hikers.
   const gone =
     !!turn && !myGo && (away.includes(turn.seat) || !!state.coop?.out?.includes(turn.seat as 0));
   const [botFor, setBotFor] = useState<number | null>(null);
   useEffect(() => {
-    if (!host || !gone || skip) return;
+    if (!host || !gone || skip || together) return;
     const t = window.setTimeout(() => setBotFor(now), BALANCE.online.minigames.lateSec * 1000);
     return () => window.clearTimeout(t);
-  }, [host, gone, skip, now]);
+  }, [host, gone, skip, together, now]);
   // Back before the bot is through: the game is theirs again.
   const bot = host && gone && botFor === now;
+
+  const waiting = (hike?.turns ?? [])
+    .filter((t) => t.seat !== me && !frame.ready.includes(t.seat))
+    .map((t) => nameOfPlayer(state, t.seat as PlayerIndex));
 
   // ── The end ──
   const over = allIn(frame);
@@ -251,6 +289,10 @@ export function OnlineMinigame({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turn, hikers]);
   const end = info ? endInfo(info, prepared) : null;
+  // This player has tapped: it says who hasn't.
+  const unseen = (frame.seen.includes(me) ? (hike?.here ?? []) : [])
+    .filter((p) => !frame.seen.includes(p))
+    .map((p) => nameOfPlayer(state, p as PlayerIndex));
   const late = frame.late.map((i) => nameOfPlayer(state, (frame.turns?.[i]?.seat ?? 0) as 0));
   const game =
     stage !== 'playing' || !info || skip ? null : result && end ? (
@@ -263,10 +305,28 @@ export function OnlineMinigame({
           thing={end.thing}
           seed={seed}
           {...(changes ? { changes } : {})}
+          waiting={unseen.length ? waitingFor(unseen) : null}
           onContinue={() => onlineStore.mg({ k: 'seen' })}
         />
         {late.length > 0 && <p className={styles.lateLine}>{resultLate(late[0]!)}</p>}
       </>
+    ) : together ? (
+      <TogetherGame
+        key={frame.id}
+        state={state}
+        frame={frame}
+        info={info}
+        settings={prepared}
+        hikers={hikers}
+        players={players}
+        me={me}
+        host={host}
+        away={goneSeats}
+        marks={marks}
+        {...(straight ? { straight } : {})}
+        unready={waiting}
+        onUp={setUpSeat}
+      />
     ) : myGo && go ? (
       <PlayStage
         key={`go-${now}`}
@@ -280,16 +340,16 @@ export function OnlineMinigame({
         onEnd={(r) => sendResult(r)}
       />
     ) : bot && go ? (
-      <DemoContext.Provider value>
+      <DemoContext.Provider value={hasBot(info.id)}>
         <PlayStage
           key={`bot-${now}`}
-          info={botInfo(info)}
+          info={hasBot(info.id) ? botInfo(info) : info}
           settings={prepared}
           hikers={go.own}
           coop={go.teams}
           seed={mgSeed(frame.id, state.seed, now)}
-          onDone={(r) => sendResult(r, true)}
-          onEnd={(r) => sendResult(r, true)}
+          onDone={(r) => sendResult(r, hasBot(info.id))}
+          onEnd={(r) => sendResult(r, hasBot(info.id))}
         />
       </DemoContext.Provider>
     ) : turn && go ? (
@@ -306,9 +366,21 @@ export function OnlineMinigame({
       />
     );
   const amReady = frame.ready.includes(me);
-  const waiting = (hike?.turns ?? [])
-    .filter((t) => t.seat !== me && !frame.ready.includes(t.seat))
-    .map((t) => nameOfPlayer(state, t.seat as PlayerIndex));
+  // In the corner: how the others are doing while everyone plays at once (its own screen
+  // says so once this player's done), or who this player watches.
+  const on = stage === 'playing' && frame.goAt !== null && !result;
+  const watched = upSeat === null || upSeat === me ? null : players.find((p) => p.seat === upSeat);
+  const corner =
+    on && frame.mode === 'one' && watched ? (
+      <WatchTag player={watched} phone={phone} />
+    ) : on && frame.mode === 'each' && frame.results[turnOf(frame, me)] === null ? (
+      <CornerStrip
+        players={players.filter((p) => p.seat !== me)}
+        marks={marks}
+        nameOf={(id) => hikers.find((h) => h.id === id)?.name ?? ''}
+        phone={phone}
+      />
+    ) : null;
   // SKIP IT's result is read in the pop-up, like one device's.
   const popupResult = skip && result ? result : undefined;
   return (
@@ -353,7 +425,7 @@ export function OnlineMinigame({
           {...(phone ? { demo: stage === 'popup' ? demo : null } : {})}
         />
       )}
-      {phone && turned && <PhoneGameLayer>{game}</PhoneGameLayer>}
+      {phone && turned && <PhoneGameLayer corner={corner}>{game}</PhoneGameLayer>}
       {!phone && (slot || straight) && (
         <PartyGps
           turned={turned}
@@ -367,6 +439,7 @@ export function OnlineMinigame({
           content={stage === 'playing' ? game : demo}
         />
       )}
+      {!phone && corner}
     </div>
   );
 }

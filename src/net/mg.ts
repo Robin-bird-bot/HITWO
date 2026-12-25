@@ -1,18 +1,26 @@
 /**
  * A minigame in an online hike (88-minigames-online.md, section 1), as the
- * host keeps it: what everyone has put in Prepare, who's READY, whose turn it
- * is, each player's results, and who has pressed CONTINUE. Players send what
+ * host keeps it: what everyone has put in Prepare, who's READY, Line up, when
+ * it starts, the results, and who has pressed CONTINUE. Players send what
  * they do (`MgOp`); the host answers everyone with the whole of it, which is
  * small (`MgFrame`), and again to a player who comes back.
  *
  * Pure: the room sends the messages (hikeRoom.ts), and the screens show it.
- * Until a game has its own way of playing online, it's one player at a time
- * (section 5): each plays their own hikers, in the lobby's order.
+ * How the results come follows the game's way (`minigames/online.ts`,
+ * `OnlineMode`): everyone's at once, one for all from the host's copy, or one
+ * player at a time for a game whose way isn't built yet.
+ *
+ * What goes many times a second (places, a watched game) doesn't touch the
+ * frame: see `LiveKind`.
  */
+import { openMinigameCard } from '../engine/challenges/minigame';
 import { challengeHikers } from '../engine/challenges/resolve';
 import { ownerOf } from '../engine/coop';
 import { playersHere } from '../engine/online';
 import type { GameState } from '../engine/types';
+import { MINIGAME_BY_ID } from '../minigames/catalog';
+import { moveTo } from '../minigames/lineup';
+import { modeOf, type OnlineMode } from '../minigames/online';
 import type { Fill, Fills } from '../minigames/prepare';
 import type { MinigameResult } from '../minigames/types';
 
@@ -25,12 +33,23 @@ export interface MgTurn {
 export interface MgFrame {
   /** Which opened challenge it is (`mgIdOf`). */
   id: string;
+  mode: OnlineMode;
   fills: Fills;
   /** Who has pressed READY in the pop-up. */
   ready: number[];
   /** Set as it starts: who plays, in order. */
   turns: MgTurn[] | null;
-  /** Each turn's result, once it's in. */
+  /** The shared Line up's order, front first, in a game everyone's in (`one`). */
+  line: string[];
+  /** Whose game is up, with their Line up done: it starts once that's everyone. */
+  set: number[];
+  /**
+   * When it starts, on this device's own clock (ms): the count-in begins on
+   * every device at once. It goes over the network as "in this many ms"
+   * (`goIn`), so the clocks needn't agree.
+   */
+  goAt: number | null;
+  /** Each turn's result, once it's in; in a game everyone's in, just the one. */
   results: (MinigameResult | null)[];
   /** Turns the game's bot finished: their results came in late, or their player was gone. */
   late: number[];
@@ -42,6 +61,10 @@ export type MgOp =
   /** A Prepare slot filled, or emptied. */
   | { k: 'fill'; slot: string; fill: Fill | null }
   | { k: 'ready'; on: boolean }
+  /** A hiker of theirs, moved in the shared Line up. */
+  | { k: 'place'; hiker: string; to: number }
+  /** Their game is up, and their Line up is done. */
+  | { k: 'set' }
   /** A turn's result. `late`: the host's bot played it. */
   | { k: 'result'; turn: number; result: MinigameResult; late?: true }
   | { k: 'seen' };
@@ -49,11 +72,22 @@ export type MgOp =
 /** What the hike says of the open challenge: who's in it, and who's here. */
 export interface MgHike {
   id: string;
+  mode: OnlineMode;
   /** Who plays, with their hikers in the challenge's order. */
   turns: MgTurn[];
   /** Everyone whose CONTINUE it waits for. */
   here: number[];
+  /** Whose link is lost right now (the host's to know): nothing waits for them to start. */
+  away?: readonly number[];
 }
+
+/**
+ * What goes past the frame, as often as it likes: a hiker's place (88,
+ * section 2), how a player's hikers are doing (section 4), a watched game's
+ * state (section 5), and a device that came back asking for it (`hello`).
+ */
+export const LIVE_KINDS = ['pos', 'marks', 'watch', 'hello'] as const;
+export type LiveKind = (typeof LIVE_KINDS)[number];
 
 /** The open challenge's own id: the same on every device, and new each time one opens. */
 export function mgHikeOf(state: GameState | null): MgHike | null {
@@ -70,26 +104,48 @@ export function mgHikeOf(state: GameState | null): MgHike | null {
     else turns.push({ seat, hikers: [h.id] });
   }
   turns.sort((a, b) => a.seat - b.seat);
+  const info = MINIGAME_BY_ID.get(openMinigameCard(open)?.minigame?.game ?? '');
   return {
     id: `${open.tileId}:${open.cardId}:${opened?.id ?? 0}`,
+    mode: info ? modeOf(info) : 'queue',
     turns,
     here: playersHere(state),
   };
 }
 
-export const newFrame = (id: string): MgFrame => ({
+export const newFrame = (id: string, mode: OnlineMode = 'queue'): MgFrame => ({
   id,
+  mode,
   fills: {},
   ready: [],
   turns: null,
+  line: [],
+  set: [],
+  goAt: null,
   results: [],
   late: [],
   seen: [],
 });
 
-/** Whose turn it is now, or -1 before it starts and once every result is in. */
+/**
+ * One player at a time (`queue`): whose turn it is now, or -1 before it
+ * starts and once every result is in. When everyone plays at once, the first
+ * result still to come.
+ */
 export const turnNow = (f: MgFrame): number =>
   f.turns ? f.results.findIndex((r) => r === null) : -1;
+
+/** This player's turn (an index), or -1 when none of their hikers play. */
+export const turnOf = (f: MgFrame, seat: number): number =>
+  f.turns?.findIndex((t) => t.seat === seat) ?? -1;
+
+/** Who the start still waits for: their game isn't up, or their Line up isn't done. */
+export const notSet = (f: MgFrame, hike: MgHike): number[] =>
+  (f.turns ?? []).map((t) => t.seat).filter((s) => !f.set.includes(s) && !hike.away?.includes(s));
+
+/** Everyone's set, and it hasn't been told to start: the host says when. */
+export const goDue = (f: MgFrame, hike: MgHike): boolean =>
+  !!f.turns && f.mode !== 'queue' && f.goAt === null && !allIn(f) && notSet(f, hike).length === 0;
 
 /** Every player's result is in: the end screen shows. */
 export const allIn = (f: MgFrame): boolean => !!f.turns && f.results.every((r) => r !== null);
@@ -123,9 +179,24 @@ export function mgStep(f: MgFrame, op: MgOp, by: number, hike: MgHike): MgFrame 
       if (op.on) ready.push(by);
       return started({ ...f, ready }, hike);
     }
+    case 'place': {
+      if (!f.turns || f.mode !== 'one' || f.goAt !== null) return f;
+      const from = f.line.indexOf(op.hiker);
+      const theirs = f.turns.some((t) => t.seat === by && t.hikers.includes(op.hiker));
+      if (from < 0 || !theirs) return f;
+      const line = moveTo(f.line, from, op.to);
+      if (line.every((id, i) => id === f.line[i])) return f;
+      // The line everyone was set for has changed.
+      return { ...f, line, set: [] };
+    }
+    case 'set':
+      return f.turns && f.mode !== 'queue' && turnOf(f, by) >= 0 && !f.set.includes(by)
+        ? { ...f, set: [...f.set, by] }
+        : f;
     case 'result': {
-      const turn = f.turns?.[op.turn];
-      if (!turn || f.results[op.turn] || (turn.seat !== by && by !== 0)) return f;
+      if (!f.turns || f.results[op.turn] !== null) return f;
+      // A game everyone's in has one result, from the host's copy of it.
+      if (by !== 0 && (f.mode === 'one' || f.turns[op.turn]?.seat !== by)) return f;
       const results = f.results.map((r, i) => (i === op.turn ? op.result : r));
       return { ...f, results, ...(op.late ? { late: [...f.late, op.turn] } : {}) };
     }
@@ -138,7 +209,12 @@ export function mgStep(f: MgFrame, op: MgOp, by: number, hike: MgHike): MgFrame 
 export function started(f: MgFrame, hike: MgHike): MgFrame {
   if (f.turns || !hike.turns.length) return f;
   if (!hike.turns.every((t) => f.ready.includes(t.seat))) return f;
-  return { ...f, turns: hike.turns, results: hike.turns.map(() => null) };
+  return {
+    ...f,
+    turns: hike.turns,
+    line: hike.turns.flatMap((t) => t.hikers),
+    results: f.mode === 'one' ? [null] : hike.turns.map(() => null),
+  };
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
@@ -160,6 +236,12 @@ export function parseMgOp(v: unknown): MgOp | null {
     }
     case 'ready':
       return typeof v.on === 'boolean' ? { k: 'ready', on: v.on } : null;
+    case 'place':
+      return typeof v.hiker === 'string' && Number.isInteger(v.to)
+        ? { k: 'place', hiker: v.hiker, to: v.to as number }
+        : null;
+    case 'set':
+      return { k: 'set' };
     case 'result': {
       const r = v.result;
       if (!Number.isInteger(v.turn) || !isObj(r)) return null;
@@ -183,5 +265,8 @@ export function parseMgFrame(v: unknown): MgFrame | null {
   if (!isObj(v) || typeof v.id !== 'string' || !isObj(v.fills)) return null;
   if (!seats(v.ready) || !seats(v.late) || !seats(v.seen) || !Array.isArray(v.results)) return null;
   if (v.turns !== null && !Array.isArray(v.turns)) return null;
-  return v as unknown as MgFrame;
+  if (v.mode !== 'each' && v.mode !== 'one' && v.mode !== 'queue') return null;
+  if (!seats(v.set) || !Array.isArray(v.line) || !v.line.every((x) => typeof x === 'string'))
+    return null;
+  return { ...(v as unknown as MgFrame), goAt: null };
 }

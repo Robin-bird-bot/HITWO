@@ -10,6 +10,7 @@
  */
 import type { PlayerColorId } from '../content/playerColors';
 import type { CoopKind } from './coop';
+import type { OnlineWay } from './online';
 
 /** A hiker in a minigame: who, and their color (their portrait ring and their figure). */
 export interface MinigameHiker {
@@ -307,6 +308,11 @@ export interface MinigameInfo {
    * game's length split between the players (`src/minigames/coop.ts`).
    */
   coop: CoopKind;
+  /**
+   * How it plays on several devices (88-minigames-online.md; the ways are in
+   * `src/minigames/online.ts`). A game without it is watched.
+   */
+  online?: OnlineWay;
   settings: readonly MinigameSetting[];
   /** A note for the testing tab, shown under the hikers when it applies (Rock Climb with 5 or 6 hikers). */
   note?(settings: MinigameSettings): string | null;

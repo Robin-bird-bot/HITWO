@@ -273,8 +273,8 @@ export const BEE_RULES: PartRules<BeePart> = {
   update(p, w) {
     // An aimed bee aims at the sprite as it launches.
     if (!p.aimSpeed || p.aimed || w.time < p.activeAt) return { part: p };
-    const dx = w.pos.x - p.x;
-    const dy = w.pos.y - p.y;
+    const dx = w.aim.x - p.x;
+    const dy = w.aim.y - p.y;
     const d = Math.hypot(dx, dy) || 1;
     return {
       part: { ...p, vx: (dx / d) * p.aimSpeed, vy: (dy / d) * p.aimSpeed, aimed: true },

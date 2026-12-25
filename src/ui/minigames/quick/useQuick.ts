@@ -7,6 +7,7 @@ import { useDemoMode } from '../demo';
 import { BALANCE } from '../../../config/balance';
 import type { MinigameResult } from '../../../minigames/types';
 import { frameSec, useCountingIn, useGameSpeedRef } from '../gameClock';
+import { useGameMarks } from '../onlinePlay';
 
 const FIXED = 1 / 120;
 
@@ -54,6 +55,8 @@ export function useReportOnce<S extends { over: boolean }>(
   result: (s: S) => MinigameResult,
 ): void {
   const reported = useRef(false);
+  // On several devices: how each hiker is doing, for the others' corner strip.
+  useGameMarks(game, result);
   useEffect(() => {
     if (!game.over || still || reported.current) return;
     // real time: the pause after the game ends, before the results.

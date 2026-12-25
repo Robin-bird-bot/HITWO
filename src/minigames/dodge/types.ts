@@ -361,6 +361,13 @@ export interface World {
   box: Box;
   /** The sprite's middle. */
   pos: Point;
+  /**
+   * What an attack aims at: the sprite, or, with several players in it, the
+   * one this attack is after (88-minigames-online.md, section 1).
+   */
+  aim: Point;
+  /** Every sprite in the box (a trap never lands right by one). */
+  sprites: readonly Point[];
   rng: RngState;
   nextId(): number;
   /** Every part now (a new hole checks the ones already there). */
@@ -421,6 +428,7 @@ export interface AttackCtx {
   time: number;
   /** The box the attack happens in (the attacking animal's, where it's heading). */
   box: Box;
+  /** The sprite it's after. */
   pos: Point;
   rng: RngState;
   /** The level's speed (×0.85 Easy, ×1.0, ×1.2, ×1.4; more for the Woods Monster at Tier V). */
@@ -471,6 +479,8 @@ export interface Round {
   endsAt: number | 'parts';
   /** A changer stops holding up the next attack once its warning is over. */
   calmAt: number;
+  /** The box it started in. */
+  box: Box;
 }
 
 /** The box moving or changing size: from one box to another, starting at a time, over this long. */
@@ -525,7 +535,42 @@ export interface SunState {
   nextId: number;
 }
 
+/** Another player's sprite, where this device has it now (88, section 2). */
+export interface OtherSprite {
+  seat: number;
+  pos: Point;
+  /** None of their hikers are still in, or they're gone. */
+  out: boolean;
+  /** Safe for a moment after a hit. */
+  safe?: true;
+}
+
+/**
+ * Several players in one box, each on their own device (88-minigames-online.md,
+ * section 2; together.ts). Each device has its own sprite, hearts and hits.
+ */
+export interface DodgeTogether {
+  seed: number;
+  /** This player's seat, and everyone's in the game. */
+  me: number;
+  seats: readonly number[];
+  others: readonly OtherSprite[];
+  /**
+   * The same game with nobody in it, so it's the same on every device: which
+   * attack comes when, the box and the weather are taken from it.
+   */
+  world: DodgeState;
+  /** The sun spots taken on this device (they're still there on the others'). */
+  sunTaken: readonly number[];
+  /** This player's hikers are all out: no sprite, but the game goes on. */
+  out?: true;
+}
+
 export interface DodgeState {
+  /** Several players, each on their own device. */
+  together?: DodgeTogether;
+  /** Each attack's randomness comes from this and its number, so every device has the same one. */
+  roundSeed?: number;
   /** Speed Racer (Dec 5): how much faster each hiker moves. */
   faster?: Readonly<Record<string, number>>;
   animal: AnimalId;

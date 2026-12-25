@@ -9,7 +9,18 @@ import type { PlayerIndex } from '../engine/coop';
 import type { Action } from '../engine/types';
 import type { GameStore } from '../store/gameStore';
 import { hostSync, joinerSync, type HostSync, type JoinerSync } from './hikeSync';
-import { mgHikeOf, mgStep, newFrame, started, type MgFrame, type MgOp } from './mg';
+import {
+  goDue,
+  mgHikeOf,
+  mgStep,
+  newFrame,
+  started,
+  type LiveKind,
+  type MgFrame,
+  type MgHike,
+  type MgOp,
+} from './mg';
+import type { Msg } from './protocol';
 import { hostHere, type Session } from './session';
 
 export interface HikeRoomNews {
@@ -23,6 +34,9 @@ export interface HikeRoomNews {
   resynced?(seat: number): void;
 }
 
+/** Something from another player's device, mid-game: what, whose (their seat), and when it came. */
+export type LiveListener = (kind: LiveKind, data: unknown, seat: number, at: number) => void;
+
 export interface HikeRoom {
   /** The host: the hike is in the store. Everyone gets it. */
   start(): void;
@@ -33,6 +47,9 @@ export interface HikeRoom {
     get(): MgFrame | null;
     send(op: MgOp): void;
     subscribe(fn: () => void): () => void;
+    /** What goes past the frame: this device's, to everyone else in it. */
+    live(kind: LiveKind, data: unknown): void;
+    onLive(fn: LiveListener): () => void;
   };
   /** Leaves the hike (a joiner's copy goes with it). */
   stop(): void;
@@ -58,26 +75,62 @@ export function hikeRoom({
     frame = next;
     for (const fn of [...watching]) fn();
   };
-  /** The host: the frame changed, so everyone has it. */
-  const say = (next: MgFrame | null) => {
-    if (next === frame) return;
-    setFrame(next);
-    if (next) session.toAll({ t: 'mgIs', frame: next });
+  const liveFns = new Set<LiveListener>();
+  /** The host: the open challenge, and who can't be waited for to start it. */
+  const openNow = (): MgHike | null => {
+    const hike = mgHikeOf(copy.get());
+    if (!hike) return null;
+    const away = session.get().seats.flatMap((x, i) => (x.away || x.gone ? [i] : []));
+    return { ...hike, away };
+  };
+  /** The host: the frame, to one player. How long until it starts allows for the trip there. */
+  const tellFrame = (seat: number) => {
+    if (!frame) return;
+    const trip = (session.get().seats[seat]?.ping ?? 0) / 2;
+    session.send(seat, {
+      t: 'mgIs',
+      frame,
+      ...(frame.goAt === null ? {} : { goIn: Math.round(frame.goAt - Date.now() - trip) }),
+    });
+  };
+  /** The host: the frame changed, so everyone has it. Once everyone's set, it says when to start. */
+  const say = (next: MgFrame | null, hike: MgHike | null) => {
+    const goes =
+      next && hike && goDue(next, hike)
+        ? { ...next, goAt: Date.now() + BALANCE.online.minigames.goLeadMs }
+        : next;
+    if (goes === frame) return;
+    setFrame(goes);
+    session.get().seats.forEach((x, seat) => {
+      if (x.conn !== null) tellFrame(seat);
+    });
   };
   /** The host: what this player did, in the challenge that's open now. */
   const mgOp = (op: MgOp, by: number, id?: string) => {
-    const hike = mgHikeOf(copy.get());
+    const hike = openNow();
     if (!hike || (id !== undefined && id !== hike.id)) return;
-    const from = frame?.id === hike.id ? frame : newFrame(hike.id);
+    const from = frame?.id === hike.id ? frame : newFrame(hike.id, hike.mode);
     const next = mgStep(from, op, by, hike);
-    if (next !== from) say(next);
+    if (next !== from) say(next, hike);
   };
   /** The host: the hike moved on, so the frame goes with its challenge, or starts without who left. */
   const mgAfter = () => {
     if (!frame) return;
-    const hike = mgHikeOf(copy.get());
-    if (hike?.id === frame.id) say(started(frame, hike));
+    const hike = openNow();
+    if (hike?.id === frame.id) say(started(frame, hike), hike);
     else setFrame(null);
+  };
+  /** Something mid-game: the host passes a joiner's on to the other joiners. */
+  const hearLive = (msg: Extract<Msg, { t: 'mgLive' }>, seat: number) => {
+    if (msg.id !== frame?.id) return;
+    if (host) {
+      session.get().seats.forEach((x, i) => {
+        if (x.conn !== null && i !== seat) session.send(i, { ...msg, p: seat });
+      });
+    }
+    const from = host ? seat : (msg.p ?? 0);
+    const at = Date.now();
+    for (const fn of [...liveFns]) fn(msg.k, msg.d, from, at);
   };
 
   const joined = (): JoinerSync => {
@@ -110,8 +163,14 @@ export function hikeRoom({
     msg(msg, seat) {
       if (msg.t === 'mg') {
         if (host) mgOp(msg.op, seat, msg.id);
+      } else if (msg.t === 'mgLive') {
+        hearLive(msg, seat);
       } else if (msg.t === 'mgIs') {
-        if (!host) setFrame(msg.frame);
+        if (host) return;
+        // The start is on this device's clock, and stays where it first was.
+        const had = frame?.id === msg.frame.id ? frame.goAt : null;
+        const goAt = msg.goIn === undefined ? null : (had ?? Date.now() + msg.goIn);
+        setFrame({ ...msg.frame, goAt });
       } else if (session.get().role === 'host') host?.hear(msg, seat);
       else if (msg.t === 'nudge') news.nudged?.();
       else if (joiner || msg.t === 'state') joined().hear(msg, seat);
@@ -119,7 +178,10 @@ export function hikeRoom({
     back(seat) {
       if (!host) return;
       host.sendState(seat);
-      if (frame) session.send(seat, { t: 'mgIs', frame });
+      // A game the host has only just opened again starts over for them too.
+      const open = openNow();
+      if (open && frame?.id !== open.id) setFrame(newFrame(open.id, open.mode));
+      tellFrame(seat);
       // Their hikers are theirs again.
       if (copy.get()?.coop?.out?.includes(seat as PlayerIndex)) {
         store.dispatch({ type: 'handBack', player: seat as PlayerIndex });
@@ -132,6 +194,8 @@ export function hikeRoom({
     const now = hostHere(session.get());
     if (here && !now) joiner?.lost();
     here = now;
+    // Someone the start was waiting for has dropped out.
+    if (host && frame) mgAfter();
   });
 
   return {
@@ -177,6 +241,16 @@ export function hikeRoom({
       subscribe(fn) {
         watching.add(fn);
         return () => watching.delete(fn);
+      },
+      live(k, d) {
+        if (!frame) return;
+        const msg: Msg = { t: 'mgLive', id: frame.id, k, d };
+        if (host) session.toAll({ ...msg, p: 0 });
+        else session.send(0, msg);
+      },
+      onLive(fn) {
+        liveFns.add(fn);
+        return () => liveFns.delete(fn);
       },
     },
     stop() {

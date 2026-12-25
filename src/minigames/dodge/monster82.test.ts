@@ -69,6 +69,8 @@ const worldAt = (s: DodgeState, time: number, pos: Point, box: Box = s.box): Wor
     easy: false,
     box,
     pos,
+    aim: pos,
+    sprites: [pos],
     rng: seedRng(1),
     nextId: () => id++,
     parts: [],

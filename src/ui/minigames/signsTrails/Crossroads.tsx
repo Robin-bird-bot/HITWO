@@ -29,6 +29,7 @@ import { art as dodgeArt } from '../dodge/parts/drawTypes';
 import { useTinted } from '../dodge/tint';
 import { useLaneInput } from '../lanes/useLaneInput';
 import { Bar } from '../Bar';
+import { useWatched } from '../onlinePlay';
 import { PixelScreen } from '../PixelScreen';
 import { pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { mgSfx, playSound } from '../sound';
@@ -80,7 +81,9 @@ export function Crossroads({ settings, hikers, seed, onDone, still = false }: Pu
   );
   const sceneRef = useRef<HTMLDivElement>(null);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
-  const running = !still && !game.over;
+  // Online, only the walking hiker's player plays; the others watch it live (88, section 5).
+  const watching = useWatched(game, setGame, current);
+  const running = !still && !game.over && !watching;
   useFixedLoop(running, setGame, tick);
   useReportOnce(game, still, onDone, result);
   const tints = useTinted(hikers.map((h) => h.color));
@@ -258,15 +261,17 @@ export function Crossroads({ settings, hikers, seed, onDone, still = false }: Pu
                 </span>
               )}
             </div>
-            <button
-              type="button"
-              className={`${ui.button} ${styles.ready}`}
-              disabled={still}
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={() => setGame(ready)}
-            >
-              READY
-            </button>
+            {!watching && (
+              <button
+                type="button"
+                className={`${ui.button} ${styles.ready}`}
+                disabled={still}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={() => setGame(ready)}
+              >
+                READY
+              </button>
+            )}
             {who && (
               <p className={`${ui.text} ${styles.whoNext}`}>
                 {byId(who).name.toUpperCase()}, YOU’RE UP.

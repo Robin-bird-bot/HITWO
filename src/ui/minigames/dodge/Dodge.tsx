@@ -22,6 +22,12 @@
  * the left strip's MOVE stick, or DRAG anywhere like a trackpad, as picked
  * on the pop-up (phoneDodge.ts); in the pop-up's demo the bot moves the
  * stick's knob.
+ *
+ * Online (88-minigames-online.md, section 2) every player is in the box, each
+ * on their own device: the others are drawn see-through in their color with
+ * their name, and the game's clock runs from the moment everyone starts, so
+ * the attacks come at the same time on every device (useOthers.ts). A player
+ * whose hikers are all out watches the rest.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { mgVoice, useFrameSounds, useMgLoop, type FrameSound } from '../sound';
@@ -44,19 +50,23 @@ import {
   rainSlick,
   slowed,
   result,
-  step,
   switches,
   type AnimalId,
   type Attacker,
   type AttackId,
+  type Box,
   type DodgeState,
   type EagleVersion,
   type Point,
 } from '../../../minigames/dodge/logic';
 import { dodgeLevelPick } from '../../../minigames/catalog';
+import { FIXED, MOST_STEPS, run } from '../../../minigames/dodge/clock';
+import { playTogether, withOthers } from '../../../minigames/dodge/together';
+import { speedOf } from '../../../minigames/customMods';
 import { dodgeBot } from '../../../minigames/dodge/bot';
 import { slowerShare } from '../../../minigames/popups/common';
 import { perHikerCounts, prepNumber } from '../../../minigames/prepare';
+import type { OtherSprite } from '../../../minigames/dodge/types';
 import { TIER_LABELS, type MinigameHiker, type MinigameSettings } from '../../../minigames/types';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { PixelHeart } from '../../icons/PixelHeart';
@@ -86,6 +96,8 @@ import { fromScreen } from '../../app/fromScreen';
 import { inPart, resumeRun } from '../../../minigames/coop';
 import { useCoopOwners, useCoopWait } from '../coopPlay';
 import { CoopTimerBar } from '../CoopTimerBar';
+import { useOnlinePlay, type OnlinePlayer } from '../onlinePlay';
+import { useDodgeOnline } from './useOthers';
 
 /** The Floor pick, when it names a floor ('auto' leaves it to the animal). */
 const floorOf = (v: string) => (isDodgeFloor(v) ? { floor: v } : {});
@@ -97,7 +109,6 @@ const weatherOf = (v: string) => (isDodgeWeather(v) ? { weather: v } : {});
 const wallsOf = (v: string) => (isDodgeWalls(v) ? { walls: v } : {});
 
 const D = BALANCE.minigames.dodge;
-const FIXED = 1 / 120;
 
 const numberOr = (settings: MinigameSettings, id: string): 'auto' | number => {
   const v = settings[id];
@@ -129,8 +140,9 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
   const overlapPick = pickOf(settings, 'overlaps');
   const overlaps = overlapPick === 'off' || overlapPick === 'on' ? overlapPick : 'auto';
   const coopOwners = useCoopOwners();
-  const [game, setGame] = useState(() =>
-    newDodge(
+  const onlinePlay = useOnlinePlay();
+  const [game, setGame] = useState(() => {
+    const own = newDodge(
       {
         animal,
         tier: tierOf(settings),
@@ -169,8 +181,16 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
       },
       hikers.map((h) => h.id),
       seed,
-    ),
-  );
+    );
+    // Online: everyone's in it at once.
+    return onlinePlay?.mode === 'each'
+      ? playTogether(own, {
+          seed,
+          me: onlinePlay.me,
+          seats: onlinePlay.players.map((p) => p.seat),
+        })
+      : own;
+  });
   // Pass and play: a new part stands still until the handoff's CONTINUE (and its 3-2-1).
   useCoopWait(game.coop, () => setGame((g) => (g.coop ? { ...g, coop: resumeRun(g.coop) } : g)));
   // The portraits' motion (the float, the idle bob and the blink).
@@ -250,6 +270,14 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
   useDodgeSounds(game, running, hikers);
   // The game's clock: Slower Minigames slows it (56, section 9.7).
   const speed = useGameSpeedRef();
+  // Online, it's the time since everyone started, whatever this screen drew.
+  const online = useDodgeOnline(game);
+  const onlineRef = useRef(online);
+  useEffect(() => {
+    onlineRef.current = online;
+  });
+  const made = useRef(0);
+  const pace = speedOf(settings);
   useEffect(() => {
     if (!running) return;
     let last = performance.now();
@@ -259,7 +287,10 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
       last = now;
       const s = stick.current;
       // How many fixed steps are due, worked out here so the state update itself stays pure.
-      const steps = Math.floor(spare / FIXED);
+      const net = onlineRef.current;
+      const behind = net ? net.stepsBy(pace) - made.current : Math.floor(spare / FIXED);
+      const steps = net ? Math.min(MOST_STEPS, behind) : behind;
+      if (net) made.current += Math.max(0, steps);
       spare -= steps * FIXED;
       const ph = phoneRef.current;
       let input: Point;
@@ -277,16 +308,19 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
         input = s ? joystickVector(s.start, s.now).move : keysToVector(keys.current);
       }
       if (steps > 0) {
-        setGame((g) => {
-          let out = g;
-          for (let i = 0; i < steps && !out.over; i++) out = step(out, FIXED, input);
-          return out;
-        });
+        setGame((g) =>
+          run(
+            net && g.together ? withOthers(g, net.others(g.together.others)) : g,
+            steps,
+            input,
+            behind,
+          ),
+        );
       }
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [running, demo, speed]);
+  }, [running, demo, speed, pace]);
   useDemoBot(demo && running, game, dodgeBot, (v) => {
     botMove.current = v;
   });
@@ -341,7 +375,9 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
   const color = byId(blinking && phase && next ? next : game.active)?.color ?? '#d3dfaf';
   const safe = game.safeFor > 0;
   // Sliding on ice: marks trail the sprite while it moves.
-  const slideSpeed = Math.hypot(game.vel.x, game.vel.y) || 1;
+  // Online: out, and watching the others.
+  const watching = !!game.together?.out;
+  const slideSpeed = watching ? 1 : Math.hypot(game.vel.x, game.vel.y) || 1;
   const sliding = slideSpeed > 8 && (onIce(game) || rainSlick(game));
   // The hot floor (48, section 6.2): a turn's burst leaves a short trail of heat.
   const bursting = !!game.hot && game.time < (game.burstUntil ?? -1) && slideSpeed > 8;
@@ -350,7 +386,8 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
   // A heat wave (53, section 9.4): a sun spot's burst leaves a gold trail; a sweat drop now and then.
   const golden = boosted(game) && slideSpeed > 4;
   const H = D.weather.heat;
-  const sweat = game.weather === 'heatwave' ? (game.time % H.sweatEverySec) / H.sweatSec : 1;
+  const sweat =
+    game.weather === 'heatwave' && !watching ? (game.time % H.sweatEverySec) / H.sweatSec : 1;
   const recentHit = game.lastHit && game.time - game.lastHit.at < 0.7 ? game.lastHit : null;
   const beeFrame = Math.floor(game.time / D.bees.frameSec) % 2 === 0 ? 'bee-1.png' : 'bee-2.png';
   const ctx: DrawCtx = {
@@ -514,15 +551,21 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
                   }}
                 />
               ))}
+            {/* Online: the other players', see-through, with their names. */}
+            {game.together && online && (
+              <OtherSprites others={game.together.others} players={online.play.players} box={box} />
+            )}
             {/* The party's sprite, in the active hiker's color. */}
-            <img
-              className={`${ui.sprite} ${styles.person}`}
-              data-safe={safe || undefined}
-              src={tints[color] ?? art('person.png')}
-              alt=""
-              draggable={false}
-              style={{ left: game.pos.x - 5, top: game.pos.y - 6 }}
-            />
+            {!watching && (
+              <img
+                className={`${ui.sprite} ${styles.person}`}
+                data-safe={safe || undefined}
+                src={tints[color] ?? art('person.png')}
+                alt=""
+                draggable={false}
+                style={{ left: game.pos.x - 5, top: game.pos.y - 6 }}
+              />
+            )}
             {sweat < 1 && (
               <span
                 className={styles.sweat}
@@ -534,7 +577,7 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
                 }}
               />
             )}
-            {slowed(game) && (
+            {slowed(game) && !watching && (
               <span
                 className={styles.slowRing}
                 style={{ left: game.pos.x - 8, top: game.pos.y - 8 }}
@@ -548,7 +591,7 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
               />
             )}
             <PartsLayer parts={game.parts} layer="over" ctx={ctx} />
-            {dark > 0 && (
+            {dark > 0 && !watching && (
               <>
                 {/* Dark but for a light around the sprite; the warnings still show. */}
                 <span
@@ -587,7 +630,7 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
             {recentHit.burn ? ' · BURNED' : ''}
           </span>
         )}
-        {slowed(game) && !recentHit && (
+        {slowed(game) && !watching && !recentHit && (
           <span
             className={`${ui.text} ${styles.slowText}`}
             style={{ left: game.pos.x + 10, top: game.pos.y - 8 }}
@@ -662,6 +705,60 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
         )}
       </div>
     </PixelScreen>
+  );
+}
+
+/** The other players' sprites (88, section 2): see-through, in their color, with their name over them. */
+function OtherSprites({
+  others,
+  players,
+  box,
+}: {
+  others: readonly OtherSprite[];
+  players: readonly OnlinePlayer[];
+  /** Where the box is, so a name by its edge stays inside. */
+  box: Box;
+}) {
+  const tints = useTinted(players.map((p) => p.color));
+  return (
+    <>
+      {others.map((o) => {
+        const player = players.find((p) => p.seat === o.seat);
+        if (o.out || !player) return null;
+        // Half the name's width, near enough: 2.9 units a letter.
+        const half = player.name.length * 1.45 + 2;
+        const least = box.cx - box.w / 2 + half - o.pos.x;
+        const most = box.cx + box.w / 2 - half - o.pos.x;
+        const under = o.pos.y - (box.cy - box.h / 2) < 14;
+        return (
+          <span
+            key={o.seat}
+            className={styles.other}
+            style={{ left: o.pos.x, top: o.pos.y, opacity: BALANCE.online.minigames.otherOpacity }}
+            data-other={o.seat}
+          >
+            <img
+              className={`${ui.sprite} ${styles.otherPerson}`}
+              data-safe={o.safe}
+              src={tints[player.color] ?? art('person.png')}
+              alt=""
+              draggable={false}
+            />
+            <span
+              className={styles.otherName}
+              data-under={under || undefined}
+              style={{
+                left: Math.min(Math.max(0, least), most),
+                background: player.color,
+                color: player.light ? '#1d2220' : '#ffffff',
+              }}
+            >
+              {player.name}
+            </span>
+          </span>
+        );
+      })}
+    </>
   );
 }
 

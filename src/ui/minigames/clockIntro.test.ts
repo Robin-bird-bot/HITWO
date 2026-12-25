@@ -77,7 +77,7 @@ describe('84 §2.2: straight into his Dodge', () => {
 
   it('the game stands still under the clock, then counts in; there’s no Line up', () => {
     expect(stageSource).toContain('const lineUp = !intro &&');
-    expect(stageSource).toContain('{counting && !introOn && (');
+    expect(stageSource).toContain('{begun && counting && !introOn && (');
     expect(stageSource).toMatch(/GameSpeed\.Provider value=\{counting/);
   });
 });

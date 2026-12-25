@@ -18,6 +18,10 @@
  * section 3.2) there's no Line up: his Dodge comes up standing still, the
  * hike's Abundance bar becomes its clock, and then it counts in.
  *
+ * Online (88-minigames-online.md, section 1), it starts on every device at
+ * one moment (`startAt`): the game sits still until then, and a device that
+ * comes back after the count-in goes straight in.
+ *
  * Pass and play (72-pass-and-play.md, section 7): with `coop`, a `turns` or
  * `time` game plays each player's hikers together, the player whose turn it
  * is first. When the device passes (the other player's first hiker in a
@@ -27,6 +31,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { endInfo } from '../../minigames/catalog';
 import { countsIn } from '../../minigames/countIn';
+import { beforeGameMs, useBegun } from './startTogether';
 import { needsLineUp, playersOf } from '../../minigames/lineup';
 import {
   isOpportunityGame,
@@ -57,6 +62,7 @@ export function PlayStage({
   coop,
   onPass,
   intro,
+  startAt,
   onDone,
   onEnd,
 }: {
@@ -72,6 +78,8 @@ export function PlayStage({
   onPass?(side: Side): void;
   /** The Woods Monster's Dodge: the Abundance that becomes its clock. */
   intro?: ClockIntro;
+  /** Online: when it starts, on this device's clock (ms). */
+  startAt?: number;
   onDone(result: MinigameResult): void;
   /**
    * An online hike (88, section 1): the result as the game ends, in place of
@@ -91,8 +99,13 @@ export function PlayStage({
   const [result, setResult] = useState<MinigameResult | null>(null);
   // The count-in, once the game is up (only the games with `countIn`).
   const countIn = countsIn(info);
-  const [counted, setCounted] = useState(false);
-  const [introOn, setIntroOn] = useState(!!intro);
+  // Online: back in a game that's been going a while, there's nothing to count in.
+  const [comesLate] = useState(
+    () => startAt !== undefined && Date.now() > startAt + beforeGameMs(info, intro),
+  );
+  const [counted, setCounted] = useState(comesLate);
+  const [introOn, setIntroOn] = useState(!!intro && !comesLate);
+  const begun = useBegun(startAt);
   const counting = step === 'game' && countIn && !counted;
   const end = endInfo(info, settings);
   const upright = useHeldUpright();
@@ -138,17 +151,28 @@ export function PlayStage({
   // A game without the count-in plays GO as it comes up (after Line up); the
   // count-in plays its own beeps with its numbers.
   useEffect(() => {
-    if (step === 'game' && !countIn) mgSfx('mg.go');
-  }, [step, countIn]);
+    if (step === 'game' && !countIn && begun) mgSfx('mg.go');
+  }, [step, countIn, begun]);
 
   // The game stands still while the device passes (and counts in again after).
-  const still = !!handoff || !!recount;
-  const Game = PUZZLES[info.id];
-  if (!Game) return null;
-
+  const still = !!handoff || !!recount || !begun;
   const lined = playersOf(order, sitting);
   // Pass and play: each player's hikers together, the first player's first.
   const players = coop && kind !== 'together' ? coopOrder(lined, coop.owners, coop.first) : lined;
+  // One steady callback for the game: its pause before the result starts over when
+  // this changes, and online the stage can draw again every second.
+  const ends = useRef<(r: MinigameResult) => void>(() => {});
+  useEffect(() => {
+    ends.current = (r) => {
+      const ended = { ...r, order: players };
+      if (onEnd) onEnd(ended);
+      else setResult(ended);
+    };
+  });
+  const gameDone = useCallback((r: MinigameResult) => ends.current(r), []);
+  const Game = PUZZLES[info.id];
+  if (!Game) return null;
+
   const ordered = players.flatMap((id) => hikers.filter((h) => h.id === id));
   if (step === 'lineup') {
     return (
@@ -172,21 +196,14 @@ export function PlayStage({
       <GameSpeed.Provider value={counting || upright || still ? 0 : speedOf(settings)}>
         <CountingIn.Provider value={counting || still}>
           <CoopPlay.Provider value={coopCtx}>
-            <Game
-              settings={settings}
-              hikers={ordered}
-              seed={seed}
-              onDone={(r) => {
-                const ended = { ...r, order: players };
-                if (onEnd) onEnd(ended);
-                else setResult(ended);
-              }}
-            />
+            <Game settings={settings} hikers={ordered} seed={seed} onDone={gameDone} />
           </CoopPlay.Provider>
         </CountingIn.Provider>
       </GameSpeed.Provider>
-      {intro && introOn && <AbundanceClock intro={intro} onDone={() => setIntroOn(false)} />}
-      {counting && !introOn && (
+      {begun && intro && introOn && (
+        <AbundanceClock intro={intro} onDone={() => setIntroOn(false)} />
+      )}
+      {begun && counting && !introOn && (
         <CountIn info={info} players={ordered} onDone={() => setCounted(true)} />
       )}
       {handoff && coop && !result && (
