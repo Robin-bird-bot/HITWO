@@ -97,6 +97,12 @@ export interface DifficultySettings {
    */
   injuryLimit: number;
   /**
+   * An injury brings every stat below this back up to it (95-injuries-and-
+   * cash-out.md, section 1; Wyatt, Dec 25: 7, 6, 5 and 5), never past the
+   * stat's maximum.
+   */
+  injuryRaiseTo: number;
+  /**
    * Black Diamond's party injuries (59-injuries-slots-and-black-diamond.md,
    * section 3): the party shares `slots` injuries before a hiker takes one,
    * and each new area empties `backEachArea`. Null: none (every other level,
@@ -152,6 +158,7 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
     shopPriceMultiplier: 0.9,
     merchantEachBiome: true,
     injuryLimit: 3,
+    injuryRaiseTo: 7,
     partyInjuries: null,
     storm: 'off',
     stormFastLastThird: false,
@@ -183,6 +190,7 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
     shopPriceMultiplier: 1,
     merchantEachBiome: true,
     injuryLimit: 2,
+    injuryRaiseTo: 6,
     partyInjuries: null,
     storm: 'off',
     stormFastLastThird: false,
@@ -217,6 +225,7 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
     shopPriceMultiplier: 1,
     merchantEachBiome: true,
     injuryLimit: 2,
+    injuryRaiseTo: 5,
     partyInjuries: null,
     storm: 'lastBiome',
     stormFastLastThird: false,
@@ -258,6 +267,7 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
     shopPriceMultiplier: 1.15,
     merchantEachBiome: false,
     injuryLimit: 1,
+    injuryRaiseTo: 5,
     partyInjuries: BALANCE.injuries.party,
     storm: 'everyBiome',
     stormFastLastThird: true,
@@ -379,6 +389,9 @@ export function rulesFor(difficulty: DifficultyId): HikeRules {
 
 /** The injury that passes a hiker out on this hike (section 4). */
 export const injuryLimit = (state: LevelView): number => difficultyOf(state).injuryLimit;
+
+/** An injury brings stats below this back up to it on this hike (95, section 1). */
+export const injuryRaiseTo = (state: LevelView): number => difficultyOf(state).injuryRaiseTo;
 
 /**
  * The packing machine's picks at this level (or a Custom hike's dials: 56,

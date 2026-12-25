@@ -30,7 +30,8 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 import { BALANCE } from '../../config/balance';
-import { injuryLimit } from '../../config/difficulty';
+import { injuryLimit, injuryRaiseTo } from '../../config/difficulty';
+import { CONDITIONS } from '../../content/conditions';
 import { ordinalWord } from '../app/ordinal';
 import {
   actionLosses,
@@ -74,6 +75,7 @@ import {
   type EquipSlot,
   type TileId,
   type WeatherId,
+  negativeConditions,
 } from '../../engine';
 import { gameStore, passStore, usePasses } from '../app/gameStore';
 import { opensBlackDiamond } from '../levels/howHard';
@@ -355,16 +357,17 @@ type Mode =
   /** A usable trait waiting for its tile (Rule Changer; Phase 10.7). */
   | { kind: 'abilityTile'; abilityId: string };
 
-/** What submitting to an injury does for this hiker: the injury, the stats it lifts, passing out. */
-function injureMessage(h: Hiker, passOutAt: number): string {
-  const line = BALANCE.injuries.raiseStatsBelowTo;
+/** What submitting to an injury does for this hiker: the injury, the bad conditions it ends, the stats it lifts, passing out. */
+function injureMessage(h: Hiker, passOutAt: number, line: number): string {
   const n = h.injuries + 1;
   const low = STAT_NAMES.filter((s) => h.stats[s] < line).map((s) => STAT_META[s].label);
   const lifts = low.length
-    ? `${listNames(low)} rise${low.length === 1 ? 's' : ''} to ${line}.`
+    ? ` ${listNames(low)} rise${low.length === 1 ? 's' : ''} to ${line}.`
     : '';
+  const bad = negativeConditions(h).map((c) => CONDITIONS[c.id]?.name ?? c.id);
+  const ends = bad.length ? ` ${listNames(bad)} end${bad.length === 1 ? 's' : ''}.` : '';
   const out = n >= passOutAt ? ` It’s their ${ordinalWord(n)} injury: they pass out.` : '';
-  return `${h.name} takes an injury (${n} of ${passOutAt}). ${lifts}${out} This can’t be undone.`;
+  return `${h.name} takes an injury (${n} of ${passOutAt}).${ends}${lifts}${out} This can’t be undone.`;
 }
 
 function listNames(names: string[]): string {
@@ -3786,7 +3789,7 @@ export function GameScreen({
                         />
                       </div>
                     }
-                    message={injureMessage(injuring, injuryLimit(state))}
+                    message={injureMessage(injuring, injuryLimit(state), injuryRaiseTo(state))}
                     confirmLabel="Take the injury"
                     cancelLabel="Not now"
                     focusCancel

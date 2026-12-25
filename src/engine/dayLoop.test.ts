@@ -63,10 +63,10 @@ describe('the day loop', () => {
     place(s, 'ash', 'T', { energy: 2, appetite: 1 });
     const next = run(toNight(s), END);
     const h = hiker(next, 'ash');
-    // No sleep: Energy 2 → 0, injury, Energy and Appetite raised to 5. No Appetite drain after.
+    // No sleep: Energy 2 → 0, injury, Energy and Appetite raised to Medium's 6. No Appetite drain after.
     expect(h.injuries).toBe(1);
-    expect(h.stats.energy).toBe(5);
-    expect(h.stats.appetite).toBe(5);
+    expect(h.stats.energy).toBe(6);
+    expect(h.stats.appetite).toBe(6);
   });
 
   it('skips camp drains for passed-out hikers (TODO(wyatt) in balance.ts)', () => {

@@ -541,7 +541,7 @@ const TRIAL_LIST: TrialDef[] = [
     goal: { kind: 'noSleepNear' },
     deadline: { until: 'nextMorning' },
     goalText: ['Tonight, no hiker sleeps on this tile or any tile next to it.'],
-    penalty: [cond('nightmares', 'nights', 'nights'), injury()],
+    penalty: [injury(), cond('nightmares', 'nights', 'nights')],
     penaltyText: ['Each hiker who does gets Nightmares for {nights} nights and gains 1 injury.'],
   }),
   trial({

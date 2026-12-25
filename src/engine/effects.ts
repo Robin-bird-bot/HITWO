@@ -3670,9 +3670,20 @@ export function keepsItemsReason(
 
 // ── Events ─────────────────────────────────────────────────────────────────
 
+/**
+ * Is this source still there? An earlier one in the same pass may have
+ * injured the hiker, and an injury clears every bad condition (95, section
+ * 2): a condition it cleared doesn't get its turn.
+ */
+const stillOn = (hiker: Hiker, source: EffectSource): boolean =>
+  !source.id.startsWith('condition:') ||
+  hiker.conditions.some((c) => source.id === `condition:${c.id}`);
+
 export function fireHook(state: GameState, hiker: Hiker, name: EventHookName): void {
   const ctx = effectContext(state, hiker);
-  for (const source of effectSourcesFor(state, hiker)) source.hooks[name]?.(ctx);
+  for (const source of effectSourcesFor(state, hiker)) {
+    if (stillOn(hiker, source)) source.hooks[name]?.(ctx);
+  }
 }
 
 export function fireMove(state: GameState, hiker: Hiker, e: MoveHookEvent): void {
@@ -4210,7 +4221,9 @@ export function fireTileShelter(state: GameState, tileId: TileId): void {
 
 export function firePhaseEnd(state: GameState, hiker: Hiker, phase: Phase): void {
   const ctx = effectContext(state, hiker);
-  for (const source of effectSourcesFor(state, hiker)) source.hooks.onPhaseEnd?.({ phase }, ctx);
+  for (const source of effectSourcesFor(state, hiker)) {
+    if (stillOn(hiker, source)) source.hooks.onPhaseEnd?.({ phase }, ctx);
+  }
 }
 
 export function fireMoraleChange(state: GameState, hiker: Hiker, delta: number, cause: string) {

@@ -327,12 +327,17 @@ export function gamesOf(theme: DailyTheme, dayKey: string, biomes: readonly Biom
 export const ownRules = (theme: DailyTheme): DailyRuleId[] =>
   theme.rules.flatMap((r) => ('own' in r ? [r.own] : []));
 
-/** The level's dials (4.6): Very Hard is Hard's with tiers +1 and an injury less. */
+/**
+ * The level's dials (4.6): Very Hard is Hard's with tiers +1 and an injury
+ * less. Every daily's injuries bring stats back up as Medium's do (95, section 1).
+ */
 export function dailyDials(level: DailyLevel): CustomDials {
-  if (level !== 'veryHard') return levelDials(level);
+  const asMedium = { injuryRaiseTo: DIFFICULTY.medium.injuryRaiseTo };
+  if (level !== 'veryHard') return { ...levelDials(level), ...asMedium };
   const d = levelDials('hard');
   return {
     ...d,
+    ...asMedium,
     challengeTierOffset: d.challengeTierOffset + D.veryHard.tierOffset,
     injuryLimit: Math.max(1, d.injuryLimit + D.veryHard.injuryLimit),
   };

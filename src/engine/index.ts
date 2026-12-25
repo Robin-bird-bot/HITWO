@@ -122,7 +122,6 @@ export {
 export type { ItemDef, ItemType, ItemUse, FamilyDef, AbilityDef } from './effects';
 export {
   clothesOf,
-  negativeConditions,
   nodeChoices,
   resourceChoices,
   choiceOfUse,
@@ -212,7 +211,7 @@ export { tendAmount, tendCost, tendableNodes } from './actions/tend';
 export { blockedByStatus, withoutStatus } from './status';
 export { amount, rangeAt, rollCard, scaledRange, type CardRolls } from './challenges/rolls';
 export { notPlayableYet, pickForTile, type Picked } from './challenges/pick';
-export { hasCondition, spendableEnergy, stackEnergy } from './conditions';
+export { hasCondition, negativeConditions, spendableEnergy, stackEnergy } from './conditions';
 export type * from './challenges/types';
 export {
   challengeHikers,

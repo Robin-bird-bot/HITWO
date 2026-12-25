@@ -86,6 +86,7 @@ export type CustomRuleId =
   | 'tier'
   | 'opportunities'
   | 'injuries'
+  | 'backUpTo'
   | 'appetite'
   | 'luck'
   | 'rarity'
@@ -296,6 +297,17 @@ export const CUSTOM_RULES: readonly CustomRuleDef[] = [
       long: `the ${ordinal(n)}`,
       value: n,
     })),
+  ),
+  // 95-injuries-and-cash-out.md, section 1.
+  dialRule(
+    {
+      id: 'backUpTo',
+      tab: 'survival',
+      name: 'Back up to',
+      line: 'An injury brings stats below this back up to it.',
+    },
+    'injuryRaiseTo',
+    counts(5, 7),
   ),
   {
     // 59, section 18: once a day (Black Diamond's) between none and 1 a phase.

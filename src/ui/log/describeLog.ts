@@ -4,7 +4,7 @@
  * "Hiker 1 moved to Creek (−1 Appetite)."
  */
 import { BALANCE } from '../../config/balance';
-import { DIFFICULTY, difficultyOf, injuryLimit } from '../../config/difficulty';
+import { DIFFICULTY, difficultyOf, injuryLimit, injuryRaiseTo } from '../../config/difficulty';
 
 /** Stat changes caused by the level itself (Black Diamond's Appetite) carry its name. */
 const LEVEL_NAMES = new Set(Object.values(DIFFICULTY).map((d) => d.name));
@@ -338,7 +338,7 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
       case 'injury':
         lines.push({
           id: e.id,
-          text: `${name(e.hikerId)} took an injury (${e.cause}): ${e.injuries} of ${injuryLimit(state)}. Stats below 5 rise to 5.`,
+          text: `${name(e.hikerId)} took an injury (${e.cause}): ${e.injuries} of ${injuryLimit(state)}. Stats below ${injuryRaiseTo(state)} rise to ${injuryRaiseTo(state)}.`,
           tone: 'injury',
         });
         break;

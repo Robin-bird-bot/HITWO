@@ -46,6 +46,7 @@ function levelRules(id: DifficultyId): CustomRules {
       fixedTiers: d.fixedTiers ? [...d.fixedTiers] : null,
       opportunitiesPerSection: d.opportunitiesPerSection,
       injuryLimit: d.injuryLimit,
+      injuryRaiseTo: d.injuryRaiseTo,
       appetitePerPhase: d.appetitePerPhase,
       appetitePerDay: d.appetitePerDay,
       luckBonus: d.luckBonus,
@@ -70,6 +71,7 @@ const HARDER: Readonly<Record<CustomRuleId, -1 | 0 | 1>> = {
   tier: 1,
   opportunities: -1,
   injuries: -1,
+  backUpTo: -1,
   appetite: 1,
   luck: -1,
   rarity: -1,
@@ -156,11 +158,12 @@ describe('Custom: hardness (section 4)', () => {
     expect(Math.abs(customHardness(levelRules('hard')) - 2)).toBeLessThanOrEqual(0.15);
     expect(customHardness(levelRules('blackDiamond'))).toBeGreaterThanOrEqual(3);
     // About 0.18, 1.17, 1.92 and 3.4 (the spec's 0.05 and 1.03, and the sooner limits). Black Diamond's
-    // Appetite is once a day now (59, section 18): a third of a phase's 0.4.
-    expect(customHardness(levelRules('easy'))).toBeCloseTo(0.18, 2);
+    // Appetite is once a day now (59, section 18): a third of a phase's 0.4. Then what an injury
+    // brings stats back up to: Easy's 7 takes 0.1 off, Hard's and Black Diamond's 5 add it (95, 1).
+    expect(customHardness(levelRules('easy'))).toBeCloseTo(0.18 - 0.1, 2);
     expect(customHardness(levelRules('medium'))).toBeCloseTo(1.17, 2);
-    expect(customHardness(levelRules('hard'))).toBeCloseTo(1.92, 2);
-    expect(customHardness(levelRules('blackDiamond'))).toBeCloseTo(3.4 - (0.4 * 2) / 3, 2);
+    expect(customHardness(levelRules('hard'))).toBeCloseTo(1.92 + 0.1, 2);
+    expect(customHardness(levelRules('blackDiamond'))).toBeCloseTo(3.4 - (0.4 * 2) / 3 + 0.1, 2);
     expect(customHardness(customReset())).toBeCloseTo(customHardness(levelRules('medium')), 9);
   });
 
