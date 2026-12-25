@@ -138,7 +138,12 @@ export const MENU_BUTTONS = [
     line: 'STANDARD · CUSTOM · DAILY',
   },
   // Pass and play (72-pass-and-play.md, section 1).
-  { id: 'multi', label: 'Multiplayer', color: '#7A5AA6', line: 'ON ONE DEVICE, OR EACH ON YOUR OWN' },
+  {
+    id: 'multi',
+    label: 'Multiplayer',
+    color: '#7A5AA6',
+    line: 'ON ONE DEVICE, OR EACH ON YOUR OWN',
+  },
   // The Tutorial opens the booklet over the menu (78-the-booklet.md, section 8), right
   // under Singleplayer and Multiplayer (90-tutorial-on-the-main-menu.md, section 1).
   {

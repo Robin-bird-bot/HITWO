@@ -132,9 +132,7 @@ describe('Hosting (§6.3)', () => {
       pathname: '/HITWO/',
     });
     expect(address).toBe('robin-bird-bot.github.io/HITWO/');
-    expect(show('hosting', WYATT, { address })).toContain(
-      'OPEN robin-bird-bot.github.io/HITWO/',
-    );
+    expect(show('hosting', WYATT, { address })).toContain('OPEN robin-bird-bot.github.io/HITWO/');
     for (const hostname of ['localhost', '127.0.0.1']) {
       expect(openAddress({ hostname, host: `${hostname}:5173`, pathname: '/HITWO/' })).toBeNull();
     }
