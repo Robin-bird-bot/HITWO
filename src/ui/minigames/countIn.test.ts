@@ -166,7 +166,7 @@ describe('the play stage while it counts in (59, section 4)', () => {
 
   it('the count-in plays the beeps; a game without it plays only GO as it starts', () => {
     const src = SOURCES['./PlayStage.tsx']!;
-    expect(src).toMatch(/if \(step === 'game' && !countIn\) mgSfx\('mg\.go'\)/);
+    expect(src).toMatch(/if \(step === 'game' && !countIn && begun\) mgSfx\('mg\.go'\)/);
     expect(src).not.toContain("mgSfx('mg.count'");
     expect(SOURCES['./CountIn.tsx']).toMatch(/mgSfx\(now\.sound\)/);
   });

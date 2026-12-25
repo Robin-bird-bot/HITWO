@@ -36,7 +36,7 @@ import {
   type Spent,
 } from '../../../minigames/prepare';
 import type { MinigameHiker, MinigameResult, MinigameSettings } from '../../../minigames/types';
-import { allIn, allSeen, turnNow } from '../../../net/mg';
+import { allIn, allSeen, turnNow, turnOf } from '../../../net/mg';
 import { useIsPhone } from '../../app/device';
 import { useBusy } from '../../app/busyMarker';
 import type { ClockIntro } from '../../minigames/AbundanceClock';
@@ -217,6 +217,10 @@ export function OnlineMinigame({
   // Back before the bot is through: the game is theirs again.
   const bot = host && gone && botFor === now;
 
+  const waiting = (hike?.turns ?? [])
+    .filter((t) => t.seat !== me && !frame.ready.includes(t.seat))
+    .map((t) => nameOfPlayer(state, t.seat as PlayerIndex));
+
   // ── The end ──
   const over = allIn(frame);
   const result = useMemo(
@@ -285,6 +289,10 @@ export function OnlineMinigame({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turn, hikers]);
   const end = info ? endInfo(info, prepared) : null;
+  // This player has tapped: it says who hasn't.
+  const unseen = (frame.seen.includes(me) ? (hike?.here ?? []) : [])
+    .filter((p) => !frame.seen.includes(p))
+    .map((p) => nameOfPlayer(state, p as PlayerIndex));
   const late = frame.late.map((i) => nameOfPlayer(state, (frame.turns?.[i]?.seat ?? 0) as 0));
   const game =
     stage !== 'playing' || !info || skip ? null : result && end ? (
@@ -297,6 +305,7 @@ export function OnlineMinigame({
           thing={end.thing}
           seed={seed}
           {...(changes ? { changes } : {})}
+          waiting={unseen.length ? waitingFor(unseen) : null}
           onContinue={() => onlineStore.mg({ k: 'seen' })}
         />
         {late.length > 0 && <p className={styles.lateLine}>{resultLate(late[0]!)}</p>}
@@ -315,6 +324,7 @@ export function OnlineMinigame({
         away={goneSeats}
         marks={marks}
         {...(straight ? { straight } : {})}
+        unready={waiting}
         onUp={setUpSeat}
       />
     ) : myGo && go ? (
@@ -356,16 +366,14 @@ export function OnlineMinigame({
       />
     );
   const amReady = frame.ready.includes(me);
-  const waiting = (hike?.turns ?? [])
-    .filter((t) => t.seat !== me && !frame.ready.includes(t.seat))
-    .map((t) => nameOfPlayer(state, t.seat as PlayerIndex));
-  // In the corner: how the others are doing while everyone plays at once, or who this player watches.
+  // In the corner: how the others are doing while everyone plays at once (its own screen
+  // says so once this player's done), or who this player watches.
   const on = stage === 'playing' && frame.goAt !== null && !result;
   const watched = upSeat === null || upSeat === me ? null : players.find((p) => p.seat === upSeat);
   const corner =
     on && frame.mode === 'one' && watched ? (
       <WatchTag player={watched} phone={phone} />
-    ) : on && frame.mode === 'each' ? (
+    ) : on && frame.mode === 'each' && frame.results[turnOf(frame, me)] === null ? (
       <CornerStrip
         players={players.filter((p) => p.seat !== me)}
         marks={marks}

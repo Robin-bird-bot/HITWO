@@ -99,6 +99,7 @@ export function EndScreen({
   thing,
   seed,
   changes,
+  waiting,
   onContinue,
 }: {
   /**
@@ -115,6 +116,8 @@ export function EndScreen({
   /** What stands on the tile, for passing challenges ("THE BEAR STAYS ON THE TILE"). */
   thing: TileThing;
   seed: number;
+  /** Online, once this player has tapped: who the others wait for, in place of TAP TO CONTINUE. */
+  waiting?: string | null;
   onContinue(): void;
 }) {
   const reduced = useReducedMotion();
@@ -340,7 +343,7 @@ export function EndScreen({
             </p>
           )}
           <p className={styles.line} style={{ top: E.tapY, color: g(6), opacity: ready ? 1 : 0 }}>
-            TAP TO CONTINUE
+            {waiting ?? 'TAP TO CONTINUE'}
           </p>
           {listing && (
             <span className={styles.list} style={{ background: g(0), borderColor: g(6) }}>

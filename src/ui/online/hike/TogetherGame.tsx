@@ -59,6 +59,7 @@ export function TogetherGame({
   away,
   marks,
   straight,
+  unready,
   onUp,
 }: {
   state: GameState;
@@ -76,6 +77,8 @@ export function TogetherGame({
   away: readonly number[];
   marks: SeatMarks;
   straight?: ClockIntro;
+  /** Before anyone knows who plays (the Woods Monster): who it's waiting for. */
+  unready: readonly string[];
   /** One game for all: the seat of the hiker who's up. */
   onUp(seat: number | null): void;
 }) {
@@ -90,10 +93,11 @@ export function TogetherGame({
   const own = useMemo(() => players.find((p) => p.seat === me)?.hikers ?? [], [players, me]);
   const lines = !straight && !!info.lineUp && needsLineUp(one ? frame.line.length : own.length);
   // Everyone at once: this player's own line. (Back in a game that's on, it's as it was.)
-  const [lined, setLined] = useState<readonly string[] | null>(() =>
-    lines && startAt === null && !frame.set.includes(me) ? null : own,
-  );
+  // The Woods Monster's screen is up before the host has said who plays, so nothing's kept till then.
   const amSet = frame.set.includes(me);
+  const [back] = useState(() => startAt !== null || amSet);
+  const [line, setLined] = useState<readonly string[] | null>(null);
+  const lined = line ?? (lines && !back ? null : own);
   // Their game's up and their line's done: said until the host has it.
   const saySet = !one && mine >= 0 && !!lined && !amSet && startAt === null;
   useEffect(() => {
@@ -206,6 +210,8 @@ export function TogetherGame({
     );
   }
 
+  // The Woods Monster: not everyone's past his words yet.
+  if (!frame.turns) return <Waiting names={unready} />;
   const finished = mine < 0 || frame.results[mine] !== null || done?.turn === mine;
   if (!finished) {
     if (!lined) {

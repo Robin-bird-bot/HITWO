@@ -1,15 +1,18 @@
 /** A minigame on several devices, as it's drawn (88-minigames-online.md, sections 1, 4 and 5). */
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { MINIGAMES } from '../../../minigames/catalog';
+import { game as hikeOf } from '../../../engine/online/testing';
+import { MINIGAMES, MINIGAME_BY_ID } from '../../../minigames/catalog';
 import { passFailResult } from '../../../minigames/lineup';
 import { hasBot } from '../../../minigames/online';
 import { newFrame } from '../../../net/mg';
 import { componentFiles, gameFiles, sourceOf } from '../../minigames/gameSources.testing';
+import { EndScreen } from '../../minigames/EndScreen';
 import { LineUp, type SharedLine } from '../../minigames/LineUp';
 import type { OnlinePlayer } from '../../minigames/onlinePlay';
 import { CornerStrip, WatchTag } from './CornerStrip';
 import { withResults } from './seatMarks';
+import { TogetherGame } from './TogetherGame';
 
 const words = (html: string) => html.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
 const mom: OnlinePlayer = { seat: 1, name: 'Mom', color: '#4a8fd8', hikers: ['finn', 'ellie'] };
@@ -77,6 +80,57 @@ describe('a Line up everyone shares', () => {
 
   it('then says who it waits for', () => {
     expect(line({ waiting: 'WAITING FOR MOM' })).toContain('WAITING FOR MOM');
+  });
+});
+
+describe('the Woods Monster, let in by one player before the other', () => {
+  const info = MINIGAME_BY_ID.get('dodge')!;
+  const people = ['finn', 'ellie'].map((id) => ({
+    id,
+    name: nameOf(id),
+    color: mom.color,
+    art: id,
+  }));
+  it('waits, rather than starting with nobody in it', () => {
+    const html = renderToStaticMarkup(
+      <TogetherGame
+        state={hikeOf()}
+        frame={newFrame('m', 'each')}
+        info={info}
+        settings={{ tier: 'III' }}
+        hikers={people}
+        players={[]}
+        me={0}
+        host
+        away={[]}
+        marks={{}}
+        straight={{ abundance: 12, secs: 33 }}
+        unready={['Mom']}
+        onUp={() => {}}
+      />,
+    );
+    expect(words(html)).toContain('|WAITING FOR MOM|');
+    expect(html).not.toContain('SURVIVE');
+  });
+
+  it('and at the end, says who hasn’t tapped yet', () => {
+    const end = (waiting: string | null) =>
+      words(
+        renderToStaticMarkup(
+          <EndScreen
+            result={passFailResult(['finn', 'ellie'], () => true)}
+            hikers={people}
+            subtitle="WOODS MONSTER · TIER III"
+            thing={{ name: 'Woods Monster' }}
+            seed={1}
+            waiting={waiting}
+            onContinue={() => {}}
+          />,
+        ),
+      );
+    expect(end(null)).toContain('TAP TO CONTINUE');
+    expect(end('WAITING FOR MOM')).toContain('WAITING FOR MOM');
+    expect(end('WAITING FOR MOM')).not.toContain('TAP TO CONTINUE');
   });
 });
 
