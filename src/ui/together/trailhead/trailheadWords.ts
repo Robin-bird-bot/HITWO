@@ -172,7 +172,9 @@ export const presetWords = (s: Pick<RoomSettings, 'preset' | 'presets'>): string
 export function boardLines(s: RoomSettings, names: readonly string[]): string[] {
   const save = pickedSave(s);
   if (save) {
-    const line = [continuing(save.level, save.day)];
+    // The sign's too narrow for all of it: CONTINUING has a line of its own.
+    const [first, ...rest] = continuing(save.level, save.day).split(' · ');
+    const line = [first!, rest.join(' · ')];
     if (names.length < 2) return [...line, W.waiting];
     // Everyone who has a place: a player who isn't here too, by their saved name.
     const each = save.players.flatMap((p, place) => {

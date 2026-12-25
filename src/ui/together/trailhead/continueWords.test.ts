@@ -96,9 +96,10 @@ describe('Continue a Hike', () => {
       resume: 0,
     };
     expect(boardLines(board, ['Wyatt', 'Mom'])).toEqual([
-      'CONTINUING · HARD · DAY 4',
+      'CONTINUING',
+      'HARD · DAY 4',
       'WYATT 2 · MOM 1 · CY 1',
     ]);
-    expect(boardLines(board, ['Wyatt'])[1]).toBe('WAITING FOR PLAYERS');
+    expect(boardLines(board, ['Wyatt'])[2]).toBe('WAITING FOR PLAYERS');
   });
 });
