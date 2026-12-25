@@ -9,21 +9,28 @@
  * a miss shows a red frame, then flips back. The side panel shows the clock
  * (a bar and the time, with "+5 S" or "−2 S" beside it when a match or a
  * miss changes it; mockup 9-memory-clock.png) and each hiker's sets left.
+ *
+ * Online (88-minigames-online.md, section 6): one board, with one pick per
+ * player per try. The panel marks the player whose pick it is, and says who
+ * it's waiting for.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useClockTicks, useFrameSounds } from '../sound';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import {
+  canPick,
   clockRuns,
-  flip,
+  MEMORY_RULES,
   newMemory,
   nextSwap,
+  pickerOf,
   previewDone,
   resolveMiss,
   result,
   rosterRows,
   setsLeft,
+  SWAP_GAP_SEC,
   tick,
 } from '../../../minigames/memory/logic';
 import { useCoopTeamOwners } from '../coopPlay';
@@ -36,6 +43,10 @@ import panel from '../panel.module.css';
 import { snackKey, useSnackTints } from './tintSnack';
 import styles from './MemoryPuzzle.module.css';
 import { prepNumber } from '../../../minigames/prepare';
+import { speedOf } from '../../../minigames/customMods';
+import { waitingFor } from '../../online/onlineWords';
+import { useOnlinePlay, useSeats } from '../onlinePlay';
+import { useShared } from '../useShared';
 import { useDemoMode } from '../demo';
 import { frameSec, gameMs, useGameSpeed, useGameSpeedRef } from '../gameClock';
 import { PHONE } from './phoneMemory';
@@ -54,6 +65,7 @@ export function MemoryPuzzle({ settings, hikers, seed, onDone, still = false }: 
   const match = pickOf(settings, 'match');
   const swaps = pickOf(settings, 'swaps');
   const coopOwners = useCoopTeamOwners();
+  const seats = useSeats();
   const [game, setGame] = useState(() =>
     newMemory(
       {
@@ -71,14 +83,20 @@ export function MemoryPuzzle({ settings, hikers, seed, onDone, still = false }: 
         lucky: prepNumber(settings, 'prep.lucky'),
         // Pass and play (72, section 7.4): a player's hikers count together.
         ...(coopOwners ? { coop: coopOwners } : {}),
+        ...(seats ? { seats } : {}),
       },
       hikers.map((h) => h.id),
       seed,
     ),
   );
+  const shared = useShared(game, setGame, MEMORY_RULES, speedOf(settings));
+  const online = useOnlinePlay();
+  // Online, the game's own clock does these (they're the same for everyone).
+  const byHand = !still && !shared.on;
   const previewSec = game.previewSec;
   /** The swap sliding now (its two positions), shown with a line between them. */
-  const [sliding, setSliding] = useState<[number, number] | null>(null);
+  const [ownSliding, setSliding] = useState<[number, number] | null>(null);
+  const sliding = game.round ? game.round.sliding : ownSliding;
   const [cursor, setCursor] = useState<number | null>(null);
   const reported = useRef(false);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
@@ -89,13 +107,13 @@ export function MemoryPuzzle({ settings, hikers, seed, onDone, still = false }: 
   // The preview, then the swaps, one at a time, on the game's clock (56, section 9.7).
   const clockSpeed = useGameSpeed();
   useEffect(() => {
-    if (still || game.phase !== 'preview') return;
+    if (!byHand || game.phase !== 'preview') return;
     const id = window.setTimeout(
       () => setGame((s) => previewDone(s)),
       gameMs(previewSec * 1000, clockSpeed),
     );
     return () => window.clearTimeout(id);
-  }, [game.phase, still, previewSec, clockSpeed]);
+  }, [game.phase, byHand, previewSec, clockSpeed]);
   // Keyed on the phase and the swaps left, not the whole game: anything else
   // that changes the game (the clock, before Dec 6) restarted this timer every
   // frame, so the swaps never ran and no card could be flipped from Tier II
@@ -106,31 +124,31 @@ export function MemoryPuzzle({ settings, hikers, seed, onDone, still = false }: 
     latest.current = game;
   });
   useEffect(() => {
-    if (still || game.phase !== 'swaps' || sliding) return;
+    if (!byHand || game.phase !== 'swaps' || sliding) return;
     const id = window.setTimeout(
       () => {
         const out = nextSwap(latest.current);
         setGame(out.state);
         setSliding(out.swapped ?? null);
       },
-      gameMs(80, clockSpeed),
+      gameMs(SWAP_GAP_SEC * 1000, clockSpeed),
     );
     return () => window.clearTimeout(id);
-  }, [game.phase, game.swapsLeft, still, sliding, clockSpeed]);
+  }, [game.phase, game.swapsLeft, byHand, sliding, clockSpeed]);
   useEffect(() => {
-    if (!sliding) return;
+    if (!byHand || !sliding) return;
     const id = window.setTimeout(() => setSliding(null), gameMs(ME.swapSec * 1000, clockSpeed));
     return () => window.clearTimeout(id);
-  }, [sliding, clockSpeed]);
+  }, [byHand, sliding, clockSpeed]);
   // A miss shows, then flips back.
   useEffect(() => {
-    if (still || game.phase !== 'miss') return;
+    if (!byHand || game.phase !== 'miss') return;
     const id = window.setTimeout(
       () => setGame((s) => resolveMiss(s)),
       gameMs(ME.missShowSec * 1000, clockSpeed),
     );
     return () => window.clearTimeout(id);
-  }, [game.phase, still, clockSpeed]);
+  }, [game.phase, byHand, clockSpeed]);
 
   // The clock: fixed steps, as fast as the screen draws, after the preview.
   const running = !still && clockRuns(game);
@@ -141,8 +159,9 @@ export function MemoryPuzzle({ settings, hikers, seed, onDone, still = false }: 
   useClockTicks(game.timeLeft, running);
   // The game's clock: Slower Minigames slows it (56, section 9.7).
   const speed = useGameSpeedRef();
+  const ticking = running && !shared.on;
   useEffect(() => {
-    if (!running) return;
+    if (!ticking) return;
     let last = performance.now();
     let spare = 0;
     let frame = requestAnimationFrame(function loop(now) {
@@ -154,7 +173,7 @@ export function MemoryPuzzle({ settings, hikers, seed, onDone, still = false }: 
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [running, speed]);
+  }, [ticking, speed]);
   const left = game.timeLeft;
   const note =
     game.clockNote && game.elapsed - game.clockNote.at < ME.clockNoteSec ? game.clockNote : null;
@@ -171,9 +190,23 @@ export function MemoryPuzzle({ settings, hikers, seed, onDone, still = false }: 
   }, [game, still, onDone]);
 
   const flipAt = (pos: number) => {
-    if (still || sliding) return;
-    setGame((s) => flip(s, pos).state);
+    if (still || sliding || !canPick(game, shared.me)) return;
+    shared.act({ k: 'flip', pos });
   };
+
+  // Online: whose pick it is. While its player's gone, it goes to the next one.
+  const picker = game.phase === 'play' ? pickerOf(game) : undefined;
+  const { act, me, drives } = shared;
+  const someone = game.round?.seats.some((seat) => seat === me || !drives(seat));
+  const skip = picker !== undefined && picker !== me && drives(picker) && !sliding && someone;
+  const picks = game.round?.picks;
+  useEffect(() => {
+    if (skip) act({ k: 'pass' }, picker);
+  }, [skip, picks, picker, act]);
+  const waitsFor =
+    picker === undefined || picker === me
+      ? undefined
+      : online?.players.find((p) => p.seat === picker)?.name;
 
   // The arrow keys move a cursor over the cards; Space (or Enter) flips.
   useEffect(() => {
@@ -223,7 +256,9 @@ export function MemoryPuzzle({ settings, hikers, seed, onDone, still = false }: 
             ? game.matched.every(Boolean)
               ? 'All matched!'
               : 'Out of time.'
-            : `Each color is a hiker’s ${word}. A match adds time.${game.missSec > 0 ? ' A miss takes some away.' : ''}`;
+            : waitsFor
+              ? waitingFor([waitsFor])
+              : `Each color is a hiker’s ${word}. A match adds time.${game.missSec > 0 ? ' A miss takes some away.' : ''}`;
 
   return (
     <PixelScreen measure={!still}>
@@ -254,12 +289,15 @@ export function MemoryPuzzle({ settings, hikers, seed, onDone, still = false }: 
       {/* Pass and play (72, section 7.4): one row per player, their hikers' names together. */}
       {rosterRows(game).map(({ id, names }, k) => {
         const n = setsLeft(game, id);
+        const picking = picker !== undefined && seats?.[id] === picker;
         return (
           <span key={id} className={styles.who} style={{ top: 120 + k * 15 }}>
             <HikerToken
               hiker={byId(id)}
               size={11}
-              state={n === 0 ? 'safe' : game.phase === 'over' ? 'out' : 'waiting'}
+              state={
+                picking ? 'current' : n === 0 ? 'safe' : game.phase === 'over' ? 'out' : 'waiting'
+              }
             />
             <span className={ui.text}>
               {names.map((h) => byId(h).name).join(' & ')} {n === 0 ? 'done' : `${n} left`}

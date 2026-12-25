@@ -13,10 +13,8 @@
  *   host's copy gives the result.
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import type { GameState } from '../../../engine';
-import type { PlayerIndex } from '../../../engine/coop';
 import { needsLineUp } from '../../../minigames/lineup';
-import { hasBot, wayOf } from '../../../minigames/online';
+import { hasBot, showsPointers, wayOf } from '../../../minigames/online';
 import {
   isOpportunityGame,
   type MinigameHiker,
@@ -36,7 +34,7 @@ import { isPlaying, waitingFor } from '../onlineWords';
 import { onlineStore, useHostUp } from '../onlineStore';
 import { MarkedFace } from './CornerStrip';
 import { goneSeats, lateTurn, type LateClock } from './late';
-import { botInfo, mgSeed, oneTeam } from './mgFrame';
+import { botInfo, mgSeed, oneTeam, type MgRoom } from './mgFrame';
 import type { SeatMarks } from './seatMarks';
 import ui from '../../minigames/gpsUi.module.css';
 import styles from './onlineGame.module.css';
@@ -48,7 +46,7 @@ const send: OnlinePlayContext['send'] = (kind, data) => onlineStore.live(kind, d
 const hear: OnlinePlayContext['hear'] = (fn) => onlineStore.onLive(fn);
 
 export function TogetherGame({
-  state,
+  room,
   frame,
   info,
   settings,
@@ -62,7 +60,7 @@ export function TogetherGame({
   unready,
   onUp,
 }: {
-  state: GameState;
+  room: MgRoom;
   frame: MgFrame;
   info: MinigameInfo;
   /** With Prepare's. */
@@ -146,9 +144,11 @@ export function TogetherGame({
     return {
       mode: frame.mode,
       me,
+      host,
       players,
       gone: away,
       late,
+      pointers: showsPointers(info),
       runsAt: startAt + before,
       plays: (id) => {
         const seat = seatOf(id);
@@ -159,7 +159,7 @@ export function TogetherGame({
       hear,
       up: setUp,
     };
-  }, [frame.mode, startAt, players, me, away, late, before, hostUp, host, gone]);
+  }, [frame.mode, startAt, players, me, away, late, before, hostUp, host, gone, info]);
 
   const upSeat = players.find((p) => up !== undefined && p.hikers.includes(up))?.seat ?? null;
   const onUpRef = useRef(onUp);
@@ -195,10 +195,11 @@ export function TogetherGame({
         <DemoContext.Provider value={bot}>
           <PlayStage
             key="one"
-            info={unlined(info)}
+            // Everyone's in it at once, and the count-in says so (a watched one goes by turns).
+            info={wayOf(info) === 'watch' ? unlined(info) : { ...unlined(info), atOnce: true }}
             settings={settings}
             hikers={team(frame.line)}
-            seed={mgSeed(frame.id, state.seed)}
+            seed={mgSeed(frame.id, room.seed)}
             startAt={startAt}
             onDone={() => {}}
             onEnd={(result) => {
@@ -233,8 +234,8 @@ export function TogetherGame({
           info={wayOf(info) === 'live' ? { ...unlined(info), atOnce: true } : unlined(info)}
           settings={settings}
           hikers={team(lined)}
-          coop={oneTeam(state, me as PlayerIndex, own)}
-          seed={mgSeed(frame.id, state.seed, wayOf(info) === 'live' ? 0 : mine)}
+          coop={oneTeam(room, me, own)}
+          seed={mgSeed(frame.id, room.seed, wayOf(info) === 'live' ? 0 : mine)}
           startAt={startAt}
           {...(straight ? { intro: straight } : {})}
           onDone={() => {}}
@@ -255,8 +256,8 @@ export function TogetherGame({
           info={bot ? botInfo(info) : info}
           settings={settings}
           hikers={team(turn.hikers)}
-          coop={oneTeam(state, turn.seat as PlayerIndex, turn.hikers)}
-          seed={mgSeed(frame.id, state.seed, botTurn)}
+          coop={oneTeam(room, turn.seat, turn.hikers)}
+          seed={mgSeed(frame.id, room.seed, botTurn)}
           onDone={() => {}}
           onEnd={(result) => setDone({ turn: botTurn, result, late: bot })}
         />

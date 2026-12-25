@@ -18,8 +18,10 @@
 import { useEffect, useState } from 'react';
 import { quietForGallery } from '../../audio/ambience';
 import type { TrailPass } from '../../store/passes';
+import { onlineStore } from '../online/onlineStore';
 import { spotlight } from '../transition/transition';
 import { START_PLACE, type GridPlace } from './gallery';
+import { FriendsGame } from './FriendsGame';
 import { GalleryHikerPick } from './GalleryHikerPick';
 import { MinigamesWindow } from './MinigamesWindow';
 
@@ -32,44 +34,53 @@ export function GalleryMode({
 }: {
   pass: TrailPass;
   dev: boolean;
-  /** Where it opens (tests: the window). */
+  /** Where it opens: the window, when a friend's game brings a device with hikers picked here. */
   start?: 'pick' | 'games';
   /** PLAY on Who's Playing?: remember the picks on the pass. */
   onPicks(ids: string[]): void;
   /** EXIT, or BACK on Who's Playing?: to the menu. */
   onExit(): void;
 }) {
-  const [stage, setStage] = useState<'pick' | 'games'>(start);
   const [ids, setIds] = useState<readonly string[]>(pass.record.galleryHikers);
+  // Nobody picked yet: the list's games have no one to draw, so it's the picking first.
+  const [stage, setStage] = useState<'pick' | 'games'>(ids.length ? start : 'pick');
   const [place, setPlace] = useState<GridPlace>(START_PLACE);
   const to = (next: 'pick' | 'games') => spotlight({ change: () => setStage(next) });
   // No night, ambience or weather sounds in the Gallery.
   useEffect(() => quietForGallery(), []);
 
+  // A game someone in the room starts opens over either (88, section 8).
   if (stage === 'pick') {
     return (
-      <GalleryHikerPick
-        pass={pass}
-        dev={dev}
-        picked={ids}
-        onPlay={(picked) => {
-          setIds(picked);
-          onPicks(picked);
-          to('games');
-        }}
-        onBack={onExit}
-      />
+      <>
+        <GalleryHikerPick
+          pass={pass}
+          dev={dev}
+          picked={ids}
+          onPlay={(picked) => {
+            setIds(picked);
+            onPicks(picked);
+            onlineStore.gallery.picks(picked);
+            to('games');
+          }}
+          onBack={onExit}
+        />
+        <FriendsGame />
+      </>
     );
   }
   return (
-    <MinigamesWindow
-      pass={pass}
-      dev={dev}
-      hikerIds={ids}
-      place={place}
-      onPlace={setPlace}
-      onBack={() => to('pick')}
-      onExit={onExit}
-    />
+    <>
+      <MinigamesWindow
+        pass={pass}
+        dev={dev}
+        hikerIds={ids}
+        place={place}
+        onPlace={setPlace}
+        onBack={() => to('pick')}
+        onExit={onExit}
+      />
+      <FriendsGame />
+    </>
   );
 }

@@ -19,6 +19,7 @@ import {
   PATRON_W,
   spotIndexAt,
   stillWants,
+  viewOf,
   type CocoaCounterState,
   type Patron,
 } from './logic';
@@ -89,10 +90,15 @@ function openNeeds(s: CocoaCounterState): Need[] {
   return needs;
 }
 
+/** Online: the other players' hikers in the kitchen. */
+const others = (s: CocoaCounterState) =>
+  Object.values(s.servers ?? {}).filter((o) => o.server !== s.server);
+
 /** The needs the tray's mugs don't cover yet (each mug covers one, a particular wish first). */
 function uncovered(s: CocoaCounterState, needs: Need[]): Need[] {
   const left = [...needs];
-  for (const kind of s.tray) {
+  // (Online, nor the others' trays.)
+  for (const kind of [...others(s).flatMap((o) => o.tray), ...s.tray]) {
     let k = left.findIndex((n) => n.kinds !== 'any' && n.kinds.includes(kind));
     if (k < 0) k = left.findIndex((n) => n.kinds === 'any');
     if (k >= 0) left.splice(k, 1);
@@ -179,7 +185,9 @@ export function makeCocoaBot(pace: number): CocoaBot {
     }
 
     // Fetch: the brewer for the most pressing wish not covered yet (the nearest that would do).
-    const want = todo[0];
+    // Online each goes for the next one along, so they don't all fetch for the same patron.
+    const nth = Object.values(s.servers ?? {}).findIndex((o) => o.server === s.server);
+    const want = todo[Math.max(0, Math.min(nth, todo.length - 1))];
     if (!want || s.tray.length >= s.trayMax) return null;
     const kinds = want.kinds === 'any' ? s.brewers.map((b) => b.kind) : want.kinds;
     const cost = (k: number) =>
@@ -195,3 +203,10 @@ export const cocoaCounterBot: CocoaBot = makeCocoaBot(0.12);
 
 /** The sharp bot: acts every frame. */
 export const sharpCocoaBot: CocoaBot = makeCocoaBot(0);
+
+/** Online, for a player who's gone: the demo bot, with their hiker. */
+export const cocoaSeatBot = (
+  s: CocoaCounterState,
+  seat: number,
+  mem: Record<string, unknown>,
+): CocoaAction | null => (s.servers?.[seat] ? cocoaCounterBot(viewOf(s, seat), mem) : null);

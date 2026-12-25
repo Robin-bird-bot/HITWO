@@ -6,7 +6,7 @@ import audit from '../../../docs/design/71-phone-select-and-audit.md?raw';
 describe('75 §7: window.__hitwo', () => {
   it('is set only with ?debug or the dev server, as the stores, typed unknown', () => {
     expect(main).toMatch(
-      /if \(debugEnabled\(\)\) \{\s*const w = window as unknown as \{ __hitwo\?: unknown; __aud\?: unknown \};\s*w\.__hitwo = \{ gameStore, passStore \};/,
+      /if \(debugEnabled\(\)\) \{\s*const w = window as unknown as \{ __hitwo\?: unknown; __aud\?: unknown \};\s*w\.__hitwo = \{ gameStore, passStore, onlineStore \};/,
     );
   });
 

@@ -231,7 +231,7 @@ const LINKS: readonly { on: WaySide; in: WaySide; kind: AreaDoor['kind'] }[] = [
 ];
 
 /** The view of the state a bear needs. */
-const watch = (s: CreepyState): Watch => ({
+export const watch = (s: CreepyState): Watch => ({
   plan: s.plan,
   solid: s.solid,
   pos: s.pos,
@@ -535,6 +535,30 @@ export const steer = (s: CreepyState, x: number, y: number, run: boolean): Creep
         ...(x || y ? { path: [], toDoor: null, then: null } : {}),
       };
 
+/** What a player does in the station (on one device, and online: `together.ts`). */
+export type CreepyAct =
+  | { walk: Pt; run?: boolean }
+  | { search: number }
+  | { hide: number }
+  | 'unhide'
+  /** E: get out, search or hide, whichever fits here. */
+  | 'press'
+  /** Held keys (or the WALK stick): a direction; `run` with Shift. */
+  | { steer: Pt; run?: boolean }
+  /** Where the headlamp points (an angle); null: the way they walk again. */
+  | { look: number | null };
+
+export function doAct(s: CreepyState, a: CreepyAct): CreepyState {
+  if (a === 'unhide') return unhide(s);
+  if (a === 'press') return pressE(s);
+  if ('walk' in a) return walkTo(s, a.walk, a.run);
+  if ('search' in a) return search(s, a.search);
+  if ('hide' in a) return hide(s, a.hide);
+  if ('steer' in a) return steer(s, a.steer.x, a.steer.y, !!a.run);
+  if (a.look === null) return s.aimed ? { ...s, aimed: false } : s;
+  return look(s, a.look);
+}
+
 /** The piece of furniture on a cell, if any. */
 export const pieceAt = (p: Plan, cell: Pt): Furniture | undefined =>
   p.furniture.find((f) => cell.y === f.y && cell.x >= f.x && cell.x < f.x + f.w);
@@ -702,7 +726,7 @@ function comeThrough(s: CreepyState, i: number): CreepyState {
  * The wanderer reaches the door and comes in; it looks around, then wanders
  * this area, picking its rooms as every bear does (64, 2.1).
  */
-function comeIn(s: CreepyState, bears: Bear[], door: AreaDoor): Bear[] {
+function comeIn(s: Pick<CreepyState, 'turnTime'>, bears: Bear[], door: AreaDoor): Bear[] {
   const k = bears.findIndex((b) => b.wanders);
   if (k < 0) return bears;
   const out = [...bears];
@@ -754,17 +778,30 @@ export function tick(s0: CreepyState, dt: number): CreepyState {
       turnTime: 0,
     };
   }
-  // Going through a door: the hiker moves over at the darkest moment of the fade.
-  if (s.stage === 'door') {
-    const half = CS.fadeSec / 2;
-    const t = s.stageTime + dt;
-    if (s.stageTime < half && t >= half && s.through !== null) s = comeThrough(s, s.through);
-    if (t < CS.fadeSec) return { ...s, stageTime: t };
-    return { ...s, stage: 'search', stageTime: 0, through: null };
-  }
-  s = { ...s, turnTime: s.turnTime + dt };
-  const rng: RngState = [...s.rng];
-  const events = s.events.filter((e) => s.time - e.at < 2);
+  if (s.stage === 'door') return doorStep(s, dt);
+  s = { ...s, turnTime: s.turnTime + dt, events: s.events.filter((e) => s.time - e.at < 2) };
+  s = hikerStep(s, dt);
+  if (s.over || s.stage !== 'search') return s;
+  return bearsStep(comeAfter(noise(s)), dt);
+}
+
+/** Going through a door: the hiker moves over at the darkest moment of the fade. */
+export function doorStep(s0: CreepyState, dt: number): CreepyState {
+  let s = s0;
+  const half = CS.fadeSec / 2;
+  const t = s.stageTime + dt;
+  if (s.stageTime < half && t >= half && s.through !== null) s = comeThrough(s, s.through);
+  if (t < CS.fadeSec) return { ...s, stageTime: t };
+  return { ...s, stage: 'search', stageTime: 0, through: null };
+}
+
+/**
+ * The hiker's own part of a step: searching, moving, picking things up, and
+ * going out the back door (`over`) or into another one (`stage`).
+ */
+export function hikerStep(s0: CreepyState, dt: number): CreepyState {
+  let s = s0;
+  const events = [...s.events];
   // Searching.
   if (s.searching && s.turnTime - s.searching.at >= ST.searchSec) {
     const id = s.searching.id;
@@ -836,13 +873,20 @@ export function tick(s0: CreepyState, dt: number): CreepyState {
       events: [...events, { at: s.time, kind: 'through', x: d.x + 0.5, y: d.y + 0.5 }],
     };
   }
-  // Running is loud: bears in earshot (in this area) come to look.
+  return { ...s, events };
+}
+
+/** Running is loud: bears in earshot (in this area) come to look. */
+export function noise(s: CreepyState): CreepyState {
   const here = areaOf(s, s.pos);
   const moving = s.move.x !== 0 || s.move.y !== 0 || s.path.length > 0;
-  let bears = s.bears;
+  if (!s.running || !moving) return s;
   const w = watch(s);
-  if (s.running && moving) {
-    bears = bears.map((b) => {
+  const events = [...s.events];
+  return {
+    ...s,
+    events,
+    bears: s.bears.map((b) => {
       if (
         b.mode === 'chase' ||
         areaOf(s, b.pos) !== here ||
@@ -857,44 +901,70 @@ export function tick(s0: CreepyState, dt: number): CreepyState {
         return b;
       events.push({ at: s.time, kind: 'heard', x: b.pos.x, y: b.pos.y });
       return { ...goTo(w, b, s.pos), mode: 'look' as const, target: { ...s.pos } };
-    });
-  }
-  // The wanderer comes in after the hiker.
-  let followed = s.follow;
-  if (followed && s.turnTime >= followed.at) {
-    const door = s.doors[followed.door]!;
-    bears = comeIn(s, bears, door);
-    events.push({ at: s.time, kind: 'follow', x: door.x + 0.5, y: door.y + 0.5 });
-    followed = null;
-  }
-  const before = bears;
+    }),
+  };
+}
+
+/** The wanderer comes in after the hiker, once it's reached the door. */
+export function comeAfter<
+  S extends Pick<CreepyState, 'follow' | 'turnTime' | 'doors' | 'bears' | 'events' | 'time'>,
+>(s: S): S {
+  if (!s.follow || s.turnTime < s.follow.at) return s;
+  const door = s.doors[s.follow.door]!;
+  return {
+    ...s,
+    bears: comeIn(s, s.bears, door),
+    events: [...s.events, { at: s.time, kind: 'follow', x: door.x + 0.5, y: door.y + 0.5 }],
+    follow: null,
+  };
+}
+
+/** What the bears did that's heard: one starting a chase, or sniffing about. */
+export const bearEvents = (
+  before: readonly Bear[],
+  bears: readonly Bear[],
+  at: number,
+): CreepyState['events'] =>
+  bears.flatMap((b, k) => {
+    const kind =
+      b.mode === before[k]!.mode
+        ? null
+        : b.mode === 'chase'
+          ? ('seen' as const)
+          : b.mode === 'sniff'
+            ? ('sniff' as const)
+            : null;
+    return kind ? [{ at, kind, x: b.pos.x, y: b.pos.y }] : [];
+  });
+
+/** The bears' part of a step; one that reaches the hiker catches them. */
+function bearsStep(s0: CreepyState, dt: number): CreepyState {
+  let s = s0;
+  const rng: RngState = [...s.rng];
+  const before = s.bears;
   const turnAround = CS.tiers[s.tier].turnAround;
   const numbers = bearFor(s.tier);
-  bears = stepPatrol(w, bears, dt, rng, numbers, turnAround, CS.wander);
-  bears.forEach((b, k) => {
-    if (b.mode === 'chase' && before[k]!.mode !== 'chase')
-      events.push({ at: s.time, kind: 'seen', x: b.pos.x, y: b.pos.y });
-    if (b.mode === 'sniff' && before[k]!.mode !== 'sniff')
-      events.push({ at: s.time, kind: 'sniff', x: b.pos.x, y: b.pos.y });
-  });
-  s = { ...s, rng, bears, events, follow: followed };
-  s = { ...s, ...footsteps(s, before, dt) };
-  if (caughtBy(watch(s), bears, numbers)) {
-    // Caught: they lose what they picked up.
-    const picked = { ...s.picked };
-    delete picked[who];
-    return {
-      ...s,
-      stage: 'caught',
-      stageTime: 0,
-      path: [],
-      then: null,
-      caught: [...s.caught, who],
-      picked,
-      events: [...events, { at: s.time, kind: 'caught', x: s.pos.x, y: s.pos.y }],
-    };
-  }
-  return s;
+  const bears = stepPatrol(watch(s), before, dt, rng, numbers, turnAround, CS.wander);
+  s = { ...s, rng, bears, events: [...s.events, ...bearEvents(before, bears, s.time)] };
+  s = { ...s, ...footsteps(s, before, dt, (k) => hearStep(s, k)) };
+  return caughtBy(watch(s), bears, numbers) ? getCaught(s) : s;
+}
+
+/** Caught: they lose what they picked up. */
+export function getCaught(s: CreepyState): CreepyState {
+  const who = current(s.turns)!;
+  const picked = { ...s.picked };
+  delete picked[who];
+  return {
+    ...s,
+    stage: 'caught',
+    stageTime: 0,
+    path: [],
+    then: null,
+    caught: [...s.caught, who],
+    picked,
+    events: [...s.events, { at: s.time, kind: 'caught', x: s.pos.x, y: s.pos.y }],
+  };
 }
 
 const near = (a: Pt, b: Pt, r: number) => Math.hypot(a.x - b.x, a.y - b.y) <= r;
@@ -915,11 +985,15 @@ function arrive(s0: CreepyState): CreepyState {
  * now. The wanderer following the hiker through a door steps at its walk the
  * whole way, though it's still in the other area.
  */
-function footsteps(
-  s: CreepyState,
+export function footsteps<H>(
+  s: Pick<CreepyState, 'bears' | 'strides' | 'stepCount' | 'time' | 'follow' | 'tier'> & {
+    steps: readonly (Omit<BearStep, 'heard'> & { heard: H })[];
+  },
   before: readonly Bear[],
   dt: number,
-): Pick<CreepyState, 'strides' | 'steps' | 'stepCount'> {
+  /** How a bear's step is heard now. */
+  hear: (bear: number) => H,
+) {
   const each = CS.steps.stepCells;
   const steps = s.steps.filter((p) => s.time - p.at < 1);
   let count = s.stepCount;
@@ -932,7 +1006,7 @@ function footsteps(
     let stride = (s.strides[k] ?? 0) + moved;
     while (stride >= each) {
       stride -= each;
-      steps.push({ n: ++count, at: s.time, bear: k, heard: hearStep(s, k) });
+      steps.push({ n: ++count, at: s.time, bear: k, heard: hear(k) });
     }
     return stride;
   });
@@ -946,7 +1020,9 @@ export const pickedCount = (s: CreepyState, id: string): number => s.picked[id]?
  * Caught hikers fail; once someone's out the back door, the rest pass.
  * Everyone who wasn't caught keeps what they picked up (`found`).
  */
-export function result(s: CreepyState): MinigameResult {
+export function result(
+  s: Pick<CreepyState, 'escaped' | 'caught' | 'picked'> & { turns: Pick<Turns, 'order'> },
+): MinigameResult {
   const r = quickResult(s.turns.order, (id) => s.escaped && !s.caught.includes(id));
   const found = Object.fromEntries(
     Object.entries(s.picked).filter(([id, ids]) => ids.length && !s.caught.includes(id)),

@@ -21,6 +21,12 @@
  *   first hiker, `teams`): never the same snack twice for one player, as many
  *   sets as their hikers would have had, and they pass or fail together.
  *
+ * - **Online** (88-minigames-online.md, section 6): one board, and each
+ *   player gets one pick per try, so a match takes two players: the picks go
+ *   round the players without a break (`round`). The preview, the swaps and
+ *   a miss go by the game's own clock there, so everyone sees them together.
+ *   A player's hikers count together, as in pass and play.
+ *
  * Cards keep their ids when they swap places: `cards` maps each position to
  * a card (or to nothing, when the sets don't fill the grid).
  */
@@ -29,10 +35,14 @@ import { int, seedRng, shuffle } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { SNACKS, type Snack } from '../findObject/logic';
 import { passFailResult } from '../lineup';
-import { teamsOf, type Side } from '../coop';
+import { teamsOf } from '../coop';
+import { seatsIn } from '../online';
+import type { SharedRules } from '../shared';
 import type { MinigameResult, Tier } from '../types';
 
 const M = BALANCE.minigames.memory;
+/** A breath before each swap (s). */
+export const SWAP_GAP_SEC = 0.08;
 
 export type { Tier };
 
@@ -73,7 +83,19 @@ export interface MemoryState {
   order: string[];
   /** Pass and play: each hiker's team (their player's first hiker), who the sets are dealt to. */
   teams?: Readonly<Record<string, string>>;
+  /** Online: whose picks they are, and what's showing. */
+  round?: MemoryRound;
   rng: RngState;
+}
+
+export interface MemoryRound {
+  /** The players' seats, in the order they pick, and how many picks have been made. */
+  seats: number[];
+  picks: number;
+  /** How long the preview, the breath before a swap, the swap or the miss still shows (s). */
+  wait: number;
+  /** The two positions trading places now. */
+  sliding: [number, number] | null;
 }
 
 export interface MemoryOptions {
@@ -88,7 +110,9 @@ export interface MemoryOptions {
   /** Prepare's LUCKY PAIR: this many sets start matched (24-challenges-reset.md, section 5). */
   lucky?: number;
   /** Pass and play (72, section 7.4): each hiker's player; a player's hikers count together. */
-  coop?: Readonly<Record<string, Side>>;
+  coop?: Readonly<Record<string, number>>;
+  /** Online: each hiker's player's seat. Their hikers count together too, and the picks go round. */
+  seats?: Readonly<Record<string, number>>;
 }
 
 const orAuto = (v: 'auto' | number | undefined, fallback: number) =>
@@ -124,7 +148,8 @@ export function newMemory(
   const t = M.tiers[options.tier];
   const setSize: 2 | 3 = options.match === 'pairs' ? 2 : options.match === 'threes' ? 3 : t.setSize;
   const cells = t.cols * t.rows;
-  const teams = options.coop ? teamsOf(order, options.coop) : undefined;
+  const owners = options.seats ?? options.coop;
+  const teams = owners ? teamsOf(order, owners) : undefined;
   const sets = dealSets(rng, Math.floor(cells / setSize), order, teams);
   const cardSet = sets.flatMap((_, i) => Array.from({ length: setSize }, () => i));
   const ids = shuffle(
@@ -148,6 +173,7 @@ export function newMemory(
         ).slice(0, luckyN)
       : [],
   );
+  const previewSec = orAuto(options.preview, t.previewSec);
   return {
     tier: options.tier,
     cols: t.cols,
@@ -161,7 +187,7 @@ export function newMemory(
     phase: order.length ? 'preview' : 'over',
     swapsLeft: swaps,
     swapsPerMiss: options.swaps === 'off' ? 0 : t.swapsPerMiss,
-    previewSec: orAuto(options.preview, t.previewSec),
+    previewSec,
     timeSec,
     timeLeft: timeSec,
     elapsed: 0,
@@ -169,6 +195,9 @@ export function newMemory(
     missSec: orAuto(options.missCost, t.missSec),
     order: [...order],
     ...(teams ? { teams } : {}),
+    ...(options.seats
+      ? { round: { seats: seatsIn(options.seats), picks: 0, wait: previewSec, sliding: null } }
+      : {}),
     rng,
   };
 }
@@ -257,6 +286,48 @@ export function resolveMiss(s: MemoryState): MemoryState {
   if (s.swapsPerMiss > 0) return { ...s, up: [], phase: 'swaps', swapsLeft: s.swapsPerMiss };
   return { ...s, up: [], phase: 'play' };
 }
+
+/** Online: whose pick it is (their seat). */
+export const pickerOf = (s: MemoryState): number | undefined =>
+  s.round && s.round.seats[s.round.picks % s.round.seats.length];
+
+/** Whether this player can flip a card now: online, only on their own pick, and not mid-swap. */
+export const canPick = (s: MemoryState, seat = 0): boolean =>
+  s.phase === 'play' && (!s.round || (pickerOf(s) === seat && !s.round.sliding));
+
+/** What a player can do online (88, section 6): flip a card on their pick, or (gone) let the next one pick. */
+export type MemoryAct = { k: 'flip'; pos: number } | { k: 'pass' };
+
+function act(s: MemoryState, a: MemoryAct, seat: number): MemoryState {
+  if (!s.round) return a.k === 'flip' ? flip(s, a.pos).state : s;
+  if (!canPick(s, seat)) return s;
+  const out = a.k === 'flip' ? flip(s, a.pos) : null;
+  if (out?.state === s) return s;
+  const round = { ...s.round, picks: s.round.picks + 1 };
+  const next = out?.state ?? s;
+  return { ...next, round: next.phase === 'miss' ? { ...round, wait: M.missShowSec } : round };
+}
+
+/** Online: the clock, and what the screen's timers do on one device: the preview, the swaps, a miss. */
+function step(s0: MemoryState, dt: number): MemoryState {
+  const s = tick(s0, dt);
+  const r = s.round;
+  if (!r || s.phase === 'over' || (s.phase === 'play' && !r.sliding)) return s;
+  if (r.wait > dt) return { ...s, round: { ...r, wait: r.wait - dt } };
+  const gap = { ...r, sliding: null, wait: SWAP_GAP_SEC };
+  if (r.sliding) return { ...s, round: gap };
+  if (s.phase === 'preview') return { ...previewDone(s), round: gap };
+  if (s.phase === 'miss') return { ...resolveMiss(s), round: gap };
+  const { state, swapped } = nextSwap(s);
+  return { ...state, round: swapped ? { ...r, sliding: swapped, wait: M.swapSec } : gap };
+}
+
+export const MEMORY_RULES: SharedRules<MemoryState, MemoryAct> = {
+  sec: 1 / 60,
+  step,
+  act,
+  over: (s) => s.phase === 'over',
+};
 
 /** Time's up. */
 export const timeUp = (s: MemoryState): MemoryState =>

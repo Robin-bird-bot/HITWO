@@ -12,6 +12,7 @@ import { LineUp, type SharedLine } from '../../minigames/LineUp';
 import type { OnlinePlayer } from '../../minigames/onlinePlay';
 import { CornerStrip, WatchTag } from './CornerStrip';
 import { withResults } from './seatMarks';
+import { hikeMgRoom } from './mgFrame';
 import { TogetherGame } from './TogetherGame';
 
 const words = (html: string) => html.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
@@ -94,7 +95,7 @@ describe('the Woods Monster, let in by one player before the other', () => {
   it('waits, rather than starting with nobody in it', () => {
     const html = renderToStaticMarkup(
       <TogetherGame
-        state={hikeOf()}
+        room={hikeMgRoom(hikeOf())}
         frame={newFrame('m', 'each')}
         info={info}
         settings={{ tier: 'III' }}

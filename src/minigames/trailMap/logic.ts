@@ -19,11 +19,18 @@
  * - **Passing (Nov 25):** everyone passes when every trailhead is connected
  *   and every sign is reached, at the same moment. When time runs out
  *   first, everyone fails.
+ * - **Online** (88-minigames-online.md, section 6): one board, and hikers
+ *   take turns (`online.turns`, a player's one after the other player's).
+ *   Only the player of the hiker who's up turns tiles, until that hiker's
+ *   trail and every one before it are connected. The last one's turn also
+ *   has the signs. The clock is everyone's.
  */
 import { BALANCE } from '../../config/balance';
 import { int, nextFloat, seedRng, shuffle, weightedPick } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { passFailResult } from '../lineup';
+import { roundOrder } from '../online';
+import type { SharedRules } from '../shared';
 import type { MinigameResult, Tier } from '../types';
 
 const T = BALANCE.minigames.trailMap;
@@ -138,6 +145,13 @@ export interface TrailMapState {
   /** Seconds to play, or none (Off). */
   timeSec: number | null;
   over: boolean;
+  /** Online: each hiker's player's seat, whose turn it is (an index into `turns`), and the clock. */
+  online?: {
+    seats: Readonly<Record<string, number>>;
+    turns: string[];
+    up: number;
+    timeLeft: number | null;
+  };
 }
 
 const at = (size: number, c: number, r: number) => r * size + c;
@@ -243,6 +257,8 @@ export interface TrailMapOptions {
   signs?: 'auto' | number;
   /** Prepare PLACE A PIECE: this many more trail tiles start turned right and locked (24, section 5). */
   placed?: number;
+  /** Online: each hiker's player's seat. */
+  seats?: Readonly<Record<string, number>>;
 }
 
 export function newTrailMap(
@@ -277,6 +293,16 @@ export function newTrailMap(
           through: {},
           timeSec,
           over: order.length === 0,
+          ...(options.seats
+            ? {
+                online: {
+                  seats: options.seats,
+                  turns: roundOrder(order, options.seats),
+                  up: 0,
+                  timeLeft: timeSec,
+                },
+              }
+            : {}),
         };
       }
     }
@@ -445,6 +471,49 @@ export function turn(s: TrailMapState, cell: number, dir: 1 | -1 = 1): TrailMapS
 
 /** Time's up: it's over, and whoever isn't through fails. */
 export const timeUp = (s: TrailMapState): TrailMapState => (s.over ? s : { ...s, over: true });
+
+/** Online: the hiker who's up. */
+export const upNow = (s: TrailMapState): string | undefined =>
+  s.over ? undefined : s.online?.turns[s.online.up];
+
+/** Whether a player can turn tiles now: anyone on one device, or online the player of the hiker who's up. */
+export function canTurn(s: TrailMapState, seat: number): boolean {
+  if (!s.online) return !s.over;
+  const who = upNow(s);
+  return who !== undefined && s.online.seats[who] === seat;
+}
+
+/** Online: on to the next hiker whose trail isn't connected, once everyone's so far is (the last one stays up). */
+function nextUp(s: TrailMapState): TrailMapState {
+  if (!s.online || s.over) return s;
+  const { connected } = lighting(s);
+  const { turns } = s.online;
+  let { up } = s.online;
+  while (up < turns.length - 1 && turns.slice(0, up + 1).every((id) => connected.has(id))) up++;
+  return up === s.online.up ? s : { ...s, online: { ...s.online, up } };
+}
+
+/** What a player does: turns a tile a quarter turn. */
+export interface TrailMapAct {
+  cell: number;
+  dir: 1 | -1;
+}
+
+export const TRAIL_MAP_RULES: SharedRules<TrailMapState, TrailMapAct> = {
+  sec: 0.25,
+  step(s, dt) {
+    if (s.over || !s.online || s.online.timeLeft === null) return s;
+    const timeLeft = Math.max(0, s.online.timeLeft - dt);
+    const next = { ...s, online: { ...s.online, timeLeft } };
+    return timeLeft > 0 ? next : timeUp(next);
+  },
+  act(s, a, seat) {
+    if (!canTurn(s, seat)) return s;
+    const next = turn(s, a.cell, a.dir);
+    return next === s ? s : nextUp(next);
+  },
+  over: (s) => s.over,
+};
 
 export function result(s: TrailMapState): MinigameResult {
   return passFailResult(s.order, (id) => !!s.through[id]);

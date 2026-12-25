@@ -51,6 +51,8 @@ export const TOGETHER_WORDS = {
     leave: 'LEAVE',
     hike: 'START HIKE',
     start: 'START TEST',
+    /** The Minigame Gallery with everyone here (88, section 8). TODO(wyatt): the button is Claude's call. */
+    gallery: 'GALLERY',
     empty: 'WAITING FOR A PLAYER…',
     /** DM Sans, under a dim START HIKE. */
     alone: 'Needs at least one more player.',

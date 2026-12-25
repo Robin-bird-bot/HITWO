@@ -57,7 +57,7 @@ import { GameScreen } from './ui/game/GameScreen';
 import { Stage } from './ui/stage/Stage';
 import { DebugMinigame } from './ui/debug/DebugMinigame';
 import { formatRoomCode } from './net/roomCode';
-import { onlineStore, useJoinedHike } from './ui/online/onlineStore';
+import { onlineStore, useCalled, useGalGame, useJoinedHike } from './ui/online/onlineStore';
 import { forgetWayBack, keepWayBack } from './ui/online/wayBack';
 import { cardOf, unlockedOf } from './ui/together/togetherState';
 import type { OnlineReopen } from './ui/menu/menuFlow';
@@ -257,6 +257,42 @@ function Screens({
       setScreen('game');
     });
   }, [joined]);
+  /**
+   * The Gallery with friends (88-minigames-online.md, section 8): the lobby's
+   * GALLERY goes to the Minigame Gallery with the link still up; so does
+   * everyone else in the room once someone starts a game there. Leaving it is
+   * the lobby again, and so is the host's START HIKE.
+   */
+  const [galleryStart, setGalleryStart] = useState<'pick' | 'games'>('pick');
+  const toFriends = (start: 'pick' | 'games') => {
+    onlineStore.gallery.here(true);
+    go(() => {
+      if (isTogetherHash(window.location.hash)) closeTogether();
+      setMenuIntro(false);
+      setGalleryStart(start);
+      setScreen('minigames');
+    });
+  };
+  const backToRoom = () =>
+    go(() => {
+      openTogether();
+      setMenuIntro(false);
+      setMenuStart(null);
+      setScreen('menu');
+      onlineStore.gallery.here(false);
+    });
+  const friendsGame = !!useGalGame();
+  const called = useCalled();
+  useEffect(() => {
+    if (friendsGame && screen !== 'minigames') toFriends('games');
+    // As a game starts: this device may be in the lobby.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [friendsGame]);
+  useEffect(() => {
+    if (called && screen === 'minigames') backToRoom();
+    // As the host starts a hike.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [called]);
   useEffect(() => {
     const room = onlineStore.get()?.get();
     if (!joined || !passId || !room) return;
@@ -570,6 +606,7 @@ function Screens({
           setLevel(picked);
           pack(hikers, picked);
         }}
+        onGallery={() => toFriends('pick')}
       />
     );
 
@@ -771,8 +808,10 @@ function Screens({
         <GalleryMode
           pass={active}
           dev={debugEnabled()}
+          start={galleryStart}
           onPicks={(ids) => passStore.setGalleryHikers(active.id, ids)}
-          onExit={toMenu}
+          // With a room still open, it's the lobby again (88, section 8).
+          onExit={() => (onlineStore.get() ? backToRoom() : toMenu())}
         />
       </Stage>
     );
@@ -824,6 +863,7 @@ function Screens({
         onMinigames={() =>
           go(() => {
             setMenuIntro(false);
+            setGalleryStart('pick');
             setScreen('minigames');
           })
         }

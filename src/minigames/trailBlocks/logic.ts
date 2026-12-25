@@ -30,15 +30,21 @@
  * together, in line order). When the last of a player's chunks runs out, the
  * swing plays out, then the game stands still until the handoff's CONTINUE
  * and the next player's first hiker swings on.
+ *
+ * **Online** (88-minigames-online.md, section 2): everyone has their own
+ * board for their own hikers, the same pieces from the seed (`Parts`), and
+ * the others' play on small live copies in the top corners (`copyBoxes`).
  */
 import { BALANCE } from '../../config/balance';
 import { nextFloat, seedRng } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { coopOrder, newRun, sideNow, sideOf, type CoopRun, type Side } from '../coop';
 import { passingResult } from '../passing';
+import type { SharedRules } from '../shared';
 import type { MinigameResult, Tier } from '../types';
 
 const B = BALANCE.minigames.trailBlocks;
+const COPIES = BALANCE.online.minigames.trailBlocks;
 
 export type { Tier };
 export type Version = 'chop' | 'rockslide' | 'river' | 'animals';
@@ -88,6 +94,9 @@ export interface TrailBlocksState {
   coop?: CoopRun;
   /** Pass and play: a new part's handoff waits for the last swing to play out. */
   passing?: true;
+  /** Online: how many other players' boards show beside this one, and whether the button is down. */
+  others?: number;
+  holding?: boolean;
   rng: RngState;
 }
 
@@ -98,17 +107,37 @@ const passFor = (rng: RngState, version: Version, tier: Tier): number => {
   return a + nextFloat(rng) * (b - a);
 };
 
-/** Animals: somewhere new for the ring, clear of the HUD and the whistle. */
-function newRing(rng: RngState, tier: Tier): { x: number; y: number } {
+/** The scene a copy shows: all of it above the bottom panel. */
+export const COPY_SCENE = { w: 320, h: 196 } as const;
+
+/** Online: where the others' small live copies are (scene units), and how small, in seat order. */
+export function copyBoxes(
+  others: number,
+): { x: number; y: number; w: number; h: number; scale: number }[] {
+  const at = COPIES.copies[others];
+  if (!at) return [];
+  const { scale } = at;
+  const w = COPY_SCENE.w * scale;
+  const h = COPY_SCENE.h * scale;
+  const xs = [at.x, COPY_SCENE.w - at.x - w, at.x + w + COPIES.gap];
+  return xs.slice(0, others).map((x) => ({ x, y: COPIES.top, w, h, scale }));
+}
+
+/** Animals: somewhere new for the ring, clear of the HUD, the whistle and (online) the others' copies. */
+function newRing(rng: RngState, tier: Tier, others = 0): { x: number; y: number } {
   const A = B.animals;
   const reach = A.ring.r + A.thickness[tier] / 2 + A.weakReach;
   const t = A.tool;
+  const copies = copyBoxes(others);
   for (let tries = 0; tries < 60; tries++) {
     const x = A.area.x[0] + nextFloat(rng) * (A.area.x[1] - A.area.x[0]);
     const y = A.area.y[0] + nextFloat(rng) * (A.area.y[1] - A.area.y[0]);
     const clearHud = y - reach >= A.hudBottom;
     const clearTool = x + reach <= t.x || y + reach <= t.y || x - reach >= t.x + t.w;
-    if (clearHud && clearTool) return { x, y };
+    const clearCopies = copies.every(
+      (c) => x + reach <= c.x || x - reach >= c.x + c.w || y - reach >= c.y + c.h,
+    );
+    if (clearHud && clearTool && clearCopies) return { x, y };
   }
   return { x: A.ring.x, y: A.ring.y + 20 };
 }
@@ -147,6 +176,8 @@ export function newTrailBlocks(
     snacks?: number;
     /** Pass and play (72, section 7.3): each hiker's player; the chunks are split between them. */
     coop?: Readonly<Record<string, Side>>;
+    /** Online: how many other players have a board of their own. */
+    others?: number;
   },
   order0: readonly string[],
   seed: number,
@@ -179,8 +210,9 @@ export function newTrailBlocks(
     zone: newZone(rng, options.tier),
     spots: newSpots(rng, options.tier),
     circle: 0,
-    ring: newRing(rng, options.tier),
+    ring: newRing(rng, options.tier, options.others),
     swings: 0,
+    ...(options.others ? { others: options.others } : {}),
     ...(options.coop ? { coop: newRun(options.coop, order.length, order, {}) } : {}),
     rng,
   };
@@ -414,7 +446,8 @@ function land(
 function moveOn(s: TrailBlocksState): TrailBlocksState {
   const rng = [...s.rng] as RngState;
   if (s.version === 'rockslide') return { ...s, rng, held: 0, zone: newZone(rng, s.tier) };
-  if (s.version === 'animals') return { ...s, rng, circle: 0, ring: newRing(rng, s.tier) };
+  if (s.version === 'animals')
+    return { ...s, rng, circle: 0, ring: newRing(rng, s.tier, s.others) };
   return s;
 }
 
@@ -511,3 +544,17 @@ export function result(s: TrailBlocksState): MinigameResult {
   const costs = Object.fromEntries(s.ranOut.map((id) => [id, { energy: B.ranOutEnergy }]));
   return passingResult(s.order, s.tier, s.phase === 'cleared' ? s.order : [], costs);
 }
+
+/** What a player can do on their own board (88, section 2): swing, or (the Rockslide) hold and let go. */
+export type TrailBlocksAct = { swing: true } | { hold: boolean };
+export const TRAIL_BLOCKS_RULES: SharedRules<TrailBlocksState, TrailBlocksAct> = {
+  sec: 1 / 120,
+  step: (s, dt) => tick(s, dt, !!s.holding),
+  act: (s, a) => {
+    if ('swing' in a) return press(s);
+    if (s.version !== 'rockslide' || !!s.holding === a.hold) return s;
+    const next = { ...s, holding: a.hold };
+    return a.hold ? next : release(next);
+  },
+  over: (s) => s.phase === 'cleared' || s.phase === 'out',
+};

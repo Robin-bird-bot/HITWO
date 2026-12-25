@@ -54,12 +54,20 @@
  *   counters, so only the next player's colors are in the café; the game
  *   stands still until the handoff's CONTINUE; the kitchen (the tray, the
  *   brewers, the chef) goes on as it was.
+ * - **Online** (88-minigames-online.md, section 3): everyone works the one
+ *   shift, all of it, each player with their first hiker, their own tray and
+ *   their own E (`servers`). The brewers, the counters and the misses are
+ *   shared, and patrons in every color come in, a little more often with
+ *   more players. Hikers pass through each other; the chef waits for anyone
+ *   in his way. A player's hikers count together, as in pass and play.
  *
  * Pure and seeded.
  */
 import { BALANCE } from '../../config/balance';
 import { int, nextFloat, seedRng, shuffle } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
+import { seatsIn } from '../online';
+import type { SharedRules } from '../shared';
 import type { MinigameResult, Tier, Win } from '../types';
 import { addPrize, someResources, winsResult, type Prize } from '../prizes/prizes';
 import { RESOURCES } from '../../content/resources';
@@ -67,6 +75,7 @@ import { cutPart, inPart, newRun, partIndexAt, teamsOf, type CoopRun, type Side 
 
 const CC = BALANCE.minigames.cocoaCounter;
 const PZ = BALANCE.minigames.prizes;
+const ONLINE = BALANCE.online.minigames.cocoaCounter;
 
 // ── The room, in scene units (320 × 240; the mock-ups' pixels) ─────────────
 
@@ -349,6 +358,12 @@ export interface Chef {
   facing: -1 | 1;
 }
 
+/** Online: what's one player's own: their hiker in the kitchen, their tray and their E. */
+export type Server = Pick<
+  CocoaCounterState,
+  'server' | 'x' | 'y' | 'dir' | 'goal' | 'via' | 'facing' | 'holding' | 'tray'
+>;
+
 export interface CocoaCounterState {
   tier: Tier;
   counters: number;
@@ -418,7 +433,37 @@ export interface CocoaCounterState {
    */
   partMisses?: { from: number; extra: number };
   rng: RngState;
+  /** Online: each player's, by seat (the same fields above aren't used; see `viewOf`). */
+  servers?: Readonly<Record<number, Server>>;
 }
+
+/** What's a player's own in a game seen as theirs (`viewOf`). */
+const ownOf = (s: CocoaCounterState): Server => ({
+  server: s.server,
+  x: s.x,
+  y: s.y,
+  dir: s.dir,
+  goal: s.goal,
+  via: s.via,
+  facing: s.facing,
+  holding: s.holding,
+  tray: s.tray,
+});
+
+/** The game as one player has it: online, with their hiker and their tray. */
+export const viewOf = (s: CocoaCounterState, seat: number): CocoaCounterState =>
+  s.servers?.[seat] ? { ...s, ...s.servers[seat] } : s;
+
+/** What a player's own view came to, back in everyone's game. */
+const putBack = (s: CocoaCounterState, seat: number, v: CocoaCounterState): CocoaCounterState => ({
+  ...v,
+  ...ownOf(s),
+  servers: { ...s.servers, [seat]: ownOf(v) },
+});
+
+/** Everyone in the kitchen: the one hiker, or online each player's. */
+export const viewsOf = (s: CocoaCounterState): CocoaCounterState[] =>
+  s.servers ? Object.keys(s.servers).map((seat) => viewOf(s, Number(seat))) : [s];
 
 /** Mugs a brewer holds at a tier. */
 export const holdsAt = (tier: Tier): number => CC.holds[tier];
@@ -496,6 +541,8 @@ export function newCocoaCounter(
     extraLives?: number;
     /** Pass and play (72, section 7.3): each hiker's player; the shift is split between them. */
     coop?: Readonly<Record<string, Side>>;
+    /** Online: each hiker's player's seat. */
+    seats?: Readonly<Record<string, number>>;
   },
   order: readonly string[],
   seed: number,
@@ -516,7 +563,7 @@ export function newCocoaCounter(
   const run = options.coop ? newRun(options.coop, shiftSec, order) : undefined;
   const crew = playing({ order, coop: run });
   const extra = options.extraLives ?? 0;
-  return {
+  const s: CocoaCounterState = {
     tier: options.tier,
     counters: t.counters,
     kinds,
@@ -556,6 +603,16 @@ export function newCocoaCounter(
       : {}),
     rng,
   };
+  const { seats } = options;
+  if (!seats) return s;
+  // Online: each player's first hiker, side by side from where a shift starts.
+  const servers = Object.fromEntries(
+    seatsIn(seats).map((seat, k) => [
+      seat,
+      { ...ownOf(s), server: order.find((id) => seats[id] === seat), x: s.x + k * ONLINE.apart },
+    ]),
+  );
+  return { ...s, teams: teamsOf(order, seats), servers };
 }
 
 /**
@@ -821,9 +878,9 @@ function walkStep(
 
 /**
  * The chef stands his time at a spot, then walks to another (any but this
- * one); he waits rather than walk into the hiker.
+ * one); he waits rather than walk into a hiker.
  */
-function chefStep(c: Chef, hiker: Point, dt: number, rng: RngState): Chef {
+function chefStep(c: Chef, hikers: readonly Point[], dt: number, rng: RngState): Chef {
   const places = CHEF_SPOTS;
   if (c.wait > 0) {
     const wait = c.wait - dt;
@@ -837,7 +894,7 @@ function chefStep(c: Chef, hiker: Point, dt: number, rng: RngState): Chef {
   const d = Math.hypot(to.x - c.x, to.y - c.y);
   const p =
     d <= step ? to : { x: c.x + ((to.x - c.x) / d) * step, y: c.y + ((to.y - c.y) / d) * step };
-  if (inChef(hiker.x, hiker.y, p)) return c;
+  if (hikers.some((h) => inChef(h.x, h.y, p))) return c;
   const facing = p.x > c.x + 1e-6 ? 1 : p.x < c.x - 1e-6 ? -1 : c.facing;
   if (d <= step) return { ...c, x: to.x, y: to.y, wait: standFor(rng), facing };
   return { ...c, x: p.x, y: p.y, facing };
@@ -920,6 +977,8 @@ function dealColor(
  * right (in pass and play, each wins their team's step).
  */
 function endShift(s: CocoaCounterState): CocoaCounterState {
+  const still = { dir: { x: 0, y: 0 }, goal: null, via: null, holding: false } as const;
+  const servers = Object.entries(s.servers ?? {}).map(([seat, o]) => [seat, { ...o, ...still }]);
   const rng: RngState = [...s.rng];
   const wins = Object.fromEntries(
     s.order.map((id) => [id, winFor(teamServed(s, id), s.tier, rng, s.pool, teamOf(s, id).length)]),
@@ -930,12 +989,23 @@ function endShift(s: CocoaCounterState): CocoaCounterState {
     wins,
     shiftOver: true,
     endTime: s.time,
-    dir: { x: 0, y: 0 },
-    goal: null,
-    via: null,
-    holding: false,
+    ...still,
+    ...(s.servers ? { servers: Object.fromEntries(servers) as Record<number, Server> } : {}),
   };
 }
+
+/** Everyone in the kitchen walks. */
+function walkAll(s: CocoaCounterState, dt: number): CocoaCounterState {
+  if (!s.servers) return { ...s, ...walkStep(s, dt) };
+  const servers = Object.fromEntries(
+    Object.entries(s.servers).map(([seat, o]) => [seat, { ...o, ...walkStep({ ...s, ...o }, dt) }]),
+  );
+  return { ...s, servers };
+}
+
+/** How many times as often patrons come in: more with more players online. */
+const oftener = (s: CocoaCounterState): number =>
+  s.servers ? 1 + ONLINE.moreOften * (Object.keys(s.servers).length - 1) : 1;
 
 export function tick(s0: CocoaCounterState, dt: number): CocoaCounterState {
   // Pass and play: still while the device passes.
@@ -949,14 +1019,15 @@ export function tick(s0: CocoaCounterState, dt: number): CocoaCounterState {
   let { ids, nextIn, deck } = s;
 
   // The hiker walks; then the chef (who waits for them if they're in his way).
-  const moved: CocoaCounterState = { ...s, ...walkStep(s, dt) };
-  const chef = moved.chef ? chefStep(moved.chef, moved, dt, rng) : null;
+  const moved = walkAll(s, dt);
+  const here = viewsOf(moved);
+  const chef = moved.chef ? chefStep(moved.chef, here, dt, rng) : null;
 
   // Dry brewers brew a new batch, faster where E is held; done, they're full again.
-  const boosted = boostedBrewer(moved);
+  const boosted = here.map(boostedBrewer);
   const brewers = s.brewers.map((b) => {
     if (b.fill > 0) return b;
-    const brew = b.brew + (dt / CC.batchSec) * (b.kind === boosted ? CC.heldTimes : 1);
+    const brew = b.brew + (dt / CC.batchSec) * (boosted.includes(b.kind) ? CC.heldTimes : 1);
     return brew >= 1 ? { ...b, fill: s.holds, brew: 0 } : { ...b, brew };
   });
 
@@ -994,7 +1065,7 @@ export function tick(s0: CocoaCounterState, dt: number): CocoaCounterState {
         t: 0,
       });
     }
-    nextIn = t.every[0] + nextFloat(rng) * (t.every[1] - t.every[0]);
+    nextIn = (t.every[0] + nextFloat(rng) * (t.every[1] - t.every[0])) / oftener(s);
   }
 
   // Patrons walk toward the rail; the served sip, then walk back out.
@@ -1077,3 +1148,38 @@ export function tick(s0: CocoaCounterState, dt: number): CocoaCounterState {
 }
 
 export const result = (s: CocoaCounterState): MinigameResult => winsResult(s.order, s.wins);
+
+/**
+ * What a player does: E down or up; a quick press that only takes a mug, or
+ * only slides one; a walk to a spot (its index) or a point; or the way their
+ * keys walk them.
+ */
+export type CocoaAct =
+  | 'press'
+  | 'release'
+  | 'take'
+  | 'slide'
+  | { to: number | Point }
+  | { walk: readonly [-1 | 0 | 1, -1 | 0 | 1] };
+
+/** Does something with the hiker of a game seen as theirs (`viewOf`). */
+export function actAs(s: CocoaCounterState, a: CocoaAct): CocoaCounterState {
+  if (a === 'press') return press(s);
+  if (a === 'release') return release(s);
+  if (a === 'take' || a === 'slide') return eDoes(s) === a ? release(press(s)) : s;
+  if ('walk' in a) return move(s, a.walk[0], a.walk[1]);
+  return typeof a.to === 'number' ? walkToSpot(s, a.to) : walkTo(s, a.to.x, a.to.y);
+}
+
+export const COCOA_COUNTER_RULES: SharedRules<CocoaCounterState, CocoaAct> = {
+  sec: 1 / 120,
+  step: tick,
+  act(s, a, seat) {
+    if (!s.servers) return actAs(s, a);
+    if (!s.servers[seat]) return s;
+    const v = viewOf(s, seat);
+    const out = actAs(v, a);
+    return out === v ? s : putBack(s, seat, out);
+  },
+  over: (s) => s.over,
+};

@@ -87,8 +87,54 @@ Every new word. Edit Undo in capitals unless it says DM Sans. `{NAME}` is a play
 | Watching | `{NAME} IS PLAYING` |
 | A result came from the bot | DM Sans, on the end screen: {NAME}'s result came in late, so the bot finished for them. |
 | The Gallery toggle | `PLAY TOGETHER` |
+| The lobby's button to the Gallery (Claude's call: the spec has no way there) | `GALLERY` |
 | A co-op game without a link | `PLAY TOGETHER TO TRY` |
 | Spooky Ghost!'s and Squirrel Theft's bars | `{NAME}'S SANITY` · `{NAME}'S HAPPY` |
+| Abandoned Ranger Station's cameras (Claude's call: the spec has none) TODO(wyatt) | `YOU'RE ON THE CAMERAS` · `CAM {N}` · `OUT` · `HOLD TO FIX` · `HONEY` · `HONEY {SECONDS}` · `AREA {N}` · `WATCHING THE CAMERAS` |
+| Its hint line, on a computer | `CLICK A ROOM TO LOOK. HOLD ON A CAMERA THAT'S OUT TO FIX IT. HONEY DRAWS THE BEARS THERE.` |
+| On a phone, whose buttons are `HONEY` and `FIX` | `TAP A ROOM TO LOOK · HOLD FIX WHEN ITS CAMERA IS OUT · HONEY DRAWS THE BEARS THERE` |
+| Fallen Branch's hint line, two to a saw (Claude's call) TODO(wyatt) | `PRESS {A OR D} IN TIME, IN TURN WITH THE OTHER HANDLE. CUT EVERYONE'S LOG.` · on a phone `SWIPE OR PRESS SAW, IN TURN WITH THE OTHER HANDLE. CUT EVERYONE'S LOG.` |
+
+### How each game is played together
+
+One rule line, first under How to play, tagged `TOGETHER` (Claude's words, in `src/minigames/popups/together.ts`). TODO(wyatt)
+
+| Game | Line |
+| --- | --- |
+| Side by side | Everyone plays at once, each with their own hikers. |
+| Watched | You play your own hikers' turns, and watch the others'. |
+| Dodge | Each player has a hiker in the box, all at once. |
+| Crossing | Each player crosses with a hiker of their own, all at once. |
+| Train! | Each player runs with a hiker of their own, all at once. |
+| Rafting | Each player paddles on one side of the raft. |
+| Camp Cleanup | Each player steers a line of their own hikers. Everyone still needs their bags. |
+| Line-Off | Each player steers a line of their own hikers, and theirs has to be longer than the ants'. |
+| Trail Blocks | Each player clears a way of their own. |
+| Whaccoon! | One raccoon, one whack: the first to whack it gets it. |
+| Fallen Branch | You share a saw: one pulls left, one pulls right. (2 players) · Two players share a saw: one pulls left, one pulls right. (3 or 4) |
+| Ember Watch | Everyone throws, in every wave. |
+| Campfire Sing-Along | Everyone sings at once, each with their own notes. |
+| Leaf Raker | Each player has a rake of their own. |
+| Sleeping Bear | Everyone sneaks past at the same time. |
+| Berry Patch | Each player picks with a hiker of their own, all at once. |
+| Corral | Each player lays rope with a hiker of their own, all at once. |
+| Cocoa Counter | Each player has a hiker and a tray of their own. |
+| Spooky Ghost! | Each player has a smaller light and their own sanity. Anyone can find anyone's mittens. |
+| Floor Is Lava | Each player climbs with a hiker of their own, all at once. |
+| Bountiful Ranger Station | Each player searches with a hiker of their own, all at once. |
+| Abandoned Ranger Station | One of you searches with only a small light. The other watches the cameras, and puts honey out to draw the bears. (2 players) · Two of you search with only a small light. The rest watch the cameras, and put honey out to draw the bears. (3 or 4) |
+| Traildle | Everyone guesses, whoever's pair it is. The guesses are split between you. |
+| Fake Trail Signs | Each player has a rule only they can see, and real signs follow all of them. |
+| Memory Puzzle | The picks go round the players, one card each, so a match takes two of you. |
+| Find the Object | Anyone can find anything. |
+| Leaf Search | Anyone can find anyone's mitten. |
+| Remember the Path | You walk your own hikers' paths. Everyone can see them. |
+| Trail Map | You turn the tiles while your hiker's up. |
+| Picture Puzzle | Anyone can move a piece. One that someone's holding is theirs until they let go. |
+| Cracked Pots | Anyone can move a piece. One that someone's holding is theirs until they let go. |
+| Pack It Up | Anyone can move a piece. One that someone's holding is theirs until they let go. |
+| Minefield | Turns go round the players, one square each. |
+| Safari | The questions go round the players. |
 
 ## 89. Co-op games and pair tiles
 

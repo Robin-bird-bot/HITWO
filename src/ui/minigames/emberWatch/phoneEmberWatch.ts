@@ -34,4 +34,5 @@ export const EMBER_MARK_HALF = 8;
 export const EMBER_AIM_BOX: AimBox = { ...AIM_FIELD, y0: HUD_BOTTOM + EMBER_MARK_HALF };
 
 /** THROW: water at the aim, if the game's wait between throws allows. */
-export const throwAtAim = (s: EmberWatchState): EmberWatchState => throwAt(s, s.aim.x, s.aim.y);
+export const throwAtAim = (s: EmberWatchState, seat = 0): EmberWatchState =>
+  throwAt(s, s.aim.x, s.aim.y, seat);

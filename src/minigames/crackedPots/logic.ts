@@ -14,13 +14,19 @@
  * - **The clock:** seconds per shard × the round's shards, plus a little
  *   each time a shard snaps in. A whole pot in time passes its hiker;
  *   unfinished pots fail when the clock runs out.
+ * - **Online** (88-minigames-online.md, section 6): the same rounds, and
+ *   everyone moves the shards at once, one in each player's hand
+ *   (`online.hands`). Nobody can take a shard that's in someone's hand.
  *
  * Pure and seeded. Positions are scene units (320 × 240): a pot pixel is one unit.
  */
 import { BALANCE } from '../../config/balance';
 import { nextFloat, seedRng, shuffle } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
+import { heldByOther, withHand, type Hands, type InHand } from '../hands';
 import { passFailResult } from '../lineup';
+import { seatsIn } from '../online';
+import type { SharedRules } from '../shared';
 import type { MinigameResult, Tier } from '../types';
 import { POT_MASKS, type PotMask } from './masks';
 
@@ -64,6 +70,11 @@ export interface Pot {
   done: boolean;
 }
 
+/** A shard in a player's hand: where its top-left is now. */
+export interface HeldShard extends InHand {
+  at: Point;
+}
+
 export interface CrackedPotsOptions {
   tier: Tier;
   /** Testing: shards per pot ("auto": the tier's); crack lines (auto: up to Tier I). */
@@ -72,6 +83,8 @@ export interface CrackedPotsOptions {
   /** Prepare: more time each round; shards of each pot glued in place before the start. */
   extraSec?: number;
   glued?: number;
+  /** Online: each hiker's player's seat. */
+  seats?: Readonly<Record<string, number>>;
 }
 
 export type CrackedPhase = 'play' | 'between' | 'over';
@@ -96,6 +109,8 @@ export interface CrackedPotsState {
   lastDrop: { id: number; snapped: boolean; at: number } | null;
   time: number;
   over: boolean;
+  /** Online: the players in it (their seats), and what's in their hands. */
+  online?: { seats: number[]; hands: Hands<HeldShard> };
   rng: RngState;
 }
 
@@ -377,6 +392,7 @@ export function newCrackedPots(
     lastDrop: null,
     time: 0,
     over: order.length === 0,
+    ...(options.seats ? { online: { seats: seatsIn(options.seats), hands: {} } } : {}),
     rng: seedRng(seed),
   };
   return s.over ? { ...s, phase: 'over' } : startRound(s, 0);
@@ -389,7 +405,13 @@ export const playing = (s: CrackedPotsState): string[] => s.rounds[s.round] ?? [
 function endRound(s: CrackedPotsState): CrackedPotsState {
   const results = { ...s.results };
   for (const p of s.pots) results[p.owner] = p.done ? 'passed' : 'failed';
-  return { ...s, results, phase: 'between', breakLeft: C.breakSec };
+  return {
+    ...s,
+    results,
+    phase: 'between',
+    breakLeft: C.breakSec,
+    ...(s.online ? { online: { ...s.online, hands: {} } } : {}),
+  };
 }
 
 /**
@@ -433,6 +455,46 @@ export function tick(s: CrackedPotsState, dt: number): CrackedPotsState {
   if (timeLeft > 0) return { ...s, time, timeLeft };
   return endRound({ ...s, time, timeLeft: 0 });
 }
+
+/** Online: the shard in a player's hand. */
+export const handOf = (s: CrackedPotsState, seat: number): HeldShard | null =>
+  s.online?.hands[seat] ?? null;
+
+/** Whether a player can pick a shard up: it's loose, and in nobody else's hand. */
+export function canGrab(s: CrackedPotsState, id: number, seat: number): boolean {
+  if (s.phase !== 'play' || s.over || !s.online?.seats.includes(seat)) return false;
+  const shard = s.shards.find((x) => x.id === id);
+  return !!shard && !shard.placed && !heldByOther(s.online.hands, id, seat);
+}
+
+/**
+ * What a player does (88, section 6): online they pick a shard up and move
+ * it, and then (all there is on one device) drop it. `at` is its top-left.
+ */
+export interface CrackedPotsAct {
+  k: 'grab' | 'move' | 'drop';
+  id: number;
+  at: Point;
+}
+
+function act(s: CrackedPotsState, a: CrackedPotsAct, seat: number): CrackedPotsState {
+  if (!s.online) return a.k === 'drop' ? drop(s, a.id, a.at) : s;
+  const holds = (h: HeldShard | null): CrackedPotsState => ({
+    ...s,
+    online: { ...s.online!, hands: withHand(s.online!.hands, seat, h) },
+  });
+  if (a.k === 'grab') return canGrab(s, a.id, seat) ? holds({ id: a.id, at: a.at }) : s;
+  // A late one never moves the next shard.
+  if (handOf(s, seat)?.id !== a.id) return s;
+  return a.k === 'move' ? holds({ id: a.id, at: a.at }) : drop(holds(null), a.id, a.at);
+}
+
+export const CRACKED_POTS_RULES: SharedRules<CrackedPotsState, CrackedPotsAct> = {
+  sec: 1 / 60,
+  step: tick,
+  act,
+  over: (s) => s.over,
+};
 
 export const placedOf = (s: Pick<CrackedPotsState, 'shards'>, owner: string): number =>
   s.shards.filter((x) => x.owner === owner && x.placed).length;

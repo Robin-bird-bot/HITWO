@@ -455,6 +455,19 @@ export function ChallengePopup({
     );
   }
 
+  const start = (
+    <button
+      type="button"
+      className={styles.start}
+      onClick={onStart}
+      autoFocus
+      // START powers the GPS on with its own sound.
+      data-sound={ready ? 'confirm' : skip ? undefined : 'none'}
+      {...(ready ? { disabled: ready.off, 'aria-pressed': ready.pressed, 'data-small': '' } : {})}
+    >
+      {ready ? ready.label : skip ? 'SKIP IT' : 'START'}
+    </button>
+  );
   return (
     <div className={styles.backdrop}>
       <section
@@ -580,36 +593,16 @@ export function ChallengePopup({
                 </button>
               )}
             </div>
-          ) : testMode && onBack ? (
+          ) : onBack ? (
             // The Gallery and testing: a way back without playing (50, section 1.1).
             <span className={styles.buttons}>
               <button type="button" className={styles.secondary} onClick={onBack}>
                 {backLabel}
               </button>
-              <button
-                type="button"
-                className={styles.start}
-                onClick={onStart}
-                autoFocus
-                data-sound={skip ? undefined : 'none'}
-              >
-                {skip ? 'SKIP IT' : 'START'}
-              </button>
+              {start}
             </span>
           ) : (
-            <button
-              type="button"
-              className={styles.start}
-              onClick={onStart}
-              autoFocus
-              // START powers the GPS on with its own sound.
-              data-sound={ready ? 'confirm' : skip ? undefined : 'none'}
-              {...(ready
-                ? { disabled: ready.off, 'aria-pressed': ready.pressed, 'data-small': '' }
-                : {})}
-            >
-              {ready ? ready.label : skip ? 'SKIP IT' : 'START'}
-            </button>
+            start
           )}
         </div>
 

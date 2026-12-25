@@ -18,6 +18,10 @@
  *   real signs and fake signs possible (checked against a seeded pool of
  *   random signs): when its condition is true, some signs follow every
  *   rule, and some break only the new one.
+ * - **Online** each player has rules of their own (88-minigames-online.md,
+ *   section 6), so every rule has to keep mattering, not only the newest:
+ *   `newTeamRule` checks that some signs break only it, for each of them. A
+ *   rule goes between devices as the dice it was rolled with (`ruleFrom`).
  *
  * Pure and seeded.
  */
@@ -432,6 +436,19 @@ export function workable(rules: readonly Rule[], rule: Rule, pool: readonly Sign
   return false;
 }
 
+/** Rolls a condition and a requirement (they may not go together). */
+function rollRule(rng: RngState, tier: Tier): Rule {
+  const { conds, reqs } = pools(tier);
+  const cond = pick(rng, conds)(rng);
+  const req = pick(rng, reqs)(rng);
+  return { cond, req, text: `IF ${cond.text}, ${req.text}.` };
+}
+
+/** Whether a rolled rule is about two different topics, and not in play already. */
+const isFresh = (rules: readonly Rule[], { cond, req, text }: Rule): boolean =>
+  !req.topics.some((t) => cond.topics.includes(t)) &&
+  !rules.some((r) => r.text === text || (r.cond.id === cond.id && r.req.id === req.id));
+
 /**
  * A new rule for the tier: a condition and a requirement about different
  * topics, not already in play, that keeps real and fake signs possible.
@@ -443,16 +460,63 @@ export function newRule(
   rules: readonly Rule[],
   pool: readonly Sign[],
 ): Rule | null {
-  const { conds, reqs } = pools(tier);
   for (let k = 0; k < 400; k++) {
-    const cond = pick(rng, conds)(rng);
-    const req = pick(rng, reqs)(rng);
-    if (req.topics.some((t) => cond.topics.includes(t))) continue;
-    const text = `IF ${cond.text}, ${req.text}.`;
-    if (rules.some((r) => r.text === text || (r.cond.id === cond.id && r.req.id === req.id)))
-      continue;
-    const rule = { cond, req, text };
-    if (workable(rules, rule, pool)) return rule;
+    const rule = rollRule(rng, tier);
+    if (isFresh(rules, rule) && workable(rules, rule, pool)) return rule;
+  }
+  return null;
+}
+
+// ── Online: rules of each player's own ──────────────────────────────────────
+
+/** The rules made from dice so far (a rule is made of functions, which can't be sent). */
+const rolled = new Map<string, Rule>();
+
+/** The rule these dice roll: the same on every device. */
+export function ruleFrom(tier: Tier, dice: RngState): Rule {
+  const key = `${tier}:${dice.join()}`;
+  let rule = rolled.get(key);
+  if (!rule) {
+    rule = rollRule([...dice] as RngState, tier);
+    if (rolled.size > 200) rolled.clear();
+    rolled.set(key, rule);
+  }
+  return rule;
+}
+
+/**
+ * A new rule that leaves every rule mattering: for each one in play, the new
+ * one too, some signs make its condition true and follow them all, and some
+ * break it and nothing else (`F.minOfEach` of each in the pool). Returns its
+ * dice, or null if none can be found.
+ */
+export function newTeamRule(
+  rng: RngState,
+  tier: Tier,
+  rules: readonly Rule[],
+  pool: readonly Sign[],
+): RngState | null {
+  // Signs that break two rules already are no use to any of them.
+  const useful = pool.flatMap((sign) => {
+    const b = broken(rules, sign);
+    return b.length > 1
+      ? []
+      : [{ sign, breaks: b[0] ?? null, on: rules.map((r) => r.cond.test(sign)) }];
+  });
+  for (let k = 0; k < 400; k++) {
+    const dice = [...rng] as RngState;
+    const rule = rollRule(rng, tier);
+    if (!isFresh(rules, rule)) continue;
+    const real = Array.from({ length: rules.length + 1 }, () => 0);
+    const only = Array.from({ length: rules.length + 1 }, () => 0);
+    for (const { sign, breaks, on } of useful) {
+      const applies = rule.cond.test(sign);
+      const ok = !applies || rule.req.test(sign);
+      if (ok && breaks !== null) only[breaks]!++;
+      else if (ok) [...on, applies].forEach((yes, i) => yes && real[i]!++);
+      else if (breaks === null) only[rules.length]!++;
+    }
+    if ([...real, ...only].every((n) => n >= F.minOfEach)) return dice;
   }
   return null;
 }

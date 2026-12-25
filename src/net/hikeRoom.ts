@@ -3,11 +3,15 @@
  * messages to and from this device's copy in the game store. The host starts
  * it once the hike is made (or opened again); a joiner's starts by itself
  * when the whole hike arrives.
+ *
+ * With no hike on, it runs the Gallery with friends (88, section 8): the host
+ * keeps the game that's on, whose frame goes round like a hike's.
  */
 import { BALANCE } from '../config/balance';
 import type { PlayerIndex } from '../engine/coop';
 import type { Action } from '../engine/types';
 import type { GameStore } from '../store/gameStore';
+import { dealHikers, galHike, type GalGame, type GalPick } from './gallery';
 import { hostSync, joinerSync, type HostSync, type JoinerSync } from './hikeSync';
 import {
   goDue,
@@ -51,6 +55,17 @@ export interface HikeRoom {
     live(kind: LiveKind, data: unknown): void;
     onLive(fn: LiveListener): () => void;
   };
+  /** The Gallery with friends (88, section 8), while everyone's in the lobby. */
+  gallery: {
+    /** The game that's on for everyone, or none. `subscribe` above says when it changes. */
+    get(): GalGame | null;
+    /** This player's hikers, for the next game. */
+    picks(ids: readonly string[]): void;
+    /** Starts a game on every device. Nothing, with no one else here or a game already on. */
+    play(pick: GalPick): void;
+    /** It's over, or someone stopped it: it closes on every device. */
+    stop(): void;
+  };
   /** Leaves the hike (a joiner's copy goes with it). */
   stop(): void;
 }
@@ -76,9 +91,24 @@ export function hikeRoom({
     for (const fn of [...watching]) fn();
   };
   const liveFns = new Set<LiveListener>();
+  const amHost = () => session.get().role === 'host';
+  // ── The Gallery with friends ──
+  let gal: GalGame | null = null;
+  let galN = 0;
+  /** The joiners' hikers from Who's Playing?, by link (the host's to know): seats move up in the lobby. */
+  const picks = new Map<number, readonly string[]>();
+  let myPicks: readonly string[] = [];
+  const setGal = (next: GalGame | null) => {
+    if (next === gal) return;
+    gal = next;
+    frame = null;
+    for (const fn of [...watching]) fn();
+  };
+  /** The minigame that's open on this device: the Gallery's, or the hike's challenge. */
+  const mgNow = (): MgHike | null => (gal ? galHike(gal) : mgHikeOf(copy.get()));
   /** The host: the open challenge, and who can't be waited for to start it. */
   const openNow = (): MgHike | null => {
-    const hike = mgHikeOf(copy.get());
+    const hike = mgNow();
     if (!hike) return null;
     const away = session.get().seats.flatMap((x, i) => (x.away || x.gone ? [i] : []));
     return { ...hike, away };
@@ -120,15 +150,58 @@ export function hikeRoom({
     if (hike?.id === frame.id) say(started(frame, hike), hike);
     else setFrame(null);
   };
+  /** The host: a game for everyone, with everyone's own hikers. */
+  const galPlay = (pick: GalPick) => {
+    const s = session.get();
+    const here = s.seats.length > 1 && s.seats.every((x, i) => i === 0 || x.conn !== null);
+    if (gal || s.screen !== 'lobby' || !here) return;
+    galN += 1;
+    const seed = Math.floor(Math.random() * 2 ** 31);
+    const next: GalGame = {
+      ...pick,
+      id: `gallery:${galN}:${seed}`,
+      seed,
+      players: s.seats.map((x) => ({ name: x.card.name, colorId: x.card.colorId })),
+      turns: dealHikers(
+        s.seats.map((x, i) => (i === 0 ? myPicks : (picks.get(x.conn ?? -1) ?? []))),
+      ),
+    };
+    setGal(next);
+    session.toAll({ t: 'gal', game: next });
+  };
+  const galStop = () => {
+    if (!gal) return;
+    if (!amHost()) {
+      session.send(0, { t: 'galStop' });
+      return;
+    }
+    setGal(null);
+    session.toAll({ t: 'gal', game: null });
+  };
+  /** The room changed: a game goes with anyone who's gone, and a joiner's picks go to a new host. */
+  let told: number | null = null;
+  const galAfter = () => {
+    const s = session.get();
+    if (gal && (s.screen !== 'lobby' || s.seats.length !== gal.players.length)) {
+      if (s.role === 'host') galStop();
+      else setGal(null);
+    }
+    if (s.role === 'joiner' && s.screen === 'lobby' && s.conn !== null) {
+      if (told === s.conn) return;
+      told = s.conn;
+      session.send(0, { t: 'galHikers', ids: [...myPicks] });
+    } else told = null;
+  };
   /** Something mid-game: the host passes a joiner's on to the other joiners. */
   const hearLive = (msg: Extract<Msg, { t: 'mgLive' }>, seat: number) => {
     if (msg.id !== frame?.id) return;
-    if (host) {
+    // (What they did in a shared game is only the host's to hear: it tells everyone in order.)
+    if (amHost() && msg.k !== 'act') {
       session.get().seats.forEach((x, i) => {
         if (x.conn !== null && i !== seat) session.send(i, { ...msg, p: seat });
       });
     }
-    const from = host ? seat : (msg.p ?? 0);
+    const from = amHost() ? seat : (msg.p ?? 0);
     const at = Date.now();
     for (const fn of [...liveFns]) fn(msg.k, msg.d, from, at);
   };
@@ -162,15 +235,24 @@ export function hikeRoom({
   session.onHike({
     msg(msg, seat) {
       if (msg.t === 'mg') {
-        if (host) mgOp(msg.op, seat, msg.id);
+        if (amHost()) mgOp(msg.op, seat, msg.id);
       } else if (msg.t === 'mgLive') {
         hearLive(msg, seat);
       } else if (msg.t === 'mgIs') {
-        if (host) return;
+        if (amHost()) return;
         // The start is on this device's clock, and stays where it first was.
         const had = frame?.id === msg.frame.id ? frame.goAt : null;
         const goAt = msg.goIn === undefined ? null : (had ?? Date.now() + msg.goIn);
         setFrame({ ...msg.frame, goAt });
+      } else if (msg.t === 'gal') {
+        if (!amHost()) setGal(msg.game);
+      } else if (msg.t === 'galHikers') {
+        const conn = session.get().seats[seat]?.conn;
+        if (amHost() && typeof conn === 'number') picks.set(conn, msg.ids);
+      } else if (msg.t === 'galPlay') {
+        if (amHost()) galPlay(msg.pick);
+      } else if (msg.t === 'galStop') {
+        if (amHost()) galStop();
       } else if (session.get().role === 'host') host?.hear(msg, seat);
       else if (msg.t === 'nudge') news.nudged?.();
       else if (joiner || msg.t === 'state') joined().hear(msg, seat);
@@ -194,8 +276,9 @@ export function hikeRoom({
     const now = hostHere(session.get());
     if (here && !now) joiner?.lost();
     here = now;
+    galAfter();
     // Someone the start was waiting for has dropped out.
-    if (host && frame) mgAfter();
+    if (amHost() && frame) mgAfter();
   });
 
   return {
@@ -231,11 +314,11 @@ export function hikeRoom({
     mg: {
       get: () => frame,
       send(op) {
-        if (host) {
+        if (amHost()) {
           mgOp(op, 0);
           return;
         }
-        const hike = mgHikeOf(copy.get());
+        const hike = mgNow();
         if (hike) session.send(0, { t: 'mg', id: hike.id, op });
       },
       subscribe(fn) {
@@ -245,7 +328,7 @@ export function hikeRoom({
       live(k, d) {
         if (!frame) return;
         const msg: Msg = { t: 'mgLive', id: frame.id, k, d };
-        if (host) session.toAll({ ...msg, p: 0 });
+        if (amHost()) session.toAll({ ...msg, p: 0 });
         else session.send(0, msg);
       },
       onLive(fn) {
@@ -253,8 +336,22 @@ export function hikeRoom({
         return () => liveFns.delete(fn);
       },
     },
+    gallery: {
+      get: () => gal,
+      picks(ids) {
+        myPicks = ids;
+        told = null;
+        galAfter();
+      },
+      play(pick) {
+        if (amHost()) galPlay(pick);
+        else session.send(0, { t: 'galPlay', pick });
+      },
+      stop: galStop,
+    },
     stop() {
       session.onHike(null);
+      setGal(null);
       setFrame(null);
       host = null;
       joiner = null;

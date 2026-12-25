@@ -1,0 +1,40 @@
+/* The other players' pointers (88-minigames-online.md, section 6), in scene units. */
+.at {
+  position: absolute;
+  z-index: 60;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.arrow {
+  position: absolute;
+  left: -1px;
+  top: -1px;
+  width: 9px;
+  height: 12px;
+}
+.finger {
+  position: absolute;
+  left: -7px;
+  top: -7px;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid;
+  border-radius: 50%;
+}
+.name {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  padding: 1px 2.5px;
+  border-radius: 1.5px;
+  color: #f1eadb;
+  font:
+    5px/1 'Edit Undo',
+    monospace;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.name[data-light] {
+  color: #1d2820;
+}

@@ -364,6 +364,7 @@ describe('Where it lives (§6.1)', () => {
           hash,
           onClose: () => undefined,
           onHike: () => undefined,
+          onGallery: () => undefined,
         }),
       );
     const pick = open('#debug-together');

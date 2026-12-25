@@ -16,13 +16,19 @@
  * not overlapping; a finger picks a shard by its own pixels (or the nearest
  * within [12 px]); the held shard is drawn [30 px] above the finger, with a
  * faint shadow at its spot when it'll snap in, and lands where it's drawn.
+ *
+ * Online (88-minigames-online.md, section 6) every player moves shards at
+ * once. One in someone's hand moves on every screen, outlined in their
+ * color, and nobody else can take it.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
-import { crackedPotsBot, type CrackedDrop } from '../../../minigames/crackedPots/bot';
+import { crackedPotsBot, crackedPotsSeatBot } from '../../../minigames/crackedPots/bot';
 import {
-  drop,
+  canGrab,
+  CRACKED_POTS_RULES,
+  handOf,
   newCrackedPots,
   placedOf,
   playing,
@@ -32,6 +38,8 @@ import {
   type Shard,
 } from '../../../minigames/crackedPots/logic';
 import { POT_MASKS } from '../../../minigames/crackedPots/masks';
+import { speedOf } from '../../../minigames/customMods';
+import { heldByOther } from '../../../minigames/hands';
 import { prepNumber } from '../../../minigames/prepare';
 import { TIER_LABELS } from '../../../minigames/types';
 import { Bar } from '../Bar';
@@ -50,6 +58,8 @@ import { blanketFor, pickShard, PHONE } from './phoneCrackedPots';
 import { usePlayerTouch } from '../phone/playTouch';
 import { usePieceTouch } from '../phone/pieces';
 import { usePhoneHint, usePhoneInput } from '../phone/usePhoneInput';
+import { useOnlinePlay, useSeats } from '../onlinePlay';
+import { useHeldAct, useSeatBots, useShared } from '../useShared';
 
 const C = BALANCE.minigames.crackedPots;
 const PB = BALANCE.phone.touch.pieces.crackedPots;
@@ -169,9 +179,11 @@ export function CrackedPots({ settings, hikers, seed, onDone, still = false }: P
   const hintInStrip = usePhoneHint(HINT);
   const tier = tierOf(settings);
   const cracks = pickOf(settings, 'cracks');
+  const seats = useSeats();
   const [game, setGame] = useState(() =>
     newCrackedPots(
       {
+        ...(seats ? { seats } : {}),
         tier,
         shards: typeof settings.shards === 'number' ? settings.shards : 'auto',
         cracks: cracks === 'on' || cracks === 'off' ? cracks : 'auto',
@@ -186,7 +198,10 @@ export function CrackedPots({ settings, hikers, seed, onDone, still = false }: P
   const ghost = prepNumber(settings, 'prep.ghost') > 0;
   const demo = useDemoMode();
   const running = !still && !game.over;
-  useFixedLoop(running, setGame, tick);
+  const shared = useShared(game, setGame, CRACKED_POTS_RULES, speedOf(settings));
+  const carry = useHeldAct(shared);
+  const online = useOnlinePlay();
+  useFixedLoop(running && !shared.on, setGame, tick);
   useReportOnce(game, still, onDone, result);
   const sceneRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{
@@ -233,11 +248,6 @@ export function CrackedPots({ settings, hikers, seed, onDone, still = false }: P
   }, [artKey, pots, shards]);
   const ready = art?.key === artKey ? art : null;
 
-  const act = (a: CrackedDrop) =>
-    setGame((s) => {
-      const out = drop(s, a.id, a.at);
-      return out;
-    });
   // A ceramic clink for each shard set down, and a ring when a pot is whole again.
   useFrameSounds(game, (a, b) => {
     const out: FrameSound[] = [];
@@ -251,7 +261,11 @@ export function CrackedPots({ settings, hikers, seed, onDone, still = false }: P
     return out;
   });
   useClockTicks(game.timeLeft, running);
-  useDemoBot(demo && running, game, crackedPotsBot, act);
+  useDemoBot(demo && running, game, crackedPotsBot, (a) => shared.act({ k: 'drop', ...a }));
+  useSeatBots(shared, game, game.over, crackedPotsSeatBot);
+
+  /** Online: whether a shard is in someone else's hand. */
+  const inOthers = (id: number) => !!game.online && heldByOther(game.online.hands, id, shared.me);
 
   const scene = (e: ReactPointerEvent) => toScene(sceneRef.current, e.clientX, e.clientY);
   /** A press on a loose shard (found by its `data-shard`) picks it up. */
@@ -261,20 +275,23 @@ export function CrackedPots({ settings, hikers, seed, onDone, still = false }: P
     const id = Number(el?.getAttribute('data-shard'));
     const shard = game.shards.find((x) => x.id === id);
     if (!el || !shard || shard.placed) return;
+    if (shared.on && !canGrab(game, id, shared.me)) return;
     e.preventDefault();
     const p = scene(e);
+    if (shared.on) shared.act({ k: 'grab', id, at: shard.at });
     setDrag({ id: shard.id, dx: p.x - shard.at.x, dy: p.y - shard.at.y, x: p.x, y: p.y });
   };
   const onMove = (e: ReactPointerEvent) => {
     if (!drag) return;
     const p = scene(e);
     setDrag({ ...drag, x: p.x, y: p.y });
+    if (shared.on) carry({ k: 'move', id: drag.id, at: { x: p.x - drag.dx, y: p.y - drag.dy } });
   };
   const onUp = () => {
     if (!drag) return;
     const d = drag;
     setDrag(null);
-    act({ id: d.id, at: { x: d.x - d.dx, y: d.y - d.dy } });
+    shared.act({ k: 'drop', id: d.id, at: { x: d.x - d.dx, y: d.y - d.dy } });
   };
 
   // On a phone: the first finger picks a shard by its pixels (or the nearest within
@@ -283,23 +300,28 @@ export function CrackedPots({ settings, hikers, seed, onDone, still = false }: P
   const fingerTouch = usePlayerTouch(sceneRef, phone, running, {
     onDown(at, finger) {
       if (drag || game.phase !== 'play') return;
-      const shard = pickShard(game, restOf, at, pieceTouch.reach);
+      const free = game.shards.filter((x) => !inOthers(x.id));
+      const shard = pickShard({ pots, shards: free }, restOf, at, pieceTouch.reach);
       if (!shard) return;
       const rest = restOf(shard);
+      if (shared.on) shared.act({ k: 'grab', id: shard.id, at: { x: rest.x, y: rest.y - lift } });
       setDrag({ id: shard.id, dx: at.x - rest.x, dy: at.y - rest.y, x: at.x, y: at.y, finger });
     },
     onDrag(_by, at, _far, finger) {
       if (drag?.finger !== finger) return;
       setDrag({ ...drag, x: at.x, y: at.y });
+      const to = { x: at.x - drag.dx, y: at.y - drag.dy - lift };
+      if (shared.on) carry({ k: 'move', id: drag.id, at: to });
     },
     onUp(at, finger) {
       if (drag?.finger !== finger) return;
       setDrag(null);
-      act({ id: drag.id, at: { x: at.x - drag.dx, y: at.y - drag.dy - lift } });
+      const to = { x: at.x - drag.dx, y: at.y - drag.dy - lift };
+      shared.act({ k: 'drop', id: drag.id, at: to });
     },
   });
 
-  const drawShard = (shard: Shard, x: number, y: number, lifted: boolean) => {
+  const drawShard = (shard: Shard, x: number, y: number, lifted: boolean, edge?: string) => {
     const src = ready?.shards[shard.id];
     return (
       <span
@@ -307,7 +329,13 @@ export function CrackedPots({ settings, hikers, seed, onDone, still = false }: P
         className={styles.shard}
         data-placed={shard.placed || undefined}
         data-lifted={lifted || undefined}
-        style={{ left: x, top: y, width: shard.w, height: shard.h }}
+        style={{
+          left: x,
+          top: y,
+          width: shard.w,
+          height: shard.h,
+          ...(edge ? { outlineColor: edge, pointerEvents: 'none' } : {}),
+        }}
         data-shard={shard.id}
       >
         {src ? (
@@ -327,7 +355,9 @@ export function CrackedPots({ settings, hikers, seed, onDone, still = false }: P
     if (who.includes(id)) return `${placedOf(game, id)} OF ${game.shardsPerPot} PLACED`;
     return 'WAITING';
   };
-  const dragged = drag ? game.shards.find((x) => x.id === drag.id) : undefined;
+  // Online it's in this player's hand only while the game says so (someone else may have been first).
+  const mine = !shared.on || (drag && handOf(game, shared.me)?.id === drag.id);
+  const dragged = drag && mine ? game.shards.find((x) => x.id === drag.id) : undefined;
   // Where the held shard is drawn (lifted on a phone), and whether it'd snap in there.
   const held = drag && { x: drag.x - drag.dx, y: drag.y - drag.dy - lift };
   const snaps =
@@ -456,11 +486,17 @@ export function CrackedPots({ settings, hikers, seed, onDone, still = false }: P
           </span>
         )}
         {game.shards
-          .filter((x) => !x.placed && x.id !== drag?.id)
+          .filter((x) => !x.placed && x.id !== dragged?.id && !inOthers(x.id))
           .map((x) => {
             const at = restOf(x);
             return drawShard(x, at.x, at.y, false);
           })}
+        {/* The others' shards, in their colors, and this player's over them. */}
+        {online?.players.map((p) => {
+          const h = p.seat === shared.me ? null : handOf(game, p.seat);
+          const shard = h && game.shards.find((x) => x.id === h.id);
+          return shard && drawShard(shard, h.at.x, h.at.y, true, p.color);
+        })}
         {dragged && held && drawShard(dragged, held.x, held.y, true)}
 
         {game.phase === 'between' && !game.over && game.rounds[game.round + 1] && (

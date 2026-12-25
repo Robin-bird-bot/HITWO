@@ -393,7 +393,7 @@ describe('Cocoa Counter: TAP (64, section 6)', () => {
     const atCounter = arrive(cocoaTap(q, { x: 100, y: counterMid(0, q.counters) }));
     expect(holdBrew(atCounter)).toBe(atCounter);
     // Lifted, E comes up.
-    expect(cocoaSource).toMatch(/holder\.current = null;\s*setGame\(\(s\) => release\(s\)\);/);
+    expect(cocoaSource).toMatch(/holder\.current = null;\s*act\('release'\);/);
   });
 });
 
@@ -492,17 +492,13 @@ describe('SWIPE (64, section 7)', () => {
   });
 
   it('the games take swipes and taps from the strips too, only with SWIPE', () => {
-    for (const [src, fn] of [
-      [berrySource, 'berrySwipe'],
-      [corralSource, 'corralSwipe'],
-    ] as const) {
+    // (Online a swipe goes to everyone, so both go through `swiped`.)
+    for (const src of [berrySource, corralSource]) {
       expect(src).toContain("const swipe = phone.on && phone.choice === 'swipe';");
-      expect(src).toMatch(
-        new RegExp(
-          `running && swipe,[\\s\\S]*?onSwipe: \\(way\\) => setGame\\(\\(s\\) => ${fn}\\(s, way\\)\\),[\\s\\S]*?4,\\s*true,`,
-        ),
-      );
+      expect(src).toMatch(/running && swipe,[\s\S]*?onSwipe: swiped,[\s\S]*?4,\s*true,/);
     }
+    expect(berrySource).toMatch(/const swiped = [^;]*?swipeMove\(way\);/);
+    expect(corralSource).toMatch(/const swiped = [^;]*?corralSwipe\(game, way\);/);
     expect(BERRY_PATCH_PHONE.screen).toEqual(['swipe']);
     expect(CORRAL_PHONE.screen).toEqual(['swipe']);
   });

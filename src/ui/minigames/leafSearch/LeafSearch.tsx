@@ -10,16 +10,21 @@
  *
  * The Beach Glass skin (`settings.skin`): wet sand, rounded stones, the foam
  * along the top that washes down with each wave (Tier IV and V).
+ *
+ * Online (88-minigames-online.md, section 6): everyone sweeps this pile at
+ * once. What someone found is outlined in their color, and so are its words.
  */
 import { memo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { BALANCE } from '../../../config/balance';
-import { applyMove, leafSearchBot, playFor } from '../../../minigames/leafSearch/bot';
+import { leafSearchBot, leafSearchSeatBot, playFor } from '../../../minigames/leafSearch/bot';
+import { speedOf } from '../../../minigames/customMods';
 import {
-  drag,
-  grab,
+  carried,
+  handOf,
+  handsOf,
   isFound,
+  LEAF_SEARCH_RULES,
   newLeafSearch,
-  release,
   result,
   tick,
   type Cover,
@@ -57,6 +62,8 @@ import {
 } from './art';
 import { PHONE } from './phoneLeafSearch';
 import { usePhoneInput } from '../phone/usePhoneInput';
+import { useOnlinePlay, useSeats } from '../onlinePlay';
+import { useHeldAct, useSeatBots, useShared } from '../useShared';
 
 const LS = BALANCE.minigames.leafSearch;
 
@@ -132,23 +139,25 @@ const Piece = memo(function Piece({ c, dx = 0, dy = 0 }: { c: Cover; dx?: number
   );
 });
 
-/** A hiker's thing in their color, or a decoy in the greens. */
+/** A hiker's thing in their color, or a decoy in the greens. Online, a found one is outlined in its finder's. */
 function ThingSprite({
   skin,
   t,
   color,
+  edge,
   dy = 0,
 }: {
   skin: Skin;
   t: Thing;
   color: string | null;
+  edge?: string | undefined;
   dy?: number;
 }) {
   if (skin === 'beachGlass') {
     return (
       <PixelSprite
         art={GLASS_ROWS[t.shape % GLASS_ROWS.length]!}
-        colors={color ? { a: g(1), b: color, w: g(9) } : { a: g(4), b: g(8), w: g(9) }}
+        colors={color ? { a: edge ?? g(1), b: color, w: g(9) } : { a: g(4), b: g(8), w: g(9) }}
         x={t.x}
         y={t.y + dy}
         scale={THING_SCALE}
@@ -159,7 +168,7 @@ function ThingSprite({
   return (
     <PixelSprite
       art={t.owner === null ? GLOVE_ROWS : MITTEN_ROWS}
-      colors={color ? { a: g(0), b: color, c: g(9) } : { a: g(1), b: g(5), c: g(7) }}
+      colors={color ? { a: edge ?? g(0), b: color, c: g(9) } : { a: g(1), b: g(5), c: g(7) }}
       x={t.x}
       y={t.y + dy}
       scale={THING_SCALE}
@@ -241,22 +250,28 @@ function FoundStrip({
 export function LeafSearch({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   usePhoneInput(PHONE);
   const tier = tierOf(settings);
+  const seats = useSeats();
   const [game, setGame] = useState(() => {
     const s = newLeafSearch(
-      leafSearchOptions(settings),
+      { ...leafSearchOptions(settings), ...(seats ? { seats } : {}) },
       hikers.map((h) => h.id),
       seed,
     );
     // The still: a few seconds in, with the bot's hand on a leaf.
     return still ? playFor(s, LS.stillSec, seed, true) : s;
   });
+  const shared = useShared(game, setGame, LEAF_SEARCH_RULES, speedOf(settings));
+  const move = useHeldAct(shared);
+  const online = useOnlinePlay();
+  /** Online: this player's pointer, so their piece never waits for the others. */
+  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
   const running = !still && !game.over;
   const demo = useDemoMode();
   const reduced = useReducedMotion();
   const skin = game.skin;
   const words = WORDS[skin];
-  useFixedLoop(running, setGame, tick);
+  useFixedLoop(running && !shared.on, setGame, tick);
   useReportOnce(game, still, onDone, result);
   useClockTicks(still ? null : game.timeLeft, running);
   // A rustle as a leaf (stone) comes up, the found chime, a wave or a falling leaf.
@@ -264,19 +279,26 @@ export function LeafSearch({ settings, hikers, seed, onDone, still = false }: Pu
     if (still) return [];
     const out: FrameSound[] = [];
     const brush = skin === 'beachGlass' ? 'scav.brush.river' : 'scav.brush.forest';
-    if (b.held && !a.held) out.push([brush, { volume: 0.5 }]);
+    if (handsOf(b).length > handsOf(a).length) out.push([brush, { volume: 0.5 }]);
     if (b.lastFound && b.lastFound !== a.lastFound) out.push('ghost.mitten');
     if (b.lastFall !== a.lastFall)
       out.push(skin === 'beachGlass' ? 'leafSearch.wave' : [brush, { volume: 0.25 }]);
     return out;
   });
-  useDemoBot(demo && running, game, leafSearchBot, (m) => setGame((s) => applyMove(s, m)));
+  useDemoBot(demo && running, game, leafSearchBot, shared.act);
+  useSeatBots(shared, game, game.over, leafSearchSeatBot);
 
   const at = (e: ReactPointerEvent) => toScene(sceneRef.current, e.clientX, e.clientY);
   const byId = (id: string) => hikers.find((h) => h.id === id);
 
-  const held = game.held ? game.cover.find((c) => c.id === game.held!.id) : undefined;
-  const lying = held ? game.cover.filter((c) => c !== held) : game.cover;
+  const mine = handOf(game, shared.me);
+  const view = mine && pointer ? carried(game, pointer.x, pointer.y, shared.me) : game;
+  const inHand = handOf(view, shared.me);
+  const held = inHand ? view.cover.find((c) => c.id === inHand.id) : undefined;
+  // Everyone's pieces in hand lie over the rest, and this player's over theirs.
+  const hands = handsOf(view).map((h) => h.id);
+  const lying = hands.length ? view.cover.filter((c) => !hands.includes(c.id)) : view.cover;
+  const others = view.cover.filter((c) => hands.includes(c.id) && c !== held);
   const things = game.things.map((t, k) => ({ t, key: `t${k}` }));
   const hidden = things.filter(({ t }) => t.foundAt === null);
   const found = things.filter(({ t }) => t.foundAt !== null);
@@ -298,12 +320,18 @@ export function LeafSearch({ settings, hikers, seed, onDone, still = false }: Pu
     lastFound && game.time - lastFound.at < LS.foundWordSec
       ? `${(byId(lastFound.owner)?.name ?? '').toUpperCase()}’S ${words.found}!`
       : '';
+  /** Online: the color of whoever found a thing (none for their own hiker's, already in it). */
+  const finder = (t: Thing | undefined) => {
+    const color = online?.players.find((p) => p.seat === t?.foundBy)?.color;
+    return t?.owner && byId(t.owner)?.color === color ? undefined : color;
+  };
+  const foundColor = finder(game.things.find((t) => t.owner && t.owner === lastFound?.owner));
   // The hand: where the piece in hand was grabbed; a few dots trail behind it.
-  const hand = held && game.held ? { x: held.x + game.held.dx, y: held.y + game.held.dy } : null;
+  const hand = held && inHand ? { x: held.x + inHand.dx, y: held.y + inHand.dy } : null;
   const trail = (() => {
-    if (!hand || !game.held || reduced || game.held.moved < LS.tapMove) return [];
-    const vx = hand.x - game.held.from.x;
-    const vy = hand.y - game.held.from.y;
+    if (!hand || !inHand || reduced || inHand.moved < LS.tapMove) return [];
+    const vx = hand.x - inHand.from.x;
+    const vy = hand.y - inHand.from.y;
     const len = Math.hypot(vx, vy) || 1;
     const cx = held!.x + held!.w / 2;
     const cy = held!.y + held!.h / 2;
@@ -339,17 +367,23 @@ export function LeafSearch({ settings, hikers, seed, onDone, still = false }: Pu
         // On the scene, not the leaf: the leaf is drawn again as it comes up.
         (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
         const p = at(e);
-        setGame((s) => grab(s, p.x, p.y));
+        if (shared.on) setPointer(p);
+        shared.act({ kind: 'grab', ...p });
       }}
       onPointerMove={(e) => {
-        if (!running || demo || !game.held) return;
+        if (!running || demo || !mine) return;
         const p = at(e);
-        setGame((s) => drag(s, p.x, p.y));
+        if (!shared.on) {
+          shared.act({ kind: 'move', ...p });
+          return;
+        }
+        setPointer(p);
+        move({ kind: 'move', ...p, id: mine.id });
       }}
       onPointerUp={(e) => {
-        if (demo || !game.held) return;
-        const p = at(e);
-        setGame((s) => release(drag(s, p.x, p.y), p.x, p.y));
+        setPointer(null);
+        if (demo || !mine) return;
+        shared.act({ kind: 'drop', ...at(e), id: mine.id });
       }}
     >
       <Scene>
@@ -371,6 +405,9 @@ export function LeafSearch({ settings, hikers, seed, onDone, still = false }: Pu
           {trail.map((p, k) => (
             <rect key={k} x={p.x} y={p.y} width={1} height={1} fill={g(9)} />
           ))}
+          {others.map((c) => (
+            <Piece key={c.id} c={c} />
+          ))}
           {held && <Piece c={held} />}
           {/* Found things stay on top, over the piece in hand too. */}
           {found.map(({ t, key }) => (
@@ -379,6 +416,7 @@ export function LeafSearch({ settings, hikers, seed, onDone, still = false }: Pu
               skin={skin}
               t={t}
               color={t.owner ? (byId(t.owner)?.color ?? g(5)) : null}
+              edge={finder(t)}
               dy={hop(t)}
             />
           ))}
@@ -398,7 +436,7 @@ export function LeafSearch({ settings, hikers, seed, onDone, still = false }: Pu
             y={50}
             fontSize={7}
             textAnchor="middle"
-            fill={g(9)}
+            fill={foundColor ?? g(9)}
             stroke={g(1)}
             strokeWidth={2}
             paintOrder="stroke"

@@ -31,15 +31,27 @@
  *
  * Pure and seeded. World units, y down: the rim is at 0, the base at
  * `height`.
+ *
+ * Online (88-minigames-online.md, section 3) a hiker from each player climbs
+ * at once (`climbers`), over the same lava. They share the ledges (a ledge
+ * one crumbles is gone for everyone), the bats, embers, crows and rocks, and
+ * pass through each other. Embers and crows go for the nearest climber. Once
+ * everyone has reached the rim or been caught, the lava starts over for each
+ * player's next hiker: on new ledges if anyone made it, else the same ones.
  */
 import { BALANCE } from '../../config/balance';
 import { nextFloat, seedRng } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
+import { seatsIn } from '../online';
 import { passingResult } from '../passing';
 import { allDone, endTurn, newTurns, playing, tickTurns, type Turns } from '../quick/turns';
+import type { SharedRules } from '../shared';
 import type { MinigameResult, Tier } from '../types';
 
 const FL = BALANCE.minigames.floorIsLava;
+const ONLINE = BALANCE.online.minigames.floorIsLava;
+/** After the rim or the lava, how it went shows this long (s). */
+const STAGE_SEC = 1.4;
 
 export interface Ledge {
   /** Its left end and top at rest, and its width. */
@@ -88,6 +100,25 @@ export interface Foe {
 }
 
 export type Stage = 'climb' | 'rim' | 'caught';
+
+/** Online: what's one player's own: their hikers' turns, and the one climbing. */
+export type Climber = Pick<
+  FloorIsLavaState,
+  | 'turns'
+  | 'stage'
+  | 'stageTime'
+  | 'x'
+  | 'y'
+  | 'vx'
+  | 'vy'
+  | 'on'
+  | 'airTime'
+  | 'jumpAt'
+  | 'dir'
+  | 'knock'
+  | 'throwAt'
+  | 'touchedAt'
+>;
 
 export interface FloorIsLavaState {
   tier: Tier;
@@ -149,7 +180,48 @@ export interface FloorIsLavaState {
   time: number;
   over: boolean;
   rng: RngState;
+  /** Online: each player's climber, by seat (the same fields above aren't used; see `viewOf`). */
+  climbers?: Readonly<Record<number, Climber>>;
 }
+
+/** What's a player's own in a game seen as theirs (`viewOf`). */
+const ownOf = (s: FloorIsLavaState): Climber => ({
+  turns: s.turns,
+  stage: s.stage,
+  stageTime: s.stageTime,
+  x: s.x,
+  y: s.y,
+  vx: s.vx,
+  vy: s.vy,
+  on: s.on,
+  airTime: s.airTime,
+  jumpAt: s.jumpAt,
+  dir: s.dir,
+  knock: s.knock,
+  throwAt: s.throwAt,
+  touchedAt: s.touchedAt,
+});
+
+/** The game as one player has it: online, with their climber as the hiker. */
+export const viewOf = (s: FloorIsLavaState, seat: number): FloorIsLavaState =>
+  s.climbers?.[seat] ? { ...s, ...s.climbers[seat] } : s;
+
+/** What a player's own view came to, back in everyone's game. */
+const putBack = (s: FloorIsLavaState, seat: number, v: FloorIsLavaState): FloorIsLavaState => ({
+  ...v,
+  ...ownOf(s),
+  climbers: { ...s.climbers, [seat]: ownOf(v) },
+});
+
+/** Online: the players with a hiker in this climb (at the rim or caught, too), in seat order. */
+export const seatsUp = (s: FloorIsLavaState): number[] =>
+  Object.keys(s.climbers ?? {})
+    .map(Number)
+    .filter((seat) => !allDone(s.climbers![seat]!.turns));
+
+/** Online: the players whose hiker is still climbing. */
+export const seatsClimbing = (s: FloorIsLavaState): number[] =>
+  seatsUp(s).filter((seat) => s.climbers![seat]!.stage === 'climb');
 
 const right = FL.left + FL.width;
 const TH = FL.throwing;
@@ -239,12 +311,30 @@ export const thrownAt = (r: Thrown, sec: number): { x: number; y: number } => ({
   y: r.y + r.vy * sec + (TH.gravity * sec * sec) / 2,
 });
 
+type Chased = Pick<FloorIsLavaState, 'x' | 'y' | 'touchedAt'>;
+
+/** Online: the climber a foe goes for, the nearest. */
+function nearestTo(climbers: Readonly<Record<number, Climber>>, f: Foe): Chased | undefined {
+  let best: Chased | undefined;
+  let bestD = Infinity;
+  for (const c of Object.values(climbers)) {
+    const d = Math.hypot(c.x - f.x, c.y - FL.hikerH / 2 - f.y);
+    if (c.stage !== 'climb' || allDone(c.turns) || d >= bestD) continue;
+    best = c;
+    bestD = d;
+  }
+  return best;
+}
+
 /** How a foe is moving now (units a second): bats across, embers and crows toward the hiker. */
 export function foeVelocity(
-  s: Pick<FloorIsLavaState, 'x' | 'y' | 'touchedAt' | 'turnTime'>,
+  game: Chased & Pick<FloorIsLavaState, 'turnTime' | 'climbers'>,
   f: Foe,
 ): { vx: number; vy: number } {
   if (f.kind === 'bat') return { vx: f.vx, vy: 0 };
+  const near = game.climbers ? nearestTo(game.climbers, f) : game;
+  if (!near) return { vx: 0, vy: 0 };
+  const s = { ...near, turnTime: game.turnTime };
   const resting = s.turnTime - s.touchedAt < FO.restSec && (f.bornAt ?? -Infinity) <= s.touchedAt;
   if (resting) return { vx: 0, vy: 0 };
   const speed = f.kind === 'ember' ? FO.ember.speed : FO.crow.speed;
@@ -366,15 +456,33 @@ function startTurn(s: FloorIsLavaState): FloorIsLavaState {
   };
 }
 
+/** Online: the lava starts over, with each player's next hiker side by side at the bottom. */
+function startAll(s0: FloorIsLavaState): FloorIsLavaState {
+  const s = startTurn(s0);
+  const climbers = Object.fromEntries(
+    Object.entries(s.climbers!).map(([seat, c], k) => [
+      seat,
+      { ...ownOf(s), turns: c.turns, x: s.x + k * ONLINE.apart },
+    ]),
+  );
+  return { ...s, climbers };
+}
+
 export function newFloorIsLava(
-  options: { tier: Tier; height?: number },
+  options: {
+    tier: Tier;
+    height?: number;
+    /** Online: each hiker's player's seat. */
+    seats?: Readonly<Record<string, number>>;
+  },
   order: readonly string[],
   seed: number,
 ): FloorIsLavaState {
   const rng = seedRng(seed);
   const height = options.height ?? FL.tiers[options.tier].height;
   const ledges = makeLedges(options.tier, height, rng);
-  return startTurn({
+  const { seats } = options;
+  const s = startTurn({
     tier: options.tier,
     turns: newTurns(order),
     height,
@@ -412,6 +520,14 @@ export function newFloorIsLava(
     over: order.length === 0,
     rng,
   });
+  if (!seats) return s;
+  const climbers = Object.fromEntries(
+    seatsIn(seats).map((seat) => [
+      seat,
+      { ...ownOf(s), turns: newTurns(order.filter((id) => seats[id] === seat)) },
+    ]),
+  );
+  return startAll({ ...s, climbers });
 }
 
 /** Holding left (-1), right (1) or neither (0). */
@@ -429,22 +545,104 @@ function finish(s: FloorIsLavaState, how: 'rim' | 'caught'): FloorIsLavaState {
 
 export function tick(s0: FloorIsLavaState, dt: number): FloorIsLavaState {
   if (s0.over) return s0;
+  if (s0.climbers) return tickAll(s0, dt);
   let s: FloorIsLavaState = { ...s0, time: s0.time + dt, turns: tickTurns(s0.turns, dt) };
   if (!playing(s.turns)) return s;
   if (s.stage !== 'climb') {
     const t = s.stageTime + dt;
-    if (t < 1.4) return { ...s, stageTime: t };
+    if (t < STAGE_SEC) return { ...s, stageTime: t };
     const turns = endTurn(s.turns, s.stage === 'rim');
     if (allDone(turns)) return { ...s, turns, over: true };
     if (s.stage === 'caught') return startTurn({ ...s, turns });
     // Reached the rim: new ledges and bats for the next hiker, from the game's RNG.
-    const rng: RngState = [...s.rng];
-    const ledges = makeLedges(s.tier, s.height, rng);
-    return startTurn({ ...s, turns, rng, ledges, batsAt: makeBats(s.tier, s.height, rng) });
+    return startTurn(newClimb({ ...s, turns }));
   }
+  s = climb(rise(s, dt), dt);
+  if (atRim(s)) return finish(s, 'rim');
+  s = worldStep(s, dt);
+  s = touchedByFoe(hitByRocks(s));
+  return inLava(s) ? finish(s, 'caught') : s;
+}
+
+/** New ledges and bats, from the game's RNG. */
+function newClimb(s: FloorIsLavaState): FloorIsLavaState {
+  const rng: RngState = [...s.rng];
+  const ledges = makeLedges(s.tier, s.height, rng);
+  return { ...s, rng, ledges, batsAt: makeBats(s.tier, s.height, rng) };
+}
+
+/** Time passes, and the lava rises. */
+const rise = (s: FloorIsLavaState, dt: number): FloorIsLavaState => ({
+  ...s,
+  turnTime: s.turnTime + dt,
+  lava: s.lava - FL.tiers[s.tier].lava * dt,
+});
+
+const atRim = (s: FloorIsLavaState): boolean => s.on === s.ledges.length - 1;
+
+/** The lava has the hiker, or a burst of it. */
+const inLava = (s: FloorIsLavaState): boolean =>
+  s.y >= s.lava - 1 ||
+  s.bursts.some((b) => {
+    const age = s.turnTime - b.at;
+    if (age > FL.burst.sec) return false;
+    const top = s.lava - Math.sin((age / FL.burst.sec) * Math.PI) * FL.burst.up;
+    return Math.abs(b.x - s.x) < 7 && s.y >= top;
+  });
+
+/** Online: everyone still climbing moves, then the one lava and everything in it. */
+function tickAll(s0: FloorIsLavaState, dt: number): FloorIsLavaState {
+  const climbers = Object.fromEntries(
+    Object.entries(s0.climbers!).map(([seat, c]) => [
+      seat,
+      {
+        ...c,
+        turns: tickTurns(c.turns, dt),
+        ...(c.stage === 'climb' ? {} : { stageTime: c.stageTime + dt }),
+      },
+    ]),
+  );
+  let s: FloorIsLavaState = { ...s0, time: s0.time + dt, climbers };
+  const up = seatsUp(s);
+  if (up.some((seat) => !playing(climbers[seat]!.turns))) return s;
+  if (!seatsClimbing(s).length)
+    return up.every((seat) => climbers[seat]!.stageTime >= STAGE_SEC) ? nextClimb(s) : s;
+  s = rise(s, dt);
+  for (const seat of seatsClimbing(s)) {
+    const others = seatsClimbing(s).filter((o) => o !== seat);
+    const v = climb(
+      viewOf(s, seat),
+      dt,
+      others.map((o) => s.climbers![o]!),
+    );
+    s = putBack(s, seat, atRim(v) ? finish(v, 'rim') : v);
+  }
+  s = worldStep(s, dt);
+  for (const seat of seatsClimbing(s)) {
+    const v = touchedByFoe(hitByRocks(viewOf(s, seat)));
+    s = putBack(s, seat, inLava(v) ? finish(v, 'caught') : v);
+  }
+  return s;
+}
+
+/** Online: everyone's done with this climb: on to each player's next hiker, or it's over. */
+function nextClimb(s: FloorIsLavaState): FloorIsLavaState {
+  const up = seatsUp(s);
+  const made = up.some((seat) => s.climbers![seat]!.stage === 'rim');
+  const climbers = { ...s.climbers };
+  for (const seat of up) {
+    const c = climbers[seat]!;
+    climbers[seat] = { ...c, turns: endTurn(c.turns, c.stage === 'rim') };
+  }
+  const next = { ...s, climbers };
+  if (!seatsUp(next).length) return { ...next, over: true };
+  return startAll(made ? newClimb(next) : next);
+}
+
+/** The hiker runs, jumps, falls and lands. `others`: online, who else is on the ledges. */
+function climb(s: FloorIsLavaState, dt: number, others: readonly Climber[] = []): FloorIsLavaState {
   const tier = FL.tiers[s.tier];
-  const turnTime = s.turnTime + dt;
-  s = { ...s, turnTime, lava: s.lava - tier.lava * dt };
+  const { turnTime } = s;
   // Running: toward the held side; on the hot floor faster and slippier.
   const run = FL.run * (tier.hot ? FL.hot.run : 1);
   const accel = FL.accel * (tier.hot ? FL.hot.accel : 1);
@@ -487,12 +685,12 @@ export function tick(s0: FloorIsLavaState, dt: number): FloorIsLavaState {
     if (turnTime - crumbling[k]! < FL.crumbleSec + FL.crumbleBackSec || k === on) continue;
     const l = s.ledges[k]!;
     const lx = ledgeX(l, turnTime);
-    const clear =
-      x + FL.hikerW / 2 <= lx ||
-      x - FL.hikerW / 2 >= lx + l.w ||
-      y <= l.y ||
-      y - FL.hikerH >= l.y + FL.ledge.h;
-    if (!clear) continue;
+    const clearOf = (h: { x: number; y: number }) =>
+      h.x + FL.hikerW / 2 <= lx ||
+      h.x - FL.hikerW / 2 >= lx + l.w ||
+      h.y <= l.y ||
+      h.y - FL.hikerH >= l.y + FL.ledge.h;
+    if (!clearOf({ x, y }) || others.some((o) => o.on === k || !clearOf(o))) continue;
     delete crumbling[k];
     back[k] = turnTime;
   }
@@ -530,8 +728,14 @@ export function tick(s0: FloorIsLavaState, dt: number): FloorIsLavaState {
     vx = away * FL.spike.push;
     knock = { until: turnTime + FL.spike.sec, vx, at: turnTime, by: 'spike', clearX };
   }
-  s = { ...s, x: nx, y: ny, vx, vy, on, airTime, jumpAt, crumbling, back, knock };
-  if (on === s.ledges.length - 1) return finish(s, 'rim');
+  return { ...s, x: nx, y: ny, vx, vy, on, airTime, jumpAt, crumbling, back, knock };
+}
+
+/** Everything in the shaft but the hiker, one step. */
+function worldStep(s0: FloorIsLavaState, dt: number): FloorIsLavaState {
+  let s = s0;
+  const tier = FL.tiers[s.tier];
+  const { turnTime } = s;
   // Lava bursts (Tier IV and up).
   if (tier.bursts && turnTime >= s.nextBurst) {
     const rng: RngState = [...s.rng];
@@ -549,15 +753,7 @@ export function tick(s0: FloorIsLavaState, dt: number): FloorIsLavaState {
   // Erupting rocks (Tier IV and up): thrown up slowly, falling back in.
   if (tier.rocks) s = rocksStep(s, dt, turnTime);
   // Rocks the hiker threw, and the bats, embers and crows (52, section 6).
-  s = foesStep(s, dt, turnTime);
-  if (s.y >= s.lava - 1) return finish(s, 'caught');
-  for (const b of s.bursts) {
-    const age = turnTime - b.at;
-    if (age > FL.burst.sec) continue;
-    const top = s.lava - Math.sin((age / FL.burst.sec) * Math.PI) * FL.burst.up;
-    if (Math.abs(b.x - s.x) < 7 && s.y >= top) return finish(s, 'caught');
-  }
-  return s;
+  return foesStep(s, dt, turnTime);
 }
 
 function rocksStep(s0: FloorIsLavaState, dt: number, turnTime: number): FloorIsLavaState {
@@ -580,8 +776,6 @@ function rocksStep(s0: FloorIsLavaState, dt: number, turnTime: number): FloorIsL
     };
   }
   const rocks: Rock[] = [];
-  let knock = s.knock;
-  let { vx, vy, on, airTime } = s;
   for (const r0 of s.rocks) {
     let x = r0.x + r0.vx * dt;
     let rvx = r0.vx;
@@ -592,13 +786,18 @@ function rocksStep(s0: FloorIsLavaState, dt: number, turnTime: number): FloorIsL
     const r: Rock = { x, y: r0.y + r0.vy * dt, vx: rvx, vy: r0.vy + R.gravity * dt };
     // Back into the lava: gone.
     if (r.vy > 0 && r.y > s.lava + R.r) continue;
-    if (touches(s, r.x, r.y, R.r)) {
-      ({ knock, vx, vy, on, airTime } = knocked(s, r.x, r.vx, turnTime, 'rock'));
-      continue;
-    }
     rocks.push(r);
   }
-  return { ...s, rocks, knock, vx, vy, on, airTime };
+  return { ...s, rocks };
+}
+
+/** A rock touching the hiker knocks them, and is gone. */
+function hitByRocks(s: FloorIsLavaState): FloorIsLavaState {
+  const hit = s.rocks.filter((r) => touches(s, r.x, r.y, FL.rocks.r));
+  const last = hit.at(-1);
+  if (!last) return s;
+  const rocks = s.rocks.filter((r) => !hit.includes(r));
+  return { ...s, rocks, ...knocked(s, last.x, last.vx, s.turnTime, 'rock') };
 }
 
 /** Whether something round (`r`) at (x, y) touches the hiker. */
@@ -628,7 +827,7 @@ function knocked(
 /**
  * The thrown rocks and the foes, one step: rocks fly and fall away; a rock
  * that reaches a foe takes 1 health (at 0 it poofs); new embers and crows
- * come on their waits; foes move; one touching the hiker knocks them.
+ * come on their waits; foes move.
  */
 function foesStep(s0: FloorIsLavaState, dt: number, turnTime: number): FloorIsLavaState {
   let s = s0;
@@ -702,13 +901,15 @@ function foesStep(s0: FloorIsLavaState, dt: number, turnTime: number): FloorIsLa
     } else
       foes = foes.map((g, i) => (i === k ? { ...g, health: g.health - 1, hitAt: turnTime } : g));
   }
-  s = { ...s, foes, thrown, poofs, hits };
-  // A foe touching the hiker knocks them (not again until the foes have rested).
-  if (turnTime - s.touchedAt >= FO.restSec) {
-    const f = s.foes.find((g) => touches(s, g.x, g.y, FO.r));
-    if (f) s = { ...s, ...knocked(s, f.x, f.vx, turnTime, 'foe'), touchedAt: turnTime };
-  }
-  return s;
+  return { ...s, foes, thrown, poofs, hits };
+}
+
+/** A foe touching the hiker knocks them (not again until the foes have rested). */
+function touchedByFoe(s: FloorIsLavaState): FloorIsLavaState {
+  const { turnTime } = s;
+  if (turnTime - s.touchedAt < FO.restSec) return s;
+  const f = s.foes.find((g) => touches(s, g.x, g.y, FO.r));
+  return f ? { ...s, ...knocked(s, f.x, f.vx, turnTime, 'foe'), touchedAt: turnTime } : s;
 }
 
 const ledgeThereAt = (crumbling: Record<number, number>, k: number, t: number): boolean =>
@@ -724,3 +925,22 @@ export function result(s: FloorIsLavaState): MinigameResult {
     {},
   );
 }
+
+/** What a player does: runs a way (or stops), jumps, or throws a rock toward a spot (up and ahead with none). */
+export type LavaAction = { dir: number } | 'jump' | { throw: { x: number; y: number } | null };
+
+const doIt = (s: FloorIsLavaState, a: LavaAction): FloorIsLavaState =>
+  a === 'jump' ? jump(s) : 'throw' in a ? throwRock(s, a.throw) : steer(s, a.dir);
+
+export const FLOOR_IS_LAVA_RULES: SharedRules<FloorIsLavaState, LavaAction> = {
+  sec: 1 / 120,
+  step: tick,
+  act(s, a, seat) {
+    if (!s.climbers) return doIt(s, a);
+    if (!seatsUp(s).includes(seat)) return s;
+    const v = viewOf(s, seat);
+    const out = doIt(v, a);
+    return out === v ? s : putBack(s, seat, out);
+  },
+  over: (s) => s.over,
+};

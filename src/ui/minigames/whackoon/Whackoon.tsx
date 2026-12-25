@@ -15,6 +15,8 @@
  *   is cut into the players' parts; the part's hikers lead the bar and the
  *   other player's wait after them, dimmed. A player's hikers count
  *   together: their squares fill in line order.
+ * - Online (88-minigames-online.md, section 2): everyone whacks on one board,
+ *   and the others' pointers show where their mallets are.
  */
 import { TIER_LABELS } from '../../../minigames/types';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
@@ -27,7 +29,9 @@ import {
   teamOf,
   teamWhacks,
   tick,
+  restUntil,
   whack,
+  WHACKOON_SHARED,
 } from '../../../minigames/whackoon/logic';
 import { inPart, partFirst, resumeRun } from '../../../minigames/coop';
 import { useCoopOwners, useCoopWait } from '../coopPlay';
@@ -49,6 +53,9 @@ import { prepNumber } from '../../../minigames/prepare';
 import { whackoonBot } from '../../../minigames/whackoon/bot';
 import { useDemoBot, useDemoMode } from '../demo';
 import { frameSec, useGameSpeedRef } from '../gameClock';
+import { speedOf } from '../../../minigames/customMods';
+import { useSeats } from '../onlinePlay';
+import { useSeatBots, useShared } from '../useShared';
 
 const W = BALANCE.minigames.whackoon;
 const FIXED = 1 / 120;
@@ -67,6 +74,7 @@ export function Whackoon({ settings, hikers, seed, onDone, still = false }: Puzz
   const tier = tierOf(settings);
   const skunks = pickOf(settings, 'skunks');
   const coopOwners = useCoopOwners();
+  const seats = useSeats();
   const [game, setGame] = useState(() =>
     newWhackoon(
       {
@@ -77,6 +85,7 @@ export function Whackoon({ settings, hikers, seed, onDone, still = false }: Puzz
         fewerWhacks: prepNumber(settings, 'prep.bait'),
         // Pass and play (72, section 7.3): the clock split between the players.
         ...(coopOwners ? { coop: coopOwners } : {}),
+        ...(seats ? { seats } : {}),
       },
       hikers.map((h) => h.id),
       seed,
@@ -84,6 +93,8 @@ export function Whackoon({ settings, hikers, seed, onDone, still = false }: Puzz
   );
   // Pass and play: a new part stands still until the handoff's CONTINUE (and its 3-2-1).
   useCoopWait(game.coop, () => setGame((g) => (g.coop ? { ...g, coop: resumeRun(g.coop) } : g)));
+  // Online: everyone's on this board (88, section 2).
+  const shared = useShared(game, setGame, WHACKOON_SHARED, speedOf(settings));
   const sceneRef = useRef<HTMLDivElement>(null);
   const [mallet, setMallet] = useState<{ x: number; y: number; at: number } | null>(null);
   const reported = useRef(false);
@@ -96,11 +107,12 @@ export function Whackoon({ settings, hikers, seed, onDone, still = false }: Puzz
   const spot = (i: number) => ({ x: cols[i % game.cols]!, y: ROWS[Math.floor(i / game.cols)]! });
 
   const running = !still && !game.over;
+  const ticking = running && !shared.on;
   const demo = useDemoMode();
   // The game's clock: Slower Minigames slows it (56, section 9.7).
   const speed = useGameSpeedRef();
   useEffect(() => {
-    if (!running) return;
+    if (!ticking) return;
     let last = performance.now();
     let spare = 0;
     let frame = requestAnimationFrame(function loop(now) {
@@ -118,7 +130,7 @@ export function Whackoon({ settings, hikers, seed, onDone, still = false }: Puzz
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [running, speed]);
+  }, [ticking, speed]);
 
   useEffect(() => {
     if (!game.over || still || reported.current) return;
@@ -144,6 +156,9 @@ export function Whackoon({ settings, hikers, seed, onDone, still = false }: Puzz
       if (m && m !== a.cans[i] && m.upAt !== a.cans[i]?.upAt) {
         out.push(m.kind === 'raccoon' ? 'raccoon.chitter' : 'mg.pop');
       }
+      // Online: the others' whacks are heard too.
+      if (m?.by !== undefined && m.by !== shared.me && a.cans[i]?.by === undefined)
+        out.push('whackoon.bonk');
     });
     return out;
   });
@@ -156,10 +171,10 @@ export function Whackoon({ settings, hikers, seed, onDone, still = false }: Puzz
     setMallet({ x: p.x, y: p.y, at: game.time });
     const i = canAt(p);
     if (i < 0) return;
-    const out = whack(game, i);
-    if (out.outcome === 'bonk') mgSfx('whackoon.bonk');
-    if (out.outcome === 'spray' || out.outcome === 'wasted') playSound('miss');
-    setGame(out.state);
+    const { outcome } = whack(game, i, shared.me);
+    if (outcome === 'bonk') mgSfx('whackoon.bonk');
+    if (outcome === 'spray' || outcome === 'wasted') playSound('miss');
+    if (outcome !== 'empty') shared.act({ can: i });
   };
   const onMove = (e: ReactPointerEvent) => {
     if (e.pointerType !== 'mouse') return;
@@ -172,7 +187,7 @@ export function Whackoon({ settings, hikers, seed, onDone, still = false }: Puzz
   const allDone = game.order.every((id) => isDone(game, id));
   const fogged = game.time < game.fogUntil;
   const swinging = mallet && game.time - mallet.at < W.mallet.swingSec;
-  const resting = game.time < game.malletUntil;
+  const resting = game.time < restUntil(game, shared.me);
   // (In pass and play only the part's hikers' raccoons pop up.)
   const done = game.order.filter((id) => isDone(game, id) && inPart(game.coop, id));
   const names = done.map((id) => byId(id).name.toUpperCase());
@@ -184,9 +199,11 @@ export function Whackoon({ settings, hikers, seed, onDone, still = false }: Puzz
         : `${names.slice(0, -1).join(', ')} AND ${names.at(-1)} ARE DONE. SKIP THEIR RACCOONS.`;
 
   // The pop-up's demo: the bot whacks a can, as a click would.
-  useDemoBot(demo && running, game, whackoonBot, (i) => {
-    const out = whack(game, i);
-    setGame(out.state);
+  useDemoBot(demo && running, game, whackoonBot, (i) => shared.act({ can: i }));
+  // Online, it also plays for someone who's gone.
+  useSeatBots(shared, game, game.over, (g, _, mem, rng, time) => {
+    const can = whackoonBot(g, mem, rng, time);
+    return can === null ? null : { can };
   });
   return (
     <PixelScreen ref={sceneRef} measure={!still}>

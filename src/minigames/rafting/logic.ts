@@ -31,12 +31,17 @@
  *   handoff's CONTINUE. The dock stays the party's: a player with nobody
  *   left hands the raft to the other player (if they have a life left) from
  *   there to the dock.
+ * - **Online** (88-minigames-online.md, section 2): everyone's in the one
+ *   raft, and each player has a paddle on one side of it (`paddles`). A
+ *   paddle pushes the raft away from its side, so strokes on both sides at
+ *   once cancel out, and going the other way is another player's to do.
  */
 import { BALANCE } from '../../config/balance';
 import { int, nextFloat, seedRng, weightedPick } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { inPart, newRun, partIndexAt, sideNow, sideOf, type CoopRun, type Side } from '../coop';
 import { passingResult } from '../passing';
+import type { SharedRules } from '../shared';
 import type { MinigameResult, Tier } from '../types';
 
 const R = BALANCE.minigames.rafting;
@@ -125,7 +130,35 @@ export interface RaftingState {
    * stands still until the handoff's CONTINUE.
    */
   coop?: CoopRun;
+  /** Online: each player's paddle, by seat. */
+  paddles?: Readonly<Record<number, Paddle>>;
   rng: RngState;
+}
+
+/** Online: a player's paddle. */
+export interface Paddle {
+  /** The side of the raft it's on (−1 left, 1 right; 0: a player on their own has both). */
+  side: -1 | 0 | 1;
+  /** When it last went in, for its dip. */
+  at?: number;
+}
+
+/**
+ * Whose paddle is on which side, in seat order: left, right, right, left (so
+ * with 3 players, the first has the left side to themselves).
+ */
+const SIDES = [-1, 1, 1, -1] as const;
+function dealPaddles(
+  order: readonly string[],
+  seats: Readonly<Record<string, number>>,
+): Record<number, Paddle> {
+  const players = [...new Set(order.map((id) => seats[id] ?? 0))].sort((a, b) => a - b);
+  return Object.fromEntries(
+    players.map((seat, k) => [
+      seat,
+      { side: players.length > 1 ? SIDES[k % SIDES.length]! : (0 as const) },
+    ]),
+  );
 }
 
 export interface RaftingOptions {
@@ -143,6 +176,8 @@ export interface RaftingOptions {
   sturdy?: boolean;
   /** Pass and play (72, section 7.3): each hiker's player; the distance is split between them. */
   coop?: Readonly<Record<string, Side>>;
+  /** Online: each hiker's player's seat. */
+  seats?: Readonly<Record<string, number>>;
 }
 
 /** The kinds of row a tier has, each with how often it comes (or just one, from the testing tab). */
@@ -496,6 +531,7 @@ export function newRafting(
     time: 0,
     over: order.length === 0,
     ...(options.coop ? { coop: newRun(options.coop, distance, order, {}) } : {}),
+    ...(options.seats ? { paddles: dealPaddles(order, options.seats) } : {}),
     rng,
   };
 }
@@ -734,3 +770,27 @@ export function result(s: RaftingState): MinigameResult {
   const made = livesLeft(s).length > 0 && s.traveled >= s.distance;
   return passingResult(s.order, s.tier, made ? s.order : [], {});
 }
+
+/** What a player can do (88, section 2): a stroke. `dir`: the way they pressed, for one with both paddles. */
+export interface RaftingAct {
+  dir: -1 | 1;
+}
+/** The way a player's stroke pushes the raft: away from their paddle's side. */
+export const pushOf = (s: RaftingState, seat: number, dir: -1 | 1): -1 | 1 => {
+  const side = s.paddles?.[seat]?.side;
+  return side ? (side === 1 ? -1 : 1) : dir;
+};
+export const RAFTING_RULES: SharedRules<RaftingState, RaftingAct> = {
+  sec: 1 / 120,
+  step: tick,
+  act: (s, a, seat) => {
+    if (!s.paddles) return stroke(s, a.dir);
+    const own = s.paddles[seat];
+    if (!own || s.over) return s;
+    return {
+      ...stroke(s, pushOf(s, seat, a.dir)),
+      paddles: { ...s.paddles, [seat]: { ...own, at: s.time } },
+    };
+  },
+  over: (s) => s.over,
+};

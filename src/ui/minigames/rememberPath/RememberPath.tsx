@@ -12,6 +12,10 @@
  * tiles, tap the next tile, or use the arrow keys. A right step lights the
  * tile with footprints; a wrong one flashes red with an X and costs a strike.
  * Each hiker, in line order, gets a new path and watches it first.
+ *
+ * Online (88-minigames-online.md, section 6): the same path on every screen.
+ * Each player draws their own hikers' turns, and the others watch the line
+ * grow. The game keeps the ranger's walk and the pauses (`game.live`).
  */
 import { TIER_LABELS } from '../../../minigames/types';
 import {
@@ -23,12 +27,17 @@ import {
 } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
+import { rememberPathBot } from '../../../minigames/rememberPath/bot';
 import {
   BELOW,
+  canWalk,
   currentHiker,
   isNext,
   newRememberPath,
   nextHiker,
+  rangerRoute,
+  REMEMBER_PATH_RULES,
+  REST_SEC,
   result,
   sameTile,
   step,
@@ -45,7 +54,12 @@ import { slowerShare } from '../../../minigames/popups/common';
 import { prepNumber } from '../../../minigames/prepare';
 import { useDemoMode } from '../demo';
 import { gameMs, useGameSpeed } from '../gameClock';
-import { extraLivesOf } from '../../../minigames/customMods';
+import { extraLivesOf, speedOf } from '../../../minigames/customMods';
+import { isPlaying } from '../../online/onlineWords';
+import { useOnlinePlay, useSeats } from '../onlinePlay';
+import { useTurnSound } from '../sound';
+import { useSeatBots, useShared } from '../useShared';
+import { useTurnTag } from '../useTurnTag';
 import { PHONE } from './phoneRememberPath';
 import { usePhoneInput } from '../phone/usePhoneInput';
 
@@ -67,29 +81,14 @@ function rangerLook(
   return { file: dr > 0 ? 'ranger-down.png' : 'ranger-up.png', mirror: frame % 2 === 1 };
 }
 
-/**
- * The ranger's route in tile units (rows = the strip just below the grid):
- * from below the middle, along under the grid to the start tile's column,
- * up into it, along the path, and off the top edge.
- */
-function rangerRoute(path: readonly Tile[], cols: number, rows: number): Tile[] {
-  const start = path[0];
-  if (!start) return [];
-  const route: Tile[] = [{ c: (cols - 1) / 2, r: rows }];
-  let c = route[0]!.c;
-  while (c !== start.c) {
-    c = start.c > c ? Math.floor(c) + 1 : Math.ceil(c) - 1;
-    route.push({ c, r: rows });
-  }
-  route.push(...path, { c: path.at(-1)!.c, r: -1 });
-  return route;
-}
-
 export function RememberPath({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const demo = useDemoMode();
   usePhoneInput(PHONE);
   const tier = tierOf(settings);
   const sceneRef = useRef<HTMLDivElement>(null);
+  const seats = useSeats();
+  /** Prepare's SLOWER RANGER: each step takes this many times as long. */
+  const rangerSlow = 1 / (1 - slowerShare(prepNumber(settings, 'prep.slower')));
   const [game, setGame] = useState(() =>
     newRememberPath(
       tier,
@@ -98,19 +97,54 @@ export function RememberPath({ settings, hikers, seed, onDone, still = false }: 
       prepNumber(settings, 'prep.fewerSteps'),
       prepNumber(settings, 'prep.crumbs'),
       extraLivesOf(settings),
+      seats ? { seats, slow: rangerSlow } : undefined,
     ),
   );
-  /** Prepare's SLOWER RANGER: each step takes this many times as long. */
-  const rangerSlow = 1 / (1 - slowerShare(prepNumber(settings, 'prep.slower')));
+  const shared = useShared(game, setGame, REMEMBER_PATH_RULES, speedOf(settings));
+  const online = useOnlinePlay();
+  const { live } = game;
   /** The ranger's walk along his route (−1 before he appears; past the end, he's gone). */
-  const [walk, setWalk] = useState(still ? 3 : -1);
+  const [ownWalk, setWalk] = useState(still ? 3 : -1);
+  const walk = live ? live.walk : ownWalk;
   /** Below the grid: the column the hiker's token is under (the middle to start with). */
   const [belowCol, setBelowCol] = useState((game.cols - 1) / 2);
-  const [wrong, setWrong] = useState<{ tile: Tile; n: number } | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [ownWrong, setWrong] = useState<{ tile: Tile; n: number } | null>(null);
+  const wrong = live ? (live.flash > 0 ? live.wrong : null) : ownWrong;
+  const [ownMessage, setMessage] = useState<string | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
+  const dragOver = useRef<Tile | null>(null);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
   const who = currentHiker(game);
+  /** How a hiker's turn went. */
+  const wentWords = (id: string, passed: boolean) =>
+    `${byId(id).name.toUpperCase()} ${passed ? 'made it!' : 'is out'}`;
+  const message = live
+    ? who && live.rest > 0
+      ? wentWords(who, game.results[who] === 'passed')
+      : null
+    : ownMessage;
+
+  // Online: whose turn it is, for the corner, the chime and the host's bot.
+  const mine = !live || (who !== undefined && live.seats[who] === shared.me);
+  useTurnTag(shared.on && game.phase === 'repeat' ? who : undefined);
+  useTurnSound(shared.on && mine && game.phase === 'repeat' ? who : null);
+  useSeatBots(shared, game, game.phase === 'over', rememberPathBot);
+  const watchLine =
+    !mine && who
+      ? isPlaying(online?.players.find((p) => p.seat === live?.seats[who])?.name ?? byId(who).name)
+      : null;
+  // Each hiker starts under the middle.
+  const [belowOf, setBelowOf] = useState(game.current);
+  if (live && belowOf !== game.current) {
+    setBelowOf(game.current);
+    setBelowCol((game.cols - 1) / 2);
+  }
+  const reported = useRef(false);
+  useEffect(() => {
+    if (!live || game.phase !== 'over' || reported.current) return;
+    reported.current = true;
+    onDone(result(game));
+  }, [live, game, onDone]);
   const left = 312 - game.cols * TILE;
   const top = (240 - game.rows * TILE) / 2 + 4;
   const tileAt = (p: { x: number; y: number }): Tile | null => {
@@ -127,7 +161,7 @@ export function RememberPath({ settings, hikers, seed, onDone, still = false }: 
   const route = rangerRoute(game.path, game.cols, game.rows);
 
   // Watch: the ranger walks his route one step at a time.
-  const watching = game.phase === 'watch' && !still;
+  const watching = game.phase === 'watch' && !still && !live;
   const steps = route.length;
   // The ranger walks on the game's clock (Slower Minigames slows him; 56, section 9.7).
   const clockSpeed = useGameSpeed();
@@ -158,15 +192,18 @@ export function RememberPath({ settings, hikers, seed, onDone, still = false }: 
       setBelowCol((next.cols - 1) / 2);
       setGame(next);
       if (next.phase === 'over') onDone(result(next));
-    }, 900);
+    }, REST_SEC * 1000);
   };
 
   const tryStep = (tile: Tile) => {
     if (game.phase !== 'repeat' || message) return;
+    if (live) {
+      if (canWalk(game, shared.me)) shared.act({ c: tile.c, r: tile.r });
+      return;
+    }
     const out = step(game, tile);
     if (out.outcome === 'ignored') return;
     setGame(out.state);
-    const name = byId(who!).name.toUpperCase();
     if (out.outcome === 'wrong') {
       setWrong((w) => ({ tile, n: (w?.n ?? 0) + 1 }));
       // real time: a flash on the wrong tile.
@@ -175,8 +212,8 @@ export function RememberPath({ settings, hikers, seed, onDone, still = false }: 
         R.wrongFlashMs,
       );
     }
-    if (out.passed) finishHiker(`${name} made it!`, out.state);
-    if (out.failed) finishHiker(`${name} is out`, out.state);
+    if (out.passed) finishHiker(wentWords(who!, true), out.state);
+    if (out.failed) finishHiker(wentWords(who!, false), out.state);
   };
 
   // The arrow keys. Below the grid, ← → slide the token along under it and ↑ steps in.
@@ -187,7 +224,7 @@ export function RememberPath({ settings, hikers, seed, onDone, still = false }: 
       const d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[
         e.key
       ];
-      if (!d || game.phase !== 'repeat') return;
+      if (!d || game.phase !== 'repeat' || !mine) return;
       e.preventDefault();
       if (game.pos === BELOW) {
         if (d[0]) {
@@ -207,7 +244,10 @@ export function RememberPath({ settings, hikers, seed, onDone, still = false }: 
   const onMove = (e: ReactPointerEvent) => {
     if (dragging !== e.pointerId) return;
     const tile = tileAt(toScene(sceneRef.current, e.clientX, e.clientY));
-    if (tile && isNext(game, tile)) tryStep(tile);
+    // A tile it stays on is one step (or one strike), however far it moves there.
+    const same = !!tile && !!dragOver.current && sameTile(dragOver.current, tile);
+    dragOver.current = tile;
+    if (tile && !same && isNext(game, tile)) tryStep(tile);
   };
   const onTileUp = (tile: Tile) => {
     if (dragging === null) tryStep(tile);
@@ -234,14 +274,16 @@ export function RememberPath({ settings, hikers, seed, onDone, still = false }: 
     <PixelScreen ref={sceneRef} measure={!still}>
       {/* The left panel. */}
       <div className={`${ui.box} ${styles.head}`}>
-        {game.phase === 'repeat' ? 'YOUR TURN' : 'WATCH'}
+        {game.phase === 'repeat' && mine ? 'YOUR TURN' : 'WATCH'}
       </div>
       {game.phase === 'repeat' ? (
         <>
           <p className={`${ui.text} ${styles.lines}`}>
-            {game.pos === BELOW
-              ? `${who ? byId(who).name : ''} starts below the grid. Step into the bottom-row tile where the ranger came in.`
-              : 'Drag along the trail, or tap one tile at a time.'}
+            {watchLine
+              ? watchLine
+              : game.pos === BELOW
+                ? `${who ? byId(who).name : ''} starts below the grid. Step into the bottom-row tile where the ranger came in.`
+                : 'Drag along the trail, or tap one tile at a time.'}
           </p>
           <p className={`${ui.text} ${styles.name}`}>{who ? byId(who).name : ''}</p>
           <span className={styles.strikes}>
@@ -387,7 +429,9 @@ export function RememberPath({ settings, hikers, seed, onDone, still = false }: 
                 }
           }
           onPointerDown={(e) => {
+            if (!mine) return;
             (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
+            dragOver.current = null;
             setDragging(e.pointerId);
           }}
           onPointerUp={() => setDragging(null)}

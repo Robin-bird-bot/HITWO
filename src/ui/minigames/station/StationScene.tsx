@@ -50,6 +50,8 @@ export interface Light {
   opacity: number;
 }
 
+const NO_LIGHTS: readonly Light[] = [];
+
 /** A shaking piece's rattle (scene units and degrees) at time `t`: small and quick. */
 const rattle = (t: number, id: number) => ({
   dx: Math.sin(t * 53 + id) * 0.45,
@@ -185,7 +187,9 @@ export function StationScene({
   darkness = DARKNESS,
   camera,
   highlight = [],
-  lights = [],
+  lights: own = NO_LIGHTS,
+  lamps = NO_LIGHTS,
+  ring: ringCells,
   shaking,
 }: {
   plan: Plan;
@@ -206,16 +210,21 @@ export function StationScene({
   highlight?: readonly number[];
   /** Other lights, shown only where the hiker could see. */
   lights?: readonly Light[];
+  /** Online: the other hikers' headlamps, shown the same way (88, section 3). */
+  lamps?: readonly Light[];
+  /** Only a ring of light this wide (cells), and no headlamp (online, with someone on the cameras). */
+  ring?: number;
   /** Pieces that rattle with their doors open a crack, and the time that shakes them (fixed: still). */
   shaking?: { ids: readonly number[]; t: number };
 }) {
+  const lights = lamps.length ? [...own, ...lamps] : own;
   const id = useId().replace(/:/g, '');
   const lightClip = `${id}l`;
   const lightsClip = `${id}o`;
   const clip = `${id}c`;
   const sightClip = `${id}s`;
-  const lamp = lampPolygon(plan, pos, facing);
-  const ring = ringPolygon(plan, pos);
+  const lamp = ringCells === undefined ? lampPolygon(plan, pos, facing) : [];
+  const ring = ringPolygon(plan, pos, ringCells);
   const pts = (ps: readonly Pt[]) => ps.map((p) => `${sx(p.x)},${sy(p.y)}`).join(' ');
   // Other lights show only in the hiker's line of sight.
   const sight = lights.length ? sightPolygon(plan, pos) : null;

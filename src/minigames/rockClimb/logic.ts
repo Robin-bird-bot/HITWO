@@ -189,7 +189,8 @@ export function colorsFor(
 ): string[] {
   const out: string[] = [];
   const first = owners && order[0] !== undefined ? sideOf(owners, order[0]) : 0;
-  while (out.length < n) {
+  // Nobody to climb: no moves (never a loop that can't end).
+  while (out.length < n && order.length) {
     const seq = makeSequence(rng, order);
     out.push(...(owners ? coopOrder(seq, owners, first) : seq));
   }

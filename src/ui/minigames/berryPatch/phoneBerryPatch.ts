@@ -11,7 +11,12 @@
  * they carry on and turn at the next opening. HONEY stays a button; the
  * left strip has the hint only.
  */
-import { steer, type BerryPatchState, type Dir } from '../../../minigames/berryPatch/logic';
+import {
+  steer,
+  type BerryMove,
+  type BerryPatchState,
+  type Dir,
+} from '../../../minigames/berryPatch/logic';
 import { earlyWay, type EarlyTurn } from '../phone/earlyTurn';
 import type { Way } from '../phone/gestures';
 import type { PhoneScheme } from '../phone/scheme';
@@ -41,10 +46,13 @@ export function swipeDir(way: Way): Dir | null {
  * (into a hedge it's kept, and the hiker turns at the next opening); a tap
  * lets go, so the hiker stops at the next tile.
  */
+export const swipeMove = (way: Way | 'tap'): Exclude<BerryMove, 'drop'> | null =>
+  way === 'tap' ? 'stop' : swipeDir(way);
+
+/** The game once a swipe or a tap has done it. */
 export function berrySwipe(s: BerryPatchState, way: Way | 'tap'): BerryPatchState {
-  if (way === 'tap') return steer(s, null);
-  const d = swipeDir(way);
-  return d === null ? s : steer(s, d);
+  const a = swipeMove(way);
+  return a === null ? s : steer(s, a === 'stop' ? null : a);
 }
 
 /** The way a stick's knob points for a maze way (0 up, 1 right, 2 down, 3 left). */

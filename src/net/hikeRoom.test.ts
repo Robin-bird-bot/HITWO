@@ -135,10 +135,10 @@ function join(d: Device, code: RoomCode) {
   d.session.act('submit');
 }
 
-/** Everyone in a hike: the host first, then a joiner for each other player. */
-async function hike(owners: readonly PlayerIndex[] = [0, 0, 1, 1], made?: GameState) {
+/** Everyone in a room's lobby: the host first. */
+async function lobby(players: number) {
   const n = net();
-  const all = Array.from({ length: Math.max(...owners) + 1 }, (_, i) => device(i, n.links));
+  const all = Array.from({ length: players }, (_, i) => device(i, n.links));
   const host = all[0]!;
   host.session.act('host');
   const code = host.session.get().code!;
@@ -146,6 +146,12 @@ async function hike(owners: readonly PlayerIndex[] = [0, 0, 1, 1], made?: GameSt
     join(d, code);
     await wait(50);
   }
+  return { ...n, all, host, code, one: all[1]! };
+}
+
+/** Everyone in a hike: the host first, then a joiner for each other player. */
+async function hike(owners: readonly PlayerIndex[] = [0, 0, 1, 1], made?: GameState) {
+  const { all, host, code, ...n } = await lobby(Math.max(...owners) + 1);
   host.session.act('startHike');
   host.session.select({ op: 'stage', stage: 'going' });
   await wait();
@@ -156,7 +162,7 @@ async function hike(owners: readonly PlayerIndex[] = [0, 0, 1, 1], made?: GameSt
   host.store.newGame(state);
   host.room.start();
   await wait();
-  return { ...n, all, host, code, one: all[1]! };
+  return { ...n, all, host, code };
 }
 
 const whole = (d: Device) => d.store.online.get()!;
@@ -565,5 +571,106 @@ describe('88 section 1: a minigame, host-run', () => {
     // It started a while ago, on their clock too.
     expect(back.room.mg.get()?.goAt).toBeLessThan(Date.now());
     expect(back.room.mg.get()?.turns).toEqual(host.room.mg.get()?.turns);
+  });
+});
+
+describe('88 section 8: the Gallery with friends', () => {
+  const thinIce = { tile: 'thin-ice', settings: { tier: 2 } };
+  const passed = (ids: readonly string[]) => passFailResult(ids, () => true);
+
+  it('a game starts on every device, with each player’s own hikers', async () => {
+    const { all, host, one } = await lobby(2);
+    host.room.gallery.picks(['finn', 'ellie', 'wyatt']);
+    // Someone who wants a hiker the host has gets their next one.
+    one.room.gallery.picks(['ellie', 'mom', 'gdog']);
+    await wait();
+    host.room.gallery.play(thinIce);
+    await wait();
+    const [a, b] = all.map((d) => d.room.gallery.get());
+    expect(a).toEqual(b);
+    expect(a).toMatchObject({
+      ...thinIce,
+      players: [
+        { name: 'Ana', colorId: 'orange' },
+        { name: 'Bo', colorId: 'blue' },
+      ],
+    });
+    const hikers = a!.turns.map((t) => t.hikers);
+    expect(hikers.map((h) => h.length)).toEqual([2, 2]);
+    expect(new Set(hikers.flat()).size).toBe(4);
+    expect(hikers[0]![0]).toBe('finn');
+    expect(['ellie', 'mom']).toContain(hikers[1]![0]);
+  });
+
+  it('a joiner can start one, and it’s played on one frame to the end', async () => {
+    const { host, one } = await lobby(2);
+    one.room.gallery.play({ tile: 'rock-climb', settings: { tier: 1 } });
+    await wait();
+    const game = host.room.gallery.get()!;
+    expect(one.room.gallery.get()).toEqual(game);
+    for (const d of [host, one]) d.room.mg.send({ k: 'ready', on: true });
+    await wait();
+    expect(one.room.mg.get()).toMatchObject({ id: game.id, turns: game.turns });
+    for (const d of [host, one]) d.room.mg.send({ k: 'set' });
+    await wait();
+    expect(one.room.mg.get()!.goAt).not.toBeNull();
+    game.turns.forEach((t, i) =>
+      [host, one][i]!.room.mg.send({ k: 'result', turn: i, result: passed(t.hikers) }),
+    );
+    await wait();
+    expect(host.room.mg.get()).toEqual({ ...one.room.mg.get(), goAt: host.room.mg.get()!.goAt });
+    expect(one.room.mg.get()!.results.every(Boolean)).toBe(true);
+    // The host's flow ends it once everyone has pressed CONTINUE.
+    host.room.gallery.stop();
+    await wait();
+    expect([host, one].map((d) => d.room.gallery.get())).toEqual([null, null]);
+    expect([host, one].map((d) => d.room.mg.get())).toEqual([null, null]);
+  });
+
+  it('anyone can stop it for everyone, and then start another', async () => {
+    const { host, one } = await lobby(2);
+    host.room.gallery.play(thinIce);
+    await wait();
+    const first = one.room.gallery.get()!.id;
+    // Not over a game that's on.
+    one.room.gallery.play(thinIce);
+    await wait();
+    expect(host.room.gallery.get()!.id).toBe(first);
+    one.room.gallery.stop();
+    await wait();
+    expect(host.room.gallery.get()).toBeNull();
+    one.room.gallery.play(thinIce);
+    await wait();
+    expect(one.room.gallery.get()!.id).not.toBe(first);
+  });
+
+  it('goes with a player who leaves, and with the host', async () => {
+    const { all, host, one } = await lobby(3);
+    host.room.gallery.play(thinIce);
+    await wait();
+    expect(all[2]!.room.gallery.get()!.turns.map((t) => t.hikers.length)).toEqual([2, 1, 1]);
+    all[2]!.session.act('leave');
+    await wait();
+    expect([host, one].map((d) => d.room.gallery.get())).toEqual([null, null]);
+    host.room.gallery.play(thinIce);
+    await wait();
+    expect(one.room.gallery.get()!.turns.map((t) => t.hikers.length)).toEqual([2, 2]);
+    host.session.act('leave');
+    await wait();
+    expect(one.room.gallery.get()).toBeNull();
+  });
+
+  it('needs someone else in the lobby, and the host’s hike ends it', async () => {
+    const { links } = net();
+    const alone = device(0, links);
+    alone.session.act('host');
+    alone.room.gallery.play(thinIce);
+    expect(alone.room.gallery.get()).toBeNull();
+    const { host, one } = await lobby(2);
+    host.room.gallery.play(thinIce);
+    await wait();
+    host.session.act('startHike');
+    await wait();
+    expect([host, one].map((d) => d.room.gallery.get())).toEqual([null, null]);
   });
 });

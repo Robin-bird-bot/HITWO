@@ -14,6 +14,7 @@ import { TIERS } from '../types';
 import {
   activeColor,
   activeHand,
+  colorsFor,
   fallSec,
   grab,
   grabClosest,
@@ -159,6 +160,11 @@ describe('Rock Climb: the sequence and the wall', () => {
 });
 
 describe('Rock Climb: moves', () => {
+  it('nobody to climb: a wall with no moves, never one that can’t be finished', () => {
+    expect(colorsFor(seedRng(1), [], 4)).toEqual([]);
+    expect(newRockClimb({ tier: 1 }, [], 1).order).toEqual([]);
+  });
+
   it('aim, hold, let go: the arrow stops where it was and the jump goes that way', () => {
     let s = newRockClimb({ tier: 1 }, ['finn', 'mom'], 3);
     s = tick(s, R.tiers[1].swingSec / 2);

@@ -19,9 +19,7 @@ import { useTmHum } from '../../../audio/useTmHum';
 import { MUSIC_LAYER, useMusic } from '../../../audio/useMusic';
 import { BALANCE } from '../../../config/balance';
 import type { MinigameChallenge } from '../../../content/minigameChallenges';
-import type { GameState } from '../../../engine';
-import { playerAt, type PlayerIndex } from '../../../engine/coop';
-import { playerColor } from '../../../content/playerColors';
+import { playerColor, type PlayerColorId } from '../../../content/playerColors';
 import { endInfo } from '../../../minigames/catalog';
 import type { MinigameMods } from '../../../minigames/customMods';
 import { passFailResult } from '../../../minigames/lineup';
@@ -46,7 +44,7 @@ import { DemoRunner } from '../../minigames/DemoRunner';
 import { EndScreen, type ChangesByHiker } from '../../minigames/EndScreen';
 import { boxInFlow, NO_SLOT, useFlowSettings } from '../../minigames/flowSettings';
 import { gpsTurned, type Rect } from '../../minigames/gpsLayout';
-import { flowSteps, type FlowStage } from '../../minigames/gpsStop';
+import { flowSteps, stopFor, type FlowStage } from '../../minigames/gpsStop';
 import { HikerToken } from '../../minigames/HikerToken';
 import flowStyles from '../../minigames/MinigameFlow.module.css';
 import { PartyGps } from '../../minigames/PartyGps';
@@ -57,9 +55,9 @@ import { useStage } from '../../stage/StageContext';
 import { isPlaying, resultLate, waitingFor } from '../onlineWords';
 import { READY } from '../onlineSelect';
 import { onlineStore } from '../onlineStore';
-import { meOf, nameOfPlayer } from '../trail';
 import { CornerStrip, WatchTag } from './CornerStrip';
-import { botInfo, mgSeed, oneTeam, useFrame } from './mgFrame';
+import { botInfo, mgSeed, oneTeam, useFrame, type MgRoom } from './mgFrame';
+import { withPlayers } from '../../../minigames/popups/together';
 import { useSeatMarks } from './seatMarks';
 import { TogetherGame } from './TogetherGame';
 import styles from './onlineHike.module.css';
@@ -67,7 +65,7 @@ import styles from './onlineHike.module.css';
 const G = BALANCE.minigames.gps;
 
 export function OnlineMinigame({
-  state,
+  room,
   challenge,
   hikers,
   settings,
@@ -79,8 +77,10 @@ export function OnlineMinigame({
   onFinish,
   changesFor,
   onPlaying,
+  practice,
 }: {
-  state: GameState;
+  /** Who's in it: the hike's players, or the Gallery's friends. */
+  room: MgRoom;
   challenge: MinigameChallenge;
   hikers: readonly MinigameHiker[];
   settings: MinigameSettings;
@@ -93,15 +93,18 @@ export function OnlineMinigame({
   straight?: ClockIntro;
   /** The host's: everyone has pressed CONTINUE. */
   onFinish(result: MinigameResult, spent: readonly Spent[], skipped: boolean): void;
-  changesFor(result: MinigameResult, spent: readonly Spent[], skipped: boolean): ChangesByHiker;
+  changesFor?(result: MinigameResult, spent: readonly Spent[], skipped: boolean): ChangesByHiker;
   onPlaying?(playing: boolean): void;
+  /** The Gallery with friends: nothing's saved, and anyone can stop it for everyone. */
+  practice?: { onStop(): void; backLabel: string };
 }) {
   const fit = useStage();
   const phone = useIsPhone();
   const layout = gpsTurned(fit.scale < G.phoneBelowScale);
-  const { frame, hike } = useFrame(state);
-  const me = meOf(state);
-  const seed = mgSeed(frame.id, state.seed);
+  const { me, hike } = room;
+  const frame = useFrame(hike);
+  const nameOf = (seat: number) => room.players[seat]?.name ?? '';
+  const seed = mgSeed(frame.id, room.seed);
   const ids = hikers.map((h) => h.id);
   const { info, popup, base, cards, slots, packs, prepared, skip } = useFlowSettings({
     challenge,
@@ -111,6 +114,11 @@ export function OnlineMinigame({
     seed,
     mods,
   });
+  // The pop-up says how they play it together.
+  const said = useMemo(
+    () => (popup && info && hike ? withPlayers(popup, info, hike.turns) : popup),
+    [popup, info, hike],
+  );
   // Prepare offers only this player's own hikers' things.
   const mine = useMemo(() => {
     const seat = hike?.turns.find((t) => t.seat === me);
@@ -177,17 +185,17 @@ export function OnlineMinigame({
     () =>
       (frame.turns ?? []).map((t) => ({
         seat: t.seat,
-        name: nameOfPlayer(state, t.seat as PlayerIndex),
-        color: playerColor(playerAt(state.coop!, t.seat as PlayerIndex).colorId).shade,
-        light: playerColor(playerAt(state.coop!, t.seat as PlayerIndex).colorId).light,
+        name: nameOf(t.seat),
+        color: playerColor(room.players[t.seat]!.colorId).shade,
+        light: playerColor(room.players[t.seat]!.colorId).light,
         hikers: t.hikers,
       })),
     // Who plays never changes mid-game.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [frame.turns],
   );
-  const out = state.coop?.out;
-  const goneSeats = useMemo(() => [...new Set([...away, ...(out ?? [])])].sort(), [away, out]);
+  const { out } = room;
+  const goneSeats = useMemo(() => [...new Set([...away, ...out])].sort(), [away, out]);
   const [upSeat, setUpSeat] = useState<number | null>(null);
   const marks = useSeatMarks(frame, frame.mode === 'each' && !!frame.turns);
 
@@ -206,8 +214,7 @@ export function OnlineMinigame({
     onlineStore.mg({ k: 'result', turn: now, result: passFailResult(who, () => true) });
   }, [skipped, turn, now, frame.mode, frame.line]);
   // A player who's gone for a while: the host's bot plays their hikers.
-  const gone =
-    !!turn && !myGo && (away.includes(turn.seat) || !!state.coop?.out?.includes(turn.seat as 0));
+  const gone = !!turn && !myGo && (away.includes(turn.seat) || out.includes(turn.seat));
   const [botFor, setBotFor] = useState<number | null>(null);
   useEffect(() => {
     if (!host || !gone || skip || together) return;
@@ -219,7 +226,7 @@ export function OnlineMinigame({
 
   const waiting = (hike?.turns ?? [])
     .filter((t) => t.seat !== me && !frame.ready.includes(t.seat))
-    .map((t) => nameOfPlayer(state, t.seat as PlayerIndex));
+    .map((t) => nameOf(t.seat));
 
   // ── The end ──
   const over = allIn(frame);
@@ -232,7 +239,7 @@ export function OnlineMinigame({
     [packs, slots, frame.fills, challenge.free],
   );
   const changes = useMemo(
-    () => (result ? changesFor(result, spent, skip) : undefined),
+    () => (result ? changesFor?.(result, spent, skip) : undefined),
     // Once, as it ends.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [result],
@@ -265,7 +272,7 @@ export function OnlineMinigame({
     onPlayingRef.current?.(turned);
   }, [turned]);
   useEffect(() => () => onPlayingRef.current?.(false), []);
-  useBusy('minigame', true, { again: stage });
+  useBusy('minigame', !practice, { again: stage });
   useTmHum(stage === 'popup');
   useMusic(
     {
@@ -283,7 +290,7 @@ export function OnlineMinigame({
     const own = hikers.filter((h) => turn.hikers.includes(h.id));
     return {
       own,
-      teams: oneTeam(state, turn.seat as PlayerIndex, turn.hikers),
+      teams: oneTeam(room, turn.seat, turn.hikers),
     };
     // Who plays never changes mid-game: a new hike state alone must not restart it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -292,8 +299,8 @@ export function OnlineMinigame({
   // This player has tapped: it says who hasn't.
   const unseen = (frame.seen.includes(me) ? (hike?.here ?? []) : [])
     .filter((p) => !frame.seen.includes(p))
-    .map((p) => nameOfPlayer(state, p as PlayerIndex));
-  const late = frame.late.map((i) => nameOfPlayer(state, (frame.turns?.[i]?.seat ?? 0) as 0));
+    .map((p) => nameOf(p));
+  const late = frame.late.map((i) => nameOf(frame.turns?.[i]?.seat ?? 0));
   const game =
     stage !== 'playing' || !info || skip ? null : result && end ? (
       <>
@@ -313,7 +320,7 @@ export function OnlineMinigame({
     ) : together ? (
       <TogetherGame
         key={frame.id}
-        state={state}
+        room={room}
         frame={frame}
         info={info}
         settings={prepared}
@@ -334,7 +341,7 @@ export function OnlineMinigame({
         settings={prepared}
         hikers={go.own}
         coop={go.teams}
-        seed={mgSeed(frame.id, state.seed, now)}
+        seed={mgSeed(frame.id, room.seed, now)}
         {...(straight ? { intro: straight } : {})}
         onDone={(r) => sendResult(r)}
         onEnd={(r) => sendResult(r)}
@@ -347,13 +354,13 @@ export function OnlineMinigame({
           settings={prepared}
           hikers={go.own}
           coop={go.teams}
-          seed={mgSeed(frame.id, state.seed, now)}
+          seed={mgSeed(frame.id, room.seed, now)}
           onDone={(r) => sendResult(r, hasBot(info.id))}
           onEnd={(r) => sendResult(r, hasBot(info.id))}
         />
       </DemoContext.Provider>
     ) : turn && go ? (
-      <Playing state={state} seat={turn.seat as PlayerIndex} hikers={go.own} />
+      <Playing name={nameOf(turn.seat)} color={room.players[turn.seat]!.colorId} hikers={go.own} />
     ) : null;
 
   const demo =
@@ -391,7 +398,7 @@ export function OnlineMinigame({
         <ChallengePopup
           challenge={challenge}
           info={info}
-          popup={popup}
+          popup={said}
           base={base}
           settings={prepared}
           hikers={hikers}
@@ -422,10 +429,15 @@ export function OnlineMinigame({
           }
           onStart={() => onlineStore.mg({ k: 'ready', on: !amReady })}
           onContinue={() => onlineStore.mg({ k: 'seen' })}
+          {...(practice ? { onBack: practice.onStop, backLabel: practice.backLabel } : {})}
           {...(phone ? { demo: stage === 'popup' ? demo : null } : {})}
         />
       )}
-      {phone && turned && <PhoneGameLayer corner={corner}>{game}</PhoneGameLayer>}
+      {phone && turned && (
+        <PhoneGameLayer corner={corner} {...stopFor(!!practice, stage, practice?.onStop)}>
+          {game}
+        </PhoneGameLayer>
+      )}
       {!phone && (slot || straight) && (
         <PartyGps
           turned={turned}
@@ -436,6 +448,7 @@ export function OnlineMinigame({
           moved={moved}
           playing={stage === 'playing'}
           skipped={skip}
+          {...stopFor(!!practice, stage, practice?.onStop)}
           content={stage === 'playing' ? game : demo}
         />
       )}
@@ -446,26 +459,26 @@ export function OnlineMinigame({
 
 /** Another player's go: `MOM IS PLAYING`, with their hikers. */
 function Playing({
-  state,
-  seat,
+  name,
+  color,
   hikers,
 }: {
-  state: GameState;
-  seat: PlayerIndex;
+  name: string;
+  color: PlayerColorId;
   hikers: readonly MinigameHiker[];
 }) {
   return (
     <div
       className={styles.playing}
       role="status"
-      style={{ '--c': playerColor(playerAt(state.coop!, seat).colorId).shade } as CSSProperties}
+      style={{ '--c': playerColor(color).shade } as CSSProperties}
     >
       <div className={styles.playingHikers}>
         {hikers.map((h) => (
           <HikerToken key={h.id} hiker={h} size={120} />
         ))}
       </div>
-      <p>{isPlaying(nameOfPlayer(state, seat))}</p>
+      <p>{isPlaying(name)}</p>
     </div>
   );
 }

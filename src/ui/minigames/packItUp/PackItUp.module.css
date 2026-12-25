@@ -67,6 +67,28 @@
   filter: brightness(1.12);
 }
 
+/* Online: in another player's hand, edged in their color (88-minigames-online.md, section 6). */
+.piece[data-held] .cell {
+  border-color: var(--holder);
+  pointer-events: none;
+}
+
+.piece[data-held] .cell[data-top] {
+  border-top-width: 1.5px;
+}
+
+.piece[data-held] .cell[data-left] {
+  border-left-width: 1.5px;
+}
+
+.piece[data-held] .cell[data-right] {
+  border-right-width: 1.5px;
+}
+
+.piece[data-held] .cell[data-bottom] {
+  border-bottom-width: 1.5px;
+}
+
 /* Its item, upright and centered (scaled down in the tray, pixelated). */
 .item {
   position: absolute;

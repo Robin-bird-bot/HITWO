@@ -125,8 +125,8 @@ describe('bad shapes and unknown kinds', () => {
 });
 
 describe('the version', () => {
-  it('is 4 (minigames together), and only the same version matches', () => {
-    expect(PROTOCOL_VERSION).toBe(4);
+  it('is 5 (shared games), and only the same version matches', () => {
+    expect(PROTOCOL_VERSION).toBe(5);
     expect(sameVersion(PROTOCOL_VERSION)).toBe(true);
     expect(sameVersion(PROTOCOL_VERSION + 1)).toBe(false);
     expect(sameVersion(0)).toBe(false);

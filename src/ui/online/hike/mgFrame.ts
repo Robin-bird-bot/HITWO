@@ -4,42 +4,75 @@
  */
 import { useMemo } from 'react';
 import type { GameState } from '../../../engine';
-import { isOnline, playerAt, type PlayerIndex } from '../../../engine/coop';
+import { isOnline } from '../../../engine/coop';
 import { hashText } from '../../../engine/rng';
-import { playerColor } from '../../../content/playerColors';
+import { playerColor, type PlayerColorId } from '../../../content/playerColors';
 import type { CoopTeams } from '../../../minigames/coop';
 import type { MinigameInfo } from '../../../minigames/types';
-import { allIn, mgHikeOf, newFrame, turnNow, turnOf, type MgFrame } from '../../../net/mg';
+import {
+  allIn,
+  mgHikeOf,
+  newFrame,
+  turnNow,
+  turnOf,
+  type MgFrame,
+  type MgHike,
+} from '../../../net/mg';
 import { useMgFrame } from '../onlineStore';
-import { meOf, nameOfPlayer } from '../trail';
+import { meOf } from '../trail';
 import type { ReadyChip } from './ReadyStrip';
+
+/**
+ * What a minigame's screens need to know of the players: who they are, and
+ * who's in the game. A hike's (`hikeMgRoom`), or the Gallery's with friends
+ * (`gallery/friends.ts`), which has no hike.
+ */
+export interface MgRoom {
+  /** This device's player (their seat). */
+  me: number;
+  /** What the game's seed comes from: the same on every device. */
+  seed: number;
+  /** Everyone, by seat. */
+  players: readonly { name: string; colorId: PlayerColorId }[];
+  /** Seats someone else plays for now. */
+  out: readonly number[];
+  /** The minigame that's open: who's in it, and who's here. */
+  hike: MgHike | null;
+}
+
+/** An online hike's open challenge. */
+export const hikeMgRoom = (state: GameState): MgRoom => ({
+  me: meOf(state),
+  seed: state.seed,
+  players: state.coop?.players ?? [],
+  out: state.coop?.out ?? [],
+  hike: isOnline(state) ? mgHikeOf(state) : null,
+});
+
+export const useHikeMgRoom = (state: GameState): MgRoom =>
+  useMemo(() => hikeMgRoom(state), [state]);
 
 /** The game's seed: the same on every device, and another for each player's go. */
 export function mgSeed(id: string, seed: number, turn = 0): number {
   return hashText(`${seed}|${id}|${turn}`) >>> 1;
 }
 
-/** The frame of the challenge that's open, or a new one until the host's comes. */
-export function useFrame(state: GameState): { frame: MgFrame; hike: ReturnType<typeof mgHikeOf> } {
+/** The frame of the minigame that's open, or a new one until the host's comes. */
+export function useFrame(hike: MgHike | null): MgFrame {
   const got = useMgFrame();
-  const hike = useMemo(() => (isOnline(state) ? mgHikeOf(state) : null), [state]);
   const id = hike?.id ?? '';
   const mode = hike?.mode;
-  const frame = useMemo(() => (got?.id === id ? got : newFrame(id, mode)), [got, id, mode]);
-  return { frame, hike };
+  return useMemo(() => (got?.id === id ? got : newFrame(id, mode)), [got, id, mode]);
 }
 
 /** The frame's strip: who's READY in the pop-up, and who has pressed CONTINUE at the end. */
-export function frameChips(
-  state: GameState,
-  frame: MgFrame,
-  hike: NonNullable<ReturnType<typeof mgHikeOf>>,
-): ReadyChip[] | null {
+export function frameChips(room: MgRoom, frame: MgFrame): ReadyChip[] | null {
+  const { hike } = room;
+  if (!hike) return null;
   const chip = (seat: number, ready: boolean): ReadyChip => ({
-    name: nameOfPlayer(state, seat as PlayerIndex),
-    colorId: playerAt(state.coop!, seat as PlayerIndex).colorId,
+    ...room.players[seat]!,
     ready,
-    me: seat === meOf(state),
+    me: seat === room.me,
   });
   if (!frame.turns) return hike.turns.map((t) => chip(t.seat, frame.ready.includes(t.seat)));
   return allIn(frame) ? hike.here.map((p) => chip(p, frame.seen.includes(p))) : null;
@@ -54,10 +87,9 @@ export function botInfo(info: MinigameInfo): MinigameInfo {
 }
 
 /** Is this device's player in the middle of their go? (In a game everyone's in, everyone is.) */
-export function myGo(state: GameState, frame: MgFrame): boolean {
+export function myGo(me: number, frame: MgFrame): boolean {
   if (!frame.turns) return false;
   if (frame.mode === 'one') return !allIn(frame);
-  const me = meOf(state);
   if (frame.mode === 'each') return frame.results[turnOf(frame, me)] === null;
   return frame.turns[turnNow(frame)]?.seat === me;
 }
@@ -67,11 +99,9 @@ export function myGo(state: GameState, frame: MgFrame): boolean {
  * their player's color, so a game that counts by color counts them together.
  * With one player in it, nothing is handed over and no time is split.
  */
-export function oneTeam(state: GameState, seat: PlayerIndex, hikers: readonly string[]): CoopTeams {
-  const side = {
-    name: nameOfPlayer(state, seat),
-    color: playerColor(playerAt(state.coop!, seat).colorId).shade,
-  };
+export function oneTeam(room: MgRoom, seat: number, hikers: readonly string[]): CoopTeams {
+  const player = room.players[seat]!;
+  const side = { name: player.name, color: playerColor(player.colorId).shade };
   return {
     owners: Object.fromEntries(hikers.map((id) => [id, 0 as const])),
     first: 0,

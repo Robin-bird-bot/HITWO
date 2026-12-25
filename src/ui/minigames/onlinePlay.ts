@@ -46,6 +46,8 @@ export interface OnlinePlayContext {
   mode: Exclude<OnlineMode, 'queue'>;
   /** This player's seat. */
   me: number;
+  /** This device is the host's: it keeps the game everyone's in. */
+  host: boolean;
   /** Everyone with hikers in the game, in seat order. */
   players: readonly OnlinePlayer[];
   /** This device plays this hiker now: its own, or one the host's bot plays. */
@@ -54,6 +56,8 @@ export interface OnlinePlayContext {
   gone: readonly number[];
   /** This device came to it after it had started (its page was closed): it has nothing of it yet. */
   late: boolean;
+  /** The others' pointers show over the game. */
+  pointers?: boolean;
   /** When the game starts running, after the count-in, on this device's clock (ms). */
   runsAt: number;
   send(kind: LiveKind, data: unknown): void;
@@ -66,6 +70,23 @@ export const OnlinePlay = createContext<OnlinePlayContext | null>(null);
 
 /** The game's place in an online hike, or null on one device. */
 export const useOnlinePlay = (): OnlinePlayContext | null => useContext(OnlinePlay);
+
+/** How see-through another player's hiker is (88, section 2). */
+export const SEE_THROUGH = N.otherOpacity;
+
+/**
+ * `one`: each hiker's player's seat, for a game's rules about who can do what
+ * (none on one device). Who plays never changes mid-game.
+ */
+export function useSeats(): Readonly<Record<string, number>> | undefined {
+  const play = useOnlinePlay();
+  const [seats] = useState(() =>
+    play?.mode === 'one'
+      ? Object.fromEntries(play.players.flatMap((p) => p.hikers.map((id) => [id, p.seat])))
+      : undefined,
+  );
+  return seats;
+}
 
 /**
  * `each`: how this player's hikers are doing goes to the others, as it

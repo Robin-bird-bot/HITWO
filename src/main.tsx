@@ -18,6 +18,7 @@ import { music } from './audio/musicPlayer';
 import { startAudio } from './audio/start';
 import { setDayOverride } from './store/dailyDay';
 import { gameStore, passStore } from './ui/app/gameStore';
+import { onlineStore } from './ui/online/onlineStore';
 import { debugEnabled } from './ui/debug/debugEnabled';
 import { PassLooks } from './ui/hikers/PassLooks';
 
@@ -29,12 +30,12 @@ if (debugEnabled()) setDayOverride(new URLSearchParams(window.location.search).g
 
 /*
  * The WebKit memory tool's handle (75-phone-memory-for-real.md, section 7.1), only with
- * `?debug` or on the dev server: the two stores, and the decoded audio its marks read
+ * `?debug` or on the dev server: the stores, and the decoded audio its marks read
  * (`tools/webkit-memory/`). Nothing in the game reads either.
  */
 if (debugEnabled()) {
   const w = window as unknown as { __hitwo?: unknown; __aud?: unknown };
-  w.__hitwo = { gameStore, passStore };
+  w.__hitwo = { gameStore, passStore, onlineStore };
   w.__aud = {
     get mb() {
       return music.memory().mb + audio.memory().mb;

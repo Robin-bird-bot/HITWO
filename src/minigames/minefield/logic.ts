@@ -19,14 +19,22 @@
  * - **The end:** every safe cell checked, and everyone still in passes.
  *   Everyone fell in, or (Tiers II and III) the time ran out: those still
  *   in fail too.
+ *
+ * Online (88-minigames-online.md, section 6): one field, and turns go round
+ * the players (`turns`). The line is each player's first hiker, then their
+ * second ones; the hiker who's up mows a square, then the next one still in
+ * is up. Only their player can mow or bag.
  */
 import { BALANCE } from '../../config/balance';
 import { seedRng, shuffle } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { passFailResult } from '../lineup';
+import { roundOrder } from '../online';
+import type { SharedRules } from '../shared';
 import type { MinigameResult, Tier } from '../types';
 
 const I = BALANCE.minigames.minefield;
+const ONLINE = BALANCE.online.minigames.minefield;
 
 export type { Tier };
 
@@ -41,9 +49,20 @@ export interface MinefieldState {
   open: boolean[];
   flags: boolean[];
   order: string[];
-  /** Hikers who fell in, in the order they did. */
+  /** Hikers who fell in, in the order they did, and the cells they fell in at. */
   fell: string[];
+  fellAt: number[];
   timeSec: number | null;
+  /**
+   * Online: each hiker's player's seat, who's up (none once nobody's in), how
+   * many squares they've mowed this turn, and what's left of the clock.
+   */
+  turns?: {
+    seats: Readonly<Record<string, number>>;
+    up: string | null;
+    mows: number;
+    timeLeft: number | null;
+  };
   /** Every safe cell checked. */
   won: boolean;
   over: boolean;
@@ -58,6 +77,8 @@ export interface MinefieldOptions {
   timer?: 'auto' | 'off' | number;
   /** Prepare: piles bagged before the start. */
   preBags?: number;
+  /** Online: each hiker's player's seat. */
+  seats?: Readonly<Record<string, number>>;
 }
 
 /** The cells around one (up to 8), not counting itself. */
@@ -82,9 +103,11 @@ export const count = (s: MinefieldState, cell: number): number =>
 
 export function newMinefield(
   options: MinefieldOptions,
-  order: readonly string[],
+  line: readonly string[],
   seed: number,
 ): MinefieldState {
+  const { seats } = options;
+  const order = seats ? roundOrder(line, seats) : line;
   const t = I.tiers[options.tier];
   const [cols, rows] = options.size && options.size !== 'auto' ? options.size : [t.cols, t.rows];
   const perHiker = options.holesPerHiker ?? I.holesPerHiker;
@@ -103,7 +126,9 @@ export function newMinefield(
     flags: Array.from({ length: cells }, () => false),
     order: [...order],
     fell: [],
+    fellAt: [],
     timeSec,
+    ...(seats ? { turns: { seats, up: order[0] ?? null, mows: 0, timeLeft: timeSec } } : {}),
     won: false,
     over: order.length === 0,
     rng: seedRng(seed),
@@ -120,9 +145,27 @@ export function newMinefield(
   return { ...laid, rng, flags: laid.flags.map((_, i) => bagged.includes(i)) };
 }
 
-/** The hiker at the front of the line (the next to fall in), if anyone is still in. */
+/** The hiker at the front of the line (the next to fall in), if anyone is still in. Online: who's up. */
 export const front = (s: MinefieldState): string | undefined =>
-  s.order.find((id) => !s.fell.includes(id));
+  s.turns ? (s.turns.up ?? undefined) : s.order.find((id) => !s.fell.includes(id));
+
+/** Whether a player can mow and bag now: online, only the one whose hiker is up. */
+export const canPlay = (s: MinefieldState, seat: number): boolean => {
+  if (s.over) return false;
+  const who = front(s);
+  return !s.turns || (who !== undefined && s.turns.seats[who] === seat);
+};
+
+/** Online: a square's mowed. After enough of them (or a fall), the next hiker still in is up. */
+function turnOver(s: MinefieldState, who: string | undefined, fell: boolean): MinefieldState {
+  if (!s.turns || who === undefined) return s;
+  const mows = s.turns.mows + 1;
+  if (!fell && mows < ONLINE.mowsPerTurn) return { ...s, turns: { ...s.turns, mows } };
+  const k = s.order.indexOf(who);
+  const after = [...s.order.slice(k + 1), ...s.order.slice(0, k + 1)];
+  const up = after.find((id) => !s.fell.includes(id)) ?? null;
+  return { ...s, turns: { ...s.turns, up, mows: 0 } };
+}
 
 /** Holes left to find: all of them, less the flags and the ones fallen into. */
 export const holesLeft = (s: MinefieldState): number =>
@@ -189,16 +232,18 @@ export function check(s0: MinefieldState, cell: number): { state: MinefieldState
     return { state: s0 };
   const first = !s0.open.some(Boolean);
   const s = !s0.holes ? placeHoles(s0, cell) : first ? clearAround(s0, cell) : s0;
+  const who = front(s);
   if (s.holes![cell]) {
-    const who = front(s);
     const open = s.open.map((o, i) => o || i === cell);
     const fell = who ? [...s.fell, who] : s.fell;
     const over = fell.length >= s.order.length;
-    return { state: { ...s, open, fell, over }, ...(who ? { fell: who } : {}) };
+    const fellAt = who ? [...s.fellAt, cell] : s.fellAt;
+    const state = turnOver({ ...s, open, fell, fellAt, over }, who, true);
+    return { state, ...(who ? { fell: who } : {}) };
   }
   const next = { ...s, open: reveal(s, cell) };
   const won = cleared(next);
-  return { state: { ...next, won, over: won } };
+  return { state: turnOver({ ...next, won, over: won }, who, false) };
 }
 
 /** Puts a flag on unchecked ice, or takes it off. */
@@ -209,6 +254,27 @@ export function toggleFlag(s: MinefieldState, cell: number): MinefieldState {
 
 /** Time's up: those still in fail. */
 export const timeUp = (s: MinefieldState): MinefieldState => (s.over ? s : { ...s, over: true });
+
+/** What a player can do online (88, section 6), on their hiker's turn. */
+export interface MinefieldAct {
+  k: 'mow' | 'bag';
+  cell: number;
+}
+export const MINEFIELD_RULES: SharedRules<MinefieldState, MinefieldAct> = {
+  // Only the clock moves by itself: four times a second is enough.
+  sec: 0.25,
+  step(s, dt) {
+    if (s.over || !s.turns || s.turns.timeLeft === null) return s;
+    const timeLeft = Math.max(0, s.turns.timeLeft - dt);
+    const next = { ...s, turns: { ...s.turns, timeLeft } };
+    return timeLeft <= 0 ? timeUp(next) : next;
+  },
+  act(s, a, seat) {
+    if (!canPlay(s, seat)) return s;
+    return a.k === 'mow' ? check(s, a.cell).state : toggleFlag(s, a.cell);
+  },
+  over: (s) => s.over,
+};
 
 /** Everyone still in passes if the ice was mapped; anyone who fell in fails. */
 export function result(s: MinefieldState): MinigameResult {

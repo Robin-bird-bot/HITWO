@@ -56,6 +56,8 @@ export interface TogetherScreensProps {
   type(text: string): void;
   /** BACK on the first screen. */
   onClose(): void;
+  /** The lobby's GALLERY (88-minigames-online.md, section 8). */
+  onGallery?(): void;
   /** The test, when it's showing (and under Lost the connection when it was lost there). */
   test?: ReactNode;
   /** The Details panel as it looks, with nothing asked (canned.ts). */
@@ -370,7 +372,7 @@ function PlayerCardView({ n, seat, who }: { n: number; seat: Seat; who: string }
  * The lobby (§6.5; 87, section 2): four spots, the host first, then START
  * HIKE and START TEST for the host.
  */
-function Lobby({ state, act, box }: PanelProps) {
+function Lobby({ state, act, onGallery, box }: PanelProps) {
   const host = state.role === 'host';
   const spots = Array.from({ length: BALANCE.online.players }, (_, i) => state.seats[i] ?? null);
   const who = (i: number): string => {
@@ -402,6 +404,15 @@ function Lobby({ state, act, box }: PanelProps) {
           onClick={() => act('leave')}
         >
           {W.lobby.leave}
+        </button>
+        <button
+          type="button"
+          className={styles.button}
+          data-sound="ui.confirm"
+          disabled={state.seats.length < 2}
+          onClick={onGallery}
+        >
+          {W.lobby.gallery}
         </button>
         {host ? (
           <>

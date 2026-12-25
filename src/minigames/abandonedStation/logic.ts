@@ -60,7 +60,7 @@ import { follow, nearestFree, slide } from '../station/walk';
 const AS = BALANCE.minigames.abandonedStation;
 const ST = BALANCE.minigames.station;
 /** The rangers wander as the bears do (64, section 2.5). */
-const WANDER = BALANCE.minigames.creepyStation.wander;
+export const WANDER = BALANCE.minigames.creepyStation.wander;
 
 type Pt = { x: number; y: number };
 
@@ -147,14 +147,14 @@ const anywhere = (p: Plan, rng: RngState): Pt => ({
   y: 1 + nextFloat(rng) * (p.rows - 2),
 });
 
-/** A ghost at least `ghostFar` cells from the hiker (or as far as it can find). */
-function farGhost(p: Plan, rng: RngState, from: Pt): Ghost {
+/** A ghost at least `ghostFar` cells from the hikers (or as far as it can find). */
+function farGhost(p: Plan, rng: RngState, from: readonly Pt[]): Ghost {
+  const gap = (c: Pt) => Math.min(...from.map((f) => Math.hypot(c.x - f.x, c.y - f.y)));
   let best = anywhere(p, rng);
   for (let k = 0; k < 30; k++) {
-    if (Math.hypot(best.x - from.x, best.y - from.y) >= AS.ghostFar) break;
+    if (gap(best) >= AS.ghostFar) break;
     const c = anywhere(p, rng);
-    if (Math.hypot(c.x - from.x, c.y - from.y) > Math.hypot(best.x - from.x, best.y - from.y))
-      best = c;
+    if (gap(c) > gap(best)) best = c;
   }
   return { ...best, to: anywhere(p, rng), litFor: 0 };
 }
@@ -175,16 +175,39 @@ function rollPiece(rng: RngState, pool: readonly string[], haunted: number): Pri
   return { kind: 'nothing' };
 }
 
-function newStation(
-  s: Pick<AbandonedState, 'tier' | 'pool' | 'rangerCount' | 'ghostCount' | 'hauntedShare'>,
+/** What a station's made from: the tier, the place's resources, and how many of what. */
+export type StationCounts = Pick<
+  AbandonedState,
+  'tier' | 'pool' | 'rangerCount' | 'ghostCount' | 'hauntedShare'
+>;
+
+/** The counts for a tier, or the testing tab's. */
+export function stationCounts(options: StationOptions): StationCounts {
+  const t = AS.tiers[options.tier];
+  return {
+    tier: options.tier,
+    pool: options.pool,
+    rangerCount: Math.max(0, options.rangers ?? t.rangers),
+    ghostCount: Math.max(0, options.ghosts ?? t.ghosts),
+    hauntedShare: Math.max(0, Math.min(1, options.haunted ?? AS.hauntedShare)),
+  };
+}
+
+/** `more`: for a station several hikers search at once, its furniture a room and its footlockers. */
+export function newStation(
+  s: StationCounts,
   rng: RngState,
+  more: { furniture: readonly [number, number]; footlockers: number } = {
+    furniture: AS.furniture,
+    footlockers: AS.tiers[s.tier].footlockers,
+  },
 ) {
   const t = AS.tiers[s.tier];
   const plan = makePlan(
     rng,
     t.rooms,
-    AS.furniture,
-    Array.from({ length: t.footlockers }, () => 'footlocker' as const),
+    more.furniture,
+    Array.from({ length: more.footlockers }, () => 'footlocker' as const),
   );
   const solid = solidSet(plan);
   const holds: Record<number, Prize> = {};
@@ -205,7 +228,7 @@ function newStation(
     { count: s.rangerCount, wanderers: 0, turnEverySec: AS.ranger.turnEverySec },
     WANDER,
   );
-  const ghosts = Array.from({ length: s.ghostCount }, () => farGhost(plan, rng, plan.start));
+  const ghosts = Array.from({ length: s.ghostCount }, () => farGhost(plan, rng, [plan.start]));
   return { plan, solid, holds, haunted, rangers, ghosts };
 }
 
@@ -234,28 +257,24 @@ function startTurn(s: AbandonedState): AbandonedState {
 
 const placed = (s: AbandonedState): AbandonedState => ({ ...s, pos: { ...s.plan.start } });
 
+export interface StationOptions {
+  tier: Tier;
+  pool: readonly string[];
+  sec?: number;
+  rangers?: number;
+  ghosts?: number;
+  /** The share of boxes and cabinets that are haunted (0–1). */
+  haunted?: number;
+}
+
 export function newAbandoned(
-  options: {
-    tier: Tier;
-    pool: readonly string[];
-    sec?: number;
-    rangers?: number;
-    ghosts?: number;
-    /** The share of boxes and cabinets that are haunted (0–1). */
-    haunted?: number;
-  },
+  options: StationOptions,
   order: readonly string[],
   seed: number,
 ): AbandonedState {
   const rng = seedRng(seed);
   const t = AS.tiers[options.tier];
-  const counts = {
-    tier: options.tier,
-    pool: options.pool,
-    rangerCount: Math.max(0, options.rangers ?? t.rangers),
-    ghostCount: Math.max(0, options.ghosts ?? t.ghosts),
-    hauntedShare: Math.max(0, Math.min(1, options.haunted ?? AS.hauntedShare)),
-  };
+  const counts = stationCounts(options);
   const s = {
     ...counts,
     turns: newTurns(order),
@@ -287,6 +306,23 @@ export function newAbandoned(
 /** Where the hiker looks (an angle): the pointer. */
 export const look = (s: AbandonedState, angle: number): AbandonedState =>
   s.over ? s : { ...s, facing: angle, aimed: true };
+
+/** What a player does in the station (on one device, and online: `together.ts`). */
+export type StationAct =
+  | { walk: Pt }
+  | { search: number }
+  /** Held keys (or the WALK stick): a direction. */
+  | { steer: Pt }
+  /** Where the headlamp points (an angle); null: the way they walk again. */
+  | { look: number | null };
+
+export function doAct(s: AbandonedState, a: StationAct): AbandonedState {
+  if ('walk' in a) return walkTo(s, a.walk);
+  if ('search' in a) return search(s, a.search);
+  if ('steer' in a) return steer(s, a.steer.x, a.steer.y);
+  if (a.look === null) return s.aimed ? { ...s, aimed: false } : s;
+  return look(s, a.look);
+}
 
 /** The piece of furniture on a cell, if any. */
 export const pieceAt = (p: Plan, cell: Pt): Furniture | undefined =>
@@ -369,7 +405,7 @@ function nextTurn(s: AbandonedState): AbandonedState {
 }
 
 /** The hiker: searching, or walking. */
-function moveHiker(s: AbandonedState, dt: number): AbandonedState {
+export function moveHiker(s: AbandonedState, dt: number): AbandonedState {
   if (s.searching) {
     if (s.turnTime - s.searching.at < ST.searchSec) return s;
     const id = s.searching.id;
@@ -414,12 +450,33 @@ function moveHiker(s: AbandonedState, dt: number): AbandonedState {
   return s.then ? arrive(s) : s;
 }
 
+/** What the station's ghosts and haunted pieces change. */
+type Spooked = Pick<
+  AbandonedState,
+  | 'tier'
+  | 'plan'
+  | 'haunted'
+  | 'searched'
+  | 'litFor'
+  | 'spotted'
+  | 'ghosts'
+  | 'left'
+  | 'events'
+  | 'time'
+  | 'rng'
+>;
+
 /** Haunted pieces not opened yet that have been in the light long enough to shake. */
 export const shaking = (s: AbandonedState): number[] =>
   s.haunted.filter((id) => !s.searched.includes(id) && (s.litFor[id] ?? 0) >= AS.haunt.revealSec);
 
-/** Haunted pieces in the hiker's light count up; one lit long enough shakes (and rattles as it starts). */
-function spook(s: AbandonedState, dt: number): AbandonedState {
+/** A headlamp in the station: whose light falls where. */
+export type Lamp = Pick<AbandonedState, 'pos' | 'facing'>;
+const inLight = (plan: Plan, lamps: readonly Lamp[], at: Pt) =>
+  lamps.some((l) => lit(plan, l.pos, l.facing, at));
+
+/** Haunted pieces in a hiker's light count up; one lit long enough shakes (and rattles as it starts). */
+export function spook<S extends Spooked>(s: S, dt: number, lamps: readonly Lamp[]): S {
   if (!s.haunted.length) return s;
   const litFor: Record<number, number> = {};
   const events = [...s.events];
@@ -427,7 +484,7 @@ function spook(s: AbandonedState, dt: number): AbandonedState {
   for (const id of s.haunted) {
     if (s.searched.includes(id)) continue;
     const f = s.plan.furniture.find((x) => x.id === id)!;
-    if (!lit(s.plan, s.pos, s.facing, middleOf(f))) continue;
+    if (!inLight(s.plan, lamps, middleOf(f))) continue;
     const was = s.litFor[id] ?? 0;
     const now = was + dt;
     litFor[id] = now;
@@ -443,7 +500,7 @@ function spook(s: AbandonedState, dt: number): AbandonedState {
 export const ghostLit = (s: AbandonedState, g: Pt): boolean => lit(s.plan, s.pos, s.facing, g);
 
 /** The ghosts drift; one kept in the light too long takes time off the clock and goes far away. */
-function haunt(s: AbandonedState, dt: number): AbandonedState {
+export function haunt<S extends Spooked>(s: S, dt: number, lamps: readonly Lamp[]): S {
   if (!s.ghosts.length) return s;
   const rng: RngState = [...s.rng];
   const need = AS.ghostSec[s.tier];
@@ -458,11 +515,15 @@ function haunt(s: AbandonedState, dt: number): AbandonedState {
     }
     const k = d > 0 ? Math.min(1, (AS.ghostSpeed * dt) / d) : 0;
     const at = { x: g.x + (to.x - g.x) * k, y: g.y + (to.y - g.y) * k };
-    const litFor = ghostLit(s, at) ? g.litFor + dt : 0;
+    const litFor = inLight(s.plan, lamps, at) ? g.litFor + dt : 0;
     if (litFor < need) return { ...at, to, litFor };
     left -= AS.ghostCost;
     events.push({ at: s.time, kind: 'ghost' as const, ...at });
-    return farGhost(s.plan, rng, s.pos);
+    return farGhost(
+      s.plan,
+      rng,
+      lamps.map((l) => l.pos),
+    );
   });
   return { ...s, rng, ghosts, left, events };
 }
@@ -513,7 +574,8 @@ export function tick(s0: AbandonedState, dt: number): AbandonedState {
   if (s.kicked !== null) return s.turnTime - s.kicked < AS.kickedSec ? s : nextTurn(s);
   s = { ...s, left: s.left - dt };
   if (s.left <= 0) return nextTurn({ ...s, left: 0 });
-  return patrol(haunt(spook(moveHiker(s, dt), dt), dt), dt);
+  s = moveHiker(s, dt);
+  return patrol(haunt(spook(s, dt, [s]), dt, [s]), dt);
 }
 
 export const result = (s: AbandonedState): MinigameResult => winsResult(s.turns.order, s.wins);

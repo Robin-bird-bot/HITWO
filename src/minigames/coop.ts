@@ -175,15 +175,16 @@ export const partFirst = (run: CoopRun | undefined, order: readonly string[]): s
 /**
  * Counts by color (section 7.4): each hiker's team, keyed by their player's
  * first hiker in line order. Without pass and play every hiker is their own.
+ * (Online, `owners` gives each hiker's player's seat.)
  */
 export function teamsOf(
   order: readonly string[],
-  owners?: Readonly<Record<string, Side>>,
+  owners?: Readonly<Record<string, number>>,
 ): Record<string, string> {
   if (!owners) return Object.fromEntries(order.map((id) => [id, id]));
-  const lead: Partial<Record<Side, string>> = {};
-  for (const id of order) lead[sideOf(owners, id)] ??= id;
-  return Object.fromEntries(order.map((id) => [id, lead[sideOf(owners, id)]!]));
+  const lead: Record<number, string> = {};
+  for (const id of order) lead[owners[id] ?? 0] ??= id;
+  return Object.fromEntries(order.map((id) => [id, lead[owners[id] ?? 0]!]));
 }
 
 /** The team leads, in line order (one per player in pass and play). */

@@ -5,7 +5,6 @@
  * The planning goes on around the small ones; only a lost host stops the hike.
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { sfx } from '../../../audio/engine';
 import { BALANCE } from '../../../config/balance';
 import { playerColor } from '../../../content/playerColors';
@@ -19,8 +18,7 @@ import { ConfirmDialog } from '../../game/ConfirmDialog';
 import { tileName } from '../../panels/hikerInfo';
 import { DROP, LEAVE, nudgeLine, REQUEST, stillWaitingFor, VOTE, voteKind } from '../onlineWords';
 import { onlineStore, useHostUp, useOnlineRoom } from '../onlineStore';
-import { useIsPhone } from '../../app/device';
-import { usePhoneScreen } from '../../minigames/phone/screen';
+import { OverLayer } from './OverLayer';
 import { hasContinued, meOf, nameOfPlayer, openWindow, playersOn } from '../trail';
 import { shopKey, soldOutToast, toastsFor, type OnlineToast } from './hikeNews';
 import { ReadyStrip, type ReadyChip } from './ReadyStrip';
@@ -239,7 +237,7 @@ export function OnlineLayer({
   const lost = over ? [] : away.filter((p) => !c.out?.includes(p as PlayerIndex));
 
   return (
-    <Layer phone={phone} game={game}>
+    <OverLayer phone={phone} game={game}>
       {!quiet && strip && (
         <ReadyStrip
           chips={strip}
@@ -350,37 +348,7 @@ export function OnlineLayer({
           onCancel={() => onLeaving(false)}
         />
       )}
-    </Layer>
-  );
-}
-
-/**
- * On a phone a minigame has the whole screen, over everything (60, section
- * 5), so this goes in front of it there, inside the safe areas.
- */
-function Layer({ phone, game, children }: { phone: boolean; game: boolean; children: ReactNode }) {
-  const onPhone = useIsPhone();
-  if (!onPhone || !game) {
-    return (
-      <div className={styles.layer} data-phone={phone || undefined}>
-        {children}
-      </div>
-    );
-  }
-  return createPortal(<OverGame>{children}</OverGame>, document.body);
-}
-
-function OverGame({ children }: { children: ReactNode }) {
-  const { safe } = usePhoneScreen();
-  return (
-    <div
-      className={styles.layer}
-      data-phone=""
-      data-over-game=""
-      style={{ left: safe.left, right: safe.right, top: safe.top, bottom: safe.bottom }}
-    >
-      {children}
-    </div>
+    </OverLayer>
   );
 }
 

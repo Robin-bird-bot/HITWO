@@ -15,11 +15,17 @@
  *
  * A passing challenge: hikers across move on; caught ones lose a resource
  * and gain Bleeding; ones out of time lose energy.
+ *
+ * Online (88-minigames-online.md, section 3): one bear for everyone. Each
+ * player's own line sneaks past at the same time (`runs`), so the clock is
+ * for the longest line. Anyone moving while he's awake is caught, and while
+ * he roars nobody moves.
  */
 import { BALANCE } from '../../config/balance';
 import { nextFloat, seedRng } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { passingResult } from '../passing';
+import type { SharedRules } from '../shared';
 import type { MinigameResult, Pay, Tier } from '../types';
 
 const SB = BALANCE.minigames.sleepingBear;
@@ -27,6 +33,16 @@ const SB = BALANCE.minigames.sleepingBear;
 export type { Tier };
 export type Bear = 'asleep' | 'stir' | 'awake' | 'roar';
 export type HikerStatus = 'waiting' | 'sneaking' | 'across' | 'caught' | 'timeout';
+
+/** Online: a player's own line, and their hiker on the path. */
+export interface Run {
+  order: string[];
+  current: number;
+  pos: number;
+  moving: boolean;
+  /** Their button is down. */
+  holding: boolean;
+}
 
 export interface SleepingBearState {
   tier: Tier;
@@ -46,6 +62,8 @@ export interface SleepingBearState {
   awakeFor: number;
   fakeOut: number;
   status: Record<string, HikerStatus>;
+  /** Online: each player's line, by seat (`current`, `pos` and `moving` above aren't used). */
+  runs?: Readonly<Record<number, Run>>;
   clock: number;
   total: number;
   time: number;
@@ -55,6 +73,25 @@ export interface SleepingBearState {
 
 const between = (rng: RngState, [a, b]: readonly [number, number]) => a + nextFloat(rng) * (b - a);
 
+/** Each player's hikers, in line order. */
+function linesOf(
+  order: readonly string[],
+  seats: Readonly<Record<string, number>>,
+): Record<number, Run> {
+  const out: Record<number, Run> = {};
+  for (const id of order) {
+    const run = (out[seats[id] ?? 0] ??= {
+      order: [],
+      current: 0,
+      pos: 0,
+      moving: false,
+      holding: false,
+    });
+    run.order.push(id);
+  }
+  return out;
+}
+
 export function newSleepingBear(
   options: {
     tier: Tier;
@@ -62,6 +99,8 @@ export function newSleepingBear(
     /** Prepare: the share lighter he sleeps (a longer stir), and seconds more on the clock. */
     quiet?: number;
     extraSec?: number;
+    /** Online: each hiker's player's seat. */
+    seats?: Readonly<Record<string, number>>;
   },
   order: readonly string[],
   seed: number,
@@ -74,7 +113,10 @@ export function newSleepingBear(
       : options.fakeOuts === 'on'
         ? t.fakeOut || SB.fakeOutOn
         : t.fakeOut;
-  const total = t.secPerHiker * order.length + (options.extraSec ?? 0);
+  const runs = options.seats && linesOf(order, options.seats);
+  const longest = runs ? Math.max(...Object.values(runs).map((r) => r.order.length)) : order.length;
+  const first = runs ? Object.values(runs).map((r) => r.order[0]) : [order[0]];
+  const total = t.secPerHiker * longest + (options.extraSec ?? 0);
   return {
     tier: options.tier,
     quiet: 1 / (1 - Math.max(0, Math.min(0.6, options.quiet ?? 0))),
@@ -87,7 +129,10 @@ export function newSleepingBear(
     fake: false,
     awakeFor: 0,
     fakeOut,
-    status: Object.fromEntries(order.map((id, i) => [id, i === 0 ? 'sneaking' : 'waiting'])),
+    status: Object.fromEntries(
+      order.map((id) => [id, first.includes(id) ? 'sneaking' : 'waiting']),
+    ),
+    ...(runs ? { runs } : {}),
     clock: total,
     total,
     time: 0,
@@ -98,10 +143,69 @@ export function newSleepingBear(
 
 /** The current hiker is done (across or caught): the next one starts from the post, or it's over. */
 function nextHiker(s: SleepingBearState): SleepingBearState {
+  if (s.runs) return nextRuns(s);
   const current = s.current + 1;
   const id = s.order[current];
   if (!id) return { ...s, current, pos: 0, moving: false, over: true };
   return { ...s, current, pos: 0, moving: false, status: { ...s.status, [id]: 'sneaking' } };
+}
+
+/** Online: in every line whose hiker is done, the next one starts from the post; or it's over. */
+function nextRuns(s: SleepingBearState): SleepingBearState {
+  const status = { ...s.status };
+  const runs: Record<number, Run> = {};
+  for (const [seat, r] of Object.entries(s.runs!)) {
+    const id = r.order[r.current];
+    if (!id || status[id] === 'sneaking') {
+      runs[Number(seat)] = r;
+      continue;
+    }
+    const next = r.order[r.current + 1];
+    if (next) status[next] = 'sneaking';
+    runs[Number(seat)] = { ...r, current: r.current + 1, pos: 0, moving: false };
+  }
+  return {
+    ...s,
+    status,
+    runs,
+    over: Object.values(runs).every((r) => r.current >= r.order.length),
+  };
+}
+
+/** Online: every line's hiker moves on by one step. */
+function moveRuns(s: SleepingBearState, dt: number): SleepingBearState {
+  const status = { ...s.status };
+  const runs: Record<number, Run> = {};
+  let caught = false;
+  let moving = false;
+  for (const [seat, r] of Object.entries(s.runs!)) {
+    const id = r.order[r.current];
+    let run: Run = r.moving ? { ...r, moving: false } : r;
+    if (id && status[id] === 'sneaking' && r.holding) {
+      if (s.bear === 'awake' && s.awakeFor > SB.graceSec) {
+        status[id] = 'caught';
+        caught = true;
+      } else {
+        moving = true;
+        run = { ...r, pos: Math.min(SB.path, r.pos + SB.speed * dt), moving: true };
+        if (run.pos >= SB.path) status[id] = 'across';
+      }
+    }
+    runs[Number(seat)] = run;
+  }
+  const next: SleepingBearState = { ...s, status, runs, moving };
+  // (The caught wait for his roar to end; one who made it lets the next go at once.)
+  if (caught) {
+    const still = Object.entries(runs).map(([seat, r]) => [seat, { ...r, moving: false }] as const);
+    return {
+      ...next,
+      runs: Object.fromEntries(still),
+      moving: false,
+      bear: 'roar',
+      bearLeft: SB.roarSec,
+    };
+  }
+  return nextRuns(next);
 }
 
 /** The bear moves on to his next state. */
@@ -168,6 +272,7 @@ function step(s0: SleepingBearState, dt: number, holding: boolean): SleepingBear
   s = { ...s, bearLeft: s.bearLeft - dt, awakeFor: s.bear === 'awake' ? s.awakeFor + dt : 0 };
   if (s.bearLeft <= 0) s = nextBear(s, rng);
   if (s.over || s.bear === 'roar') return { ...s, moving: false };
+  if (s.runs) return moveRuns(s, dt);
 
   // The hiker.
   const id = s.order[s.current];
@@ -198,4 +303,32 @@ export function result(s: SleepingBearState): MinigameResult {
   }
   const across = s.order.filter((id) => s.status[id] === 'across');
   return passingResult(s.order, s.tier, across, costs);
+}
+
+/** What a player can do (88, section 3): hold the button, or let go. */
+export interface SleepingBearAct {
+  hold: boolean;
+}
+export const SLEEPING_BEAR_RULES: SharedRules<SleepingBearState, SleepingBearAct> = {
+  sec: 1 / 120,
+  step: (s, dt) => tick(s, dt, false),
+  act: (s, a, seat) => {
+    const run = s.runs?.[seat];
+    if (!run || run.holding === a.hold) return s;
+    return { ...s, runs: { ...s.runs, [seat]: { ...run, holding: a.hold } } };
+  },
+  over: (s) => s.over,
+};
+
+/** Who's on the path now, and how far along: the current hiker, or online each player's. */
+export function sneakers(
+  s: SleepingBearState,
+): { id: string; seat: number; pos: number; moving: boolean }[] {
+  const runs = s.runs ? Object.entries(s.runs) : [[0, { ...s, holding: false }] as [number, Run]];
+  return runs.flatMap(([seat, r]) => {
+    const id = r.order[r.current];
+    return id && s.status[id] === 'sneaking'
+      ? [{ id, seat: Number(seat), pos: r.pos, moving: r.moving }]
+      : [];
+  });
 }

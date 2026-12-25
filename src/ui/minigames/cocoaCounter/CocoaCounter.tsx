@@ -21,22 +21,35 @@
  * bottom bar and the other player's wait after them, dimmed; the misses
  * panel counts the part's. A player's hikers count together: each shows the
  * player's patrons served and the steps they reached.
+ *
+ * Online (88-minigames-online.md, section 3) each player's first hiker works
+ * the one kitchen, with their own tray and their own E, all shift. The others
+ * and their trays are see-through.
  */
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { cocoaCounterBot, type CocoaAction } from '../../../minigames/cocoaCounter/bot';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
+import {
+  cocoaCounterBot,
+  cocoaSeatBot,
+  type CocoaAction,
+} from '../../../minigames/cocoaCounter/bot';
 import {
   boostedBrewer,
   BREWER_AT,
   BREWER_H,
   BREWER_W,
+  COCOA_COUNTER_RULES,
   counterY,
   DOOR,
   END,
-  move,
   newCocoaCounter,
   PATRON_W,
   press,
-  release,
   result,
   missesNow,
   servedAll,
@@ -46,14 +59,14 @@ import {
   tick,
   upTop,
   eDoes,
-  walkTo,
-  walkToSpot,
+  viewOf,
+  viewsOf,
   type Brewer,
   type Chef,
   type CocoaCounterState,
   type Patron,
 } from '../../../minigames/cocoaCounter/logic';
-import { extraLivesOf } from '../../../minigames/customMods';
+import { extraLivesOf, speedOf } from '../../../minigames/customMods';
 import { g } from '../../../minigames/greens';
 import { resourcePool } from '../../../minigames/prizes/prizes';
 import type { MinigameHiker } from '../../../minigames/types';
@@ -68,6 +81,8 @@ import { Squares } from '../quick/TurnBar';
 import { GameShell, Scene } from '../shell/GameShell';
 import { inPart, partFirst, resumeRun } from '../../../minigames/coop';
 import { useCoopOwners, useCoopWait } from '../coopPlay';
+import { SEE_THROUGH, useSeats } from '../onlinePlay';
+import { useHeldAct, useSeatBots, useShared } from '../useShared';
 import { CoopTimerBar } from '../CoopTimerBar';
 import { PixelHiker, PixelSprite } from '../shell/PixelSprite';
 import {
@@ -114,13 +129,14 @@ import {
   stillGame,
 } from './art';
 import {
-  cocoaTap,
   doKept,
   holdBrew,
   keepSwipe,
   onTheWay,
   PHONE,
+  swipeAct,
   swipeAt,
+  tapAct,
   tapTarget,
 } from './phoneCocoaCounter';
 import type { Way } from '../phone/gestures';
@@ -358,6 +374,12 @@ function MissesPanel({ misses, most }: { misses: number; most: number }) {
   );
 }
 
+/** Whether the walk bobs a hiker up a pixel now. */
+const bobOf = (game: CocoaCounterState, reduced: boolean): number =>
+  (game.dir.x !== 0 || game.dir.y !== 0 || game.goal !== null) && !reduced
+    ? Math.floor(game.time * 8) % 2
+    : 0;
+
 /** The hiker in the kitchen, their arm up while E is held, facing the way they last walked. */
 function Server({ game, color, bob }: { game: CocoaCounterState; color: string; bob: number }) {
   return (
@@ -492,7 +514,8 @@ function Results({ game, hikers }: { game: CocoaCounterState; hikers: readonly M
 export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
   const coopOwners = useCoopOwners();
-  const [game, setGame] = useState(() => {
+  const seats = useSeats();
+  const [all, setGame] = useState(() => {
     const options = {
       tier,
       ...(typeof settings.holds === 'number' ? { holds: settings.holds } : {}),
@@ -505,8 +528,20 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
     return still
       ? stillGame(options, order, seed)
       : // Pass and play (72, section 7.3): the shift split between the players.
-        newCocoaCounter({ ...options, ...(coopOwners ? { coop: coopOwners } : {}) }, order, seed);
+        newCocoaCounter(
+          { ...options, ...(coopOwners ? { coop: coopOwners } : {}), ...(seats ? { seats } : {}) },
+          order,
+          seed,
+        );
   });
+  const shared = useShared(all, setGame, COCOA_COUNTER_RULES, speedOf(settings));
+  const { act } = shared;
+  const say = useHeldAct(shared);
+  // Online: the kitchen with this player's own hiker. (One with no hikers in it watches the first player's.)
+  const inIt = !all.servers || !!all.servers[shared.me];
+  const shownSeat = inIt ? shared.me : Number(Object.keys(all.servers!)[0]);
+  const game = useMemo(() => viewOf(all, shownSeat), [all, shownSeat]);
+  const others = viewsOf(all).filter((v) => v.server !== game.server);
   // Pass and play: a new part stands still until the handoff's CONTINUE (and its 3-2-1).
   useCoopWait(game.coop, () => setGame((g) => (g.coop ? { ...g, coop: resumeRun(g.coop) } : g)));
   // Pass and play: the other player's hikers wait, dimmed, after the part's (72, section 7.3).
@@ -514,7 +549,7 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
   const waiting = (id: string) => !inPart(run, id);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
   const sceneRef = useRef<HTMLDivElement>(null);
-  const running = !still && !game.over;
+  const running = !still && !game.over && inIt;
   const demo = useDemoMode();
   const reduced = useReducedMotion();
   // Phone mode (60, section 8): the WALK stick holds the arrows, MUG holds E.
@@ -539,7 +574,8 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
       onTap(at) {
         if (!tapTarget(game, at.x, at.y)) return;
         kept.current = [];
-        setGame((s) => cocoaTap(s, at));
+        const a = tapAct(game, at);
+        if (a) act(a);
       },
       onSwipe(way) {
         if (onTheWay(game)) {
@@ -547,7 +583,8 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
           return;
         }
         mugSound(game, swipeAt(game, way));
-        setGame((s) => swipeAt(s, way));
+        const a = swipeAct(way);
+        if (a) act(a);
       },
       onHold(_at, finger) {
         holder.current = finger;
@@ -555,7 +592,7 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
       onUp(_at, finger) {
         if (holder.current !== finger) return;
         holder.current = null;
-        setGame((s) => release(s));
+        act('release');
       },
     },
     4,
@@ -568,8 +605,11 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
     const ways = kept.current;
     kept.current = [];
     mugSound(game, doKept(game, ways));
-    setGame((s) => doKept(s, ways));
-  }, [tapLive, game]);
+    for (const way of ways) {
+      const a = swipeAct(way);
+      if (a) act(a);
+    }
+  }, [tapLive, game, act]);
   // Gestures off (the shift's end): nothing kept, no finger holding.
   useEffect(() => {
     if (tapLive) return;
@@ -578,19 +618,26 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
   }, [tapLive]);
   // A finger held still at a dry brewer holds E while it's down.
   useFixedLoop(
-    running,
+    !still && !game.over && !shared.on,
     setGame,
     tapLive ? (s, dt) => tick(holder.current === null ? s : holdBrew(s), dt) : tick,
   );
-  useReportOnce(game, still, onDone, result);
+  // (Online as the game moves on, and only a change is sent.)
+  useEffect(() => {
+    if (!shared.on || !tapLive || holder.current === null) return;
+    const brew = eDoes(game) === 'brew';
+    if (brew !== game.holding) act(brew ? 'press' : 'release');
+  }, [shared.on, tapLive, game, act]);
+  useReportOnce(all, still, onDone, result);
+  useSeatBots(shared, all, all.over, cocoaSeatBot);
   const colorOf = (id: string) => hikers.find((h) => h.id === id)?.color ?? g(5);
 
   // E: takes a mug or slides one (the sound from the frame on screen).
   const pressDown = () => {
     mugSound(game, press(game));
-    setGame((s) => press(s));
+    act('press');
   };
-  const letGo = () => setGame((s) => release(s));
+  const letGo = () => act('release');
 
   // Keys: the walking keys held add up to a way to walk; E is the button.
   const held = useRef(new Set<string>());
@@ -606,7 +653,7 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
     }
     const sx = Math.sign(x) as -1 | 0 | 1;
     const sy = Math.sign(y) as -1 | 0 | 1;
-    setGame((s) => move(s, sx, sy));
+    act({ walk: [sx, sy] });
   };
   useKeys(
     running,
@@ -629,28 +676,29 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
   useEffect(() => {
     const clear = () => {
       held.current.clear();
-      setGame((s) => release(move(s, 0, 0)));
+      act({ walk: [0, 0] });
+      act('release');
     };
     window.addEventListener('blur', clear);
     return () => window.removeEventListener('blur', clear);
-  }, []);
+  }, [act]);
 
   // A touch screen on a computer: a finger on the floor walks the hiker there (a drag keeps
   // them following it). On a phone the WALK stick walks.
   const finger = useRef<number | null>(null);
-  const follow = (e: ReactPointerEvent) => {
-    const p = toScene(sceneRef.current, e.clientX, e.clientY);
-    setGame((s) => walkTo(s, p.x, p.y));
+  const pointAt = (e: ReactPointerEvent) => {
+    const { x, y } = toScene(sceneRef.current, e.clientX, e.clientY);
+    return { to: { x, y } };
   };
   const onPointerDown = (e: ReactPointerEvent) => {
     if (!running || demo || phone.on || e.pointerType === 'mouse') return;
     e.preventDefault();
     finger.current = e.pointerId;
-    follow(e);
+    act(pointAt(e));
   };
   const onPointerMove = (e: ReactPointerEvent) => {
     if (!running || demo || finger.current !== e.pointerId) return;
-    follow(e);
+    (shared.on ? say : act)(pointAt(e));
   };
   const onPointerUp = (e: ReactPointerEvent) => {
     if (finger.current === e.pointerId) finger.current = null;
@@ -675,9 +723,7 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
         if (spot) phone.mark({ kind: 'tap', x: spot.x, y: spot.y });
       }
     }
-    if (a === 'press') setGame((s) => press(s));
-    else if (a === 'release') setGame((s) => release(s));
-    else setGame((s) => walkToSpot(s, a.to));
+    act(a);
   });
 
   // Sounds: someone warmed up; a hiker reached a prize step; a mug broke or
@@ -712,9 +758,8 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
   }, [full, still]);
 
   const server = hikers.find((h) => h.id === game.server) ?? hikers[0];
-  const boosted = boostedBrewer(game);
-  const moving = game.dir.x !== 0 || game.dir.y !== 0 || game.goal !== null;
-  const hikerBob = moving && !reduced ? Math.floor(game.time * 8) % 2 : 0;
+  const boosted = viewsOf(all).map(boostedBrewer);
+  const hikerBob = bobOf(game, reduced);
   const chefBob = game.chef && game.chef.wait <= 0 && !reduced ? Math.floor(game.time * 6) % 2 : 0;
   const phase = reduced ? 0 : Math.floor(game.time * 3) % 2;
   const shown = !!server;
@@ -734,7 +779,7 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
     const len = Math.hypot(dx, dy);
     phone.mirror('walk', len > 1e-3 ? { x: dx / len, y: dy / len } : { x: 0, y: 0 });
   }, [demo, phone, game.x, game.y]);
-  // The brewers, the chef and the hiker, back to front by where their feet are.
+  // The brewers, the chef and the hikers, back to front by where their feet are.
   const standing = [
     ...game.brewers.map((b) => ({
       base: (BREWER_AT[b.kind]?.y ?? 0) + BREWER_H,
@@ -743,7 +788,7 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
           key={`b${b.kind}`}
           b={b}
           holds={game.holds}
-          boosted={b.kind === boosted}
+          boosted={boosted.includes(b.kind)}
           phase={phase}
         />
       ),
@@ -751,6 +796,14 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
     ...(game.chef
       ? [{ base: game.chef.y, node: <ChefSprite key="chef" chef={game.chef} bob={chefBob} /> }]
       : []),
+    ...others.map((v) => ({
+      base: v.y,
+      node: (
+        <g key={v.server} opacity={SEE_THROUGH}>
+          <Server game={v} color={colorOf(v.server ?? '')} bob={bobOf(v, reduced)} />
+        </g>
+      ),
+    })),
     ...(shown
       ? [
           {
@@ -778,7 +831,7 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
           : {
               label: `SERVED ${total} · ${clock(game.clock)}`,
               value: game.shiftSec > 0 ? Math.max(0, game.clock) / game.shiftSec : 0,
-              live: running && !game.shiftOver,
+              live: !still && !game.shiftOver,
             }
       }
       hint={
@@ -870,7 +923,12 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
         <MissesPanel misses={missesNow(game)} most={game.missesMax} />
         {standing.map((x) => x.node)}
         {game.brewers.map((b) => (
-          <BrewRing key={b.kind} b={b} boosted={b.kind === boosted} />
+          <BrewRing key={b.kind} b={b} boosted={boosted.includes(b.kind)} />
+        ))}
+        {others.map((v) => (
+          <g key={v.server} opacity={SEE_THROUGH}>
+            <OverheadTray game={v} bob={bobOf(v, reduced)} />
+          </g>
         ))}
         {shown && <OverheadTray game={game} bob={hikerBob} />}
         {shown && does && !phone.on && <KeyCap game={game} />}

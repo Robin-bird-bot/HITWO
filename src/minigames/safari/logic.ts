@@ -17,13 +17,19 @@
  * - **Two questions (relay):** a right guess on question 1 passes only that
  *   hiker; everyone after them answers question 2 the same way. If the
  *   last hiker answers question 1, there's no question 2.
+ * - **Online** (88-minigames-online.md, section 6): everyone watches the same
+ *   hillside and sees every question and guess. The questions are split
+ *   between the players: the line goes round them (each one's first hiker,
+ *   then their second ones), and only the guesser's player can answer.
  *
  * Pure and seeded.
  */
 import { BALANCE } from '../../config/balance';
 import { int, nextFloat, seedRng, shuffle } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
+import { roundOrder } from '../online';
 import { quickResult } from '../quick/turns';
+import type { SharedRules } from '../shared';
 import type { MinigameResult, Tier } from '../types';
 import {
   KINDS,
@@ -92,6 +98,8 @@ export interface SafariOptions {
   /** Prepare: answer signs fewer (Binoculars), and animals fewer (Fewer animals). */
   fewerSigns?: number;
   fewerAnimals?: number;
+  /** Online: each hiker's player's seat. */
+  seats?: Readonly<Record<string, number>>;
 }
 
 export type SafariPhase = 'watch' | 'question' | 'done';
@@ -101,6 +109,8 @@ export interface SafariState {
   run: SafariRun;
   questions: Question[];
   order: readonly string[];
+  /** Online: each hiker's player's seat. */
+  seats?: Readonly<Record<string, number>>;
   phase: SafariPhase;
   /** The question being answered (0 or 1). */
   q: number;
@@ -370,9 +380,11 @@ function looks(
  */
 export function newSafari(
   options: SafariOptions,
-  order: readonly string[],
+  line: readonly string[],
   seed: number,
 ): SafariState {
+  const { seats } = options;
+  const order = seats ? roundOrder(line, seats) : line;
   const tier = options.tier;
   const rng = seedRng(seed);
   const { night, fog } = looks(rng, tier, options.version);
@@ -429,6 +441,7 @@ export function newSafari(
     run,
     questions,
     order,
+    ...(seats ? { seats } : {}),
     phase: 'watch',
     q: 0,
     waiting: [...order],
@@ -444,14 +457,21 @@ export function newSafari(
 export const guesser = (s: SafariState): string | undefined =>
   s.phase === 'question' ? s.waiting[0] : undefined;
 
+/** Whether it's this player's hiker guessing (on one device, any). */
+export const canGuess = (s: SafariState, seat = 0): boolean => {
+  const who = guesser(s);
+  return who !== undefined && (!s.seats || s.seats[who] === seat);
+};
+
 /** The question being answered. */
 export const question = (s: SafariState): Question | undefined => s.questions[s.q];
 
-/** The front hiker picks a sign. */
-export function guess(s: SafariState, sign: number): SafariState {
+/** The front hiker picks a sign. `seat`: online, who's picking. */
+export function guess(s: SafariState, sign: number, seat = 0): SafariState {
   const q = question(s);
   const who = guesser(s);
-  if (s.over || !q || !who || s.crossed.includes(sign) || !q.signs[sign]) return s;
+  if (s.over || !q || !who || !canGuess(s, seat) || s.crossed.includes(sign) || !q.signs[sign])
+    return s;
   const right = q.signs[sign]!.label === q.answer;
   const lastGuess = { by: who, sign, right, at: s.time };
   const rest = s.waiting.slice(1);
@@ -487,6 +507,17 @@ export function tick(s: SafariState, dt: number): SafariState {
     return { ...s, time, over: true };
   return { ...s, time };
 }
+
+/** What a player can do online (88, section 6): pick a sign, when their hiker guesses. */
+export interface SafariAct {
+  sign: number;
+}
+export const SAFARI_RULES: SharedRules<SafariState, SafariAct> = {
+  sec: 1 / 60,
+  step: tick,
+  act: (s, a, seat) => guess(s, a.sign, seat),
+  over: (s) => s.over,
+};
 
 /** Who passed; those who failed lose [1] energy. */
 export const result = (s: SafariState): MinigameResult =>

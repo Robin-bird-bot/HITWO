@@ -119,12 +119,16 @@ export function lampPolygon(
 }
 
 /** The small ring around the hiker, cut by walls too. */
-export function ringPolygon(p: Plan, pos: { x: number; y: number }): { x: number; y: number }[] {
+export function ringPolygon(
+  p: Plan,
+  pos: { x: number; y: number },
+  ring: number = ST.ring,
+): { x: number; y: number }[] {
   // All the way round: the last even ray (2π) is the first again.
-  return fanAngles(p, pos, 0, Math.PI * 2, ST.ring, 24)
+  return fanAngles(p, pos, 0, Math.PI * 2, ring, 24)
     .filter((a) => a < Math.PI * 2 - 1e-9)
     .map((a) => {
-      const r = castRay(p, pos.x, pos.y, a, ST.ring);
+      const r = castRay(p, pos.x, pos.y, a, ring);
       return { x: pos.x + Math.cos(a) * r, y: pos.y + Math.sin(a) * r };
     });
 }

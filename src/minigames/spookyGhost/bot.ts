@@ -7,11 +7,18 @@
 import { BALANCE } from '../../config/balance';
 import { nextFloat } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
-import { ghostOpacity, lit, type Point, type SpookyGhostState } from './logic';
+import {
+  ghostOpacity,
+  isLooking,
+  lightsOf,
+  lit,
+  viewOf,
+  type Point,
+  type SpookyAction,
+  type SpookyGhostState,
+} from './logic';
 
 const G = BALANCE.minigames.spookyGhost;
-
-export type SpookyAction = { kind: 'move'; to: Point } | { kind: 'tap'; at: Point };
 
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -66,4 +73,21 @@ export function spookyGhostBot(
       y: s.light.y + ((target.y - s.light.y) / Math.max(1, d)) * step + wobble,
     },
   };
+}
+
+/** Online, for a player who's gone: the same, leaving the mittens another light is nearer to, a few moves a second. */
+export function spookyGhostSeatBot(
+  s: SpookyGhostState,
+  seat: number,
+  mem: Record<string, unknown>,
+  rng: RngState,
+  time: number,
+): SpookyAction | null {
+  if (!s.lookers?.[seat] || !isLooking(s, seat)) return null;
+  const last = mem.last as number | undefined;
+  if (last !== undefined && time - last < 1 / BALANCE.online.minigames.heldPerSec) return null;
+  const v = viewOf(s, seat);
+  const others = lightsOf(s).filter((l) => l !== v.light);
+  const free = v.mittens.filter((m) => others.every((l) => dist(m, l) >= dist(m, v.light)));
+  return spookyGhostBot(free.length ? { ...v, mittens: free } : v, mem, rng, time);
 }

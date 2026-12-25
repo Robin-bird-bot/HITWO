@@ -430,6 +430,8 @@ export interface GridPlace {
   tier: Tier;
   /** Dodge's creature picked last (`DODGE_CREATURES` id), or none yet. */
   creature: string | null;
+  /** PLAY TOGETHER (88, section 8): with a link up, PLAY starts a game for everyone in it. */
+  together: boolean;
 }
 
 export const START_PLACE: GridPlace = {
@@ -438,4 +440,5 @@ export const START_PLACE: GridPlace = {
   focusKey: null,
   tier: TIER_MODE_START,
   creature: null,
+  together: true,
 };

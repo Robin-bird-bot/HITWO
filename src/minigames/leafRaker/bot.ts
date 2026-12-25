@@ -24,8 +24,10 @@ import {
   tarpDepth,
   TARP_MIDDLE,
   tick,
+  viewOf,
   walk,
   type Leaf,
+  type LeafRakerAct,
   type LeafRakerState,
 } from './logic';
 
@@ -299,4 +301,23 @@ export function playFor(s0: LeafRakerState, sec: number, seed: number): LeafRake
     if (m) s = applyMove(s, m);
   }
   return s;
+}
+
+/** Online, for a player who's gone: the same with their own rake, one thing at a time. */
+export function leafRakerSeatBot(
+  s: LeafRakerState,
+  seat: number,
+  mem: Record<string, unknown>,
+  rng: RngState,
+): LeafRakerAct | null {
+  if (!s.rakes?.[seat]) return null;
+  // The pointing that goes with the last step it took.
+  const aim = mem.aim as RakeMove['aim'];
+  if (aim) {
+    delete mem.aim;
+    return { aim };
+  }
+  const m = leafRakerBot(viewOf(s, seat), mem, rng);
+  if (m?.walk && m.aim) mem.aim = m.aim;
+  return m?.walk ? { walk: m.walk } : m?.aim ? { aim: m.aim } : null;
 }

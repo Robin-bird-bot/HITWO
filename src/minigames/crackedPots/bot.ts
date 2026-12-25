@@ -3,12 +3,17 @@
  * it picks up the shard that fits the most open edge (next to shards
  * already in, or on the pot's rim) and drops it in its spot. Now and then
  * it tries the wrong spot first, and the shard goes back to the blanket.
+ *
+ * Online it plays for one player (`crackedPotsSeatBot`): it holds the shard
+ * a moment on the way, and leaves alone what's in anyone else's hand.
  */
 import { BALANCE } from '../../config/balance';
 import { nextFloat } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
-import type { CrackedPotsState, Point } from './logic';
+import { heldByOther } from '../hands';
+import { handOf, type CrackedPotsAct, type CrackedPotsState, type Point } from './logic';
 
+const HOLD_SEC = BALANCE.online.minigames.botHoldSec;
 const C = BALANCE.minigames.crackedPots;
 
 export interface CrackedDrop {
@@ -40,4 +45,27 @@ export function crackedPotsBot(
     return { id: best.id, at: { x: best.home.x + C.bot.wrongBy, y: best.home.y - C.bot.wrongBy } };
   }
   return { id: best.id, at: best.home };
+}
+
+/** The bot for a player who's gone, in an online hike (88-minigames-online.md, section 1). */
+export function crackedPotsSeatBot(
+  s: CrackedPotsState,
+  seat: number,
+  mem: Record<string, unknown>,
+  rng: RngState,
+  time: number,
+): CrackedPotsAct | null {
+  if (!s.online) return null;
+  const hand = handOf(s, seat);
+  const to = mem.to as (CrackedDrop & { due: number }) | undefined;
+  if (hand) {
+    // What its player was holding when they left goes back.
+    if (to?.id !== hand.id) return { k: 'drop', id: hand.id, at: hand.at };
+    return time < to.due ? null : { k: 'drop', id: to.id, at: to.at };
+  }
+  const free = s.shards.filter((x) => !heldByOther(s.online!.hands, x.id, seat));
+  const next = crackedPotsBot({ ...s, shards: free }, mem, rng, time);
+  if (!next) return null;
+  mem.to = { ...next, due: time + HOLD_SEC };
+  return { k: 'grab', id: next.id, at: s.shards.find((x) => x.id === next.id)!.at };
 }

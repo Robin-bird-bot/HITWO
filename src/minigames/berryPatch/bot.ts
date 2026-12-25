@@ -7,8 +7,9 @@
  * a bear comes close, and hides in tall grass when a bear's close and it has
  * no honey.
  */
-import { playing } from '../quick/turns';
+import { current, playing } from '../quick/turns';
 import { DIRS, distances, keyOf, step, type Maze } from './mazes';
+import { viewOf } from './pickers';
 import { teamOf } from './spare';
 import {
   goal,
@@ -17,12 +18,12 @@ import {
   pickedBy,
   poolOf,
   posOf,
+  type BerryMove,
   type BerryPatchState,
   type Dir,
 } from './logic';
 
-/** What the bot does: hold a way, let go (stop at the next tile), or drop the honey. */
-export type BerryMove = Dir | 'stop' | 'drop';
+export type { BerryMove } from './logic';
 
 /** A bear this many steps away is close: drop the honey, or hide. */
 const CLOSE = 4;
@@ -118,8 +119,8 @@ export function berryPatchBot(s: BerryPatchState): BerryMove | null {
   }
   const potNear = (k: number) =>
     s.carrying < 0 && s.honey.has(k) && dist[k]! >= 0 && dist[k]! <= POT_NEAR;
-  // The berries of the hiker closest to their goal first, then any.
-  const target = nearestToGoal(s);
+  // The berries of the hiker closest to their goal first, then any. (Online, their own color's.)
+  const target = s.pickers ? current(s.turns) : nearestToGoal(s);
   const wanted = (k: number) =>
     potNear(k) ||
     (s.berries.has(k) && target !== undefined && s.owner.get(k) === teamOf(s, target));
@@ -139,4 +140,12 @@ export function berryPatchBot(s: BerryPatchState): BerryMove | null {
   const way = firstStep(m, from, wanted, () => false) ?? firstStep(m, from, anyBerry, () => false);
   if (way === null || way === 'here') return null;
   return way;
+}
+
+/** Online, for a player who's gone: the demo bot, with their hiker. (A way already held isn't said again.) */
+export function berrySeatBot(s: BerryPatchState, seat: number): BerryMove | null {
+  if (!s.pickers?.[seat]) return null;
+  const v = viewOf(s, seat);
+  const a = berryPatchBot(v);
+  return a === (v.want ?? 'stop') ? null : a;
 }

@@ -96,6 +96,7 @@ export function GamePage({
   onTier,
   onBack,
   onPlay,
+  friends,
   playing = false,
 }: {
   tile: GalleryTile;
@@ -112,6 +113,8 @@ export function GamePage({
   onTier?(t: Tier): void;
   onBack(): void;
   onPlay(play: Playing): void;
+  /** PLAY starts it for everyone in the room (88, section 8): their names. */
+  friends?: readonly string[];
   /**
    * The game is being played over the page (76, section 6): the still, muted
    * while it's up, comes down so the game has its sound.
@@ -292,6 +295,7 @@ export function GamePage({
             onClick={() =>
               challenge &&
               onPlay({
+                tile: tile.key,
                 challenge,
                 hikers,
                 settings: { ...settings, hikers: ids },
@@ -310,7 +314,7 @@ export function GamePage({
           </button>
           <span className={`${styles.pix} ${styles.playWho}`}>
             TIER {TIER_LABELS[tierOf(settings)]} ·{' '}
-            {hikers.map((h) => h.name.toUpperCase()).join(', ')}
+            {(friends ?? hikers.map((h) => h.name)).map((n) => n.toUpperCase()).join(', ')}
           </span>
         </div>
 

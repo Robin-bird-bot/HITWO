@@ -16,20 +16,29 @@
  * On a phone (60-phone-controls.md, section 8.8): ◀ SAW and SAW ▶ in the
  * strips (they press A and D), or a swipe back and forth anywhere: each
  * change of direction is a stroke (`sawSwipe`).
+ *
+ * Online (88-minigames-online.md, section 2) two players share a saw: each
+ * has a handle in their color, and any press or swipe is their own pull. A
+ * second saw (3 or 4 players) works on a small see-through copy on the left.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { BALANCE } from '../../../config/balance';
-import { fallenBranchBot } from '../../../minigames/fallenBranch/bot';
+import { speedOf } from '../../../minigames/customMods';
+import { fallenBranchBot, fallenBranchSeatBot } from '../../../minigames/fallenBranch/bot';
 import {
+  FALLEN_BRANCH_RULES,
   knotNow,
   newFallenBranch,
   nextUp,
   result,
+  sawOf,
   sawyer,
-  stroke,
   tempoTarget,
   tick,
+  viewOf,
   zoneNow,
+  type FallenBranchState,
+  type Saw,
   type SawKey,
 } from '../../../minigames/fallenBranch/logic';
 import { g } from '../../../minigames/greens';
@@ -39,6 +48,7 @@ import { useReducedMotion } from '../../app/useReducedMotion';
 import { Bar } from '../Bar';
 import { useDemoBot, useDemoMode } from '../demo';
 import { useCountingIn } from '../gameClock';
+import { SEE_THROUGH, useOnlinePlay, useSeats } from '../onlinePlay';
 import { usePhoneInput } from '../phone';
 import { usePhoneHintLine } from '../phone/playTouch';
 import { PixelScreen } from '../PixelScreen';
@@ -46,11 +56,18 @@ import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { toScene } from '../sceneCoords';
 import { useClockTicks, useFrameSounds, type FrameSound } from '../sound';
 import { useMinigameColors } from '../useMinigameColor';
+import { useSeatBots, useShared } from '../useShared';
 import ui from '../gpsUi.module.css';
 import hud from '../hud.module.css';
 import styles from './FallenBranch.module.css';
 import { Tri } from '../../icons/Tri';
-import { FALLEN_BRANCH_PHONE, sawSwipe, sawSwipeAt, type SawSwipe } from './phoneQuick';
+import {
+  FALLEN_BRANCH_PHONE,
+  FALLEN_BRANCH_PHONES,
+  sawSwipe,
+  sawSwipeAt,
+  type SawSwipe,
+} from './phoneQuick';
 import q from './Quick.module.css';
 import { TurnBar } from './TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from './useQuick';
@@ -61,6 +78,8 @@ const FB = BALANCE.minigames.fallenBranch;
 const NOW = { x: 146, y: 142, r: 44 };
 const NEXT = { x: 276, y: 150, r: 20 };
 const GONE = { x: 34, y: 168, r: 17 };
+/** Online: the other saw's log. */
+const OTHER = { x: 38, y: 104, r: 16 };
 /** Off the screen: where the next-but-one rolls in from, and an old cut log rolls off to. */
 const IN = { x: 350, y: 150, r: 20 };
 const OUT = { x: -30, y: 168, r: 17 };
@@ -135,9 +154,51 @@ function Log({ at, color, through }: { at: Spot; color: string; through?: boolea
   );
 }
 
+/** Online: the other saw at work, small and see-through, a handle in each of its players' colors. */
+function OtherSaw({
+  game,
+  saw,
+  colorOf,
+  playerColor,
+}: {
+  game: FallenBranchState;
+  saw: Saw;
+  colorOf(id: string | undefined): string;
+  playerColor(seat: number): string;
+}) {
+  const { x, y, r } = OTHER;
+  const done = saw.log >= saw.order.length;
+  const at = y - r + (done ? 0 : saw.cut) * r * 2;
+  const push = saw.lastKey === 'a' ? -3 : saw.lastKey === 'd' ? 3 : 0;
+  const ends = Object.keys(saw.pulls).map((seat) => playerColor(Number(seat)));
+  return (
+    <g opacity={SEE_THROUGH} data-bound={game.time < saw.boundUntil || undefined}>
+      <Log at={OTHER} color={colorOf(saw.order[saw.log] ?? saw.order.at(-1))} through={done} />
+      {!done && (
+        <>
+          <rect x={x - 1} y={y - r} width={2} height={at - y + r} fill={g(8)} />
+          <rect
+            x={x - 26 + push}
+            y={at - 1}
+            width={52}
+            height={2}
+            fill={g(8)}
+            stroke={g(1)}
+            strokeWidth={0.5}
+          />
+          <rect x={x - 30 + push} y={at - 4} width={5} height={8} rx={1} fill={ends[0]} />
+          <rect x={x + 25 + push} y={at - 4} width={5} height={8} rx={1} fill={ends.at(-1)} />
+        </>
+      )}
+    </g>
+  );
+}
+
 export function FallenBranch({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
-  const [game, setGame] = useState(() =>
+  const seats = useSeats();
+  const players = useOnlinePlay()?.players;
+  const [all, setGame] = useState(() =>
     newFallenBranch(
       {
         tier,
@@ -146,6 +207,7 @@ export function FallenBranch({ settings, hikers, seed, onDone, still = false }: 
         sharpen: prepNumber(settings, 'prep.sharpen'),
         wax: prepNumber(settings, 'prep.wax'),
         knife: prepNumber(settings, 'prep.knife'),
+        ...(seats ? { seats } : {}),
       },
       hikers.map((h) => h.id),
       seed,
@@ -155,12 +217,18 @@ export function FallenBranch({ settings, hikers, seed, onDone, still = false }: 
   const colors = useMinigameColors(hikers);
   const reduced = useReducedMotion();
   const colorOf = (id: string | undefined) => (id ? (colors[id] ?? g(4)) : g(4));
-  const running = !still && !game.over;
   const demo = useDemoMode();
-  useFixedLoop(running, setGame, tick);
-  useReportOnce(game, still, onDone, result);
+  const shared = useShared(all, setGame, FALLEN_BRANCH_RULES, speedOf(settings));
+  // Online: this player's saw, as if it were the only one. (One with no hikers in it watches the first.)
+  const own = sawOf(all, shared.me);
+  const shown = own ?? all.saws?.[0];
+  const game = shown ? viewOf(all, shown) : all;
+  const pulls = own?.pulls[shared.me] ?? 'both';
+  const running = !still && !game.over && (!all.saws || !!own);
+  useFixedLoop(!still && !all.over && !shared.on, setGame, tick);
+  useReportOnce(all, still, onDone, result);
 
-  const saw = (key: SawKey) => setGame((s) => stroke(s, key));
+  const saw = (key: SawKey) => shared.act({ key });
   useKeys(running && !demo, (key) => {
     if (key === 'a' || key === 'ArrowLeft') saw('a');
     else if (key === 'd' || key === 'ArrowRight') saw('d');
@@ -168,13 +236,19 @@ export function FallenBranch({ settings, hikers, seed, onDone, still = false }: 
     return true;
   });
   useDemoBot(demo && running, game, fallenBranchBot, (k) => saw(k));
+  // Online, it also saws for someone who's gone.
+  useSeatBots(shared, all, all.over, (s, seat, mem, rng, time) => {
+    const key = fallenBranchSeatBot(s, seat, mem, rng, time);
+    return key && { key };
+  });
 
   // A rasp for each stroke (A pushes, D pulls), a clunk when it binds, a creak at a
   // knot, and a crack and a thud as each log falls.
   useFrameSounds(game, (a, b) => {
     const out: FrameSound[] = [];
-    if (b.lastStroke && b.lastStroke !== a.lastStroke) {
-      const k = b.lastStroke.kind;
+    const [was, now] = [a.lastStroke, b.lastStroke];
+    if (now && (now.at !== was?.at || now.kind !== was.kind)) {
+      const k = now.kind;
       if (k === 'bind') out.push('saw.bind');
       else if (k !== 'start' && k !== 'slip') {
         out.push(['saw.stroke', { version: b.lastKey === 'd' ? 1 : 0 }]);
@@ -186,7 +260,7 @@ export function FallenBranch({ settings, hikers, seed, onDone, still = false }: 
     if (b.log > a.log) out.push('saw.through');
     return out;
   });
-  useClockTicks(game.timeLeft, running);
+  useClockTicks(all.timeLeft, !still && !all.over);
 
   // Swiping back and forth (or tapping a half): each change of direction is a stroke.
   const counting = useCountingIn();
@@ -204,7 +278,8 @@ export function FallenBranch({ settings, hikers, seed, onDone, still = false }: 
     const { x } = toScene(sceneRef.current, e.clientX, e.clientY);
     const out = sawSwipe(sw, x);
     swipe.current = { ...out.swipe, x: sw.x };
-    if (out.stroke) saw(out.stroke);
+    // (At a saw for two, only a swipe their own way is a pull.)
+    if (out.stroke && (pulls === 'both' || out.stroke === pulls)) saw(out.stroke);
   };
   const onUp = () => {
     const sw = swipe.current;
@@ -213,11 +288,15 @@ export function FallenBranch({ settings, hikers, seed, onDone, still = false }: 
   };
 
   // A phone: the strips' buttons press A and D; the demo's bot lights the one it pressed.
-  const phone = usePhoneInput(FALLEN_BRANCH_PHONE);
+  const phone = usePhoneInput(FALLEN_BRANCH_PHONES[pulls]);
   const hint = usePhoneHintLine(
     phone,
-    "ALTERNATE A AND D IN TIME. ONE CLOCK: CUT EVERYONE'S LOG.",
-    FALLEN_BRANCH_PHONE.hint!,
+    pulls === 'both'
+      ? "ALTERNATE A AND D IN TIME. ONE CLOCK: CUT EVERYONE'S LOG."
+      : `PRESS ${pulls.toUpperCase()} IN TIME, IN TURN WITH THE OTHER HANDLE. CUT EVERYONE'S LOG.`,
+    pulls === 'both'
+      ? FALLEN_BRANCH_PHONE.hint!
+      : "SWIPE OR PRESS SAW, IN TURN WITH THE OTHER HANDLE. CUT EVERYONE'S LOG.",
   );
   const botKey =
     demo && game.lastStroke && game.time - game.lastStroke.at < BALANCE.phone.reaction.mirrorSec
@@ -250,15 +329,31 @@ export function FallenBranch({ settings, hikers, seed, onDone, still = false }: 
   const knots = who ? (game.knots[game.log] ?? []) : [];
   const trail = reduced ? [] : trailOf(game.needle, tempoTarget(game));
 
+  /** The saw a hiker's log is on. */
+  const on = (id: string) => all.saws?.find((w) => w.order.includes(id)) ?? game;
   const word = (id: string) => {
-    const k = game.order.indexOf(id);
-    if (k < game.log) return 'CUT';
-    if (game.over) return 'NOT CUT';
-    if (k === game.log) return `SAWING ${Math.floor(game.cut * 100 + 1e-9)}%`;
+    const { order, log, cut } = on(id);
+    const k = order.indexOf(id);
+    if (k < log) return 'CUT';
+    if (all.over) return 'NOT CUT';
+    if (k === log) return `SAWING ${Math.floor(cut * 100 + 1e-9)}%`;
     return 'NEXT';
   };
   const outcome = (id: string) =>
-    game.order.indexOf(id) < game.log ? 'passed' : game.over ? 'failed' : null;
+    on(id).order.indexOf(id) < on(id).log ? 'passed' : all.over ? 'failed' : null;
+  // At a saw for two: each end in its player's color, the other player's see-through.
+  const playerColor = (seat: number) => players?.find((p) => p.seat === seat)?.color ?? g(4);
+  const endOf = (key: SawKey) => {
+    const seat = Object.entries(shown?.pulls ?? {}).find(([, k]) => k === key)?.[0];
+    if (seat === undefined) return {};
+    const mine = Number(seat) === shared.me;
+    return {
+      handle: { background: playerColor(Number(seat)), ...(mine ? {} : { opacity: SEE_THROUGH }) },
+      key: mine ? {} : { opacity: SEE_THROUGH },
+    };
+  };
+  const ends = { a: endOf('a'), d: endOf('d') };
+  const others = all.saws?.filter((w) => w !== shown) ?? [];
   // Sawdust from the last few cuts.
   const dust = recent?.kind === 'cut' && !rolling ? game.time - recent.at : null;
   const name = (id: string) => hikers.find((h) => h.id === id)?.name.toUpperCase() ?? '';
@@ -274,6 +369,15 @@ export function FallenBranch({ settings, hikers, seed, onDone, still = false }: 
         onContextMenu={(e) => e.preventDefault()}
       >
         <svg className={styles.scene} viewBox="0 0 320 240" aria-hidden="true">
+          {others.map((w) => (
+            <OtherSaw
+              key={w.order[0]}
+              game={all}
+              saw={w}
+              colorOf={colorOf}
+              playerColor={playerColor}
+            />
+          ))}
           {before && beforeAt && <Log at={beforeAt} color={colorOf(before)} through />}
           {done && <Log at={doneAt} color={colorOf(done)} through />}
           {after && <Log at={nextAt} color={colorOf(after)} />}
@@ -324,9 +428,9 @@ export function FallenBranch({ settings, hikers, seed, onDone, still = false }: 
               transform: `translateX(${sawX}px)`,
             }}
           >
-            <span className={styles.handle} />
+            <span className={styles.handle} style={ends.a.handle} />
             <span className={styles.blade} />
-            <span className={styles.handle} />
+            <span className={styles.handle} style={ends.d.handle} />
           </span>
         )}
 
@@ -368,10 +472,18 @@ export function FallenBranch({ settings, hikers, seed, onDone, still = false }: 
           <span className={styles.binds}>BINDS</span>
         </div>
 
-        <span className={styles.keyA} data-next={(running && next === 'a') || undefined}>
+        <span
+          className={styles.keyA}
+          data-next={(running && next === 'a') || undefined}
+          style={ends.a.key}
+        >
           {phone.on ? <Tri dir="left" /> : 'A'}
         </span>
-        <span className={styles.keyD} data-next={(running && next === 'd') || undefined}>
+        <span
+          className={styles.keyD}
+          data-next={(running && next === 'd') || undefined}
+          style={ends.d.key}
+        >
           {phone.on ? <Tri dir="right" /> : 'D'}
         </span>
 
@@ -407,7 +519,7 @@ export function FallenBranch({ settings, hikers, seed, onDone, still = false }: 
           hikers={hikers}
           word={word}
           outcome={outcome}
-          active={game.over ? undefined : who}
+          active={all.over ? undefined : who}
         />
       </div>
     </PixelScreen>

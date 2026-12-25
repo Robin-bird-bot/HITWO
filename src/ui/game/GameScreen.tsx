@@ -309,7 +309,7 @@ import {
 import type { Then } from '../../store/gameStore';
 import { OnlineHikeContext, type OnlineHikeView } from '../online/hike/context';
 import { useTurnTimer, useYourMove } from '../online/hike/notices';
-import { frameChips, myGo, useFrame } from '../online/hike/mgFrame';
+import { frameChips, myGo, useFrame, useHikeMgRoom } from '../online/hike/mgFrame';
 import { OnlineMinigame } from '../online/hike/OnlineMinigame';
 import { OnlineLayer } from '../online/hike/OnlineLayer';
 import { PlanArrows } from '../online/hike/PlanArrows';
@@ -1814,7 +1814,8 @@ export function GameScreen({
     (a) => void gameStore.dispatch(a),
   );
   const awaySeats = useAway();
-  const { frame, hike: mgHike } = useFrame(state);
+  const mgRoom = useHikeMgRoom(state);
+  const frame = useFrame(mgRoom.hike);
   const hostUp = useHostUp();
   const mineIds = useMemo(() => (online ? new Set(ownIds(state)) : undefined), [online, state]);
   const [leaveAsked, setLeaveAsked] = useState(false);
@@ -3295,7 +3296,7 @@ export function GameScreen({
                 {state.challenge && minigame && !autoPass && windowShows && online && (
                   <OnlineMinigame
                     key={frame.id}
-                    state={state}
+                    room={mgRoom}
                     onPlaying={setMinigamePlaying}
                     challenge={minigame.challenge}
                     hikers={minigame.hikers}
@@ -3944,9 +3945,9 @@ export function GameScreen({
                     onNote={setNote}
                     away={awaySeats}
                     // Nothing asks over a game this player is in the middle of.
-                    quiet={moving || !!loadingBiome || (minigameUp && myGo(state, frame))}
+                    quiet={moving || !!loadingBiome || (minigameUp && myGo(mgRoom.me, frame))}
                     game={gameUp}
-                    frameStrip={gameUp && mgHike ? frameChips(state, frame, mgHike) : null}
+                    frameStrip={gameUp ? frameChips(mgRoom, frame) : null}
                     leaving={leaveAsked}
                     onLeaving={setLeaveAsked}
                     onQuit={onQuit}

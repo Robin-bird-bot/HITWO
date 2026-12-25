@@ -146,6 +146,48 @@ export class Pixels {
   }
 }
 
+/** Pixels that let some of what's under them through: another player's paddle (88, section 2). */
+class SeeThrough extends Pixels {
+  /** What was under each pixel, so a line drawn over itself isn't darker. */
+  private readonly under = new Map<number, number>();
+  private readonly share: number;
+
+  constructor(buf: Uint32Array, share: number) {
+    super(buf);
+    this.share = share;
+  }
+
+  override dot(x: number, y: number, c: number) {
+    const px = Math.round(x);
+    const py = Math.round(y);
+    if (px < 0 || px >= W || py < 0 || py >= H) return;
+    const i = py * W + px;
+    const was = this.under.get(i) ?? this.buf[i]!;
+    this.under.set(i, was);
+    let out = 255 << 24;
+    for (const at of [0, 8, 16]) {
+      const a = (was >> at) & 255;
+      const b = (c >> at) & 255;
+      out |= Math.round(a + (b - a) * this.share) << at;
+    }
+    this.buf[i] = out >>> 0;
+  }
+}
+
+/** Online: one player's paddle (88, section 2). */
+export interface PaddleLook {
+  /** The side of the raft it's on: −1 left, 1 right. */
+  side: -1 | 1;
+  /** Its place on that side, from the front, of how many. */
+  k: number;
+  of: number;
+  /** How far through a stroke it is (0–1), or null at rest. */
+  dip: number | null;
+  color: string;
+  /** How solid it is: this player's own is all of it, with a light edge. */
+  opacity: number;
+}
+
 /** What to draw besides the game: the time for the water's motion, the hikers' colors, the raft's blink and shake. */
 export interface RiverLook {
   /** Seconds, for ripples, spirals, chevrons and foam (0 for reduced motion: they hold still). */
@@ -164,6 +206,8 @@ export interface RiverLook {
    * from) with a small splash, `k` of the way through (0–1); else at rest.
    */
   dip?: { side: -1 | 1; k: number } | null;
+  /** Online: everyone's paddles, in place of the one. */
+  paddles?: readonly PaddleLook[];
 }
 
 /** The banks' wobble at a spot up the course: the left and right edges. */
@@ -418,6 +462,12 @@ export function drawRiver(px: Pixels, s: RaftingState, look: RiverLook): void {
     px.ellipse(hx - 2, hy - 3, hx + 1, hy - 1, FACE);
     px.dot(hx, hy + 4, C[1]!);
   });
+  if (look.paddles) {
+    // This player's own last, on top.
+    for (const p of [...look.paddles].sort((a, b) => a.opacity - b.opacity))
+      drawPaddle(px, p, rx, ry);
+    return;
+  }
   if (!look.dip) {
     px.line(rx + 18, ry - 4, rx + 26, ry + 8, C[2]!, 2);
     return;
@@ -442,3 +492,19 @@ const SPLASH: readonly (readonly [number, number])[] = [
   [-0.6, 0.8],
   [0.6, 0.8],
 ];
+
+/** A player's paddle in their color: at rest beside the raft, or its blade sweeping back with a splash. */
+function drawPaddle(px: Pixels, p: PaddleLook, rx: number, ry: number): void {
+  const own = p.opacity >= 1;
+  const to = own ? px : new SeeThrough(px.buf, p.opacity);
+  const y = ry + (p.of > 1 ? (p.k === 0 ? -5 : 6) : 0);
+  const [x0, y0] = [rx + p.side * 17, y - (p.dip === null ? 4 : 7)];
+  const x1 = rx + p.side * (26 + Math.round((p.dip ?? 0) * 2));
+  const y1 = p.dip === null ? y + 8 : y - 4 + Math.round(p.dip * 14);
+  to.line(x0, y0, x1, y1, own ? C[9]! : C[1]!, 4);
+  to.line(x0, y0, x1, y1, pixel(p.color), 2);
+  if (p.dip === null) return;
+  const r = 3 + Math.round(p.dip * 3);
+  for (const [dx, dy] of SPLASH) px.dot(x1 + dx * r, y1 + dy * r, C[9]!);
+  px.dot(x1, y1 + r + 1, C[8]!);
+}

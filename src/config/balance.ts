@@ -4362,8 +4362,175 @@ export const BALANCE = {
       posPerSec: 15,
       /** The other players' hikers are drawn this see-through (88 section 2). TODO(wyatt): [0.55]. */
       otherOpacity: 0.55,
-      /** The host sends a world it runs this many times a second (88 section 3). TODO(wyatt): [15]. */
-      worldPerSec: 15,
+      /**
+       * Games everyone's in run on every device, and only what players do is
+       * sent. Every device checks its copy against the host's this often (s),
+       * and takes the host's if it has drifted (88 sections 3 and 6).
+       * TODO(wyatt): 1, Claude's call (the spec's way sent the world [15] times a second).
+       */
+      checkEverySec: 1,
+      /**
+       * Two players going for the same thing: the earlier press wins, even if
+       * its message comes this much later (s, 88 section 2). TODO(wyatt): 0.3, Claude's call.
+       */
+      lateActSec: 0.3,
+      /** How much of the game each device keeps, to play again from (s). */
+      keepSec: 2,
+      /** A shared puzzle: where each player's pointer is goes out this many times a second (88 section 6). TODO(wyatt): 15, Claude's call. */
+      cursorPerSec: 15,
+      /** A stick, or a tool that follows the pointer, in a game everyone's in: at most this many changes a second. TODO(wyatt): 20, Claude's call. */
+      heldPerSec: 20,
+      /** Whaccoon! on one board: this many more raccoons up at once for each player after the first. TODO(wyatt): 1, Claude's call. */
+      whackoon: { moreUp: 1 },
+      /**
+       * Minefield: a hiker mows this many squares, then it's the next player's
+       * turn (stepping in a pile ends it too). For a player who's gone, the
+       * host's bot mows one this often (s). TODO(wyatt): 1 and 1.5, Claude's calls.
+       */
+      minefield: { mowsPerTurn: 1, botSec: 1.5 },
+      /**
+       * Safari: for a player who's gone, the host's bot answers after this long
+       * (s), and picks the right sign this often. TODO(wyatt): 2.5 and 0.6, Claude's calls.
+       */
+      safari: { botSec: 2.5, botRight: 0.6 },
+      /**
+       * Find the Object: a press that comes this soon after someone else found
+       * what was there costs nothing (s): it was still up on their screen.
+       * TODO(wyatt): 0.6, Claude's call.
+       */
+      findObject: { justFoundSec: 0.6 },
+      /**
+       * Remember the Path: for a player who's gone, the host's bot takes a
+       * step this often (s), and it's the right one this often.
+       * TODO(wyatt): 0.6 and 0.93, Claude's calls.
+       */
+      rememberPath: { botStepSec: 0.6, botRight: 0.93 },
+      /**
+       * Trail Blocks, a board each (88 section 2): the others' play on small live
+       * copies along the top, `scale` of full size and `x` in from the edges, by
+       * how many there are (left, right, then beside the left one, `gap` apart).
+       * They miss the Rockslide's power bar, and Clearing Animals' rings keep
+       * clear of them. TODO(wyatt): Claude's call.
+       */
+      trailBlocks: {
+        copies: {
+          1: { scale: 0.25, x: 30 },
+          2: { scale: 0.25, x: 30 },
+          3: { scale: 0.16, x: 5 },
+        } as Readonly<Record<number, { scale: number; x: number }>>,
+        top: 22,
+        gap: 3,
+      },
+      /**
+       * Train!, a runner each on the same tracks: this many more pieces of gear out
+       * for each player after the first who's still running, and the runners start
+       * this far apart (scene units). TODO(wyatt): 1 and 40, Claude's call.
+       */
+      train: { moreGear: 1, apart: 40 },
+      /** Camp Cleanup and Line-Off, a line each on one board: the board's area grows by this share (88 section 2). TODO(wyatt): [25%]. */
+      biggerBoard: 0.25,
+      /** Line-Off: this many more crumbs out for each player after the first. TODO(wyatt): 2, Claude's call. */
+      lineOff: { moreFood: 2 },
+      /**
+       * Picture Puzzle, Cracked Pots and Pack It Up: for a player who's gone, the
+       * host's bot holds a piece this long before it puts it down (s).
+       * TODO(wyatt): 0.5, Claude's call.
+       */
+      botHoldSec: 0.5,
+      /**
+       * Picture Puzzle: the host's bot picks a piece up this often (s), and puts
+       * it in its own spot this often. TODO(wyatt): 1.4 and 0.85, Claude's calls.
+       */
+      picturePuzzle: { botSec: 1.4, botRight: 0.85 },
+      /**
+       * Fake Trail Signs: a round has a fake for each player, and at least this
+       * many real ones. The host's bot takes this long to read and to answer (s),
+       * and judges by its own rules right this often. TODO(wyatt): 2, 1.5 and 0.9,
+       * Claude's calls.
+       */
+      fakeSigns: { reals: 2, botSec: 1.5, botRight: 0.9 },
+      /** Trail Map: the host's bot turns a tile this often (s). TODO(wyatt): 0.6, Claude's call. */
+      trailMap: { botSec: 0.6 },
+      /**
+       * Fallen Branch: at a saw for two, the host's bot starts the rhythm itself
+       * if the one who should hasn't for this long (s). TODO(wyatt): 1.2, Claude's call.
+       */
+      fallenBranch: { waitSec: 1.2 },
+      /**
+       * Bountiful Ranger Station, everyone in one station: for each hiker after
+       * the first, this share more furniture in every room (and a footlocker
+       * each), and they start this far apart (cells).
+       * TODO(wyatt): 0.5 and 0.5, Claude's calls.
+       */
+      abandonedStation: { moreFurniture: 0.5, apart: 0.5 },
+      /**
+       * Abandoned Ranger Station, searchers and camera players (88 section 3,
+       * Wyatt Dec 11).
+       * - `searchers`: how many search at once, by players; the rest are on the cameras.
+       * - `light`: the searcher's small circle of light (cells), in place of the headlamp.
+       * - `apart`: how far apart two of them come in (cells).
+       * - `out`: a camera goes out this often (s, from-to, by tier), at most `most`
+       *   at once; holding on it for `fixSec` puts it right.
+       * - `honey`: the lure draws the area's bears to its room for `sec`, at this
+       *   many times their walk, and can be put out again `coolSec` after.
+       * - `safeSec`: bears don't notice a hiker who comes in while someone else is
+       *   still searching for this long.
+       * - The host's bot is on the cameras for someone who's gone: it does something
+       *   this often (`botSec`).
+       * TODO(wyatt): all Claude's calls.
+       */
+      creepyStation: {
+        searchers: { 2: 1, 3: 2, 4: 2 } as Readonly<Record<number, number>>,
+        light: 2.2,
+        apart: 0.5,
+        out: {
+          everySec: {
+            1: [16, 22],
+            2: [14, 19],
+            3: [12, 16],
+            4: [10, 14],
+            5: [8, 12],
+          } as Readonly<Record<MgTier, readonly [number, number]>>,
+          most: 3,
+          fixSec: 1.5,
+        },
+        honey: { sec: 7, coolSec: 20, speed: 1.3 },
+        safeSec: 3,
+        botSec: 0.7,
+      },
+      /** Corral, a hiker out for each player: they start this many cells apart along the bottom fence. TODO(wyatt): 14, Claude's call. */
+      corral: { apart: 14 },
+      /**
+       * Ember Watch, one camp: for each player after the first, this many more
+       * tents (evenly spaced between these, scene units) and this share more
+       * embers. TODO(wyatt): 1, 45 to 275 and 0.75, Claude's calls.
+       */
+      emberWatch: { moreTents: 1, tentsBetween: [45, 275] as const, moreEmbers: 0.75 },
+      /**
+       * Campfire Sing-Along, everyone at once: a press counts from when its
+       * player pressed, up to this long ago (s), and the others' instruments
+       * play this loud. TODO(wyatt): 1 and 0.35, Claude's calls.
+       */
+      campfireSingAlong: { lateSec: 1, otherVolume: 0.35 },
+      /**
+       * Leaf Raker, one yard: this share more plain leaves for each player after
+       * the first, and the rakers start this far apart (scene units).
+       * TODO(wyatt): 1 and 34, Claude's calls.
+       */
+      leafRaker: { morePlain: 1, apart: 34 },
+      /**
+       * Spooky Ghost!, everyone looking: with 2 players or more, each light is
+       * this share of the usual size. TODO(wyatt): 0.75, Claude's call.
+       */
+      spookyGhost: { lightShare: 0.75 },
+      /** Floor Is Lava, a climber each: they start this far apart (scene units). TODO(wyatt): 18, Claude's call. */
+      floorIsLava: { apart: 18 },
+      /**
+       * Cocoa Counter, everyone in one kitchen: patrons come in this share
+       * more often for each player after the first, and the hikers start this
+       * far apart (scene units). TODO(wyatt): 0.1 and 20, Claude's calls.
+       */
+      cocoaCounter: { moreOften: 0.1, apart: 20 },
       /** A watched game's state goes out this many times a second (88 section 5). TODO(wyatt): [10]. */
       watchPerSec: 10,
       /** How a player's hikers are doing goes out as it changes, and again this often (s). TODO(wyatt): 2, Claude's call. */

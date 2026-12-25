@@ -16,29 +16,46 @@
  * from Tier II, E throws a rock at the pointer (on a phone, a tap throws at
  * that spot; a double tap in TOUCH), at bats, embers and crows with their
  * health pips.
+ *
+ * Online (88-minigames-online.md, section 3) a hiker from each player climbs
+ * at once: the camera follows this player's, and the others' are
+ * see-through. Once this player's is at the rim or caught, a moment later it
+ * follows someone still climbing.
  */
-import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { BALANCE } from '../../../config/balance';
-import { floorIsLavaBot } from '../../../minigames/floorIsLava/bot';
 import {
-  jump,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
+import { BALANCE } from '../../../config/balance';
+import { speedOf } from '../../../minigames/customMods';
+import { floorIsLavaBot, floorIsLavaSeatBot } from '../../../minigames/floorIsLava/bot';
+import {
+  FLOOR_IS_LAVA_RULES,
   ledgeThere,
   ledgeX,
   newFloorIsLava,
   canThrow,
   result,
+  seatsClimbing,
+  seatsUp,
   spikeHeight,
-  steer,
-  throwRock,
   throwsAt,
   tick,
+  viewOf,
   type FloorIsLavaState,
   type Foe,
 } from '../../../minigames/floorIsLava/logic';
 import { g, RED } from '../../../minigames/greens';
 import { MAGMA } from '../../../minigames/palette';
+import type { MinigameHiker } from '../../../minigames/types';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import { useDemoBot, useDemoMode } from '../demo';
+import { SEE_THROUGH, useSeats } from '../onlinePlay';
+import { useSeatBots, useShared } from '../useShared';
 import { useCountingIn } from '../gameClock';
 import { toScene } from '../sceneCoords';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
@@ -98,6 +115,8 @@ import {
 } from './lavaArt';
 
 const FL = BALANCE.minigames.floorIsLava;
+/** Online: how long after the rim or the lava the screen stays with this player's hiker (s). */
+const AFTER_SEC = 1.3;
 
 /**
  * A spiked ledge's spikes: pixel teeth `up` (0 to 1) of the way out, red once
@@ -189,6 +208,38 @@ function FoeSprite({
   );
 }
 
+/** A climber with their feet at `y` on the scene: an arm up in the air, and at the rim. */
+function ClimberSprite({
+  climber: c,
+  hiker,
+  y,
+}: {
+  climber: FloorIsLavaState;
+  hiker: MinigameHiker;
+  y: number;
+}) {
+  const flip = c.knock ? c.knock.vx > 0 : c.vx < -5;
+  const at = chunkyByFeet(c.x, y, CLIMBER_SCALE, flip);
+  const armUp = c.stage === 'rim' || (c.on < 0 && c.stage === 'climb');
+  return (
+    <PixelHiker hiker={hiker} x={at.x} y={at.y} scale={CLIMBER_SCALE} armUp={armUp} flip={flip} />
+  );
+}
+
+/** Online: whose climb a player's screen shows: their own, then someone's still climbing, or whoever finished last. */
+function shownFor(s: FloorIsLavaState, me: number): number {
+  const { climbers } = s;
+  if (!climbers) return me;
+  const mine = climbers[me];
+  if (mine && seatsUp(s).includes(me) && (mine.stage === 'climb' || mine.stageTime < AFTER_SEC))
+    return me;
+  const seats = Object.keys(climbers).map(Number);
+  const done = seats
+    .filter((seat) => climbers[seat]!.stage !== 'climb')
+    .sort((a, b) => climbers[a]!.stageTime - climbers[b]!.stageTime);
+  return seatsClimbing(s)[0] ?? done[0] ?? seats[0] ?? me;
+}
+
 /** Whether a tap landed on the scene, not on the boxes over it (name, meter, tier, turns, hint). */
 function onScenePicture(target: EventTarget): boolean {
   return target instanceof Element && target.closest(`.${ui.box}, .${ui.muted}`) === null;
@@ -196,40 +247,58 @@ function onScenePicture(target: EventTarget): boolean {
 
 export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
-  const [game, setGame] = useState(() =>
+  const seats = useSeats();
+  const [all, setGame] = useState(() =>
     newFloorIsLava(
-      { tier, ...(typeof settings.height === 'number' ? { height: settings.height } : {}) },
+      {
+        tier,
+        ...(typeof settings.height === 'number' ? { height: settings.height } : {}),
+        ...(seats ? { seats } : {}),
+      },
       hikers.map((h) => h.id),
       seed,
     ),
   );
+  const shared = useShared(all, setGame, FLOOR_IS_LAVA_RULES, speedOf(settings));
+  // Online: whether this player has a hiker in this climb, and whose climb the screen shows.
+  const inIt = !all.climbers || seatsUp(all).includes(shared.me);
+  const shownSeat = shownFor(all, shared.me);
+  const game = useMemo(() => viewOf(all, shownSeat), [all, shownSeat]);
+  const own = shownSeat === shared.me ? game : viewOf(all, shared.me);
   const sceneRef = useRef<HTMLDivElement>(null);
   const held = useRef({ left: false, right: false });
   // The pointer on the scene (scene units), for aiming throws; null until it's been over it.
   const pointer = useRef<{ x: number; y: number } | null>(null);
-  const running = !still && !game.over;
+  const running = !still && !all.over && inIt;
   const demo = useDemoMode();
-  useFixedLoop(running, setGame, tick);
-  useReportOnce(game, still, onDone, result);
-  const who = current(game.turns);
+  useFixedLoop(!still && !all.over && !shared.on, setGame, tick);
+  useReportOnce(all, still, onDone, result);
+  useSeatBots(shared, all, all.over, floorIsLavaSeatBot);
+  const who = current(own.turns);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
   // Phone mode: the RUN stick and JUMP hold this game's keys; a tap throws. Or TOUCH.
   const phone = usePhoneInput(FLOOR_IS_LAVA_PHONE, who ? { active: byId(who) } : {});
   const counting = useCountingIn();
   const touchPick = phone.on && phone.choice === 'touch';
 
-  const update = () =>
-    setGame((s) => steer(s, (held.current.right ? 1 : 0) - (held.current.left ? 1 : 0)));
+  const asked = useRef(0);
+  const run = (dir: number) => {
+    // Online only a change is sent (a new turn lets go of a way still held).
+    if (shared.on && dir === asked.current && dir === own.dir) return;
+    asked.current = dir;
+    shared.act({ dir });
+  };
+  const update = () => run((held.current.right ? 1 : 0) - (held.current.left ? 1 : 0));
   const hop = () => {
-    if (game.stage !== 'climb') return;
-    if (game.on >= 0) mgSfx('crossing.hop', { volume: 0.6 });
-    setGame((s) => jump(s));
+    if (own.stage !== 'climb') return;
+    if (own.on >= 0) mgSfx('crossing.hop', { volume: 0.6 });
+    shared.act('jump');
   };
   // A throw toward a spot on the scene (or up and ahead, before the pointer's been over it).
   const fling = (at: { x: number; y: number } | null) => {
-    if (!canThrow(game)) return;
+    if (!canThrow(own)) return;
     mgSfx('dodge.throw', { volume: 0.6 });
-    setGame((s) => throwRock(s, at && { x: at.x, y: at.y + camOf(s) - TOP }));
+    shared.act({ throw: at && { x: at.x, y: at.y + camOf(own) - TOP } });
   };
   useKeys(
     running,
@@ -263,7 +332,7 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
     const t = lava.current;
     const owns = t.fingers.length > 0 || t.lean !== null;
     const dir = touchDir(t);
-    if (owns || touchOwned.current) setGame((s) => steer(s, dir));
+    if (owns || touchOwned.current) run(dir);
     touchOwned.current = owns;
     phone.show('padLeft', { lit: dir < 0 });
     phone.show('padRight', { lit: dir > 0 });
@@ -308,7 +377,7 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
   // After each frame: a jump's lean ends once the hiker lands. (The demo lights its pads itself.)
   useEffect(() => {
     if (!touchPick || demo) return;
-    lava.current = landed(lava.current, game);
+    lava.current = landed(lava.current, own);
     applyTouch();
   });
   // The fingers stop counting when the game stops taking them (the count-in, the end).
@@ -320,8 +389,8 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
   }, [touchLive]);
 
   // A bounce off spikes, or a rock's hit.
-  const knockAt = game.knock?.at;
-  const knockBy = game.knock?.by;
+  const knockAt = own.knock?.at;
+  const knockBy = own.knock?.by;
   useEffect(() => {
     if (still || knockAt === undefined) return;
     const sound =
@@ -350,18 +419,18 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
           const way = game.dir < 0 ? 'up-left' : game.dir > 0 ? 'up-right' : 'up';
           phone.mark({ kind: 'swipe', way, x: game.x, y: camY(game.y) - 8 });
         }
-        setGame((s) => jump(s));
+        shared.act('jump');
       } else if ('throw' in a) {
         // A tap ring where it throws (a tap in STICK, a double tap in TOUCH).
         if (a.throw) phone.mark({ kind: 'tap', x: a.throw.x, y: camY(a.throw.y) });
-        setGame((s) => throwRock(s, a.throw));
+        shared.act(a);
         mgSfx('dodge.throw', { volume: 0.6 });
       } else {
         // On a phone the demo moves the RUN stick's knob as the bot runs, or lights TOUCH's pad.
         phone.mirror('run', { x: a.dir, y: 0 });
         phone.mirror('padLeft', a.dir < 0);
         phone.mirror('padRight', a.dir > 0);
-        setGame((s) => steer(s, a.dir));
+        shared.act(a);
       }
     },
   );
@@ -377,6 +446,7 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
   const cam = camOf(game);
   const sy = (y: number) => y - cam + TOP;
   const name = who ? byId(who).name.toUpperCase() : '';
+  const shownId = current(game.turns);
   const climbed = 1 - Math.max(0, game.y) / game.height;
   const word = game.stage === 'rim' ? 'MADE THE RIM!' : game.stage === 'caught' ? 'TOO HOT!' : '';
   // The lava's wavy top, as points across the shaft.
@@ -390,13 +460,17 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
   const lavaY = Math.round(sy(game.lava));
   // The shaft's tiles on screen: world y k × SHAFT.h, from the one over the top edge down.
   const firstTile = Math.floor((cam - TOP) / SHAFT.h);
-  const climbing = who !== undefined && playing(game.turns);
-  const flip = game.knock ? game.knock.vx > 0 : game.vx < -5;
+  const climbing = shownId !== undefined && playing(game.turns);
   const feetY = Math.round(sy(game.y));
-  const climber = chunkyByFeet(game.x, feetY, CLIMBER_SCALE, flip);
   const inAir = game.on < 0 && game.stage === 'climb';
-  // An arm up in the air, and at the rim.
-  const armUp = inAir || game.stage === 'rim';
+  // Online: the others in this climb (one the lava caught is gone, as this player's is).
+  const others = seatsUp(all).flatMap((seat) => {
+    const v = viewOf(all, seat);
+    const gone = v.stage === 'caught' && v.stageTime >= AFTER_SEC;
+    return seat === shownSeat || !playing(v.turns) || gone ? [] : [{ seat, v }];
+  });
+  const turnsOf = (id: string) =>
+    Object.values(all.climbers ?? {}).find((c) => c.turns.order.includes(id))?.turns ?? all.turns;
   const trail = climbing && inAir && !reduced ? jumpTrail(game.x, feetY - 8, game.vx, game.vy) : [];
   const spark = sparks(still ? 0 : game.time, lavaY, FL.left, FL.width);
   // The demo lights JUMP while the bot is in the air.
@@ -419,10 +493,13 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
             ? '← → OR A D RUN · SPACE JUMPS · E THROWS A ROCK AT THE POINTER'
             : '← → TO RUN, SPACE TO JUMP. REACH THE RIM BEFORE THE LAVA CATCHES YOU.'
       }
-      banner={!game.over && who && !playing(game.turns) ? `${name}, YOUR TURN` : null}
+      banner={!all.over && who && !playing(own.turns) ? `${name}, YOUR TURN` : null}
       hikers={hikers}
-      word={(id) => turnWord(game.turns, id)}
-      active={game.over ? undefined : who}
+      word={(id) => {
+        const how = all.climbers && all.outcomes[id];
+        return how ? (how === 'rim' ? 'PASSED' : 'FAILED') : turnWord(turnsOf(id), id);
+      }}
+      active={all.over ? undefined : who}
       onPointerMove={(e) => {
         if (touchPick) touch.onPointerMove?.(e as ReactPointerEvent<HTMLElement>);
         else pointer.current = toScene(sceneRef.current, e.clientX, e.clientY);
@@ -526,18 +603,14 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
             </g>
           );
         })}
+        {others.map(({ seat, v }) => (
+          <g key={seat} opacity={SEE_THROUGH}>
+            <ClimberSprite climber={v} hiker={byId(current(v.turns)!)} y={Math.round(sy(v.y))} />
+          </g>
+        ))}
         {/* The climber, with a trail when they jump. */}
         {trail.length > 0 && <path d={pxPath(trail)} fill={g(9)} shapeRendering="crispEdges" />}
-        {climbing && (
-          <PixelHiker
-            hiker={byId(who)}
-            x={climber.x}
-            y={climber.y}
-            scale={CLIMBER_SCALE}
-            armUp={armUp}
-            flip={flip}
-          />
-        )}
+        {climbing && <ClimberSprite climber={game} hiker={byId(shownId)} y={feetY} />}
         {/* Erupting rocks: dark, with hot cracks. */}
         {game.rocks.map((r, k) => (
           <PixelSprite

@@ -7,18 +7,16 @@
 import { BALANCE } from '../../config/balance';
 import { nextFloat } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
-import { fromSprite, spriteTrack, type TrainState } from './logic';
+import { fromSprite, spriteTrack, type TrainAct, type TrainState } from './logic';
 
 const T = BALANCE.minigames.train;
-
-export type TrainAction = { hop: -1 | 1 } | { run: -1 | 0 | 1 };
 
 export function trainBot(
   s: TrainState,
   mem: Record<string, unknown>,
   rng: RngState,
   time: number,
-): TrainAction | null {
+): TrainAct | null {
   if (s.over) return null;
   const busy = (track: number) =>
     s.trains.some((t) => t.track === track && s.time >= t.warnAt - 0.2 && s.time < t.leaveAt + 0.1);

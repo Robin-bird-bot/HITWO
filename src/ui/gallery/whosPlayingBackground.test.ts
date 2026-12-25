@@ -11,7 +11,7 @@ import parchCss from '../parchment/parchment.module.css?raw';
 
 describe('53 section 6: Who’s Playing? shows the moving background', () => {
   it('the Gallery’s own mode sits on Hiker Select’s background', () => {
-    const at = appSource.indexOf("screen === 'minigames'");
+    const at = appSource.indexOf("if (screen === 'minigames')");
     expect(appSource.slice(at, at + 200)).toContain('<Stage backdrop={<SelectBackground />}>');
   });
 

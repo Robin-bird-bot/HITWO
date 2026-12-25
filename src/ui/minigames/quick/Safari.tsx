@@ -12,14 +12,19 @@
  *   it swings left and right with the right stick (STICK) or the finger's
  *   x (FINGER).
  * - **Fog:** patches drift across and hide most of what's behind them.
+ * - **Online** (88-minigames-online.md, section 6): everyone watches the same
+ *   hillside, each with their own flashlight, and sees every guess. Only the
+ *   guesser's player can pick a sign.
  */
 import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
+import { safariBot } from '../../../minigames/safari/bot';
 import {
   BEAM_FROM,
   beamAngle,
   bigfootAt,
+  canGuess,
   guess,
   guesser,
   inBeam,
@@ -27,6 +32,7 @@ import {
   newSafari,
   question,
   result,
+  SAFARI_RULES,
   tick,
 } from '../../../minigames/safari/logic';
 import { BIGFOOT, kindInfo, positionAt, type Kind } from '../../../minigames/safari/run';
@@ -43,6 +49,11 @@ import styles from './Safari.module.css';
 import { TurnBar } from './TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from './useQuick';
 import { prepNumber } from '../../../minigames/prepare';
+import { speedOf } from '../../../minigames/customMods';
+import { waitingFor } from '../../online/onlineWords';
+import { useOnlinePlay, useSeats } from '../onlinePlay';
+import { useSeatBots, useShared } from '../useShared';
+import { useTurnTag } from '../useTurnTag';
 import { frameSec, useGameSpeedRef } from '../gameClock';
 import { useDemoMode } from '../demo';
 import { PHONE, PHONE_NIGHT } from './phoneSafari';
@@ -67,6 +78,7 @@ export function Safari({ settings, hikers, seed, onDone, still = false }: Puzzle
   const qs = pickOf(settings, 'questions');
   const bigfoot = pickOf(settings, 'bigfoot');
   const forced = pickOf(settings, 'question');
+  const seats = useSeats();
   const [game, setGame] = useState(() =>
     newSafari(
       {
@@ -77,11 +89,14 @@ export function Safari({ settings, hikers, seed, onDone, still = false }: Puzzle
         question: isQuestionType(forced) ? forced : 'random',
         fewerSigns: prepNumber(settings, 'prep.binoculars'),
         fewerAnimals: prepNumber(settings, 'prep.fewerAnimals'),
+        ...(seats ? { seats } : {}),
       },
       hikers.map((h) => h.id),
       seed,
     ),
   );
+  const shared = useShared(game, setGame, SAFARI_RULES, speedOf(settings));
+  const online = useOnlinePlay();
   const sceneRef = useRef<HTMLDivElement>(null);
   // Each screen's own mask id (the testing tab's preview draws one too).
   const maskId = `safari-beam-${useId().replace(/:/g, '')}`;
@@ -89,7 +104,7 @@ export function Safari({ settings, hikers, seed, onDone, still = false }: Puzzle
   const held = useRef<{ left: boolean; right: boolean }>({ left: false, right: false });
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
   const running = !still && !game.over;
-  useFixedLoop(running, setGame, tick);
+  useFixedLoop(running && !shared.on, setGame, tick);
   useReportOnce(game, still, onDone, result);
 
   const run = game.run;
@@ -98,6 +113,11 @@ export function Safari({ settings, hikers, seed, onDone, still = false }: Puzzle
   const now = Math.min(game.time, run.watchSec);
   const cur = question(game);
   const who = guesser(game);
+  // Online: the others' corner says who's guessing, and the host's bot guesses for someone who's gone.
+  const mine = canGuess(game, shared.me);
+  const seat = who === undefined ? undefined : game.seats?.[who];
+  useTurnTag(who);
+  useSeatBots(shared, game, game.over, safariBot);
   // Phone mode at night (60, section 8.1): the light only moves left and right.
   const demo = useDemoMode();
   const phone = usePhoneInput(run.night ? PHONE_NIGHT : PHONE);
@@ -117,15 +137,18 @@ export function Safari({ settings, hikers, seed, onDone, still = false }: Puzzle
   const phoneLight = phone.on && !demo && run.night;
 
   const pick = (k: number) => {
-    const out = guess(game, k);
+    const out = guess(game, k, shared.me);
     if (out === game) return;
     mgSfx('safari.shutter');
     playSound(out.lastGuess?.right ? 'pop' : 'miss');
-    setGame(out);
+    shared.act({ sign: k });
   };
-  // The rare Bigfoot's far roar as it comes into view.
+  // The rare Bigfoot's far roar as it comes into view. (Online, the others' guesses are heard too.)
   useFrameSounds(game, (a, b) => {
     const at = b.run.bigfoot?.at;
+    const said = b.lastGuess;
+    if (shared.on && said && said.by !== a.lastGuess?.by && b.seats?.[said.by] !== shared.me)
+      return ['safari.shutter', said.right ? 'mg.pop' : 'mg.miss'];
     return at !== undefined && a.time < at && b.time >= at ? ['safari.bigfoot'] : [];
   });
   useKeys(
@@ -372,7 +395,7 @@ export function Safari({ settings, hikers, seed, onDone, still = false }: Puzzle
                   type="button"
                   className={styles.sign}
                   style={{ width: signW }}
-                  disabled={game.crossed.includes(k) || game.phase !== 'question' || still}
+                  disabled={game.crossed.includes(k) || game.phase !== 'question' || still || !mine}
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={() => pick(k)}
                 >
@@ -414,7 +437,9 @@ export function Safari({ settings, hikers, seed, onDone, still = false }: Puzzle
         <p className={`${ui.muted} ${q.hint}`}>
           {watching
             ? `WATCH CLOSELY. ${game.questions.length > 1 ? 'TWO QUESTIONS' : 'ONE QUESTION'} AT THE END.${run.night ? ' AIM THE FLASHLIGHT.' : ''}`
-            : 'TAP A SIGN.'}
+            : seat !== undefined && !mine
+              ? waitingFor(online?.players.flatMap((p) => (p.seat === seat ? [p.name] : [])) ?? [])
+              : 'TAP A SIGN.'}
         </p>
 
         {/* The top HUD. */}
@@ -425,7 +450,7 @@ export function Safari({ settings, hikers, seed, onDone, still = false }: Puzzle
         </div>
         <div className={`${ui.box} ${hud.tier}`}>TIER {TIER_LABELS[tier]}</div>
 
-        <TurnBar hikers={hikers} word={word} active={who} />
+        <TurnBar hikers={game.seats ? game.order.map(byId) : hikers} word={word} active={who} />
       </div>
     </PixelScreen>
   );
