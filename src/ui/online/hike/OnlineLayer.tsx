@@ -248,7 +248,8 @@ export function OnlineLayer({
           station={!game && !!window_?.startsWith('station:')}
         />
       )}
-      <div className={styles.asks}>
+      {/* At Black Diamond's summit, a vote goes under the window's question and buttons. */}
+      <div className={styles.asks} data-summit={state.summitChoice || undefined}>
         {lost.map((p) => (
           <AskCard
             key={`lost-${p}`}

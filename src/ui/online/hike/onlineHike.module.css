@@ -381,6 +381,14 @@ button.playerChip:focus-visible {
   top: 52px;
 }
 
+/* Under Black Diamond's THE TRAIL GOES ON and its buttons. */
+.asks[data-summit] {
+  top: 420px;
+}
+.layer[data-phone] .asks[data-summit] {
+  top: 184px;
+}
+
 .askCard,
 .hostCard {
   box-sizing: border-box;

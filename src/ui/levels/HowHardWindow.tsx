@@ -179,7 +179,7 @@ export function HowHardWindow({
           </div>
 
           {timer && (
-            <div className={styles.lengthRow}>
+            <div className={styles.timerRow}>
               <span className={styles.label}>{TIMER.label}</span>
               <span className={styles.seg} role="radiogroup" aria-label="Turn timer">
                 {BALANCE.online.timers.map((sec) => (

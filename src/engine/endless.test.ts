@@ -8,13 +8,16 @@ import { BALANCE } from '../config/balance';
 import { STARTING_PARTY } from '../content/characters';
 import { validateAction } from './applyAction';
 import { tileTier } from './challenges/pick';
+import type { CoopMode } from './coop';
 import { isHikeOver } from './health';
 import { createGame } from './newGame';
+import { partyWindow } from './online/party';
+import { end, plan, play } from './online/testing';
 import { deserialize, serialize } from './save';
 import { blackDiamondScore } from './score';
 import { smogHere, smogIn } from './smog';
 import { stormFast } from './storm';
-import { END, fixtureHiker, nextMorning, reachTheEnd, run } from './test/fixtures';
+import { beforeTheEnd, END, fixtureHiker, nextMorning, reachTheEnd, run } from './test/fixtures';
 import type { Action, GameState, Tile } from './types';
 
 const blackDiamond = (seed = 11): GameState =>
@@ -56,6 +59,68 @@ describe('56 §15.1: the choice at the summit', () => {
     hard.sectionIndex = hard.runBiomes.length - 1;
     expect(reachTheEnd(hard).summit).toBe(true);
     expect(validateAction(hard, KEEP_GOING)).toBe('There’s no summit to go on from.');
+  });
+});
+
+describe('87 §4.7: online, the choice is a vote', () => {
+  const together = (mode: CoopMode): GameState => {
+    const s = createGame({
+      seed: 11,
+      hikers: STARTING_PARTY.map((h, i) => ({ ...h, player: i < 1 ? 0 : 1 })),
+      difficulty: 'blackDiamond',
+      coop: {
+        mode,
+        players: [
+          { name: 'Wyatt', colorId: 'orange', passId: 'p_w' },
+          { name: 'Mom', colorId: 'blue', passId: 'p_m' },
+        ],
+        order: 'normal',
+      },
+    });
+    beforeTheEnd(s);
+    return s;
+  };
+  const [first, ...rest] = STARTING_PARTY.map((h) => h.id) as [string, ...string[]];
+
+  it('everyone keeps going into Endless, and its first loop starts in the morning', () => {
+    const at = together('online');
+    const [own, ...more] = rest;
+    const top = at.section.checkpointId;
+    const up = play(at, [0, plan(first, top)], [1, plan(own!, top, more)], end(0), end(1));
+    expect(up.summitChoice).toBe(true);
+    expect(up.summit).toBeUndefined();
+
+    const asked = play(up, [1, KEEP_GOING]);
+    expect(asked.summitChoice).toBe(true);
+    expect(asked.coop!.vote).toBeDefined();
+    let s = play(asked, [0, KEEP_GOING]);
+    expect(s.summitChoice).toBeUndefined();
+    expect(s.endless).toMatchObject({ loop: 1, waiting: true });
+    // The rest of the day at the summit, and the night's recap.
+    for (let i = 0; i < 6 && s.day === at.day; i++) {
+      const window = partyWindow(s);
+      s = window
+        ? play(
+            s,
+            [0, { type: 'partyContinue', player: 0, window }],
+            [1, { type: 'partyContinue', player: 1, window }],
+          )
+        : play(s, end(0), end(1));
+    }
+    expect(s.sectionIndex).toBe(at.sectionIndex + 1);
+    expect(s.endless?.waiting).toBeFalsy();
+  });
+
+  it('pass and play still ends at the summit', () => {
+    const s = together('pass');
+    const done = run(s, {
+      type: 'moveAll',
+      hikerId: first,
+      toTileId: s.section.checkpointId,
+      bring: rest,
+    });
+    expect(done.summit).toBe(true);
+    expect(done.summitChoice).toBeUndefined();
   });
 });
 

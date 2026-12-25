@@ -22,6 +22,7 @@ import { BALANCE } from '../config/balance';
 import { injuryLimit } from '../config/difficulty';
 import { AREAS } from '../content/areas';
 import { placePool } from './challenges/pool';
+import { isOnline } from './coop';
 import { customTwist } from './custom';
 import { fireBiomeStart } from './effects';
 import { abandonHike } from './health';
@@ -39,8 +40,8 @@ const E = BALANCE.endless;
 
 /** A hike that can keep going at its summit: Black Diamond on the Nightmare Lands' one trail. */
 export const endlessOpen = (state: GameState): boolean =>
-  // Endless isn't in pass and play for now (72, section 1).
-  !state.coop &&
+  // Endless isn't in pass and play for now (72, section 1). Online, it's a vote (87, section 4.7).
+  (!state.coop || isOnline(state)) &&
   state.difficulty === 'blackDiamond' &&
   runBiomes(state).length === 1 &&
   runBiomes(state)[0] === 'nightmareLands';
