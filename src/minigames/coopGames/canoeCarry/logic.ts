@@ -9,7 +9,7 @@
 import { BALANCE } from '../../../config/balance';
 import type { MinigameSettings, Tier } from '../../types';
 import type { CoopRules } from '../frame';
-import { STEP, type Spot, type Way } from '../walk';
+import { heading, type Spot, type Way } from '../walk';
 import { makeCourse, nearest, WIDE, type Course, type Gully } from './course';
 
 const CC = BALANCE.coopGames.canoeCarry;
@@ -95,20 +95,6 @@ export function newCanoe(
   };
 }
 export const passed = (s: CanoeState): boolean => !!s.end?.won;
-
-/** Which way the ways held go, one long at most. */
-export function heading(ways: readonly Way[]): Spot {
-  let [x, y] = [0, 0];
-  for (const way of [0, 1, 2, 3] as const) {
-    const k = ways.indexOf(way);
-    const o = ways.indexOf(((way + 2) % 4) as Way);
-    // Two that cancel out: the newer one counts.
-    if (k < 0 || (o >= 0 && o < k)) continue;
-    x += STEP[way]![0];
-    y += STEP[way]![1];
-  }
-  return x && y ? { x: x * Math.SQRT1_2, y: y * Math.SQRT1_2 } : { x, y };
-}
 
 /** The rocks rolling down a gully now: each one's number and x. */
 export function rolling(g: Gully, tier: Tier, time: number): { n: number; x: number }[] {

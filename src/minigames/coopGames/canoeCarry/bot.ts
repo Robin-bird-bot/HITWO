@@ -7,7 +7,7 @@
 import { BALANCE } from '../../../config/balance';
 import { nextFloat } from '../../../engine/rng';
 import type { CoopBot } from '../frame';
-import type { Spot, Way } from '../walk';
+import { toward8, type Spot, type Way } from '../walk';
 import { nearest, wayAt, type Course } from './course';
 import {
   isFront,
@@ -33,17 +33,6 @@ function farAt(course: Course, p: Spot): number {
     far += n;
   }
   return best.at;
-}
-
-/** The ways that go nearest to there, or none when they're there. */
-export function toward(from: Spot, to: Spot, close = 1): Way[] {
-  const [dx, dy] = [to.x - from.x, to.y - from.y];
-  const [ax, ay] = [Math.abs(dx), Math.abs(dy)];
-  if (Math.max(ax, ay) < close) return [];
-  const ways: Way[] = [];
-  if (ax > ay * 0.41) ways.push(dx > 0 ? 1 : 3);
-  if (ay > ax * 0.41) ways.push(dy > 0 ? 2 : 0);
-  return ways;
 }
 
 /** Is it still short of a gully with a rock on its way? */
@@ -86,10 +75,10 @@ export const canoeBot: CoopBot<CanoeState, CanoeAct> = (s, place, memory, rng, t
 
   const hold = (ways: Way[]): CanoeAct | null =>
     ways.join() === s.held[place]!.join() ? null : { k: 'hold', ways };
-  if (isMiddle(s.players, place)) return hold(toward(s.middle!, middleOf(s), 3));
+  if (isMiddle(s.players, place)) return hold(toward8(s.middle!, middleOf(s), 3));
   if (waits(s)) return hold([]);
   const { course } = s;
   const far = farAt(course, s.front);
-  if (isFront(s.players, place)) return hold(toward(s.front, wayAt(course.way, far + 16)));
-  return hold(toward(s.back, wayAt(course.way, far - CC.long + 16)));
+  if (isFront(s.players, place)) return hold(toward8(s.front, wayAt(course.way, far + 16)));
+  return hold(toward8(s.back, wayAt(course.way, far - CC.long + 16)));
 };

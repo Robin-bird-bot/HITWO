@@ -1,0 +1,51 @@
+/* Cover Me!, in scene units (320 × 240): the clearing, and who does what. */
+
+.clearing {
+  position: absolute;
+  inset: 0;
+  width: 320px;
+  height: 240px;
+  background: #a0b37d;
+  image-rendering: pixelated;
+}
+
+.clearing[data-aims] {
+  cursor: none;
+}
+
+.names {
+  position: absolute;
+  bottom: 2px;
+  left: 3px;
+  right: 3px;
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.names li {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 10px;
+  padding: 0 4px;
+  font-family: var(--font-pixel);
+  font-size: 5.2px;
+  letter-spacing: 0;
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+.names li[data-you] {
+  border-color: var(--c);
+}
+
+.names i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--c);
+}

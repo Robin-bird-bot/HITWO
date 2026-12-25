@@ -60,6 +60,19 @@ interface CanoeTier {
   logs: number;
 }
 
+/** Cover Me!'s tiers (89-co-op-games.md, section 11). */
+interface CoverTier {
+  berries: number;
+  sec: number;
+  everySec: number;
+  most: number;
+  speed: number;
+  dive: number;
+  nearSec: number;
+  weave: number;
+  hornets: readonly number[];
+}
+
 /** Map & Compass's tiers (89-co-op-games.md, section 8.2). */
 interface MapTier {
   turns: number;
@@ -5076,6 +5089,107 @@ export const BALANCE = {
       /** In the lake, and lost: this long before the end screen (s). */
       doneSec: 2.4,
       answerSec: 2.6,
+    },
+    coverMe: {
+      /**
+       * By tier: the berries to pick, the clock (s), how often a wasp comes
+       * (s) and how many there are at most, how fast they come and dive
+       * (units a second), how long they hang about before a dive (s), how
+       * many of them weave, and when the hornets come (of the clock).
+       * TODO(wyatt): every number here. The berries and the times are the spec's.
+       */
+      tiers: {
+        1: {
+          berries: 12,
+          sec: 45,
+          everySec: 4.2,
+          most: 2,
+          speed: 34,
+          dive: 70,
+          nearSec: 1.6,
+          weave: 0,
+          hornets: [],
+        },
+        2: {
+          berries: 16,
+          sec: 50,
+          everySec: 3.4,
+          most: 3,
+          speed: 38,
+          dive: 78,
+          nearSec: 1.4,
+          weave: 0,
+          hornets: [],
+        },
+        3: {
+          berries: 20,
+          sec: 55,
+          everySec: 3,
+          most: 4,
+          speed: 46,
+          dive: 90,
+          nearSec: 1.2,
+          weave: 0.4,
+          hornets: [],
+        },
+        4: {
+          berries: 24,
+          sec: 60,
+          everySec: 2.7,
+          most: 4,
+          speed: 48,
+          dive: 94,
+          nearSec: 1.1,
+          weave: 0.5,
+          hornets: [0.25],
+        },
+        5: {
+          berries: 28,
+          sec: 70,
+          everySec: 2.4,
+          most: 5,
+          speed: 52,
+          dive: 100,
+          nearSec: 1,
+          weave: 0.6,
+          hornets: [0.15, 0.5],
+        },
+      } as Record<MgTier, CoverTier>,
+      /** Walking (units a second), one berry this often (s), standing this near a bush, and how big a bush is. */
+      speed: 62,
+      pickSec: 0.6,
+      reach: 17,
+      bushR: 13,
+      /** Bushes, the berries on each, and how long a bare one takes to grow more (s). */
+      bushes: 8,
+      onBush: [2, 3] as readonly [number, number],
+      growSec: 9,
+      /** A sting: berries dropped, how near a wasp is, and how long they're safe after (s). */
+      sting: 2,
+      stingR: 9,
+      safeSec: 1.6,
+      /** The slingshot: one pinecone this often (s), how fast it flies, and how near a wasp it pops it. */
+      fireSec: 0.6,
+      coneSpeed: 330,
+      hitR: 11,
+      /** The first wasp (s); how near they hang about, and how far past a dive goes; a hornet's speed (times a wasp's) and how long a hit leaves it dizzy (s). */
+      firstSec: 2.5,
+      nearBy: 48,
+      past: 46,
+      hornetSpeed: 1.1,
+      dizzySec: 0.9,
+      /** 3 or 4 players: berries and wasps, times this. */
+      moreBerries: 1.5,
+      moreWasps: 1.6,
+      /** What a card adds to the clock in Prepare (s), [2] at most. */
+      foodSec: 5,
+      /** Pops and stings show this long (s). */
+      puffSec: 0.6,
+      /** A full basket, and out of time: this long before the end screen (s). */
+      doneSec: 2,
+      answerSec: 2,
+      /** The bot: how long after a pinecone it fires again (s, at least and more), how far off it aims, and how many dives it steps out of. */
+      bot: { fireSec: 0.65, fireMore: 0.5, miss: 9, dodges: 0.6 },
     },
   },
 
