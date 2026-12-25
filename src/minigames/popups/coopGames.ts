@@ -61,7 +61,11 @@ export const SORT_RESOURCE_POPUP: GamePopup = {
     const t = SR.tiers[tierIn(s)];
     return rulesOf(
       t.tools !== 'none' &&
-        line('Tap a tool, then an item. Everyone sees what it finds.', fromTier(2)),
+        line(
+          'Pick up a tool from your rack and tap an item: everyone sees what it shows.',
+          fromTier(2),
+        ),
+      line('Drag items anywhere on the table to sort them out before they go in a bin.'),
       t.useless > 0 && line('Some notes are true, but no help.', fromTier(3)),
       t.radio && line('Halfway, a message on the radio changes one of the notes.', fromTier(5)),
     );

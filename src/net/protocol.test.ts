@@ -168,8 +168,8 @@ describe('bad shapes and unknown kinds', () => {
 });
 
 describe('the version', () => {
-  it('is 8 (packing together), and only the same version matches', () => {
-    expect(PROTOCOL_VERSION).toBe(8);
+  it('is 9 (Sort Resource, second version), and only the same version matches', () => {
+    expect(PROTOCOL_VERSION).toBe(9);
     expect(sameVersion(PROTOCOL_VERSION)).toBe(true);
     expect(sameVersion(PROTOCOL_VERSION + 1)).toBe(false);
     expect(sameVersion(0)).toBe(false);

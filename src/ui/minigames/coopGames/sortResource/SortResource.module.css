@@ -1,4 +1,4 @@
-/* Sort Resource (89-sort-t2.png, 89-sort-t4.png), in scene units (320 × 240). */
+/* Sort Resource (89-sort-t2.png, 89-sort-t4.png, 89-sort-rack.png), in scene units (320 × 240). */
 
 /* ── The notes: pale paper, ruled ── */
 .notes {
@@ -91,77 +91,154 @@
   text-transform: uppercase;
 }
 
-/* ── The tools ── */
-.tray {
+/* ── The rack: a shelf for each of your tools, beside the table ── */
+.rack {
   position: absolute;
   box-sizing: border-box;
   display: flex;
+  flex-direction: column;
   align-items: center;
+  gap: 4px;
+  padding: 3px 2px;
+  border-right: 0.75px solid #2b3a23;
+  background: #3c4e2f;
+}
+
+.rack[data-touch-look] {
   gap: 5px;
-  padding: 0 8px;
-  border-bottom: 1px solid #1d2918;
-  background: #2b3a23;
+  border-bottom: 1px solid #2b3a23;
 }
 
-.tray[data-touch-look] {
-  justify-content: center;
-  padding: 0 4px;
-}
-
-.trayName {
+.rackName {
+  align-self: flex-start;
   color: #a0b37d;
-  font: 400 4.6px var(--font-pixel);
-  letter-spacing: 0.05em;
+  font: 400 4.2px var(--font-pixel);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 
-.tray button {
+.holder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #d3dfaf;
+  font: 400 4.2px/1.15 var(--font-pixel);
+  text-align: center;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.rack[data-touch-look] .holder {
+  font-size: 5px;
+}
+
+.shelf {
   position: relative;
-  gap: 3px;
-  height: 14px;
-  padding: 0 5px 0 2px;
-  overflow: hidden;
-}
-
-.tray[data-touch-look] button {
-  flex: 1;
-  height: 23px;
-  padding: 0 3px 0 2px;
-  font-size: 5.4px;
-  letter-spacing: 0;
-  white-space: normal;
-}
-
-.tray button[aria-pressed='true'] {
-  border-color: #e9b44c;
-  background: #52653f;
-}
-
-.tray button[data-cooling] {
-  color: #859a66;
-}
-
-.tray button[data-cooling] .tool {
-  opacity: 0.5;
-}
-
-.tool {
-  flex: none;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: var(--shelf-w);
+  height: var(--shelf-h);
+  padding-bottom: 1.75px;
+  border: 0.5px solid #1d2918;
   border-radius: 1px;
+  background: linear-gradient(
+    #2b3a23 0 calc(100% - 1.75px),
+    #6a7e51 calc(100% - 1.75px) calc(100% - 0.75px),
+    #1d2918 calc(100% - 0.75px)
+  );
+}
+
+/* The two pegs it lies on. */
+.shelf > i {
+  position: absolute;
+  bottom: 1.5px;
+  left: 3px;
+  box-sizing: border-box;
+  width: 1px;
+  height: 2.5px;
+  border: 0.25px solid #1d2918;
   background: #a0b37d;
 }
 
+.shelf > i + i {
+  left: auto;
+  right: 3px;
+}
+
+.toolPic {
+  position: relative;
+  margin-bottom: 0.75px;
+  filter: drop-shadow(0 0.5px 0 rgba(17, 26, 16, 0.55));
+  transition: transform 0.12s ease;
+}
+
+.holder:focus-visible {
+  outline: none;
+}
+
+.holder:focus-visible .shelf {
+  border-color: #e9b44c;
+}
+
+/* It's in your hand. */
+.holder[aria-pressed='true'] .shelf {
+  border-color: #d3dfaf;
+}
+
+.holder[data-cooling] {
+  color: #859a66;
+  cursor: default;
+}
+
+.holder[data-cooling] .toolPic {
+  opacity: 0.45;
+}
+
+/* Filling along the shelf's edge: full, it's ready. */
 .cool {
   position: absolute;
   left: 0;
-  bottom: 0;
-  height: 1.5px;
-  background: #bac995;
+  bottom: 0.75px;
+  height: 1px;
+  background: #d3dfaf;
 }
 
-.trayHint {
-  margin-left: auto;
-  color: #a0b37d;
-  font: 400 5px var(--font-body);
+.rackHelp {
+  align-self: stretch;
+  margin: auto 1px 0;
+  color: #bac995;
+  font: 400 4.5px/1.25 var(--font-body);
+}
+
+.rack[data-touch-look] .rackHelp {
+  font-size: 5.6px;
+  line-height: 1.2;
+}
+
+@media (hover: hover) {
+  .holder:not([data-cooling]):hover .toolPic {
+    transform: translateY(-0.9px);
+  }
+}
+
+/* The tool in your hand, at the mouse. */
+.hand {
+  position: absolute;
+  z-index: 5;
+  transform: translate(-18%, -60%) rotate(var(--tilt));
+  filter: drop-shadow(0 1.5px 0 rgba(17, 26, 16, 0.45));
+  pointer-events: none;
+}
+
+.hand > svg {
+  display: block;
 }
 
 /* ── The table ── */
@@ -170,8 +247,33 @@
   background: repeating-linear-gradient(#6a7e51 0 14px, #5d7047 14px 15px);
 }
 
-.table[data-armed] {
+/* Everything on it, and the bins. */
+.field {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  /* The rack and the table under it are tapped through it. */
+  pointer-events: none;
+}
+
+.thing,
+.bin {
+  pointer-events: auto;
+}
+
+.field[data-holding] .thing {
   cursor: crosshair;
+}
+
+/* Under a tool, before it's used. */
+@media (hover: hover) {
+  .field[data-holding] .thing:hover::before {
+    content: '';
+    position: absolute;
+    inset: -2.5px;
+    border: 0.75px dashed #d3dfaf;
+    border-radius: 50%;
+  }
 }
 
 .thing {
@@ -185,21 +287,98 @@
     top 0.22s ease-out;
 }
 
-.thing > svg {
+.pic {
+  position: relative;
+  z-index: 1;
+  display: block;
+}
+
+.pic > svg {
   display: block;
   overflow: visible;
   filter: drop-shadow(0 1px 0 rgba(17, 26, 16, 0.45));
 }
 
 .thing[data-held] {
-  z-index: 4;
+  z-index: 60;
   cursor: grabbing;
   transition: none;
 }
 
+/* Another player is dragging it: lifted, and after them. */
+.thing[data-carried] {
+  z-index: 50;
+  transition:
+    left 0.12s linear,
+    top 0.12s linear;
+}
+
+.thing[data-carried] .pic {
+  transform: translateY(-2px);
+}
+
+.thing[data-carried] .pic > svg {
+  filter: drop-shadow(0 3px 0 rgba(17, 26, 16, 0.45));
+}
+
+/* …and won't let go of it. */
+.thing[data-refused] {
+  animation: shake 0.4s ease;
+}
+
+/* ── What the tools show moves the thing itself, too (ToolShow draws the rest) ── */
+.thing[data-shows='lamp yes'] .pic {
+  filter: brightness(1.35);
+  animation: pulse 0.5s ease-in-out infinite alternate;
+}
+
+.thing[data-shows='lamp no'] .pic {
+  filter: brightness(0.5) saturate(0.6);
+}
+
+.thing[data-shows='scale yes'] .pic {
+  transform: translateY(calc(5 * var(--u)));
+  animation: thud 0.5s cubic-bezier(0.5, 0, 0.9, 0.5) backwards;
+}
+
+.thing[data-shows='scale no'] .pic {
+  transform: translateY(calc(-5 * var(--u)));
+  animation: bob 1s ease-in-out infinite alternate;
+}
+
+@keyframes pulse {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.08);
+  }
+}
+
+@keyframes thud {
+  from {
+    transform: translateY(calc(-14 * var(--u)));
+  }
+  70% {
+    transform: translateY(calc(5 * var(--u)));
+  }
+  85% {
+    transform: translateY(calc(3 * var(--u)));
+  }
+}
+
+@keyframes bob {
+  from {
+    transform: translateY(calc(-2 * var(--u)));
+  }
+  to {
+    transform: translateY(calc(-8 * var(--u)));
+  }
+}
+
 /* Sorted: into its bin, or off to someone else's. */
 .thing[data-going] {
-  z-index: 3;
+  z-index: 55;
   opacity: 0;
   transition:
     left 0.3s ease-in,
@@ -222,16 +401,6 @@
   border-radius: 50%;
 }
 
-/* Under the lamp. */
-.thing[data-glows]::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: -5px;
-  border-radius: 50%;
-  background: radial-gradient(#f4f8dc 25%, rgba(244, 248, 220, 0) 70%);
-}
-
 /* Someone points at it. */
 .ring {
   position: absolute;
@@ -250,53 +419,56 @@
   }
 }
 
-.found,
 .name {
   position: absolute;
+  bottom: calc(100% + 1px);
   left: 50%;
-  z-index: 2;
+  z-index: 4;
+  display: none;
+  padding: 1px 4px;
   transform: translateX(-50%);
   border-radius: 1.5px;
   background: #1d2918;
   color: #d3dfaf;
+  font: 500 5px/1.3 var(--font-body);
   white-space: nowrap;
   pointer-events: none;
 }
 
-.found {
-  top: calc(100% - 1px);
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 1px 3px 1px 1px;
-  font: 400 4.8px var(--font-pixel);
-}
-
-.name {
-  bottom: calc(100% + 1px);
-  display: none;
-  padding: 1px 4px;
-  font: 500 5px/1.3 var(--font-body);
-}
-
-.thing[data-edge='left'] :is(.found, .name) {
+.thing[data-edge='left'] .name {
   left: 0;
   transform: none;
 }
 
-.thing[data-edge='right'] :is(.found, .name) {
+.thing[data-edge='right'] .name {
   right: 0;
   left: auto;
   transform: none;
 }
 
-.thing:hover .name,
+/* At the table's top it's under the thing: over the notes, it'd hide one. */
+.thing[data-high] .name {
+  top: calc(100% + 1px);
+  bottom: auto;
+}
+
 .thing[data-held] .name {
   display: block;
 }
 
-.thing[data-going] .name,
-.thing[data-going] .found {
+/* A finger's tap would leave it up. */
+@media (hover: hover) {
+  .thing:hover .name {
+    display: block;
+  }
+}
+
+/* …where the tool's word is, while that shows. */
+.thing[data-high][data-shows] .name {
+  display: none;
+}
+
+.thing[data-going] .name {
   display: none;
 }
 
@@ -448,8 +620,14 @@
     transition: none;
   }
 
+  .thing[data-carried] {
+    transition: none;
+  }
+
   .ring,
-  .bin[data-wrong] {
+  .bin[data-wrong],
+  .thing[data-refused],
+  .thing[data-shows] .pic {
     animation: none;
   }
 }

@@ -127,10 +127,13 @@ function condText(c: Cond): string {
 /** Whether these notes chain in four steps (Tiers IV and V), or two. */
 const fourSteps = (lines: readonly Line[]): boolean => lines.some((l) => l.type === 'is');
 
-/** The table's width and height at its smallest, on a computer and on a phone (`sortLayout.ts`). */
-const TABLE_SIZES = [
-  [292, 50],
-  [142, 108],
+/**
+ * The table's width and height at its smallest, beside the rack: on a
+ * computer and on a phone (`sortLayout.ts`, less half a thing on each side).
+ */
+export const TABLE_SIZES = [
+  [260, 68],
+  [107, 135],
 ] as const;
 const SPREAD_TRIES = 100;
 

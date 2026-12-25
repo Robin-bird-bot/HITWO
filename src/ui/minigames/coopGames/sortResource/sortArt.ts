@@ -1,8 +1,8 @@
 /**
  * Sort Resource's pictures (89-co-op-games.md, sections 3.2 and 3.4), from
- * Wyatt's prototype (`SR_SPRITES` and `SR_TOOLS` in sort.js): the five kinds
- * at 12 × 12, in the item colors, and the four tools at 10 × 10 in the
- * greens.
+ * Wyatt's prototype (`SR_SPRITES` and `SR_TOOL_ART` in sort.js): the five
+ * kinds at 12 × 12, in the item colors, and the four tools at 24 pixels long
+ * in the greens.
  */
 import { g } from '../../../../minigames/greens';
 import type {
@@ -136,55 +136,61 @@ export function thingColors(color: ThingColor): PixelColors {
   };
 }
 
+/** The tools at full size (3.9): 24 pixels long, lying on their shelves. */
 export const TOOL_ART: Readonly<Record<Tool, readonly string[]>> = {
   pipette: [
-    '......KK..',
-    '.....KWWK.',
-    '....KWWK..',
-    '...KWWK...',
-    '..KKKK....',
-    '.KPPK.....',
-    '.KPPK.....',
-    '..KK......',
-    '..P.......',
-    '..........',
+    '..KKKK..................',
+    '.KMMMMK.................',
+    'KMLMMMMKKKKKKKKKKKKK....',
+    'KMMMMMMKWWWWWWWWWWWWKK..',
+    'KMMMMMMKPPPPPPPPWWWWWWKK',
+    'KMMMMMMKWWWWWWWWWWWWKK..',
+    'KDMMMMMKKKKKKKKKKKKK....',
+    '.KDDDDK.................',
+    '..KKKK..................',
   ],
   glass: [
-    '..KKKK....',
-    '.KWWWWK...',
-    'KWWLWWWK..',
-    'KWLWWWWK..',
-    'KWWWWWWK..',
-    'KWWWWWWK..',
-    '.KWWWWK...',
-    '..KKKKKK..',
-    '......KKK.',
-    '.......KK.',
+    '...KKKKKK...............',
+    '..KWWWWWWK..............',
+    '.KWWLLWWWWK.............',
+    'KWWLWWWWWWWK............',
+    'KWWWWWWWWWWKKKKKKKKKKKK.',
+    'KWWWWWWWWWWKMMMMMMMMMMMK',
+    'KWWWWWWWWWWKDDDDDDDDDDDK',
+    'KWWWWWWWWWWKKKKKKKKKKKK.',
+    '.KWWWWWWWWK.............',
+    '..KWWWWWWK..............',
+    '...KKKKKK...............',
   ],
   lamp: [
-    '..........',
-    'KKKKKKK...',
-    'KWWWWWK.L.',
-    'KWPPPWKL..',
-    'KWWWWWK.L.',
-    'KKKKKKK...',
-    '..KWK.....',
-    '..KWK.....',
-    '..KWK.....',
-    '..KKK.....',
+    '..............KKKKKKK...',
+    'KKKKKKKKKKKKKKKMMMMMKK..',
+    'KDDDDDDDDDDDDDKMPPPPPK.L',
+    'KDMDMDMDMDDWDDKMPPPPPKL.',
+    'KDDDDDDDDDDDDDKMPPPPPK.L',
+    'KKKKKKKKKKKKKKKMMMMMKK..',
+    '..............KKKKKKK...',
   ],
   scale: [
-    '....KK....',
-    'KKKKKKKKKK',
-    'K...KK...K',
-    'KK..KK..KK',
-    'WK..KK..KW',
-    'KK..KK..KK',
-    '....KK....',
-    '....KK....',
-    '..KKKKKK..',
-    '..KWWWWK..',
+    '....KKKKKKKKKKKKKKKK....',
+    '....KLLLLLLLLLLLLLLK....',
+    '....KKKKKKKKKKKKKKKK....',
+    '........KK....KK........',
+    '..KKKKKKKKKKKKKKKKKKKK..',
+    '..KMMMMMMKKKKKKMMMMMMK..',
+    '..KMMMMMKWWWWWWKMMMMMK..',
+    '..KMMMMMKWWKWWWKMMMMMK..',
+    '..KMMMMMKWWWKWWKMMMMMK..',
+    '..KMMMMMMKKKKKKMMMMMMK..',
+    '..KKKKKKKKKKKKKKKKKKKK..',
   ],
 };
-/** The tools, on their light tiles. */
-export const TOOL_COLORS: PixelColors = { K: g(1), W: g(9), L: g(7), P: THING_HEX.purple };
+/** The greens, with the pipette's and the lamp's purple. */
+export const TOOL_COLORS: PixelColors = {
+  K: g(1),
+  W: g(9),
+  L: g(7),
+  M: g(5),
+  D: g(3),
+  P: THING_HEX.purple,
+};

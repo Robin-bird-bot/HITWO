@@ -5,6 +5,8 @@
  *
  * - A player drops things into their own bins only, points at things, and
  *   uses their own tools. What a tool finds shows on every screen.
+ * - A thing can go anywhere on the table (3.9), for everyone. Whoever drags
+ *   it first has it until they let go: nobody else can take it meanwhile.
  * - A mistake costs time at Tiers I to III. At IV and V the third one ends it.
  * - Tier V: halfway, a radio message changes what one kind is. The old note
  *   is crossed out, and the new one is in another player's notes.
@@ -25,8 +27,12 @@ export interface SortState {
   seed: number;
   /** By thing: who sorted it, and when. */
   sorted: readonly ({ by: number; at: number } | null)[];
-  /** By thing: what a tool just found, for everyone, until then. */
-  shown: readonly ({ tool: Tool; by: number; until: number } | null)[];
+  /** By thing: where it lies, and the how-manieth move put it there (the last is on top). */
+  spots: readonly Spot[];
+  /** By thing: who's dragging it, and where they have it. */
+  carried: readonly ({ by: number; x: number; y: number } | null)[];
+  /** By thing: what a tool just found, for everyone, from `at` until then. */
+  shown: readonly ({ tool: Tool; by: number; at: number; until: number } | null)[];
   /** By place, then by their tools: when each is ready again. */
   ready: readonly (readonly number[])[];
   /** Rings round what players point at. */
@@ -47,9 +53,23 @@ export interface SortState {
 
 export type SortEnd = 'sorted' | 'time' | 'mistakes';
 
+/** A spot on the table: 0 to 1 each way, the same on every screen. */
+export interface Spot {
+  x: number;
+  y: number;
+  /** 0: where it started. */
+  move: number;
+}
+
 export type SortAct =
   | { k: 'drop'; thing: number; bin: string }
   | { k: 'point'; thing: number }
+  /** Dragging it: the first of these picks it up, if nobody has it. */
+  | { k: 'carry'; thing: number; x: number; y: number }
+  /** Let go on the table: it stays there. */
+  | { k: 'move'; thing: number; x: number; y: number }
+  /** Let go anywhere else: it goes back to where it was. */
+  | { k: 'letGo'; thing: number }
   | { k: 'use'; tool: Tool; thing: number };
 
 /** The clock for a tier, with Prepare's seconds. */
@@ -63,6 +83,8 @@ export function newSort(tier: Tier, players: number, seed: number, sec: number):
     table,
     seed,
     sorted: table.things.map(() => null),
+    spots: table.things.map(({ x, y }) => ({ x, y, move: 0 })),
+    carried: table.things.map(() => null),
     shown: table.things.map(() => null),
     ready: table.hands.map((h) => h.map(() => 0)),
     points: [],
@@ -86,6 +108,11 @@ export const showing = (s: SortState, thing: number) => {
   const x = s.shown[thing];
   return x && x.until > s.time ? { ...x, yes: s.table.things[thing]!.shows[x.tool] } : null;
 };
+/** Someone else is dragging this thing: it's theirs until they let go. */
+export const taken = (s: SortState, thing: number, place: number): boolean => {
+  const by = s.carried[thing]?.by;
+  return by !== undefined && by !== place;
+};
 /** How much longer a player's tool cools down (s). */
 export const cooling = (s: SortState, place: number, tool: Tool): number =>
   Math.max(0, (s.ready[place]?.[s.table.hands[place]!.indexOf(tool)] ?? 0) - s.time);
@@ -97,6 +124,8 @@ const finish = (s: SortState, why: SortEnd): SortState => ({
 });
 
 const setAt = <T>(all: readonly T[], i: number, v: T): T[] => all.map((x, k) => (k === i ? v : x));
+/** On the table. */
+const on = (x: number): number => Math.max(0, Math.min(1, x));
 
 function act(s: SortState, a: SortAct, place: number): SortState {
   const thing = s.table.things[a.thing];
@@ -113,12 +142,41 @@ function act(s: SortState, a: SortAct, place: number): SortState {
     if (i < 0 || cooling(s, place, a.tool) > 0) return s;
     return {
       ...s,
-      shown: setAt(s.shown, a.thing, { tool: a.tool, by: place, until: s.time + SR.toolShowSec }),
+      shown: setAt(s.shown, a.thing, {
+        tool: a.tool,
+        by: place,
+        at: s.time,
+        until: s.time + SR.toolShowSec,
+      }),
       ready: setAt(s.ready, place, setAt(s.ready[place]!, i, s.time + SR.toolCoolSec)),
     };
   }
+  // The rest is for whoever has it in hand.
+  if (taken(s, a.thing, place)) return s;
+  if (a.k === 'letGo') {
+    return s.carried[a.thing] ? { ...s, carried: setAt(s.carried, a.thing, null) } : s;
+  }
+  if (a.k === 'carry' || a.k === 'move') {
+    if (!Number.isFinite(a.x) || !Number.isFinite(a.y)) return s;
+    const at = { x: on(a.x), y: on(a.y) };
+    if (a.k === 'carry') return { ...s, carried: setAt(s.carried, a.thing, { by: place, ...at }) };
+    const move = Math.max(...s.spots.map((x) => x.move)) + 1;
+    return {
+      ...s,
+      carried: setAt(s.carried, a.thing, null),
+      spots: setAt(s.spots, a.thing, { ...at, move }),
+    };
+  }
+  return drop({ ...s, carried: setAt(s.carried, a.thing, null) }, a, place, s);
+}
+
+/** Dropped on a bin. One that isn't theirs does nothing (`was`), but the thing's let go. */
+function drop(s: SortState, a: SortAct & { k: 'drop' }, place: number, was: SortState): SortState {
+  const thing = s.table.things[a.thing]!;
   // Only into their own bins.
-  if (s.table.bins.find((b) => b.label === a.bin)?.owner !== place) return s;
+  if (s.table.bins.find((b) => b.label === a.bin)?.owner !== place) {
+    return was.carried[a.thing] ? s : was;
+  }
   if (thing.bin === a.bin) {
     const sorted = setAt(s.sorted, a.thing, { by: place, at: s.time });
     const next = { ...s, sorted };

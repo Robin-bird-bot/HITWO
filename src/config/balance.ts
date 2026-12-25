@@ -4833,6 +4833,19 @@ export const BALANCE = {
       /** How long a tool's result shows, and how long the tool then cools down (s). */
       toolShowSec: 3,
       toolCoolSec: 3,
+      /**
+       * The tools' rack (3.9), in px of the 1600-wide stage: how wide it is, a
+       * tool's pixel on its shelf and in the hand, and how far it tilts there
+       * (degrees). TODO(wyatt)
+       */
+      rack: { widthPx: 128, shelfPx: 3.5, handPx: 4.6, handTilt: -24 },
+      /** How often the others hear where a dragged item is (a second). TODO(wyatt) */
+      dragHz: 10,
+      /**
+       * What a tool shows is drawn (3.9): the tool swings in for `toolSec`, and
+       * the pipette's drop lands after `dropSec` (s). TODO(wyatt)
+       */
+      draw: { toolSec: 0.9, dropSec: 0.45 },
       /** How long a ring points at an item (s). */
       pointSec: 2.2,
       /** Tier V: the radio comes with this share of the time left. */
@@ -4845,8 +4858,12 @@ export const BALANCE = {
       answerSec: 7,
       /** A table that breaks a rule isn't used: the most it tries. */
       tries: 40,
-      /** The bot: how long it takes over an item, by tier, and between tools (s). */
-      bot: { itemSec: { 1: 4, 2: 4.5, 3: 5, 4: 6, 5: 7 } as Record<MgTier, number>, toolSec: 1.5 },
+      /** The bot: how long it takes over an item, by tier, and between tools (s); how often it moves one first. */
+      bot: {
+        itemSec: { 1: 4, 2: 4.5, 3: 5, 4: 6, 5: 7 } as Record<MgTier, number>,
+        toolSec: 1.5,
+        moveChance: 0.2,
+      },
     },
 
     /**
