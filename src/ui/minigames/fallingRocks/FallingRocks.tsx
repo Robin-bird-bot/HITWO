@@ -14,6 +14,7 @@ import { useFrameSounds, type FrameSound } from '../sound';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { fallingRocksBot } from '../../../minigames/fallingRocks/bot';
+import { ghostOf } from '../../../minigames/fallingRocks/ghost';
 import {
   boulderX,
   halfOf,
@@ -32,6 +33,8 @@ import { turnWord } from '../../../minigames/quick/turns';
 import { TIER_LABELS } from '../../../minigames/types';
 import { useDemoBot, useDemoMode } from '../demo';
 import { Bar } from '../Bar';
+import { GhostLayer, Ghosts } from '../Ghosts';
+import { useOnlinePlay } from '../onlinePlay';
 import { PixelScreen } from '../PixelScreen';
 import { pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { toScene } from '../sceneCoords';
@@ -73,6 +76,7 @@ const ROCK_ART = {
 
 export function FallingRocks({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
+  const play = useOnlinePlay();
   const bouldersPick = pickOf(settings, 'boulders');
   const [game, setGame] = useState(() =>
     newFallingRocks(
@@ -84,6 +88,7 @@ export function FallingRocks({ settings, hikers, seed, onDone, still = false }: 
         extraLives: perHikerCounts(settings, 'prep.lives'),
         slower: slowerShare(prepNumber(settings, 'prep.slower')),
         extraWarnSec: prepNumber(settings, 'prep.warn'),
+        oneMap: !!play?.oneMap,
       },
       hikers.map((h) => h.id),
       seed,
@@ -102,14 +107,15 @@ export function FallingRocks({ settings, hikers, seed, onDone, still = false }: 
       if (h.kind === 'rock' && crossed(h.warnAt)) out.push('rocks.fall');
       if (h.kind === 'rock' && crossed(h.landAt)) out.push('rocks.impact');
     }
-    return out;
+    // On one map there are rocks all along the trail: one sound for the ones at the same moment.
+    return play?.oneMap ? [...new Set(out)] : out;
   });
   const sceneRef = useRef<HTMLDivElement>(null);
   const byId = (id: string) => hikers.find((h) => h.id === id);
-  const tints = useTintedArt(
-    HIKER_FILES,
-    hikers.map((h) => h.color),
-  );
+  const tints = useTintedArt(HIKER_FILES, [
+    ...hikers.map((h) => h.color),
+    ...(play?.oneMap ? play.players.map((p) => p.color) : []),
+  ]);
   const hikerArt = (k: number, color: string) =>
     tints[tintKey(HIKER_FILES[k]!, color)] ?? asset(HIKER_FILES[k]!);
 
@@ -267,6 +273,24 @@ export function FallingRocks({ settings, hikers, seed, onDone, still = false }: 
           );
         })}
 
+        {/* Online, the others on the same trail. */}
+        <GhostLayer>
+          <Ghosts
+            mine={ghostOf(game)}
+            nameAt={(o) => ({ x: TRAIL_X + o.x, y: FEET - 16 })}
+            draw={(o, c) => (
+              <image
+                href={hikerArt(o.moving ? 1 + (Math.floor(game.time * 6) % 2) : 0, c)}
+                x={o.left ? -(TRAIL_X + o.x) - 5 : TRAIL_X + o.x - 5}
+                y={FEET - 13}
+                width={10}
+                height={13}
+                transform={o.left ? 'scale(-1 1)' : undefined}
+                style={{ imageRendering: 'pixelated' }}
+              />
+            )}
+          />
+        </GhostLayer>
         {who && (
           <img
             className={`${ui.sprite} ${styles.hiker}`}

@@ -36,7 +36,7 @@ import { isPlaying, waitingFor } from '../onlineWords';
 import { onlineStore, useHostUp } from '../onlineStore';
 import { MarkedFace } from './CornerStrip';
 import { goneSeats, lateTurn, type LateClock } from './late';
-import { botInfo, mgSeed, oneTeam, type MgRoom } from './mgFrame';
+import { botInfo, mgSeed, oneTeam, playSeed, type MgRoom } from './mgFrame';
 import type { SeatMarks } from './seatMarks';
 import ui from '../../minigames/gpsUi.module.css';
 import styles from './onlineGame.module.css';
@@ -151,6 +151,7 @@ export function TogetherGame({
       roles: frame.roles,
       gone: away,
       late,
+      oneMap: wayOf(info) === 'ghost',
       pointers: showsPointers(info),
       runsAt: startAt + before,
       plays: (id) => {
@@ -262,7 +263,7 @@ export function TogetherGame({
           settings={settings}
           hikers={team(lined)}
           coop={oneTeam(room, me, own)}
-          seed={mgSeed(frame.id, room.seed, wayOf(info) === 'live' ? 0 : mine)}
+          seed={playSeed(info, frame.id, room.seed, mine)}
           startAt={startAt}
           {...(straight ? { intro: straight } : {})}
           onDone={() => {}}
@@ -284,7 +285,7 @@ export function TogetherGame({
           settings={settings}
           hikers={team(turn.hikers)}
           coop={oneTeam(room, turn.seat, turn.hikers)}
-          seed={mgSeed(frame.id, room.seed, botTurn)}
+          seed={playSeed(info, frame.id, room.seed, botTurn)}
           onDone={() => {}}
           onEnd={(result) => setDone({ turn: botTurn, result, late: bot })}
         />

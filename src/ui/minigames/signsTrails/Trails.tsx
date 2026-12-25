@@ -30,6 +30,8 @@ import { TIER_LABELS } from '../../../minigames/types';
 import { art as dodgeArt } from '../dodge/parts/drawTypes';
 import { useTinted } from '../dodge/tint';
 import { Bar } from '../Bar';
+import { GhostLayer, Ghosts } from '../Ghosts';
+import { useOnlinePlay } from '../onlinePlay';
 import { PixelScreen } from '../PixelScreen';
 import { pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { toScene } from '../sceneCoords';
@@ -43,6 +45,7 @@ import styles from './Trails.module.css';
 import { slowerShare } from '../../../minigames/popups/common';
 import { perHikerCounts, prepNumber } from '../../../minigames/prepare';
 import { trailsBot } from '../../../minigames/trails/bot';
+import { ghostOf } from '../../../minigames/trails/ghost';
 import { useDemoBot, useDemoMode } from '../demo';
 import { usePhoneInput } from '../phone';
 import { usePhoneHintLine } from '../phone/playTouch';
@@ -67,6 +70,7 @@ export function Trails({ settings, hikers, seed, onDone, still = false }: Puzzle
   const type: TrailType = TRAIL_TYPES.some((t) => t.id === picked)
     ? (picked as TrailType)
     : 'forest';
+  const play = useOnlinePlay();
   const [game, setGame] = useState(() =>
     newTrails(
       {
@@ -84,6 +88,7 @@ export function Trails({ settings, hikers, seed, onDone, still = false }: Puzzle
         ),
         extraWidth: prepNumber(settings, 'prep.width'),
         windbreak: prepNumber(settings, 'prep.windbreak') > 0,
+        ...(play?.oneMap ? { oneMap: Math.max(...play.players.map((p) => p.hikers.length)) } : {}),
       },
       hikers.map((h) => h.id),
       seed,
@@ -104,7 +109,10 @@ export function Trails({ settings, hikers, seed, onDone, still = false }: Puzzle
     if (b.phase === 'run' && onScree(b) && !onScree(a)) out.push('trails.scree');
     return out;
   });
-  const tints = useTinted(hikers.map((h) => h.color));
+  const tints = useTinted([
+    ...hikers.map((h) => h.color),
+    ...(play?.oneMap ? play.players.map((p) => p.color) : []),
+  ]);
   const flags = useLitArt(
     [FLAG],
     hikers.map((h) => h.color),
@@ -401,6 +409,26 @@ export function Trails({ settings, hikers, seed, onDone, still = false }: Puzzle
           </>
         )}
 
+        {/* Online, the others on the same trail, as far along it as they are. */}
+        <GhostLayer>
+          <Ghosts
+            mine={ghostOf(game)}
+            nameAt={(o) => {
+              const y = T.hikerY - (o.y - game.d);
+              return y < TOP + 14 || y > BOTTOM ? null : { x: o.x, y: y - 14 };
+            }}
+            draw={(o, c) => (
+              <image
+                href={tints[c] ?? dodgeArt('person.png')}
+                x={o.x - 5}
+                y={T.hikerY - (o.y - game.d) - 12}
+                width={10}
+                height={12}
+                style={{ imageRendering: 'pixelated' }}
+              />
+            )}
+          />
+        </GhostLayer>
         {/* The hiker. */}
         {who && game.phase === 'run' && (
           <>

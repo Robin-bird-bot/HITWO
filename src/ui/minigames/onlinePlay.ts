@@ -5,7 +5,8 @@
  *
  * - **Everyone at once** (`each`): the game has only this player's hikers.
  *   `useGameMarks` tells the others how each is doing, for their corner strip
- *   (the shared `useReportOnce` calls it, so every turn game does).
+ *   (the shared `useReportOnce` calls it, so every turn game does). On one
+ *   map (`oneMap`) they show on it too (`Ghosts.tsx`).
  * - **One at a time, everyone watching** (`one`): the game has every hiker,
  *   and `useWatched` runs it on the device of the one who's up, and draws it
  *   on the others.
@@ -58,6 +59,8 @@ export interface OnlinePlayContext {
   gone: readonly number[];
   /** This device came to it after it had started (its page was closed): it has nothing of it yet. */
   late: boolean;
+  /** `each`, on one map: the game takes the same one for everybody, and the others' hikers show on it (96, section 1). */
+  oneMap?: boolean;
   /** The others' pointers show over the game. */
   pointers?: boolean;
   /** When the game starts running, after the count-in, on this device's clock (ms). */

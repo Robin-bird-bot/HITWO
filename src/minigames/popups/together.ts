@@ -95,6 +95,8 @@ export const TOGETHER_WORDS: Readonly<Record<string, OnlineWords>> = {
 };
 
 const SIDE = 'Everyone plays at once, each with their own hikers.';
+/** One map, the others faint (96-online-movement-games.md, section 1; the words are 95-96-game-text.md's). */
+const GHOST = 'Everyone plays at once on the same map. The others show faintly.';
 /** Side by side it's one at a time for each player. */
 const yours = (text: string) =>
   text.replace(/\b(one) hiker at a time/i, '$1 of your hikers at a time');
@@ -134,7 +136,10 @@ export function withPlayers(
   const players = playersIn(seats);
   if (players < 2) return popup;
   const way = wayOf(info);
-  const words = TOGETHER_WORDS[info.id] ?? { line: way === 'side' ? SIDE : WATCH };
+  const each = way === 'side' || way === 'ghost';
+  const words = TOGETHER_WORDS[info.id] ?? {
+    line: way === 'ghost' ? GHOST : each ? SIDE : WATCH,
+  };
   const inTurn = words.turns || way === 'watch';
   const added = line(
     typeof words.line === 'string' ? words.line : words.line(players),
@@ -142,7 +147,7 @@ export function withPlayers(
   );
   const how = (all: Phrase[]): Phrase[] => {
     const [from, to] = words.swap ?? ['', ''];
-    const now = (t: string) => (way === 'side' ? yours(t) : from ? t.replace(from, to) : t);
+    const now = (t: string) => (each ? yours(t) : from ? t.replace(from, to) : t);
     return all.map((p) => ({ ...p, text: now(p.text) })).filter((p) => p.text);
   };
   const rules = (all: RuleLine[]): RuleLine[] => {

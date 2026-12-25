@@ -32,7 +32,7 @@ describe('several players', () => {
 
   it('every game everyone’s in at once has a line of its own, and they all lead the rules', () => {
     for (const info of READY) {
-      if (!['side', 'watch'].includes(wayOf(info)))
+      if (!['side', 'ghost', 'watch'].includes(wayOf(info)))
         expect(TOGETHER_WORDS[info.id], info.id).toBeDefined();
       for (const n of [2, 3, 4])
         for (const tier of TIERS) {
@@ -51,7 +51,7 @@ describe('several players', () => {
   it('nobody waits for a turn where everyone’s in it at once', () => {
     for (const info of READY) {
       const { chips } = said(info.id, 2);
-      if (['live', 'hostWorld', 'side'].includes(wayOf(info))) {
+      if (['live', 'hostWorld', 'side', 'ghost'].includes(wayOf(info))) {
         expect(chips, info.id).not.toContain('ONE AT A TIME');
         expect(chips, info.id).not.toContain('TAKE TURNS');
       }

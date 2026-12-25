@@ -50,6 +50,12 @@ export interface TrailsOptions {
   extraWidth?: number;
   /** Prepare WINDBREAK (Ridgeline): gusts push half as hard (24-challenges-reset.md, section 5). */
   windbreak?: boolean;
+  /**
+   * Online, on one map (96, section 1): the most hikers any player has. The
+   * trail is made that long, so it's the same one for everybody, and ends
+   * where this player's hikers do.
+   */
+  oneMap?: number;
 }
 
 /** A wind gust on Ridgeline: which way it pushes, when it warns, starts pushing and ends. */
@@ -136,11 +142,13 @@ export function newTrails(
   const section = typeof options.section === 'number' ? options.section : t.section;
   const barSec = typeof options.barSec === 'number' ? options.barSec : t.barSec;
   const rng = seedRng(seed);
-  const course = makeCourse(rng, options.tier, options.type, section * order.length, {
+  const most = Math.max(order.length, options.oneMap ?? 0);
+  const course = makeCourse(rng, options.tier, options.type, section * most, {
     section,
     knives: options.knives,
     scree: options.scree,
   });
+  course.length = section * order.length;
   if (options.extraWidth) course.width += options.extraWidth;
   const ridge = options.type === 'ridgeline';
   const s: TrailsState = {
