@@ -37,6 +37,7 @@ import {
 } from '../engine';
 import { TRAITS } from '../content/traits';
 import type { ButtonDef } from '../engine/challenges/types';
+import { tollShort } from '../engine/daily';
 import { int, pick, roll, shuffle } from '../engine/rng';
 import {
   NODE_TYPES,
@@ -603,6 +604,9 @@ export function help(state: GameState, dice: RngState): Action[] {
       });
     }
   }
+  // The bot doesn't save up, so Cap Toll's daily could wait at the checkpoint for good.
+  const toll = tollShort(state, state.section.checkpointId);
+  if (toll) out.push({ type: 'debug', op: { kind: 'giveCaps', caps: toll.short } });
   return out;
 }
 

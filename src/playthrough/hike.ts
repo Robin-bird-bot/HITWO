@@ -29,6 +29,8 @@ import { broken, difference, newEvents, shared } from './rules';
 
 /** The bot gives a phase this many moves before it goes on, and this many days to a section. */
 export const LIMITS = { movesAPhase: 30, daysASection: 40, moves: 20_000, loops: 2 };
+/** How often it cashes out instead of its next move, whatever's open (95-injuries-and-cash-out.md, section 3). */
+const CASH_OUT = 0.0002;
 
 export interface HikeReport {
   plan: HikePlan;
@@ -40,7 +42,7 @@ export interface HikeReport {
   did: Partial<Record<Action['type'], number>>;
   /** How far it got: sections finished, past the summit too. */
   sections: number;
-  end: 'summit' | 'lost' | 'outOfTime' | 'stopped';
+  end: 'summit' | 'lost' | 'outOfTime' | 'cashedOut' | 'stopped';
   /** What went wrong: the hike stops at the first. */
   problem?: string;
   /** The last moves before it. */
@@ -146,6 +148,7 @@ export function playHike(
     } catch (e) {
       return stop(`thinking of a move: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
     }
+    if (roll(dice, CASH_OUT)) tries.unshift({ type: 'cashOut' });
     let action: Action | undefined;
     let next: GameState;
     try {
@@ -189,7 +192,13 @@ export function playHike(
     state = next;
   }
   report.days = state.day;
-  report.end = summitReached(state) ? 'summit' : state.outOfTime ? 'outOfTime' : 'lost';
+  report.end = state.cashedOut
+    ? 'cashedOut'
+    : summitReached(state)
+      ? 'summit'
+      : state.outOfTime
+        ? 'outOfTime'
+        : 'lost';
   return report;
 }
 
