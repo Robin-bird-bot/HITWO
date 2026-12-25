@@ -23,6 +23,7 @@ import { BALANCE } from '../../../config/balance';
 import { g, RED } from '../../../minigames/greens';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import { ropeSwingBot, type RopeSwingMove } from '../../../minigames/ropeSwing/bot';
+import { ghostHands, ghostOf } from '../../../minigames/ropeSwing/ghost';
 import {
   angleOf,
   arc,
@@ -39,6 +40,7 @@ import {
   tick,
 } from '../../../minigames/ropeSwing/logic';
 import { useDemoBot, useDemoMode } from '../demo';
+import { Ghosts } from '../Ghosts';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
@@ -346,6 +348,27 @@ export function RopeSwing({ settings, hikers, seed, onDone, still = false }: Puz
             );
             return <PixelHiker key={id} hiker={byId(id)} x={p.x} y={p.y} scale={SWINGER_SCALE} />;
           })}
+          {/* Online, the others on the same ropes. */}
+          <Ghosts
+            mine={ghostOf(game)}
+            nameAt={(o) => {
+              const p = ghostHands(game, o);
+              return { x: p.x, y: p.y - 5 };
+            }}
+            draw={(o, c) => {
+              const p = ghostHands(game, o);
+              const at = chunkyByHand(p.x, p.y, SWINGER_SCALE);
+              return (
+                <PixelHiker
+                  hiker={{ color: c }}
+                  x={at.x}
+                  y={at.y}
+                  scale={SWINGER_SCALE}
+                  armUp={!!o.up}
+                />
+              );
+            }}
+          />
           {trail.length > 0 && <path d={pxPath(trail)} fill={g(9)} shapeRendering="crispEdges" />}
           {swinging && (
             <PixelHiker

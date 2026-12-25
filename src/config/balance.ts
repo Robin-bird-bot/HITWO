@@ -4575,6 +4575,13 @@ export const BALANCE = {
       /** The other players' hikers are drawn this see-through (88 section 2). TODO(wyatt): [0.55]. */
       otherOpacity: 0.55,
       /**
+       * One map, the others see-through (96-online-movement-games.md, section
+       * 1): a ghost's opacity and its name's, and how long after the last
+       * word from its device it stays (s). TODO(wyatt): [0.4]; 0.9 and 2,
+       * Claude's calls. (They're drawn `together.smoothBehindMs` behind.)
+       */
+      ghost: { opacity: 0.4, nameOpacity: 0.9, lostSec: 2 },
+      /**
        * Games everyone's in run on every device, and only what players do is
        * sent. Every device checks its copy against the host's this often (s),
        * and takes the host's if it has drifted (88 sections 3 and 6).
@@ -8547,6 +8554,12 @@ export const BALANCE = {
       safeSec: 1,
       firstSec: 1.2,
       bounceSec: 0.6,
+      /**
+       * Online, on one map (96-online-movement-games.md, section 1): the rocks
+       * can't aim at one player's hiker, so each time there's one somewhere in
+       * every stretch of the trail this long. TODO(wyatt): 75, Claude's call.
+       */
+      stretch: 75,
       stake: 'injury',
       binocularsSec: 0.3,
     },

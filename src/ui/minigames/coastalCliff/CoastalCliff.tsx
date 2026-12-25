@@ -24,6 +24,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { coastalCliffBot } from '../../../minigames/coastalCliff/bot';
+import { ghostOf, jumperAt, SEA_Y } from '../../../minigames/coastalCliff/ghost';
 import {
   jump,
   newCoastalCliff,
@@ -40,6 +41,7 @@ import { g, RED } from '../../../minigames/greens';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { useDemoBot, useDemoMode } from '../demo';
+import { Ghosts } from '../Ghosts';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
@@ -65,7 +67,6 @@ import {
 } from './art';
 
 const CC = BALANCE.minigames.coastalCliff;
-const SEA_Y = 178;
 const PIXELATED = { imageRendering: 'pixelated' } as const;
 const clampCam = (x: number) => Math.max(0, Math.min(CC.worldWidth - 320, x));
 
@@ -159,42 +160,7 @@ export function CoastalCliff({ settings, hikers, seed, onDone, still = false }: 
   const st = game.stageTime;
   const g0 = CC.groundY;
   // The jumper: standing, running, flying, tripped or landed (over the edge: falling to the sea).
-  const jumper = (() => {
-    const stride = Math.floor(game.x / 9) % 2 === 1;
-    switch (game.stage) {
-      case 'run':
-      case 'prompt':
-        return { x: game.x, y: g0, armUp: stride, tilt: 0 };
-      case 'flight': {
-        const k = st / CC.flightSec;
-        const span = game.landX - game.takeoffX;
-        return {
-          x: game.takeoffX + span * k,
-          y: g0 - Math.sin(Math.PI * k) * Math.max(30, span * 0.14),
-          armUp: true,
-          tilt: 0,
-        };
-      }
-      case 'landed':
-        if (game.landing === 'trip')
-          return {
-            x: CC.rockX + Math.min(1, st * 3) * 14,
-            y: g0,
-            armUp: false,
-            tilt: Math.min(1, st * 4) * 80,
-          };
-        if (game.landing === 'over')
-          return {
-            x: game.landX,
-            y: Math.min(SEA_Y, g0 + st * st * 160),
-            armUp: true,
-            tilt: 0,
-          };
-        return { x: game.landX, y: g0, armUp: game.landing === 'made', tilt: 0 };
-      default:
-        return { x: CC.startX, y: g0, armUp: false, tilt: 0 };
-    }
-  })();
+  const jumper = jumperAt(game);
   // The camera: the opening pan, then it follows the jumper.
   const cam = (() => {
     if (game.stage === 'intro') {
@@ -317,6 +283,25 @@ export function CoastalCliff({ settings, hikers, seed, onDone, still = false }: 
               const p = hikerAt(CC.startX - 14 - k * 14, g0);
               return <PixelHiker key={h.id} hiker={h} x={p.x} y={p.y} />;
             })}
+          {/* Online, the others on the same cliff. */}
+          <Ghosts
+            mine={ghostOf(game)}
+            nameAt={(o) => ({ x: o.x, y: Math.round(o.y) - 35 })}
+            draw={(o, color) => {
+              const p = hikerAt(o.x, o.y);
+              return (
+                <g
+                  transform={
+                    o.tilt
+                      ? `rotate(${reduced ? 80 : o.tilt} ${Math.round(o.x)} ${Math.round(o.y)})`
+                      : undefined
+                  }
+                >
+                  <PixelHiker hiker={{ color }} x={p.x} y={p.y} armUp={!!o.up} />
+                </g>
+              );
+            }}
+          />
           {who && playing(game.turns) && (
             <g>
               {/* Running: speed lines behind, dust off the heels (the mock-up's). */}

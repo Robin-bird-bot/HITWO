@@ -23,6 +23,7 @@
 import { BALANCE } from '../../config/balance';
 import { nextFloat, pick, seedRng } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
+import { turnRng } from '../ghosts';
 import { addPrize, winsResult, type Prize } from '../prizes/prizes';
 import {
   allDone,
@@ -47,6 +48,8 @@ export interface FireflyOptions {
   catches?: number | 'auto';
   /** The Time setting, seconds per hiker ("auto": the tier's). */
   timeSec?: number | 'auto';
+  /** Online, on one map: the same fireflies for every player (96, section 1). */
+  oneMap?: boolean;
 }
 
 /** Something moving in a straight line: where it is, and its heading (radians). */
@@ -68,6 +71,8 @@ export interface Fly extends Mover {
   darkAt: number;
   /** The golden one flies off at this turn time. */
   leaveAt?: number;
+  /** One map: its own dice, so catching another one doesn't change where it goes. */
+  rng?: RngState;
 }
 
 export interface FireflyState {
@@ -100,6 +105,8 @@ export interface FireflyState {
   wins: Record<string, Win>;
   time: number;
   over: boolean;
+  /** One map: its seed (each turn's fireflies come from it). */
+  oneMap?: number;
   rng: RngState;
 }
 
@@ -140,12 +147,16 @@ export function bounce(m: Mover, speed: number, dt: number, pad: number): Mover 
 }
 
 /** A new firefly: anywhere in the box, at least [60] units from the ring, heading anywhere. */
-function newFly(s: FireflyState, rng: RngState, id: number, flies: readonly Fly[]): Fly {
+function newFly(s: FireflyState, dice: RngState, id: number, flies: readonly Fly[]): Fly {
+  // One map: the n-th of a turn is the same one on every device (but for where, if the ring's near).
+  const own = s.oneMap === undefined ? undefined : turnRng(s.oneMap, s.turns.at, `fly ${id}`);
+  const where = own ? turnRng(s.oneMap!, s.turns.at, `place ${id}`) : dice;
+  const rng = own ?? dice;
   let x = BOX.left;
   let y = BOX.top;
   for (let k = 0; k < 200; k++) {
-    x = span(rng, [BOX.left, BOX.right]);
-    y = span(rng, [BOX.top, BOX.bottom]);
+    x = span(where, [BOX.left, BOX.right]);
+    y = span(where, [BOX.top, BOX.bottom]);
     if (Math.hypot(x - s.ringAt.x, y - s.ringAt.y) >= F.newAway) break;
   }
   const angle = nextFloat(rng) * Math.PI * 2;
@@ -157,6 +168,8 @@ function newFly(s: FireflyState, rng: RngState, id: number, flies: readonly Fly[
     : kindRoll < F.goldenChance + F.coloredChance
       ? 'colored'
       : 'plain';
+  const wobbleAt = s.turnTime + span(rng, F.wobbleEverySec);
+  const darkAt = s.turnTime + span(rng, F.darkEverySec);
   return {
     id,
     x,
@@ -165,8 +178,9 @@ function newFly(s: FireflyState, rng: RngState, id: number, flies: readonly Fly[
     kind,
     ...(kind === 'colored' ? { res } : {}),
     ...(kind === 'golden' ? { leaveAt: s.turnTime + F.goldenSec } : {}),
-    wobbleAt: s.turnTime + span(rng, F.wobbleEverySec),
-    darkAt: s.turnTime + span(rng, F.darkEverySec),
+    wobbleAt,
+    darkAt,
+    ...(own ? { rng: own } : {}),
   };
 }
 
@@ -189,6 +203,7 @@ function startTurn(s: FireflyState, rng: RngState): FireflyState {
     timeLeft: s.timeSec,
     turnTime: 0,
     flies: [],
+    ...(s.oneMap !== undefined ? { nextId: 0 } : {}),
     ringAt: { x: (BOX.left + BOX.right) / 2, y: (BOX.top + BOX.bottom) / 2 },
     target: null,
     steer: { x: 0, y: 0 },
@@ -224,6 +239,7 @@ export function newFireflyCatch(
     wins: {},
     time: 0,
     over: order.length === 0,
+    ...(options.oneMap ? { oneMap: seed } : {}),
     rng,
   };
   return startTurn(s, rng);
@@ -327,13 +343,18 @@ export function tick(s0: FireflyState, dt: number): FireflyState {
   for (const f0 of s.flies) {
     // The golden one only stays a moment.
     if (f0.leaveAt !== undefined && turnTime >= f0.leaveAt) continue;
-    let f: Fly = { ...f0, ...bounce(f0, s.speed, dt, 0) };
+    const dice: RngState = f0.rng ? [...f0.rng] : rng;
+    let f: Fly = {
+      ...f0,
+      ...bounce(f0, s.speed, dt, 0),
+      ...(f0.rng ? { rng: dice } : {}),
+    };
     if (turnTime >= f.wobbleAt) {
-      const turn = ((nextFloat(rng) * 2 - 1) * F.wobbleDeg * Math.PI) / 180;
-      f = { ...f, angle: f.angle + turn, wobbleAt: turnTime + span(rng, F.wobbleEverySec) };
+      const turn = ((nextFloat(dice) * 2 - 1) * F.wobbleDeg * Math.PI) / 180;
+      f = { ...f, angle: f.angle + turn, wobbleAt: turnTime + span(dice, F.wobbleEverySec) };
     }
     if (darkSec > 0 && turnTime >= f.darkAt + darkSec) {
-      f = { ...f, darkAt: turnTime + span(rng, F.darkEverySec) };
+      f = { ...f, darkAt: turnTime + span(dice, F.darkEverySec) };
     }
     flies.push(f);
   }

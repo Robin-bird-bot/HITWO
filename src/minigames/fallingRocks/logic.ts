@@ -23,6 +23,7 @@
 import { BALANCE } from '../../config/balance';
 import { nextFloat, seedRng } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
+import { turnRng } from '../ghosts';
 import { passingResult } from '../passing';
 import {
   allDone,
@@ -72,6 +73,8 @@ export interface FallingRocksOptions {
   extraLives?: Readonly<Record<string, number>>;
   slower?: number;
   extraWarnSec?: number;
+  /** Online, on one map: the same rocks for every player's hiker, wherever they are (96, section 1). */
+  oneMap?: boolean;
 }
 
 export interface FallingRocksState {
@@ -90,6 +93,8 @@ export interface FallingRocksState {
   interval: number;
   boulders: boolean;
   boulderSpeed: number;
+  /** One map: its seed (each turn's rocks come from it). */
+  oneMap?: number;
   /** Who ran out of lives, and the last hit (for the screen). */
   out: string[];
   lastHit?: { at: number; x: number; by: Hazard['kind'] };
@@ -133,7 +138,8 @@ export function newFallingRocks(
     out: [],
     time: 0,
     over: order.length === 0,
-    rng: seedRng(seed),
+    ...(options.oneMap ? { oneMap: seed } : {}),
+    rng: options.oneMap ? turnRng(seed, 0) : seedRng(seed),
   };
 }
 
@@ -161,6 +167,34 @@ export function boulderX(b: Boulder, time: number): number {
 export const setDir = (s: FallingRocksState, dir: -1 | 0 | 1): FallingRocksState =>
   s.dir === dir ? s : { ...s, dir };
 
+/**
+ * One map: a rock (or a shower) somewhere in each stretch of the trail, so
+ * nobody's rocks depend on where another player's hiker is.
+ */
+function spawnAlong(s: FallingRocksState, rng: RngState, shower: boolean): Rock[] {
+  const at = (x: number) => Math.max(4, Math.min(F.length - 4, x));
+  const n = shower
+    ? Math.round(between(rng, F.shower.count[0], F.shower.count[1] + 0.999) - 0.5)
+    : 1;
+  const out: Rock[] = [];
+  for (let from = 0; from < F.length; from += F.stretch) {
+    const mid = between(rng, from, Math.min(F.length, from + F.stretch));
+    for (let k = 0; k < n; k++) {
+      const x = shower ? mid + between(rng, -F.shower.spread / 2, F.shower.spread / 2) : mid;
+      const warnAt = s.time + (shower ? k * F.shower.apartSec : 0);
+      out.push({
+        kind: 'rock',
+        id: s.nextId + out.length,
+        x: at(x),
+        size: shower ? 's' : pick(rng, F.sizes),
+        warnAt,
+        landAt: warnAt + s.warnSec,
+      });
+    }
+  }
+  return out;
+}
+
 /** A new hazard: mostly at the trail ahead of the hiker. */
 function spawn(s: FallingRocksState, rng: RngState): Hazard[] {
   const roll = nextFloat(rng);
@@ -177,6 +211,8 @@ function spawn(s: FallingRocksState, rng: RngState): Hazard[] {
       },
     ];
   }
+  if (s.oneMap !== undefined)
+    return spawnAlong(s, rng, s.tier >= F.shower.from && roll < F.boulder.chance + F.shower.chance);
   const aim = () => {
     const ahead = nextFloat(rng) < F.aimAhead;
     const x = ahead ? s.x + between(rng, F.ahead[0], F.ahead[1]) : s.x + between(rng, -20, 20);
@@ -220,6 +256,7 @@ function finish(s: FallingRocksState, passed: boolean): FallingRocksState {
     hazards: [],
     nextAt: s.time + F.firstSec + BALANCE.minigames.quick.handoffSec,
     safeUntil: 0,
+    ...(s.oneMap !== undefined ? { rng: turnRng(s.oneMap, turns.at) } : {}),
     over: allDone(turns),
   };
 }
