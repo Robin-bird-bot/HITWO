@@ -8,6 +8,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { known } from '../../audio/testManifest';
 import { STATION_THEME_BY_ID } from '../../content/stations';
 import type { Action, GameState, PopupState, Tile } from '../../engine';
 import { createGame } from '../../engine/newGame';
@@ -236,11 +237,20 @@ describe('51 §2.1 and §3: the windows', () => {
     expect(after).toContain('>TRADED<');
   });
 
-  it('the Trader’s “?” stands behind the blanket, not over the third card', () => {
+  it('91 §3: Allen stands at his stall by name, with his own picture and voice', () => {
+    const html = windowHtml(trader(), 'L');
+    expect(html).toContain('>ALLEN<');
+    expect(html).toMatch(/<img[^>]*trader-allen\.png"[^>]*alt="Allen, the Traveling Trader"/);
+    expect(known('talk.trader')).toBe(true);
+    expect(TRADER_EMPTY).toBe('Allen’s all traded out.');
+  });
+
+  it('Allen stands behind the blanket, not over the third card', () => {
     const z = (cls: string) =>
       Number(new RegExp(`\\.${cls}\\s*\\{[^}]*z-index:\\s*(\\d+)`).exec(WINDOW_CSS)?.[1] ?? 0);
-    expect(z('blanketArea')).toBeGreaterThan(z('silhouette'));
-    expect(z('table')).toBeGreaterThan(z('silhouette'));
+    expect(z('trader')).toBe(1);
+    expect(z('blanketArea')).toBeGreaterThan(z('trader'));
+    expect(z('table')).toBeGreaterThan(z('trader'));
   });
 });
 

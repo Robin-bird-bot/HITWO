@@ -24,7 +24,7 @@ export const MAP_TOOL_NAMES: Record<MapTool, string> = {
   legend: 'LEGEND',
   routes: 'ROUTES',
   zoom: 'ZOOM − 100% +',
-  centre: 'CENTRE',
+  centre: 'CENTER',
 };
 
 /** The edges it sticks to: only the top and bottom (53-dec-7, section 2: it stays flat). */

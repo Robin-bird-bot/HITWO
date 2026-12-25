@@ -104,49 +104,6 @@ export function DayPill({ state, phone = false }: { state: GameState; phone?: bo
   );
 }
 
-/** A small "GOAL" pill under the day; the party goal opens when clicked. */
-export function GoalPill() {
-  const [open, setOpen] = useState(false);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  return (
-    <>
-      <div
-        className={`${styles.pill} ${styles.centered} ${styles.goal}`}
-        style={{ left: 768, top: 68 }}
-      >
-        <button
-          ref={buttonRef}
-          type="button"
-          className={styles.pillButton}
-          aria-expanded={open}
-          onClick={() => setOpen((o) => !o)}
-        >
-          <Icon name="star" size={13} color="#CDA6EE" />
-          GOAL · SOON
-        </button>
-      </div>
-      {open && (
-        <Popout
-          label="Party goal"
-          dragId="goal"
-          className={styles.popout}
-          style={{ left: 768 - 140, top: 110, width: 280 }}
-          ignore={[buttonRef]}
-          onClose={() => setOpen(false)}
-        >
-          <span className={styles.infoTitle} data-drag-handle>
-            PARTY GOAL
-          </span>
-          <span className={styles.info}>
-            Each section you’ll pick one party goal, shown here with its progress. Objectives arrive
-            in a later update.
-          </span>
-        </Popout>
-      )}
-    </>
-  );
-}
-
 /**
  * The Abundance bar (just the bar in Simple mode), then the party's caps.
  * `phone`: the hike's phone layout (70-phone-hike.md, section 3), its right

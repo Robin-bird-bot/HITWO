@@ -47,6 +47,8 @@ export interface ArtRanger {
   stations: readonly StationTheme[];
   /** The theme ids that count as meeting them (`record.metRangers`). */
   metBy: readonly string[];
+  /** A portrait of their own when they keep no station: the Trader's (91, section 3). */
+  portrait?: string;
 }
 
 /** The Traveling Trader's id in `record.metRangers`. */
@@ -68,7 +70,7 @@ export const ART_RANGERS: readonly ArtRanger[] = [
     }
     return out;
   }, []),
-  { id: TRADER_ID, name: 'Traveling Trader', stations: [], metBy: [TRADER_ID] },
+  { id: TRADER_ID, name: 'Allen', stations: [], metBy: [TRADER_ID], portrait: 'trader-allen' },
 ];
 
 /** Every id the RANGERS section counts as met (for the DEV code). */

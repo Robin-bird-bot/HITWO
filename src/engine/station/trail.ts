@@ -167,12 +167,12 @@ export function validateTrade(state: GameState, action: Trade): string | undefin
   const shop = shopHere(state, hiker, 'trader');
   if (!shop) return `There’s no Traveling Trader on ${hiker.name}’s tile.`;
   const trade = shop.trades[action.tradeIndex];
-  if (!trade) return 'The Trader doesn’t have that trade.';
+  if (!trade) return 'Allen doesn’t have that trade.';
   if (trade.traded) return 'That trade’s already made.';
   const inBag = hiker.inventory.bag.some((i) => i.uid === action.itemUid);
   const item = tradeable(state, hiker, action.tradeIndex).find((i) => i.uid === action.itemUid);
   if (!item) {
-    return `The Trader wants ${trade.wants === 'clothes' ? 'clothes' : `a ${trade.wants}`}.`;
+    return `Allen wants ${trade.wants === 'clothes' ? 'clothes' : `a ${trade.wants}`}.`;
   }
   // A worn item comes off, so the Trader's item needs room in the bag.
   if (!inBag && hiker.inventory.bag.length >= bagSlots(state, hiker).total) {

@@ -791,7 +791,7 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
       case 'traded':
         lines.push({
           id: e.id,
-          text: `${name(e.hikerId)} traded the ${ITEMS[e.gave]?.name ?? 'item'} to a Traveling Trader for the ${ITEMS[e.got]?.name ?? 'item'}.`,
+          text: `${name(e.hikerId)} traded the ${ITEMS[e.gave]?.name ?? 'item'} to Allen for the ${ITEMS[e.got]?.name ?? 'item'}.`,
           tone: 'scavenge',
         });
         break;

@@ -281,7 +281,7 @@ export function GamePage({
               </label>
             ))}
             {rows.some((s) => !s.moves) && (
-              <p className={`${styles.pix} ${styles.stillNote}`}>GREY BARS ARE SET BY THE TIER</p>
+              <p className={`${styles.pix} ${styles.stillNote}`}>GRAY BARS ARE SET BY THE TIER</p>
             )}
           </div>
         )}

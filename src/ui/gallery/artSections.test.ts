@@ -107,7 +107,7 @@ describe('each section’s count (5.7)', () => {
     expect(ART_ITEMS.some((d) => d.retired || d.enabled === false || d.placeholder)).toBe(false);
   });
 
-  it('RANGERS: the eight station rangers, then the Trader', () => {
+  it('RANGERS: the eight station rangers, then Allen, the Traveling Trader', () => {
     expect(ART_RANGERS.map((r) => r.name)).toEqual([
       'Finn',
       'Ellie',
@@ -117,7 +117,7 @@ describe('each section’s count (5.7)', () => {
       'Dr. Sckhunk',
       'Hoomhen Bean',
       'Bearry',
-      'Traveling Trader',
+      'Allen',
     ]);
     expect(ART_RANGERS.find((r) => r.name === 'Rocco')!.metBy).toEqual([
       'roccoBoutique',
@@ -253,6 +253,9 @@ describe('tiles and big views', () => {
       }),
     );
     expect(trader).toContain('THE TRAVELING TRADER');
+    // His own portrait, in place of the "?" (91, section 3.1).
+    expect(trader).toContain('shopkeepers/trader-allen.png');
+    expect(trader).toContain('Allen');
   });
 
   it('a biome: its line and the hikes that reached it', () => {

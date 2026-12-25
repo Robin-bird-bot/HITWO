@@ -267,7 +267,7 @@ export function WonderWindow({ state, tileId, onClose, onAccomplish }: WonderWin
             {done
               ? 'This Wonder is done for good'
               : inPicking
-                ? 'Afterwards the Wonder turns grey'
+                ? 'Afterwards the Wonder turns gray'
                 : 'Close and reopen it from the map icon'}
           </span>
         </footer>

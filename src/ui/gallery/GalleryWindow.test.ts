@@ -70,7 +70,7 @@ describe('the Gallery window', () => {
       ),
     );
     expect(html).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>ART</);
-    expect(html).toContain('SEEN 0 / 95');
+    expect(html).toContain('SEEN 0 / 97');
     expect(html).toMatch(/data-gallery-back="true"[^>]*>◀ BACK</);
   });
 });

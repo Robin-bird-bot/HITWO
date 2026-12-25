@@ -621,6 +621,71 @@ describe('47 section 4: It’s Showtime! and Spookwave', () => {
   });
 });
 
+describe('91 section 2: the last four songs', () => {
+  const NEW = ['woodsWelcome', 'nightmareAshes', 'nightmareEmbers', 'nightmareBlaze'] as const;
+  /** Each file's length (s), from its .ogg's last page. */
+  const LENGTH: Record<(typeof NEW)[number], number> = {
+    woodsWelcome: 129.43,
+    nightmareAshes: 143.181,
+    nightmareEmbers: 119.538,
+    nightmareBlaze: 174.244,
+  };
+
+  it('each loops inside its file, with at least half a second after the loop', () => {
+    for (const id of NEW) {
+      const p = REAL.pieces[id]!;
+      expect(p.loopStart!, id).toBeGreaterThan(0);
+      expect(p.loopEnd!, id).toBeGreaterThan(p.loopStart!);
+      expect(LENGTH[id] - p.loopEnd!, id).toBeGreaterThanOrEqual(0.5);
+      // Whole bars: the jump back lands on a bar line.
+      const bars = ((p.loopEnd! - p.loopStart!) * p.bpm) / 60 / p.beatsPerBar;
+      expect(bars, id).toBeCloseTo(p.bars, 1);
+    }
+  });
+
+  it('Black Diamond’s map plays only its area’s song, day and night, in every weather', () => {
+    const weathers = ['clear', 'rain', 'snow', 'wind', 'heatwave'] as const;
+    for (const [area, piece] of [
+      [0, 'nightmareAshes'],
+      [1, 'nightmareEmbers'],
+      [2, 'nightmareBlaze'],
+      // Past the Blaze: the last area's.
+      [3, 'nightmareBlaze'],
+      // Custom's Nightmare Lands has no areas.
+      [undefined, 'nightmareEmbers'],
+    ] as const)
+      for (const weather of weathers)
+        for (const night of [false, true]) {
+          const scene = {
+            place: 'trail',
+            biome: 'nightmareLands',
+            night,
+            weather,
+            ...(area !== undefined ? { area } : {}),
+          } as const;
+          expect(chooseMusic(scene, REAL), `${area} ${weather}`).toEqual({ piece, version: 'day' });
+          // Nor does the weather sweep or wobble it.
+          expect(weatherEffects(weather, piece)).toEqual({
+            sweep: false,
+            wobble: false,
+          });
+        }
+  });
+
+  it('the Woods Monster’s gift plays The Woods Welcome, and The Woods Await without its file', () => {
+    const his = { place: 'minigame', game: 'dodge', boss: true } as const;
+    expect(chooseMusic({ ...his, gift: true }, REAL)).toEqual({
+      piece: 'woodsWelcome',
+      version: 'main',
+    });
+    const without = { pieces: { ...REAL.pieces } };
+    delete (without.pieces as Record<string, unknown>).woodsWelcome;
+    expect(chooseMusic({ ...his, gift: true }, without)?.piece).toBe('woodsAwait');
+    // His challenge keeps his own.
+    expect(chooseMusic(his, REAL)?.piece).toBe('woodsAwait');
+  });
+});
+
 describe('the Nightmare Lands’ music (56-custom-black-diamond-and-shop.md, section 16)', () => {
   it('plays the area reached’s piece, the Embers’ on a Custom hike, and falls back to the Boreal Forest’s', () => {
     const trail = (area?: number) =>

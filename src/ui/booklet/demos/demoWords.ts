@@ -52,7 +52,7 @@ export function barLines(state: GameState): { name: string; text: string }[] {
         ? [
             {
               name: 'Fatigued',
-              text: `scavenging deals ${TE.fatigued.scavengeGreyed} cards greyed.`,
+              text: `scavenging deals ${TE.fatigued.scavengeGreyed} cards grayed.`,
             },
           ]
         : []),

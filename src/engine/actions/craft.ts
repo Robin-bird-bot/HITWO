@@ -309,7 +309,7 @@ export function validateCraftFlip(state: GameState, action: FlipAction): string 
   // Once a card is kept from a Present, the rest is for picking the next one.
   const { flipped, flips } = flipsOf(open);
   if (flipped.includes(action.index)) return 'That card is already face up.';
-  if (open.tired?.includes(action.index)) return 'Fatigued: that card is greyed out.';
+  if (open.tired?.includes(action.index)) return 'Fatigued: that card is grayed out.';
   if (flipped.length >= flips) return 'No flips left. Keep one of the cards face up.';
   return undefined;
 }
@@ -338,7 +338,7 @@ export function validateCraftTake(state: GameState, action: TakeAction): string 
   if (!open) return 'Nobody is crafting right now.';
   const option = open.options[action.index];
   if (!option) return 'That card isn’t on the table.';
-  if (open.tired?.includes(action.index)) return 'Fatigued: that card is greyed out.';
+  if (open.tired?.includes(action.index)) return 'Fatigued: that card is grayed out.';
   // KEEP works once a card is face up (37-item-tiers.md, section 4).
   if (!flipsOf(open).flipped.includes(action.index)) return 'Flip that card over first.';
   // A Present's items aren't made here: a node-made one comes with a random node.

@@ -112,6 +112,9 @@ export const POSTER_KEYS: readonly string[] = [
   'trail-blocked--river',
   'trail-blocked--animals',
   'sketchy-bridge',
+  // Dec 24 (91-final-clean-up.md, section 4): stand-ins from his entrance's art.
+  'woods-monster',
+  'woods-monster-gift',
 ];
 
 const HAS_POSTER = new Set(POSTER_KEYS);

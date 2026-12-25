@@ -130,7 +130,7 @@ describe('53 §7: selling at the pop-up', () => {
     tile.shop = { kind: 'trader', trades: [] };
     s.hikers[1]!.tileId = tileId;
     expect(validateAction(s, { type: 'sell', hikerId: 'mom', resource: 'metal', count: 2 })).toBe(
-      'The Traveling Trader doesn’t buy.',
+      'Allen doesn’t buy.',
     );
   });
 });

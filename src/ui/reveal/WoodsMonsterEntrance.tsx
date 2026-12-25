@@ -62,7 +62,7 @@ import {
   type MonsterMarks,
   type MonsterOptions,
 } from './monsterTimeline';
-import { HIS_SONG } from './monsterSong';
+import { HIS_GIFT_SONG, HIS_SONG } from './monsterSong';
 import { createVhs, drawStatic, vhsCopy, type Vhs } from './vhs';
 import styles from './WoodsMonsterEntrance.module.css';
 
@@ -223,13 +223,13 @@ export function WoodsMonsterEntrance({
       sprites.current.set(name, img);
     }
     // His song is long: decoding starts now, for the moment he comes (75, section 1).
-    musicPlayer.preload('woodsAwait');
+    musicPlayer.preload(version === 'gift' ? 'woodsWelcome' : 'woodsAwait');
     const go = () => {
       ready.current = true;
     };
     if (card.poster) void decodeFirst(card.poster).then(go);
     else go();
-  }, [card]);
+  }, [card, version]);
 
   // The clock, the cues and the marks live in refs, run by requestAnimationFrame.
   const start = useRef<number | null>(null);
@@ -259,7 +259,7 @@ export function WoodsMonsterEntrance({
     else if (cue === 'slam') sfx('dodge.boom');
     else if (cue === 'musicStop') setMusic({ place: 'none', stopSec: R.musicStopSec });
     else if (cue === 'cardMusic' && card.music) setMusic({ ...card.music, immediate: true });
-    else if (cue === 'song') setMusic(HIS_SONG);
+    else if (cue === 'song') setMusic(version === 'gift' ? HIS_GIFT_SONG : HIS_SONG);
   };
 
   useEffect(() => {

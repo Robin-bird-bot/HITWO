@@ -612,6 +612,8 @@ for _id, _who, _desc, _fn in (
     ('rocco', 'Rocco the raccoon (both of his stations)', 'A quick, squeaky chirp sliding up.', lambda v: _blip(1150, 0.035, 'saw', glide_to=1500, lowp=6000)),
     ('sckhunk', 'Dr. Sckhunk', 'A nasal, reedy "nyeh".', lambda v: bp(_blip(700, 0.055, 'saw', lowp=7000), 800, 1700) * 2.2),
     ('bear', 'The bears (Hoomhen Bean; Bearry a little lower)', 'A deep, growly "hrm".', lambda v: _blip(165, 0.075, 'square', 0.4, lowp=1500, breath=0.35)),
+    # Dec 24 (91-final-clean-up.md, section 3.2): Allen, the crow in the top hat.
+    ('trader', 'Allen, the Traveling Trader', 'A short, raspy crow "kaw" that drops at the end.', lambda v: bp(_blip(640, 0.06, 'saw', glide_to=470, lowp=5000, breath=0.6), 700, 2600) * 2.4),
 ):
     snd(f'talk.{_id}', A, f'{_who}: while their words type out, one blip every 2 letters (not spaces or punctuation), its pitch jittered ±[4%].', _desc, level='soft', bus='ui', fn=_fn)
 snd('station.leave', A, 'Leaving the station.',

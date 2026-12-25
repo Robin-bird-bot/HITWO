@@ -9,8 +9,6 @@ import { POSTER_KEYS, posterKeyOf, versionKey } from './posters';
 
 const onDisk = Object.keys(import.meta.glob('../../public/assets/posters/*.webp'))
   .map((p) => p.replace(/^.*\/posters\//, '').replace(/\.webp$/, ''))
-  // The Woods Monster's two stand-ins are listed with the rest of spec 91 (section 4.2).
-  .filter((key) => !key.startsWith('woods-monster'))
   .sort();
 
 const card = (id: string) => CARDS[id] as ChallengeDef;
@@ -18,15 +16,14 @@ const card = (id: string) => CARDS[id] as ChallengeDef;
 describe('49 section 8.1: the posters', () => {
   it('lists every file in posters/, and only those', () => {
     // 55 on Dec 5 (49), 15 more on Dec 6 (50, section 11), 10 more on Dec 11 (62, section 1),
-    // 15 more on Dec 21 (77, section 8).
-    expect(onDisk).toHaveLength(95);
+    // 15 more on Dec 21 (77, section 8), the Woods Monster's 2 stand-ins on Dec 25 (91, section 4.2).
+    expect(onDisk).toHaveLength(97);
     expect([...POSTER_KEYS].sort()).toEqual(onDisk);
   });
 
   it('has a 400 × 600 thumb for every poster, and nothing else in thumb/ (71, section 2)', () => {
     const thumbs = Object.keys(import.meta.glob('../../public/assets/posters/thumb/*.webp'))
       .map((p) => p.replace(/^.*\/thumb\//, '').replace(/\.webp$/, ''))
-      .filter((key) => !key.startsWith('woods-monster'))
       .sort();
     expect(thumbs).toEqual([...POSTER_KEYS].sort());
   });
@@ -98,7 +95,7 @@ describe('62 section 1: the ten Dec 11 posters', () => {
   ];
 
   it('come before Dec 21’s, in the spec’s order, each with its file', () => {
-    expect(POSTER_KEYS.slice(-25, -15)).toEqual(DEC11);
+    expect(POSTER_KEYS.slice(-27, -17)).toEqual(DEC11);
     for (const key of DEC11) expect(onDisk, key).toContain(key);
   });
 
@@ -138,8 +135,8 @@ describe('77 section 8: the fifteen Dec 21 posters', () => {
     'sketchy-bridge',
   ];
 
-  it('are listed last, in the spec’s order, each with its file', () => {
-    expect(POSTER_KEYS.slice(-15)).toEqual(DEC21);
+  it('are listed in the spec’s order, each with its file', () => {
+    expect(POSTER_KEYS.slice(-17, -2)).toEqual(DEC21);
     for (const key of DEC21) expect(onDisk, key).toContain(key);
   });
 
@@ -156,5 +153,13 @@ describe('77 section 8: the fifteen Dec 21 posters', () => {
     // Bountiful keeps its artFile for anything that reads it; its poster is its own.
     expect(card('bountiful-ranger-station').artFile).toBe('abandoned-ranger-station');
     expect(posterKeyOf(card('bountiful-ranger-station'))).toBe('bountiful-ranger-station');
+  });
+});
+
+describe('91 section 4.2: the Woods Monster’s two stand-ins', () => {
+  it('his challenge and his gift each have their own, listed last', () => {
+    expect(POSTER_KEYS.slice(-2)).toEqual(['woods-monster', 'woods-monster-gift']);
+    for (const key of ['woods-monster', 'woods-monster-gift'])
+      expect(posterKeyOf(card(key)), key).toBe(key);
   });
 });

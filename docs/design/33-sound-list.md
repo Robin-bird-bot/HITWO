@@ -1,6 +1,6 @@
 # Sound
 
-Every sound the game needs: where it plays, what it sounds like, and whether it's made. **454 sounds** (602 files, counting variations; Dec 21): **418 made**, **18 placeholders** (made, but a real recording would be better), **13 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
+Every sound the game needs: where it plays, what it sounds like, and whether it's made. **455 sounds** (603 files, counting variations; Dec 25): **419 made**, **18 placeholders** (made, but a real recording would be better), **13 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
 
 ## How the sound works
 - **Two families, like the art.** The trail side (menus, cards, the map) sounds organic: wood clicks, marimba, kalimba, paper, cloth. The TrailMate side (items, the packing machine, minigames) uses soft device bleeps.
@@ -254,6 +254,7 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `talk.rocco` | Rocco the raccoon (both of his stations): while their words type out, one blip every 2 letters (not spaces or punctuation), its pitch jittered ±[4%]. | A quick, squeaky chirp sliding up. | Made |
 | `talk.sckhunk` | Dr. Sckhunk: while their words type out, one blip every 2 letters (not spaces or punctuation), its pitch jittered ±[4%]. | A nasal, reedy "nyeh". | Made |
 | `talk.bear` | The bears (Hoomhen Bean; Bearry a little lower): while their words type out, one blip every 2 letters (not spaces or punctuation), its pitch jittered ±[4%]. | A deep, growly "hrm". | Made |
+| `talk.trader` | Allen, the Traveling Trader: while their words type out, one blip every 2 letters (not spaces or punctuation), its pitch jittered ±[4%]. | A short, raspy crow "kaw" that drops at the end. | Made |
 | `station.leave` | Leaving the station. | The door bell, shorter. | Made |
 | `station.buy` | Buying something. | A cash register: "ka-ching". | Made |
 | `station.sell` | Selling something. | Caps poured onto the counter. | Made |

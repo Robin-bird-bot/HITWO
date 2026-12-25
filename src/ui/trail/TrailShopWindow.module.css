@@ -1048,24 +1048,18 @@
   color: #cfe6c8;
 }
 
-/* The Trader's portrait is new art: a dark arched "?" until it comes. */
-.silhouette {
+/* Allen, the Traveling Trader (91, section 3.1): on the grass beside his tarp, feet just above the blanket. */
+.trader {
   position: absolute;
-  left: 900px;
-  bottom: 52px;
+  left: 872px;
+  top: -22px;
   z-index: 1;
-  width: 230px;
-  height: 290px;
-  border-radius: 140px 140px 10px 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(#5b4a3c, #3a2e24);
-  box-shadow: 0 0 0 3px #2b2520;
-  color: #e8d6a8;
-  font:
-    400 64px 'Game Quotes',
-    var(--font-pixel);
+  width: 262px;
+  height: 450px;
+  object-fit: contain;
+  object-position: bottom;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35));
 }
 
 .crate {

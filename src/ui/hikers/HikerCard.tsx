@@ -1261,11 +1261,7 @@ function Back({ data }: { data: HikerCardData }) {
         {data.locked ? (data.wip ? 'WIP' : 'LOCKED') : `${data.name.toUpperCase()} · SHEET`}
       </h3>
       {data.locked || !data.trees ? (
-        <Reading
-          readout={undefined}
-          color={undefined}
-          empty="Their paths come in a later update."
-        />
+        <Reading readout={undefined} color={undefined} empty="No paths." />
       ) : (
         <>
           <div className={styles.facts}>

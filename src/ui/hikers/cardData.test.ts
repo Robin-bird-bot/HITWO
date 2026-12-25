@@ -278,7 +278,7 @@ describe('the card', () => {
   it('a locked hiker can be lifted and turned: the back says their paths come later', () => {
     addWipHiker();
     const out = html({ hikerId: NEW_HIKER, turn: 180, onPress: () => {} });
-    expect(out).toContain('Their paths come in a later update.');
+    expect(out).toContain('No paths.');
     expect(out).toContain('role="button"');
   });
 

@@ -1,6 +1,6 @@
 /**
  * The bottom row on the hike's phone layout (70-phone-hike.md, section 3):
- * GROUP, zoom + and −, and the map tools LEGEND, ROUTES and CENTRE (an icon
+ * GROUP, zoom + and −, and the map tools LEGEND, ROUTES and CENTER (an icon
  * over the word). The next step, the encounter buttons and END are today's,
  * placed by PhoneHike.
  *
@@ -79,7 +79,7 @@ export function ZoomButtons({
   );
 }
 
-/** LEGEND, ROUTES and CENTRE at `lefts` (stage px), with their pop-outs above. */
+/** LEGEND, ROUTES and CENTER at `lefts` (stage px), with their pop-outs above. */
 export function MapToolButtons({
   lefts,
   onCenter,
@@ -90,7 +90,7 @@ export function MapToolButtons({
 }: ToolsProps & { lefts: readonly number[] }) {
   const [legendOn, setLegendOn] = useState(false);
   const showLegend = legendOn && !!legend;
-  // From the left in order; on the classic map (no legend) ROUTES and CENTRE move up.
+  // From the left in order; on the classic map (no legend) ROUTES and CENTER move up.
   const first = legend ? 0 : 1;
   const left = (i: number) => {
     const k = i - first;
@@ -137,7 +137,7 @@ export function MapToolButtons({
         onClick={onCenter}
       >
         <Icon name="crosshair" size={20} strokeWidth={2.4} />
-        CENTRE
+        CENTER
       </button>
       {showLegend && legend && (
         <div className={styles.toolPop} style={{ left: at(0) }}>

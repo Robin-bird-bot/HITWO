@@ -109,27 +109,6 @@
   justify-content: center;
 }
 
-.goal {
-  height: 34px;
-  font-size: 12px;
-  padding: 0 12px;
-}
-
-.info {
-  font-family: var(--font-body);
-  font-size: 13px;
-  letter-spacing: 0;
-  line-height: 1.4;
-  color: var(--text-muted);
-}
-
-.infoTitle {
-  font-family: var(--font-pixel);
-  font-size: 12px;
-  letter-spacing: 0.04em;
-  color: var(--gold);
-}
-
 .forecast {
   display: flex;
   gap: 14px;

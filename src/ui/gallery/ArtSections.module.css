@@ -226,25 +226,6 @@
   text-align: left;
 }
 
-/* The Trader: the `?` shape from his window. */
-.trader {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 46%;
-  height: 82%;
-  transform: translateX(-50%);
-  display: grid;
-  place-items: center;
-  border-radius: 140px 140px 10px 10px;
-  background: linear-gradient(#5b4a3c, #3a2e24);
-  box-shadow: 0 0 0 3px #2b2520;
-  color: #e8d6a8;
-  font:
-    400 64px 'Game Quotes',
-    var(--font-pixel);
-}
-
 /* TRAITS: a band in the class color, the badge, the name. */
 .tile[data-kind='trait'] {
   gap: 4px;

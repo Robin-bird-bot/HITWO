@@ -293,10 +293,10 @@ export function MapControls({
                     type="button"
                     className={styles.tool}
                     data-tool="centre"
-                    title="Centre on the selected hiker"
+                    title="Center on the selected hiker"
                     onClick={onCenter}
                   >
-                    <Icon name="crosshair" size={16} strokeWidth={2.4} /> CENTRE
+                    <Icon name="crosshair" size={16} strokeWidth={2.4} /> CENTER
                   </button>
                 </>
               )}

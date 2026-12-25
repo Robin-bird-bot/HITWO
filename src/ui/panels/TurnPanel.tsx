@@ -197,8 +197,8 @@ export function ActionGrid({
     note ??
     explain?.reason ??
     (phone
-      ? 'Pick an action. Greyed-out ones say why when you tap them.'
-      : 'Pick an action. Greyed-out ones say why when you point at them.');
+      ? 'Pick an action. Grayed-out ones say why when you tap them.'
+      : 'Pick an action. Grayed-out ones say why when you point at them.');
 
   return (
     <div className={styles.block}>
