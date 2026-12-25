@@ -136,7 +136,7 @@ Every field and where it comes from (layout in `passes.css`):
 - **The last card in the row is always New Pass** (`.pass.new`): dashed, with a striped header and a dashed "+" circle. It reads "Fill out a new pass to start with your own unlocks, caps and 3 hike slots." and **CLICK TO FILL IT OUT**.
 - **Clicking it makes the same card a form,** in place:
   - **NAME:** a text box, 1–12 characters, trimmed, with the cursor already in it.
-  - **FAVORITE HIKER:** a button showing the pick. It opens a small parchment grid of every hiker this pass can pick (portrait circles, 6 a row), and a click picks one. It starts on a random one.
+  - **FAVORITE HIKER:** a button showing the pick. It opens a small parchment grid of every hiker this pass can pick (portrait circles, 6 a row), and a click picks one. It starts on a random one. **Only hikers this pass has unlocked are there** (Wyatt, Dec 25), so a new pass shows the ten from the start and gives nobody away. Manage Passes → Edit has the ones unlocked since. While some are still Locked, a line under the grid says "Hikers you unlock show up here."
   - **PASS COLOR:** the 6 dots. It starts on the first color no other pass uses.
   - **Make my pass** (the `.btn.go` in the pass color) is greyed until there's a name.
   - **✕ Cancel** turns it back into the blank card.

@@ -43,6 +43,7 @@ export function ManagePasses({
           <div className={styles.editWrap}>
             <PassForm
               start={editing}
+              unlocked={editing.record.unlocked}
               no={editing.no}
               goLabel="Save"
               onGo={(input) => {

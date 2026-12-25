@@ -7,7 +7,7 @@ import { STAMP_BY_ID } from '../../content/stamps';
 import { shownStamps, tierOf } from '../../store/stamps';
 import { BALANCE } from '../../config/balance';
 import { press, useIsPhone } from '../app/device';
-import { readyHikerIds } from '../../content/hikerLocks';
+import { favoriteHikerIds, readyHikerIds } from '../../content/hikerLocks';
 import {
   nameOk,
   PASS_COLORS,
@@ -183,6 +183,7 @@ export function NewPassCard({ no }: { no: number }) {
  */
 export function PassForm({
   start,
+  unlocked,
   no,
   note,
   goLabel,
@@ -190,6 +191,8 @@ export function PassForm({
   onCancel,
 }: {
   start: PassInput;
+  /** The hikers this pass has unlocked: they can be its favorite too. None on a new pass. */
+  unlocked?: readonly string[];
   no: number;
   /** A line under the fields (the waiting hike's Slot 1). */
   note?: string | null;
@@ -288,6 +291,7 @@ export function PassForm({
       </form>
       {grid && (
         <HikerGrid
+          ids={favoriteHikerIds(unlocked)}
           picked={favorite}
           color={hex}
           onPick={(id) => {
@@ -301,19 +305,25 @@ export function PassForm({
   );
 }
 
-/** The favorite hiker picker: every hiker this pass can pick, 6 a row. */
-function HikerGrid({
+/**
+ * The favorite hiker picker: every hiker this pass can pick, 6 a row. While
+ * some are still Locked, a line says they come here once they're unlocked.
+ */
+export function HikerGrid({
+  ids,
   picked,
   color,
   onPick,
   onClose,
 }: {
+  ids: readonly string[];
   picked: string;
   color: string;
   onPick(id: string): void;
   onClose(): void;
 }) {
-  const ids = readyHikerIds();
+  // One the pass doesn't have (from before Dec 25) isn't here to start on.
+  const first = ids.includes(picked) ? picked : ids[0];
   return (
     <div
       className={`${parch.parch} ${styles.grid}`}
@@ -337,13 +347,16 @@ function HikerGrid({
             aria-checked={id === picked}
             aria-label={hikerName(id)}
             title={hikerName(id)}
-            autoFocus={id === picked}
+            autoFocus={id === first}
             onClick={() => onPick(id)}
           >
             <img src={portraitSrc(id)} alt="" draggable={false} />
           </button>
         ))}
       </div>
+      {ids.length < readyHikerIds().length && (
+        <p className={styles.gridMore}>Hikers you unlock show up here.</p>
+      )}
     </div>
   );
 }

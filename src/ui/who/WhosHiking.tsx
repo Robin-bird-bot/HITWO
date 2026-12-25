@@ -13,7 +13,7 @@ import { useEffect, useRef, useState, type CSSProperties, type Ref } from 'react
 import { createPortal } from 'react-dom';
 import { sfx } from '../../audio/engine';
 import { BALANCE } from '../../config/balance';
-import { readyHikerIds } from '../../content/hikerLocks';
+import { favoriteHikerIds } from '../../content/hikerLocks';
 import { freeColor, nextNo, type PassInput, type TrailPass } from '../../store/passes';
 import { deviceLine, useIsPhone } from '../app/device';
 import { passStore, usePasses } from '../app/gameStore';
@@ -174,7 +174,7 @@ export function WhosHiking({ fadeIn, onPicked, player2 }: WhosHikingProps) {
   };
 
   const startInput = (): PassInput => {
-    const ids = readyHikerIds();
+    const ids = favoriteHikerIds();
     return {
       name: '',
       color: freeColor(list),
