@@ -178,7 +178,8 @@
   font: 400 19px/1.1 var(--font-slab);
   color: #2b2520;
   text-align: center;
-  white-space: nowrap;
+  /* A long name takes two lines, so two neighbors never touch. */
+  overflow-wrap: anywhere;
 }
 
 .reason {
@@ -525,7 +526,7 @@
 
 .sheet .name {
   margin-top: 3px;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .sheet .reason {

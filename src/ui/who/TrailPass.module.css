@@ -383,6 +383,11 @@
   text-overflow: ellipsis;
 }
 
+/* A long name, small enough for the button's one line. */
+.pickHiker span[data-long] {
+  font-size: 13px;
+}
+
 .pickHiker small {
   flex: none;
   font: 700 10px var(--font-lcd);

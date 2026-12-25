@@ -6,8 +6,15 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
+  /* The passes fly in from below it: Safari would scroll down to a new pass's name box. */
+  overflow: clip;
   font-family: var(--font-body);
   color: #2b2520;
+}
+
+/* A window's dim reaches past the stage, to a phone's edges. */
+.screen[data-wide-dim] {
+  overflow: visible;
 }
 
 .banner {

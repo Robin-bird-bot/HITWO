@@ -1561,7 +1561,8 @@
   position: absolute;
   z-index: 8;
   left: 50%;
-  top: 470px;
+  /* Over the dimmed spots, clear of ORDER and GROUP BY under them. */
+  top: 404px;
   transform: translateX(-50%);
   display: flex;
   align-items: center;

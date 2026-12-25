@@ -184,7 +184,7 @@ export function WhosHiking({ fadeIn, onPicked, player2 }: WhosHikingProps) {
   const [formStart, setFormStart] = useState(startInput);
 
   return (
-    <main className={styles.screen} aria-label="Who’s Hiking?">
+    <main className={styles.screen} aria-label="Who’s Hiking?" data-wide-dim={win ? '' : undefined}>
       <div ref={bannerRef} className={`${parch.parch} ${styles.banner}`}>
         <div className={`${parch.pix} ${styles.k}`}>
           {player2 ? 'PASS AND PLAY' : deviceLine('ON THIS COMPUTER', phone, 'ON THIS PHONE')}

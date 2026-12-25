@@ -278,8 +278,9 @@
 
 .badge {
   position: absolute;
-  right: -16px;
-  bottom: -6px;
+  right: -18px;
+  /* Beside the picture, clear of the name under it. */
+  bottom: 3px;
   width: 24px;
   height: 24px;
   display: grid;

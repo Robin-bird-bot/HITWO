@@ -45,6 +45,8 @@
   place-items: center;
   color: #fff6e4;
   background: var(--c);
+  /* What an icon's inner shapes are cut in, so they read (menuIcons.tsx). */
+  --ib: var(--c);
   border-right: 3px solid #2b2520;
 }
 
@@ -100,6 +102,7 @@
 .mode:focus-visible .ic {
   color: var(--c);
   background: #fff6e4;
+  --ib: #fff6e4;
 }
 
 .mode[data-soon] {

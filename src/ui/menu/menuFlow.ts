@@ -472,7 +472,7 @@ export const GALLERY_CHOICES = [
   {
     id: 'art',
     name: 'Art',
-    line: 'Posters of the cards you’ve seen on the trail. More art to come.',
+    line: 'Every poster, hiker, item, ranger, trait and biome you’ve seen.',
     color: '#D99A2B',
   },
   {
