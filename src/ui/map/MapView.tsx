@@ -932,7 +932,8 @@ export function MapView({
           ))}
         </div>
       </MapGeometryContext.Provider>
-      <TileTips root={viewportRef} />
+      {/* A window over the map takes the tip of the tile that opened it with it. */}
+      {!hidden && !paused && <TileTips root={viewportRef} />}
     </div>
   );
 }

@@ -38,6 +38,16 @@
   overflow: visible;
 }
 
+/* A screen that only dims the map (the card reveal): its dim runs to the edges, with no bars. */
+.wrap:has([data-wide-dim]) > .letterbox {
+  background: transparent;
+}
+
+.content:has([data-wide-dim]),
+.content [data-wide-dim] {
+  overflow: visible;
+}
+
 /* The screen itself takes taps as it always has (`:where`: its own rule wins). */
 :where(.content > *) {
   pointer-events: auto;

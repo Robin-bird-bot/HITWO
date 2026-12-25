@@ -362,6 +362,8 @@
 
 /* No title on the phone: the bubble (a hint, an extra action) hangs from the stage's top. */
 .wheel[data-phone] .bubble {
+  /* Over the top button and its label: a hint is read, then goes. */
+  z-index: 1;
   transform: translate(-50%, 0);
   min-width: 220px;
   max-width: 360px;
