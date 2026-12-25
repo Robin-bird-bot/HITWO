@@ -53,7 +53,7 @@ import {
 } from '../config/difficulty';
 import { readCustomRules } from './custom';
 
-export const SAVE_VERSION = 75;
+export const SAVE_VERSION = 76;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -399,6 +399,9 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // Dec 24 (87-online-co-op.md, section 4.1): co-op hikes say how they're played;
   // every one so far is pass and play.
   74: (save) => (isRecord(save.coop) ? { ...save, coop: { mode: 'pass', ...save.coop } } : save),
+  // Dec 25 (91-final-clean-up.md, section 7): Rocco's bundles still sold the four
+  // node packs Phase 12c merged. One bought, or on a shelf, is a Resource Pack.
+  75: (save) => mergedPacks(save),
 };
 
 /** This, without these keys. */
@@ -1006,6 +1009,19 @@ function phase12cItem(v: SaveData): void {
   if ((def.type === 'shelter' || def.type === 'trinket') && !isNumber(v.quality)) v.quality = 3;
   // A carried trinket that works while carried: its Quality 3 Mana (placed shelters have none).
   if (hasMana(def) && !('deploymentsLeft' in v)) v.durability = fullMana(def, 3);
+}
+
+/** A node pack sold after they were merged: the Resource Pack of its node, wherever it is. */
+function mergedPacks(save: SaveData): SaveData {
+  const walk = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(walk);
+    if (!isRecord(v)) return v;
+    const out = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
+    const node = isString(v.itemId) ? OLD_PACKS[v.itemId] : undefined;
+    if (!node) return out;
+    return { ...out, itemId: 'resourcePack', ...(isString(v.uid) ? { node } : {}) };
+  };
+  return walk(save) as SaveData;
 }
 
 /** Walks the whole save for items and blueprint lists (bags, shops, tiles, the next section). */

@@ -32,6 +32,9 @@ export function partyWindow(state: GameState): string | undefined {
   return undefined;
 }
 
+/** The rules' own windows; the rest are ones only the screen knows. */
+const RULES_OWN = /^(station|opportunity|recap):/;
+
 /** What closes each of the party's windows, once everyone has pressed CONTINUE. */
 export function closeAction(window: string): Action | undefined {
   switch (window.split(':')[0]) {
@@ -74,8 +77,7 @@ export function continueReason(
   const open = partyWindow(state);
   if (!window || window === c.closed) return 'Nothing is waiting for you.';
   // The rules' own windows have to be the one that's open.
-  if (window !== open && /^(station|opportunity|recap):/.test(window))
-    return 'That’s closed already.';
+  if (window !== open && RULES_OWN.test(window)) return 'That’s closed already.';
   if (c.readyFor === window && c.ready?.includes(p)) return 'You’ve pressed that.';
   if (somethingOpenFor(state, p)) return 'Finish what you have open first.';
   return undefined;
@@ -101,6 +103,29 @@ export function everyoneReady(state: GameState): string | undefined {
   if (!window || window === c.closed) return undefined;
   const all = playersHere(state).every((p) => c.ready?.includes(p) && !somethingOpenFor(state, p));
   return all ? window : undefined;
+}
+
+/**
+ * Somebody pressed CONTINUE on a window that then closed another way (an
+ * opportunity's last button): nobody waits for the rest any more.
+ */
+export function forgetGone(state: GameState): GameState | undefined {
+  const c = state.coop!;
+  const window = c.readyFor;
+  if (!window || window === c.closed || !RULES_OWN.test(window)) return undefined;
+  if (window === partyWindow(state)) return undefined;
+  const { ready: _ready, readyFor: _window, ...coop } = c;
+  void [_ready, _window];
+  return { ...state, coop: { ...coop, closed: window } };
+}
+
+/** The same card opened again (another hiker landed there): it takes a new CONTINUE from everyone. */
+export function openedAgain(state: GameState): GameState | undefined {
+  const c = state.coop!;
+  if (!c.closed || c.closed !== partyWindow(state)) return undefined;
+  const { closed: _closed, ...coop } = c;
+  void _closed;
+  return { ...state, coop };
 }
 
 /** The window is closed: nobody is ready for the next one yet. */

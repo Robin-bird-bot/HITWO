@@ -28,7 +28,9 @@ import {
   closeAction,
   closed,
   everyoneReady,
+  forgetGone,
   giftTaken,
+  openedAgain,
   partyOpen,
   playersHere,
 } from './party';
@@ -234,6 +236,8 @@ function settleOnce(state: GameState): GameState | undefined {
     void _taps;
     return step({ ...state, coop }, { type: 'takeMonsterGift', pick: gift });
   }
+  const changed = forgetGone(state) ?? openedAgain(state);
+  if (changed) return changed;
   const window = everyoneReady(state);
   if (window) {
     const action = closeAction(window);

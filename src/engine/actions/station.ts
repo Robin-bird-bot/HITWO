@@ -154,9 +154,9 @@ export function applyBuy(state: GameState, action: BuyAction): void {
     });
     return;
   }
-  const item = offer.kind === 'item' ? offer.item : offer.item;
+  const item = offer.item;
   if (!item) return;
-  hiker.inventory.bag.push(item);
+  hiker.inventory.bag.push(structuredClone(item)); // the shelf's card keeps its own
   pushEvent(state, { kind: 'bought', hikerId: hiker.id, price, itemId: item.itemId, ...mystery });
 }
 

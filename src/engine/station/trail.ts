@@ -147,7 +147,7 @@ export function applyMerchantBuy(state: GameState, action: MerchantBuy): void {
   } else {
     const item = offer.item;
     if (!item) return;
-    hiker.inventory.bag.push(item);
+    hiker.inventory.bag.push(structuredClone(item)); // the stall's card keeps its own
     pushEvent(state, { kind: 'bought', hikerId: hiker.id, price, itemId: item.itemId, ...mystery });
   }
 }
@@ -187,7 +187,7 @@ export function applyTrade(state: GameState, action: Trade): void {
   if (!trade || trade.traded) return;
   const given = removeItem(hiker, action.itemUid);
   if (!given) return;
-  hiker.inventory.bag.push(trade.item);
+  hiker.inventory.bag.push(structuredClone(trade.item)); // the stall's card keeps its own
   trade.traded = { hikerId: hiker.id, itemId: given.itemId };
   pushEvent(state, {
     kind: 'traded',
