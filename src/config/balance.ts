@@ -42,6 +42,12 @@ interface TentTier {
   /** How long each of 2 players walks, at least and at most (s). */
   walk: readonly [number, number];
 }
+interface CrewTier {
+  sec: number;
+  rockHits: number;
+  rolls: boolean;
+  critterBackSec: number;
+}
 
 /** Sort Resource's tiers (89-co-op-games.md, section 3.5). */
 interface SortTier {
@@ -4780,6 +4786,37 @@ export const BALANCE = {
       answerSec: 5,
       /** The bot stands still this long before it goes for something else (s). */
       bot: { thinkSec: 0.35 },
+    },
+    /** Trail Crew (section 5): a storm buried the trail, and there are more tools than hikers. TODO(wyatt): every number. */
+    trailCrew: {
+      /**
+       * By tier: the clock (s), a rock's hits, logs that roll away when
+       * chopped from the side, and when a critter's back on its spot (s; 0:
+       * it stays away).
+       */
+      tiers: {
+        1: { sec: 60, rockHits: 1, rolls: false, critterBackSec: 0 },
+        2: { sec: 70, rockHits: 1, rolls: false, critterBackSec: 0 },
+        3: { sec: 80, rockHits: 2, rolls: false, critterBackSec: 0 },
+        4: { sec: 90, rockHits: 2, rolls: true, critterBackSec: 0 },
+        5: { sec: 100, rockHits: 3, rolls: true, critterBackSec: 20 },
+      } as Record<MgTier, CrewTier>,
+      /** Scoops to bail out a puddle. */
+      scoops: 2,
+      /** Walking a tile (s). */
+      stepSec: 0.15,
+      /** Between two swings (s), and how long a press waits for a hiker to stop walking (s). */
+      swingSec: 0.4,
+      keepSec: 0.5,
+      /** A log rolls a tile, and a critter runs one, in this long (s). */
+      rollSec: 0.22,
+      critterStepSec: 0.09,
+      /** What a Food card adds to the clock in Prepare (s), [2] at most. */
+      foodSec: 10,
+      /** Out of time: what's left shows this long before the end screen (s). */
+      answerSec: 4,
+      /** The bot: a moment before each new thing to do, and when someone who hasn't moved counts as away (s). */
+      bot: { thinkSec: 0.35, awaySec: 3 },
     },
   },
 

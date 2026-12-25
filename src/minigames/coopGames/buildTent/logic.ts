@@ -24,31 +24,22 @@ import {
   nextTo,
   type Gate,
   type Piece,
-  type Spot,
   type TentMap,
 } from './maze';
+import {
+  placeNow,
+  samePlace as on,
+  setOff,
+  standing,
+  type Mover,
+  type OnFoot,
+  type Spot,
+  type Way,
+} from '../walk';
 
 const BT = BALANCE.coopGames.buildTent;
 
-/** 0 up, 1 right, 2 down, 3 left. */
-export type Way = 0 | 1 | 2 | 3;
-export const STEP: readonly (readonly [number, number])[] = [
-  [0, -1],
-  [1, 0],
-  [0, 1],
-  [-1, 0],
-];
-
-/** Something walking from one tile (`fx`, `fy`) to the next (`x`, `y`); `t` is how far along (1: there). */
-export interface Mover extends Spot {
-  fx: number;
-  fy: number;
-  t: number;
-}
-export interface Walker extends Mover {
-  /** The ways held, the newest first: it takes the first that's open. */
-  want: readonly Way[];
-  face: Way;
+export interface Walker extends OnFoot {
   /** What's in their hands: its place in `things`, or null. */
   holds: number | null;
   /** Where they just put something down: nothing's picked up there until they step off. */
@@ -109,11 +100,7 @@ export function newTent(
     tier,
     map,
     walkers: STARTS.slice(0, players).map((dx) => ({
-      x: x + dx,
-      y: y + 1,
-      fx: x + dx,
-      fy: y + 1,
-      t: 1,
+      ...standing({ x: x + dx, y: y + 1 }),
       want: [],
       face: 2,
       holds: null,
@@ -128,10 +115,7 @@ export function newTent(
         .map((dx) => ({ kind: 'flashlight' as const, x: x + dx, y: y + 2, at: 'ground' as const })),
     ],
     raccoon: map.raccoon && {
-      ...map.raccoon,
-      fx: map.raccoon.x,
-      fy: map.raccoon.y,
-      t: 1,
+      ...standing(map.raccoon),
       rest: 0,
       was: map.raccoon,
     },
@@ -151,11 +135,6 @@ export const piecesOf = (s: TentState): TentThing[] =>
   s.things.filter((t) => t.kind !== 'flashlight');
 export const isLight = (s: TentState, i: number | null): boolean =>
   i !== null && s.things[i]!.kind === 'flashlight';
-/** Where someone is right now, in tiles. */
-export const placeNow = (m: Mover): Spot => ({
-  x: m.fx + (m.x - m.fx) * m.t,
-  y: m.fy + (m.y - m.fy) * m.t,
-});
 
 export const gateOpen = (s: Pick<TentState, 'walkers'>, g: Gate): boolean =>
   s.walkers.some((w) => w.x === g.bx && w.y === g.by);
@@ -165,23 +144,15 @@ export function canEnter(s: Pick<TentState, 'walkers' | 'map'>, x: number, y: nu
   return !g || gateOpen(s, g);
 }
 
-const on = (a: Spot, b: Spot) => a.x === b.x && a.y === b.y;
 const setAt = <T>(all: readonly T[], i: number, v: T): T[] => all.map((x, k) => (k === i ? v : x));
 const lying = (s: TentState, p: Spot): number =>
   s.things.findIndex((t) => t.at === 'ground' && t.x === p.x && t.y === p.y);
 
 /** A walker sets off the way they hold, if they're standing and it's open. */
-function setOff(s: TentState, i: number, along = 0): TentState {
+function sets(s: TentState, i: number, along = 0): TentState {
   const w = s.walkers[i]!;
-  if (w.t < 1 || !w.want.length) return s;
-  const way = w.want.find((d) => canEnter(s, w.x + STEP[d]![0], w.y + STEP[d]![1]));
-  if (way === undefined) {
-    const face = w.want[0]!;
-    return face === w.face ? s : { ...s, walkers: setAt(s.walkers, i, { ...w, face }) };
-  }
-  const [dx, dy] = STEP[way]!;
-  const next = { ...w, face: way, fx: w.x, fy: w.y, x: w.x + dx, y: w.y + dy, t: along };
-  return { ...s, walkers: setAt(s.walkers, i, next) };
+  const next = setOff(w, (x, y) => canEnter(s, x, y), along);
+  return next === w ? s : { ...s, walkers: setAt(s.walkers, i, next) };
 }
 
 /** They've come to a tile: a held piece goes to the tent in camp, and empty hands pick up. */
@@ -225,7 +196,7 @@ function act(s: TentState, a: TentAct, place: number): TentState {
   if (a.k === 'go') {
     if (a.ways.join() === w.want.join()) return s;
     // A quick tap still walks a tile: they set off at once.
-    return setOff({ ...s, walkers: setAt(s.walkers, place, { ...w, want: [...a.ways] }) }, place);
+    return sets({ ...s, walkers: setAt(s.walkers, place, { ...w, want: [...a.ways] }) }, place);
   }
   if (a.k === 'aim')
     return { ...s, walkers: setAt(s.walkers, place, { ...w, aim: { x: a.x, y: a.y } }) };
@@ -289,8 +260,8 @@ function step(was: TentState, dt: number): TentState {
       const t = w.t + dt / BT.stepSec;
       if (t < 1) s = { ...s, walkers: setAt(s.walkers, i, { ...w, t }) };
       // Straight on to the next tile, so a long way takes just as long however it's counted.
-      else s = setOff(arrive(s, i), i, t - 1);
-    } else s = setOff(s, i);
+      else s = sets(arrive(s, i), i, t - 1);
+    } else s = sets(s, i);
   }
   if (s.end) return s;
   s = moveRaccoon(s, dt);

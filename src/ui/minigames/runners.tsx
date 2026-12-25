@@ -72,6 +72,7 @@ import { BerryPatch } from './berryPatch/BerryPatch';
 import { EmberWatch } from './emberWatch/EmberWatch';
 import { Hailstorm } from './hailstorm/Hailstorm';
 import { BuildTent } from './coopGames/buildTent/BuildTent';
+import { TrailCrew } from './coopGames/trailCrew/TrailCrew';
 import { SortResource } from './coopGames/sortResource/SortResource';
 import { Corral } from './corral/Corral';
 import { Logjam } from './logjam/Logjam';
@@ -139,6 +140,7 @@ export const PUZZLES: Readonly<Record<string, ComponentType<PuzzleRunProps>>> = 
   // The co-op games (89-co-op-games.md).
   sortResource: SortResource,
   buildTent: BuildTent,
+  trailCrew: TrailCrew,
   logjam: Logjam,
   leafSearch: LeafSearch,
   pileJump: PileJump,
@@ -648,6 +650,14 @@ function SortResourceStill({ settings, hikers }: MinigamePreviewProps) {
   );
 }
 
+function TrailCrewStill({ settings, hikers }: MinigamePreviewProps) {
+  return (
+    <StillFrame>
+      <TrailCrew settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
+}
+
 function BuildTentStill({ settings, hikers }: MinigamePreviewProps) {
   return (
     <StillFrame>
@@ -717,6 +727,7 @@ export const PREVIEWS: Readonly<Record<string, ComponentType<MinigamePreviewProp
   corral: CorralStill,
   sortResource: SortResourceStill,
   buildTent: BuildTentStill,
+  trailCrew: TrailCrewStill,
   logjam: LogjamStill,
   leafSearch: LeafSearchStill,
   pileJump: PileJumpStill,

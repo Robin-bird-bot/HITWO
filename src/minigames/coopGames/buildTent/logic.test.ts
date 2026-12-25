@@ -12,12 +12,11 @@ import {
   newTent,
   passed,
   piecesOf,
-  STEP,
   TENT_RULES,
   type TentState,
-  type Way,
 } from './logic';
-import { distances, inCamp, type Spot, type TentMap } from './maze';
+import { distances, inCamp, type TentMap } from './maze';
+import { STEP, type Spot, type Way } from '../walk';
 
 const BT = BALANCE.coopGames.buildTent;
 const { act, step } = TENT_RULES;

@@ -2814,6 +2814,22 @@ export const COOP_GAMES: readonly MinigameInfo[] = [
     countIn: true,
     settings: [TIER, HIKERS],
   },
+  {
+    id: 'trailCrew',
+    name: 'Trail Crew',
+    baseGame: 'Crops ’n’ Robbers and Logjam',
+    category: 'together',
+    coop: 'together',
+    players: [COOP_PLAYERS_MIN, COOP_PLAYERS_MAX],
+    online: 'hostWorld',
+    description:
+      'A storm buried the trail. Clear every log, rock, puddle and critter, and swap tools to do it.',
+    status: 'ready',
+    countIn: true,
+    settings: [TIER, HIKERS],
+    lineUp: true,
+    jobs: (n) => ['AXE', 'PICKAXE', 'BUCKET', 'WHISTLE'].slice(0, n),
+  },
 ];
 
 /** The testing tab's list: each category with its games, in order (empty ones left out). */

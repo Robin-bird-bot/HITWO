@@ -7,26 +7,13 @@
  * goes over hedges and shows only their outlines.
  */
 import { BALANCE } from '../../../../config/balance';
-import {
-  gateOpen,
-  isLight,
-  placeNow,
-  STEP,
-  type TentState,
-} from '../../../../minigames/coopGames/buildTent/logic';
-import { isPath, type Spot, type TentMap } from '../../../../minigames/coopGames/buildTent/maze';
+import { gateOpen, isLight, type TentState } from '../../../../minigames/coopGames/buildTent/logic';
+import { isPath, type TentMap } from '../../../../minigames/coopGames/buildTent/maze';
+import { placeNow, STEP, type Spot } from '../../../../minigames/coopGames/walk';
 import { g } from '../../../../minigames/greens';
+import { drawHiker } from '../hikerArt';
 import { px, type Paint } from '../pixelCanvas';
-import {
-  drawFire,
-  drawGate,
-  drawHiker,
-  drawRaccoon,
-  drawTag,
-  drawTent,
-  drawThing,
-  TILE,
-} from './tentArt';
+import { drawFire, drawGate, drawRaccoon, drawTag, drawTent, drawThing, TILE } from './tentArt';
 
 const BT = BALANCE.coopGames.buildTent;
 

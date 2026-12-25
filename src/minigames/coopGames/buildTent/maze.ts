@@ -7,6 +7,7 @@
 import { BALANCE } from '../../../config/balance';
 import { nextFloat, seedRng, shuffle } from '../../../engine/rng';
 import type { Tier } from '../../types';
+import type { Spot } from '../walk';
 
 const BT = BALANCE.coopGames.buildTent;
 
@@ -23,10 +24,6 @@ export type Piece = (typeof PIECES)[number];
 /** Past the seventh (Tier V with 3 or 4 players), more of the ones a tent can use more of. */
 const MORE_PIECES: readonly Piece[] = ['stakes', 'poles'];
 
-export interface Spot {
-  x: number;
-  y: number;
-}
 /** Shut unless someone stands on its button (`bx`, `by`). `color` is its place in the colors. */
 export interface Gate extends Spot {
   bx: number;

@@ -8,6 +8,7 @@
 import { BALANCE } from '../../config/balance';
 import { usualSec } from '../coopGames/buildTent/maze';
 import { sortSec } from '../coopGames/sortResource/logic';
+import { crewSec } from '../coopGames/trailCrew/logic';
 import type { MinigameSettings } from '../types';
 import {
   ARROWS,
@@ -142,4 +143,64 @@ export const BUILD_TENT_POPUP: GamePopup = {
     ];
   },
   options: () => [plusSecOpt(BT.foodSec)],
+};
+
+// ── Trail Crew (section 5) ─────────────────────────────────────────────────
+
+const TC = CG.trailCrew;
+/** Does somebody have, or can they find, each of these? */
+const hasBucket = (s: MinigameSettings) => players(s) > 2 || tierIn(s) > 2;
+const hasWhistle = (s: MinigameSettings) => players(s) > 3 || tierIn(s) > 2;
+
+export const TRAIL_CREW_POPUP: GamePopup = {
+  howToPlay: (s) =>
+    phrases(
+      `A storm buried the trail. Axes cut logs${hasBucket(s) ? ', pickaxes break rocks' : ' and pickaxes break rocks'}${
+        hasBucket(s)
+          ? hasWhistle(s)
+            ? ', buckets empty puddles and whistles send critters running'
+            : ' and buckets empty puddles'
+          : ''
+      }. Walk up to what’s in the way and use your tool. **Clear every block before time runs out.**`,
+    ),
+  rules: (s) => {
+    const t = TC.tiers[tierIn(s)];
+    return rulesOf(
+      tierIn(s) >= 2 && line('A gate opens only for the hiker whose color is on it.', fromTier(2)),
+      tierIn(s) >= 3 &&
+        line('More tools lie on stumps. Stand by one to swap yours with it.', fromTier(3)),
+      t.rolls &&
+        line(
+          'A log chopped from its side rolls a tile away. Chop it from an end, or have someone stand behind it.',
+          fromTier(4),
+        ),
+      t.critterBackSec > 0 &&
+        line(`Critters come back to their spot after ${t.critterBackSec} seconds.`, fromTier(5)),
+    );
+  },
+  controls: [
+    { action: 'WALK', inputs: [...ARROWS, OR, ...WASD] },
+    { action: 'USE YOUR TOOL', inputs: key('SPACE') },
+    { action: 'SWAP TOOLS', inputs: key('E'), onlyIf: (s) => tierIn(s) >= 3 },
+  ],
+  phoneControls: [
+    { action: 'WALK', inputs: [{ stick: 'LEFT' }] },
+    { action: 'USE YOUR TOOL', inputs: [{ button: 'USE' }] },
+    { action: 'SWAP TOOLS', inputs: [{ button: 'SWAP' }], onlyIf: (s) => tierIn(s) >= 3 },
+  ],
+  chips: () => [TOGETHER],
+  ifFail: [{ who: 'everyone', label: 'Something still in the way:', value: 'fails' }],
+  bars: (s) => {
+    const sec = crewSec(tierIn(s));
+    return [
+      timeBar(
+        'sec',
+        'TIME',
+        sec,
+        sec + prep(s, 'prep.extraSec'),
+        mostOver((t) => crewSec(t)),
+      ),
+    ];
+  },
+  options: () => [plusSecOpt(TC.foodSec)],
 };
