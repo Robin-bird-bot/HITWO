@@ -45,6 +45,13 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
       <path d="M10 8l-3 3M14 8l3 3" />
     </>
   ),
+  // A compass (Map & Compass).
+  mapCompass: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 6l2.5 6-2.5 6-2.5-6z" />
+    </>
+  ),
   // A maze's walls (Lost in the Maze).
   lostMaze: (
     <>

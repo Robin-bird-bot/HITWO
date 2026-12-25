@@ -119,6 +119,7 @@ export const NO_LIVES: Readonly<Record<string, string>> = {
   trailCrew: TIMED,
   supplyLine: TIMED,
   lostMaze: TIMED,
+  mapCompass: TIMED,
   corral: 'a snapped rope puts the hiker out: nothing is counted',
   logjam: TIMED,
   leafSearch: TIMED,

@@ -75,6 +75,7 @@ import { BuildTent } from './coopGames/buildTent/BuildTent';
 import { TrailCrew } from './coopGames/trailCrew/TrailCrew';
 import { SupplyLine } from './coopGames/supplyLine/SupplyLine';
 import { LostMaze } from './coopGames/lostMaze/LostMaze';
+import { MapCompass } from './coopGames/mapCompass/MapCompass';
 import { SortResource } from './coopGames/sortResource/SortResource';
 import { Corral } from './corral/Corral';
 import { Logjam } from './logjam/Logjam';
@@ -145,6 +146,7 @@ export const PUZZLES: Readonly<Record<string, ComponentType<PuzzleRunProps>>> = 
   trailCrew: TrailCrew,
   supplyLine: SupplyLine,
   lostMaze: LostMaze,
+  mapCompass: MapCompass,
   logjam: Logjam,
   leafSearch: LeafSearch,
   pileJump: PileJump,
@@ -654,6 +656,14 @@ function SortResourceStill({ settings, hikers }: MinigamePreviewProps) {
   );
 }
 
+function MapCompassStill({ settings, hikers }: MinigamePreviewProps) {
+  return (
+    <StillFrame>
+      <MapCompass settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
+}
+
 function LostMazeStill({ settings, hikers }: MinigamePreviewProps) {
   return (
     <StillFrame>
@@ -750,6 +760,7 @@ export const PREVIEWS: Readonly<Record<string, ComponentType<MinigamePreviewProp
   trailCrew: TrailCrewStill,
   supplyLine: SupplyLineStill,
   lostMaze: LostMazeStill,
+  mapCompass: MapCompassStill,
   logjam: LogjamStill,
   leafSearch: LeafSearchStill,
   pileJump: PileJumpStill,

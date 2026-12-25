@@ -8,6 +8,7 @@
 import { BALANCE } from '../../config/balance';
 import { usualSec } from '../coopGames/buildTent/maze';
 import { lostSec } from '../coopGames/lostMaze/logic';
+import { mapSec } from '../coopGames/mapCompass/logic';
 import { sortSec } from '../coopGames/sortResource/logic';
 import { supplySec } from '../coopGames/supplyLine/logic';
 import { crewSec } from '../coopGames/trailCrew/logic';
@@ -304,4 +305,54 @@ export const LOST_MAZE_POPUP: GamePopup = {
     ];
   },
   options: () => [plusSecOpt(LM.foodSec)],
+};
+
+// ── Map & Compass (section 8) ──────────────────────────────────────────────
+
+const MC = CG.mapCompass;
+
+export const MAP_COMPASS_POPUP: GamePopup = {
+  howToPlay: (s) =>
+    phrases(
+      players(s) === 4
+        ? 'Two of you walk a forest that looks the same everywhere, each on a trail only the map shows. The other two have half the map each. Talk about the landmarks. **Get every walker to a flag.**'
+        : players(s) === 3
+          ? 'Two of you walk a forest that looks the same everywhere, each on a trail only the map shows. The other one has the map. Talk about the landmarks. **Get both walkers to a flag.**'
+          : 'One of you walks a forest that looks the same everywhere, on a trail only the map shows. The other one has the map. Talk about the landmarks. **Get the walker to the flag.**',
+    ),
+  rules: (s) => {
+    const t = MC.tiers[tierIn(s)];
+    return rulesOf(
+      !t.sees && line('North is up for both of you.'),
+      line('Stray more than a tile off the trail, and it’s back to the last landmark.'),
+      t.alike && line('Two pines look alike. Only one is split.', fromTier(3)),
+      !!t.ponds && line('The deer wanders. On the map it stays put.', fromTier(4)),
+      !!t.sees && line('It’s dusk: walkers see about half as far.', fromTier(5)),
+    );
+  },
+  controls: [{ action: 'WALK', inputs: [...WASD, OR, ...ARROWS] }],
+  phoneControls: [{ action: 'WALK', inputs: [{ stick: 'LEFT' }] }],
+  chips: () => [TOGETHER],
+  ifFail: [{ who: 'everyone', label: 'Not at the flag in time:', value: 'fails' }],
+  bars: (s) => {
+    const sec = mapSec(tierIn(s));
+    const { marks } = MC.tiers[tierIn(s)];
+    return [
+      timeBar(
+        'sec',
+        'TIME',
+        sec,
+        sec + prep(s, 'prep.extraSec'),
+        mostOver((t) => mapSec(t)),
+      ),
+      countBar(
+        'marks',
+        'LANDMARKS',
+        marks,
+        marks,
+        mostOver((t) => MC.tiers[t].marks),
+      ),
+    ];
+  },
+  options: () => [plusSecOpt(MC.foodSec)],
 };

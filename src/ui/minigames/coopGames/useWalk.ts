@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef } from 'react';
 import type { Mover, Way } from '../../../minigames/coopGames/walk';
+import { keysHeld } from '../phone/useVirtualKeys';
 import { useKeys } from '../quick/useQuick';
 import { forget, press, release, waysNow, type HeldWay } from './ways';
 
@@ -56,7 +57,16 @@ export function useWalk({
     told.current = ways.join();
     go(ways);
   };
+  const was = useRef(false);
   useEffect(() => {
+    // A phone's stick pushed through the 3, 2, 1 counts from the start.
+    if (playing && !was.current)
+      for (const k of keysHeld()) {
+        const way = KEY_WAY[k];
+        if (way !== undefined && !held.current.some((h) => h.way === way && h.up === null))
+          held.current = press(held.current, way, walker);
+      }
+    was.current = playing;
     if (playing) tell();
   });
   useKeys(

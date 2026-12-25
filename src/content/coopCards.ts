@@ -62,4 +62,10 @@ export const COOP_CARDS: readonly ChallengeDef[] = [
     penalty: [P.appetite],
     penaltyText: 'If failed: lose {x} Appetite.',
   }),
+  coop({
+    name: 'Map & Compass',
+    game: 'mapCompass',
+    penalty: [P.energy],
+    penaltyText: 'If failed: lose {x} Energy.',
+  }),
 ];

@@ -49,7 +49,19 @@ interface CrewTier {
   critterBackSec: number;
 }
 
-/** Supply Line's tiers (89-co-op-games.md, section 6.3). */
+/** Map & Compass's tiers (89-co-op-games.md, section 8.2). */
+interface MapTier {
+  turns: number;
+  tiles: readonly [number, number];
+  marks: number;
+  sec: number;
+  /** Two pines, and only one of them split. */
+  alike?: boolean;
+  ponds?: number;
+  sees?: number;
+}
+
+/** Lost in the Maze's tiers (89-co-op-games.md, section 7.2). */
 interface LostTier {
   cells: number;
   sec: number;
@@ -62,6 +74,8 @@ interface LostTier {
   /** Every hedge looks the same. */
   alike?: boolean;
 }
+
+/** Supply Line's tiers (89-co-op-games.md, section 6.3). */
 interface SupplyTier {
   m: number;
   sec: number;
@@ -4973,6 +4987,41 @@ export const BALANCE = {
       answerSec: 4,
       /** The bot: how long it stands at a turn (s), and how often it hollers: at least this, and up to this much more (s). */
       bot: { thinkSec: 0.25, hollerSec: 5, hollerMore: 4 },
+    },
+    mapCompass: {
+      /**
+       * By tier: the trail's turns and its length (tiles, about), how many
+       * landmarks, the clock (s), Tier III's look-alike pine, how many ponds
+       * the deer wanders between, and how far the walker sees at dusk (tiles).
+       * TODO(wyatt): every number here.
+       */
+      tiers: {
+        1: { turns: 3, tiles: [16, 22], marks: 5, sec: 60 },
+        2: { turns: 5, tiles: [22, 29], marks: 7, sec: 70 },
+        3: { turns: 6, tiles: [26, 34], marks: 9, sec: 80, alike: true },
+        4: { turns: 7, tiles: [30, 38], marks: 9, sec: 90, alike: true, ponds: 2 },
+        5: { turns: 8, tiles: [36, 46], marks: 9, sec: 100, alike: true, ponds: 2, sees: 3.3 },
+      } as Record<MgTier, MapTier>,
+      /** The forest (tiles). */
+      forest: { w: 22, h: 14 },
+      /** Two walkers: this many landmarks more. */
+      moreMarks: 2,
+      /** Walking (tiles a second). */
+      speed: 1.6,
+      /** This far off the trail (tiles; the trail itself is a tile wide) is lost, and then they stand still this long (s). */
+      offTiles: 1,
+      lostSec: 0.8,
+      /** The flag is reached from here (tiles). */
+      flagTiles: 0.8,
+      /** How long the deer stays at a pond (s). */
+      deerSec: 9,
+      /** What a Food card adds to the clock in Prepare (s), [2] at most. */
+      foodSec: 10,
+      /** At the flag, and out of time: this long before the end screen (s). */
+      doneSec: 2.4,
+      answerSec: 4.5,
+      /** The bot: how long it listens before a turn (s), at least and this much more. */
+      bot: { turnSec: 0.7, turnMore: 0.9 },
     },
   },
 

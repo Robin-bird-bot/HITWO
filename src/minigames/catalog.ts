@@ -2865,6 +2865,22 @@ export const COOP_GAMES: readonly MinigameInfo[] = [
     countIn: true,
     settings: [TIER, HIKERS],
   },
+  {
+    id: 'mapCompass',
+    name: 'Map & Compass',
+    baseGame: 'Orienteering',
+    category: 'together',
+    coop: 'together',
+    players: [COOP_PLAYERS_MIN, COOP_PLAYERS_MAX],
+    online: 'live',
+    description:
+      'One walks a forest that looks the same everywhere, and one reads the map. Talk about what you see.',
+    status: 'ready',
+    countIn: true,
+    settings: [TIER, HIKERS],
+    lineUp: true,
+    jobs: (n) => ['WALKS', 'READS THE MAP', 'WALKS', 'READS THE MAP'].slice(0, n),
+  },
 ];
 
 /** The testing tab's list: each category with its games, in order (empty ones left out). */
