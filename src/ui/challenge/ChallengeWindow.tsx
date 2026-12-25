@@ -205,7 +205,7 @@ function ChallengeBody({
 
   return (
     <DragGiveProvider state={state} open={open} draft={draft} onDraft={setDraft}>
-      <div className={styles.overlay} data-moved={!!translate} data-kind={kind}>
+      <div className={styles.overlay} data-dim-on="" data-moved={!!translate} data-kind={kind}>
         <Drift />
         <div
           ref={ref}

@@ -30,6 +30,8 @@ interface ParchWindowProps {
    * screen of its own (the Gallery's Who's Playing? over the swirl, 53-dec-7, section 6).
    */
   clear?: boolean;
+  /** Over the trail's map: on a phone, the dim runs on to the screen's edges. */
+  overMap?: boolean;
   className?: string;
   children: ReactNode;
 }
@@ -45,6 +47,7 @@ export function ParchWindow({
   onEscape,
   dimCloses = true,
   clear = false,
+  overMap = false,
   className,
   children,
 }: ParchWindowProps) {
@@ -68,6 +71,7 @@ export function ParchWindow({
     <div
       className={styles.dim}
       data-clear={clear || undefined}
+      data-dim-on={overMap ? '' : undefined}
       onPointerDown={(e) => dimCloses && e.target === e.currentTarget && onClose()}
     >
       <div

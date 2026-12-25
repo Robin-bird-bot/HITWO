@@ -5,9 +5,11 @@
   inset: 0;
   z-index: calc(var(--layer-windows) + 2);
   overflow: hidden;
-  background: rgba(96, 40, 140, 0.42);
-  backdrop-filter: blur(7px) saturate(0.85);
-  -webkit-backdrop-filter: blur(7px) saturate(0.85);
+  --dim: rgba(96, 40, 140, 0.42);
+  background: var(--dim);
+  --dim-blur: blur(7px) saturate(0.85);
+  backdrop-filter: var(--dim-blur);
+  -webkit-backdrop-filter: var(--dim-blur);
   animation: fade 200ms ease-out;
 }
 
@@ -19,9 +21,8 @@
 
 /* Dragged aside: the blur lifts and the map behind can be used. */
 .overlay[data-moved='true'] {
-  background: rgba(20, 24, 22, 0.08);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  --dim: rgba(20, 24, 22, 0.08);
+  --dim-blur: none;
   pointer-events: none;
 }
 

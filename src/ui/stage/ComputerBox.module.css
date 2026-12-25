@@ -48,6 +48,36 @@
   overflow: visible;
 }
 
+/*
+ * A window whose own background dims the map (`--dim`, and `--dim-blur`): on a
+ * phone the same dim, drawn behind the window, runs on to the screen's edges.
+ */
+.wrap:has([data-dim-on]) > .letterbox {
+  background: transparent;
+}
+
+.content:has([data-dim-on]),
+.content [data-dim-on] {
+  overflow: visible;
+}
+
+.content [data-dim-on] {
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.content [data-dim-on]::before {
+  content: '';
+  position: absolute;
+  inset: 0 -800px;
+  z-index: -1;
+  background: var(--dim);
+  -webkit-backdrop-filter: var(--dim-blur, none);
+  backdrop-filter: var(--dim-blur, none);
+}
+
 /* The screen itself takes taps as it always has (`:where`: its own rule wins). */
 :where(.content > *) {
   pointer-events: auto;

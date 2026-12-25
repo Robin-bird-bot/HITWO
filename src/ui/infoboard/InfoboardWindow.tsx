@@ -268,14 +268,15 @@ export function InfoboardWindow({ state, dispatch, onClose, onShow }: Props) {
   const tipSpot = tipPoster ? spots[posters.indexOf(tipPoster)] : undefined;
   const foundTile = reveal ? board.found[reveal.at] : undefined;
   const biome = BIOMES[state.section.biome].caps;
-  // A long biome's name shrinks to stay on the sign.
+  // A long biome's name shrinks to stay on the sign, clear of its two bolts.
   const signRef = useRef<HTMLHeadingElement>(null);
-  useFit(signRef, biome, { mode: 'width', min: 28, pad: 76 });
+  useFit(signRef, biome, { mode: 'width', min: 28, pad: 104 });
 
   const notes = posters.length <= 6;
   return (
     <div
       className={styles.root}
+      data-dim-on=""
       style={TEX_VARS}
       data-picking={picking || undefined}
       role="dialog"

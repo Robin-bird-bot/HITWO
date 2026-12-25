@@ -9,8 +9,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(10, 12, 11, 0.45);
-  backdrop-filter: blur(6px);
+  --dim: rgba(10, 12, 11, 0.45);
+  background: var(--dim);
+  --dim-blur: blur(6px);
+  backdrop-filter: var(--dim-blur);
   z-index: calc(var(--layer-windows) + 5);
 }
 

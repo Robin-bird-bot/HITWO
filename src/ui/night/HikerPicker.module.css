@@ -6,8 +6,10 @@
   position: absolute;
   inset: 0;
   z-index: calc(var(--layer-overlays) + 2);
-  background: rgba(10, 14, 30, 0.62);
-  backdrop-filter: blur(3px);
+  --dim: rgba(10, 14, 30, 0.62);
+  background: var(--dim);
+  --dim-blur: blur(3px);
+  backdrop-filter: var(--dim-blur);
   animation: fadeIn 0.3s;
 }
 

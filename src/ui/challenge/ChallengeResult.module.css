@@ -7,9 +7,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(10, 14, 12, 0.35);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  --dim: rgba(10, 14, 12, 0.35);
+  background: var(--dim);
+  --dim-blur: blur(4px);
+  backdrop-filter: var(--dim-blur);
+  -webkit-backdrop-filter: var(--dim-blur);
 }
 
 .panel {

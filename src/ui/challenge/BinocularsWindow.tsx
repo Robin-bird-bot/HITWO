@@ -37,7 +37,7 @@ export function BinocularsWindow({
   if (!tile || !guess.length) return null;
   const tier = guessTier(state, tileId);
   return (
-    <div className={styles.overlay} onClick={onClose}>
+    <div className={styles.overlay} data-dim-on="" onClick={onClose}>
       <div
         className={styles.window}
         role="dialog"
