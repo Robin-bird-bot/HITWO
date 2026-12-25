@@ -1,0 +1,63 @@
+/* Supply Line, in scene units (320 × 240): the canyon, a clock's +5, and who steers what. */
+
+.canyon {
+  position: absolute;
+  inset: 0;
+  width: 320px;
+  height: 240px;
+  background: #3c4e2f;
+  image-rendering: pixelated;
+}
+
+.plus {
+  position: absolute;
+  padding: 1.5px 3px 1px;
+  border-radius: 1px;
+  background: #1d2918;
+  color: #e3ecc4;
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  line-height: 1;
+  transform: translateX(-50%);
+}
+
+.jobs {
+  position: absolute;
+  bottom: 3px;
+  left: 3px;
+  right: 3px;
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jobs li {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 11px;
+  padding: 0 4px;
+  font-family: var(--font-pixel);
+  font-size: 5.2px;
+  letter-spacing: 0;
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+.jobs li[data-you] {
+  border-color: var(--c);
+}
+
+.jobs i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.jobs span {
+  color: #a0b37d;
+}

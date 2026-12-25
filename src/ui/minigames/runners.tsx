@@ -73,6 +73,7 @@ import { EmberWatch } from './emberWatch/EmberWatch';
 import { Hailstorm } from './hailstorm/Hailstorm';
 import { BuildTent } from './coopGames/buildTent/BuildTent';
 import { TrailCrew } from './coopGames/trailCrew/TrailCrew';
+import { SupplyLine } from './coopGames/supplyLine/SupplyLine';
 import { SortResource } from './coopGames/sortResource/SortResource';
 import { Corral } from './corral/Corral';
 import { Logjam } from './logjam/Logjam';
@@ -141,6 +142,7 @@ export const PUZZLES: Readonly<Record<string, ComponentType<PuzzleRunProps>>> = 
   sortResource: SortResource,
   buildTent: BuildTent,
   trailCrew: TrailCrew,
+  supplyLine: SupplyLine,
   logjam: Logjam,
   leafSearch: LeafSearch,
   pileJump: PileJump,
@@ -650,6 +652,14 @@ function SortResourceStill({ settings, hikers }: MinigamePreviewProps) {
   );
 }
 
+function SupplyLineStill({ settings, hikers }: MinigamePreviewProps) {
+  return (
+    <StillFrame>
+      <SupplyLine settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
+}
+
 function TrailCrewStill({ settings, hikers }: MinigamePreviewProps) {
   return (
     <StillFrame>
@@ -728,6 +738,7 @@ export const PREVIEWS: Readonly<Record<string, ComponentType<MinigamePreviewProp
   sortResource: SortResourceStill,
   buildTent: BuildTentStill,
   trailCrew: TrailCrewStill,
+  supplyLine: SupplyLineStill,
   logjam: LogjamStill,
   leafSearch: LeafSearchStill,
   pileJump: PileJumpStill,

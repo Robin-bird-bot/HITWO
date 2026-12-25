@@ -2830,6 +2830,27 @@ export const COOP_GAMES: readonly MinigameInfo[] = [
     lineUp: true,
     jobs: (n) => ['AXE', 'PICKAXE', 'BUCKET', 'WHISTLE'].slice(0, n),
   },
+  {
+    id: 'supplyLine',
+    name: 'Supply Line',
+    baseGame: 'Two-Axis Taxi',
+    category: 'together',
+    coop: 'together',
+    players: [COOP_PLAYERS_MIN, COOP_PLAYERS_MAX],
+    online: 'hostWorld',
+    description:
+      'A basket of supplies rides through a canyon to camp, and each player steers only their own directions.',
+    status: 'ready',
+    countIn: true,
+    settings: [TIER, HIKERS],
+    lineUp: true,
+    jobs: (n) =>
+      n === 2
+        ? ['UP AND DOWN', 'LEFT AND RIGHT']
+        : n === 3
+          ? ['UP', 'DOWN', 'LEFT AND RIGHT']
+          : ['UP', 'DOWN', 'LEFT', 'RIGHT'],
+  },
 ];
 
 /** The testing tab's list: each category with its games, in order (empty ones left out). */
