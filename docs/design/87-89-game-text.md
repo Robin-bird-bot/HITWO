@@ -196,6 +196,7 @@ One rule line, first under How to play, tagged `TOGETHER` (Claude's words, in `s
 | Game | Line |
 | --- | --- |
 | Side by side | Everyone plays at once, each with their own hikers. |
+| Hailstorm (96, section 2) | Everyone’s in one clearing at once: protect each other. More players, more hail. |
 | One map (96, section 1) | Everyone plays at once on the same map. The others show faintly. |
 | Watched | You play your own hikers' turns, and watch the others'. |
 | Dodge | Each player has a hiker in the box, all at once. |

@@ -168,8 +168,8 @@ describe('bad shapes and unknown kinds', () => {
 });
 
 describe('the version', () => {
-  it('is 14 (one map in six games), and only the same version matches', () => {
-    expect(PROTOCOL_VERSION).toBe(14);
+  it('is 15 (Hailstorm’s one clearing), and only the same version matches', () => {
+    expect(PROTOCOL_VERSION).toBe(15);
     expect(sameVersion(PROTOCOL_VERSION)).toBe(true);
     expect(sameVersion(PROTOCOL_VERSION + 1)).toBe(false);
     expect(sameVersion(0)).toBe(false);

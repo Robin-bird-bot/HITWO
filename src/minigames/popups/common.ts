@@ -20,6 +20,9 @@ import type {
 const P = BALANCE.minigames.prepare;
 
 export const tierIn = (s: MinigameSettings): Tier => (isTier(s.tier) ? s.tier : 1);
+/** Online, how many players have hikers in it (`withPlayers` says); 1 on one device. */
+export const playersOf = (s: MinigameSettings): number =>
+  typeof s.players === 'number' ? s.players : 1;
 
 /** A number setting, or the tier's value when it's Auto. */
 export const numOr = (s: MinigameSettings, id: string, auto: number): number =>

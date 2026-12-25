@@ -12,7 +12,12 @@
 import { BALANCE } from '../../../config/balance';
 import { SCENE } from '../../../minigames/screen';
 import { BAR_TOP, HUD_BOTTOM } from '../phone/layout';
-import { aimAt, HERO, throwBall, type HailstormState } from '../../../minigames/hailstorm/logic';
+import {
+  aimAt,
+  throwBall,
+  throwerOf,
+  type HailstormState,
+} from '../../../minigames/hailstorm/logic';
 import { AIM_STICK, THROW_BUTTON, type AimBox, type AimPoint } from '../phone/aim';
 import type { PhoneScheme } from '../phone/scheme';
 import { CROSSHAIR } from './hailArt';
@@ -54,10 +59,14 @@ export function aimThrough(
   s: HailstormState,
   mark: AimPoint,
   near: number = BALANCE.phone.aim.hailNearPx,
+  seat = 0,
 ): HailstormState {
-  return Math.hypot(mark.x - HERO.x, mark.y - HERO.y) < near ? s : aimAt(s, mark.x, mark.y);
+  const at = throwerOf(s, seat);
+  return !at || Math.hypot(mark.x - at.x, mark.y - at.y) < near
+    ? s
+    : aimAt(s, mark.x, mark.y, seat);
 }
 
 /** THROW: a snowball through the mark, if the game's wait between throws allows. */
-export const throwThrough = (s: HailstormState, mark: AimPoint): HailstormState =>
-  throwBall(aimThrough(s, mark));
+export const throwThrough = (s: HailstormState, mark: AimPoint, seat = 0): HailstormState =>
+  throwBall(aimThrough(s, mark, undefined, seat), seat);
