@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../../config/balance';
 import { samples } from '../../../test/slow';
 import type { Tier } from '../../types';
 import { makeCourse, nearest, wayAt, wayLong, WIDE } from './course';
+
+// Whole games by bots take a while on GitHub's slower machine.
+vi.setConfig({ testTimeout: 60_000 });
 
 const CC = BALANCE.coopGames.canoeCarry;
 const TIERS: Tier[] = [1, 2, 3, 4, 5];

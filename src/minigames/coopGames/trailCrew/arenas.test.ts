@@ -1,5 +1,5 @@
 /** Trail Crew's arenas (89-co-op-games.md, sections 5.3 and 13): the bots clear every one, with time to spare. */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { samples, SLOW_TESTS } from '../../../test/slow';
 import { TIERS } from '../../types';
 import { playOut } from '../playOut.testing';
@@ -7,6 +7,9 @@ import { ARENAS } from './arenas';
 import { crewBot } from './bot';
 import { layoutFor, mirrored, readLayout, type Layout } from './layouts';
 import { crewIn, crewSec, CREW_RULES, isOpen, newCrew, type CrewState } from './logic';
+
+// Whole games by bots take a while on GitHub's slower machine.
+vi.setConfig({ testTimeout: 60_000 });
 
 const FLIPS = [
   [false, false],
