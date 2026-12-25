@@ -207,14 +207,13 @@ describe('47 section 2: the Fall', () => {
   });
 
   it('a Fall they already have is refreshed, not doubled', () => {
-    const s = opened('falling-rocks', 3);
+    // Tier II: from Tier III its injury clears them first (95, section 2).
+    const s = opened('falling-rocks', 2);
     for (const id of FALLS) addCondition(s, hiker(s, 'birch'), id, 1, 'phases', 'Test');
     const after = run(s, finish({ passed: ['ash'] }));
     const falls = hiker(after, 'birch').conditions.filter((c) => FALLS.includes(c.id));
     expect(falls).toHaveLength(5);
-    expect(falls.filter((c) => c.unit === 'days')).toEqual([
-      expect.objectContaining({ remaining: 1, unit: 'days' }),
-    ]);
+    expect(falls.map((c) => c.remaining).sort()).toEqual([1, 1, 1, 1, 2]);
   });
 
   it('who gets it: Rock Climb’s and Falling Rocks’ failed hikers; Sketchy Bridge’s breaker only', () => {

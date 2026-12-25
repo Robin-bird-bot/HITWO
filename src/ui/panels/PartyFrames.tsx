@@ -31,7 +31,7 @@ import { playerColor } from '../../content/playerColors';
 import { memo, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { sfx } from '../../audio/engine';
 import { BALANCE } from '../../config/balance';
-import { injuryLimit } from '../../config/difficulty';
+import { injuryLimit, injuryRaiseTo } from '../../config/difficulty';
 import { hikerColor } from '../../content/characters';
 import type { PlayerColorId } from '../../content/playerColors';
 import { colorBar } from '../cosmetics/playerColorBar';
@@ -604,7 +604,7 @@ function More({
               type="button"
               className={styles.lastResort}
               onClick={() => onInjure(h.id)}
-              title="Take an injury: every stat below 5 rises to 5."
+              title={`Take an injury: every stat below ${injuryRaiseTo(state)} rises to ${injuryRaiseTo(state)}.`}
             >
               Submit to injury…
             </button>

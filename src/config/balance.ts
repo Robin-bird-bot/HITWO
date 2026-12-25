@@ -872,7 +872,9 @@ export const BALANCE = {
      * opportunity, −[0.1] a starting level, +[0.15] a Nightmare Lands biome;
      * "about" a level within [0.25]. The injuries' marks are the limits' own
      * from before Easy and Medium came down one (82-woods-monster-citro-tub-
-     * and-fixes.md, section 7), so those two score 0.18 and 1.17 now.
+     * and-fixes.md, section 7), so those two scored 0.18 and 1.17. What an
+     * injury brings stats back up to (95, section 1) makes Easy 0.08 and
+     * Hard 2.02.
      */
     hardness: {
       weights: {
@@ -965,6 +967,12 @@ export const BALANCE = {
         startLevel: -0.1,
         /** Each Nightmare Lands biome. */
         nightmareBiome: 0.15,
+        /** What an injury brings stats back up to (95, section 1). TODO(wyatt): 7 −[0.1], 5 +[0.1]. */
+        injuryRaiseTo: [
+          [5, 0.1],
+          [6, 0],
+          [7, -0.1],
+        ] as Marks,
       },
       min: -1,
       max: 3.5,
@@ -1101,8 +1109,6 @@ export const BALANCE = {
   injuries: {
     /** Stats that give an injury when they hit 0 (Wyatt, Nov 5: not Morale, which stops at 0). */
     fromStats: ['energy', 'appetite'] as StatName[],
-    /** Gaining an injury raises each stat below this back up to it. */
-    raiseStatsBelowTo: 5,
     /**
      * Black Diamond's party injuries (59-injuries-slots-and-black-diamond.md,
      * section 3): the party's slots, and how many each new area (or Endless

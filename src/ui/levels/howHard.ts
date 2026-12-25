@@ -90,7 +90,7 @@ export function levelFacts(id: DifficultyId): LevelFacts {
   return {
     tiles: sectionRowsFor(id, BALANCE.trail.middleRows),
     injuries: d.injuryLimit - 1,
-    injuryLine: `The ${nth(d.injuryLimit)} passes them out`,
+    injuryLine: `The ${nth(d.injuryLimit)} passes them out · stats back to ${d.injuryRaiseTo}`,
     challengesOf10: of10,
     challengeWords: of10 >= 10 ? 'Every tile' : `${of10} in 10 tiles`,
     tier,

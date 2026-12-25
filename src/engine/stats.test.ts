@@ -52,13 +52,13 @@ describe('changeStat', () => {
     expect(hiker(s, 'ash').stats.energy).toBe(10);
   });
 
-  it('gives an injury at 0 and raises every stat below 5 to 5', () => {
+  it('gives an injury at 0 and raises every stat below Medium’s 6 to it', () => {
     const s = fixtureGame();
     place(s, 'ash', 'T', { energy: 2, appetite: 1, morale: 7 });
     changeStat(s, hiker(s, 'ash'), 'appetite', -3, 'test');
     const h = hiker(s, 'ash');
     expect(h.injuries).toBe(1);
-    expect(h.stats).toEqual({ energy: 5, appetite: 5, morale: 7 });
+    expect(h.stats).toEqual({ energy: 6, appetite: 6, morale: 7 });
     expect(h.status).toBe('active');
   });
 
@@ -66,11 +66,11 @@ describe('changeStat', () => {
     const s = fixtureGame();
     place(s, 'ash', 'T', { energy: 1, appetite: 1 });
     const h = hiker(s, 'ash');
-    changeStat(s, h, 'energy', -2, 'no sleep'); // 0 → injury → both stats raised to 5
-    changeStat(s, h, 'appetite', -1, 'end of day'); // 5 → 4
+    changeStat(s, h, 'energy', -2, 'no sleep'); // 0 → injury → both stats raised to 6
+    changeStat(s, h, 'appetite', -1, 'end of day'); // 6 → 5
     expect(h.injuries).toBe(1);
-    expect(h.stats.energy).toBe(5);
-    expect(h.stats.appetite).toBe(4);
+    expect(h.stats.energy).toBe(6);
+    expect(h.stats.appetite).toBe(5);
   });
 
   it('stops Morale at 0 with no injury (Wyatt, Nov 5)', () => {

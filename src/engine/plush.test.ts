@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../config/balance';
+import { injuryRaiseTo } from '../config/difficulty';
 import { validateAction } from './applyAction';
 import { moveAllCost, moveCost } from './costs';
 import { makeItem } from './items/make';
@@ -121,8 +122,8 @@ describe('Plush limits', () => {
     setStuffing(s, 1);
     changeStat(s, ash(s), 'energy', -1, 'test');
     expect(ash(s).injuries).toBe(1);
-    expect(ash(s).stats.energy).toBe(BALANCE.injuries.raiseStatsBelowTo);
-    expect(ash(s).stats.appetite).toBe(BALANCE.injuries.raiseStatsBelowTo);
+    expect(ash(s).stats.energy).toBe(injuryRaiseTo(s));
+    expect(ash(s).stats.appetite).toBe(injuryRaiseTo(s));
   });
 });
 

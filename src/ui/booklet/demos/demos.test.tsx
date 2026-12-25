@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import spec78 from '../../../../docs/design/78-the-booklet.md?raw';
 import spec81 from '../../../../docs/design/81-booklet-second-edition.md?raw';
 import { BALANCE } from '../../../config/balance';
+import { injuryRaiseTo } from '../../../config/difficulty';
 import { BOOK_PAGES } from '../../../content/booklet/pages';
 import {
   applyAction,
@@ -337,7 +338,7 @@ describe('81 §7: what the main tap does', () => {
     expect(barLines(s)[0]!.name).toBe('Famished');
     const hurt = lower();
     expect(hurt.injuries).toBe(1);
-    expect(hurt.stats.appetite).toBe(BALANCE.injuries.raiseStatsBelowTo);
+    expect(hurt.stats.appetite).toBe(injuryRaiseTo(s));
   });
 
   it('a still piece can’t be pressed or tabbed to: the day bar’s − would shrink the hike’s', async () => {

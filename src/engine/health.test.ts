@@ -33,11 +33,11 @@ describe('injuries and passing out', () => {
     expect(s.log.find((e) => e.kind === 'passedOut')).toMatchObject({ countdown: N });
   });
 
-  it('injuries stop at the limit, and gaining one raises stats below 5', () => {
+  it('injuries stop at the limit, and gaining one raises stats below Medium’s 6', () => {
     const s = fixtureGame();
     place(s, 'ash', 'T', { energy: 2, appetite: 7, morale: 1 });
     addInjury(s, hiker(s, 'ash'), 'test', { source: { kind: 'other' } });
-    expect(hiker(s, 'ash').stats).toEqual({ energy: 5, appetite: 7, morale: 5 });
+    expect(hiker(s, 'ash').stats).toEqual({ energy: 6, appetite: 7, morale: 6 });
     knockOut(s, 'ash');
     const before = s.log.length;
     addInjury(s, hiker(s, 'ash'), 'one too many', { source: { kind: 'other' } });

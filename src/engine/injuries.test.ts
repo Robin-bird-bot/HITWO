@@ -162,7 +162,7 @@ describe('Black Diamond’s party injuries (59, section 3)', () => {
     addInjury(s, h, 'Falling Rocks', { source: { kind: 'minigame', id: 'fallingRocks' } });
     expect(h.injuries).toBe(0);
     expect(h.status).toBe('active');
-    expect(h.stats.energy).toBe(BALANCE.injuries.raiseStatsBelowTo);
+    expect(h.stats.energy).toBe(DIFFICULTY.blackDiamond.injuryRaiseTo);
     expect(partyFilled(s)).toBe(1);
     expect(s.log.find((e) => e.id >= from && e.kind === 'partyInjury')).toMatchObject({
       hikerId: h.id,

@@ -5,7 +5,7 @@
  * thresholds, and an injury at 0 with the real injury flash.
  */
 import { BALANCE } from '../../../config/balance';
-import { difficultyOf, injuryLimit } from '../../../config/difficulty';
+import { difficultyOf, injuryLimit, injuryRaiseTo } from '../../../config/difficulty';
 import { STAT_NAMES, type GameState } from '../../../engine';
 import { InjuryFlash } from '../../injury/InjuryFlash';
 import { useInjuryFlashQueue } from '../../injury/useInjuryFlash';
@@ -26,8 +26,6 @@ import type { DemoProps } from './index';
 import { useDemoGame } from './kit';
 import styles from './Demos.module.css';
 
-const LINE = BALANCE.injuries.raiseStatsBelowTo;
-
 /** Whether the last tap gave him an injury. */
 const justHurt = (state: GameState): boolean => {
   const last = state.log.findLastIndex((e) => e.kind === 'injury');
@@ -43,6 +41,7 @@ export function BarsDemo({ phone }: DemoProps) {
   const out = wyatt.status !== 'active';
   const lines = barLines(state);
   const limit = injuryLimit(state);
+  const line = injuryRaiseTo(state);
   const change = (stat: (typeof STAT_NAMES)[number], delta: number) =>
     game.dispatch({
       type: 'debug',
@@ -69,7 +68,7 @@ export function BarsDemo({ phone }: DemoProps) {
           {out
             ? 'Wyatt has passed out.'
             : justHurt(state)
-              ? `Injury! Bars below ${LINE} go back up to ${LINE}.`
+              ? `Injury! Bars below ${line} go back up to ${line}.`
               : 'At 0 Energy or Appetite, he gains one.'}
         </p>
       </DemoFact>

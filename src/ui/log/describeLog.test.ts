@@ -100,7 +100,7 @@ describe('trail log sentences', () => {
     place(s0, 'ash', 'L', { energy: 1 });
     const s = run(toNight(s0), { type: 'endPhase' });
     expect(texts(s)).toContain(
-      'Ash took an injury (energy hit 0): 1 of 2. Stats below 5 rise to 5.',
+      'Ash took an injury (energy hit 0): 1 of 2. Stats below 6 rise to 6.',
     );
     // The hike's own limit (Medium's: 2), in both lines.
     pushEvent(s, { kind: 'healed', hikerId: 'ash', healed: 1, injuries: 0, cause: 'Bandages' });

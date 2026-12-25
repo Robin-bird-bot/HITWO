@@ -56,10 +56,10 @@ describe('the pane’s facts, from each level’s settings (section 5.2)', () =>
     expect(DIFFICULTY_IDS.map((id) => f[id]!.tiles)).toEqual([5, 7, 6, 21]);
     expect(DIFFICULTY_IDS.map((id) => f[id]!.injuries)).toEqual([2, 1, 1, 0]);
     expect(DIFFICULTY_IDS.map((id) => f[id]!.injuryLine)).toEqual([
-      'The 3rd passes them out',
-      'The 2nd passes them out',
-      'The 2nd passes them out',
-      'The 1st passes them out',
+      'The 3rd passes them out · stats back to 7',
+      'The 2nd passes them out · stats back to 6',
+      'The 2nd passes them out · stats back to 5',
+      'The 1st passes them out · stats back to 5',
     ]);
     expect(DIFFICULTY_IDS.map((id) => f[id]!.challengeWords)).toEqual([
       '4 in 10 tiles',

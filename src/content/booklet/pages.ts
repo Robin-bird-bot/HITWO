@@ -61,7 +61,7 @@ Try to keep conditions high. Low statuses can hinder or slow a hiker down, and r
 - Appetite {thresholds.hungry} or less: **Hungry**. {thresholds.famished} or less: **Famished**, and the hiker can't move or scavenge.
 
 #### Injuries
-When Energy or Appetite reaches 0, the hiker gains an injury: displayed as an X diamond by their name. Each new injury lifts bars back up to {injuries.raiseTo} so you're not stuck.
+When Energy or Appetite reaches 0, the hiker gains an injury: displayed as an X diamond by their name. An injury clears every bad condition, and stats below {raiseTo.easy} come back up to {raiseTo.easy} ({raiseTo.medium} on Medium, {raiseTo.hard} on Hard and up).
 
 Receiving too many injuries causes a hiker to pass out. The number they can receive varies based on the difficulty: {passOut.easy|nth} injury on Easy, {passOut.medium|nth} on Medium, {passOut.hard|nth} on Hard. Another hiker can carry them, or stay with them. Left alone for {passOut.nights} nights, they leave the hike.
 

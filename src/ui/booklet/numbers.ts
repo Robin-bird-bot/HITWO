@@ -72,7 +72,10 @@ export const BOOK_NUMBERS: Readonly<Record<string, number>> = {
   'thresholds.famished': B.thresholds.famished,
   // Medium's limit, where the words don't name a level.
   'injuries.passOut': DIFFICULTY.medium.injuryLimit,
-  'injuries.raiseTo': B.injuries.raiseStatsBelowTo,
+  // What an injury brings stats back up to, by level (95, section 1).
+  'raiseTo.easy': DIFFICULTY.easy.injuryRaiseTo,
+  'raiseTo.medium': DIFFICULTY.medium.injuryRaiseTo,
+  'raiseTo.hard': DIFFICULTY.hard.injuryRaiseTo,
   // Each level's: the injury that passes a hiker out.
   'passOut.easy': DIFFICULTY.easy.injuryLimit,
   'passOut.medium': DIFFICULTY.medium.injuryLimit,

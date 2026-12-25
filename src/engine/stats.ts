@@ -5,7 +5,8 @@
  *   (positive conditions can push past it in Phase 6; a stat already above
  *   it isn't pulled back down by a gain).
  * - Energy or Appetite reaching 0 gives an injury. Morale just stops at 0
- *   (Wyatt, Nov 5). Gaining an injury raises every stat below 5 back up to 5.
+ *   (Wyatt, Nov 5). Gaining an injury clears every bad condition and raises
+ *   every stat below the level's number back up to it (95, sections 1 and 2).
  * - The level's injury (`injuryLimit`) makes the hiker pass out (src/engine/health.ts). Injuries
  *   stop there. Curing one below 3 wakes them.
  * - Changes resolve one at a time: each finishes, injury included, before the
@@ -13,7 +14,7 @@
  */
 import { scoreInjury } from './score';
 import { BALANCE } from '../config/balance';
-import { injuryLimit } from '../config/difficulty';
+import { injuryLimit, injuryRaiseTo } from '../config/difficulty';
 import {
   adjustStatChange,
   blocksInjury,
@@ -22,6 +23,7 @@ import {
   gainRedirect,
   statMaxModifiers,
 } from './effects';
+import { negativeConditions, removeCondition } from './conditions';
 import { passOut, wakeUp } from './health';
 import { fillPartySlot, partyInjuriesFull } from './injuries';
 import { pushEvent } from './log';
@@ -186,9 +188,9 @@ export function addInjury(
   if (!chosen && blocksInjury(state, hiker, cause)) return;
   scoreInjury(state, hiker.id);
   // Black Diamond (59, section 3): an empty party slot takes it instead, and
-  // the hiker's injuries don't change. Their low stats still come up.
+  // the hiker's injuries don't change. They still recover as from any injury.
   if (fillPartySlot(state, hiker, cause, source)) {
-    raiseLowStats(state, hiker);
+    recoverFromInjury(state, hiker);
     return;
   }
   hiker.injuries = Math.min(hiker.injuries + 1, limit);
@@ -203,19 +205,32 @@ export function addInjury(
 
   // The level's injury passes them out (54, section 4); injuries stop there.
   if (hiker.injuries >= limit) passOut(state, hiker, { cause, source });
-  raiseLowStats(state, hiker);
+  recoverFromInjury(state, hiker);
 }
 
-/** An injury raises every stat below the line back up to it. */
-function raiseLowStats(state: GameState, hiker: Hiker): void {
-  const floor = BALANCE.injuries.raiseStatsBelowTo;
+/**
+ * What every injury leaves behind (95-injuries-and-cash-out.md, sections 1
+ * and 2): the bad conditions all go first, so nothing they did (Dejected's
+ * cap, Burning's lower maximum) holds the stats down, then every stat below
+ * the level's line comes back up to it, never past its maximum.
+ */
+function recoverFromInjury(state: GameState, hiker: Hiker): void {
+  for (const c of negativeConditions(hiker)) removeCondition(state, hiker, c.id);
+  const line = injuryRaiseTo(state);
   for (const stat of STAT_NAMES) {
     const from = hiker.stats[stat];
-    if (from >= floor) continue;
-    hiker.stats[stat] = floor;
-    pushEvent(state, { kind: 'stat', hikerId: hiker.id, stat, from, to: floor, cause: 'injury' });
+    const to = Math.min(line, raiseCeiling(state, hiker, stat));
+    if (from >= to) continue;
+    hiker.stats[stat] = to;
+    pushEvent(state, { kind: 'stat', hikerId: hiker.id, stat, from, to, cause: 'injury' });
   }
 }
+
+/** A stat's maximum; a Plush hiker's Energy and Appetite are one bar, so the lower of the two. */
+const raiseCeiling = (state: GameState, hiker: Hiker, stat: StatName): number =>
+  isStuffing(hiker, stat)
+    ? Math.min(statMax(state, hiker, 'energy'), statMax(state, hiker, 'appetite'))
+    : statMax(state, hiker, stat);
 
 /** Cures up to `n` injuries. A passed-out hiker who drops below the line wakes up. */
 export function cureInjuries(state: GameState, hiker: Hiker, n: number, cause: string): void {
