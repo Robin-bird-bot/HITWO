@@ -15,6 +15,8 @@ import { BALANCE } from '../../../config/balance';
 import { GAME, SCENE } from '../../../minigames/screen';
 import { useJoysticks, useStickSize, stickScale } from '../../app/device';
 import { TriText } from '../../icons/Tri';
+import type { SideButtons } from '../gpsStop';
+import { PracticeStrip } from '../PracticeStrip';
 import { FadeIn } from '../../loading/FadeIn';
 import { usePhoneChoice } from './choice';
 import { phoneLayout, type Strip } from './layout';
@@ -68,12 +70,15 @@ export function PhoneControls({
 export function PhoneGameLayer({
   children,
   onStop,
+  sides,
   corner,
 }: {
   /** The game screen, laid out at 1280 × 960. */
   children: ReactNode;
   /** The Gallery: a STOP at the top of the right strip (the GPS's side buttons on a computer). */
   onStop?: (() => void) | undefined;
+  /** A practice's RESTART and EXIT, in STOP's place (94-practice-postcards-and-version.md, section 2.2). */
+  sides?: SideButtons | undefined;
   /** Online: how the other players are doing, at the top of the right strip (88, section 4). */
   corner?: ReactNode;
 }) {
@@ -101,6 +106,7 @@ export function PhoneGameLayer({
       style={{ left: s.usable.x, top: s.usable.y, width: s.usable.w, height: s.usable.h }}
       {...touch}
     >
+      {side === 'left' && sides && <PracticeStrip left={sides.left} beside />}
       {side === 'left' && hint && (
         <p className={styles.hint} style={{ fontSize: BALANCE.phone.hintPx }}>
           <TriText text={hint} />
@@ -110,6 +116,22 @@ export function PhoneGameLayer({
         <button type="button" className={styles.stop} data-sound="ui.cancel" onClick={onStop}>
           STOP
         </button>
+      )}
+      {side === 'right' && sides && (
+        <span className={styles.sides}>
+          {[sides.top, sides.bottom].map(({ label, onPress }, k) => (
+            <button
+              key={label}
+              type="button"
+              className={styles.stop}
+              disabled={!onPress}
+              data-sound={k === 0 ? 'confirm' : 'ui.cancel'}
+              onClick={() => onPress?.()}
+            >
+              {label}
+            </button>
+          ))}
+        </span>
       )}
       {side === 'right' && corner}
       <div className={styles.controls}>

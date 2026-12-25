@@ -90,7 +90,8 @@ export interface MgHike {
  * hikers are doing (section 4), a watched game's state (section 5), what a
  * player did in a game everyone's in (`act`, to the host only), the host's
  * word on it (`did`), what its game comes to now and then (`check`), its whole
- * game (`world`), and a device that's off or just back asking for it (`hello`).
+ * game (`world`), a device that's off or just back asking for it (`hello`),
+ * and whether a player is practicing in the pop-up (`practice`; 94, section 2.5).
  */
 export const LIVE_KINDS = [
   'pos',
@@ -101,6 +102,7 @@ export const LIVE_KINDS = [
   'check',
   'world',
   'hello',
+  'practice',
 ] as const;
 export type LiveKind = (typeof LIVE_KINDS)[number];
 

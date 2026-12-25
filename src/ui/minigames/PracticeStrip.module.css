@@ -1,0 +1,41 @@
+/* PRACTICE, over the top left of the game, clear of its top bar (94-practice-postcards-and-version.md, section 2.2). */
+.strip {
+  position: absolute;
+  left: 26px;
+  top: 4px;
+  z-index: 40;
+  margin: 0;
+  padding: 0 14px;
+  border-radius: 5px;
+  background: rgba(29, 41, 24, 0.94);
+  color: #d3dfaf;
+  font: 400 14px/28px var(--font-pixel);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* A phone: in the left strip, over the hint. */
+.beside {
+  margin: 0 0 10px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: #1d2918;
+  color: #d3dfaf;
+  font: 400 13px/1.35 var(--font-pixel);
+  letter-spacing: 0.06em;
+  text-align: center;
+  pointer-events: none;
+}
+
+.strip b,
+.beside b {
+  color: #e9b44c;
+  font-size: 17px;
+  font-weight: normal;
+}
+
+.beside b {
+  display: block;
+  font-size: 14px;
+}

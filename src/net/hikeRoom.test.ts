@@ -521,6 +521,20 @@ describe('88 section 1: a minigame, host-run', () => {
     expect(heard[2]!.sort()).toEqual([zero, first]);
   });
 
+  it('a player says they’re practicing before anyone’s READY (94, section 2.5)', async () => {
+    const { all, host, one } = await hike([0, 0, 1, 2], landed('bee-attack', [0, 0, 1, 2]));
+    const heard: string[][] = all.map(() => []);
+    all.forEach((d, i) =>
+      d.room.mg.onLive((kind, data, seat) =>
+        heard[i]!.push(`${seat} ${kind} ${JSON.stringify(data)}`),
+      ),
+    );
+    expect(host.room.mg.get()).toBeNull();
+    one.room.mg.live('practice', { on: true });
+    await wait();
+    expect(heard).toEqual([['1 practice {"on":true}'], [], ['1 practice {"on":true}']]);
+  });
+
   it('two devices play Dodge, and each sees the other’s hiker where they are', async () => {
     const { host, one } = await hike([0, 0, 1, 1], bees());
     await goes(host, one);

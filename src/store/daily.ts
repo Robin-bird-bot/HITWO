@@ -329,10 +329,12 @@ export const ownRules = (theme: DailyTheme): DailyRuleId[] =>
 
 /**
  * The level's dials (4.6): Very Hard is Hard's with tiers +1 and an injury
- * less. Every daily's injuries bring stats back up as Medium's do (95, section 1).
+ * less. Every daily's injuries bring stats back up as Medium's do (95, section
+ * 1), and it has Medium's practices (94, section 2.4).
  */
 export function dailyDials(level: DailyLevel): CustomDials {
-  const asMedium = { injuryRaiseTo: DIFFICULTY.medium.injuryRaiseTo };
+  const { injuryRaiseTo, practices } = DIFFICULTY.medium;
+  const asMedium = { injuryRaiseTo, practices };
   if (level !== 'veryHard') return { ...levelDials(level), ...asMedium };
   const d = levelDials('hard');
   return {

@@ -210,12 +210,26 @@
 }
 
 /* Black Diamond's start (56, section 17.1): in green, under the facts. */
+.under {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 26px;
+  margin-top: 11px;
+}
 .startLine {
-  margin: 12px 0 0;
+  margin: 0;
   font: 400 14px var(--font-pixel);
   letter-spacing: 1.5px;
   color: #3f8a5c;
   text-align: center;
+}
+
+/* How often a challenge can be practiced (94-practice-postcards-and-version.md, section 2.4). */
+.practiceLine {
+  margin: 0;
+  color: #6b5c45;
+  font: 500 15px/17px var(--font-body);
 }
 
 .added {
@@ -301,8 +315,8 @@
 
 .tracker {
   position: relative;
-  /* Shorter since Black Diamond's added list grew (56, section 17.1), so the foot stays in the pane. */
-  height: 178px;
+  /* Shorter since Black Diamond's added list grew (56, section 17.1; 94 and 95's lines), so the foot stays in the pane. */
+  height: 158px;
   padding: 14px 18px;
   border: 3px solid #2b2520;
   border-radius: 6px;
@@ -360,7 +374,7 @@
 }
 
 .locked {
-  height: 178px;
+  height: 158px;
   display: flex;
   flex-direction: column;
   align-items: center;

@@ -14,6 +14,9 @@
  * `#debug-minigame?game=creepyStation&tier=2&seed=4&lit=1`. `&coop=1`: pass
  * and play (72-pass-and-play.md, section 7.4), through its pop-up like
  * `&popup=1`, with two pretend players (the first two hikers are player 1's).
+ * `&practice=any` (or 3, 1, 0): the pop-up as a hike has it, with this many
+ * practices from its demo (94-practice-postcards-and-version.md, section 2);
+ * `&id=` names the challenge whose count it keeps.
  * `&redraw=1`: everything redraws twice a second, as an online hike's screen
  * does with its ping and the answer, so a wait a redraw starts over never runs
  * out here either (93-co-op-continue-and-resume.md, section 1.4).
@@ -49,6 +52,8 @@ const NOT_SETTINGS = [
   'popup',
   'coop',
   'redraw',
+  'practice',
+  'id',
 ];
 
 /** `&redraw=1`: how often everything redraws, ms (online: the ping, then its answer). */
@@ -87,7 +92,8 @@ export function DebugMinigame({ hash }: { hash: string }) {
     hikers: ids,
   };
   const coopOn = p.get('coop') === '1';
-  if (p.get('popup') === '1' || coopOn) {
+  const practiceParam = p.get('practice');
+  if (p.get('popup') === '1' || coopOn || practiceParam !== null) {
     const challenge = challengeFor(info, settings);
     if (!challenge) return <p style={{ color: '#fff' }}>No pop-up for “{id}”.</p>;
     const made = testHikers(ids, 'madeUp');
@@ -102,10 +108,23 @@ export function DebugMinigame({ hash }: { hash: string }) {
             hikers={pretendHikers(made, coop)}
             {...(coop ? { coop } : {})}
             settings={settings}
-            testMode
-            onBack={() => {
-              window.location.hash = '';
-            }}
+            {...(practiceParam === null
+              ? {
+                  testMode: true,
+                  onBack: () => {
+                    window.location.hash = '';
+                  },
+                }
+              : {
+                  practices: {
+                    id: `debug:${p.get('id') ?? id}`,
+                    limit: practiceParam === 'any' ? null : Number(practiceParam),
+                  },
+                  onFinish: (r: MinigameResult) => {
+                    setDone(r);
+                    window.location.hash = '';
+                  },
+                })}
           />
         </DemoContext.Provider>
       </Stage>

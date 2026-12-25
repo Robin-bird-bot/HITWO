@@ -29,6 +29,12 @@
  * testing and Play again, and nothing is saved anywhere but the tab's own
  * settings: the flow never touches the game store.
  *
+ * Practice (94-practice-postcards-and-version.md, section 2): in a hike, a
+ * click on the demo plays the game with what's in Prepare right now, and
+ * nothing about it counts: no result, nothing spent, another seed each time.
+ * RESTART and EXIT are the TrailMate's side buttons, and its end goes back to
+ * the pop-up as it was.
+ *
  * The crash guard (68-hike-lag-and-crashes.md, section 5): in a hike, the
  * busy marker is kept from the pop-up to the end. After a crash on this
  * challenge, the demo holds one still frame until PLAY; twice in a row, it
@@ -55,11 +61,13 @@ import type { ClockIntro } from './AbundanceClock';
 import { ChallengePopup } from './ChallengePopup';
 import { DemoRunner } from './DemoRunner';
 import { gpsTurned, type Rect } from './gpsLayout';
-import { flowSteps, stopFor, type FlowStage } from './gpsStop';
-import { PartyGps } from './PartyGps';
+import { flowSteps, stopFor, type FlowStage, type SideButtons } from './gpsStop';
+import { PartyGps, type DemoPractice } from './PartyGps';
 import type { ChangesByHiker } from './EndScreen';
 import { PlayStage } from './PlayStage';
 import { PhoneGameLayer } from './phone';
+import { EXIT, practiceLabel, RESTART } from './practiceWords';
+import { usePractice, type PracticeLimit } from './usePractice';
 import { useIsPhone } from '../app/device';
 import { useBusy } from '../app/busyMarker';
 import styles from './MinigameFlow.module.css';
@@ -90,6 +98,7 @@ export function MinigameFlow({
   onPass,
   onPlaying,
   straight,
+  practices,
 }: {
   challenge: MinigameChallenge;
   hikers: readonly MinigameHiker[];
@@ -123,6 +132,8 @@ export function MinigameFlow({
   onPlaying?(playing: boolean): void;
   /** No pop-up: straight into the game, with the Abundance bar becoming its clock. */
   straight?: ClockIntro;
+  /** A hike's challenge: how often it can be practiced first. */
+  practices?: PracticeLimit;
 }) {
   const fit = useStage();
   const phone = useIsPhone();
@@ -154,6 +165,35 @@ export function MinigameFlow({
     mods,
   });
 
+  // Practice: never in test mode (START is already a free try), nor for the Woods Monster (no pop-up).
+  const practice = usePractice(testMode || straight ? undefined : practices, seed);
+  /** The TrailMate turns sideways, powers on and plays. */
+  const turnOn = () => {
+    setMoved(true);
+    // A computer turns the TrailMate first; a phone goes straight to playing (63, section 8).
+    const steps = flowSteps(phone);
+    setStage(steps.play);
+    // The party GPS powers on (the game counts itself in as it starts: PlayStage).
+    sfx('chal.start');
+    if (steps.playingAfterMs > 0) later(steps.playingAfterMs, () => setStage('playing'));
+  };
+  /** And back upright, in the pop-up. */
+  const turnBack = (back: () => void) => {
+    const steps = flowSteps(phone);
+    // A computer turns the TrailMate back first; a phone is back at once (63, section 8).
+    if (steps.popupAfterMs > 0) {
+      setStage(steps.end);
+      later(steps.popupAfterMs, back);
+    } else back();
+  };
+  const startPractice = () => {
+    if (stage === 'popup' && !result && !skip && practice.open()) turnOn();
+  };
+  const exitPractice = () => {
+    practice.close();
+    turnBack(() => setStage('popup'));
+  };
+
   const start = () => {
     if (stage !== 'popup') return;
     if (!testMode) {
@@ -166,13 +206,7 @@ export function MinigameFlow({
       return;
     }
     setResult(undefined);
-    setMoved(true);
-    // A computer turns the TrailMate first; a phone goes straight to playing (63, section 8).
-    const steps = flowSteps(phone);
-    setStage(steps.play);
-    // The party GPS powers on (the game counts itself in as it starts: PlayStage).
-    sfx('chal.start');
-    if (steps.playingAfterMs > 0) later(steps.playingAfterMs, () => setStage('playing'));
+    turnOn();
   };
   const done = (r: MinigameResult) => {
     if (straight) {
@@ -180,17 +214,11 @@ export function MinigameFlow({
       return;
     }
     setResult(r);
-    const steps = flowSteps(phone);
-    const back = () => {
+    turnBack(() => {
       setStage('popup');
       // The next play is a new run: a new seed (and version).
       setSeed(newSeed());
-    };
-    // A computer turns the TrailMate back first; a phone is back at once (63, section 8).
-    if (steps.popupAfterMs > 0) {
-      setStage(steps.end);
-      later(steps.popupAfterMs, back);
-    } else back();
+    });
   };
   const playAgain = () => {
     setResult(undefined);
@@ -222,7 +250,27 @@ export function MinigameFlow({
 
   const turned = stage === 'turning' || stage === 'playing';
   const playStage =
-    stage === 'playing' && info ? (
+    stage === 'playing' && info && practice.on ? (
+      // Practice: no handoffs in pass and play, and nothing it does reaches the hike.
+      <PlayStage
+        key={`practice-${practice.on.n}`}
+        info={info}
+        settings={prepared}
+        hikers={hikers}
+        seed={practice.seed}
+        practice={{
+          left: practice.left,
+          order: practice.on.order,
+          sitting: practice.on.sitting,
+          onLined: practice.lined,
+          onBegan: practice.began,
+          onOver: practice.over,
+          onAgain: practice.canRestart ? practice.again : null,
+          onBack: exitPractice,
+        }}
+        onDone={() => {}}
+      />
+    ) : stage === 'playing' && info ? (
       <PlayStage
         key={seed}
         info={info}
@@ -247,6 +295,20 @@ export function MinigameFlow({
         still={skip || lightDemo === 'still'}
       />
     );
+  // The demo starts a practice when it's clicked, until the challenge has been played.
+  const demoPractice: DemoPractice | undefined =
+    practice.has && info && demo && !skip && !result
+      ? { label: practiceLabel(info.name), left: practice.left, onStart: startPractice }
+      : undefined;
+  // RESTART and EXIT, from Line up to its end screen, which has its own two buttons (94, section 2.2).
+  const sides: SideButtons | undefined =
+    stage === 'playing' && practice.on && !practice.on.over
+      ? {
+          top: { label: RESTART, onPress: practice.canRestart ? practice.again : null },
+          bottom: { label: EXIT, onPress: exitPractice },
+          left: practice.left,
+        }
+      : undefined;
   // The pop-up's minigame preview is a TrailMate screen: it hums (36-phase-12b.md, section 3).
   useTmHum(stage === 'popup');
   // The music (32-audio-system.md, section 5): the game's piece under the
@@ -300,13 +362,15 @@ export function MinigameFlow({
           {...(backLabel ? { backLabel } : {})}
           onPlayAgain={playAgain}
           onContinue={() => result && onFinish?.(result, spentRef.current, skip)}
-          {...(phone ? { demo: stage === 'popup' ? demo : null } : {})}
+          {...(phone ? { demo: stage === 'popup' ? demo : null, practice: demoPractice } : {})}
         />
       )}
       {/* Phone mode: the game on the phone layer, no GPS (60, section 5). PLAY goes
           straight to playing there, so the layer opens with the game in it (63, section 8). */}
       {phone && turned && (
-        <PhoneGameLayer {...stopFor(testMode, stage, onStop)}>{playStage}</PhoneGameLayer>
+        <PhoneGameLayer {...stopFor(testMode, stage, onStop)} sides={sides}>
+          {playStage}
+        </PhoneGameLayer>
       )}
       {!phone && (slot || straight) && (
         <PartyGps
@@ -320,6 +384,8 @@ export function MinigameFlow({
           playing={stage === 'playing'}
           skipped={skip}
           {...stopFor(testMode, stage, onStop)}
+          sides={sides}
+          practice={stage === 'popup' ? demoPractice : undefined}
           content={playStage ?? demo}
         />
       )}

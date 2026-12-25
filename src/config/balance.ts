@@ -973,6 +973,13 @@ export const BALANCE = {
           [6, 0],
           [7, -0.1],
         ] as Marks,
+        /** Practices a challenge (94, section 2.4). TODO(wyatt): none +[0.1], 1 +[0.05], no limit −[0.05]. */
+        practices: [
+          [0, 0.1],
+          [1, 0.05],
+          [3, 0],
+        ] as Marks,
+        practicesNoLimit: -0.05,
       },
       min: -1,
       max: 3.5,

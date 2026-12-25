@@ -378,6 +378,16 @@ button.playerChip:focus-visible {
   white-space: nowrap;
 }
 
+/* MOM IS PRACTICING (94-practice-postcards-and-version.md, section 2.5). */
+.stripPractice {
+  padding: 0 4px;
+  color: #e9b44c;
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
 .asks {
   position: absolute;
   left: 50%;

@@ -102,6 +102,24 @@
   letter-spacing: 0.12em;
 }
 
+/* A practice's RESTART and EXIT, one over the other in the same place. */
+.sides {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sides .stop {
+  min-height: 48px;
+  border-color: #f2b950;
+  font-size: 13px;
+}
+
+.sides .stop:disabled {
+  border-color: #4a5344;
+  color: #8d8a7c;
+}
+
 /* --- The stick ---------------------------------------------------------- */
 
 .stickBox {

@@ -68,6 +68,13 @@ describe('the pane’s facts, from each level’s settings (section 5.2)', () =>
       'Every tile',
     ]);
     expect(DIFFICULTY_IDS.map((id) => f[id]!.challengesOf10)).toEqual([4, 5, 7, 10]);
+    // How often a challenge's minigame can be practiced (94, section 2.4).
+    expect(DIFFICULTY_IDS.map((id) => f[id]!.practiceLine)).toEqual([
+      'Practice: as often as you like',
+      'Practice: 3 tries a challenge',
+      'Practice: 1 try a challenge',
+      'No practice',
+    ]);
     // Biome 1's usual tier after the offset: Easy I, Medium I, Hard II, Black Diamond III (then IV, V).
     expect(DIFFICULTY_IDS.map((id) => f[id]!.tier)).toEqual([1, 1, 2, 3]);
     expect(DIFFICULTY_IDS.map((id) => f[id]!.choosesLength)).toEqual([true, true, false, false]);

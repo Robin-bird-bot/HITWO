@@ -79,6 +79,20 @@ describe('the CONTINUE strip', () => {
     );
   });
 
+  it('says who’s practicing first, in place of waiting for them (94, section 2.5)', () => {
+    const off = (name: string) => ({ ...chip(name, false, false), practicing: true });
+    const ana = chip('Ana', true, true);
+    const one = words(draw(<ReadyStrip chips={[ana, off('Bo')]} />));
+    expect(one).toContain('BO IS PRACTICING');
+    expect(one).not.toContain('Waiting');
+    const two = words(draw(<ReadyStrip chips={[ana, off('Bo'), off('Cy')]} />));
+    expect(two).toContain('BO AND CY ARE PRACTICING');
+    // Not to the one who is.
+    expect(
+      words(draw(<ReadyStrip chips={[{ ...off('Ana'), me: true }, chip('Bo', true, false)]} />)),
+    ).not.toContain('PRACTICING');
+  });
+
   it('sits clear of the map tools on the trail, and of the packs at a station', () => {
     const chips = [chip('Ana', true, true), chip('Bo', false, false)];
     expect(draw(<ReadyStrip chips={chips} />)).toContain('data-raised');

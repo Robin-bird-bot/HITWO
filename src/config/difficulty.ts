@@ -103,6 +103,12 @@ export interface DifficultySettings {
    */
   injuryRaiseTo: number;
   /**
+   * How many times each challenge's minigame can be played for practice from
+   * its pop-up (94-practice-postcards-and-version.md, section 2.4; Wyatt, Dec
+   * 25): Easy no limit (null), Medium 3, Hard 1, Black Diamond none.
+   */
+  practices: number | null;
+  /**
    * Black Diamond's party injuries (59-injuries-slots-and-black-diamond.md,
    * section 3): the party shares `slots` injuries before a hiker takes one,
    * and each new area empties `backEachArea`. Null: none (every other level,
@@ -159,6 +165,7 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
     merchantEachBiome: true,
     injuryLimit: 3,
     injuryRaiseTo: 7,
+    practices: null,
     partyInjuries: null,
     storm: 'off',
     stormFastLastThird: false,
@@ -191,6 +198,7 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
     merchantEachBiome: true,
     injuryLimit: 2,
     injuryRaiseTo: 6,
+    practices: 3,
     partyInjuries: null,
     storm: 'off',
     stormFastLastThird: false,
@@ -226,6 +234,7 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
     merchantEachBiome: true,
     injuryLimit: 2,
     injuryRaiseTo: 5,
+    practices: 1,
     partyInjuries: null,
     storm: 'lastBiome',
     stormFastLastThird: false,
@@ -268,6 +277,7 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
     merchantEachBiome: false,
     injuryLimit: 1,
     injuryRaiseTo: 5,
+    practices: 0,
     partyInjuries: BALANCE.injuries.party,
     storm: 'everyBiome',
     stormFastLastThird: true,
@@ -392,6 +402,9 @@ export const injuryLimit = (state: LevelView): number => difficultyOf(state).inj
 
 /** An injury brings stats below this back up to it on this hike (95, section 1). */
 export const injuryRaiseTo = (state: LevelView): number => difficultyOf(state).injuryRaiseTo;
+
+/** How many practices each challenge has on this hike; null is no limit (94, section 2.4). */
+export const practicesOf = (state: LevelView): number | null => difficultyOf(state).practices;
 
 /**
  * The packing machine's picks at this level (or a Custom hike's dials: 56,

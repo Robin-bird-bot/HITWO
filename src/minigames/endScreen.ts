@@ -17,6 +17,14 @@ export const endPassed = (r: MinigameResult): boolean => r.safe.length > 0;
 /** An opportunity game's result: what each hiker won, nobody failed (47, section 5.5). */
 export const isOpportunity = (r: MinigameResult): boolean => !!r.wins;
 
+/** A practice passed: as the challenge would, or, in an opportunity, if anyone would have won something. */
+export const practicePassed = (r: MinigameResult): boolean =>
+  r.wins ? Object.values(r.wins).some(wonAnything) : endPassed(r);
+
+/** Whether this hiker's line in a practice says PASSED (94, section 2.3). */
+export const practiceRowPassed = (r: MinigameResult, id: string): boolean =>
+  r.wins ? wonAnything(r.wins[id]) : !r.hit.some((h) => h.hikerId === id);
+
 /** "CHALLENGE PASSED" or "CHALLENGE FAILED"; for an opportunity, "WINNINGS!" or "NO LUCK". */
 export function endTitle(r: MinigameResult): string {
   if (r.wins) return Object.values(r.wins).some(wonAnything) ? 'WINNINGS!' : 'NO LUCK';
@@ -78,8 +86,11 @@ export function tileLine(r: MinigameResult, thing: TileThing): string | null {
 /** How the end screen comes in: red drips (failed), a clock wipe (passed), or a crossfade (reduced motion). */
 export type EndTransition = 'drips' | 'wipe' | 'fade';
 
-export const endTransition = (r: MinigameResult, reducedMotion: boolean): EndTransition =>
-  reducedMotion ? 'fade' : endPassed(r) ? 'wipe' : 'drips';
+export const endTransition = (
+  r: MinigameResult,
+  reducedMotion: boolean,
+  passed: boolean = endPassed(r),
+): EndTransition => (reducedMotion ? 'fade' : passed ? 'wipe' : 'drips');
 
 /** How long the transition takes, until the end screen is fully in. */
 export const transitionSec = (tr: EndTransition): number =>
