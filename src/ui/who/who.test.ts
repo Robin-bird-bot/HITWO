@@ -18,7 +18,8 @@ import {
   sealColor,
   whenWords,
 } from './passWords';
-import { NewPassCard, TrailPassCard } from './TrailPassCard';
+import { favoriteHikerIds, readyHikerIds } from '../../content/hikerLocks';
+import { HikerGrid, NewPassCard, TrailPassCard } from './TrailPassCard';
 import {
   adjustFilter,
   flashDoneAt,
@@ -41,6 +42,41 @@ function pass(over: Partial<TrailPass> = {}): TrailPass {
   if (!made.ok) throw new Error(made.error);
   return { ...made.pass, ...over };
 }
+
+describe('46 section 2.4: the favorite hiker', () => {
+  const grid = (unlocked: string[], picked = 'finn') =>
+    renderToStaticMarkup(
+      createElement(HikerGrid, {
+        ids: favoriteHikerIds(unlocked),
+        picked,
+        color: '#2B6CB0',
+        onPick: () => {},
+        onClose: () => {},
+      }),
+    );
+  const LOCKED = readyHikerIds().filter((id) => !BALANCE.keys.openFromStart.includes(id));
+
+  it('is one of the hikers this pass has: the ten from the start, and any unlocked', () => {
+    expect([...favoriteHikerIds()].sort()).toEqual([...BALANCE.keys.openFromStart].sort());
+    const [one, two] = LOCKED as [string, string];
+    expect(favoriteHikerIds([one])).toContain(one);
+    expect(favoriteHikerIds([one])).not.toContain(two);
+    expect(grid([]).match(/role="radio"/g)).toHaveLength(BALANCE.keys.openFromStart.length);
+  });
+
+  it('shows nobody the pass hasn’t unlocked, and says they’ll come', () => {
+    const html = grid([]);
+    for (const id of LOCKED) expect(html).not.toContain(`src="${portraitSrc(id)}"`);
+    expect(html).toContain('Hikers you unlock show up here.');
+    // An older pass’s photo of a Locked hiker stays on the pass, not in the picker.
+    expect(grid([], LOCKED[0])).not.toContain('aria-checked="true"');
+  });
+
+  it('with everyone unlocked, everyone’s there and the line is gone', () => {
+    expect(favoriteHikerIds(LOCKED)).toEqual(readyHikerIds());
+    expect(grid(LOCKED)).not.toContain('Hikers you unlock');
+  });
+});
 
 describe('46 section 2.3: a trail pass’s words', () => {
   it('says when it was last hiked', () => {

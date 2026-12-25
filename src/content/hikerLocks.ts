@@ -29,7 +29,15 @@ export function lockOf(id: string, unlocked: readonly string[], dev: boolean): H
 export const openHikerIds = (unlocked: readonly string[], dev: boolean): string[] =>
   ROSTER.filter((h) => lockOf(h.id, unlocked, dev) === 'open').map((h) => h.id);
 
-/** Every hiker who isn't WIP (open or Locked), in roster order: a pass's favorite can be any of them. */
+/**
+ * Who a pass can have as its favorite, the photo on it: only the hikers it has
+ * open, so the picker never shows one still to be found (Wyatt, Dec 25). Dev
+ * mode shows no more. A new pass has the ten from the start.
+ */
+export const favoriteHikerIds = (unlocked: readonly string[] = []): string[] =>
+  openHikerIds(unlocked, false);
+
+/** Every hiker who isn't WIP (open or Locked), in roster order. */
 export const readyHikerIds = (): string[] => ROSTER.filter((h) => !h.wip).map((h) => h.id);
 
 /** Can a key open this hiker? Only a Locked one. */
