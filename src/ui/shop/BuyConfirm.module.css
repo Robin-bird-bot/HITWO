@@ -66,6 +66,17 @@
   background: #fff6e4;
 }
 
+/* Two prices: their words take two lines, and the cap keeps its size beside them. */
+.buttons[data-two] .buy {
+  padding: 5px 12px;
+  font-size: 17px;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.buttons[data-two] .buy > :first-child {
+  flex: none;
+}
+
 .buy:hover:not(:disabled),
 .buy:focus-visible,
 .cancel:hover,
