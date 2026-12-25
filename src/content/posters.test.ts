@@ -9,6 +9,8 @@ import { POSTER_KEYS, posterKeyOf, versionKey } from './posters';
 
 const onDisk = Object.keys(import.meta.glob('../../public/assets/posters/*.webp'))
   .map((p) => p.replace(/^.*\/posters\//, '').replace(/\.webp$/, ''))
+  // The Woods Monster's two stand-ins are listed with the rest of spec 91 (section 4.2).
+  .filter((key) => !key.startsWith('woods-monster'))
   .sort();
 
 const card = (id: string) => CARDS[id] as ChallengeDef;
@@ -24,6 +26,7 @@ describe('49 section 8.1: the posters', () => {
   it('has a 400 × 600 thumb for every poster, and nothing else in thumb/ (71, section 2)', () => {
     const thumbs = Object.keys(import.meta.glob('../../public/assets/posters/thumb/*.webp'))
       .map((p) => p.replace(/^.*\/thumb\//, '').replace(/\.webp$/, ''))
+      .filter((key) => !key.startsWith('woods-monster'))
       .sort();
     expect(thumbs).toEqual([...POSTER_KEYS].sort());
   });

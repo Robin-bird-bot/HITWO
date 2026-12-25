@@ -1,6 +1,11 @@
 // ===================== THE PAGE =====================
 const GAMES = [
   {
+    id: 'lobby', name: 'The Trailhead (lobby)', tag: 'new', play: true, thumb: 'img/thumb-lobby.webp',
+    one: 'Where players wait while the others join: walk around, kick the pinecone, roast a marshmallow, ring the bell, skip stones. Your tent has your color and the Trading Post; the board has the hike’s settings. Stand under the arch when you’re ready.',
+    meta: "Wyatt's idea, Dec 24 · spec 87 · the room before a hike",
+  },
+  {
     id: 'sort', name: 'Sort Resource', tag: 'new', play: true, thumb: 'img/thumb-sort.webp',
     one: "Your field notes only make sense with everyone else's. Tools show what eyes can't: a pipette, a magnifying glass, a UV lamp, a scale.",
     meta: "Wyatt's idea, Dec 24 · shared puzzle",
@@ -68,18 +73,17 @@ const GAMES = [
   },
   {
     id: 'shadow', name: 'Shadow Puppets', tag: 'fixed', mock: mockShadow, thumb: 'img/thumb-shadow.webp',
-    one: 'Together your hands have to make the shape on the tent wall. Higher up it comes in two colors, and the overlaps tell you who makes which.',
+    one: 'Together your hands have to make the shape on the tent wall. It isn\u2019t an animal, just a shape, like real shadow play.',
     meta: 'From Shadow Play',
-    change: 'Dec 24: abstract shapes instead of animals; both hands from Tier III. Second pass: from Tier IV the shape has two colors that overlap. Each player stands in front or behind, and the part on top tells the front player\u2019s color.',
+    change: 'Dec 24: abstract shapes instead of animals; both hands from Tier III; overlapping parts from Tier IV. (Colors were tried and taken out for now.)',
     how: [
-      'The wall shows a shape to make, and a small MAKE THIS card shows it in full color.',
+      'The wall shows a shape to make, and a small MAKE THIS card shows it solid.',
       'Each player picks a hand shape for each of their hands (arch, wedge, disc, bar, hook, fan, step, crescent). Shadows show on the wall as they pick.',
-      '<b>From Tier IV, two colors:</b> each player picks one gel for both hands. Each player stands at a depth: the one nearer the lantern is in front, and their parts cover the other\u2019s where they overlap. So the part on top in the target is the front player\u2019s, in the front player\u2019s color.',
       'Each player sees only their own hand tray, so they talk through who makes what.',
       'All parts right: the next shape. Time runs out: the round ends.',
     ],
-    tiers: ['I: one hand each, four shapes, the parts apart', 'II: eight shapes', 'III: both hands each, parts touching', 'IV: two colors that overlap; who\u2019s in front decides who makes which (shown)', 'V: players swap places between shapes, and some parts are turned'],
-    more: 'With 3 or 4 players: three or four depths and colors, read from how the parts stack.',
+    tiers: ['I: one hand each, four shapes, the parts apart', 'II: eight shapes', 'III: both hands each, parts touching', 'IV: parts overlap, so it\u2019s hard to tell where one hand ends (shown)', 'V: players swap spots between shapes, and some parts are turned'],
+    more: 'With 3 or 4 players: more parts on the wall, one or two hands each.',
   },
   {
     id: 'canoe', name: 'Canoe Carry', tag: 'old', img: 'img/canoe.webp', thumb: 'img/canoe-thumb.webp',
@@ -110,7 +114,7 @@ const App = {
     this.route();
   },
   show(id) {
-    ['menu', 'detail', 'sort', 'tent'].forEach((v) => document.getElementById(`view-${v}`).classList.toggle('hidden', v !== id));
+    ['menu', 'detail', 'sort', 'tent', 'lobby'].forEach((v) => document.getElementById(`view-${v}`).classList.toggle('hidden', v !== id));
     window.scrollTo(0, 0);
   },
   route() {
@@ -119,7 +123,7 @@ const App = {
     this.current = null;
     const g = GAMES.find((x) => x.id === id);
     if (!g) { this.show('menu'); return; }
-    if (g.id === 'sort' || g.id === 'tent') {
+    if (g.play) {
       this.show(g.id);
       const root = document.getElementById(`view-${g.id}`);
       root.innerHTML = '';
@@ -128,7 +132,7 @@ const App = {
       root.appendChild(back);
       const box = el('div');
       root.appendChild(box);
-      this.current = g.id === 'sort' ? SortGame : TentGame;
+      this.current = { sort: SortGame, tent: TentGame, lobby: LobbyGame }[g.id];
       this.current.mount(box);
       return;
     }
@@ -157,10 +161,11 @@ const App = {
 // Keep each game's tier and player picks when the page reloads for a new version.
 {
   const hot = window.claude && window.claude.hot;
-  if (hot) hot.snapshot(() => ({ sort: { ...SortGame.opts }, tent: { ...TentGame.opts } }));
+  if (hot) hot.snapshot(() => ({ sort: { ...SortGame.opts }, tent: { ...TentGame.opts }, lobby: { ...LobbyGame.opts } }));
   const boot = (d) => {
     if (d && d.sort) Object.assign(SortGame.opts, d.sort);
     if (d && d.tent) Object.assign(TentGame.opts, d.tent);
+    if (d && d.lobby) Object.assign(LobbyGame.opts, d.lobby);
     document.fonts.load('16px EditUndo').finally(() => App.init());
   };
   if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});

@@ -53,7 +53,8 @@ async function readAlpha(dataUrl: string) {
 
 describe('the rangers stand on the counter (53, section 1.3)', () => {
   it('every picture has its figure in the frame’s bottom row', async () => {
-    const files = Object.keys(FILES);
+    // Not Allen's: he stands on the grass by his stall (91, section 3.1).
+    const files = Object.keys(FILES).filter((f) => !f.endsWith('/trader-allen.png'));
     expect(files.length).toBeGreaterThanOrEqual(9);
     expect(files).toContain('/public/assets/shopkeepers/serious-businessman.png');
     expect(files).toContain('/public/assets/shopkeepers/serious-businessman-arm.png');

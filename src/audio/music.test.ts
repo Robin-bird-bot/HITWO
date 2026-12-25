@@ -275,7 +275,7 @@ describe('the UNDERTALE placeholders (40-music-placeholders.md)', () => {
       REAL,
     )?.piece;
 
-  it('45 test 1 (47 and 84): reads all 26 pieces with their loop points (Ruins out, the biome songs, 47’s two and The Woods Await in)', () => {
+  it('45 test 1 (47 and 84): reads all 30 pieces with their loop points (Ruins out, the biome songs, 47’s two, The Woods Await and 91’s four in)', () => {
     expect(Object.keys(REAL.pieces).sort()).toEqual(
       [
         'meadow',
@@ -290,6 +290,10 @@ describe('the UNDERTALE placeholders (40-music-placeholders.md)', () => {
         'opportunity',
         'spooky',
         'woodsAwait',
+        'woodsWelcome',
+        'nightmareAshes',
+        'nightmareEmbers',
+        'nightmareBlaze',
         'weatherRain',
         'weatherRainHigh',
         'weatherSnow',
@@ -631,8 +635,13 @@ describe('the Nightmare Lands’ music (56-custom-black-diamond-and-shop.md, sec
     // Custom's Nightmare Lands has no areas: the Embers' piece.
     expect(trail()[0]).toBe('nightmareEmbers');
     expect(trail(2)).toContain('borealForest');
-    // No files yet: the Boreal Forest's songs play.
-    expect(chooseMusic({ place: 'trail', biome: 'nightmareLands', area: 2 }, REAL)?.piece).toBe(
+    // Each area's own song is in (91-final-clean-up.md, section 2.1). Without
+    // its file, the Boreal Forest's songs play.
+    const place = { place: 'trail', biome: 'nightmareLands', area: 2 } as const;
+    expect(chooseMusic(place, REAL)?.piece).toBe('nightmareBlaze');
+    const noFile = { pieces: { ...REAL.pieces } };
+    delete (noFile.pieces as Record<string, unknown>).nightmareBlaze;
+    expect(chooseMusic(place, noFile)?.piece).toBe(
       chooseMusic({ place: 'trail', biome: 'borealForest' }, REAL)?.piece,
     );
     // Other biomes are as they were.

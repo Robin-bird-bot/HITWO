@@ -10,6 +10,10 @@ That's §1.
 
 This comes after specs 87 and 88.
 
+**Second pass (Dec 24, afternoon):** Shadow Puppets' colors are taken out for now (§9, Wyatt). Nothing else in this spec changed. Its mock-up, `89-shadow.png`, and the page's menu, `89-all-nine.png`, are redrawn.
+
+**Third pass (Dec 25):** Sort Resource, already built, gets racks for its tools, a tool drawn full size in your hand, each tool's result drawn on the item, and items you can move around the table (§3.9). Nothing else changed.
+
 - **Branches:** one per game, after `coop-frame` (§1 and §2). Order: Sort Resource, Build-a-Tent, Trail Crew, Supply Line, Lost in the Maze, Map & Compass, Shadow Puppets, Canoe Carry, Cover Me!.
 - **Numbers** in [brackets] go in `BALANCE.coopGames.<game>`.
 - **The words** are in `87-89-game-text.md`, §89.
@@ -18,7 +22,7 @@ This comes after specs 87 and 88.
   - Sort Resource and Build-a-Tent are fully playable there (open `index.html`).
   - Their puzzle and maze makers are the ones to port: `src/sort.js` and `src/tent.js`.
   - Their checks are `notes/tests/sort-tables.js` and `notes/tests/tent-bot.py`.
-- **Art:** every game is drawn in code in the ten LCD greens (`minigames/greens.ts`), at 320 × 240, as the mock-ups are. The colors outside the greens are the hikers, red for mistakes, Sort Resource's items, Build-a-Tent's gates and buttons, and Shadow Puppets' gels. Wyatt can replace any of it with sprites later (§12).
+- **Art:** every game is drawn in code in the ten LCD greens (`minigames/greens.ts`), at 320 × 240, as the mock-ups are. The colors outside the greens are the hikers, red for mistakes, Sort Resource's items, and Build-a-Tent's gates and buttons. Wyatt can replace any of it with sprites later (§12).
 
 ## 1. Pair tiles
 
@@ -53,7 +57,9 @@ This comes after specs 87 and 88.
 
 ## 3. Sort Resource
 
-*Wyatt's design, Dec 24. Way: `puzzle`. Mock-ups: `89-sort-t2.png`, `89-sort-t4.png`, `89-sort-end.png`.*
+*Wyatt's design, Dec 24. Way: `puzzle`. Mock-ups: `89-sort-t2.png`, `89-sort-t4.png`, `89-sort-end.png`; Dec 25's changes (§3.9): `89-sort-rack.png`, `89-sort-effects.png`.*
+
+**Built** in PR #268 (`sort-resource`). §3.9 changes it: the tools move to racks beside the table, a tool you pick up is drawn full size in your hand, each tool's result is drawn on the item, and items can be moved anywhere on the table.
 
 Each player has their own bins and their own page of field notes. The items lie on one table that every player sees. Every item belongs in exactly one bin, and the notes that say which are spread across the players.
 
@@ -62,7 +68,7 @@ Each player has their own bins and their own page of field notes. The items lie 
 - **Top half: the field notes.** One-line facts, different for every player: about 8 lines, up to 12 at Tier V with 2 players.
   - A line saying which bin a thing goes in is underlined at the bin's name.
   - Notes are pale green paper (G9) with G1 text.
-- **The tool tray** sits under the notes (from Tier II): the player's tools, each with a 3-second cooldown bar.
+- **The tool tray** sits under the notes (from Tier II): the player's tools, each with a 3-second cooldown bar. *(Replaced by the racks, §3.9.)*
 - **Bottom half: the table.** The same items, at the same spots, on every screen, on a G6 table.
 - **The bins:** that player's own, labeled their own way, in a row under the table. Bin lids are the player's color, and the crates are greens.
 
@@ -131,6 +137,60 @@ Bins each are with 2, 3 and 4 players. Each extra player adds 2 items and 15 s.
 ### 3.8 Touch
 
 The same as the mouse: drag to sort, tap to point, tap a tool then an item. On a phone held sideways, the notes and the table sit side by side instead of top and bottom.
+
+### 3.9 Wyatt's changes (Dec 25)
+
+Wyatt, Dec 25:
+
+> "Quick change to Sort Resource--I wanted the tools to be a bit bigger and more aesthetically part of the game. I was thinking narrow horizontal holders that store the tools on the side of the resource section, and you can pick up the tools and see a full art pixel-art version of them to interact with the resources with. Let's also add little graphics/animations to the items when interacted with tools rather than just text--like little black dots going around a resource for if it has bugs. Also, let the player move the resources around the bottom window as they want, so for example they can do a mini sort before putting them into the bins."
+
+Try it on the co-op games page (Sort Resource, Tier II or up). The prototype's `sort.js` (`SR_TOOL_ART`, `panel`, `fxArt`, `dragify`) and `style.css` (the `sr-rack`, `sr-hand` and `fx-` rules) have the pictures, sizes and timings.
+
+**The racks** (`89-sort-rack.png`)
+
+- The tool tray under the notes goes. In its place, **a column on the table's left side**, [128] px wide (in the 1600-wide stage), darker green, with `YOUR TOOLS` at its top.
+- **Each of your tools has a holder:** a narrow horizontal shelf with two pegs, and the tool lying on it at full size (24 × 9–11 pixels at [3.5] px a pixel), its name under it.
+  - The pictures are new (`SR_TOOL_ART`): the pipette (a rubber bulb and a glass tube with a purple drop inside), the magnifying glass (a round lens and a handle), the UV lamp (a torch with a purple lens), the scale (a kitchen scale with a dial). In the greens, with the pipette's and the lamp's purple.
+  - Hovering lifts the tool a little.
+  - **Cooling down:** the tool is dimmed on its shelf and a bar fills along the shelf's edge for [3] s.
+- Under the holders, a line: `Pick up a tool, then tap an item.` While you hold one: `Tap an item to use the {tool}. Tap the rack to put it back.`
+- The table and the bins start right of the rack, so nothing moves under it. With no tools (Tier I) there's no rack, and the table is full width.
+
+**The tool in your hand**
+
+- **Tap a tool** to pick it up: its shelf is empty (with a light edge), and the tool, at [4.6] px a pixel and tilted [−24]°, follows the pointer over your screen. Items show a dashed ring when it's over them.
+- **Tap an item:** the tool is used on it (as today), goes back to its shelf, and cools down.
+- **Tap the rack, the table's empty space or Esc** to put it back unused.
+- **On a phone:** tap a tool, then tap an item; the tool shows at the item for a moment instead of following a finger.
+- A held tool is your own: the others don't see it in your hand (they see the result).
+
+**What a tool shows** (`89-sort-effects.png`)
+
+The result is drawn on the item, on every screen, for [3] s. The word stays as a small tag under the item, for anyone who wants it in words (colorblind players). First, the tool's picture swings in over the item for [0.9] s, then:
+
+| Tool | Yes | No |
+| --- | --- | --- |
+| Magnifying glass | `BUGS`: six little dark bugs crawl round the item on two rings, some each way | `NO BUGS`: a little cross-shaped sparkle twinkles on it |
+| Pipette | `CHANGED`: a purple drop falls on it ([0.45] s), the item turns purple, and a ring ripples out | `NO CHANGE`: the drop falls and runs off the bottom |
+| UV lamp | `GLOWS`: a soft purple beam over it; the item shines and pulses, with slow-turning rays | `NO GLOW`: the purple beam, and the item goes dim under it |
+| Scale | `HEAVY`: a small scale appears under it; the item drops onto it with a thud and two puffs of dust | `LIGHT`: the scale, and the item bobs above it with little lines rising |
+
+- The ping ring and the item's name on hover are as today.
+- **Online:** the result is the host's as today; every device plays the drawing from the moment it gets the result (each device times its own [3] s).
+
+**Moving items around the table**
+
+- **Drag an item anywhere on the table** and it stays where you let go, on every screen (Wyatt: "so they can do a mini sort before putting them into the bins"). Dropping it on one of your bins sorts it, as today. Dropping it off the table leaves it where it was.
+- **Online:** the host keeps every item's place. A device sends `move { id, x, y }` when an item is let go; the host checks it isn't sorted and sends the new place to everyone. While you drag, the others see the item lift and follow your drag at [10] Hz with a ring in your color, so two players don't fight over it; the first to grab an item has it until they let go (a second grab is refused with a little shake).
+- Items keep [4–96]% across and [7–90]% down the table, so none hides under the rack or the bins.
+- **The bot** still sorts as before, and now and then moves an item it's about to sort to a corner first.
+
+**Tests**
+
+- A picked-up tool goes back on a tap of the rack, the empty table or Esc; a tool cooling down can't be picked up.
+- A move inside the table changes the item's place for every player; a move onto your bin sorts it; onto another player's bin is refused, as a drop is today.
+- Two players grabbing one item: the second is refused.
+- Each tool's result still shows its tag (the words are unchanged).
 
 ## 4. Build-a-Tent
 
@@ -384,21 +444,17 @@ One walks and one reads the map. The only things that stand out are the landmark
 
 *From Shadow Play. Way: `puzzle`. Mock-up: `89-shadow.png`.*
 
-Together your hands have to make the shape on the tent wall. It isn't an animal, just a shape, like real shadow play. From Tier IV the shape comes in two colors that overlap, and the overlaps tell the players who makes which color (Wyatt, Dec 24).
+Together your hands have to make the shape on the tent wall. It isn't an animal, just a shape, like real shadow play.
 
 ### 9.1 Playing
 
-- **The target:** the wall shows the shape to make as a faint outline. A small **MAKE THIS** card in the wall's corner shows it in full color.
+- **The target:** the wall shows the shape to make as a faint outline. A small **MAKE THIS** card in the wall's corner shows it solid.
 - **Hands:** each player picks one of eight hand shapes for each of their hands: arch, wedge, disc, bar, hook, fan, step, crescent.
-- **Shadows show live:** they appear on the wall as players pick, so everyone sees the whole wall. But each player sees only **their own** hand tray, so they talk through who makes what.
-- **Two colors (Tier IV on):**
-  - Each player picks one **gel** for both hands. There are as many gels as players (2 players: amber `#E6C13D` and teal `#3FB8B0`; with 3, violet `#8B5CB8` too, and a fourth for 4).
-  - Each player stands at a **depth** between the lantern and the wall, shown by where their hiker stands, with an `IN FRONT` or `BEHIND` tag.
-  - Where two parts overlap, the one in front covers the other. So the part on top in the target belongs to the player in front, in that player's color.
-  - The players read the overlaps to work out who makes which parts and which color each takes.
-- **Right:** all parts right (shape, place and, from Tier IV, color) and the shape glows, then the next one comes. The bar reads `SHAPES 1 OF 4`.
+  - Each hand's shadow falls on its own part of the wall. Spots go by place in line, left to right, and from Tier III a player's two hands sit side by side.
+- **Shadows show live** as players pick, so everyone sees the whole wall. But each player sees only **their own** hand tray, so they talk through who makes what.
+- **Right:** all parts right (shape and place) and the shape glows, then the next one comes. The bar reads `SHAPES 1 OF 4`.
 - **Pass:** make the tier's shapes before time runs out.
-- **The gels** are this game's one color exception.
+- **One color:** shadows are a single dark green (G2, outlined G0). Colors were tried on Dec 24 and taken out for now (Wyatt).
 
 ### 9.2 The tier ladder
 
@@ -407,18 +463,15 @@ Together your hands have to make the shape on the tent wall. It isn't an animal,
 | I | 1 | 4 | parts apart, each in its player's spot | [3] | [60] s |
 | II | 1 | 8 | parts apart | [4] | [70] s |
 | III | 2 | 8 | parts touching; only the whole outline shows | [4] | [80] s |
-| IV | 2 | 8 | two colors (one per player), parts overlapping; depths fixed for the round | [4] | [90] s |
-| V | 2 | 8 | as IV, but players swap depths between shapes, and some parts are turned (a TURN button turns a hand 90°) | [5] | [100] s |
+| IV | 2 | 8 | parts overlap, so it's hard to tell where one hand ends | [4] | [90] s |
+| V | 2 | 8 | as IV; players swap spots between shapes, and some parts are turned (a TURN button turns a hand 90°) | [5] | [100] s |
 
-**3 or 4 players:**
-
-- Tiers I–III: one or two hands each, with at most [6] parts on the wall.
-- Tiers IV–V: three or four depths and colors, read from how the parts stack.
+With 3 or 4 players, the wall has more parts: one hand each at Tiers I–II, and up to two from Tier III, so the wall holds at most [6] parts.
 
 ### 9.3 Controls
 
-- **Tap** a shape for each hand, and from Tier IV a gel.
-- **On a computer:** keys 1–8 for the left hand, Shift with 1–8 for the right, and G to switch gels.
+- **Tap** a shape for each hand.
+- **On a computer:** keys 1–8 for the left hand, and Shift with 1–8 for the right.
 
 ## 10. Canoe Carry
 
@@ -523,7 +576,6 @@ Each game is drawn in code in the greens, as the mock-ups are, so none waits on 
   - "puddles and critters with 3–4 players" reads as: the bucket and whistle are each player's own tool with 3–4 players, and lie on stumps for 2 players from Tier III;
   - "things only certain players can remove" are the ribbon gates and the two-tool blocks.
 - **Build-a-Tent with 3–4 players:** a bigger maze, one more piece each, and a second flashlight with 4 players.
-- **Shadow Puppets' two colors:** each player takes one gel for both hands, and depth goes by where the hikers stand. Between shapes, depth stays fixed at Tier IV and swaps at Tier V.
 - **3–4 players in Canoe Carry and Shadow Puppets:** as written above. Every [bracketed] number in this spec waits for play.
 - **Map & Compass's walker** moves freely between trees rather than tile by tile, so the even tree grid never draws the trail.
 
@@ -531,6 +583,6 @@ Each game is drawn in code in the greens, as the mock-ups are, so none waits on 
 
 - `89-co-op-games.md` (this file)
 - `87-89-game-text.md` (§89)
-- `mockups/89-*.png` (and `89-all-nine.png`, the page's menu)
+- `mockups/89-*.png` (and `89-all-nine.png`, the page's menu); Dec 25: `89-sort-rack.png`, `89-sort-effects.png`
 - `notes/coop-prototype/` (the co-op games page: `index.html`, `src/`, `fonts/`, `img/`, `build.py`)
 - `notes/tests/sort-tables.js`, `notes/tests/tent-bot.py`

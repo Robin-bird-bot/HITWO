@@ -15,7 +15,6 @@ import {
   mergeStarts,
   mineOp,
   onlineButton,
-  pickingHowHard,
   READY,
   START_HIKE,
   takenName,
@@ -45,13 +44,8 @@ const ready = (s: SelectShared, seat: number) =>
 
 describe('the words (87-89-game-text.md, "Hiker Select")', () => {
   it('are used exactly', () => {
-    for (const w of [
-      hasThem('{NAME}'),
-      waitingForName('{NAME}'),
-      pickingHowHard('{NAME}'),
-      READY,
-      START_HIKE,
-    ]) {
+    // `pickingHowHard` goes with How Hard?, which moves to the settings board (section 2.3).
+    for (const w of [hasThem('{NAME}'), waitingForName('{NAME}'), READY, START_HIKE]) {
       expect(gameText).toContain(`\`${w}\``);
     }
     expect(gameText).toContain(GIVE_HINT);

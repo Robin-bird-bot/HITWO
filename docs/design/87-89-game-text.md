@@ -1,17 +1,93 @@
-# Game text for specs 87, 88 and 89: online co-op (Dec 24)
+# Game text for specs 87, 88 and 89: online co-op (Dec 24, second pass)
 
 Every new word. Edit Undo in capitals unless it says DM Sans. `{NAME}` is a player's name, `{HIKER}` a hiker's, `{PLACE}` a tile's place name, and `{N}` a number. No emojis.
 
 ## 87. The online hike
 
-### The lobby
+### The way in (the Multiplayer window)
 
 | When | Text |
 | --- | --- |
+| The second button | `Play Together` (was Two Screens), and DM Sans under it: 2 to 4 players, each on their own device. |
+| Its side label | `ONLINE ▸` |
+
+### The Trailhead (the lobby)
+
+| When | Text |
+| --- | --- |
+| The sign over the arch | `TRAILHEAD` |
+| The sign over the board | `SETTINGS` |
+| The label under the board | the level and length, then each player's hikers: `MEDIUM · NORMAL` / `WYATT 2 · MOM 2` (Custom: `CUSTOM · {PRESET}`; one player: `WAITING FOR PLAYERS`; a player with none: `{NAME} HAS NO HIKER`) |
+| The panel's code | `ROOM CODE` · `{CODE}` |
+| A spot's states | `JOINING…` · `HERE` · `IN THE TENT` · `AT THE TRAILHEAD` |
+| The panel's goals and best skip | `GOALS {L} · {R}` · `BEST SKIP {N}` |
+| Under the host's name | `HOST` |
 | An empty spot | `WAITING FOR A PLAYER…` |
 | The host's buttons | `START HIKE` · `START TEST` |
+| START HIKE on a joiner's panel | `{NAME} STARTS THE HIKE` (greyed) |
 | START HIKE with one player | `START HIKE` (greyed), and DM Sans under it: Needs at least one more player. |
 | The room is full (the fifth player) | DM Sans: This room already has four players. |
+| Hints near things | `E: YOUR TENT` · `E: SETTINGS` (joiners: `E: SEE THE SETTINGS`) · `E: SIT BY THE FIRE` · `HOLD E: ROAST A MARSHMALLOW` (sitting: `HOLD E: ROAST A MARSHMALLOW · MOVE TO STAND`) · `E: SKIP A STONE` · `E: FISH` · `E: SEARCH THE BUSH` · `HOLD E: CHOP WOOD` · `E: CRACK THE ROCK` · `HOLD E: MINE THE ORE` · `E: FOLLOW THE TRACKS` · `E: OPEN THE COOLER` · `E: CAMP KITCHEN` · `E: WORKBENCH` (phone: `USE`) |
+| A spot with nothing left | `NOTHING LEFT · BACK SOON`; E there: `NOTHING LEFT YET` |
+| Fishing | `E WHEN IT BITES` · `E: CATCH IT!` · a `!` over the bobber · `TOO SOON` · `IT GOT AWAY` |
+| A find (floats up with the resource's icon) | `+1` · `+2` |
+| A full pouch | `NO ROOM FOR MORE {RESOURCE}` (upper case) |
+| Near another player's tent | `{NAME}'S TENT` |
+| Holding at the fire | `LET GO WHEN IT’S HOW YOU LIKE IT` |
+| The marshmallow | `GOOEY` · `GOLDEN` · `TOASTY` · `BURNT!` |
+| A skip | `1 SKIP!` · `{N} SKIPS!` |
+| A goal (a bubble at that goal) | `GOAL!` |
+| Making, eating, giving (bubbles) | `COOKED A {ITEM}!` · `MADE A {ITEM}!` (`AN` before a vowel) · `YUM!` · `FOR YOU, {NAME}!` |
+| The pouch chip | `POUCH`, then each resource's icon and count, or `NOTHING YET`; `MADE {N}` |
+| Your pouch window | `YOUR POUCH` · `CLOSE` · `FINDS` (16 resources: the icon, the count, the name) · `MADE` · `EAT` · `SHOW` · `GIVE TO {NAME}` (greyed: `GIVE`); DM Sans: Nothing yet. Cook at the camp kitchen, or make things at the workbench. · Stand next to someone to give them something. · Lobby only: your finds and what you make stay at the Trailhead. |
+| The kitchen and the workbench | `CAMP KITCHEN` · `WORKBENCH` · `TOOLS` · `CLOTHES` · `SHELTERS` · `CLOSE` · `YOUR POUCH` (empty: `NOTHING YET: GATHER AROUND THE CLEARING`) · `TIER {N} {FOOD/TOOL/CLOTHES/SHELTER}` · `{N} BITES` (`USES`, `DURABILITY`, `DEPLOYMENTS`; one: `BITE`, `USE`, `DEPLOYMENT`) · `QUALITY` (fixed: `ALWAYS {N}`) · `RECIPE` · chips `{HAVE}/{NEED} {RESOURCE}` · `ANY {N}` · `{N} OF ONE KIND` · `COOK AT QUALITY {N}` · `MAKE AT QUALITY {N}` · greyed `NOT ENOUGH IN YOUR POUCH` |
+| Under them (DM Sans) | {N} more to find: an item you've seen on a hike (it's in the Gallery) shows up here. · Lobby only: what you cook here stays at the Trailhead. (`make`) · No recipes here yet. An item shows up once you've seen it on a hike (it's in the Gallery). |
+| People waiting at the arch (stays while they wait) | `{N} OF {M} AT THE TRAILHEAD` |
+| Says (1 to 4; phone: `SAY`) | `HI!` · `LET'S GO!` · `WAIT UP!` · `WOO!` |
+| Someone arrives or leaves | `{NAME} JOINED` · `{NAME} LEFT` |
+| Everyone under the arch | `STARTING IN {N}` |
+| The host changes a setting (toast) | `{NAME} SET THE LEVEL TO {LEVEL}` (including `CUSTOM`) · `{NAME} SET THE LENGTH TO {NORMAL/FULL}` · `{NAME} SET THE PRESET TO {PRESET}` |
+| The panel's help (DM Sans) | **WASD** or the arrow keys to walk, or click where to go. **E** near something to use it. **E** at a stump to sit by the fire, then hold **E** to roast a marshmallow and let go when it's how you like it. **Gather** at the bush, the woodpile, the rock, the ore vein, the game trail and the cooler, and **fish** at the top of the pond: E to cast, E again when it bites. **E** at the **camp kitchen** or the **workbench**: recipes for what you've seen in the Gallery, made from your finds. **P** or the pouch: eat, show or give what you made. It all stays in the lobby. **E** at your **tent**: your color and the Trading Post. **E** at the **board**: the hike's settings (the host picks them). **1–4** to say something. Dribble the pinecone between the stumps on the pitch. Stand under the **trailhead** arch when you're ready. When everyone's there, the hike starts. |
+| The panel's help on a phone (DM Sans) | Tap where to go. **USE** appears near something to use (hold it at the fire, the woodpile and the ore vein). Tap the pouch for what you've found and made. Dribble the pinecone between the stumps. Stand under the **trailhead** arch when you're ready. When everyone's there, the hike starts. |
+
+### Your tent
+
+| When | Text |
+| --- | --- |
+| The window's title | `{NAME}'S TENT` · `CLOSE` |
+| The color list | `YOUR COLOR`, then a swatch per color with its name; yours says `YOURS`, another player's says their name, one you don't own says `TRADING POST` |
+| The shop part | `TRADING POST`, DM Sans: Packs, card art and cosmetics, from your own pass. The room stays open while you shop. Then the button `OPEN THE TRADING POST`. |
+| A clash (toast, if two pick one color at once) | `{NAME} HAS THAT COLOR` |
+
+### The settings board (How Hard?, online)
+
+How Hard? keeps all of its own words. Online, these change or are added:
+
+| When | Text |
+| --- | --- |
+| The kicker | `ONLINE · ROOM {CODE} · {NAME}'S SLOT {N}` (no free slot, host only: `ONLINE · ROOM {CODE} · PICK A SLOT`) |
+| The fifth level | `Custom` |
+| Custom's line (DM Sans) | Your own rules, from your presets. (A joiner's: Your own rules, from {NAME}'s presets.) |
+| Custom's presets row | `PRESETS`, then `LAST RULES` and the host's presets by name |
+| Custom's cards | `BIOMES` · `TILES A BIOME` · `CHALLENGES`, with their values as in the Custom Hike window |
+| Custom's meter and caps | as in the Custom Hike window (`HARDNESS {N} ABOUT {LEVEL}`, `HALF GOLDEN CAPS · ABOUT {N} FOR A B, {N} FOR AN A`) |
+| The host's button on Custom | `Edit the rules ▶` |
+| The host's bottom row | `Back` · `EVERYONE SEES THESE ON THE BOARD` · `DONE` |
+| A joiner's bottom row | `ONLY THE HOST, {NAME}, CAN CHANGE THESE` · `CLOSE` |
+
+### The co-op panel (under How Hard?)
+
+| When | Text |
+| --- | --- |
+| Its kicker and title | `ONLINE · ROOM {CODE}` · `Playing Together` |
+| MODE | `MODE` · `CO-OP` · `VERSUS · LATER` |
+| The boxes' label | `HIKERS` |
+| A filled box | the player's name (`WYATT`), and `HIKER {N}` |
+| An empty box | `NO HIKER`, and `HIKER {N}` |
+| The host's help (DM Sans) | Click a box to give that hiker to the next player, or leave it empty. |
+| A joiner's help (DM Sans) | {HOST} hands out the hikers. |
+| A player with no hiker (red) | `EVERY PLAYER NEEDS A HIKER: {NAME} HAS NONE` (two: `{NAME} AND {NAME} HAVE NONE`) |
+| The host cycles a box (toast) | `{HOST} GAVE HIKER {N} TO {NAME}` · `{HOST} LEFT HIKER {N} EMPTY` |
 
 ### Hiker Select
 
@@ -19,9 +95,26 @@ Every new word. Edit Undo in capitals unless it says DM Sans. `{NAME}` is a play
 | --- | --- |
 | A spot's tag | `{NAME}` |
 | A hiker another player took | `{NAME} HAS THEM` |
+| The hint (DM Sans), 2 players | Drag a hiker into your spots. The dim spots are {NAME}'s: they pick on their own screen. |
+| The hint (DM Sans), 3 or 4 players | Drag a hiker into your spots. The dim spots are the other players': they pick on their own screens. |
 | The host gives a spot (3 players) | DM Sans hint: Tap a player to give them this spot. |
 | Waiting for READY | `READY` · `WAITING FOR {NAME}…` |
-| How Hard? on a joiner's screen | `{NAME} IS PICKING HOW HARD` |
+
+### Packing
+
+| When | Text |
+| --- | --- |
+| The plate, items | `YOUR PICKS: {N} LEFT`, and under it everyone's: `WYATT {N} LEFT · MOM {N} LEFT` |
+| No picks on Black Diamond | `NO PICKS ON BLACK DIAMOND` |
+| SCAN pressed, waiting | `RESCAN · {N} OF {M}` (the first scan: `SCAN · {N} OF {M}`) |
+| The strip by the antenna | the players' chips, and `RESCAN · WAITING FOR {NAME}` (more than one: `RESCAN · WAITING FOR 2 PLAYERS`) |
+| Your picks are all in | `YOUR PICKS ARE IN` (on the SCAN button) |
+| Someone took the reel first (toast) | `{NAME} GOT IT FIRST` |
+| Every pick is in | `ALL PACKED` |
+| The help, items (DM Sans) | Online, each player packs only their own hikers, with their own picks. Grab from any lit screen: if {NAME} gets there first, it's theirs. A rescan spins once everyone who still has picks presses SCAN, and uses one of the party's battery cells. |
+| The help, resources (DM Sans) | Everyone scans their own resources at the same time. Each hiker still takes 2 bundles, with their own 2 rescans. |
+| Done first | `WAITING FOR {NAME}`, and under it what's left: `{NAME} · {HIKER} {N} OF 2` |
+| When everyone's done, on the others' screens | `{NAME} STARTS THE HIKE` |
 
 ### Planning and DONE
 
@@ -232,10 +325,8 @@ The note lines themselves come from the generator: `{Things} are {property}.`, `
 | When | Text |
 | --- | --- |
 | The bar | `SHAPES {N} OF {N}` |
-| The tray | `LEFT HAND` · `RIGHT HAND` · `GEL` · `TURN` |
+| The tray | `LEFT HAND` · `RIGHT HAND` · `TURN` |
 | The target card | `MAKE THIS` |
-| Depth tags over the hikers | `IN FRONT` · `BEHIND` (3 or 4 players: `IN FRONT` · `MIDDLE` · `BEHIND`, or `1ST` to `4TH` from the lantern) |
-| A player's chip | `{NAME} · IN FRONT · {GEL}` |
 | A part right | the part glows (no words) |
 | End | `WHAT A SHADOW!` · `TIME'S UP` |
 
@@ -254,3 +345,13 @@ The note lines themselves come from the generator: `{Things} are {property}.`, `
 | The bar | `BERRIES {N} OF {N}` |
 | A sting (toast) | `STUNG! -2 BERRIES` |
 | End | `BASKET FULL!` · `TIME'S UP` |
+
+## 89, Sort Resource's racks (Dec 25)
+
+| When | Text |
+| --- | --- |
+| Over the rack | `YOUR TOOLS` |
+| Under each tool | `PIPETTE` · `MAGNIFYING GLASS` · `UV LAMP` · `SCALE` |
+| Under the rack (DM Sans) | Pick up a tool, then tap an item. · While holding one: Tap an item to use the {pipette / magnifying glass / UV lamp / scale}. Tap the rack to put it back. |
+| The tags under a used item | unchanged: `CHANGED` · `NO CHANGE` · `BUGS` · `NO BUGS` · `GLOWS` · `NO GLOW` · `HEAVY` · `LIGHT` |
+| The pop-up's How to play, the tools line | Pick up a tool from your rack and tap an item: everyone sees what it shows. Drag items anywhere on the table to sort them out before they go in a bin. |

@@ -75,7 +75,7 @@ describe('the item list (37-item-tiers.md)', () => {
         p.replace('/public/assets/items/', '').replace('.png', ''),
       ),
     );
-    expect(files.size).toBe(173);
+    expect(files.size).toBe(179);
     for (const i of TABLE_ITEMS) if (i.art) expect(files.has(i.art), i.art).toBe(true);
   });
 
