@@ -2780,14 +2780,30 @@ export const MINIGAMES: readonly MinigameInfo[] = [
   LEAF_RAKER,
 ];
 
+/**
+ * The co-op games (89-co-op-games.md), in a list of their own: they need two
+ * players or more, so stamps, unlocks, Custom's list and the Daily never
+ * count them.
+ */
+export const COOP_GAMES: readonly MinigameInfo[] = [];
+
 /** The testing tab's list: each category with its games, in order (empty ones left out). */
 export const MINIGAMES_BY_CATEGORY = CATEGORIES.map((c) => ({
   ...c,
   games: MINIGAMES.filter((m) => m.category === c.id),
 })).filter((c) => c.games.length > 0);
 
+/** The testing tab's list: those, then the co-op games under Together (89, section 2). */
+export const TESTING_LIST = [
+  ...MINIGAMES_BY_CATEGORY,
+  ...CATEGORIES.filter((c) => c.id === 'together' && COOP_GAMES.length > 0).map((c) => ({
+    ...c,
+    games: COOP_GAMES,
+  })),
+];
+
 export const MINIGAME_BY_ID: ReadonlyMap<string, MinigameInfo> = new Map(
-  MINIGAMES.map((m) => [m.id, m]),
+  [...MINIGAMES, ...COOP_GAMES].map((m) => [m.id, m]),
 );
 
 /**

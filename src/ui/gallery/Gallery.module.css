@@ -340,6 +340,32 @@
   letter-spacing: 0.1em;
 }
 
+/* A co-op game with nobody to play it with (88-minigames-online.md, section 8). */
+.tile[data-needs-friends] {
+  cursor: default;
+}
+
+.tile[data-needs-friends] .still > div {
+  filter: grayscale(1) brightness(0.6);
+}
+
+.tile[data-needs-friends] .name {
+  color: #8a7a66;
+}
+
+.friendsOnly {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  translate: -50% 0;
+  padding: 6px 10px 5px;
+  border-radius: 6px;
+  background: rgba(29, 34, 32, 0.9);
+  color: #f1eadb;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .lock {
   position: absolute;
   inset: 0;

@@ -44,8 +44,9 @@ export const modeOf = (info: Pick<MinigameInfo, 'id' | 'online'>): OnlineMode =>
 
 /** Live games with a pointer: the others' show, as they do in every shared puzzle (88, section 6). */
 const POINTED: ReadonlySet<string> = new Set(['whackoon']);
-export const showsPointers = (info: Pick<MinigameInfo, 'id' | 'online'>): boolean =>
-  wayOf(info) === 'puzzle' || POINTED.has(info.id);
+export const showsPointers = (info: Pick<MinigameInfo, 'id' | 'online' | 'players'>): boolean =>
+  // A co-op game's screens differ, and it has its own ways to point (89-co-op-games.md).
+  !info.players && (wayOf(info) === 'puzzle' || POINTED.has(info.id));
 
 /**
  * Games whose pop-up demo has no bot: nothing can play them for a player

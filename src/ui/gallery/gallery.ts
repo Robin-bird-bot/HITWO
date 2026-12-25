@@ -18,6 +18,7 @@ import type { ChallengeDef } from '../../engine/challenges/types';
 import { defaultSettings } from '../../minigames/catalog';
 import {
   DODGE_CREATURES,
+  COOP_TILES,
   GALLERY_TILES,
   TILE_FAMILIES,
   tierSettings,
@@ -34,6 +35,7 @@ import type { Bar, BarKind } from '../../minigames/popups/types';
 import { posterFor, type PosterSize } from '../reveal/posterPath';
 import {
   CATEGORIES,
+  isCoopGame,
   TIERS,
   type MinigameCategory,
   type MinigameHiker,
@@ -76,7 +78,14 @@ const CHIP_LABELS: Readonly<Record<MinigameCategory, string>> = {
   rhythm: 'RHYTHM',
   luck: 'LUCK',
   opportunity: 'OPPORTUNITIES',
+  together: 'TOGETHER',
 };
+
+/** Everything the grid shows: the games, then the co-op ones (88, section 8). */
+export const GRID_TILES: readonly GalleryTile[] = [...GALLERY_TILES, ...COOP_TILES];
+
+/** On a co-op game's tile without a Play Together link, or with the toggle off (88, section 8). */
+export const TOGETHER_TO_TRY = 'PLAY TOGETHER TO TRY';
 
 export interface ChipView {
   id: Chip;
@@ -91,7 +100,7 @@ const inDodge = (t: GalleryTile): boolean => t.family === 'dodge';
  * ALL, then each type that has tiles, with how many tiles each holds (locked
  * ones too), and the Dodge chip after Movement with every Dodge version.
  */
-export function chips(tiles: readonly GalleryTile[] = GALLERY_TILES): ChipView[] {
+export function chips(tiles: readonly GalleryTile[] = GRID_TILES): ChipView[] {
   const main = tiles.filter((t) => !inDodge(t));
   const dodge = tiles.filter(inDodge).length;
   return [
@@ -112,6 +121,8 @@ export interface GridTile {
   tile: GalleryTile;
   /** Seen on a hike, or dev mode: its still and name show. Otherwise a silhouette and "???". */
   unlocked: boolean;
+  /** A co-op game with nobody to play it with: greyed, and it says so. */
+  needsFriends?: true;
 }
 
 export interface GridSection {
@@ -131,9 +142,14 @@ export function gridSections(
   chip: Chip,
   record: TileRecord,
   dev: boolean,
-  tiles: readonly GalleryTile[] = GALLERY_TILES,
+  tiles: readonly GalleryTile[] = GRID_TILES,
+  /** PLAY TOGETHER is on, with a link up. */
+  together = false,
 ): GridSection[] {
-  const grid = (tile: GalleryTile): GridTile => ({ tile, unlocked: tileOpen(tile, record, dev) });
+  const grid = (tile: GalleryTile): GridTile =>
+    isCoopGame(tile.info)
+      ? { tile, unlocked: true, ...(together ? {} : { needsFriends: true as const }) }
+      : { tile, unlocked: tileOpen(tile, record, dev) };
   if (chip === 'dodge') {
     const order = (t: GalleryTile) => DODGE_CREATURES.findIndex((c) => c.tileKey === t.key);
     const versions = tiles.filter(inDodge).sort((a, b) => order(a) - order(b));

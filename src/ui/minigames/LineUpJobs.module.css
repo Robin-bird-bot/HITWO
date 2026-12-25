@@ -1,0 +1,87 @@
+/* Line up with jobs (89-supply.png), in scene units (320 × 240). */
+
+.ask {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 34px;
+  margin: 0;
+  font-size: 5.5px;
+  text-align: center;
+}
+
+.job {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px 0 8px;
+  border: 0.75px solid #1d2918;
+  border-radius: 3px;
+  background: #8aa16b;
+}
+
+.number {
+  font-size: 9px;
+}
+
+.does {
+  font-size: 6.5px;
+}
+
+.hiker {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 132px;
+  padding: 0 6px 0 5px;
+  border: 0.75px solid #1d2918;
+  border-radius: 3px;
+  background: #a0b37d;
+  cursor: grab;
+  touch-action: none;
+  transition: top 0.18s ease;
+}
+
+.hiker[data-theirs] {
+  background: #94a873;
+  cursor: default;
+}
+
+.hiker[data-picked] {
+  border-color: #d3dfaf;
+  box-shadow: 0 0 0 1px #d3dfaf;
+}
+
+.hiker[data-dragging] {
+  z-index: 2;
+  transition: none;
+  transform: rotate(-1.5deg);
+  box-shadow: 0 4px 6px rgba(17, 26, 16, 0.35);
+  cursor: grabbing;
+}
+
+.hiker:focus-visible {
+  outline: 1px solid #e9b44c;
+  outline-offset: 1px;
+}
+
+.name {
+  font-size: 6px;
+}
+
+.riders {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hiker {
+    transition: none;
+  }
+}

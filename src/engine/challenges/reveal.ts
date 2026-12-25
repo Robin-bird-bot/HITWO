@@ -42,6 +42,7 @@ import {
   playable,
   type Picked,
 } from './pick';
+import { togetherCard } from './pairs';
 import { fitsTile, poolCards } from './pool';
 import { rollCard } from './rolls';
 import { revealWonder } from '../wonders/wonders';
@@ -179,6 +180,22 @@ export function revealTile(
     delete tile.revealedCard;
     const faced = sitOut(state, stored, facing, leaderId);
     const out = [...tiny, ...faced.sitOut];
+    // Two players' hikers on a pair tile: its co-op game, in the card's place (89, section 1).
+    const together = togetherCard(state, tile, faced.ids);
+    const pair = tile.together;
+    delete tile.together;
+    if (together) {
+      openCard(state, together, tileId, faced.ids, {
+        ...(out.length ? { sitOut: out } : {}),
+        tier: early.tier,
+        scale: early.scale,
+        ...(early.shownTier ? { shownTier: early.shownTier } : {}),
+        ...(pair?.version !== undefined ? { version: pair.version } : {}),
+        ...(shown ? { faceUp: true } : {}),
+      });
+      markLeader(state, tileId, leaderId);
+      return;
+    }
     openCard(state, stored, tileId, faced.ids, {
       ...(out.length ? { sitOut: out } : {}),
       tier: early.tier,
@@ -246,8 +263,18 @@ export function revealTile(
   const facing = here.filter((h) => !tiny.some((t) => t.hikerId === h.id));
   const faced = sitOut(state, card, facing, leaderId);
   const out = [...tiny, ...faced.sitOut];
-  openCard(state, card, tileId, faced.ids, {
-    ...picked,
+  const together = togetherCard(state, tile, faced.ids);
+  const pair = tile.together;
+  delete tile.together;
+  openCard(state, together ?? card, tileId, faced.ids, {
+    ...(together
+      ? {
+          tier: picked.tier,
+          scale: picked.scale,
+          shownTier: picked.shownTier,
+          ...(pair?.version !== undefined ? { version: pair.version } : {}),
+        }
+      : picked),
     ...(out.length ? { sitOut: out } : {}),
   });
   markLeader(state, tileId, leaderId);

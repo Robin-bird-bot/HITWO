@@ -17,7 +17,7 @@
  */
 import { BALANCE } from '../config/balance';
 import type { BiomeId, WeatherId } from '../engine';
-import { MINIGAMES } from '../minigames/catalog';
+import { MINIGAME_BY_ID } from '../minigames/catalog';
 import type { MinigameCategory, Tier } from '../minigames/types';
 import { BIOMES, type BaseBiome } from '../content/biomes';
 import { areaDef } from '../content/areas';
@@ -239,7 +239,12 @@ const GROUP_PIECE: Record<MinigameCategory, string> = {
   search: 'thinkingCap',
   // It's Showtime! (47-opportunities-and-new-challenges.md, section 4).
   opportunity: 'opportunity',
+  // The co-op games (89-co-op-games.md): working something out together, unless `COOP_ACTION` says so.
+  together: 'thinkingCap',
 };
+
+/** The co-op games that are on the move play the action songs (89). TODO(wyatt): Claude's call. */
+const COOP_ACTION: readonly string[] = ['trailCrew', 'supplyLine', 'canoeCarry', 'coverMe'];
 
 /** Games with a piece of their own (each falls back to its group's). */
 const OWN_PIECE: Readonly<Record<string, readonly string[]>> = {
@@ -285,12 +290,14 @@ const TIER_ROW: Record<MinigameCategory, TierRow> = {
   luck: 'action',
   // Opportunities have no tier songs: they play their group's (tierPiece skips them).
   opportunity: 'action',
+  together: 'puzzle',
 };
 
 /** A game's piece for its tier, if its row has one (no tier counts as Tier I). */
 function tierPiece(game: string, category: MinigameCategory, tier: Tier = 1): string | undefined {
   if (category === 'opportunity') return undefined;
-  const row = TIER_PIECES[game === 'dodge' ? 'dodge' : TIER_ROW[category]];
+  const own = game === 'dodge' ? 'dodge' : COOP_ACTION.includes(game) ? 'action' : undefined;
+  const row = TIER_PIECES[own ?? TIER_ROW[category]];
   for (let t = tier; t >= 1; t--) {
     const piece = row[t as Tier];
     if (piece) return piece;
@@ -305,13 +312,13 @@ function tierPiece(game: string, category: MinigameCategory, tier: Tier = 1): st
  */
 export function minigamePieces(game: string, boss = false, tier?: Tier): string[] {
   if (SILENT_GAMES.includes(game)) return [];
-  const category = MINIGAMES.find((m) => m.id === game)?.category;
+  const category = MINIGAME_BY_ID.get(game)?.category;
   const byTier = category ? tierPiece(game, category, tier) : undefined;
   return [
     ...(OWN_PIECE[game] ?? []),
     ...(boss && game === 'dodge' ? ['woodsAwait'] : []),
     ...(byTier ? [byTier] : []),
-    ...(category ? [GROUP_PIECE[category]] : []),
+    ...(category ? [COOP_ACTION.includes(game) ? 'runForIt' : GROUP_PIECE[category]] : []),
   ];
 }
 

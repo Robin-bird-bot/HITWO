@@ -221,6 +221,23 @@
   justify-content: center;
 }
 
+/* A pair tile's two hikers (89-co-op-games.md, section 1), across from the special's corner. */
+.pair {
+  position: absolute;
+  left: -4px;
+  top: 16px;
+  width: 28px;
+  height: 28px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid #f7f1e4;
+  background: #2e7d6b;
+  color: #fff6ec;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+}
+
 /* What scouting found: a red ! (or the kind's color and tier), or a quiet check. */
 /* Binoculars looked here (42-phase-12e.md, section 5): opens what they saw. */
 .guessMark {

@@ -59,7 +59,7 @@ const flat = (
   chip: Parameters<typeof gridSections>[0],
   record: TileRecord = NEW_PASS,
   dev = false,
-) => gridSections(chip, record, dev).flatMap((s) => s.tiles);
+) => gridSections(chip, record, dev, GALLERY_TILES).flatMap((s) => s.tiles);
 
 describe('the Gallery', () => {
   it('has STAMPS and ART along the top: the Minigames are their own mode (50, section 1)', () => {
@@ -69,6 +69,32 @@ describe('the Gallery', () => {
 
   it('[5] across, a demo after [0.4 s]', () => {
     expect(BALANCE.ui.gallery).toEqual({ columns: 5, hoverSec: 0.4 });
+  });
+});
+
+describe('the co-op games (88-minigames-online.md, section 8)', () => {
+  const climb = MAIN[0]!;
+  const coop: GalleryTile = {
+    ...climb,
+    key: 'a-co-op-game',
+    name: 'A Co-op Game',
+    info: { ...climb.info, category: 'together', players: [2, 4] },
+    category: 'together',
+  };
+  const tiles = [climb, coop];
+  const shown = (together: boolean) =>
+    gridSections('together', NEW_PASS, false, tiles, together).flatMap((s) => s.tiles);
+
+  it('have a chip of their own, and are named from the start', () => {
+    expect(chips(tiles).map((c) => c.label)).toContain('TOGETHER');
+    expect(shown(false).map((g) => [g.tile.name, g.unlocked])).toEqual([['A Co-op Game', true]]);
+  });
+
+  it('are greyed out until PLAY TOGETHER is on with a link up', () => {
+    expect(shown(false)[0]!.needsFriends).toBe(true);
+    expect(shown(true)[0]!.needsFriends).toBeUndefined();
+    // Even in dev mode: there's nobody to play with.
+    expect(gridSections('together', NEW_PASS, true, tiles)[0]!.tiles[0]!.needsFriends).toBe(true);
   });
 });
 

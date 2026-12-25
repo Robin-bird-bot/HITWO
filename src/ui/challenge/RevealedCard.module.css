@@ -59,6 +59,16 @@
   opacity: 0.9;
 }
 
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 14px;
+  font-family: var(--font-pixel);
+  font-size: 14px;
+  letter-spacing: 0.05em;
+}
+
 .name {
   margin: 0;
   font-family: var(--font-pixel);

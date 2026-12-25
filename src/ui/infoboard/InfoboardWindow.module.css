@@ -1022,6 +1022,11 @@
   font-size: 15px;
 }
 
+.revealCard .pairLine {
+  font-family: var(--font-pixel);
+  letter-spacing: 0.5px;
+}
+
 .revealCard svg {
   width: 100%;
   height: 420px;

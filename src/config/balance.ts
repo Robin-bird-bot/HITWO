@@ -4542,6 +4542,14 @@ export const BALANCE = {
       goLeadMs: 400,
     },
   },
+  /**
+   * Co-op games (89-co-op-games.md): the pair tiles they're on, and each
+   * game's own numbers. TODO(wyatt): every number here waits for play.
+   */
+  coopGames: {
+    /** Pair tiles (section 1): this share of a section's challenge tiles get a co-op game. TODO(wyatt): [1 in 3]. */
+    pairs: { share: 1 / 3 },
+  },
 
   /**
    * Play Together, the multiplayer test (61-play-together-test.md). Nothing

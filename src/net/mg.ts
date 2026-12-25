@@ -19,6 +19,7 @@ import { ownerOf } from '../engine/coop';
 import { playersHere } from '../engine/online';
 import type { GameState } from '../engine/types';
 import { MINIGAME_BY_ID } from '../minigames/catalog';
+import { swapJobs } from '../minigames/coopGames/frame';
 import { moveTo } from '../minigames/lineup';
 import { modeOf, type OnlineMode } from '../minigames/online';
 import type { Fill, Fills } from '../minigames/prepare';
@@ -63,6 +64,8 @@ export type MgOp =
   | { k: 'ready'; on: boolean }
   /** A hiker of theirs, moved in the shared Line up. */
   | { k: 'place'; hiker: string; to: number }
+  /** A co-op game's jobs (89, section 2): they take this place, and whoever has it takes theirs. */
+  | { k: 'job'; to: number }
   /** Their game is up, and their Line up is done. */
   | { k: 'set' }
   /** A turn's result. `late`: the host's bot played it. */
@@ -201,6 +204,12 @@ export function mgStep(f: MgFrame, op: MgOp, by: number, hike: MgHike): MgFrame 
       // The line everyone was set for has changed.
       return { ...f, line, set: [] };
     }
+    case 'job': {
+      if (!f.turns || f.mode !== 'one' || f.goAt !== null) return f;
+      const line = swapJobs(f.line, f.turns, by, op.to);
+      if (line.every((id, i) => id === f.line[i])) return f;
+      return { ...f, line, set: [] };
+    }
     case 'set':
       return f.turns && f.mode !== 'queue' && turnOf(f, by) >= 0 && !f.set.includes(by)
         ? { ...f, set: [...f.set, by] }
@@ -252,6 +261,8 @@ export function parseMgOp(v: unknown): MgOp | null {
       return typeof v.hiker === 'string' && Number.isInteger(v.to)
         ? { k: 'place', hiker: v.hiker, to: v.to as number }
         : null;
+    case 'job':
+      return Number.isInteger(v.to) ? { k: 'job', to: v.to as number } : null;
     case 'set':
       return { k: 'set' };
     case 'result': {

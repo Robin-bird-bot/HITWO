@@ -157,6 +157,7 @@ export function MinigamesWindow({
               onPlace((p) => ({ ...p, chip, scrollTop: 0, focusKey: null }));
             }}
             onPick={open}
+            together={!!friends}
             aside={
               <span className={styles.aside}>
                 {linked && (

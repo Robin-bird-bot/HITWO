@@ -37,6 +37,7 @@ import type { GameState, RngState, Tile } from '../types';
 import { customTwist } from '../custom';
 import { isOneGame } from './gamesOff';
 import { playsHere, versionFits, versionOff } from './gamesOff';
+import { placePairs } from './pairs';
 import { notPlayableYet, playable, spaceTier, TOP_TIER } from './pick';
 import { pickSignTargets } from './trailSign';
 import type { ChallengeDef, Gate } from './types';
@@ -296,6 +297,8 @@ export function placePool(state: GameState): void {
     };
   }
   state.section.pool = pool.map((c) => c.id);
+  // An online hike's pair tiles (89, section 1): last, so a hike alone rolls the same as ever.
+  placePairs(state, rng, tiles);
   // The Trail Signs pick their tiles from the cards just placed (their own stream).
   pickSignTargets(state);
 }

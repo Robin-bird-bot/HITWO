@@ -49,7 +49,15 @@ import { ScaledScreen } from '../minigames/ScaledScreen';
 import { FADE_IN, fadeStyle } from '../loading/fade';
 import { Poster } from '../reveal/Poster';
 import { CreatureHead } from './CreatureHead';
-import { chips, gridSections, tilePoster, type Chip, type GridTile } from './gallery';
+import {
+  chips,
+  GRID_TILES,
+  gridSections,
+  tilePoster,
+  TOGETHER_TO_TRY,
+  type Chip,
+  type GridTile,
+} from './gallery';
 import { inertRef } from './inert';
 import styles from './Gallery.module.css';
 
@@ -91,6 +99,7 @@ export function MinigameGrid({
   onScroll,
   onChip,
   onPick,
+  together = false,
   aside,
 }: {
   record: TileRecord;
@@ -109,11 +118,13 @@ export function MinigameGrid({
   onScroll?(top: number): void;
   onChip(c: Chip): void;
   onPick(tile: GalleryTile): void;
+  /** PLAY TOGETHER is on, with a link up: the co-op games open (88, section 8). */
+  together?: boolean;
   /** At the chips' right end: the tier mode. */
   aside?: ReactNode;
 }) {
   const reduced = useReducedMotion();
-  const sections = gridSections(chip, record, dev);
+  const sections = gridSections(chip, record, dev, GRID_TILES, together);
   const tilePx = Math.floor((gridPx - (G.columns - 1) * GAP_PX) / G.columns);
   const scrollRef = useRef<HTMLDivElement>(null);
   // Back where it was, before it paints; then the tile last opened takes the
@@ -202,7 +213,7 @@ export function MinigameGrid({
                     if (reduced || !g.unlocked) return;
                     hover(on ? g.tile.key : null);
                   }}
-                  onPick={() => g.unlocked && onPick(g.tile)}
+                  onPick={() => g.unlocked && !g.needsFriends && onPick(g.tile)}
                 />
               ))}
             </div>
@@ -237,7 +248,7 @@ function Tile({
   onHover(on: boolean): void;
   onPick(): void;
 }) {
-  const { tile, unlocked } = grid;
+  const { tile, unlocked, needsFriends } = grid;
   const ref = useRef<HTMLButtonElement>(null);
   // Drawn while it's near the view, and dropped again further away
   // (71-phone-select-and-audit.md, section 3).
@@ -255,8 +266,15 @@ function Tile({
       className={styles.tile}
       data-locked={!unlocked || undefined}
       data-tile={tile.key}
-      disabled={!unlocked}
-      aria-label={unlocked ? tile.name : 'A game not met yet'}
+      data-needs-friends={needsFriends}
+      disabled={!unlocked || !!needsFriends}
+      aria-label={
+        needsFriends
+          ? `${tile.name}: ${TOGETHER_TO_TRY.toLowerCase()}`
+          : unlocked
+            ? tile.name
+            : 'A game not met yet'
+      }
       // No hover demos in Phone mode: the game's page has its demo (60, section 10).
       onPointerEnter={(e) => e.pointerType === 'mouse' && !isPhone() && onHover(true)}
       onPointerLeave={() => onHover(false)}
@@ -288,6 +306,9 @@ function Tile({
           <span className={`${styles.tilePoster} ${styles.headPoster}`} data-head-poster>
             <CreatureHead head="monster" />
           </span>
+        )}
+        {needsFriends && (
+          <span className={`${styles.pix} ${styles.friendsOnly}`}>{TOGETHER_TO_TRY}</span>
         )}
         {!unlocked && (
           <span className={styles.lock} aria-hidden="true">

@@ -13,6 +13,7 @@
  *   host's copy gives the result.
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { placesOf } from '../../../minigames/coopGames/frame';
 import { needsLineUp } from '../../../minigames/lineup';
 import { hasBot, showsPointers, wayOf } from '../../../minigames/online';
 import {
@@ -26,6 +27,7 @@ import { turnOf, type MgFrame } from '../../../net/mg';
 import type { ClockIntro } from '../../minigames/AbundanceClock';
 import { DemoContext } from '../../minigames/demo';
 import { LineUp } from '../../minigames/LineUp';
+import { LineUpJobs } from '../../minigames/LineUpJobs';
 import { OnlinePlay, type OnlinePlayContext, type OnlinePlayer } from '../../minigames/onlinePlay';
 import { PixelScreen } from '../../minigames/PixelScreen';
 import { PlayStage } from '../../minigames/PlayStage';
@@ -170,6 +172,20 @@ export function TogetherGame({
 
   // ── The screen ──
   if (one) {
+    // A co-op game's jobs go by place in line (89-co-op-games.md, section 2).
+    if (startAt === null && lines && info.jobs) {
+      const places = placesOf(team(frame.line), players);
+      return (
+        <LineUpJobs
+          places={places}
+          jobs={info.jobs(places.length)}
+          mine={me}
+          waiting={amSet || mine < 0 ? waitingFor(waits) : null}
+          onSwap={(_, to) => onlineStore.mg({ k: 'job', to })}
+          onGo={() => onlineStore.mg({ k: 'set' })}
+        />
+      );
+    }
     if (startAt === null) {
       return lines ? (
         <LineUp

@@ -360,6 +360,7 @@ export function applyMapUse(
       const tier = burnedTier(state, tile);
       tile.quiet = true;
       delete tile.revealedCard;
+      delete tile.together;
       tile.scan = { has: false };
       if (tier)
         everyonePassXp(state, tier, 'burned', ITEMS[itemId]?.name ?? 'Fire Flower', hiker.id);
