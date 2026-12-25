@@ -564,9 +564,10 @@ export const BALANCE = {
 
   /**
    * Codes from Settings (76-daily-paths-geocache-and-gallery.md, section 10):
-   * SYLLABUS's golden caps, once a pass. Wyatt's number.
+   * the golden caps each gives. SYLLABUS and XMAS once a pass, ROSEBUD every
+   * time. Wyatt's numbers.
    */
-  codes: { syllabus: 20 },
+  codes: { syllabus: 20, xmas: 200, rosebud: 50 },
 
   /**
    * Cosmetics (55-medium-fixes-caps-and-the-shop.md, sections 16–19): each

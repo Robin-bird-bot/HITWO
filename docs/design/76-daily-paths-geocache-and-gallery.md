@@ -765,6 +765,11 @@ For the booklet's Settings page (the next package), Wyatt wants a secret code: *
 
 The number is `BALANCE.codes.syllabus = 20`. Wyatt named it, so it's not a guess.
 
+**Two more codes** (Wyatt, Dec 25), numbers in `BALANCE.codes`:
+
+- **XMAS** gives 200 golden caps, once per pass.
+- **ROSEBUD** gives 50 golden caps every time it's typed. It's a secret: nothing in the game mentions it.
+
 ---
 
 ## 11. Saves and versions
