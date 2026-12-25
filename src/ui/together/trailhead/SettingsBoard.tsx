@@ -8,8 +8,9 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { playerColor, type PlayerColorId } from '../../../content/playerColors';
 import type { CustomRules } from '../../../engine/custom';
-import type { BoardChange, RoomSettings } from '../../../net/roomSettings';
-import { withoutHiker } from '../../../net/roomSettings';
+import { firstPick, placeLooks } from '../../../net/continueHike';
+import type { BoardChange, BoardSave, RoomSettings } from '../../../net/roomSettings';
+import { pickedSave, withoutHiker } from '../../../net/roomSettings';
 import { nextPresetName, type SlotIndex, type TrailPass } from '../../../store/passes';
 import { deviceLine, useIsPhone } from '../../app/device';
 import { passStore } from '../../app/gameStore';
@@ -31,6 +32,9 @@ import { MenuIcon } from '../../menu/menuIcons';
 import { TIMER } from '../../online/onlineWords';
 import parch from '../../parchment/parchment.module.css';
 import { Stage } from '../../stage/Stage';
+import { portraitSrc } from '../../who/passWords';
+import { ContinueHike } from './ContinueHike';
+import { hikeWith, savedHikes } from './hostSetup';
 import { HostSlots } from './HostSlots';
 import {
   biomesLine,
@@ -88,14 +92,36 @@ export function SettingsBoard({
     onBoard({ set: 'presets', presets: custom.map((p) => p.name) });
   }, [host, custom, wanted, board.presets, onBoard]);
 
+  // CONTINUE with every saved hike for fewer players than are here: open, with none picked.
+  const [looking, setLooking] = useState(false);
+  const continuing = board.saves.length > 0 && (board.resume !== null || (host && looking));
+  const resume = (slot: number | null) => onBoard({ set: 'resume', slot });
+  const newHike = () => {
+    setLooking(false);
+    resume(null);
+  };
+  // This pass's own hike with the host in it, if it has one (93, section 2.5).
+  const [mine] = useState(() =>
+    host || !pass || !board.hostPass ? null : hikeWith(pass, board.hostPass),
+  );
+  // A slot emptied in the slots window takes its hike off the list.
+  const relist = () => {
+    const now = passStore.getSnapshot().active;
+    if (now) onBoard({ set: 'saves', saves: savedHikes(now) });
+  };
+
   const slots = host && pass && over === 'slots' && (
     <HostSlots
       pass={pass}
       onPick={(slot) => {
+        relist();
         onBoard({ set: 'slot', slot });
         setOver(null);
       }}
-      onBack={() => setOver(null)}
+      onBack={() => {
+        relist();
+        setOver(null);
+      }}
     />
   );
   // Back, START and ✕ all come back here with the rules; ones that can't start a hike don't.
@@ -134,57 +160,79 @@ export function SettingsBoard({
       <Stage>
         {slots || rules || (
           <>
-            <HowHardWindow
-              slot={(board.slot ?? 0) as SlotIndex}
-              record={pass?.record ?? NO_RECORD}
-              tracker={trackerOf(pass?.record ?? NO_RECORD)}
-              openAll={false}
-              online={{
-                kicker:
-                  host && board.slot === null ? (
-                    <button
-                      type="button"
-                      className={styles.pickSlot}
-                      data-sound="ui.click"
-                      onClick={() => setOver('slots')}
-                    >
-                      {kicker} <Tri dir="right" />
-                    </button>
-                  ) : (
-                    kicker
+            {continuing && (
+              <ContinueHike
+                saves={board.saves}
+                picked={board.resume}
+                code={code}
+                names={names}
+                host={host}
+                mine={mine}
+                onPick={resume}
+                onBack={newHike}
+                onClose={onClose}
+              />
+            )}
+            {!continuing && (
+              <HowHardWindow
+                slot={(board.slot ?? 0) as SlotIndex}
+                record={pass?.record ?? NO_RECORD}
+                tracker={trackerOf(pass?.record ?? NO_RECORD)}
+                openAll={false}
+                online={{
+                  kicker:
+                    host && board.slot === null ? (
+                      <button
+                        type="button"
+                        className={styles.pickSlot}
+                        data-sound="ui.click"
+                        onClick={() => setOver('slots')}
+                      >
+                        {kicker} <Tri dir="right" />
+                      </button>
+                    ) : (
+                      kicker
+                    ),
+                  level: board.level,
+                  length: board.length,
+                  black: board.black,
+                  readOnly: !host,
+                  onLevel: (level) => onBoard({ set: 'level', level }),
+                  onLength: (length) => onBoard({ set: 'length', length }),
+                  custom: (
+                    <CustomPane
+                      board={board}
+                      host={host ? null : (names[0] ?? '')}
+                      onPreset={(i) => {
+                        const r = i === null ? last : custom?.[i]?.rules;
+                        if (r) onBoard({ set: 'preset', preset: i, rules: cleanRules(r) });
+                      }}
+                      onTimer={(timer) => onBoard({ set: 'timer', timer })}
+                      onEdit={() => setOver('rules')}
+                    />
                   ),
-                level: board.level,
-                length: board.length,
-                black: board.black,
-                readOnly: !host,
-                onLevel: (level) => onBoard({ set: 'level', level }),
-                onLength: (length) => onBoard({ set: 'length', length }),
-                custom: (
-                  <CustomPane
-                    board={board}
-                    host={host ? null : (names[0] ?? '')}
-                    onPreset={(i) => {
-                      const r = i === null ? last : custom?.[i]?.rules;
-                      if (r) onBoard({ set: 'preset', preset: i, rules: cleanRules(r) });
-                    }}
-                    onTimer={(timer) => onBoard({ set: 'timer', timer })}
-                    onEdit={() => setOver('rules')}
-                  />
-                ),
-                note: host ? W.everyone : onlyTheHost(names[0] ?? ''),
-                done: host ? W.done : CAMP_WORDS.close,
-              }}
-              onStart={() => undefined}
-              onBack={onClose}
-              onClose={onClose}
-            />
+                  note: host ? W.everyone : onlyTheHost(names[0] ?? ''),
+                  done: host ? W.done : CAMP_WORDS.close,
+                }}
+                onStart={() => undefined}
+                onBack={onClose}
+                onClose={onClose}
+              />
+            )}
             <CoopPanel
               board={board}
               code={code}
               names={names}
               colors={colors}
               host={host}
+              continuing={continuing}
               onBox={(box) => onBoard({ set: 'box', box })}
+              onNew={newHike}
+              onContinue={() => {
+                const slot = firstPick(board.saves);
+                if (slot === null) setLooking(true);
+                else resume(slot);
+              }}
             />
           </>
         )}
@@ -310,16 +358,28 @@ function CoopPanel({
   names,
   colors,
   host,
+  continuing,
   onBox,
+  onNew,
+  onContinue,
 }: {
   board: RoomSettings;
   code: string;
   names: readonly string[];
   colors: readonly string[];
   host: boolean;
+  /** Continue a Hike is over it, not How Hard? (93, section 2.2). */
+  continuing: boolean;
   onBox(box: number): void;
+  onNew(): void;
+  onContinue(): void;
 }) {
   const phone = useIsPhone();
+  // CONTINUE with nothing saved says so, once it's pressed.
+  const [none, setNone] = useState(false);
+  // With none to pick, the first one's, as the window has it.
+  const save = continuing ? (pickedSave(board) ?? board.saves[0]) : undefined;
+  const saved = board.saves.length;
   const without = needsHiker(
     withoutHiker(board.boxes, names.length).map((seat) => names[seat] ?? ''),
   );
@@ -330,14 +390,52 @@ function CoopPanel({
         <h2>{P.title}</h2>
       </div>
       <div>
-        <div className={styles.row}>
+        <div className={`${styles.row} ${styles.pick}`}>
           <span className={styles.label}>{P.mode}</span>
           <span className={styles.seg} style={{ '--c': '#2E7D6B' } as CSSProperties}>
             <span data-on="">{P.coop}</span>
             <span data-later="">{P.versus}</span>
           </span>
         </div>
-        {without ? (
+        <div className={`${styles.row} ${styles.pick}`}>
+          <span className={styles.label}>{P.hike}</span>
+          <span
+            className={styles.seg}
+            style={{ '--c': '#2E7D6B' } as CSSProperties}
+            role="radiogroup"
+            aria-label={P.hike}
+          >
+            <button
+              type="button"
+              role="radio"
+              aria-checked={!continuing}
+              data-on={!continuing || undefined}
+              disabled={!host}
+              data-sound="ui.click"
+              onClick={onNew}
+            >
+              {P.newHike}
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={continuing}
+              aria-disabled={!saved || undefined}
+              data-on={continuing || undefined}
+              data-later={!saved || undefined}
+              disabled={!host}
+              data-sound="ui.click"
+              onClick={() => (saved ? onContinue() : setNone(true))}
+            >
+              {P.continue} · {saved}
+            </button>
+          </span>
+        </div>
+        {continuing ? (
+          <p>{P.kept}</p>
+        ) : none && !saved ? (
+          <p role="alert">{P.noSaves}</p>
+        ) : without ? (
           <p className={styles.bad} role="alert">
             {without}
           </p>
@@ -348,36 +446,71 @@ function CoopPanel({
       <div>
         <span className={styles.label}>{P.hikers}</span>
         <div className={styles.boxes}>
-          {board.boxes.map((seat, i) => {
-            const owner = boxOwner(seat, names);
-            const id = seat === null ? null : (colors[seat] as PlayerColorId | undefined);
-            const c = id ? playerColor(id) : null;
-            const bar = c ? colorBar(c.id) : null;
-            return (
-              <button
-                key={i}
-                type="button"
-                {...bar}
-                className={`${styles.box} ${bar?.className ?? ''}`}
-                style={{ ...bar?.style, ...(c && !c.look ? { background: c.shade } : {}) }}
-                data-empty={seat === null || undefined}
-                disabled={!host}
-                aria-label={`${hikerN(i)}: ${owner}`}
-                data-sound="ui.click"
-                onClick={() => onBox(i)}
-              >
-                {seat === null ? (
-                  <em aria-hidden="true">✕</em>
-                ) : (
-                  <MenuIcon name="single" size={48} />
-                )}
-                <b>{owner}</b>
-                <small>{hikerN(i)}</small>
-              </button>
-            );
-          })}
+          {continuing && save && <SavedHikers save={save} names={names} colors={colors} />}
+          {!continuing &&
+            board.boxes.map((seat, i) => {
+              const owner = boxOwner(seat, names);
+              const id = seat === null ? null : (colors[seat] as PlayerColorId | undefined);
+              const c = id ? playerColor(id) : null;
+              const bar = c ? colorBar(c.id) : null;
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  {...bar}
+                  className={`${styles.box} ${bar?.className ?? ''}`}
+                  style={{ ...bar?.style, ...(c && !c.look ? { background: c.shade } : {}) }}
+                  data-empty={seat === null || undefined}
+                  disabled={!host}
+                  aria-label={`${hikerN(i)}: ${owner}`}
+                  data-sound="ui.click"
+                  onClick={() => onBox(i)}
+                >
+                  {seat === null ? (
+                    <em aria-hidden="true">✕</em>
+                  ) : (
+                    <MenuIcon name="single" size={48} />
+                  )}
+                  <b>{owner}</b>
+                  <small>{hikerN(i)}</small>
+                </button>
+              );
+            })}
         </div>
       </div>
     </section>
   );
+}
+
+/** The save's hikers, each in the color of whoever plays them now (93, section 2.2). */
+function SavedHikers({
+  save,
+  names,
+  colors,
+}: {
+  save: BoardSave;
+  names: readonly string[];
+  colors: readonly string[];
+}) {
+  const here = names.map((name, i) => ({ name, colorId: colors[i] ?? '' }));
+  const looks = save.by ? placeLooks(save, save.by, here) : save.players;
+  return save.hikers.map((h) => {
+    const by = looks[h.place]!;
+    const c = playerColor(by.colorId as PlayerColorId);
+    const bar = colorBar(c.id);
+    return (
+      <div
+        key={h.id}
+        {...bar}
+        className={`${styles.box} ${styles.saved} ${bar.className ?? ''}`}
+        style={{ ...bar.style, ...(c.look ? {} : { background: c.shade }) }}
+        data-out={h.out || undefined}
+      >
+        <img src={portraitSrc(h.id)} alt="" draggable={false} />
+        <b>{h.name}</b>
+        <small>{by.name}</small>
+        {h.out && <span className={styles.out}>{P.out}</span>}
+      </div>
+    );
+  });
 }

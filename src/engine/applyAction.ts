@@ -198,6 +198,7 @@ const ONLINE_ONLY = new Set<Action['type']>([
   'playFor',
   'handBack',
   'leaveHike',
+  'resumeOnline',
 ]);
 
 export class InvalidActionError extends Error {

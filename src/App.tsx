@@ -66,7 +66,9 @@ import {
   useIsHost,
   useJoinedHike,
   usePackingKey,
+  useResumeSlot,
 } from './ui/online/onlineStore';
+import { resumeAction } from './ui/online/onlineHike';
 import { forgetWayBack, keepWayBack } from './ui/online/wayBack';
 import { cardOf, unlockedOf } from './ui/together/togetherState';
 import type { OnlineReopen } from './ui/menu/menuFlow';
@@ -256,6 +258,32 @@ function Screens({
    */
   const joined = useJoinedHike();
   const passId = active?.id ?? null;
+  /**
+   * CONTINUE HIKE at the Trailhead (93-co-op-continue-and-resume.md, section
+   * 2.4), on the host's device: the saved hike opens with everyone in the
+   * room in its places, and they all get it. No Hiker Select or packing.
+   */
+  const resuming = useResumeSlot();
+  useEffect(() => {
+    const room = onlineStore.get()?.get();
+    if (resuming === null || !active || !room?.code) return;
+    gameStore.open(active.id, resuming as SlotIndex);
+    const went = gameStore.dispatch(resumeAction(room, active.id, formatRoomCode(room.code)));
+    // (A slot that changed under it: nothing to play, so the room closes.)
+    if (went.ok) onlineStore.startHike();
+    else gameStore.close();
+    go(() => {
+      if (isTogetherHash(window.location.hash)) closeTogether();
+      setMenuIntro(false);
+      setMenuStart(null);
+      setPacking(null);
+      setSelection(null);
+      setEntering(went.ok);
+      setScreen(went.ok ? 'game' : 'menu');
+    });
+    // As the host presses it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resuming]);
   useEffect(() => {
     if (!joined) return;
     go(() => {

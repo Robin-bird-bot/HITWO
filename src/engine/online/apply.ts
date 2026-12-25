@@ -6,6 +6,7 @@
  *
  * Single player and pass and play go straight through to `applyAction`.
  */
+import { playerColor } from '../../content/playerColors';
 import { InvalidActionError, applyAction, validateAction } from '../applyAction';
 import {
   andNames,
@@ -55,6 +56,7 @@ const HOST_ONLY = new Set<Action['type']>([
   'playOnAlone',
   'playFor',
   'handBack',
+  'resumeOnline',
   // From the slots window, with no room open (95, section 3.1; the game store holds to that).
   'cashOut',
 ]);
@@ -104,6 +106,13 @@ function reasonAs(state: GameState, action: Action, by: PlayerIndex): string | u
       if (action.player === 0) return 'The host can’t leave the hike.';
       if (!c.players[action.player] || c.left?.includes(action.player)) return 'They’ve left.';
       return by === action.player || by === 0 ? undefined : 'Only they can leave.';
+    case 'resumeOnline':
+      if (isHikeOver(state)) return 'This hike is over.';
+      // The save's places stay as they are: only who plays them changes.
+      if (action.players.length !== c.players.length) return 'This hike is for another party.';
+      return action.here.includes(0) && action.here.every((p) => c.players[p])
+        ? undefined
+        : 'The host has to be here.';
     case 'openLanded':
       return 'It opens by itself.';
     case 'move':
@@ -259,6 +268,9 @@ function applyOnline(from: GameState, action: Action, by: PlayerIndex): GameStat
       if (!c.out?.includes(action.player)) playFor(s, action.player);
       c.left = [...(c.left ?? []), action.player];
       return s;
+    case 'resumeOnline':
+      resume(s, action);
+      return s;
     default:
       return undefined;
   }
@@ -281,6 +293,26 @@ function playFor(state: GameState, p: PlayerIndex): void {
     }
   }
   if (c.gifts) delete c.gifts[p];
+}
+
+/**
+ * A saved hike goes on with whoever is in the room now (93, sections 2.3 and
+ * 2.4): its places' names, colors and passes, their hikers in those colors,
+ * and the hikers the host was playing back with a player who's here.
+ */
+function resume(state: GameState, a: Extract<Action, { type: 'resumeOnline' }>): void {
+  const c = state.coop!;
+  c.players = structuredClone(a.players);
+  c.room = a.room;
+  for (const h of state.hikers) {
+    // A hiker the host is playing keeps their own player's color.
+    const { colorId } = a.players[c.lent?.[h.id] ?? c.owner[h.id] ?? 0]!;
+    h.colorId = colorId;
+    h.color = playerColor(colorId).shade;
+  }
+  for (const p of a.here) {
+    if (c.out?.includes(p) && !c.left?.includes(p)) handBack(state, p);
+  }
 }
 
 /** They're back: their hikers, and whatever was open for them, are theirs again. */

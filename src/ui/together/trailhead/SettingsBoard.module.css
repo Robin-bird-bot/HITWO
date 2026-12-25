@@ -270,6 +270,56 @@
   outline: 3px solid #e9b44c;
   outline-offset: 3px;
 }
+/* MODE and HIKE, one above the other (93-co-op-continue-and-resume.md, section 2.2). */
+.pick > .label {
+  width: 50px;
+  flex: none;
+}
+.pick + .pick {
+  margin-top: 10px;
+}
+.pick ~ p {
+  min-height: 44px;
+  margin-top: 8px;
+}
+/* A saved hike's hiker: whose they are can't be changed. */
+.saved {
+  cursor: default;
+}
+.saved img {
+  width: 58px;
+  height: 58px;
+  object-fit: cover;
+  background: #f2e8d3;
+  border: 3px solid #fff6e4;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+.saved b,
+.saved small {
+  text-transform: uppercase;
+}
+.saved small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Knocked out: the picture only, so whose they are still shows. */
+.saved[data-out] img {
+  opacity: 0.6;
+  filter: grayscale(1);
+}
+.out {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 3px 6px 2px;
+  font: 400 12px var(--font-pixel);
+  letter-spacing: 1px;
+  color: #fff6e4;
+  background: #2b2520;
+}
 @media (prefers-reduced-motion: reduce) {
   .panel {
     animation: none;

@@ -1806,6 +1806,17 @@ export type Action =
   | { type: 'playFor'; player: import('./coop').PlayerIndex }
   | { type: 'handBack'; player: import('./coop').PlayerIndex }
   | { type: 'leaveHike'; player: import('./coop').PlayerIndex }
+  /**
+   * CONTINUE HIKE at the Trailhead (93, section 2.4): a saved online hike goes
+   * on in this `room`, with these names, colors and passes in its places.
+   * `here`: the places whose player is in the room, the host's first.
+   */
+  | {
+      type: 'resumeOnline';
+      players: import('./coop').CoopPlayers;
+      here: import('./coop').PlayerIndex[];
+      room: string;
+    }
   /** Finishes the open challenge: every section's pay-or-penalty, and what was handed in. */
   | { type: 'resolveChallenge'; sections: ChallengeSection[] }
   /** Finishes a minigame challenge (25-challenges-on-the-map.md, section 3): how it went, and what Prepare spent. */
