@@ -32,6 +32,7 @@ import { useCampSounds } from './campSounds';
 import { CampCraft, Finds } from './CampCraft';
 import { CampPouch } from './CampPouch';
 import { CampTent } from './CampTent';
+import { pickedNew, pickedSaved, tooMany } from './continueWords';
 import { Scene } from './Scene';
 import { SettingsBoard } from './SettingsBoard';
 import {
@@ -86,6 +87,9 @@ function toastWords(toast: CampToast, names: readonly string[]): string {
       if (news.kind === 'level') return setLevel(host, news.level);
       if (news.kind === 'length') return setLength(host, news.length);
       if (news.kind === 'preset') return setPreset(host, news.name);
+      if (news.kind === 'saved') return pickedSaved(host, news.level, news.day);
+      if (news.kind === 'new') return pickedNew(host);
+      if (news.kind === 'tooMany') return tooMany(news.name, news.places);
       return setBox(host, news.box, news.to === null ? null : (names[news.to] ?? ''));
     }
   }
@@ -406,7 +410,11 @@ function Side({
         disabled={!host || !ready}
         onClick={() => act('startHike')}
       >
-        {host ? W.start : startsTheHike(names[0] ?? '')}
+        {host
+          ? state.board?.resume == null
+            ? W.start
+            : W.continue
+          : startsTheHike(names[0] ?? '')}
       </button>
       {host && alone && <p className={styles.why}>{W.alone}</p>}
       {host && !alone && without && <p className={styles.bad}>{without}</p>}

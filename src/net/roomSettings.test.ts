@@ -68,12 +68,14 @@ describe('the hiker boxes', () => {
 describe('the host’s changes', () => {
   it('say what they were', () => {
     const s = settings();
-    expect(changeBoard(s, { set: 'level', level: 'hard' }, 2).news).toEqual({
+    expect(changeBoard(s, { set: 'level', level: 'hard' }, ['a', 'b']).news).toEqual({
       kind: 'level',
       level: 'hard',
     });
-    expect(changeBoard(s, { set: 'length', length: 'full' }, 2).settings.length).toBe('full');
-    const box = changeBoard(s, { set: 'box', box: 2 }, 2);
+    expect(changeBoard(s, { set: 'length', length: 'full' }, ['a', 'b']).settings.length).toBe(
+      'full',
+    );
+    const box = changeBoard(s, { set: 'box', box: 2 }, ['a', 'b']);
     expect(box.settings.boxes).toEqual([0, 0, null, 1]);
     expect(box.settings.touched).toBe(true);
     expect(box.news).toEqual({ kind: 'box', box: 2, to: null });
@@ -81,7 +83,7 @@ describe('the host’s changes', () => {
 
   it('nothing new says nothing', () => {
     const s = settings();
-    expect(changeBoard(s, { set: 'level', level: 'medium' }, 2)).toEqual({
+    expect(changeBoard(s, { set: 'level', level: 'medium' }, ['a', 'b'])).toEqual({
       settings: s,
       news: null,
     });
@@ -89,22 +91,28 @@ describe('the host’s changes', () => {
 
   it('Black Diamond waits until the host’s pass has it', () => {
     const s = settings();
-    expect(changeBoard(s, { set: 'level', level: 'blackDiamond' }, 2).settings.level).toBe(
+    expect(changeBoard(s, { set: 'level', level: 'blackDiamond' }, ['a', 'b']).settings.level).toBe(
       'medium',
     );
     expect(
-      changeBoard({ ...s, black: true }, { set: 'level', level: 'blackDiamond' }, 2).settings.level,
+      changeBoard({ ...s, black: true }, { set: 'level', level: 'blackDiamond' }, ['a', 'b'])
+        .settings.level,
     ).toBe('blackDiamond');
   });
 
   it('a preset brings its rules, and keeps its place when the list changes', () => {
     const rules = { ...CUSTOM_MEDIUM, tilesPerBiome: 9 };
-    const { settings: s, news } = changeBoard(settings(), { set: 'preset', preset: 1, rules }, 2);
+    const { settings: s, news } = changeBoard(settings(), { set: 'preset', preset: 1, rules }, [
+      'a',
+      'b',
+    ]);
     expect(s.rules.tilesPerBiome).toBe(9);
     expect(news).toEqual({ kind: 'preset', name: 'Big one' });
-    const fewer = changeBoard(s, { set: 'presets', presets: ['Big one'] }, 2).settings;
+    const fewer = changeBoard(s, { set: 'presets', presets: ['Big one'] }, ['a', 'b']).settings;
     expect(fewer.preset).toBe(0);
-    expect(changeBoard(s, { set: 'presets', presets: ['Rain'] }, 2).settings.preset).toBeNull();
+    expect(
+      changeBoard(s, { set: 'presets', presets: ['Rain'] }, ['a', 'b']).settings.preset,
+    ).toBeNull();
   });
 });
 

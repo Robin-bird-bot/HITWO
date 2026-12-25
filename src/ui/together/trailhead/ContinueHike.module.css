@@ -1,0 +1,290 @@
+/* Continue a Hike (93-co-op-continue-and-resume.md, section 2.2; docs/mockups/dec25/93-board-*.png). Stage pixels. */
+
+/* As How Hard? online: over the co-op panel. */
+.body {
+  display: flex;
+  gap: 24px;
+  height: 618px;
+  margin-top: 14px;
+}
+
+/* ── The saved hikes ── */
+.saves {
+  width: 400px;
+  flex: none;
+  display: grid;
+  grid-template-rows: repeat(3, 1fr);
+  gap: 22px;
+}
+.save {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 16px 14px 24px;
+  color: #fff6e4;
+  text-align: left;
+  background: var(--c);
+  border: 3px solid #2b2520;
+  box-shadow: 0 6px 0 #2b2520;
+  cursor: pointer;
+}
+.save:not(:disabled):hover {
+  filter: brightness(1.06);
+}
+.save:not(:disabled):active {
+  transform: translateY(3px);
+  box-shadow: 0 3px 0 #2b2520;
+}
+.save:focus-visible {
+  outline: 5px solid #2f6fa8;
+  outline-offset: 3px;
+}
+.save[data-on] {
+  outline: 5px solid #e9b44c;
+  outline-offset: 3px;
+}
+/* The small gold arrow pointing at the pane. */
+.save[data-on]::after {
+  content: '';
+  position: absolute;
+  right: -24px;
+  top: 50%;
+  translate: 0 -50%;
+  border: 12px solid transparent;
+  border-left-color: #e9b44c;
+}
+.save:disabled {
+  cursor: default;
+}
+/* Looking on: what the host hasn't picked is faded. For fewer players than are here: dim for everyone. */
+.body[data-look] .save:not([data-on]),
+.save[data-full] {
+  opacity: 0.5;
+}
+.save[data-full] {
+  filter: saturate(0.4);
+}
+.top {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+}
+.mark {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  margin-top: 4px;
+}
+.name {
+  flex: 1;
+  padding-top: 6px;
+  font: 400 40px/1 var(--font-slab);
+  white-space: nowrap;
+  text-shadow: 0 3px 3px rgba(0, 0, 0, 0.22);
+}
+.still {
+  display: block;
+  background: #cfd8b4 center 55% / cover no-repeat;
+}
+.thumb {
+  flex: none;
+  width: 118px;
+  height: 78px;
+  box-sizing: border-box;
+  border: 2px solid rgba(255, 246, 228, 0.85);
+}
+.line {
+  margin-top: 10px;
+  font: 400 14px var(--font-pixel);
+  letter-spacing: 1.2px;
+  white-space: nowrap;
+}
+.bottom {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+.who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.who > span {
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+.who > span > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.who i {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff6e4;
+}
+.tags {
+  max-width: 190px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.tags > span {
+  padding: 4px 8px 3px;
+  font: 400 12px/1.25 var(--font-pixel);
+  letter-spacing: 1px;
+  text-align: right;
+  background: rgba(43, 37, 32, 0.6);
+}
+
+.empty {
+  display: grid;
+  place-items: center;
+  padding: 0 30px;
+  border: 3px dashed #b9ae98;
+}
+.empty p {
+  margin: 0;
+  font: 400 17px/1.4 var(--font-body);
+  color: #6e5a44;
+  text-align: center;
+}
+.empty b {
+  font-weight: 700;
+  color: #2b2520;
+}
+
+/* ── The picked one ── */
+.pane {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 20px 16px;
+  background: #fbf5e6;
+  border: 3px solid #2b2520;
+  border-radius: 6px;
+  box-shadow: 0 6px 0 #2b2520;
+}
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 20px;
+}
+.head h3 {
+  min-width: 0;
+  margin: 0;
+  font: 400 44px/1 var(--font-slab);
+  color: var(--c);
+  white-space: nowrap;
+}
+/* A Custom hike's preset. */
+.head small {
+  margin-left: 14px;
+  font: 400 22px/1 var(--font-slab);
+  color: #2b2520;
+}
+.played {
+  flex: none;
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 1.5px;
+  color: #6e5a44;
+}
+.pane p {
+  margin: 8px 0 0;
+  font: 400 17px/1.4 var(--font-body);
+  color: #2b2520;
+}
+.boxes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 14px;
+}
+.boxes > div {
+  min-width: 0;
+  padding: 10px 14px 12px;
+  background: #fff8ec;
+  border: 2px solid #d9ccb0;
+  border-radius: 6px;
+}
+.boxes small {
+  display: block;
+  font: 400 12px var(--font-pixel);
+  letter-spacing: 1.8px;
+  color: #6e5a44;
+}
+.boxes span {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin-top: 5px;
+  white-space: nowrap;
+}
+.boxes b {
+  font: 400 24px/1 var(--font-slab);
+  color: #2b2520;
+}
+.boxes i {
+  font: 400 14px/1 var(--font-body);
+  color: #6e5a44;
+}
+.map {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-top: 14px;
+  overflow: hidden;
+  border: 3px solid #2b2520;
+  border-radius: 6px;
+}
+.map > :first-child {
+  width: 100%;
+  height: 100%;
+}
+.corner {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 5px 9px 4px;
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 1.5px;
+  color: #fff6e4;
+  background: rgba(31, 27, 23, 0.78);
+}
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 14px;
+}
+.done {
+  min-width: 200px;
+}
+.note {
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 1.5px;
+  color: #6e5a44;
+}
+.note[data-look] {
+  padding: 7px 12px 6px;
+  color: #fff6e4;
+  background: #2b2520;
+  border-radius: 4px;
+}

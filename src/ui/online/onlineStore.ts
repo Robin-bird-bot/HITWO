@@ -242,6 +242,10 @@ const joinedHike = (): boolean => {
 };
 export const useJoinedHike = (): boolean => useRoomValue(joinedHike);
 
+/** The host's saved hike that's going on (93, section 2.4): its slot, for the app to open. */
+const resumeSlot = (): number | null => session?.get().resumed?.slot ?? null;
+export const useResumeSlot = (): number | null => useRoomValue(resumeSlot);
+
 /** The packing everyone's at ('' for none): a new one each time it opens on this device. */
 const packingKey = (): string => hike?.pack.key() ?? '';
 export const usePackingKey = (): string => useRoomValue(packingKey);

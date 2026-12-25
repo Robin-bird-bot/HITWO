@@ -11,7 +11,14 @@ import { ITEMS } from '../../../content/items';
 import { RESOURCE_BY_ID } from '../../../content/resources';
 import type { CampEvent } from '../../../net/campMsgs';
 import type { CampType } from '../../../net/campCraft';
-import { boxesOf, type BoardLevel, type Box, type RoomSettings } from '../../../net/roomSettings';
+import { hikersAt } from '../../../net/continueHike';
+import {
+  boxesOf,
+  pickedSave,
+  type BoardLevel,
+  type Box,
+  type RoomSettings,
+} from '../../../net/roomSettings';
 import type { CustomRules } from '../../../engine/custom';
 import type { ItemDef } from '../../../engine/effects';
 import type { RecipePart } from '../../../engine/items/recipe';
@@ -29,6 +36,8 @@ export const CAMP_WORDS = {
   host: 'HOST',
   empty: 'WAITING FOR A PLAYER…',
   start: 'START HIKE',
+  /** With a saved hike picked (93-game-text.md, "The clearing"). */
+  continue: 'CONTINUE HIKE',
   test: 'START TEST',
   /** DM Sans, under a dim START HIKE. */
   alone: 'Needs at least one more player.',
@@ -107,6 +116,13 @@ export const CAMP_WORDS = {
     noHiker: 'NO HIKER',
     /** DM Sans. */
     help: 'Click a box to give that hiker to the next player, or leave it empty.',
+    hike: 'HIKE',
+    newHike: 'NEW HIKE',
+    continue: 'CONTINUE',
+    /** DM Sans (93-game-text.md, "The Playing Together panel"). */
+    kept: 'The save keeps who plays which hiker.',
+    noSaves: 'No online hikes saved yet.',
+    out: 'OUT',
   },
 } as const;
 const W = CAMP_WORDS;
@@ -154,6 +170,18 @@ export const presetWords = (s: Pick<RoomSettings, 'preset' | 'presets'>): string
 
 /** The label under the board: the level and length, then each player's hikers. */
 export function boardLines(s: RoomSettings, names: readonly string[]): string[] {
+  const save = pickedSave(s);
+  if (save) {
+    const line = [continuing(save.level, save.day)];
+    if (names.length < 2) return [...line, W.waiting];
+    // Everyone who has a place: a player who isn't here too, by their saved name.
+    const each = save.players.flatMap((p, place) => {
+      const seat = save.by[place];
+      const name = typeof seat === 'number' ? names[seat] : p.name;
+      return p.left ? [] : [`${up(name ?? '')} ${hikersAt(save, place)}`];
+    });
+    return [...line, each.join(' · ')];
+  }
   const top =
     s.level === 'custom'
       ? `CUSTOM · ${presetWords(s)}`
@@ -165,6 +193,10 @@ export function boardLines(s: RoomSettings, names: readonly string[]): string[] 
   if (none >= 0) return [top, `${up(names[none]!)} HAS NO HIKER`];
   return [top, names.map((n, i) => `${up(n)} ${boxesOf(s.boxes, i)}`).join(' · ')];
 }
+
+/** The board's label with a saved hike picked (93-game-text.md, "The clearing"). */
+const continuing = (level: BoardLevel, day: number): string =>
+  `CONTINUING · ${levelWords(level)} · DAY ${day}`;
 
 export const setLevel = (host: string, level: BoardLevel): string =>
   `${up(host)} SET THE LEVEL TO ${levelWords(level)}`;

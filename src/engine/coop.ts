@@ -413,6 +413,7 @@ const ACTORS: Record<Action['type'], Actors> = {
   playFor: party,
   handBack: party,
   leaveHike: party,
+  resumeOnline: party,
   resolveChallenge: party,
   resolveMinigameChallenge: party,
   resolveMinigameOpportunity: party,

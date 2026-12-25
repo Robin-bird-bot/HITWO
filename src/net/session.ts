@@ -21,6 +21,8 @@
  * lost link leaves its spot `away`, waiting for the same pass to come back
  * with the same code. A joiner whose host is gone stays on the hike and keeps
  * trying the room; a host who left opens it again from their slot (`reopen`).
+ * Or everyone goes from the lobby straight into one of the host's saved hikes
+ * (93-co-op-continue-and-resume.md, section 2; `resumed`).
  *
  * The reducer returns the next state and what to do (send, close, open a
  * room, join): the driver does those. `pos` messages skip the reducer (30 a
@@ -43,12 +45,16 @@ import {
 } from './protocol';
 import { makeRoomCode, readRoomCode, sameRoom, type RoomCode } from './roomCode';
 import { isCampMsg, type CampMsg } from './campMsgs';
+import { placeLooks } from './continueHike';
 import {
   boxesAfterJoin,
   boxesAfterLeave,
   changeBoard,
   DEFAULT_SETUP,
   newSettings,
+  pickedSave,
+  savesAfterJoin,
+  seatSaves,
   withoutHiker,
   type BoardChange,
   type BoardNews,
@@ -171,6 +177,11 @@ export interface SessionState {
   board: RoomSettings | null;
   /** What the host last changed on it, counting up, for the toast. */
   boardNews: { n: number; news: BoardNews } | null;
+  /**
+   * Everyone's on the way into a saved hike (93, section 2.4), their seats now
+   * its places: on the host its slot, on a joiner null.
+   */
+  resumed: { slot: number | null } | null;
   /** The player whose color this device asked for, counting up, for the toast. */
   clash: { n: number; seat: number } | null;
   /** When the lobby last went out (ms). */
@@ -285,6 +296,7 @@ export function initialSession(
     asked: [],
     board: null,
     boardNews: null,
+    resumed: null,
     clash: null,
     lobbySent: 0,
     seeking: false,
@@ -395,9 +407,12 @@ function lobbyOut(s: SessionState): Effect[] {
   );
 }
 
-/** The players with no hiker on the settings board, by seat. */
+/** The players with no hiker on the settings board, by seat (a saved hike has its own). */
 export const noHiker = (s: SessionState): number[] =>
-  s.board ? withoutHiker(s.board.boxes, s.seats.length) : [];
+  s.board && s.board.resume === null ? withoutHiker(s.board.boxes, s.seats.length) : [];
+
+/** Everyone's pass, by seat: the host's to know. */
+const passesOf = (seats: readonly Seat[]): string[] => seats.map((x) => x.pass);
 
 /** Whether the host has anyone to play with, and everyone a hiker. */
 export const canStartHike = (s: SessionState): boolean =>
@@ -528,7 +543,7 @@ export function reduce(s: SessionState, e: SessionEvent): Step {
       return s.screen === 'hosting' ? to({ ...s, screen: 'lobby' }) : same;
     case 'board': {
       if (s.role !== 'host' || !s.board || inHike(s)) return same;
-      const { settings, news } = changeBoard(s.board, e.change, s.seats.length);
+      const { settings, news } = changeBoard(s.board, e.change, passesOf(s.seats));
       if (settings === s.board) return same;
       const state = withNews({ ...s, board: settings }, news);
       return to(state, ...boardOut(state, news ?? undefined));
@@ -557,6 +572,7 @@ export function reduce(s: SessionState, e: SessionEvent): Step {
     }
     case 'startHike': {
       if (!canStartHike(s) || !s.board) return same;
+      if (s.board.resume !== null) return resume(s);
       const select = newSelect(
         s.seats.map((x) => x.card.colorId),
         s.board.boxes,
@@ -755,7 +771,9 @@ function dropSeat(s: SessionState, conn: number, how: 'bye' | 'lost'): Step {
   }
   const seat = seatOfConn(s, conn);
   const seats = s.seats.filter((x) => x.conn !== conn);
-  const board = s.board && { ...s.board, boxes: boxesAfterLeave(s.board, seat, seats.length) };
+  const board =
+    s.board &&
+    seatSaves({ ...s.board, boxes: boxesAfterLeave(s.board, seat, seats.length) }, passesOf(seats));
   const gone = s.seats.find((x) => x.conn === conn)?.card ?? null;
   const alone = seats.length < 2;
   const close: Effect[] = how === 'bye' ? [{ do: 'close', conn }] : [];
@@ -793,6 +811,7 @@ function withoutLost(s: SessionState): Step {
     board = board && { ...board, boxes: boxesAfterLeave(board, i, left) };
     left -= 1;
   }
+  board = board && seatSaves(board, passesOf(seats));
   const alone = seats.length < 2;
   const state = withMain({
     ...s,
@@ -944,8 +963,17 @@ function onHello(s: SessionState, conn: number, msg: Extract<Msg, { t: 'hello' }
     pass: msg.pass,
   };
   const seats = [...s.seats, seat];
-  const board = s.board && { ...s.board, boxes: boxesAfterJoin(s.board, seats.length) };
-  const state = withMain({ ...s, screen: 'lobby', lostOver: null, seats, board });
+  // A picked saved hike with no place for one more isn't any longer (93, section 2.2).
+  const joined =
+    s.board &&
+    savesAfterJoin(
+      { ...s.board, boxes: boxesAfterJoin(s.board, seats.length) },
+      passesOf(seats),
+      seat.card.name || `Player ${seats.length}`,
+    );
+  const news = joined?.news ?? null;
+  const board = joined?.settings ?? null;
+  const state = withMain(withNews({ ...s, screen: 'lobby', lostOver: null, seats, board }, news));
   return {
     state,
     effects: [
@@ -955,7 +983,57 @@ function onHello(s: SessionState, conn: number, msg: Extract<Msg, { t: 'hello' }
         msg: { t: 'welcome', you: seats.length - 1, cards: seats.map((x) => x.card) },
       },
       ...lobbyOut(state).filter((fx) => fx.do === 'send' && fx.conn !== conn),
-      ...boardOut(state),
+      ...boardOut(state, news ?? undefined),
+    ],
+  };
+}
+
+/**
+ * CONTINUE HIKE (93, sections 2.3 and 2.4): the seats become the save's
+ * places. A player who isn't here is away, as one who has dropped out, and
+ * the hike waits for them. The host's app opens the slot (`resumed`).
+ */
+function resume(s: SessionState): Step {
+  const save = s.board && pickedSave(s.board);
+  if (!save) return { state: s, effects: [] };
+  const looks = placeLooks(
+    save,
+    save.by,
+    s.seats.map((x) => x.card),
+  );
+  const seats = save.by.map((seat, place): Seat => {
+    const here = seat === null ? undefined : s.seats[seat];
+    if (here) return here;
+    const saved = save.players[place]!;
+    return {
+      // Only their name and color are saved: they bring their own portrait back.
+      card: { ...s.me, ...looks[place]! },
+      conn: null,
+      kind: null,
+      pings: [],
+      ping: null,
+      unlocked: [],
+      pass: saved.pass,
+      away: true,
+      ...(saved.left ? { gone: true as const } : {}),
+    };
+  });
+  const state = withMain({
+    ...s,
+    screen: 'hike',
+    seats,
+    select: null,
+    asked: [],
+    resumed: { slot: save.slot },
+  });
+  const cards = seats.map((x) => x.card);
+  return {
+    state,
+    effects: [
+      ...seats.flatMap((x, you): Effect[] =>
+        x.conn === null ? [] : [{ do: 'send', conn: x.conn, msg: { t: 'resumed', you, cards } }],
+      ),
+      ...lobbyOut(state),
     ],
   };
 }
@@ -1047,6 +1125,7 @@ function onMsg(s: SessionState, conn: number, msg: Msg, now: number): Step {
       return to({
         ...linked(s, conn),
         screen: 'lobby',
+        resumed: null,
         seats,
         mySeat: msg.you,
         me: msg.cards[msg.you]!,
@@ -1062,6 +1141,18 @@ function onMsg(s: SessionState, conn: number, msg: Msg, now: number): Step {
         mySeat: msg.you,
         me: msg.spots[msg.you]!.card,
         other: msg.spots[0]!.card,
+      });
+    }
+    case 'resumed': {
+      if (!joiner || s.screen !== 'lobby') return same;
+      const spots = msg.cards.map((card) => ({ card, kind: null, ping: null }));
+      return to({
+        ...s,
+        seats: seatsFrom(s, spots, msg.you),
+        mySeat: msg.you,
+        me: msg.cards[msg.you]!,
+        other: msg.cards[0]!,
+        resumed: { slot: null },
       });
     }
     case 'settings':

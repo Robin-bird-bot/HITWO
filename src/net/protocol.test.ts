@@ -4,6 +4,8 @@
  * check, and the joiner's color when it clashes.
  */
 import { DEFAULT_SETUP, newSettings } from './roomSettings';
+import { game } from '../engine/online/testing';
+import { savedHikeOf } from './continueHike';
 import { newSelect } from './selectRules';
 import { describe, expect, it } from 'vitest';
 import {
@@ -43,6 +45,15 @@ describe('good messages', () => {
       settings: { ...newSettings(DEFAULT_SETUP, 2), presets: ['Cozy'], preset: 0, level: 'custom' },
       news: { kind: 'preset', name: 'Cozy' },
     },
+    {
+      t: 'settings',
+      settings: {
+        ...newSettings({ ...DEFAULT_SETUP, saved: [savedHikeOf(game(), 2)!], hostPass: 'w' }, 2),
+        resume: 2,
+      },
+      news: { kind: 'saved', level: 'medium', day: 1 },
+    },
+    { t: 'resumed', you: 1, cards: [wyatt, mom] },
     { t: 'color', colorId: 'teal' },
     { t: 'colorNo', seat: 0 },
     { t: 'pass', unlocked: ['loki'], colors: ['blue', 'teal'] },
@@ -135,6 +146,8 @@ describe('bad shapes and unknown kinds', () => {
     { t: 'welcome', you: 2, cards: [wyatt, mom] },
     { t: 'welcome', you: 1, cards: [wyatt, null] },
     { t: 'lobby', you: 0, spots: [{ card: null }] },
+    { t: 'resumed', you: 2, cards: [wyatt, mom] },
+    { t: 'resumed', cards: [wyatt, mom] },
     { t: 'select', op: { op: 'ready', on: true } },
     { t: 'select', n: 1, op: { op: 'ready' } },
     { t: 'select', n: 1, op: { op: 'mine', party: ['nobody', null, null, null], starts: {} } },
@@ -168,8 +181,8 @@ describe('bad shapes and unknown kinds', () => {
 });
 
 describe('the version', () => {
-  it('is 15 (Hailstorm’s one clearing), and only the same version matches', () => {
-    expect(PROTOCOL_VERSION).toBe(15);
+  it('is 16 (going on with a saved hike from the Trailhead), and only the same version matches', () => {
+    expect(PROTOCOL_VERSION).toBe(16);
     expect(sameVersion(PROTOCOL_VERSION)).toBe(true);
     expect(sameVersion(PROTOCOL_VERSION + 1)).toBe(false);
     expect(sameVersion(0)).toBe(false);

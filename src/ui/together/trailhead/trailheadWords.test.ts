@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import gameText from '../../../../docs/design/87-89-game-text.md?raw';
+import continueText from '../../../../docs/design/93-game-text.md?raw';
 import { DEFAULT_SETUP, newSettings, type RoomSettings } from '../../../net/roomSettings';
 import { SPOTS } from '../../../content/trailheadMap';
 import type { Near } from '../../../net/trailhead';
@@ -41,10 +42,13 @@ import {
   tentTitle,
 } from './trailheadWords';
 
-/** The four tables, their apostrophes as the game writes them (’). */
-const TABLES = gameText
-  .slice(gameText.indexOf('### The Trailhead (the lobby)'), gameText.indexOf('### Hiker Select'))
-  .replace(/'/g, '’');
+/** The four tables, and Continue a Hike's, their apostrophes as the game writes them (’). */
+const TABLES = (
+  gameText.slice(
+    gameText.indexOf('### The Trailhead (the lobby)'),
+    gameText.indexOf('### Hiker Select'),
+  ) + continueText
+).replace(/'/g, '’');
 
 const flat = (v: unknown): string[] =>
   typeof v === 'string' ? [v] : typeof v === 'object' && v ? Object.values(v).flatMap(flat) : [];

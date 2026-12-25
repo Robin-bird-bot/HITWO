@@ -5,11 +5,19 @@
  */
 import { campRoom, type Camp, type CampLink } from './campRoom';
 import type { PlayerCard } from './protocol';
-import { boxesOf } from './roomSettings';
+import { hikersAt } from './continueHike';
+import { boxesOf, pickedSave } from './roomSettings';
 import { noHiker, type Session, type SessionState } from './session';
 
 /** A player as the camp tells them apart: they may change color, not name. */
 export const whoIs = (c: PlayerCard): string => `${c.portrait} ${c.name}`;
+
+/** How many hikers this player has: in a picked saved hike, their place's (and they can always start it). */
+function hikersOfSeat({ board }: SessionState, seat: number): number {
+  if (!board) return 1;
+  const save = pickedSave(board);
+  return save ? Math.max(1, hikersAt(save, save.by.indexOf(seat))) : boxesOf(board.boxes, seat);
+}
 
 /** The session as the camp needs it. */
 export function campLink(session: Session): CampLink {
@@ -18,7 +26,8 @@ export function campLink(session: Session): CampLink {
   return {
     now() {
       const s = session.get();
-      if (s !== of) {
+      // On the way into a saved hike the seats are its places (93, section 2.4): the camp stays as it was.
+      if (s !== of && !(of && s.resumed)) {
         of = s;
         now = {
           host: s.role === 'host',
@@ -26,7 +35,7 @@ export function campLink(session: Session): CampLink {
           who: s.seats.map((x) => whoIs(x.card)),
           names: s.seats.map((x) => x.card.name),
           colors: s.seats.map((x) => x.card.colorId),
-          hikers: s.seats.map((_, i) => (s.board ? boxesOf(s.board.boxes, i) : 1)),
+          hikers: s.seats.map((_, i) => hikersOfSeat(s, i)),
           here: s.screen === 'lobby',
         };
       }
@@ -48,7 +57,7 @@ export function campOf(session: Session): Camp {
   session.onCamp((msg, seat) => camp.hear(msg, seat));
   session.subscribe(() => {
     const s = session.get();
-    if (s.screen === 'pick') return;
+    if (s.screen === 'pick' || s.resumed) return;
     camp.roomChanged();
     if (s.boardNews && s.boardNews.n > news) camp.tell({ k: 'board', news: s.boardNews.news });
     if (s.clash && s.clash.n > clash) camp.tell({ k: 'clash', seat: s.clash.seat });

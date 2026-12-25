@@ -12,6 +12,7 @@ import { createGameStore, type GameStore } from '../store/gameStore';
 import { hikeRoom, type HikeRoom } from './hikeRoom';
 import type { Msg, PlayerCard } from './protocol';
 import { formatRoomCode, type RoomCode } from './roomCode';
+import type { BoardSetup } from './roomSettings';
 import { createSession, type Links, type Session } from './session';
 import { JoinFailure, memoryPair, type Transport } from './transport';
 
@@ -90,12 +91,18 @@ export interface Device {
 }
 
 /** A device in the app: its session, its game store and the room between them. */
-export function device(i: number, links: Links, pass = `pass-${NAMES[i]!.toLowerCase()}`): Device {
+export function device(
+  i: number,
+  links: Links,
+  pass = `pass-${NAMES[i]!.toLowerCase()}`,
+  setup?: BoardSetup,
+): Device {
   const session = createSession({
     card: card(i),
     colors: COLORS,
     links,
     pass,
+    ...(setup ? { setup } : {}),
     random: () => 0.3,
   });
   const store = createGameStore({ storage: undefined });

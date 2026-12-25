@@ -17,7 +17,7 @@ import type { LinkKind } from './transport';
 import { LIVE_KINDS, parseMgFrame, parseMgOp, type LiveKind, type MgFrame, type MgOp } from './mg';
 
 /** Every device must run the same version; the host refuses another. */
-export const PROTOCOL_VERSION = 15;
+export const PROTOCOL_VERSION = 16;
 
 /** A player: their pass's name, its favorite hiker (a hiker id) and a player color id. */
 export interface PlayerCard {
@@ -69,6 +69,11 @@ export type Msg =
   // The Trailhead (87, section 2.3).
   /** The host: the settings board, and what it just changed there. */
   | { t: 'settings'; settings: RoomSettings; news?: BoardNews }
+  /**
+   * The host goes on with a saved hike (93, section 2.4): the reader's place
+   * in it, their seat from now on, and everyone's cards. The hike comes next.
+   */
+  | { t: 'resumed'; you: number; cards: PlayerCard[] }
   /** A joiner's color from their tent… */
   | { t: 'color'; colorId: string }
   /** …and the host's no: this seat has it. */
@@ -192,6 +197,12 @@ export function parseMsg(raw: unknown): Msg | null {
         const cards = listOf(raw.cards, parseCard);
         return cards && isCount(raw.you) && raw.you < cards.length
           ? { t: 'welcome', you: raw.you, cards, ...(raw.hike === true ? { hike: true } : {}) }
+          : null;
+      }
+      case 'resumed': {
+        const cards = listOf(raw.cards, parseCard);
+        return cards && isCount(raw.you) && raw.you < cards.length
+          ? { t: 'resumed', you: raw.you, cards }
           : null;
       }
       case 'lobby': {

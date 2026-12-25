@@ -167,6 +167,8 @@ export interface SlotInfo {
   coop?: { passId: string; name: string };
   /** Online co-op (87, section 3): every player's name, the host's first; shown `ONLINE`. */
   online?: string[];
+  /** When it was last opened (ISO), for LAST PLAYED at the Trailhead (93, section 2.2). */
+  played?: string;
 }
 
 /** A best score: the overall's average and its letter. */
@@ -596,6 +598,7 @@ function slotInfoFrom(v: unknown): SlotInfo | null {
     v.online.every((n) => typeof n === 'string')
       ? { online: v.online.slice(0, BALANCE.online.players) as string[] }
       : {}),
+    ...(str(v.played) ? { played: str(v.played)! } : {}),
   };
 }
 
@@ -1476,6 +1479,7 @@ export const slotInfoFor = (state: GameState, started: string): SlotInfo => ({
   seed: state.seed,
   over: isHikeOver(state),
   recorded: false,
+  played: started,
   ...(isOnline(state)
     ? { online: state.coop!.players.map((p) => p.name) }
     : state.coop
@@ -1500,6 +1504,13 @@ export function withSlotInfo(pass: TrailPass, slot: SlotPlace, info: SlotInfo | 
   return { ...pass, slots };
 }
 
+/**
+ * When a slot's hike was last played, or null when it isn't known: hikes from
+ * before each slot kept its own date have the pass's, if they're its last one.
+ */
+export const slotPlayed = (pass: TrailPass, slot: SlotPlace): string | null =>
+  slotInfoOf(pass, slot)?.played ?? (pass.lastSlot === slot ? pass.lastPlayed : null);
+
 /** A slot opened: it's the last played, and the pass's footer shows where it is. */
 export function touchSlot(
   pass: TrailPass,
@@ -1507,8 +1518,9 @@ export function touchSlot(
   state: GameState | null,
   now: string,
 ): TrailPass {
+  const info = slotInfoOf(pass, slot);
   return {
-    ...pass,
+    ...(info ? withSlotInfo(pass, slot, { ...info, played: now }) : pass),
     lastSlot: slot,
     lastPlayed: now,
     record: state ? { ...pass.record, lastBiome: state.section.biome } : pass.record,

@@ -5,6 +5,7 @@
  */
 import type { PlayerColorId } from '../../content/playerColors';
 import type { CoopPlayer, CoopPlayers, PlayerIndex } from '../../engine/coop';
+import type { Action } from '../../engine/types';
 import type { HikerSetup } from '../../engine/newGame';
 import type { SelectShared } from '../../net/selectRules';
 import type { RoomSettings } from '../../net/roomSettings';
@@ -40,6 +41,27 @@ export function hikersOf(shared: SelectShared): HikerSetup[] {
   const owners = shared.owners.map((o) => o ?? 0) as PlayerIndex[];
   const colors = spotColorsOf(owners, colorsOf(shared));
   return withPlayers(startingParty(shared.party, shared.starts, colors), shared.party, owners);
+}
+
+/**
+ * CONTINUE HIKE's action (93-co-op-continue-and-resume.md, section 2.4): the
+ * room's seats, which are the save's places by now, and who's here.
+ */
+export function resumeAction(
+  state: SessionState,
+  hostPass: string,
+  room: string,
+): Extract<Action, { type: 'resumeOnline' }> {
+  return {
+    type: 'resumeOnline',
+    players: state.seats.map((seat, i): CoopPlayer => ({
+      passId: i === 0 ? hostPass : seat.pass,
+      name: playerName(seat.card, i + 1),
+      colorId: seat.card.colorId as PlayerColorId,
+    })) as unknown as CoopPlayers,
+    here: state.seats.flatMap((x, i) => (x.away || x.gone ? [] : [i as PlayerIndex])),
+    room,
+  };
 }
 
 /** Everyone for `state.coop`, in the colors they picked. */

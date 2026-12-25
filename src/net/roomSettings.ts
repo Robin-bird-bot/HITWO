@@ -9,15 +9,27 @@
  * - After that, a player who joins takes the first empty box, or the last box
  *   of whoever has the most; a player who leaves leaves theirs empty.
  * - Every player needs a hiker: START HIKE and the arch wait until they do.
+ *
+ * Or the host picks one of their saved online hikes to go on with (93-co-op-
+ * continue-and-resume.md, section 2.2; `resume`): its level, length and
+ * hikers are the save's, and the board's own wait for NEW HIKE.
  */
 import { BALANCE } from '../config/balance';
-import { DIFFICULTY_IDS, type DifficultyId, type HikeLength } from '../config/difficulty';
+import type { HikeLength } from '../config/difficulty';
+import { isLevel, type BoardLevel } from './boardLevel';
+import {
+  MOST_SAVES,
+  parseSave,
+  placesFor,
+  placesIn,
+  type Places,
+  type SavedHike,
+} from './continueHike';
 import { customReset, readCustomRules, type CustomRules } from '../engine/custom';
 
 export const BOXES = 4;
 
-/** How Hard?'s four levels, and Custom, the fifth online. */
-export type BoardLevel = DifficultyId | 'custom';
+export type { BoardLevel };
 
 /** A hiker's player (their seat), or nobody. */
 export type Box = number | null;
@@ -34,9 +46,15 @@ export interface BoardSetup {
   slot: number | null;
   /** Black Diamond is open on the host's pass. */
   black: boolean;
+  /** The host's online hikes that can go on (93, section 2.2), and their pass's id. */
+  saved: readonly SavedHike[];
+  hostPass: string;
 }
 
-export interface RoomSettings extends BoardSetup {
+/** A saved hike on the board: who in the room plays its places, or null when it's for fewer. */
+export type BoardSave = SavedHike & { by: Places | null };
+
+export interface RoomSettings extends Omit<BoardSetup, 'saved'> {
   boxes: Box[];
   /** The host has changed a box: they don't follow the usual split any more. */
   touched: boolean;
@@ -44,6 +62,10 @@ export interface RoomSettings extends BoardSetup {
   preset: number | null;
   /** Custom's TURN TIMER (s a round; 0 is off). */
   timer: number;
+  /** The host's saved online hikes, in slot order. */
+  saves: BoardSave[];
+  /** The picked one's slot; null for a new hike. */
+  resume: number | null;
 }
 
 /** What the host changes on the board. */
@@ -57,14 +79,23 @@ export type BoardChange =
   | { set: 'timer'; timer: number }
   | { set: 'slot'; slot: number }
   /** A click on a box: the next player, then nobody. */
-  | { set: 'box'; box: number };
+  | { set: 'box'; box: number }
+  /** CONTINUE's pick, by its slot, or NEW HIKE. */
+  | { set: 'resume'; slot: number | null }
+  /** The host's slots changed (one was deleted). */
+  | { set: 'saves'; saves: readonly SavedHike[] };
 
 /** What a change was, for the toast everyone sees. */
 export type BoardNews =
   | { kind: 'level'; level: BoardLevel }
   | { kind: 'length'; length: HikeLength }
   | { kind: 'preset'; name: string | null }
-  | { kind: 'box'; box: number; to: Box };
+  | { kind: 'box'; box: number; to: Box }
+  /** A saved hike to go on with, or back to a new one. */
+  | { kind: 'saved'; level: BoardLevel; day: number }
+  | { kind: 'new' }
+  /** Someone joined, and the picked hike is for fewer: it's a new hike again. */
+  | { kind: 'tooMany'; name: string; places: number };
 
 export const DEFAULT_SETUP: BoardSetup = {
   level: 'medium',
@@ -73,6 +104,8 @@ export const DEFAULT_SETUP: BoardSetup = {
   presets: [],
   slot: 0,
   black: false,
+  saved: [],
+  hostPass: '',
 };
 
 /** Who has which hiker to begin with, by how many play (section 1's table; alone: the host's two). */
@@ -81,14 +114,50 @@ export function usualSplit(players: number): Box[] {
   return [...BALANCE.online.spots[Math.min(BOXES, players) as 2 | 3 | 4]];
 }
 
-export const newSettings = (setup: BoardSetup, players = 1): RoomSettings => ({
+export const newSettings = ({ saved, ...setup }: BoardSetup, players = 1): RoomSettings => ({
   ...setup,
   presets: [...setup.presets],
   boxes: usualSplit(players),
   touched: false,
   preset: null,
   timer: 0,
+  saves: saved.slice(0, MOST_SAVES).map((s) => ({ ...s, by: placesFor(s, [setup.hostPass]) })),
+  resume: null,
 });
+
+/** The picked saved hike, with who plays its places. */
+export function pickedSave(s: RoomSettings): (BoardSave & { by: Places }) | null {
+  const save = s.saves.find((x) => x.slot === s.resume);
+  return save?.by ? { ...save, by: save.by } : null;
+}
+
+/** The host: who's in the room changed (their passes, by seat), so who plays each save does too. */
+export function seatSaves(
+  s: RoomSettings,
+  passes: readonly string[],
+  saves: readonly SavedHike[] = s.saves,
+): RoomSettings {
+  const next = saves
+    .slice(0, MOST_SAVES)
+    .map((save): BoardSave => ({ ...save, by: placesFor(save, passes) }));
+  const resume = next.find((x) => x.slot === s.resume)?.by ? s.resume : null;
+  return { ...s, saves: next, resume };
+}
+
+/** Someone joined (the last of these passes): a picked hike with no place for them isn't any more. */
+export function savesAfterJoin(
+  s: RoomSettings,
+  passes: readonly string[],
+  name: string,
+): { settings: RoomSettings; news: BoardNews | null } {
+  const was = pickedSave(s);
+  const settings = seatSaves(s, passes);
+  const news =
+    was && settings.resume === null
+      ? ({ kind: 'tooMany', name, places: placesIn(was) } as const)
+      : null;
+  return { settings, news };
+}
 
 /** How many hikers a player has. */
 export const boxesOf = (boxes: readonly Box[], seat: number): number =>
@@ -129,7 +198,7 @@ export function boxesAfterLeave(s: RoomSettings, seat: number, players: number):
 export function changeBoard(
   s: RoomSettings,
   c: BoardChange,
-  players: number,
+  passes: readonly string[],
 ): { settings: RoomSettings; news: BoardNews | null } {
   const same = { settings: s, news: null };
   switch (c.set) {
@@ -167,7 +236,7 @@ export function changeBoard(
       return { settings: { ...s, slot: c.slot }, news: null };
     case 'box': {
       if (c.box < 0 || c.box >= BOXES) return same;
-      const boxes = cycleBox(s.boxes, c.box, players);
+      const boxes = cycleBox(s.boxes, c.box, passes.length);
       const to = boxes[c.box] ?? null;
       if (to === s.boxes[c.box]) return same;
       return {
@@ -175,6 +244,16 @@ export function changeBoard(
         news: { kind: 'box', box: c.box, to },
       };
     }
+    case 'resume': {
+      if (c.slot === s.resume) return same;
+      if (c.slot === null) return { settings: { ...s, resume: null }, news: { kind: 'new' } };
+      const settings = { ...s, resume: c.slot };
+      const save = pickedSave(settings);
+      if (!save) return same;
+      return { settings, news: { kind: 'saved', level: save.level, day: save.day } };
+    }
+    case 'saves':
+      return { settings: seatSaves(s, passes, c.saves), news: null };
   }
 }
 
@@ -183,8 +262,6 @@ export function changeBoard(
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
-const isLevel = (v: unknown): v is BoardLevel =>
-  v === 'custom' || (DIFFICULTY_IDS as readonly unknown[]).includes(v);
 const isLength = (v: unknown): v is HikeLength => v === 'normal' || v === 'full';
 const isBox = (v: unknown): v is Box => v === null || (isCount(v) && v < BOXES);
 
@@ -195,6 +272,9 @@ export function parseSettings(v: unknown): RoomSettings | null {
   const rules = readCustomRules(v.rules);
   if (!rules || !Array.isArray(v.presets)) return null;
   const presets = v.presets.filter((x): x is string => typeof x === 'string');
+  const saves = (Array.isArray(v.saves) ? v.saves.slice(0, MOST_SAVES) : []).flatMap(
+    (x) => parseSave(x) ?? [],
+  );
   return {
     level: v.level,
     length: v.length,
@@ -206,6 +286,9 @@ export function parseSettings(v: unknown): RoomSettings | null {
     boxes: [...v.boxes],
     touched: v.touched === true,
     timer: isCount(v.timer) ? v.timer : 0,
+    hostPass: typeof v.hostPass === 'string' ? v.hostPass : '',
+    saves,
+    resume: saves.find((x) => x.slot === v.resume)?.by ? (v.resume as number) : null,
   };
 }
 
@@ -223,6 +306,16 @@ export function parseNews(v: unknown): BoardNews | null {
     case 'box':
       return isCount(v.box) && v.box < BOXES && isBox(v.to)
         ? { kind: 'box', box: v.box, to: v.to }
+        : null;
+    case 'saved':
+      return isLevel(v.level) && isCount(v.day)
+        ? { kind: 'saved', level: v.level, day: v.day }
+        : null;
+    case 'new':
+      return { kind: 'new' };
+    case 'tooMany':
+      return typeof v.name === 'string' && isCount(v.places)
+        ? { kind: 'tooMany', name: v.name, places: v.places }
         : null;
     default:
       return null;
