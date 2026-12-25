@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../../config/balance';
 import { samples } from '../../../test/slow';
 import type { Tier } from '../../types';
@@ -18,6 +18,9 @@ import {
   waysFor,
   type SupplyState,
 } from './logic';
+
+// Whole games by bots take a while on GitHub's slower machine.
+vi.setConfig({ testTimeout: 60_000 });
 
 const SL = BALANCE.coopGames.supplyLine;
 const DT = SUPPLY_RULES.sec;

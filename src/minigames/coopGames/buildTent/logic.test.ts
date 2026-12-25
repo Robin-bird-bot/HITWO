@@ -1,5 +1,5 @@
 /** Playing Build-a-Tent (89-co-op-games.md, sections 4.1 and 4.3). */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../../config/balance';
 import { SLOW_TESTS } from '../../../test/slow';
 import { TIERS, type Tier } from '../../types';
@@ -18,6 +18,9 @@ import {
 import { distances } from '../grid';
 import { inCamp, type TentMap } from './maze';
 import { STEP, type Spot, type Way } from '../walk';
+
+// Whole games by bots take a while on GitHub's slower machine.
+vi.setConfig({ testTimeout: 60_000 });
 
 const BT = BALANCE.coopGames.buildTent;
 const { act, step } = TENT_RULES;

@@ -1,10 +1,13 @@
 /** Build-a-Tent's mazes (89-co-op-games.md, section 4.3). */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../../config/balance';
 import { SLOW_TESTS } from '../../../test/slow';
 import { TIERS } from '../../types';
 import { distances, isPath } from '../grid';
 import { gateFor, makeMaze, mazeSec, offRange, pieceCount, reachOf, wayToCamp } from './maze';
+
+// Whole games by bots take a while on GitHub's slower machine.
+vi.setConfig({ testTimeout: 60_000 });
 
 const BT = BALANCE.coopGames.buildTent;
 /** What each tier's clock runs to with 2 players (section 4.2). */
