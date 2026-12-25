@@ -81,7 +81,7 @@
 .tag[data-kind='board'] {
   /* Three or four players take two lines, clear of the tent beside it; a part never breaks. */
   width: max-content;
-  max-width: 17em;
+  max-width: 12.5em;
   padding: 3px 8px 2px;
   white-space: normal;
   text-wrap: balance;
