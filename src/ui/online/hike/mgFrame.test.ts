@@ -8,6 +8,8 @@ import { MINIGAMES } from '../../../minigames/catalog';
 import { passFailResult } from '../../../minigames/lineup';
 import { mgHikeOf, mgStep, newFrame, type MgFrame } from '../../../net/mg';
 import { botInfo, frameChips, hikeMgRoom, mgSeed, myGo, oneTeam } from './mgFrame';
+import minigame from './OnlineMinigame.tsx?raw';
+import { parsePractice } from './practicing';
 
 /** Everyone's in a minigame challenge on L. */
 function inChallenge(): GameState {
@@ -20,6 +22,28 @@ function inChallenge(): GameState {
 }
 const chips = (s: GameState, f: MgFrame, me: 0 | 1 = 0) =>
   frameChips(hikeMgRoom(viewFor(s, me)), f);
+
+describe('practicing before the game (94, section 2.5)', () => {
+  it('the chips say who is', () => {
+    const s = inChallenge();
+    const f = newFrame(mgHikeOf(s)!.id);
+    const chips = frameChips(hikeMgRoom(viewFor(s, 0)), f, [1])!;
+    expect(chips.map((c) => c.practicing)).toEqual([undefined, true]);
+  });
+
+  it('a message says a minigame and whether they are, or it’s nothing', () => {
+    expect(parsePractice({ id: 'L:x:1', on: true })).toEqual({ id: 'L:x:1', on: true });
+    for (const bad of [null, 1, {}, { id: 'x' }, { on: true }, { id: 2, on: true }])
+      expect(parsePractice(bad)).toBeNull();
+  });
+
+  it('opening one takes READY back first, and the game starting closes it', () => {
+    expect(minigame).toMatch(
+      /const startPractice = \(\) => \{[\s\S]*?if \(amReady\) onlineStore\.mg\(\{ k: 'ready', on: false \}\);/,
+    );
+    expect(minigame).toContain('const cutShort = practicing && !!frame.turns;');
+  });
+});
 
 describe('the frame’s chips', () => {
   it('say who’s READY, then nothing while it’s played, then who has pressed CONTINUE', () => {

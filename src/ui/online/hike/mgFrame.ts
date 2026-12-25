@@ -66,13 +66,19 @@ export function useFrame(hike: MgHike | null): MgFrame {
 }
 
 /** The frame's strip: who's READY in the pop-up, and who has pressed CONTINUE at the end. */
-export function frameChips(room: MgRoom, frame: MgFrame): ReadyChip[] | null {
+export function frameChips(
+  room: MgRoom,
+  frame: MgFrame,
+  /** Seats practicing first (94, section 2.5). */
+  practicing: readonly number[] = [],
+): ReadyChip[] | null {
   const { hike } = room;
   if (!hike) return null;
   const chip = (seat: number, ready: boolean): ReadyChip => ({
     ...room.players[seat]!,
     ready,
     me: seat === room.me,
+    ...(practicing.includes(seat) ? { practicing: true } : {}),
   });
   if (!frame.turns) return hike.turns.map((t) => chip(t.seat, frame.ready.includes(t.seat)));
   return allIn(frame) ? hike.here.map((p) => chip(p, frame.seen.includes(p))) : null;

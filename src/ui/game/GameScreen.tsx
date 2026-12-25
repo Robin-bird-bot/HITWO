@@ -30,7 +30,7 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 import { BALANCE } from '../../config/balance';
-import { injuryLimit, injuryRaiseTo } from '../../config/difficulty';
+import { injuryLimit, injuryRaiseTo, practicesOf } from '../../config/difficulty';
 import { CONDITIONS } from '../../content/conditions';
 import { ordinalWord } from '../app/ordinal';
 import {
@@ -320,6 +320,7 @@ import type { Then } from '../../store/gameStore';
 import { OnlineHikeContext, type OnlineHikeView } from '../online/hike/context';
 import { useTurnTimer, useYourMove } from '../online/hike/notices';
 import { frameChips, myGo, useFrame, useHikeMgRoom } from '../online/hike/mgFrame';
+import { usePracticing } from '../online/hike/practicing';
 import { OnlineMinigame } from '../online/hike/OnlineMinigame';
 import { OnlineLayer } from '../online/hike/OnlineLayer';
 import { PlanArrows } from '../online/hike/PlanArrows';
@@ -1836,6 +1837,14 @@ export function GameScreen({
   const awaySeats = useAway();
   const mgRoom = useHikeMgRoom(state);
   const frame = useFrame(mgRoom.hike);
+  const practicing = usePracticing(frame);
+  // This challenge's own practices (94, section 2.4): its opening is in the log, so a reload finds them.
+  const openedId = state.challenge
+    ? (state.log.findLast(
+        (e) => e.kind === 'challengeOpened' && e.tileId === state.challenge?.tileId,
+      )?.id ?? 0)
+    : 0;
+  const practiceId = `${state.seed}:${state.challenge?.tileId ?? ''}:${state.challenge?.cardId ?? ''}:${openedId}`;
   const hostUp = useHostUp();
   const mineIds = useMemo(() => (online ? new Set(ownIds(state)) : undefined), [online, state]);
   const [leaveAsked, setLeaveAsked] = useState(false);
@@ -3324,6 +3333,7 @@ export function GameScreen({
                     challenge={minigame.challenge}
                     hikers={minigame.hikers}
                     settings={minigame.challenge.settings ?? {}}
+                    practices={{ id: practiceId, limit: practicesOf(state) }}
                     {...(minigameMods ? { mods: minigameMods } : {})}
                     away={awaySeats}
                     host={isHost}
@@ -3351,6 +3361,7 @@ export function GameScreen({
                     challenge={minigame.challenge}
                     hikers={minigame.hikers}
                     settings={minigame.challenge.settings ?? {}}
+                    practices={{ id: practiceId, limit: practicesOf(state) }}
                     {...(minigameMods ? { mods: minigameMods } : {})}
                     {...(minigame.coop
                       ? {
@@ -3984,7 +3995,12 @@ export function GameScreen({
                     // Nothing asks over a game this player is in the middle of.
                     quiet={moving || !!loadingBiome || (minigameUp && myGo(mgRoom.me, frame))}
                     game={gameUp}
-                    frameStrip={gameUp ? frameChips(mgRoom, frame) : null}
+                    frameStrip={
+                      // Not over this player's own practice (94, section 2.5).
+                      gameUp && !(minigamePlaying && !frame.turns)
+                        ? frameChips(mgRoom, frame, practicing)
+                        : null
+                    }
                     leaving={leaveAsked}
                     onLeaving={setLeaveAsked}
                     onQuit={onQuit}

@@ -205,9 +205,11 @@ export function hikeRoom({
       session.send(0, { t: 'galHikers', ids: [...myPicks] });
     } else told = null;
   };
+  /** The minigame that `live` is about: the one that's open, before anyone's READY too (94, section 2.5). */
+  const liveId = (): string | undefined => mgNow()?.id ?? frame?.id;
   /** Something mid-game: the host passes a joiner's on to the other joiners. */
   const hearLive = (msg: Extract<Msg, { t: 'mgLive' }>, seat: number) => {
-    if (msg.id !== frame?.id) return;
+    if (msg.id !== liveId()) return;
     // (What they did in a shared game is only the host's to hear: it tells everyone in order.)
     if (amHost() && msg.k !== 'act') {
       session.get().seats.forEach((x, i) => {
@@ -345,8 +347,9 @@ export function hikeRoom({
         return () => watching.delete(fn);
       },
       live(k, d) {
-        if (!frame) return;
-        const msg: Msg = { t: 'mgLive', id: frame.id, k, d };
+        const id = liveId();
+        if (id === undefined) return;
+        const msg: Msg = { t: 'mgLive', id, k, d };
         if (amHost()) session.toAll({ ...msg, p: 0 });
         else session.send(0, msg);
       },

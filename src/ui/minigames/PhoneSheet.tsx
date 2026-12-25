@@ -35,6 +35,8 @@ import { GAME, SCENE } from '../../minigames/screen';
 import { resultLine } from '../../minigames/results';
 import type { MinigameResult } from '../../minigames/types';
 import { InputPic, type ReadyLook } from './ChallengePopup';
+import type { DemoPractice } from './PartyGps';
+import { clickToPractice, leftWords, NO_PRACTICES_LEFT } from './practiceWords';
 import {
   controlsFor,
   createPhoneStore,
@@ -178,6 +180,7 @@ export function PhoneSheet({
   backLabel,
   onPlayAgain,
   ready,
+  practice,
   panels,
 }: {
   sheetRef: Ref<HTMLElement>;
@@ -210,6 +213,8 @@ export function PhoneSheet({
   onPlayAgain?: (() => void) | undefined;
   /** An online hike: READY, or who it waits for (88, section 1). */
   ready?: ReadyLook | undefined;
+  /** The demo starts a practice when it's tapped (94-practice-postcards-and-version.md, section 2). */
+  practice?: DemoPractice | undefined;
   /** The open Prepare panel (the thing, what it does, who gets it). */
   panels: ReactNode;
 }) {
@@ -286,6 +291,21 @@ export function PhoneSheet({
               </div>
               {/* The bot's taps, swipes and finger in the new picks (64-touch-reworks.md, section 13). */}
               <DemoMarks store={demoStore} unit={gpsW / SCENE.width} />
+              {practice && (
+                <button
+                  type="button"
+                  className={styles.phonePractice}
+                  aria-label={
+                    practice.left === null
+                      ? practice.label
+                      : `${practice.label}: ${practice.left === 0 ? 'none left' : `${practice.left} left`}`
+                  }
+                  disabled={practice.left === 0}
+                  data-sound="none"
+                  data-practice=""
+                  onClick={practice.onStart}
+                />
+              )}
             </div>
             <div className={styles.phoneUnder}>
               <PhoneStoreContext.Provider value={demoStore}>
@@ -295,10 +315,21 @@ export function PhoneSheet({
                     scale={P.demoControls}
                   />
                 </span>
-                <span className={styles.phoneChips}>
-                  {[...chips.slice(0, 2), ...(demo ? ['BOT DEMO'] : [])].map((c, i) => (
-                    <span key={`${c}${i}`}>{c}</span>
-                  ))}
+                <span className={styles.phoneMid}>
+                  {practice && (
+                    <b
+                      className={styles.phonePracticeLine}
+                      data-off={practice.left === 0 || undefined}
+                    >
+                      {practice.left === 0 ? NO_PRACTICES_LEFT : clickToPractice(true)}
+                      {!!practice.left && <small>{leftWords(practice.left)}</small>}
+                    </b>
+                  )}
+                  <span className={styles.phoneChips}>
+                    {[...chips.slice(0, 2), ...(demo ? ['BOT DEMO'] : [])].map((c, i) => (
+                      <span key={`${c}${i}`}>{c}</span>
+                    ))}
+                  </span>
                 </span>
                 <span className={styles.phoneMini}>
                   <PhoneControls

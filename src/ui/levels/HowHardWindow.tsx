@@ -336,7 +336,10 @@ function LevelPane({
         </div>
       </div>
 
-      {facts.startLine && <p className={styles.startLine}>{facts.startLine}</p>}
+      <div className={styles.under}>
+        <p className={styles.practiceLine}>{facts.practiceLine}</p>
+        {facts.startLine && <p className={styles.startLine}>{facts.startLine}</p>}
+      </div>
 
       {added.length > 0 && (
         <div className={styles.added}>

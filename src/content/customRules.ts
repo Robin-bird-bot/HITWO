@@ -87,6 +87,7 @@ export type CustomRuleId =
   | 'opportunities'
   | 'injuries'
   | 'backUpTo'
+  | 'practice'
   | 'appetite'
   | 'luck'
   | 'rarity'
@@ -308,6 +309,22 @@ export const CUSTOM_RULES: readonly CustomRuleDef[] = [
     },
     'injuryRaiseTo',
     counts(5, 7),
+  ),
+  // 94-practice-postcards-and-version.md, section 2.4.
+  dialRule(
+    {
+      id: 'practice',
+      tab: 'survival',
+      name: 'Practice',
+      line: 'How many times you can practice each challenge’s minigame.',
+    },
+    'practices',
+    [
+      { label: 'No limit', long: 'no limit', value: null },
+      { label: '3', long: '3 a challenge', value: 3 },
+      { label: '1', long: '1 a challenge', value: 1 },
+      { label: 'None', long: 'none', value: 0 },
+    ],
   ),
   {
     // 59, section 18: once a day (Black Diamond's) between none and 1 a phase.

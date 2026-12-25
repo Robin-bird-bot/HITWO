@@ -16,6 +16,21 @@ export function stopFor(
   return testMode && onStop && stage === 'playing' ? { onStop } : {};
 }
 
+/** One of the TrailMate's side buttons while a practice plays: its name under it, always showing. */
+export interface SideButton {
+  label: string;
+  /** Null: it's dark, and does nothing. */
+  onPress: (() => void) | null;
+}
+
+/** Turned sideways, `top` and `bottom` are the device's left and right buttons. */
+export interface SideButtons {
+  top: SideButton;
+  bottom: SideButton;
+  /** Practices left, for a phone's line above the hint; null is no limit. */
+  left: number | null;
+}
+
 /**
  * PLAY and the game's end (63-phone-patch.md, section 8). On a computer, PLAY
  * turns the TrailMate (`turning` for [0.7 s]) before the game plays, and the

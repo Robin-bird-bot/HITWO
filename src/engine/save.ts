@@ -53,7 +53,7 @@ import {
 } from '../config/difficulty';
 import { readCustomRules } from './custom';
 
-export const SAVE_VERSION = 77;
+export const SAVE_VERSION = 78;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -404,7 +404,17 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   75: (save) => withRaiseDial(save),
   // Dec 25 (95, section 3.2): `cashedOut` is new and optional; a save without it wasn't.
   76: (save) => save,
+  // Dec 25 (94-practice-postcards-and-version.md, section 2.4): a Custom hike's practices, Medium's.
+  77: (save) => withPracticeDial(save),
 };
+
+/** A Custom hike's (or a daily's) rules with its practices a challenge: Medium's 3. */
+function withPracticeDial(save: SaveData): SaveData {
+  const { custom } = save;
+  if (!isRecord(custom) || !isRecord(custom.dials) || 'practices' in custom.dials) return save;
+  const { practices } = DIFFICULTY.medium;
+  return { ...save, custom: { ...custom, dials: { ...custom.dials, practices } } };
+}
 
 /** A Custom hike's rules with what an injury brings stats back up to: 5, as every hike did. */
 function withRaiseDial(save: SaveData): SaveData {

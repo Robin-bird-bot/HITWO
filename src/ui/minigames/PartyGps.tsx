@@ -16,6 +16,10 @@
  * sharp once it settles. The knob and buttons are decoration, except in the
  * Gallery: there, while a game plays, the two side buttons STOP it
  * (49-tutorial-gallery-and-rewards.md, section 2).
+ *
+ * Practice (94-practice-postcards-and-version.md, section 2): in a hike, the
+ * upright demo is a button that starts one, with CLICK TO PRACTICE in the dark
+ * under the game; while one plays, the side buttons are RESTART and EXIT.
  */
 import type { CSSProperties, ReactNode } from 'react';
 import { BALANCE } from '../../config/balance';
@@ -32,8 +36,19 @@ import {
   type Rect,
   type TurnedGps,
 } from './gpsLayout';
+import type { SideButtons } from './gpsStop';
 import styles from './PartyGps.module.css';
+import { clickToPractice, leftWords, NO_PRACTICES_LEFT } from './practiceWords';
 import { ScanlineCanvas } from './ScanlineCanvas';
+
+/** The demo as a button: a click starts a practice (94, sections 2.1 and 2.4). */
+export interface DemoPractice {
+  /** Practice {game}. */
+  label: string;
+  /** Null is no limit; at 0 it says so, and a click does nothing. */
+  left: number | null;
+  onStart(): void;
+}
 
 export function PartyGps({
   turned,
@@ -46,6 +61,8 @@ export function PartyGps({
   content,
   skipped = false,
   onStop,
+  sides,
+  practice,
 }: {
   /** Turned sideways to play (true), or upright in the pop-up. */
   turned: boolean;
@@ -67,6 +84,10 @@ export function PartyGps({
   content: ReactNode;
   /** The Gallery, while a game plays: the side buttons light up on hover and STOP it. */
   onStop?(): void;
+  /** A practice, while it plays: RESTART and EXIT. */
+  sides?: SideButtons | undefined;
+  /** The upright demo starts a practice when it's clicked. */
+  practice?: DemoPractice | undefined;
 }) {
   const reduced = useReducedMotion();
   // The pass's device color (55, section 16.1): the shell and buttons.
@@ -143,6 +164,24 @@ export function PartyGps({
               <span className={styles.sheen} aria-hidden="true" />
               <span className={styles.inner} aria-hidden="true" />
             </div>
+            {showContent && mode === 'demo' && !turned && !skipped && practice && (
+              <button
+                type="button"
+                className={styles.practice}
+                aria-label={
+                  practice.left === null
+                    ? practice.label
+                    : `${practice.label}: ${practice.left === 0 ? 'none left' : `${practice.left} left`}`
+                }
+                disabled={practice.left === 0}
+                data-sound="none"
+                data-practice=""
+                onClick={practice.onStart}
+              >
+                <b>{practice.left === 0 ? NO_PRACTICES_LEFT : clickToPractice(false)}</b>
+                {!!practice.left && <span>{leftWords(practice.left)}</span>}
+              </button>
+            )}
           </div>
           <span className={styles.brand} aria-hidden="true">
             TRAILMATE
@@ -150,7 +189,25 @@ export function PartyGps({
           <span className={styles.knob} aria-hidden="true">
             <span />
           </span>
-          {onStop ? (
+          {sides ? (
+            (['top', 'bottom'] as const).map((k) => {
+              const { label, onPress } = sides[k];
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  className={`${k === 'top' ? styles.buttonLeft : styles.buttonRight} ${styles.side}`}
+                  aria-label={label}
+                  disabled={!onPress}
+                  data-gps-side={k}
+                  data-sound={k === 'top' ? 'confirm' : 'ui.cancel'}
+                  onClick={() => onPress?.()}
+                >
+                  <span>{label}</span>
+                </button>
+              );
+            })
+          ) : onStop ? (
             (['buttonLeft', 'buttonRight'] as const).map((b) => (
               <button
                 key={b}

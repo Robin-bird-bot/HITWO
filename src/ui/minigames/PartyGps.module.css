@@ -455,3 +455,104 @@
     animation: none;
   }
 }
+
+/*
+ * Practice (94-practice-postcards-and-version.md, section 2): the upright demo is a button, with
+ * its box in the dark under the game and a gold ring on hover; while one plays, the side buttons
+ * light up with their names under them (the turned GPS's "under" is the device's right).
+ */
+.practice {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  padding: 0;
+  border: none;
+  border-radius: calc(var(--u) * 22px);
+  background: none;
+  color: #d3dfaf;
+  font-family: var(--font-pixel);
+  cursor: pointer;
+  transition: box-shadow 0.12s;
+}
+
+.practice:disabled {
+  color: #8d9b76;
+  cursor: default;
+}
+
+.practice:not(:disabled):hover,
+.practice:not(:disabled):focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 calc(var(--u) * 7px) #e9b44c,
+    0 0 calc(var(--u) * 40px) rgba(233, 180, 76, 0.45);
+}
+
+.practice b {
+  position: absolute;
+  left: calc(var(--u) * 78px);
+  right: calc(var(--u) * 78px);
+  top: calc(var(--u) * 660px);
+  border: calc(var(--u) * 2px) solid #111a10;
+  border-radius: calc(var(--u) * 8px);
+  background: #2b3a23;
+  font-size: calc(var(--u) * 27px);
+  font-weight: normal;
+  line-height: calc(var(--u) * 64px);
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+}
+
+.practice:disabled b {
+  background: #1a2216;
+}
+
+.practice span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--u) * 742px);
+  font-size: calc(var(--u) * 24px);
+  line-height: 1;
+  letter-spacing: 0.12em;
+}
+
+.side {
+  z-index: 2;
+  padding: 0;
+  border: none;
+  box-shadow:
+    0 0 0 calc(var(--u) * 3px) #f2b950,
+    0 0 calc(var(--u) * 16px) rgba(242, 185, 80, 0.5);
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    box-shadow 0.12s;
+}
+
+.side:not(:disabled):hover,
+.side:focus-visible {
+  outline: none;
+  background: #f2b950;
+}
+
+.side:disabled {
+  box-shadow: 0 calc(var(--u) * 3px) 0 rgba(0, 0, 0, 0.5);
+  cursor: default;
+}
+
+.side span {
+  position: absolute;
+  left: calc(var(--u) * 62px);
+  top: 50%;
+  color: #f2b950;
+  font: 400 calc(var(--u) * 15px)/1 var(--font-pixel);
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  transform: translate(-50%, -50%) rotate(-90deg);
+  pointer-events: none;
+}
+
+.side:disabled span {
+  color: #6d6a5c;
+}

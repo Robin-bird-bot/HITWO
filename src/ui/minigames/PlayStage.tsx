@@ -27,12 +27,16 @@
  * is first. When the device passes (the other player's first hiker in a
  * `turns` game, a new part in a `time` one) the game stands still under the
  * handoff box; in a `time` game CONTINUE runs the 3-2-1 again.
+ *
+ * With `practice` (94-practice-postcards-and-version.md, section 2) nothing
+ * counts: a strip says so, a second one keeps the first's Line up, and its
+ * end offers another or the way back to the pop-up. Its result goes nowhere.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { endInfo } from '../../minigames/catalog';
 import { countsIn } from '../../minigames/countIn';
 import { beforeGameMs, useBegun } from './startTogether';
-import { placesOf, swapJobs } from '../../minigames/coopGames/frame';
+import { placesOf, swapJobs, type SeatHikers } from '../../minigames/coopGames/frame';
 import { needsLineUp, playersOf } from '../../minigames/lineup';
 import {
   isOpportunityGame,
@@ -43,17 +47,39 @@ import {
 } from '../../minigames/types';
 import { speedOf } from '../../minigames/customMods';
 import { coopOrder, sideOf, type CoopTeams, type Side } from '../../minigames/coop';
+import { CoopSeats } from './coopGames/coopSeats';
 import { CoopPlay, type CoopPlayContext } from './coopPlay';
 import { AbundanceClock, type ClockIntro } from './AbundanceClock';
 import { CountIn } from './CountIn';
 import { HandoffBox } from './HandoffBox';
+import { useIsPhone } from '../app/device';
 import { useHeldUpright } from '../device/heldUpright';
 import { EndScreen, type ChangesByHiker } from './EndScreen';
 import { CountingIn, GameSpeed } from './gameClock';
 import { LineUp } from './LineUp';
 import { LineUpJobs } from './LineUpJobs';
+import { PracticeStrip } from './PracticeStrip';
 import { PUZZLES } from './runners';
 import { mgSfx } from './sound';
+
+/** A practice (94, section 2): its Line up once it's set, what's left, and the ways on from its end. */
+export interface PlayPractice {
+  /** Practices left after this one; null is no limit. */
+  left: number | null;
+  /** The Line up an earlier one set: this one doesn't ask again. */
+  order: readonly string[] | null;
+  sitting: readonly string[];
+  /** Online: who has which hikers, for a co-op game's places (bots play the others'). */
+  seats?: readonly SeatHikers[] | undefined;
+  onLined(order: readonly string[], sitting: readonly string[]): void;
+  /** Its game has started: Line up and the count-in are done. */
+  onBegan(): void;
+  /** Its end screen is up. */
+  onOver(): void;
+  /** Null: none left. */
+  onAgain: (() => void) | null;
+  onBack(): void;
+}
 
 export function PlayStage({
   info,
@@ -65,6 +91,7 @@ export function PlayStage({
   onPass,
   intro,
   startAt,
+  practice,
   onDone,
   onEnd,
 }: {
@@ -82,6 +109,8 @@ export function PlayStage({
   intro?: ClockIntro;
   /** Online: when it starts, on this device's clock (ms). */
   startAt?: number;
+  /** A practice: nothing about it counts, and `onDone` is never called. */
+  practice?: PlayPractice;
   onDone(result: MinigameResult): void;
   /**
    * An online hike (88, section 1): the result as the game ends, in place of
@@ -89,15 +118,16 @@ export function PlayStage({
    */
   onEnd?(result: MinigameResult): void;
 }) {
-  const lineUp = !intro && !!info.lineUp && needsLineUp(hikers.length);
+  const lineUp = !intro && !!info.lineUp && needsLineUp(hikers.length) && !practice?.order;
   const [step, setStep] = useState<'lineup' | 'game'>(lineUp ? 'lineup' : 'game');
   // Pass and play: Line up starts with each player's hikers together, the first player's first.
   const [order, setOrder] = useState<string[]>(() => {
+    if (practice?.order) return [...practice.order];
     const ids = hikers.map((h) => h.id);
     return coop && info.coop !== 'together' ? coopOrder(ids, coop.owners, coop.first) : ids;
   });
   // Who sits out (only where the game allows it).
-  const [sitting, setSitting] = useState<string[]>([]);
+  const [sitting, setSitting] = useState<string[]>(() => [...(practice?.sitting ?? [])]);
   const [result, setResult] = useState<MinigameResult | null>(null);
   // The count-in, once the game is up (only the games with `countIn`).
   const countIn = countsIn(info);
@@ -111,6 +141,7 @@ export function PlayStage({
   const counting = step === 'game' && countIn && !counted;
   const end = endInfo(info, settings);
   const upright = useHeldUpright();
+  const phone = useIsPhone();
   // Worked out once the game ends (the engine previews the resolve).
   const changes = useMemo(
     () => (result && changesFor ? changesFor(result) : undefined),
@@ -156,6 +187,22 @@ export function PlayStage({
     if (step === 'game' && !countIn && begun) mgSfx('mg.go');
   }, [step, countIn, begun]);
 
+  // A practice is used once its game has started, and says when its end is up (94, section 2.4).
+  const practiceRef = useRef(practice);
+  useEffect(() => {
+    practiceRef.current = practice;
+  });
+  const started = step === 'game' && (!countIn || counted);
+  useEffect(() => {
+    if (started) practiceRef.current?.onBegan();
+  }, [started]);
+  const ended = result !== null;
+  useEffect(() => {
+    if (ended) practiceRef.current?.onOver();
+  }, [ended]);
+  // A phone's screen is all game: there it's beside it, over the hint (PhoneGameLayer).
+  const strip = practice && !ended && !phone ? <PracticeStrip left={practice.left} /> : null;
+
   // The game stands still while the device passes (and counts in again after).
   const still = !!handoff || !!recount || !begun;
   const lined = playersOf(order, sitting);
@@ -178,30 +225,45 @@ export function PlayStage({
   const ordered = players.flatMap((id) => hikers.filter((h) => h.id === id));
   // A co-op game's jobs, on one device: every hiker's a player (89-co-op-games.md, section 2).
   if (step === 'lineup' && info.jobs) {
-    const places = placesOf(ordered);
-    const each = hikers.map((h, seat) => ({ seat, hikers: [h.id] }));
+    // An online hike's practice has the real players' places (94, section 2.2).
+    const each = practice?.seats ?? hikers.map((h, seat) => ({ seat, hikers: [h.id] }));
+    const places = placesOf(ordered, practice?.seats);
     return (
-      <LineUpJobs
-        places={places.map((p) => ({ ...p, seat: hikers.findIndex((h) => h.id === p.hiker.id) }))}
-        jobs={info.jobs(places.length)}
-        onSwap={(seat, to) => setOrder(swapJobs(order, each, seat, to))}
-        onGo={() => setStep('game')}
-      />
+      <>
+        <LineUpJobs
+          places={
+            practice?.seats
+              ? places
+              : places.map((p) => ({ ...p, seat: hikers.findIndex((h) => h.id === p.hiker.id) }))
+          }
+          jobs={info.jobs(places.length)}
+          onSwap={(seat, to) => setOrder(swapJobs(order, each, seat, to))}
+          onGo={() => {
+            practice?.onLined(order, []);
+            setStep('game');
+          }}
+        />
+        {strip}
+      </>
     );
   }
   if (step === 'lineup') {
     return (
-      <LineUp
-        hikers={hikers}
-        initial={order}
-        {...(isOpportunityGame(info) ? { why: 'Everyone gets a turn.' } : {})}
-        {...(info.sitOut ? { sitOut: true } : {})}
-        onGo={(next, out) => {
-          setOrder(next);
-          setSitting(out);
-          setStep('game');
-        }}
-      />
+      <>
+        <LineUp
+          hikers={hikers}
+          initial={order}
+          {...(isOpportunityGame(info) ? { why: 'Everyone gets a turn.' } : {})}
+          {...(info.sitOut ? { sitOut: true } : {})}
+          onGo={(next, out) => {
+            practice?.onLined(next, out);
+            setOrder(next);
+            setSitting(out);
+            setStep('game');
+          }}
+        />
+        {strip}
+      </>
     );
   }
   return (
@@ -211,7 +273,9 @@ export function PlayStage({
       <GameSpeed.Provider value={counting || upright || still ? 0 : speedOf(settings)}>
         <CountingIn.Provider value={counting || still}>
           <CoopPlay.Provider value={coopCtx}>
-            <Game settings={settings} hikers={ordered} seed={seed} onDone={gameDone} />
+            <CoopSeats.Provider value={practice?.seats ?? null}>
+              <Game settings={settings} hikers={ordered} seed={seed} onDone={gameDone} />
+            </CoopSeats.Provider>
           </CoopPlay.Provider>
         </CountingIn.Provider>
       </GameSpeed.Provider>
@@ -239,6 +303,7 @@ export function PlayStage({
           }}
         />
       )}
+      {strip}
       {result && (
         <EndScreen
           result={result}
@@ -247,6 +312,9 @@ export function PlayStage({
           thing={end.thing}
           seed={seed}
           {...(changes ? { changes } : {})}
+          {...(practice
+            ? { practice: { onAgain: practice.onAgain, onBack: practice.onBack } }
+            : {})}
           onContinue={() => onDone(result)}
         />
       )}
