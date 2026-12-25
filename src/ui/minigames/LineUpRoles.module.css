@@ -1,0 +1,128 @@
+/* Line up's STATION | CAMERAS (96-station-lineup.png), in scene units (320 × 240): between the line and GO. */
+
+.box {
+  position: absolute;
+  left: 40px;
+  top: 177px;
+  width: 240px;
+  height: 25px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  border: 0.75px solid #1d2918;
+  background: #a0b37d;
+}
+
+/* Three or four players: two rows of two. */
+.box[data-many] {
+  left: 6px;
+  width: 308px;
+}
+
+.words {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.words p {
+  margin: 0;
+}
+
+.ask {
+  font-size: 4.6px;
+}
+
+.line {
+  margin-top: 3px !important;
+  font-size: 3.4px;
+  line-height: 1.25;
+}
+
+.rows {
+  flex: none;
+  display: grid;
+  grid-template-columns: auto;
+  gap: 1.4px 8px;
+}
+
+.box[data-many] .rows {
+  grid-template-columns: auto auto;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  box-sizing: border-box;
+  border: 0.5px solid #1d2918;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.name {
+  width: 34px;
+  overflow: hidden;
+  font-size: 4px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.switch {
+  display: flex;
+  border: 0.6px solid #1d2918;
+}
+
+.side {
+  position: relative;
+  box-sizing: border-box;
+  width: 27px;
+  height: 9px;
+  padding: 0;
+  border: 0;
+  background: #d3dfaf;
+  color: #5a6848;
+  font-family: var(--font-pixel);
+  font-size: 3.5px;
+  letter-spacing: 0.2px;
+}
+
+.side[aria-pressed='true'] {
+  background: #1d2918;
+  color: #d3dfaf;
+}
+
+/* This player's own: easy to press, well past its edges (only one row is theirs). */
+.row[data-mine] .side {
+  cursor: pointer;
+}
+
+.row[data-mine] .side::after {
+  content: '';
+  position: absolute;
+  inset: -11px 0;
+}
+
+.row[data-mine] .side:first-child::after {
+  left: -14px;
+}
+
+.row[data-mine] .side:last-child::after {
+  right: -10px;
+}
+
+.row[data-mine] .side:hover:not([aria-pressed='true']) {
+  background: #e4ecc8;
+}
+
+.side:focus-visible {
+  outline: 1px solid #e9b44c;
+  outline-offset: 0.6px;
+}

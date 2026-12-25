@@ -25,7 +25,7 @@ import { BALANCE } from '../../config/balance';
 import { marksOf } from '../../minigames/marks';
 import { parseWatch, type OnlineMode, type WatchMsg } from '../../minigames/online';
 import type { MinigameResult } from '../../minigames/types';
-import type { LiveKind } from '../../net/mg';
+import type { LiveKind, MgFrame } from '../../net/mg';
 
 const N = BALANCE.online.minigames;
 
@@ -50,6 +50,8 @@ export interface OnlinePlayContext {
   host: boolean;
   /** Everyone with hikers in the game, in seat order. */
   players: readonly OnlinePlayer[];
+  /** Who does what, as picked at Line up (Abandoned Ranger Station's cameras), by seat. */
+  roles?: MgFrame['roles'];
   /** This device plays this hiker now: its own, or one the host's bot plays. */
   plays(id: string): boolean;
   /** The seats whose players are gone: nothing comes from them. */

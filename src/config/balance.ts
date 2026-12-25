@@ -4568,6 +4568,8 @@ export const BALANCE = {
        * for their hikers (s, 88 section 1). TODO(wyatt): [10].
        */
       lateSec: 10,
+      /** Line up: how long it says who's on the cameras to a second one who asks (s). TODO(wyatt): 2, Claude's call. */
+      takenSec: 2,
       /** Each device sends its hiker's place this many times a second (88 section 2). TODO(wyatt): [15]. */
       posPerSec: 15,
       /** The other players' hikers are drawn this see-through (88 section 2). TODO(wyatt): [0.55]. */
@@ -4678,21 +4680,26 @@ export const BALANCE = {
       /**
        * Abandoned Ranger Station, searchers and camera players (88 section 3,
        * Wyatt Dec 11).
-       * - `searchers`: how many search at once, by players; the rest are on the cameras.
-       * - `light`: the searcher's small circle of light (cells), in place of the headlamp.
-       * - `apart`: how far apart two of them come in (cells).
+       * - `light`: with someone on the cameras, the searchers' small circle of
+       *   light (cells), in place of the headlamp.
+       * - `apart`: how far apart they come in, side by side (cells).
        * - `out`: a camera goes out this often (s, from-to, by tier), at most `most`
        *   at once; holding on it for `fixSec` puts it right.
        * - `honey`: the lure draws the area's bears to its room for `sec`, at this
        *   many times their walk, and can be put out again `coolSec` after.
+       * - `sound` (96, section 3.2): a noise in the room the camera player looks at.
+       *   Bears within `rooms` rooms of it (through doors) that aren't chasing walk
+       *   there, at `speed` times their walk, and stop there `confusedSec`. It can be
+       *   made again `coolSec` after, by tier. Searchers within `hearRooms` rooms
+       *   hear it, at `volume` in the next room and less farther off.
        * - `safeSec`: bears don't notice a hiker who comes in while someone else is
        *   still searching for this long.
        * - The host's bot is on the cameras for someone who's gone: it does something
-       *   this often (`botSec`).
+       *   this often (`botSec`), and makes a noise with a bear this close to a
+       *   searcher (`botNear`, cells).
        * TODO(wyatt): all Claude's calls.
        */
       creepyStation: {
-        searchers: { 2: 1, 3: 2, 4: 2 } as Readonly<Record<number, number>>,
         light: 2.2,
         apart: 0.5,
         out: {
@@ -4707,8 +4714,17 @@ export const BALANCE = {
           fixSec: 1.5,
         },
         honey: { sec: 7, coolSec: 20, speed: 1.3 },
+        sound: {
+          rooms: 2,
+          confusedSec: 1,
+          coolSec: { 1: 5, 2: 6, 3: 7, 4: 8.5, 5: 10 } as Readonly<Record<MgTier, number>>,
+          speed: 1.3,
+          hearRooms: 3,
+          volume: 0.5,
+        },
         safeSec: 3,
         botSec: 0.7,
+        botNear: 6,
       },
       /** Corral, a hiker out for each player: they start this many cells apart along the bottom fence. TODO(wyatt): 14, Claude's call. */
       corral: { apart: 14 },

@@ -168,8 +168,8 @@ describe('bad shapes and unknown kinds', () => {
 });
 
 describe('the version', () => {
-  it('is 12 (Picture Puzzle’s jigsaw pieces), and only the same version matches', () => {
-    expect(PROTOCOL_VERSION).toBe(12);
+  it('is 13 (the station’s roles and its sound), and only the same version matches', () => {
+    expect(PROTOCOL_VERSION).toBe(13);
     expect(sameVersion(PROTOCOL_VERSION)).toBe(true);
     expect(sameVersion(PROTOCOL_VERSION + 1)).toBe(false);
     expect(sameVersion(0)).toBe(false);

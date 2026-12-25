@@ -148,6 +148,7 @@ export function TogetherGame({
       me,
       host,
       players,
+      roles: frame.roles,
       gone: away,
       late,
       pointers: showsPointers(info),
@@ -161,7 +162,7 @@ export function TogetherGame({
       hear,
       up: setUp,
     };
-  }, [frame.mode, startAt, players, me, away, late, before, hostUp, host, gone, info]);
+  }, [frame.mode, frame.roles, startAt, players, me, away, late, before, hostUp, host, gone, info]);
 
   const upSeat = players.find((p) => up !== undefined && p.hikers.includes(up))?.seat ?? null;
   const onUpRef = useRef(onUp);
@@ -195,6 +196,16 @@ export function TogetherGame({
             mine: new Set(own),
             onPlace: (hiker, to) => onlineStore.mg({ k: 'place', hiker, to }),
             waiting: amSet || mine < 0 ? waitingFor(waits) : null,
+            ...(info.roles && players.length > 1
+              ? {
+                  roles: {
+                    players,
+                    me,
+                    roles: frame.roles,
+                    onPick: (role) => onlineStore.mg({ k: 'role', role }),
+                  },
+                }
+              : {}),
           }}
           {...(isOpportunityGame(info) ? { why: 'Everyone gets a turn.' } : {})}
           onGo={() => onlineStore.mg({ k: 'set' })}

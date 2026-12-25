@@ -8,6 +8,7 @@ import type { ComponentType } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { MinigameHiker, MinigameSettings } from '../../minigames/types';
+import type { MgFrame } from '../../net/mg';
 import { AbandonedStation } from './abandonedStation/AbandonedStation';
 import { BerryPatch } from './berryPatch/BerryPatch';
 import { CocoaCounter } from './cocoaCounter/CocoaCounter';
@@ -26,7 +27,11 @@ const people = (n: number): MinigameHiker[] =>
 function draw(
   Game: ComponentType<PuzzleRunProps>,
   n: number,
-  { me = 0, settings = {} }: { me?: number; settings?: Partial<MinigameSettings> } = {},
+  {
+    me = 0,
+    settings = {},
+    roles,
+  }: { me?: number; settings?: Partial<MinigameSettings>; roles?: MgFrame['roles'] } = {},
 ): string {
   const hikers = people(n);
   const context: OnlinePlayContext = {
@@ -39,6 +44,7 @@ function draw(
       color: COLORS[seat]!,
       hikers: hikers.filter((_, k) => k % n === seat).map((h) => h.id),
     })),
+    ...(roles ? { roles } : {}),
     plays: (id) => hikers.findIndex((h) => h.id === id) % n === me,
     gone: [],
     late: false,
@@ -77,17 +83,35 @@ describe('the stations', () => {
     expect([1, 2, 3, 4].map((n) => seen(draw(AbandonedStation, n)))).toEqual([0, 1, 2, 3]);
   });
 
-  it('Abandoned: the ones who aren’t searching have the cameras', () => {
-    const cams = (n: number, me: number) => draw(CreepyStation, n, { me }).includes('data-cameras');
-    expect(cams(1, 0)).toBe(false);
-    expect([0, 1].map((me) => cams(2, me))).toEqual([false, true]);
-    expect([0, 1, 2].map((me) => cams(3, me))).toEqual([false, false, true]);
-    expect([0, 1, 2, 3].map((me) => cams(4, me))).toEqual([false, false, true, true]);
-    // Two searching: each sees the other, see-through.
-    expect(seen(draw(CreepyStation, 4))).toBe(1);
-    // The honey's button, on a computer.
-    expect(draw(CreepyStation, 2, { me: 1 })).toContain('data-honey-button');
-    expect(draw(CreepyStation, 2, { me: 2 })).not.toContain('data-honey-button');
+  it('Abandoned: everyone in the station, each seeing the others see-through', () => {
+    for (const n of [1, 2, 3, 4])
+      for (let me = 0; me < n; me++) {
+        const html = draw(CreepyStation, n, { me });
+        expect(html).not.toContain('data-cameras');
+        expect(seen(html)).toBe(n - 1);
+      }
+  });
+
+  it('Abandoned: the one on the cameras has them, with the honey’s and the sound’s buttons', () => {
+    for (const n of [2, 3, 4]) {
+      const on = n - 1;
+      const roles = { [on]: 'cameras' as const };
+      const each = Array.from({ length: n }, (_, me) => draw(CreepyStation, n, { me, roles }));
+      expect(each.map((html) => html.includes('data-cameras'))).toEqual(
+        each.map((_, me) => me === on),
+      );
+      expect(each[on]).toContain('data-honey-button');
+      expect(each[on]).toContain('data-sound-button');
+      expect(each[on]).toContain('S: SOUND');
+      // Their own hikers are on the cameras too; the rest see one another.
+      expect(each[on]!.split('>CAMERAS<')).toHaveLength(n === 2 ? 3 : 2);
+      expect(seen(each[0]!)).toBe(n - 2);
+      // Someone who only looks on has no buttons.
+      const looking = draw(CreepyStation, n, { me: n, roles });
+      expect(looking).toContain('data-cameras');
+      expect(looking).not.toContain('data-honey-button');
+      expect(looking).not.toContain('data-sound-button');
+    }
   });
 });
 

@@ -72,10 +72,7 @@ export const TOGETHER_WORDS: Readonly<Record<string, OnlineWords>> = {
     swap: [' One hiker at a time.', ''],
   },
   creepyStation: {
-    line: (n) =>
-      n === 2
-        ? 'One of you searches with only a small light. The other watches the cameras, and puts honey out to draw the bears.'
-        : 'Two of you search with only a small light. The rest watch the cameras, and put honey out to draw the bears.',
+    line: 'Everyone goes in at once, or one of you watches the cameras and draws the bears off with honey and sounds. Then the others have only a small light.',
   },
   // Shared puzzles (section 6).
   traildle: {

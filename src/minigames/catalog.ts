@@ -2266,6 +2266,7 @@ export const CREEPY_STATION: MinigameInfo = {
   status: 'ready',
   countIn: true,
   lineUp: true,
+  roles: true,
   settings: [
     TIER,
     HIKERS,

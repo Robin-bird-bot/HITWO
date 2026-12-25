@@ -9,7 +9,9 @@ import { areaOf } from '../../../minigames/creepyStation/areas';
 import { bearFor } from '../../../minigames/creepyStation/logic';
 import {
   cameraOut,
+  confused,
   honeyWait,
+  noiseWait,
   onCameras,
   type CreepyTogether,
 } from '../../../minigames/creepyStation/together';
@@ -20,7 +22,8 @@ import { HikerFigure } from '../shell/HikerFigure';
 import { sx, sy } from '../station/coords';
 import { StationScene } from '../station/StationScene';
 import { BearMark } from './BearMark';
-import { CAMERA_WORDS, honeyBox, roomBox, roomsIn, snow } from './cameraSpots';
+import { CAMERA_WORDS, lureBoxes, roomBox, roomsIn, snow } from './cameraSpots';
+import { QuestionMark } from './SniffMarks';
 
 const ST = BALANCE.minigames.station;
 const N = BALANCE.online.minigames.creepyStation;
@@ -36,12 +39,12 @@ export function CameraRoom({
   phone,
 }: {
   team: CreepyTogether;
-  /** This player's seat. One with nobody in the game only looks on. */
+  /** This player's seat. Anyone but the one on the cameras only looks on. */
   me: number;
   area: number;
   hikers: readonly MinigameHiker[];
   reduced: boolean;
-  /** HONEY and FIX are in the strips. */
+  /** HONEY, SOUND and FIX are in the strips. */
   phone: boolean;
 }) {
   const s = team.station;
@@ -51,12 +54,14 @@ export function CameraRoom({
     return room >= 0 && areaOf(s, p) === area && !cameraOut(team, room);
   };
   const frame = reduced ? 0 : Math.floor(s.time * SNOW_HZ);
-  const looking = team.cams.at[me];
-  const own = rooms.find((r) => r.k === looking);
+  // The room the camera player's looking at: theirs to work in, and shown to one who looks on.
+  const looked = team.cams.seat === null ? undefined : team.cams.room;
   const can = onCameras(team, me) && !team.over;
-  const wait = honeyWait(team);
-  const chip = own && can && !phone ? honeyBox(own.room) : null;
-  const out = own && team.cams.out.find((o) => o.room === own.k);
+  const own = can ? rooms.find((r) => r.k === looked) : undefined;
+  const lures = own && !phone && !cameraOut(team, own.k) ? lureBoxes(own.room) : null;
+  const honey = honeyWait(team);
+  const sound = noiseWait(team);
+  const dazed = confused(team);
   // Everything that isn't a room.
   const x0 = sx(area * ST.cols);
   const w = ST.cols * ST.cell;
@@ -84,6 +89,9 @@ export function CameraRoom({
             seenIn(b.pos) ? (
               <BearMark key={`b${k}`} bear={b} sight={bearFor(s.tier).sight} day />
             ) : null,
+          )}
+          {dazed.map((k) =>
+            seenIn(s.bears[k]!.pos) ? <QuestionMark key={`q${k}`} pos={s.bears[k]!.pos} /> : null,
           )}
           {team.searchers.map((x) => {
             const hiker = hikers.find((m) => m.id === x.id);
@@ -149,10 +157,8 @@ export function CameraRoom({
           {rooms.map(({ k, room }) => {
             const b = roomBox(room);
             const dark = team.cams.out.find((o) => o.room === k);
-            const mine = k === looking;
-            const others = Object.entries(team.cams.at).some(
-              ([seat, at]) => Number(seat) !== me && at === k && onCameras(team, Number(seat)),
-            );
+            const mine = !!own && k === looked;
+            const theirs = !own && k === looked;
             return (
               <g key={k}>
                 {dark && (
@@ -161,7 +167,7 @@ export function CameraRoom({
                     <path d={snow(b, frame)} fill={g(6)} />
                   </>
                 )}
-                {others && (
+                {theirs && (
                   <rect
                     x={b.x + 1}
                     y={b.y + 1}
@@ -222,33 +228,66 @@ export function CameraRoom({
               </g>
             );
           })}
-          {chip && !out && (
-            <g opacity={wait > 0 ? 0.6 : 1} data-honey-button="">
-              <rect
-                x={chip.x}
-                y={chip.y}
-                width={chip.w}
-                height={chip.h}
-                rx={1}
-                fill={wait > 0 ? g(2) : g(9)}
-                stroke={g(0)}
-                strokeWidth={0.6}
+          {lures && (
+            <>
+              <LureButton
+                box={lures.honey}
+                label={honey > 0 ? CAMERA_WORDS.wait(honey) : CAMERA_WORDS.honey}
+                full={1 - honey / (N.honey.sec + N.honey.coolSec)}
+                mark="honey"
               />
-              <text
-                x={chip.x + chip.w / 2}
-                y={chip.y + 6.3}
-                fontSize={5}
-                textAnchor="middle"
-                fill={wait > 0 ? g(9) : g(0)}
-                fontFamily="var(--font-pixel)"
-              >
-                {wait > 0 ? CAMERA_WORDS.wait(wait) : CAMERA_WORDS.honey}
-              </text>
-            </g>
+              <LureButton
+                box={lures.sound}
+                label={sound > 0 ? CAMERA_WORDS.soundWait(sound) : CAMERA_WORDS.sound}
+                full={1 - sound / N.sound.coolSec[s.tier]}
+                mark="sound"
+              />
+            </>
           )}
         </g>
       }
     />
+  );
+}
+
+/** HONEY or SOUND: light when it's ready; while it isn't, it fills up again. */
+function LureButton({
+  box,
+  label,
+  full,
+  mark,
+}: {
+  box: { x: number; y: number; w: number; h: number };
+  label: string;
+  /** How much of the wait is over (0 to 1: ready). */
+  full: number;
+  mark: 'honey' | 'sound';
+}) {
+  const ready = full >= 1;
+  return (
+    <g {...{ [`data-${mark}-button`]: '' }}>
+      <rect {...box} rx={1} fill={ready ? g(9) : g(1)} stroke={g(0)} strokeWidth={0.6} />
+      {!ready && (
+        <rect
+          x={box.x + 0.6}
+          y={box.y + 0.6}
+          width={(box.w - 1.2) * Math.max(0, full)}
+          height={box.h - 1.2}
+          rx={0.6}
+          fill={g(4)}
+        />
+      )}
+      <text
+        x={box.x + box.w / 2}
+        y={box.y + 6.3}
+        fontSize={5}
+        textAnchor="middle"
+        fill={ready ? g(0) : g(9)}
+        fontFamily="var(--font-pixel)"
+      >
+        {label}
+      </text>
+    </g>
   );
 }
 
