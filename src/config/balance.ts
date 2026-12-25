@@ -4701,7 +4701,7 @@ export const BALANCE = {
        */
       creepyStation: {
         light: 2.2,
-        apart: 0.5,
+        apart: 0.9,
         out: {
           everySec: {
             1: [16, 22],

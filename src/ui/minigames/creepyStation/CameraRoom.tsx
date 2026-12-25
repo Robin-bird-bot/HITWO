@@ -266,7 +266,16 @@ function LureButton({
   const ready = full >= 1;
   return (
     <g {...{ [`data-${mark}-button`]: '' }}>
-      <rect {...box} rx={1} fill={ready ? g(9) : g(1)} stroke={g(0)} strokeWidth={0.6} />
+      <rect
+        x={box.x}
+        y={box.y}
+        width={box.w}
+        height={box.h}
+        rx={1}
+        fill={ready ? g(9) : g(1)}
+        stroke={g(0)}
+        strokeWidth={0.6}
+      />
       {!ready && (
         <rect
           x={box.x + 0.6}

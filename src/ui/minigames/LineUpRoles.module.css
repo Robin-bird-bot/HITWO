@@ -3,9 +3,9 @@
 .box {
   position: absolute;
   left: 40px;
-  top: 177px;
+  top: 175px;
   width: 240px;
-  height: 25px;
+  height: 28px;
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -17,8 +17,10 @@
 
 /* Three or four players: two rows of two. */
 .box[data-many] {
-  left: 6px;
-  width: 308px;
+  left: 4px;
+  width: 312px;
+  gap: 4px;
+  padding: 0 4px;
 }
 
 .words {
@@ -31,12 +33,12 @@
 }
 
 .ask {
-  font-size: 4.6px;
+  font-size: 5.4px;
 }
 
 .line {
   margin-top: 3px !important;
-  font-size: 3.4px;
+  font-size: 4.1px;
   line-height: 1.25;
 }
 
@@ -44,7 +46,7 @@
   flex: none;
   display: grid;
   grid-template-columns: auto;
-  gap: 1.4px 8px;
+  gap: 1.5px 6px;
 }
 
 .box[data-many] .rows {
@@ -68,9 +70,9 @@
 }
 
 .name {
-  width: 34px;
+  width: 30px;
   overflow: hidden;
-  font-size: 4px;
+  font-size: 4.8px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -83,15 +85,14 @@
 .side {
   position: relative;
   box-sizing: border-box;
-  width: 27px;
-  height: 9px;
+  width: 33px;
+  height: 10.5px;
   padding: 0;
   border: 0;
   background: #d3dfaf;
   color: #5a6848;
   font-family: var(--font-pixel);
-  font-size: 3.5px;
-  letter-spacing: 0.2px;
+  font-size: 4.5px;
 }
 
 .side[aria-pressed='true'] {
