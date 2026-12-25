@@ -14,6 +14,9 @@
  *   section 1.1), a line about the tile for passing challenges, and TAP TO CONTINUE,
  *   which only takes input a moment after the screen is in, so a late tap
  *   from the game doesn't skip it.
+ * - **A practice** (94-practice-postcards-and-version.md, section 2.3) says so
+ *   in its title and under it, leaves out what the game would cost or give,
+ *   and has PRACTICE AGAIN and BACK TO PREPARE in place of the tap.
  * - **Reduced motion:** a short crossfade, and the title doesn't flash.
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
@@ -26,6 +29,8 @@ import {
   endRows,
   endTitle,
   endTransition,
+  practicePassed,
+  practiceRowPassed,
   tileLine,
   titleShown,
   transitionSec,
@@ -34,10 +39,19 @@ import {
 import type { Change } from '../../engine/changes';
 import { g, RED } from '../../minigames/greens';
 import type { MinigameHiker, MinigameResult } from '../../minigames/types';
+import { useIsPhone } from '../app/device';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { chipText, fitChips, hasIcon, resultChanges, signed } from './endChips';
 import { HikerToken } from './HikerToken';
 import { PixelScreen } from './PixelScreen';
+import {
+  BACK_TO_PREPARE,
+  NO_PRACTICES_LEFT,
+  PRACTICE_AGAIN,
+  PRACTICE_FAILED,
+  PRACTICE_NOTHING_COUNTS,
+  PRACTICE_PASSED,
+} from './practiceWords';
 import { mgSfx } from './sound';
 import styles from './EndScreen.module.css';
 
@@ -89,6 +103,48 @@ function ChangeChip({ c }: { c: Change }) {
 /** What really happened to each hiker, by hiker id (47, section 1.1). */
 export type ChangesByHiker = Readonly<Record<string, readonly Change[]>>;
 
+/** The ways on from a practice's end. They come in with the tap's own wait, so a late press from the game does nothing. */
+function PracticeEnd({
+  practice,
+  ready,
+}: {
+  practice: { onAgain: (() => void) | null; onBack(): void };
+  ready: boolean;
+}) {
+  const phone = useIsPhone();
+  const { onAgain, onBack } = practice;
+  return (
+    <div
+      className={styles.practice}
+      data-fingers={phone || undefined}
+      style={{ opacity: ready ? 1 : 0 }}
+    >
+      {!onAgain && <p style={{ color: g(7) }}>{NO_PRACTICES_LEFT}</p>}
+      <span>
+        {onAgain && (
+          <button
+            type="button"
+            disabled={!ready}
+            style={{ background: g(9), borderColor: g(6), color: g(1) }}
+            onClick={onAgain}
+          >
+            {PRACTICE_AGAIN}
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={!ready}
+          data-sound="ui.cancel"
+          style={{ background: g(2), borderColor: g(5), color: g(9) }}
+          onClick={onBack}
+        >
+          {BACK_TO_PREPARE}
+        </button>
+      </span>
+    </div>
+  );
+}
+
 /** A row's height: one line of chips, or two. */
 const ROW_LINE = 9;
 
@@ -100,6 +156,7 @@ export function EndScreen({
   seed,
   changes,
   waiting,
+  practice,
   onContinue,
 }: {
   /**
@@ -118,12 +175,14 @@ export function EndScreen({
   seed: number;
   /** Online, once this player has tapped: who the others wait for, in place of TAP TO CONTINUE. */
   waiting?: string | null;
+  /** A practice's end: another (null with none left), or back to the pop-up. `onContinue` is never called. */
+  practice?: { onAgain: (() => void) | null; onBack(): void };
   onContinue(): void;
 }) {
   const reduced = useReducedMotion();
-  const passed = endPassed(result);
+  const passed = practice ? practicePassed(result) : endPassed(result);
   const drips = useMemo(() => makeDrips(seed), [seed]);
-  const tr = endTransition(result, reduced);
+  const tr = endTransition(result, reduced, passed);
   const inSec = transitionSec(tr);
   const doneSec = inSec + Math.max(E.flash.forSec, E.inputAfterSec);
 
@@ -148,13 +207,13 @@ export function EndScreen({
       setListing(null);
       return;
     }
-    if (!ready || left.current) return;
+    if (practice || !ready || left.current) return;
     left.current = true;
     onContinue();
   };
   // Space or Enter continues too.
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || practice) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== ' ' && e.key !== 'Enter') return;
       e.preventDefault();
@@ -164,7 +223,7 @@ export function EndScreen({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [ready, onContinue]);
+  }, [ready, practice, onContinue]);
 
   const titleOn = titleShown(t, tr);
   // Challenge Passed's fanfare or Failed's sad tune, then the stamp as the title lands.
@@ -197,16 +256,19 @@ export function EndScreen({
     result,
     hikers.map((h) => h.id),
   );
-  const tile = tileLine(result, thing);
+  const title = practice ? (passed ? PRACTICE_PASSED : PRACTICE_FAILED) : endTitle(result);
+  const tile = practice ? null : tileLine(result, thing);
   // Each row's chips, and where it sits: a row with two lines of chips pushes
   // the rows below down (rowGap is the least gap).
   // The testing tab has no real changes: the game's own winnings as chips (they wrap).
-  const chips =
-    changes ??
-    resultChanges(
-      result,
-      hikers.map((h) => h.id),
-    );
+  // A practice has none: nothing about it counts.
+  const chips = practice
+    ? undefined
+    : (changes ??
+      resultChanges(
+        result,
+        hikers.map((h) => h.id),
+      ));
   const fits = rows.map((r) => fitChips(chips?.[r.id] ?? []));
   const tops: number[] = [];
   let y = E.rowsTop;
@@ -224,7 +286,7 @@ export function EndScreen({
         onPointerDown={go}
         role="button"
         tabIndex={-1}
-        aria-label={ready ? 'Tap to continue' : undefined}
+        aria-label={ready && !practice ? 'Tap to continue' : undefined}
       >
         {/* Failing: the drips running down over the game. */}
         {dripping && (
@@ -248,7 +310,7 @@ export function EndScreen({
           className={styles.screen}
           style={{ ...screenStyle, background: g(1) }}
           role="status"
-          aria-label={endTitle(result)}
+          aria-label={title}
         >
           {tr === 'drips' && (
             <span className={styles.hanging} aria-hidden="true">
@@ -273,13 +335,14 @@ export function EndScreen({
               visibility: titleOn ? 'visible' : 'hidden',
             }}
           >
-            {endTitle(result)}
+            {title}
           </p>
           <p className={styles.subtitle} style={{ top: E.titleY + 22, color: g(7) }}>
-            {subtitle}
+            {practice ? PRACTICE_NOTHING_COUNTS : subtitle}
           </p>
           {rows.map((r, k) => {
             const h = byId(r.id);
+            const did = practice ? practiceRowPassed(result, r.id) : r.passed;
             const fit = fits[k]!;
             return (
               <span
@@ -299,14 +362,14 @@ export function EndScreen({
                 <span className={styles.name} style={{ color: g(9) }}>
                   {h.name.toUpperCase()}
                 </span>
-                {r.gain === undefined && (
-                  <span className={styles.state} style={{ color: r.passed ? g(9) : RED }}>
-                    {r.passed ? 'PASSED' : 'FAILED'}
+                {(practice || r.gain === undefined) && (
+                  <span className={styles.state} style={{ color: did ? g(9) : RED }}>
+                    {did ? 'PASSED' : 'FAILED'}
                   </span>
                 )}
                 {/* In a run, what really happened as chips (an opportunity's winnings too,
                     47 section 5.5); the testing tab shows the game's own words. */}
-                {chips && fit.shown.length > 0 ? (
+                {practice ? null : chips && fit.shown.length > 0 ? (
                   <span className={styles.losses}>
                     {fit.shown.map((c) => (
                       <ChangeChip key={c.key} c={c} />
@@ -342,9 +405,13 @@ export function EndScreen({
               {tile}
             </p>
           )}
-          <p className={styles.line} style={{ top: E.tapY, color: g(6), opacity: ready ? 1 : 0 }}>
-            {waiting ?? 'TAP TO CONTINUE'}
-          </p>
+          {practice ? (
+            <PracticeEnd practice={practice} ready={ready} />
+          ) : (
+            <p className={styles.line} style={{ top: E.tapY, color: g(6), opacity: ready ? 1 : 0 }}>
+              {waiting ?? 'TAP TO CONTINUE'}
+            </p>
+          )}
           {listing && (
             <span className={styles.list} style={{ background: g(0), borderColor: g(6) }}>
               <b style={{ color: g(9) }}>{byId(listing).name.toUpperCase()}</b>

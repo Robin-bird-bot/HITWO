@@ -244,7 +244,8 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
     game: dodge('bear', {
       versions: [{ fromTier: 4, settings: {}, artFile: 'armored-bear' }, { settings: {} }],
     }),
-    penalty: [P.bleeding, fromTier(P.injury, 3)],
+    // The injury first: it clears every bad condition, and the Bleeding is this card's own (95, section 2).
+    penalty: [fromTier(P.injury, 3), P.bleeding],
     penaltyText: 'If failed: Bleeding for {y} phases; at Tier III and up, 1 injury too.',
   }),
   mg({

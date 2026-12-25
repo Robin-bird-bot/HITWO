@@ -56,10 +56,10 @@ describe('the pane’s facts, from each level’s settings (section 5.2)', () =>
     expect(DIFFICULTY_IDS.map((id) => f[id]!.tiles)).toEqual([5, 7, 6, 21]);
     expect(DIFFICULTY_IDS.map((id) => f[id]!.injuries)).toEqual([2, 1, 1, 0]);
     expect(DIFFICULTY_IDS.map((id) => f[id]!.injuryLine)).toEqual([
-      'The 3rd passes them out',
-      'The 2nd passes them out',
-      'The 2nd passes them out',
-      'The 1st passes them out',
+      'The 3rd passes them out · stats back to 7',
+      'The 2nd passes them out · stats back to 6',
+      'The 2nd passes them out · stats back to 5',
+      'The 1st passes them out · stats back to 5',
     ]);
     expect(DIFFICULTY_IDS.map((id) => f[id]!.challengeWords)).toEqual([
       '4 in 10 tiles',
@@ -68,6 +68,13 @@ describe('the pane’s facts, from each level’s settings (section 5.2)', () =>
       'Every tile',
     ]);
     expect(DIFFICULTY_IDS.map((id) => f[id]!.challengesOf10)).toEqual([4, 5, 7, 10]);
+    // How often a challenge's minigame can be practiced (94, section 2.4).
+    expect(DIFFICULTY_IDS.map((id) => f[id]!.practiceLine)).toEqual([
+      'Practice: as often as you like',
+      'Practice: 3 tries a challenge',
+      'Practice: 1 try a challenge',
+      'No practice',
+    ]);
     // Biome 1's usual tier after the offset: Easy I, Medium I, Hard II, Black Diamond III (then IV, V).
     expect(DIFFICULTY_IDS.map((id) => f[id]!.tier)).toEqual([1, 1, 2, 3]);
     expect(DIFFICULTY_IDS.map((id) => f[id]!.choosesLength)).toEqual([true, true, false, false]);

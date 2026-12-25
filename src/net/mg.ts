@@ -31,6 +31,9 @@ export interface MgTurn {
   hikers: string[];
 }
 
+/** In the station, or on its cameras (at most one player: 96-online-movement-games.md, section 3.1). */
+export type MgRole = 'station' | 'cameras';
+
 export interface MgFrame {
   /** Which opened challenge it is (`mgIdOf`). */
   id: string;
@@ -42,6 +45,12 @@ export interface MgFrame {
   turns: MgTurn[] | null;
   /** The shared Line up's order, front first, in a game everyone's in (`one`). */
   line: string[];
+  /**
+   * A game that asks who does what at Line up (`MinigameInfo.roles`: Abandoned
+   * Ranger Station, 96, section 3.1): each player's pick, by seat. One who
+   * hasn't picked is in the station.
+   */
+  roles: Readonly<Record<number, MgRole>>;
   /** Whose game is up, with their Line up done: it starts once that's everyone. */
   set: number[];
   /**
@@ -66,6 +75,8 @@ export type MgOp =
   | { k: 'place'; hiker: string; to: number }
   /** A co-op game's jobs (89, section 2): they take this place, and whoever has it takes theirs. */
   | { k: 'job'; to: number }
+  /** Into the station, or on its cameras. */
+  | { k: 'role'; role: MgRole }
   /** Their game is up, and their Line up is done. */
   | { k: 'set' }
   /** A turn's result. `late`: the host's bot played it. */
@@ -90,7 +101,8 @@ export interface MgHike {
  * hikers are doing (section 4), a watched game's state (section 5), what a
  * player did in a game everyone's in (`act`, to the host only), the host's
  * word on it (`did`), what its game comes to now and then (`check`), its whole
- * game (`world`), and a device that's off or just back asking for it (`hello`).
+ * game (`world`), a device that's off or just back asking for it (`hello`),
+ * and whether a player is practicing in the pop-up (`practice`; 94, section 2.5).
  */
 export const LIVE_KINDS = [
   'pos',
@@ -101,6 +113,7 @@ export const LIVE_KINDS = [
   'check',
   'world',
   'hello',
+  'practice',
 ] as const;
 export type LiveKind = (typeof LIVE_KINDS)[number];
 
@@ -135,6 +148,7 @@ export const newFrame = (id: string, mode: OnlineMode = 'queue'): MgFrame => ({
   ready: [],
   turns: null,
   line: [],
+  roles: {},
   set: [],
   goAt: null,
   results: [],
@@ -153,6 +167,15 @@ export const turnNow = (f: MgFrame): number =>
 /** This player's turn (an index), or -1 when none of their hikers play. */
 export const turnOf = (f: MgFrame, seat: number): number =>
   f.turns?.findIndex((t) => t.seat === seat) ?? -1;
+
+/** What a player picked at Line up: the station, until they say so. */
+export const roleOf = (roles: MgFrame['roles'], seat: number): MgRole => roles[seat] ?? 'station';
+
+/** Who's on the cameras, or null with everyone in the station. */
+export function camerasSeat(roles: MgFrame['roles']): number | null {
+  const on = Object.entries(roles).find(([, role]) => role === 'cameras');
+  return on ? Number(on[0]) : null;
+}
 
 /** Who the start still waits for: their game isn't up, or their Line up isn't done. */
 export const notSet = (f: MgFrame, hike: MgHike): number[] =>
@@ -210,6 +233,13 @@ export function mgStep(f: MgFrame, op: MgOp, by: number, hike: MgHike): MgFrame 
       if (line.every((id, i) => id === f.line[i])) return f;
       return { ...f, line, set: [] };
     }
+    case 'role': {
+      if (!f.turns || f.mode !== 'one' || f.goAt !== null || turnOf(f, by) < 0) return f;
+      if (roleOf(f.roles, by) === op.role) return f;
+      // One on the cameras at most, and someone has to go in.
+      if (op.role === 'cameras' && (f.turns.length < 2 || camerasSeat(f.roles) !== null)) return f;
+      return { ...f, roles: { ...f.roles, [by]: op.role }, set: [] };
+    }
     case 'set':
       return f.turns && f.mode !== 'queue' && turnOf(f, by) >= 0 && !f.set.includes(by)
         ? { ...f, set: [...f.set, by] }
@@ -243,6 +273,8 @@ const isObj = (v: unknown): v is Record<string, unknown> =>
 const seats = (v: unknown): v is number[] =>
   Array.isArray(v) && v.every((x) => Number.isInteger(x) && x >= 0);
 
+const isRole = (v: unknown): v is MgRole => v === 'station' || v === 'cameras';
+
 /** An op as received, by its look only: `mgStep` says whether it counts. */
 export function parseMgOp(v: unknown): MgOp | null {
   if (!isObj(v)) return null;
@@ -263,6 +295,8 @@ export function parseMgOp(v: unknown): MgOp | null {
         : null;
     case 'job':
       return Number.isInteger(v.to) ? { k: 'job', to: v.to as number } : null;
+    case 'role':
+      return isRole(v.role) ? { k: 'role', role: v.role } : null;
     case 'set':
       return { k: 'set' };
     case 'result': {
@@ -291,5 +325,6 @@ export function parseMgFrame(v: unknown): MgFrame | null {
   if (v.mode !== 'each' && v.mode !== 'one' && v.mode !== 'queue') return null;
   if (!seats(v.set) || !Array.isArray(v.line) || !v.line.every((x) => typeof x === 'string'))
     return null;
+  if (!isObj(v.roles) || !Object.values(v.roles).every(isRole)) return null;
   return { ...(v as unknown as MgFrame), goAt: null };
 }

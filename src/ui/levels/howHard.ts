@@ -64,6 +64,8 @@ export interface LevelFacts {
   injuries: number;
   /** "The 3rd passes them out". */
   injuryLine: string;
+  /** Under the boxes: "Practice: 3 tries a challenge" (94, section 2.4). */
+  practiceLine: string;
   /** Tiles with a challenge, out of 10. */
   challengesOf10: number;
   /** "5 in 10 tiles", or "Every tile". */
@@ -83,6 +85,14 @@ export interface LevelFacts {
   startLine?: string;
 }
 
+/** How often a challenge can be practiced (94-game-text.md, "Practice"). */
+export const practiceWords = (n: number | null): string =>
+  n === null
+    ? 'Practice: as often as you like'
+    : n === 0
+      ? 'No practice'
+      : `Practice: ${n} ${n === 1 ? 'try' : 'tries'} a challenge`;
+
 export function levelFacts(id: DifficultyId): LevelFacts {
   const d = DIFFICULTY[id];
   const of10 = Math.round(d.challengeShare * 10);
@@ -90,7 +100,8 @@ export function levelFacts(id: DifficultyId): LevelFacts {
   return {
     tiles: sectionRowsFor(id, BALANCE.trail.middleRows),
     injuries: d.injuryLimit - 1,
-    injuryLine: `The ${nth(d.injuryLimit)} passes them out`,
+    injuryLine: `The ${nth(d.injuryLimit)} passes them out · stats back to ${d.injuryRaiseTo}`,
+    practiceLine: practiceWords(d.practices),
     challengesOf10: of10,
     challengeWords: of10 >= 10 ? 'Every tile' : `${of10} in 10 tiles`,
     tier,

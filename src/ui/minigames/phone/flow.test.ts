@@ -21,7 +21,7 @@ import indexSource from './index.ts?raw';
 describe('the kit in the minigame flow', () => {
   it('Phone mode plays on the phone layer, with the Gallery’s STOP, and draws no GPS', () => {
     expect(flowSource).toMatch(
-      /phone && turned && \(\s*<PhoneGameLayer \{\.\.\.stopFor\(testMode, stage, onStop\)\}>\{playStage\}<\/PhoneGameLayer>/,
+      /phone && turned && \(\s*<PhoneGameLayer \{\.\.\.stopFor\(testMode, stage, onStop\)\} sides=\{sides\}>\s*\{playStage\}\s*<\/PhoneGameLayer>/,
     );
     expect(flowSource).toContain('{!phone && (slot || straight) && (');
   });
@@ -51,7 +51,9 @@ describe('the kit in the minigame flow', () => {
     );
     // The layer shows while turned, and its game is made while playing: on a phone those are the same.
     expect(flowSource).toContain("const turned = stage === 'turning' || stage === 'playing';");
-    expect(flowSource).toMatch(/const playStage =\s*stage === 'playing' && info \?/);
+    expect(flowSource).toMatch(
+      /const playStage =\s*stage === 'playing' && info && practice\.on \?/,
+    );
     // It fades in over [0.18 s], with the loading mark if the game isn't there.
     expect(layerSource).toMatch(
       /<FadeIn\s+className=\{styles\.layer\}\s+data-phone-layer=""\s+sec=\{BALANCE\.phone\.screens\.layerFadeSec\}\s+scale=\{1\}\s+ready=\{children != null && children !== false\}/,
@@ -61,7 +63,9 @@ describe('the kit in the minigame flow', () => {
 
   it('the pop-up is the phone’s sheet in Phone mode, with the demo in its own screen', () => {
     expect(popupSource).toMatch(/if \(phone\) \{\s*return \(\s*<PhoneSheet/);
-    expect(flowSource).toContain("{...(phone ? { demo: stage === 'popup' ? demo : null } : {})}");
+    expect(flowSource).toContain(
+      "{...(phone ? { demo: stage === 'popup' ? demo : null, practice: demoPractice } : {})}",
+    );
     // Only the phone's rows (the computer's until a game has them), never both.
     expect(sheetSource).toContain('popup?.phoneControls');
     for (const tab of ['HOW TO PLAY', 'CONTROLS', 'PREPARE']) expect(sheetSource).toContain(tab);

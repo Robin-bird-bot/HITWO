@@ -131,7 +131,7 @@ describe('Extra Heart reaches every game in the catalog (56, section 9.7)', () =
     resourceMemory: (x) => newResourceMemory({ tier: 3, pool: [], extraLives: x }, PARTY, 7).wrong,
     cocoaCounter: (x) => newCocoaCounter({ tier: 3, extraLives: x }, PARTY, 7).missesMax,
     emberWatch: (x) => tentsAllowed(newEmberWatch({ tier: 3, extraLives: x }, PARTY, 7)),
-    hailstorm: (x) => newHailstorm({ tier: 3, extraLives: x }, PARTY, 7).hearts,
+    hailstorm: (x) => newHailstorm({ tier: 3, extraLives: x }, PARTY, 7).throwers[0]!.hearts,
     pileJump: (x) => newPileJump({ tier: 3, extraLives: x }, PARTY, 7).hearts,
     beekout: (x) => newBeekout({ tier: 3, extraLives: x }, PARTY, 7).chances.mom ?? 0,
   };
@@ -153,6 +153,6 @@ describe('Extra Heart reaches every game in the catalog (56, section 9.7)', () =
     // Run the first hiker's turn out.
     for (let k = 0; k < 4000 && s.turns.at === 0 && !s.over; k++) s = hailTick(s, 0.1);
     expect(s.turns.at).toBe(1);
-    expect(s.hearts).toBe(newHailstorm({ tier: 1 }, PARTY, 7).hearts + 1);
+    expect(s.throwers[0]!.hearts).toBe(newHailstorm({ tier: 1 }, PARTY, 7).throwers[0]!.hearts + 1);
   });
 });

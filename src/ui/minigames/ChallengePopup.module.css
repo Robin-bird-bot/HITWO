@@ -1218,6 +1218,50 @@
   background: #111a10;
 }
 
+/* The demo as a button (94-practice-postcards-and-version.md, section 2.1), and its line under it. */
+.phonePractice {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  padding: 0;
+  border: 2px solid rgba(233, 180, 76, 0.75);
+  border-radius: 4px;
+  background: none;
+}
+
+.phonePractice:disabled {
+  border-color: transparent;
+}
+
+.phoneMid {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 7px;
+  align-items: center;
+  align-self: center;
+  min-width: 0;
+}
+
+.phonePracticeLine {
+  font-weight: normal;
+  color: #d3dfaf;
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  text-align: center;
+}
+
+.phonePracticeLine[data-off] {
+  color: #8d9b76;
+}
+
+.phonePracticeLine small {
+  margin-left: 10px;
+  color: #e9b44c;
+  font-size: 13px;
+}
+
 /* Under the demo: the left strip's controls, the chips, the right strip's controls. */
 .phoneUnder {
   display: flex;

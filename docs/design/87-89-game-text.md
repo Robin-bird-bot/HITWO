@@ -196,6 +196,8 @@ One rule line, first under How to play, tagged `TOGETHER` (Claude's words, in `s
 | Game | Line |
 | --- | --- |
 | Side by side | Everyone plays at once, each with their own hikers. |
+| Hailstorm (96, section 2) | Everyone’s in one clearing at once: protect each other. More players, more hail. |
+| One map (96, section 1) | Everyone plays at once on the same map. The others show faintly. |
 | Watched | You play your own hikers' turns, and watch the others'. |
 | Dodge | Each player has a hiker in the box, all at once. |
 | Crossing | Each player crosses with a hiker of their own, all at once. |
@@ -216,7 +218,7 @@ One rule line, first under How to play, tagged `TOGETHER` (Claude's words, in `s
 | Spooky Ghost! | Each player has a smaller light and their own sanity. Anyone can find anyone's mittens. |
 | Floor Is Lava | Each player climbs with a hiker of their own, all at once. |
 | Bountiful Ranger Station | Each player searches with a hiker of their own, all at once. |
-| Abandoned Ranger Station | One of you searches with only a small light. The other watches the cameras, and puts honey out to draw the bears. (2 players) · Two of you search with only a small light. The rest watch the cameras, and put honey out to draw the bears. (3 or 4) |
+| Abandoned Ranger Station (since `96`, section 3) | Everyone goes in at once, or one of you watches the cameras and draws the bears off with honey and sounds. Then the others have only a small light. |
 | Traildle | Everyone guesses, whoever's pair it is. The guesses are split between you. |
 | Fake Trail Signs | Each player has a rule only they can see, and real signs follow all of them. |
 | Memory Puzzle | The picks go round the players, one card each, so a match takes two of you. |

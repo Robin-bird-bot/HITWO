@@ -11,6 +11,7 @@ import { BALANCE } from '../../config/balance';
 import { extraLivesOf } from '../customMods';
 import { PREP_ROLLS, redsIn, rollsPerRedIn } from '../hikerDice/logic';
 import { splashRadius } from '../emberWatch/logic';
+import { stonesFor, stormSec } from '../hailstorm/logic';
 import { atOnceFor, chefAt, holdsAt, missesFor, shiftSecFor } from '../cocoaCounter/logic';
 import {
   BEAR_KINDS,
@@ -38,6 +39,7 @@ import {
   OR,
   P_,
   phrases,
+  playersOf,
   rulesOf,
   seconds,
   tapRow,
@@ -383,7 +385,7 @@ const HS = MG.hailstorm;
 export const HAILSTORM_POPUP: GamePopup = {
   howToPlay: (s) =>
     phrases(
-      `Hail drifts across the clearing. Aim and throw snowballs: big hail breaks into smaller hail, and the smallest melts. **Hail that hits you costs a heart.** Clear the hail or last ${seconds(HS.tiers[tierIn(s)].clockSec).toLowerCase()}. One hiker at a time.`,
+      `Hail drifts across the clearing. Aim and throw snowballs: big hail breaks into smaller hail, and the smallest melts. **Hail that hits you costs a heart.** Clear the hail or last ${seconds(stormSec(tierIn(s), playersOf(s))).toLowerCase()}. One hiker at a time.`,
     ),
   rules: () => rulesOf(line('Hail drifting off one edge comes back on the other.')),
   controls: [
@@ -400,14 +402,15 @@ export const HAILSTORM_POPUP: GamePopup = {
   },
   ifFail: [{ who: 'each', label: 'Out of hearts:', value: 'fails' }],
   bars: (s) => {
-    const n = HS.tiers[tierIn(s)].stones;
+    const players = playersOf(s);
+    const n = stonesFor(tierIn(s), players);
     return [
       countBar(
         'stones',
         'BIG HAIL',
         n,
         n,
-        mostOver((t) => HS.tiers[t].stones),
+        mostOver((t) => stonesFor(t, players)),
       ),
     ];
   },

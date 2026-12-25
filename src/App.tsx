@@ -631,6 +631,20 @@ function Screens({
       setScreen('game');
     });
   };
+  /**
+   * CASH OUT in the slots window (95-injuries-and-cash-out.md, section 3): the hike
+   * ends where it is, then opens straight onto its end, as a finished one does.
+   */
+  const cashOutSlot = (slot: SlotPlace) => {
+    if (!active) return;
+    go(() => {
+      gameStore.open(active.id, slot);
+      gameStore.dispatch({ type: 'cashOut' });
+      setEntering(false);
+      setMenuStart(null);
+      setScreen('game');
+    });
+  };
   /** SWITCH PASS: back to Who's Hiking, without the fade up from black. */
   const switchPass = () =>
     go(() => {
@@ -908,6 +922,7 @@ function Screens({
         pass={active}
         intro={menuIntro}
         onContinue={continueSlot}
+        onCashOut={cashOutSlot}
         onNewHike={(slot, picked) => {
           setLevel(picked ?? null);
           toSelect(slot);

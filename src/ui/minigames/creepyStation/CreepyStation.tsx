@@ -58,11 +58,15 @@ import {
 } from '../../../minigames/creepyStation/logic';
 import {
   cameraOut,
+  confused,
   CREEPY_RULES,
   creepySeatBot,
+  hearNoise,
   honeyWait,
   newCreepyTogether,
+  noiseWait,
   onCameras,
+  roomShown,
   searcherOf,
   seenBy,
   viewFor,
@@ -75,10 +79,11 @@ import { g } from '../../../minigames/greens';
 import { prizeLabel, resourcePool } from '../../../minigames/prizes/prizes';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import { whenShared } from '../../../minigames/shared';
+import { camerasSeat } from '../../../net/mg';
 import { clearLine, lit } from '../../../minigames/station/sight';
 import { useDemoBot, useDemoMode } from '../demo';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
-import { SEE_THROUGH, useSeats } from '../onlinePlay';
+import { SEE_THROUGH, useOnlinePlay, useSeats } from '../onlinePlay';
 import { toScene } from '../sceneCoords';
 import { mgSfx, useMgLoop } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
@@ -107,7 +112,7 @@ import { useHeldAct, useSeatBots, useShared } from '../useShared';
 import { useJumpScares } from '../../app/lookSettings';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { BearMark } from './BearMark';
-import { CAMERA_WORDS, cameraTarget, onHoney } from './cameraSpots';
+import { CAMERA_WORDS, cameraTarget, lureAt } from './cameraSpots';
 import { CameraRoom, HoneyPot } from './CameraRoom';
 import { Jumpscare } from './Jumpscare';
 import { scareLength } from './scareTimeline';
@@ -153,6 +158,7 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
   const reduced = useReducedMotion();
   const scare = !still && !demo ? { on: scares, reduced } : null;
   const seats = useSeats();
+  const roles = useOnlinePlay()?.roles;
   const [start] = useState(() => {
     const options = {
       tier,
@@ -169,10 +175,16 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
         ids,
         seed,
       ),
-      // Online: some search, and the others are on the cameras (88, section 3).
+      // Online: everyone goes in at once, or one of them is on the cameras (96, section 3.1).
       all:
         seats && !still
-          ? newCreepyTogether({ ...options, caughtSec: CAUGHT_SEC }, ids, seats, seed)
+          ? newCreepyTogether(
+              { ...options, caughtSec: CAUGHT_SEC },
+              ids,
+              seats,
+              seed,
+              roles ? camerasSeat(roles) : null,
+            )
           : null,
     };
   });
@@ -181,9 +193,9 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
   const shared = useShared(all, setAll, TOGETHER, speedOf(settings));
   const { me } = shared;
   const own = all ? searcherOf(all, me) : undefined;
-  // The station as this player's hiker's; on the cameras, as a searcher's.
+  // The station as this player's hiker's; with nobody in there, as a searcher's.
   const game = useMemo(() => (all ? viewFor(all, seenBy(all, me)) : one), [all, me, one]);
-  /** On the cameras (or, with nobody in the game, looking on). */
+  /** Seeing it through the cameras: on them, or with nobody left in there, looking on. */
   const cam = !!all && !own;
   const onCam = !!all && onCameras(all, me);
   /** Searching with only a small light: someone's on the cameras. */
@@ -277,9 +289,10 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
     phone.show('search', { lit: button.lit, label: button.word });
   }, [phone, button.lit, button.word]);
 
-  // The cameras: the room being looked at, and the honey.
-  const camRoom = all && cam ? (all.cams.at[me] ?? game.plan.startRooms[0] ?? 0) : null;
+  // The cameras: the room being looked at, the honey and the sound.
+  const camRoom = all && cam ? roomShown(all, me) : null;
   const honeyIn = all && onCam ? Math.ceil(honeyWait(all)) : 0;
+  const soundIn = all && onCam ? Math.ceil(noiseWait(all)) : 0;
   const camDown = !!all && camRoom !== null && cameraOut(all, camRoom);
   useEffect(() => {
     if (!cam) return;
@@ -287,15 +300,22 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
       lit: honeyIn === 0,
       label: honeyIn ? CAMERA_WORDS.wait(honeyIn) : CAMERA_WORDS.honey,
     });
+    phone.show('sound', {
+      lit: soundIn === 0,
+      label: soundIn ? CAMERA_WORDS.soundWait(soundIn) : CAMERA_WORDS.sound,
+    });
     phone.show('fix', { lit: camDown, label: 'FIX' });
-  }, [phone, cam, honeyIn, camDown]);
+  }, [phone, cam, honeyIn, soundIn, camDown]);
   const lookAt = (room: number) => {
-    if (room === camRoom) return;
+    if (!onCam || room === camRoom) return;
     mgSfx('ui.click', { volume: 0.6 });
     shared.act({ cam: room });
   };
   const honey = () => {
     if (all && onCam && honeyWait(all) <= 0) shared.act('honey');
+  };
+  const sound = () => {
+    if (all && onCam && noiseWait(all) <= 0) shared.act('sound');
   };
   const fix = (on: boolean) => {
     if (onCam) shared.act({ fix: on });
@@ -305,8 +325,10 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
     const shift = cameraShift(areaMiddle(area));
     const at = toScene(sceneRef.current, e.clientX, e.clientY);
     const p = { x: at.x - shift.x, y: at.y - shift.y };
-    if (!phone.on && !camDown && onHoney(p, game.plan.rooms[camRoom]!)) {
-      honey();
+    const lure = phone.on || camDown ? null : lureAt(p, game.plan.rooms[camRoom]!);
+    if (lure) {
+      if (lure === 'honey') honey();
+      else sound();
       return;
     }
     const room = cameraTarget(game, area, p);
@@ -382,6 +404,17 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [honeyOut]);
 
+  // The noise: beside the one who made it, and faint from its side in the station.
+  const noiseAt = all?.noise?.at ?? -1;
+  useEffect(() => {
+    if (!running || !all || noiseAt < 0) return;
+    if (onCam) mgSfx('station.rattle', { volume: 0.5 });
+    const at = own && own.wait <= 0 ? hearNoise(all, own.pos) : null;
+    if (at) mgSfx('station.rattle', { volume: at.volume, pan: at.pan });
+    // Only as it's made.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [noiseAt]);
+
   const heldWay = () => {
     let x = 0;
     let y = 0;
@@ -413,6 +446,7 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
     (k) => {
       if (cam) {
         if (k === 'h') honey();
+        else if (k === 's') sound();
         else if (k === 'e' || k === ' ') fix(true);
         else return false;
         return true;
@@ -581,7 +615,9 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
           : all && !game.over
             ? all.searchers.some((h) => h.id === id)
               ? 'NOW'
-              : 'WAITING'
+              : onCameras(all, all.seats[id]!)
+                ? CAMERA_WORDS.on
+                : 'WAITING'
             : turnWord(game.turns, id)
       }
       extra={(id) =>
@@ -691,7 +727,7 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
             }
             over={
               <>
-                {/* Online: the other one searching, and the honey, wherever they are. */}
+                {/* Online: the others searching, and the honey, wherever they are. */}
                 {pot && <HoneyPot cell={pot.cell} />}
                 {others.map((h) =>
                   h.hidden === null && h.stage === 'search' ? (
@@ -794,8 +830,8 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
                     strokeWidth={0.8}
                   />
                 )}
-                {/* A "?" over each bear sniffing at a hiding spot (55, 2.3): always shown. */}
-                <SniffMarks game={game} />
+                {/* A "?" over each bear sniffing at a hiding spot (55, 2.3), or confused by a noise: always shown. */}
+                <SniffMarks game={game} {...(all ? { confused: confused(all) } : {})} />
                 {game.searching && (
                   <text
                     x={sx(game.pos.x)}

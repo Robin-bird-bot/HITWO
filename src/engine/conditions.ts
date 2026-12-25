@@ -35,6 +35,10 @@ export function hasCondition(hiker: Hiker, id: string): boolean {
   return hiker.conditions.some((c) => c.id === id);
 }
 
+/** A hiker's bad conditions: what a Medkit clears, and every injury (95, section 2). */
+export const negativeConditions = (hiker: Hiker): ConditionInstance[] =>
+  hiker.conditions.filter((c) => CONDITIONS[c.id]?.kind === 'negative');
+
 export function addCondition(
   state: GameState,
   hiker: Hiker,
@@ -147,6 +151,8 @@ function applyShift(state: GameState, hiker: Hiker, c: ConditionInstance, times 
     // Never give back more than the condition itself took (Strained may have taken more).
     const counted = amount < 0 ? Math.max(amount, moved) : Math.min(amount, moved);
     if (counted !== 0) c.applied = { ...c.applied, [went]: (c.applied?.[went] ?? 0) + counted };
+    // Its loss injured them, and the injury cleared it: the rest of it goes too.
+    if (!hiker.conditions.includes(c)) return;
   }
 }
 
@@ -270,7 +276,8 @@ export function tickConditions(state: GameState, which: 'phases' | 'days'): void
       c.remaining -= 1;
       if (c.remaining <= 0) ended.push(c);
     }
-    for (const c of ended) runOut(state, hiker, c);
+    // An injury from one (Bleeding) clears the others: a cleared one doesn't run out.
+    for (const c of ended) if (hiker.conditions.includes(c)) runOut(state, hiker, c);
   }
 }
 

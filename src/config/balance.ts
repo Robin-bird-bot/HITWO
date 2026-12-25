@@ -872,7 +872,9 @@ export const BALANCE = {
      * opportunity, −[0.1] a starting level, +[0.15] a Nightmare Lands biome;
      * "about" a level within [0.25]. The injuries' marks are the limits' own
      * from before Easy and Medium came down one (82-woods-monster-citro-tub-
-     * and-fixes.md, section 7), so those two score 0.18 and 1.17 now.
+     * and-fixes.md, section 7), so those two scored 0.18 and 1.17. What an
+     * injury brings stats back up to (95, section 1) makes Easy 0.08 and
+     * Hard 2.02.
      */
     hardness: {
       weights: {
@@ -965,6 +967,19 @@ export const BALANCE = {
         startLevel: -0.1,
         /** Each Nightmare Lands biome. */
         nightmareBiome: 0.15,
+        /** What an injury brings stats back up to (95, section 1). TODO(wyatt): 7 −[0.1], 5 +[0.1]. */
+        injuryRaiseTo: [
+          [5, 0.1],
+          [6, 0],
+          [7, -0.1],
+        ] as Marks,
+        /** Practices a challenge (94, section 2.4). TODO(wyatt): none +[0.1], 1 +[0.05], no limit −[0.05]. */
+        practices: [
+          [0, 0.1],
+          [1, 0.05],
+          [3, 0],
+        ] as Marks,
+        practicesNoLimit: -0.05,
       },
       min: -1,
       max: 3.5,
@@ -1101,8 +1116,6 @@ export const BALANCE = {
   injuries: {
     /** Stats that give an injury when they hit 0 (Wyatt, Nov 5: not Morale, which stops at 0). */
     fromStats: ['energy', 'appetite'] as StatName[],
-    /** Gaining an injury raises each stat below this back up to it. */
-    raiseStatsBelowTo: 5,
     /**
      * Black Diamond's party injuries (59-injuries-slots-and-black-diamond.md,
      * section 3): the party's slots, and how many each new area (or Endless
@@ -4555,10 +4568,19 @@ export const BALANCE = {
        * for their hikers (s, 88 section 1). TODO(wyatt): [10].
        */
       lateSec: 10,
+      /** Line up: how long it says who's on the cameras to a second one who asks (s). TODO(wyatt): 2, Claude's call. */
+      takenSec: 2,
       /** Each device sends its hiker's place this many times a second (88 section 2). TODO(wyatt): [15]. */
       posPerSec: 15,
       /** The other players' hikers are drawn this see-through (88 section 2). TODO(wyatt): [0.55]. */
       otherOpacity: 0.55,
+      /**
+       * One map, the others see-through (96-online-movement-games.md, section
+       * 1): a ghost's opacity and its name's, and how long after the last
+       * word from its device it stays (s). TODO(wyatt): [0.4]; 0.9 and 2,
+       * Claude's calls. (They're drawn `together.smoothBehindMs` behind.)
+       */
+      ghost: { opacity: 0.4, nameOpacity: 0.9, lostSec: 2 },
       /**
        * Games everyone's in run on every device, and only what players do is
        * sent. Every device checks its copy against the host's this often (s),
@@ -4637,8 +4659,10 @@ export const BALANCE = {
       /**
        * Picture Puzzle: the host's bot picks a piece up this often (s), and puts
        * it in its own spot this often. TODO(wyatt): 1.4 and 0.85, Claude's calls.
+       * At Tiers IV and V it turns the piece in its hand first, a quarter this
+       * often (s; 94, section 3.5). TODO(wyatt): 0.35, Claude's call.
        */
-      picturePuzzle: { botSec: 1.4, botRight: 0.85 },
+      picturePuzzle: { botSec: 1.4, botRight: 0.85, botTurnSec: 0.35 },
       /**
        * Fake Trail Signs: a round has a fake for each player, and at least this
        * many real ones. The host's bot takes this long to read and to answer (s),
@@ -4663,23 +4687,28 @@ export const BALANCE = {
       /**
        * Abandoned Ranger Station, searchers and camera players (88 section 3,
        * Wyatt Dec 11).
-       * - `searchers`: how many search at once, by players; the rest are on the cameras.
-       * - `light`: the searcher's small circle of light (cells), in place of the headlamp.
-       * - `apart`: how far apart two of them come in (cells).
+       * - `light`: with someone on the cameras, the searchers' small circle of
+       *   light (cells), in place of the headlamp.
+       * - `apart`: how far apart they come in, side by side (cells).
        * - `out`: a camera goes out this often (s, from-to, by tier), at most `most`
        *   at once; holding on it for `fixSec` puts it right.
        * - `honey`: the lure draws the area's bears to its room for `sec`, at this
        *   many times their walk, and can be put out again `coolSec` after.
+       * - `sound` (96, section 3.2): a noise in the room the camera player looks at.
+       *   Bears within `rooms` rooms of it (through doors) that aren't chasing walk
+       *   there, at `speed` times their walk, and stop there `confusedSec`. It can be
+       *   made again `coolSec` after, by tier. Searchers within `hearRooms` rooms
+       *   hear it, at `volume` in the next room and less farther off.
        * - `safeSec`: bears don't notice a hiker who comes in while someone else is
        *   still searching for this long.
        * - The host's bot is on the cameras for someone who's gone: it does something
-       *   this often (`botSec`).
+       *   this often (`botSec`), and makes a noise with a bear this close to a
+       *   searcher (`botNear`, cells).
        * TODO(wyatt): all Claude's calls.
        */
       creepyStation: {
-        searchers: { 2: 1, 3: 2, 4: 2 } as Readonly<Record<number, number>>,
         light: 2.2,
-        apart: 0.5,
+        apart: 0.9,
         out: {
           everySec: {
             1: [16, 22],
@@ -4692,8 +4721,17 @@ export const BALANCE = {
           fixSec: 1.5,
         },
         honey: { sec: 7, coolSec: 20, speed: 1.3 },
+        sound: {
+          rooms: 2,
+          confusedSec: 1,
+          coolSec: { 1: 5, 2: 6, 3: 7, 4: 8.5, 5: 10 } as Readonly<Record<MgTier, number>>,
+          speed: 1.3,
+          hearRooms: 3,
+          volume: 0.5,
+        },
         safeSec: 3,
         botSec: 0.7,
+        botNear: 6,
       },
       /** Corral, a hiker out for each player: they start this many cells apart along the bottom fence. TODO(wyatt): 14, Claude's call. */
       corral: { apart: 14 },
@@ -4703,6 +4741,13 @@ export const BALANCE = {
        * embers. TODO(wyatt): 1, 45 to 275 and 0.75, Claude's calls.
        */
       emberWatch: { moreTents: 1, tentsBetween: [45, 275] as const, moreEmbers: 0.75 },
+      /**
+       * Hailstorm, one clearing (96-online-movement-games.md, section 2): the
+       * hikers stand this far `apart` (scene units), each one after the first
+       * brings this many more big stones, and the storm is this much `longer`
+       * with that many hikers or more. TODO(wyatt): [36], [2] and [4] s with 3 or 4.
+       */
+      hailstorm: { apart: 36, moreStones: 2, longer: { from: 3, sec: 4 } },
       /**
        * Campfire Sing-Along, everyone at once: a press counts from when its
        * player pressed, up to this long ago (s), and the others' instruments
@@ -8132,21 +8177,38 @@ export const BALANCE = {
     /** Picture Puzzle: rebuild pictures from stacked piles; two hikers share one tray. */
     picturePuzzle: {
       /**
-       * By tier: the grid, the piles, the seconds per piece, and the time a
-       * piece adds the first time it lands in its own spot (Nov 25).
+       * By tier: the grid, whether pieces start turned, the piles, the seconds
+       * per piece, and the time a piece adds the first time it lands in its own
+       * spot (Nov 25). The jigsaw's numbers are
+       * 94-practice-postcards-and-version.md's, section 3.3.
+       * TODO(wyatt): 4, 4, 5, 6 and 7 across; turned at IV and V; 3, 3, 2.5, 2.4
+       * and 2.2 s; 6, 5, 4, 4 and 4 piles; +3, +2, +2, +1.5 and +1 s.
        */
       tiers: {
-        1: { grid: 4, piles: 6, secPerPiece: 3, rightSpotSec: 3 },
-        2: { grid: 4, piles: 5, secPerPiece: 3, rightSpotSec: 2 },
-        3: { grid: 5, piles: 4, secPerPiece: 2.5, rightSpotSec: 2 },
-        4: { grid: 5, piles: 4, secPerPiece: 2.2, rightSpotSec: 1.5 },
-        5: { grid: 6, piles: 4, secPerPiece: 2, rightSpotSec: 1 },
+        1: { grid: 4, turns: false, piles: 6, secPerPiece: 3, rightSpotSec: 3 },
+        2: { grid: 4, turns: false, piles: 5, secPerPiece: 3, rightSpotSec: 2 },
+        3: { grid: 5, turns: false, piles: 4, secPerPiece: 2.5, rightSpotSec: 2 },
+        4: { grid: 6, turns: true, piles: 4, secPerPiece: 2.4, rightSpotSec: 1.5 },
+        5: { grid: 7, turns: true, piles: 4, secPerPiece: 2.2, rightSpotSec: 1 },
       } as Readonly<
         Record<
           MgTier,
-          { grid: 4 | 5 | 6; piles: number; secPerPiece: number; rightSpotSec: number }
+          {
+            grid: 4 | 5 | 6 | 7;
+            turns: boolean;
+            piles: number;
+            secPerPiece: number;
+            rightSpotSec: number;
+          }
         >
       >,
+      /**
+       * A jigsaw piece's tabs, in shares of a cell: the knob's radius, how far
+       * its middle is past the edge, and half the neck's width (94, section 3.1).
+       */
+      tab: { knob: 0.17, reach: 0.16, neck: 0.11 },
+      /** Up to this tier, an empty cell shows the outline of its piece (94, section 3.2). TODO(wyatt): II. */
+      outlinesUpTo: 2,
       /**
        * Wyatt's photos (art/picture-puzzle/picture-<name>.png, 120 × 120,
        * tinted into the GPS greens). A game never repeats one.
@@ -8499,6 +8561,12 @@ export const BALANCE = {
       safeSec: 1,
       firstSec: 1.2,
       bounceSec: 0.6,
+      /**
+       * Online, on one map (96-online-movement-games.md, section 1): the rocks
+       * can't aim at one player's hiker, so each time there's one somewhere in
+       * every stretch of the trail this long. TODO(wyatt): 75, Claude's call.
+       */
+      stretch: 75,
       stake: 'injury',
       binocularsSec: 0.3,
     },

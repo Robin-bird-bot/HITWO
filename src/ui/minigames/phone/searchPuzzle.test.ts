@@ -196,7 +196,12 @@ describe('the pop-up’s phone rows (59-60-game-text.md)', () => {
     expect(rows('traildle')).toEqual(['SET: Tap ▲ ▼', 'GUESS: Tap GO']);
     expect(rows('findPath')).toEqual(['STEP: Tap a tile']);
     expect(rows('trailMap')).toEqual(['TURN: Tap a tile', 'TURN BACK: Set TURN BACK, then tap']);
-    expect(rows('picturePuzzle')).toEqual(['MOVE: Drag a piece']);
+    expect(rows('picturePuzzle', '', { tier: 3 })).toEqual(['MOVE: Drag a piece']);
+    // Tiers IV and V: pieces start turned (94, section 3.4).
+    expect(rows('picturePuzzle', '', { tier: 4 })).toEqual([
+      'MOVE: Drag a piece',
+      'TURN: the TURN button',
+    ]);
     expect(rows('crackedPots')).toEqual(['MOVE: Drag a shard']);
     expect(rows('minefield')).toEqual(['MOW: Tap', 'BAG IT: Set BAG IT, then tap']);
     expect(rows('thinIce')).toEqual([

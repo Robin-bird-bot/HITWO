@@ -58,6 +58,11 @@ export const TOGETHER_WORDS: Readonly<Record<string, OnlineWords>> = {
     swap: ['One at a time, sneak', 'Sneak'],
   },
   berryPatch: { line: 'Each player picks with a hiker of their own, all at once.' },
+  // The words are 95-96-game-text.md's.
+  hailstorm: {
+    line: 'Everyone’s in one clearing at once: protect each other. More players, more hail.',
+    swap: [' One hiker at a time.', ''],
+  },
   corral: { line: 'Each player lays rope with a hiker of their own, all at once.' },
   cocoaCounter: { line: 'Each player has a hiker and a tray of their own.' },
   spookyGhost: {
@@ -72,10 +77,7 @@ export const TOGETHER_WORDS: Readonly<Record<string, OnlineWords>> = {
     swap: [' One hiker at a time.', ''],
   },
   creepyStation: {
-    line: (n) =>
-      n === 2
-        ? 'One of you searches with only a small light. The other watches the cameras, and puts honey out to draw the bears.'
-        : 'Two of you search with only a small light. The rest watch the cameras, and put honey out to draw the bears.',
+    line: 'Everyone goes in at once, or one of you watches the cameras and draws the bears off with honey and sounds. Then the others have only a small light.',
   },
   // Shared puzzles (section 6).
   traildle: {
@@ -98,6 +100,8 @@ export const TOGETHER_WORDS: Readonly<Record<string, OnlineWords>> = {
 };
 
 const SIDE = 'Everyone plays at once, each with their own hikers.';
+/** One map, the others faint (96-online-movement-games.md, section 1; the words are 95-96-game-text.md's). */
+const GHOST = 'Everyone plays at once on the same map. The others show faintly.';
 /** Side by side it's one at a time for each player. */
 const yours = (text: string) =>
   text.replace(/\b(one) hiker at a time/i, '$1 of your hikers at a time');
@@ -137,7 +141,10 @@ export function withPlayers(
   const players = playersIn(seats);
   if (players < 2) return popup;
   const way = wayOf(info);
-  const words = TOGETHER_WORDS[info.id] ?? { line: way === 'side' ? SIDE : WATCH };
+  const each = way === 'side' || way === 'ghost';
+  const words = TOGETHER_WORDS[info.id] ?? {
+    line: way === 'ghost' ? GHOST : each ? SIDE : WATCH,
+  };
   const inTurn = words.turns || way === 'watch';
   const added = line(
     typeof words.line === 'string' ? words.line : words.line(players),
@@ -145,7 +152,7 @@ export function withPlayers(
   );
   const how = (all: Phrase[]): Phrase[] => {
     const [from, to] = words.swap ?? ['', ''];
-    const now = (t: string) => (way === 'side' ? yours(t) : from ? t.replace(from, to) : t);
+    const now = (t: string) => (each ? yours(t) : from ? t.replace(from, to) : t);
     return all.map((p) => ({ ...p, text: now(p.text) })).filter((p) => p.text);
   };
   const rules = (all: RuleLine[]): RuleLine[] => {
@@ -164,11 +171,15 @@ export function withPlayers(
       : info.id === 'sleepingBear'
         ? longestLine(order, seats)
         : order.length;
-  const timed = (s: MinigameSettings): MinigameSettings =>
-    Array.isArray(s.hikers) ? { ...s, hikers: s.hikers.slice(0, most) } : s;
+  // Some games' numbers go by how many players are in it (`playersOf`).
+  const timed = (s: MinigameSettings): MinigameSettings => ({
+    ...s,
+    players,
+    ...(Array.isArray(s.hikers) ? { hikers: s.hikers.slice(0, most) } : {}),
+  });
   return {
     ...popup,
-    howToPlay: (s) => how(popup.howToPlay(s)),
+    howToPlay: (s) => how(popup.howToPlay({ ...s, players })),
     rules: (s) => rules(popup.rules(s)),
     ...(popup.phoneHowToPlay ? { phoneHowToPlay: (s) => how(popup.phoneHowToPlay!(s)) } : {}),
     ...(popup.phoneRules ? { phoneRules: (s) => rules(popup.phoneRules!(s)) } : {}),

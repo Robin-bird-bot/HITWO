@@ -15,6 +15,29 @@ function buildSha(): string {
   }
 }
 
+/**
+ * How many merges `main` has had since the one that last changed `major` in
+ * src/config/version.ts (94-practice-postcards-and-version.md, section 1.3):
+ * the version's second number. Null when git can't say.
+ */
+function versionMinor(): number | null {
+  const git = (args: string) =>
+    execSync(`git ${args}`, { stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim();
+  try {
+    // --no-patch: without it, --diff-merges prints the diffs too.
+    const since = git(
+      'log --first-parent --diff-merges=first-parent --no-patch -G "major:" --format=%H -1 -- src/config/version.ts',
+    );
+    if (!since) return null;
+    const count = Number(git(`rev-list --count --first-parent ${since}..HEAD`));
+    return Number.isInteger(count) ? count : null;
+  } catch {
+    return null;
+  }
+}
+
 export default defineConfig({
   // GitHub Pages serves the game from https://robin-bird-bot.github.io/HITWO/.
   // Used in dev too, so a missing base path shows up locally.
@@ -23,6 +46,7 @@ export default defineConfig({
   define: {
     __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)),
     __BUILD_SHA__: JSON.stringify(buildSha()),
+    __VERSION_MINOR__: JSON.stringify(versionMinor()),
   },
   build: {
     // Keep dist/assets/ for Wyatt's art and fonts (copied from public/assets/);

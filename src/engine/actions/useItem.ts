@@ -17,7 +17,7 @@ import { CONDITIONS } from '../../content/conditions';
 import { ITEMS } from '../../content/items';
 import { RESOURCES } from '../../content/resources';
 import { changeAbundance } from '../abundance';
-import { addCondition, hasCondition, removeCondition } from '../conditions';
+import { addCondition, hasCondition, negativeConditions, removeCondition } from '../conditions';
 import { canActReason, fireToolUse, gainResources, type ItemDef, type ItemUse } from '../effects';
 import { resourceCount, resourceLimit } from '../inventory';
 import { addBoost, hasBoost } from '../items/boosts';
@@ -47,7 +47,6 @@ import { gainXp, partyOf, xpForLevel } from '../xp';
 import { cureInjuries, shiftStat, statMax, changeStat } from '../stats';
 import type {
   Action,
-  ConditionInstance,
   GameState,
   Hiker,
   ItemInstance,
@@ -80,11 +79,6 @@ const STAT_NAME: Record<StatName, string> = {
 
 /** The weathers a Weather App can pick (Clear included). */
 export const WEATHER_CHOICES: readonly WeatherId[] = WEATHER_IDS;
-
-/** A hiker's negative conditions: the ones a Bandaid or a Medkit can cure. */
-export function negativeConditions(hiker: Hiker): ConditionInstance[] {
-  return hiker.conditions.filter((c) => CONDITIONS[c.id]?.kind === 'negative');
-}
 
 /** What a use asks the player to pick, if anything. */
 export type UseChoice =

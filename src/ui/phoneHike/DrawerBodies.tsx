@@ -6,7 +6,7 @@
  */
 import { artOf } from '../../content/items/artOf';
 import { useMemo, type ComponentProps, type CSSProperties } from 'react';
-import { injuryLimit } from '../../config/difficulty';
+import { injuryLimit, injuryRaiseTo } from '../../config/difficulty';
 import { ASSETS } from '../../config/assets';
 import { ITEMS } from '../../content';
 import { hikerColor } from '../../content/characters';
@@ -291,7 +291,7 @@ export function DetailsBody({
               type="button"
               className={styles.lastResort}
               onClick={() => onInjure(h.id)}
-              title="Take an injury: every stat below 5 rises to 5."
+              title={`Take an injury: every stat below ${injuryRaiseTo(state)} rises to ${injuryRaiseTo(state)}.`}
             >
               Submit to injury…
             </button>

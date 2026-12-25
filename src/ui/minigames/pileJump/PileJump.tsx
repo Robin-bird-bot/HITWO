@@ -16,6 +16,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { playFor, pileJumpBot } from '../../../minigames/pileJump/bot';
+import { ghostOf, lieOf, SINK, UNDER_SEC } from '../../../minigames/pileJump/ghost';
 import {
   birdAt,
   birdClock,
@@ -38,6 +39,7 @@ import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import type { MinigameSettings } from '../../../minigames/types';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { useDemoBot, useDemoMode } from '../demo';
+import { Ghosts } from '../Ghosts';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { Squares } from '../quick/TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
@@ -353,20 +355,16 @@ export function PileJump({ settings, hikers, seed, onDone, still = false }: Puzz
     if (!jumping || !who) return null;
     const h = byId(who);
     const landedMade = game.stage === 'landed' && game.outcome === 'made';
-    if (landedMade && skin === 'cliffDive' && game.stageTime > 0.25) return null;
-    const feet = sy(game.y) + (landedMade ? 10 : 0);
+    if (landedMade && skin === 'cliffDive' && game.stageTime > UNDER_SEC) return null;
+    const feet = sy(game.y) + (landedMade ? SINK : 0);
     const p = chunkyByFeet(Math.round(game.x), feet, 1);
-    const down = game.stage === 'landed' && game.outcome !== 'made';
+    const lie = lieOf(game);
     const blink = game.safe > 0 ? (reduced ? 0.6 : Math.floor(game.time * 10) % 2 ? 0.35 : 1) : 1;
     const armsUp = game.stage !== 'ready';
     return (
       <g
         opacity={blink}
-        transform={
-          down
-            ? `rotate(${game.outcome === 'out' ? -90 : 90} ${Math.round(game.x)} ${feet - 4})`
-            : undefined
-        }
+        transform={lie ? `rotate(${lie} ${Math.round(game.x)} ${feet - 4})` : undefined}
       >
         <PixelHiker hiker={h} x={p.x} y={p.y} armUp={armsUp} />
         {armsUp && (
@@ -494,6 +492,23 @@ export function PileJump({ settings, hikers, seed, onDone, still = false }: Puzz
               const p = chunkyByFeet(PJ.ledge.standX - 16 - k * 14, sy(0), 1);
               return <PixelHiker key={h.id} hiker={h} x={p.x} y={p.y} />;
             })}
+          {/* Online, the others in the same shaft. */}
+          <Ghosts
+            mine={ghostOf(game)}
+            nameAt={(o) => (inView(o.y) ? { x: o.x, y: sy(o.y) - 37 } : null)}
+            draw={(o, color) => {
+              const p = chunkyByFeet(Math.round(o.x), sy(o.y), 1);
+              return (
+                <g
+                  transform={
+                    o.tilt ? `rotate(${o.tilt} ${Math.round(o.x)} ${sy(o.y) - 4})` : undefined
+                  }
+                >
+                  <PixelHiker hiker={{ color }} x={p.x} y={p.y} armUp={!!o.up} />
+                </g>
+              );
+            }}
+          />
           {jumper}
           {/* Landed in the pile: leaves fly up; in the water: a splash. */}
           {game.stage === 'landed' &&

@@ -1,6 +1,6 @@
 /**
  * Minigames on several devices (88-minigames-online.md). Each game plays one
- * of five ways (`MinigameInfo.online`):
+ * of six ways (`MinigameInfo.online`):
  *
  * - **live:** every player's hikers are in the game at once. The world comes
  *   from the seed and the moment it starts, so it's the same on every device.
@@ -10,6 +10,9 @@
  *   game, with the host's copy the one that counts.
  * - **side:** each player plays their own hikers' turns at the same time, on
  *   their own device. A corner strip shows how the others are doing.
+ * - **ghost:** as `side`, on one map: every device has the same one, and the
+ *   others' hikers are drawn on it, faintly (96-online-movement-games.md,
+ *   section 1).
  * - **watch:** one hiker at a time, since each turn changes the next. Their
  *   player plays, and everyone else sees it live.
  * - **puzzle:** one board on every screen, and anyone can act.
@@ -21,7 +24,7 @@ import { hashText, int, seedRng } from '../engine/rng';
 import type { DidAct, SaidAct, SharedCheck, SharedWorld } from './shared';
 import type { MinigameInfo } from './types';
 
-export type OnlineWay = 'live' | 'hostWorld' | 'side' | 'watch' | 'puzzle';
+export type OnlineWay = 'live' | 'hostWorld' | 'side' | 'ghost' | 'watch' | 'puzzle';
 
 /** A game's way (one without it is watched). */
 export const wayOf = (info: Pick<MinigameInfo, 'online'>): OnlineWay => info.online ?? 'watch';
@@ -30,7 +33,7 @@ export const wayOf = (info: Pick<MinigameInfo, 'online'>): OnlineWay => info.onl
  * How the host keeps the game's result:
  *
  * - **each:** every player plays at once and sends their own hikers' result
- *   (`side`, and Dodge).
+ *   (`side`, `ghost`, and Dodge).
  * - **one:** everyone's in one game, and the host's copy gives its result
  *   (`watch`, `puzzle`, `hostWorld`, and the other `live` games; see
  *   `shared.ts`).
@@ -40,7 +43,7 @@ export const wayOf = (info: Pick<MinigameInfo, 'online'>): OnlineWay => info.onl
 export type OnlineMode = 'each' | 'one' | 'queue';
 
 export const modeOf = (info: Pick<MinigameInfo, 'id' | 'online'>): OnlineMode =>
-  wayOf(info) === 'side' || info.id === 'dodge' ? 'each' : 'one';
+  wayOf(info) === 'side' || wayOf(info) === 'ghost' || info.id === 'dodge' ? 'each' : 'one';
 
 /** Live games with a pointer: the others' show, as they do in every shared puzzle (88, section 6). */
 const POINTED: ReadonlySet<string> = new Set(['whackoon']);
@@ -60,7 +63,6 @@ const NO_BOT: ReadonlySet<string> = new Set([
   'findPath',
   'memory',
   'minefield',
-  'picturePuzzle',
   'rememberPath',
   'safari',
   'sizeUp',

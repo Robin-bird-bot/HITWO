@@ -63,6 +63,7 @@ import {
 } from './PrepareParts';
 import { Poster } from '../reveal/Poster';
 import { useIsPhone } from '../app/device';
+import type { DemoPractice } from './PartyGps';
 import { PhoneSheet } from './PhoneSheet';
 import { SPECIAL_LOOK } from '../map/looks';
 import styles from './ChallengePopup.module.css';
@@ -145,6 +146,7 @@ export function ChallengePopup({
   onPlayAgain,
   demo,
   ready,
+  practice,
 }: {
   challenge: MinigameChallenge;
   info?: MinigameInfo | undefined;
@@ -176,6 +178,8 @@ export function ChallengePopup({
   demo?: ReactNode;
   /** An online hike: START is READY, or who it waits for (88, section 1). */
   ready?: ReadyLook | undefined;
+  /** Phone mode: the demo starts a practice when it's tapped (the GPS has its own on a computer). */
+  practice?: DemoPractice | undefined;
 }) {
   const win = useRef<HTMLElement>(null);
   const phone = useIsPhone();
@@ -451,6 +455,7 @@ export function ChallengePopup({
         backLabel={backLabel}
         onPlayAgain={onPlayAgain}
         ready={ready}
+        practice={practice}
         panels={panels}
       />
     );

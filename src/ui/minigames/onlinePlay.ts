@@ -5,7 +5,8 @@
  *
  * - **Everyone at once** (`each`): the game has only this player's hikers.
  *   `useGameMarks` tells the others how each is doing, for their corner strip
- *   (the shared `useReportOnce` calls it, so every turn game does).
+ *   (the shared `useReportOnce` calls it, so every turn game does). On one
+ *   map (`oneMap`) they show on it too (`Ghosts.tsx`).
  * - **One at a time, everyone watching** (`one`): the game has every hiker,
  *   and `useWatched` runs it on the device of the one who's up, and draws it
  *   on the others.
@@ -25,7 +26,7 @@ import { BALANCE } from '../../config/balance';
 import { marksOf } from '../../minigames/marks';
 import { parseWatch, type OnlineMode, type WatchMsg } from '../../minigames/online';
 import type { MinigameResult } from '../../minigames/types';
-import type { LiveKind } from '../../net/mg';
+import type { LiveKind, MgFrame } from '../../net/mg';
 
 const N = BALANCE.online.minigames;
 
@@ -50,12 +51,16 @@ export interface OnlinePlayContext {
   host: boolean;
   /** Everyone with hikers in the game, in seat order. */
   players: readonly OnlinePlayer[];
+  /** Who does what, as picked at Line up (Abandoned Ranger Station's cameras), by seat. */
+  roles?: MgFrame['roles'];
   /** This device plays this hiker now: its own, or one the host's bot plays. */
   plays(id: string): boolean;
   /** The seats whose players are gone: nothing comes from them. */
   gone: readonly number[];
   /** This device came to it after it had started (its page was closed): it has nothing of it yet. */
   late: boolean;
+  /** `each`, on one map: the game takes the same one for everybody, and the others' hikers show on it (96, section 1). */
+  oneMap?: boolean;
   /** The others' pointers show over the game. */
   pointers?: boolean;
   /** When the game starts running, after the count-in, on this device's clock (ms). */

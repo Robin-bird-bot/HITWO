@@ -441,6 +441,7 @@ describe('the minigame list', () => {
       'tier',
       'hikers',
       'grid',
+      'turns',
       'thumbnail',
       'secPerPiece',
       'rightSpot',
@@ -459,7 +460,7 @@ describe('the minigame list', () => {
     ]);
     const grid = PICTURE_PUZZLE.settings.find((x) => x.id === 'grid');
     if (grid?.kind !== 'pick') throw new Error('Grid is a pick');
-    expect(grid.options.map((o) => o.id)).toEqual(['auto', '4', '5', '6']);
+    expect(grid.options.map((o) => o.id)).toEqual(['auto', '4', '5', '6', '7']);
     expect(ids(MINEFIELD)).toEqual(['tier', 'hikers', 'grid', 'holesPerHiker', 'timer']);
     expect(defaultSettings(MINEFIELD)).toMatchObject({
       grid: 'auto',

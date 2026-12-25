@@ -7,7 +7,7 @@
 import type { CSSProperties } from 'react';
 import { playerColor, type PlayerColorId } from '../../../content/playerColors';
 import { ColorSwatch } from '../../cosmetics/playerColorLook';
-import { stillWaitingFor } from '../onlineWords';
+import { arePracticing, stillWaitingFor } from '../onlineWords';
 import styles from './onlineHike.module.css';
 
 export interface ReadyChip {
@@ -16,6 +16,8 @@ export interface ReadyChip {
   /** They've pressed it. */
   ready: boolean;
   me: boolean;
+  /** They're practicing the minigame first (94, section 2.5). */
+  practicing?: boolean;
 }
 
 export function ReadyStrip({
@@ -34,7 +36,8 @@ export function ReadyStrip({
   if (chips.length < 2) return null;
   // Named once this player has pressed: until then it's them it waits for.
   const mine = chips.find((c) => c.me)?.ready;
-  const names = chips.filter((c) => !c.ready && !c.me).map((c) => c.name);
+  const names = chips.filter((c) => !c.ready && !c.me && !c.practicing).map((c) => c.name);
+  const practicing = chips.filter((c) => c.practicing && !c.me).map((c) => c.name);
   return (
     <div
       className={styles.strip}
@@ -57,6 +60,9 @@ export function ReadyStrip({
           {c.name.toUpperCase()}
         </span>
       ))}
+      {practicing.length > 0 && (
+        <span className={styles.stripPractice}>{arePracticing(practicing)}</span>
+      )}
       {mine && names.length > 0 && (
         <span className={styles.stripLine}>{stillWaitingFor(names)}</span>
       )}

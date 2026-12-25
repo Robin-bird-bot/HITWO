@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { injuryLimit } from '../../config/difficulty';
-import { BALANCE } from '../../config/balance';
+import { DIFFICULTY, injuryLimit } from '../../config/difficulty';
 import { validateAction } from '../applyAction';
 import { addInjury } from '../stats';
 import { fixtureGame, hiker, place, run } from '../test/fixtures';
@@ -11,7 +10,7 @@ import { withRetiredCards } from '../test/retiredChallenges';
 withRetiredCards();
 
 const injure = (hikerId: string): Action => ({ type: 'submitToInjury', hikerId });
-const LINE = BALANCE.injuries.raiseStatsBelowTo;
+const LINE = DIFFICULTY.medium.injuryRaiseTo;
 
 describe('submit to injury (Wyatt, Nov 14)', () => {
   it('gives one injury and raises every stat below the line, like any injury', () => {

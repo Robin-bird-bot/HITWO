@@ -17,7 +17,12 @@
  *   no trade first. It stays in the owner's pack.
  */
 import { ITEMS } from '../../content/items';
-import { addCondition, addRandomConditions, removeCondition } from '../conditions';
+import {
+  addCondition,
+  addRandomConditions,
+  negativeConditions,
+  removeCondition,
+} from '../conditions';
 import {
   canActReason,
   computeGain,
@@ -46,7 +51,6 @@ import { int, pick, roll } from '../rng';
 import { changeStat } from '../stats';
 import type { Action, GameState, Hiker, ItemInstance, StatName } from '../types';
 import { findHiker, mustFindHiker, notActiveReason } from './common';
-import { negativeConditions } from './useItem';
 import { noteEat } from '../challenges/trials';
 
 type EatAction = Extract<Action, { type: 'eat' }>;

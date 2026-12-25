@@ -614,7 +614,9 @@ export const PICTURE_PUZZLE: MinigameInfo = {
       ['4', '4 × 4'],
       ['5', '5 × 5'],
       ['6', '6 × 6'],
+      ['7', '7 × 7'],
     ]),
+    override('turns', 'Turned pieces', ON_OFF),
     override('thumbnail', 'Thumbnail', ON_OFF),
     autoRange(
       'secPerPiece',
@@ -1079,7 +1081,7 @@ export const FIREFLY_CATCH: MinigameInfo = {
   baseGame: 'Timing',
   category: 'opportunity',
   coop: 'turns',
-  online: 'side',
+  online: 'ghost',
   description:
     'Move your jar ring onto a firefly and tap. Plain ones give Energy, colored ones resources, and a golden one an item.',
   status: 'ready',
@@ -1321,7 +1323,7 @@ export const TRAILS: MinigameInfo = {
   baseGame: 'Steering',
   category: 'move',
   coop: 'turns',
-  online: 'side',
+  online: 'ghost',
   description:
     'Stay on the trail as it comes down the screen. Each hiker has a checkpoint to reach.',
   status: 'ready',
@@ -1517,7 +1519,7 @@ export const FALLING_ROCKS: MinigameInfo = {
   baseGame: 'Side-view crossing',
   category: 'move',
   coop: 'turns',
-  online: 'side',
+  online: 'ghost',
   description:
     'Walk the ledge one at a time. Stop or back up where shadows grow; hide under an overhang from boulders.',
   status: 'ready',
@@ -2090,7 +2092,7 @@ export const COASTAL_CLIFF: MinigameInfo = {
   baseGame: 'Long jump',
   category: 'reaction',
   coop: 'turns',
-  online: 'side',
+  online: 'ghost',
   description:
     'Press left and right in turn to run, then jump at the rock onto the goal zone at the cliff’s edge. Short goes back; over the edge is a Fall.',
   status: 'ready',
@@ -2119,7 +2121,7 @@ export const ROPE_SWING: MinigameInfo = {
   baseGame: 'One button',
   category: 'move',
   coop: 'turns',
-  online: 'side',
+  online: 'ghost',
   description: 'Swing across the gorge, rope to rope: hold to power up a jump, and let go to jump.',
   status: 'ready',
   countIn: true,
@@ -2264,6 +2266,7 @@ export const CREEPY_STATION: MinigameInfo = {
   status: 'ready',
   countIn: true,
   lineUp: true,
+  roles: true,
   settings: [
     TIER,
     HIKERS,
@@ -2479,7 +2482,7 @@ export const HAILSTORM: MinigameInfo = {
   baseGame: 'Asteroids',
   category: 'move',
   coop: 'turns',
-  online: 'side',
+  online: 'live',
   description: 'Break the hail with snowballs before it breaks you.',
   status: 'ready',
   countIn: true,
@@ -2623,7 +2626,7 @@ export const PILE_JUMP: MinigameInfo = {
   baseGame: 'Falling',
   category: 'move',
   coop: 'turns',
-  online: 'side',
+  online: 'ghost',
   // One line for both looks (Claude's call; the cards carry 52-game-text.md's card text).
   description: 'Jump, steer past what’s in the way, and land on the target.',
   status: 'ready',

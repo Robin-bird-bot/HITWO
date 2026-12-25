@@ -707,6 +707,8 @@ export interface MenuProps {
   note?: string;
   /** Endless (56, section 15.3): END THE HIKE, in place of a hiker's Abandon. */
   onEndHike?(): void;
+  /** Cashing the hike out (95, section 3.1): what its row says, and the question. */
+  cashOut?: { label: string; onAsk(): void };
 }
 
 /**
@@ -722,6 +724,7 @@ export function MenuBody({
   note = 'Your hike is saved after every action.',
   list = 'hike',
   onEndHike,
+  cashOut,
   rules,
   onClose,
   phone = false,
@@ -767,6 +770,19 @@ export function MenuBody({
           }}
         >
           END THE HIKE
+        </button>
+      )}
+      {cashOut && (
+        <button
+          type="button"
+          className={styles.menuItem}
+          data-phone={phone || undefined}
+          onClick={() => {
+            onClose();
+            cashOut.onAsk();
+          }}
+        >
+          {cashOut.label}
         </button>
       )}
       {onLeave && (

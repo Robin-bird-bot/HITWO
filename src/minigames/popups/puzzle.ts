@@ -286,6 +286,9 @@ export const TRAIL_MAP_POPUP: GamePopup = {
 };
 
 const PP = MG.picturePuzzle;
+/** Pieces that start turned (94-practice-postcards-and-version.md, section 3.3). */
+const ppTurns = (s: MinigameSettings): boolean =>
+  s.turns === 'on' || (s.turns !== 'off' && PP.tiers[tierIn(s)].turns);
 
 export const PICTURE_PUZZLE_POPUP: GamePopup = {
   howToPlay: () =>
@@ -294,18 +297,26 @@ export const PICTURE_PUZZLE_POPUP: GamePopup = {
     ),
   rules: (s) =>
     rulesOf(
+      line('Flat edges go around the outside.'),
+      ppTurns(s) && line('Some pieces start turned. Turn them upright to finish.'),
       line('Putting a piece in its right spot for the first time adds time.'),
       tierIn(s) === 1 && line('A piece in its right spot locks.', 'TIER I'),
       odd(s) && line('The last hiker plays alone.'),
     ),
-  controls: [{ action: 'MOVE', inputs: [mouse('Drag a piece')] }],
+  controls: [
+    { action: 'MOVE', inputs: [mouse('Drag a piece')] },
+    { action: 'TURN', inputs: [...key('R'), OR, mouse('right-click')], onlyIf: ppTurns },
+  ],
   // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
-  phoneControls: [{ action: 'MOVE', inputs: [{ finger: 'Drag a piece' }] }],
+  phoneControls: [
+    { action: 'MOVE', inputs: [{ finger: 'Drag a piece' }] },
+    { action: 'TURN', inputs: [{ finger: 'the TURN button' }], onlyIf: ppTurns },
+  ],
   chips: () => ['IN PAIRS'],
   ifFail: [],
   bars(s) {
     const t = PP.tiers[tierIn(s)];
-    const grid = s.grid === '4' || s.grid === '5' || s.grid === '6' ? Number(s.grid) : t.grid;
+    const grid = ['4', '5', '6', '7'].includes(String(s.grid)) ? Number(s.grid) : t.grid;
     const sec = numOr(s, 'secPerPiece', t.secPerPiece) * grid * grid;
     return [
       timeBar(
@@ -315,7 +326,7 @@ export const PICTURE_PUZZLE_POPUP: GamePopup = {
         sec + prepNumber(s, P_('extraSec')),
         mostOver((x) => PP.tiers[x].secPerPiece * PP.tiers[x].grid ** 2),
       ),
-      { ...countBar('pieces', 'PIECES', grid, grid, 6), display: square },
+      { ...countBar('pieces', 'PIECES', grid, grid, 7), display: square },
     ];
   },
   options: () => [

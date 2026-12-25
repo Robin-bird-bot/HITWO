@@ -53,7 +53,7 @@ import {
 } from '../config/difficulty';
 import { readCustomRules } from './custom';
 
-export const SAVE_VERSION = 76;
+export const SAVE_VERSION = 79;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -399,10 +399,33 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // Dec 24 (87-online-co-op.md, section 4.1): co-op hikes say how they're played;
   // every one so far is pass and play.
   74: (save) => (isRecord(save.coop) ? { ...save, coop: { mode: 'pass', ...save.coop } } : save),
+  // Dec 25 (95-injuries-and-cash-out.md, section 1): a Custom hike from before
+  // keeps bringing stats back up to 5; a daily plays as Medium.
+  75: (save) => withRaiseDial(save),
+  // Dec 25 (95, section 3.2): `cashedOut` is new and optional; a save without it wasn't.
+  76: (save) => save,
+  // Dec 25 (94-practice-postcards-and-version.md, section 2.4): a Custom hike's practices, Medium's.
+  77: (save) => withPracticeDial(save),
   // Dec 25 (91-final-clean-up.md, section 7): Rocco's bundles still sold the four
   // node packs Phase 12c merged. One bought, or on a shelf, is a Resource Pack.
-  75: (save) => mergedPacks(save),
+  78: (save) => mergedPacks(save),
 };
+
+/** A Custom hike's (or a daily's) rules with its practices a challenge: Medium's 3. */
+function withPracticeDial(save: SaveData): SaveData {
+  const { custom } = save;
+  if (!isRecord(custom) || !isRecord(custom.dials) || 'practices' in custom.dials) return save;
+  const { practices } = DIFFICULTY.medium;
+  return { ...save, custom: { ...custom, dials: { ...custom.dials, practices } } };
+}
+
+/** A Custom hike's rules with what an injury brings stats back up to: 5, as every hike did. */
+function withRaiseDial(save: SaveData): SaveData {
+  const { custom } = save;
+  if (!isRecord(custom) || !isRecord(custom.dials) || 'injuryRaiseTo' in custom.dials) return save;
+  const injuryRaiseTo = isRecord(save.daily) ? DIFFICULTY.medium.injuryRaiseTo : 5;
+  return { ...save, custom: { ...custom, dials: { ...custom.dials, injuryRaiseTo } } };
+}
 
 /** This, without these keys. */
 const without = (v: Record<string, unknown>, ...keys: string[]): Record<string, unknown> =>

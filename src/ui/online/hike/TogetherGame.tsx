@@ -36,7 +36,7 @@ import { isPlaying, waitingFor } from '../onlineWords';
 import { onlineStore, useHostUp } from '../onlineStore';
 import { MarkedFace } from './CornerStrip';
 import { goneSeats, lateTurn, type LateClock } from './late';
-import { botInfo, mgSeed, oneTeam, type MgRoom } from './mgFrame';
+import { botInfo, mgSeed, oneTeam, playSeed, type MgRoom } from './mgFrame';
 import type { SeatMarks } from './seatMarks';
 import ui from '../../minigames/gpsUi.module.css';
 import styles from './onlineGame.module.css';
@@ -148,8 +148,10 @@ export function TogetherGame({
       me,
       host,
       players,
+      roles: frame.roles,
       gone: away,
       late,
+      oneMap: wayOf(info) === 'ghost',
       pointers: showsPointers(info),
       runsAt: startAt + before,
       plays: (id) => {
@@ -161,7 +163,7 @@ export function TogetherGame({
       hear,
       up: setUp,
     };
-  }, [frame.mode, startAt, players, me, away, late, before, hostUp, host, gone, info]);
+  }, [frame.mode, frame.roles, startAt, players, me, away, late, before, hostUp, host, gone, info]);
 
   const upSeat = players.find((p) => up !== undefined && p.hikers.includes(up))?.seat ?? null;
   const onUpRef = useRef(onUp);
@@ -195,6 +197,16 @@ export function TogetherGame({
             mine: new Set(own),
             onPlace: (hiker, to) => onlineStore.mg({ k: 'place', hiker, to }),
             waiting: amSet || mine < 0 ? waitingFor(waits) : null,
+            ...(info.roles && players.length > 1
+              ? {
+                  roles: {
+                    players,
+                    me,
+                    roles: frame.roles,
+                    onPick: (role) => onlineStore.mg({ k: 'role', role }),
+                  },
+                }
+              : {}),
           }}
           {...(isOpportunityGame(info) ? { why: 'Everyone gets a turn.' } : {})}
           onGo={() => onlineStore.mg({ k: 'set' })}
@@ -251,7 +263,7 @@ export function TogetherGame({
           settings={settings}
           hikers={team(lined)}
           coop={oneTeam(room, me, own)}
-          seed={mgSeed(frame.id, room.seed, wayOf(info) === 'live' ? 0 : mine)}
+          seed={playSeed(info, frame.id, room.seed, mine)}
           startAt={startAt}
           {...(straight ? { intro: straight } : {})}
           onDone={() => {}}
@@ -273,7 +285,7 @@ export function TogetherGame({
           settings={settings}
           hikers={team(turn.hikers)}
           coop={oneTeam(room, turn.seat, turn.hikers)}
-          seed={mgSeed(frame.id, room.seed, botTurn)}
+          seed={playSeed(info, frame.id, room.seed, botTurn)}
           onDone={() => {}}
           onEnd={(result) => setDone({ turn: botTurn, result, late: bot })}
         />

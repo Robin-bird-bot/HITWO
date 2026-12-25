@@ -158,3 +158,53 @@
   transform-origin: 50% 100%;
   pointer-events: none;
 }
+
+/* A practice's ways on (94-practice-postcards-and-version.md, section 2.3). */
+.practice {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: center;
+  font-size: 4.2px;
+  transition: opacity 0.3s ease-out;
+}
+
+.practice p {
+  margin: 0;
+}
+
+.practice > span {
+  display: flex;
+  gap: 8px;
+}
+
+.practice button {
+  min-width: 79px;
+  height: 20px;
+  padding: 0 8px;
+  border: 0.7px solid;
+  font: inherit;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.practice button:not(:disabled):hover,
+.practice button:focus-visible {
+  outline: 0.7px solid #e9b44c;
+  outline-offset: 0.7px;
+}
+
+/* Phone mode, in scene units (1.55 screen px each on an iPhone 15): letters over 13 px, and 48 px for a thumb. */
+.practice[data-fingers] {
+  bottom: 8px;
+  font-size: 8.5px;
+}
+
+.practice[data-fingers] button {
+  min-width: 104px;
+  height: 31px;
+}

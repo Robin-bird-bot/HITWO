@@ -6,6 +6,10 @@
  * - **The pop-up:** each player fills Prepare from their own hikers and
  *   presses READY; it starts once everyone who plays has. SKIP IT passes
  *   everyone, as it does alone.
+ * - **Practice** (94-practice-postcards-and-version.md, section 2.5): the demo
+ *   plays it on this device alone, with the hikers this player would have in
+ *   the real game; it takes their READY back first, and closes if the game
+ *   starts without them.
  * - **The game:** its own way (`TogetherGame`): everyone at once, or in one
  *   game. One whose way isn't built yet is played one player at a time, on
  *   their own device, while the others see `{NAME} IS PLAYING`. A player
@@ -45,13 +49,15 @@ import { DemoRunner } from '../../minigames/DemoRunner';
 import { EndScreen, type ChangesByHiker } from '../../minigames/EndScreen';
 import { boxInFlow, NO_SLOT, useFlowSettings } from '../../minigames/flowSettings';
 import { gpsTurned, type Rect } from '../../minigames/gpsLayout';
-import { flowSteps, stopFor, type FlowStage } from '../../minigames/gpsStop';
+import { flowSteps, stopFor, type FlowStage, type SideButtons } from '../../minigames/gpsStop';
 import { HikerToken } from '../../minigames/HikerToken';
 import flowStyles from '../../minigames/MinigameFlow.module.css';
-import { PartyGps } from '../../minigames/PartyGps';
+import { PartyGps, type DemoPractice } from '../../minigames/PartyGps';
 import { PhoneGameLayer } from '../../minigames/phone';
 import type { OnlinePlayer } from '../../minigames/onlinePlay';
 import { PlayStage } from '../../minigames/PlayStage';
+import { EXIT, practiceLabel, RESTART } from '../../minigames/practiceWords';
+import { usePractice, type PracticeLimit } from '../../minigames/usePractice';
 import { useStage } from '../../stage/StageContext';
 import { isPlaying, resultLate, waitingFor } from '../onlineWords';
 import { READY } from '../onlineSelect';
@@ -59,6 +65,7 @@ import { onlineStore } from '../onlineStore';
 import { CornerStrip, WatchTag } from './CornerStrip';
 import { botInfo, mgSeed, oneTeam, useFrame, type MgRoom } from './mgFrame';
 import { withPlayers } from '../../../minigames/popups/together';
+import { useSayPractice } from './practicing';
 import { useSeatMarks } from './seatMarks';
 import { TogetherGame } from './TogetherGame';
 import styles from './onlineHike.module.css';
@@ -78,7 +85,8 @@ export function OnlineMinigame({
   onFinish,
   changesFor,
   onPlaying,
-  practice,
+  practices,
+  friends,
 }: {
   /** Who's in it: the hike's players, or the Gallery's friends. */
   room: MgRoom;
@@ -97,7 +105,9 @@ export function OnlineMinigame({
   changesFor?(result: MinigameResult, spent: readonly Spent[], skipped: boolean): ChangesByHiker;
   onPlaying?(playing: boolean): void;
   /** The Gallery with friends: nothing's saved, and anyone can stop it for everyone. */
-  practice?: { onStop(): void; backLabel: string };
+  friends?: { onStop(): void; backLabel: string };
+  /** A hike's challenge: how often this player can practice it first (94, section 2). */
+  practices?: PracticeLimit;
 }) {
   const fit = useStage();
   const phone = useIsPhone();
@@ -149,7 +159,22 @@ export function OnlineMinigame({
   const slotRef = useCallback((el: HTMLDivElement | null) => {
     if (el) setSlot(boxInFlow(el));
   }, []);
-  const startedNow = !!frame.turns && !skip;
+  // Practice: this device's alone. A player who isn't in the game has none.
+  const practice = usePractice(friends || straight || !mine.size ? undefined : practices, seed);
+  const practicing = !!practice.on;
+  useSayPractice(frame.id, practicing);
+  const { close: closePractice } = practice;
+  // The game (or SKIP IT) started without this player: back to what everyone sees.
+  const cutShort = practicing && !!frame.turns;
+  useEffect(() => {
+    if (!cutShort) return;
+    const t = window.setTimeout(() => {
+      closePractice();
+      setStage('popup');
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [cutShort, closePractice]);
+  const startedNow = !!frame.turns && !skip && !practicing;
   useEffect(() => {
     if (!startedNow || stage !== 'popup') return;
     const steps = flowSteps(phone);
@@ -161,7 +186,8 @@ export function OnlineMinigame({
     return () => window.clearTimeout(t);
   }, [startedNow, stage, phone]);
   // The host has only just opened the hike again: this game starts over for everyone.
-  const startsOver = !straight && !frame.turns && stage !== 'popup';
+  const startsOver =
+    !straight && !frame.turns && !practicing && stage !== 'popup' && stage !== 'returning';
   useEffect(() => {
     if (!startsOver) return;
     const t = window.setTimeout(() => setStage('popup'), 0);
@@ -170,6 +196,12 @@ export function OnlineMinigame({
   useEffect(() => {
     if (stage !== 'turning') return;
     const t = window.setTimeout(() => setStage('playing'), flowSteps(phone).playingAfterMs);
+    return () => window.clearTimeout(t);
+  }, [stage, phone]);
+  // A practice's EXIT: the TrailMate turns back to the pop-up.
+  useEffect(() => {
+    if (stage !== 'returning') return;
+    const t = window.setTimeout(() => setStage('popup'), flowSteps(phone).popupAfterMs);
     return () => window.clearTimeout(t);
   }, [stage, phone]);
 
@@ -276,7 +308,7 @@ export function OnlineMinigame({
     onPlayingRef.current?.(turned);
   }, [turned]);
   useEffect(() => () => onPlayingRef.current?.(false), []);
-  useBusy('minigame', !practice, { again: stage });
+  useBusy('minigame', !friends, { again: stage });
   useTmHum(stage === 'popup');
   useMusic(
     {
@@ -380,6 +412,62 @@ export function OnlineMinigame({
       </CoopSeats.Provider>
     );
   const amReady = frame.ready.includes(me);
+  const startPractice = () => {
+    if (stage !== 'popup' || frame.turns || skip || !practice.open()) return;
+    // Practicing isn't READY: that goes back first.
+    if (amReady) onlineStore.mg({ k: 'ready', on: false });
+    const steps = flowSteps(phone);
+    setMoved(true);
+    setStage(steps.play);
+    sfx('chal.start');
+  };
+  const exitPractice = () => {
+    practice.close();
+    setStage(flowSteps(phone).end);
+  };
+  const demoPractice: DemoPractice | undefined =
+    practice.has && info && demo && !skip && !frame.turns
+      ? { label: practiceLabel(info.name), left: practice.left, onStart: startPractice }
+      : undefined;
+  // RESTART and EXIT, from Line up to its end screen, which has its own two buttons (94, section 2.2).
+  const sides: SideButtons | undefined =
+    stage === 'playing' && practice.on && !practice.on.over
+      ? {
+          top: { label: RESTART, onPress: practice.canRestart ? practice.again : null },
+          bottom: { label: EXIT, onPress: exitPractice },
+          left: practice.left,
+        }
+      : undefined;
+  // A practice has the hikers this device would have in the real game: this player's own where
+  // each plays theirs, everyone's where they share one. In a co-op game this player is their
+  // own first hiker, and bots play the other places.
+  const own = hikers.filter((h) => mine.has(h.id));
+  const practiceHikers = frame.mode === 'one' ? hikers : own;
+  const practiceStage =
+    practice.on && info && !frame.turns ? (
+      <PlayStage
+        key={`practice-${practice.on.n}`}
+        info={info}
+        settings={{
+          ...prepared,
+          hikers: [...own, ...practiceHikers.filter((h) => !mine.has(h.id))].map((h) => h.id),
+        }}
+        hikers={practiceHikers}
+        seed={practice.seed}
+        practice={{
+          left: practice.left,
+          order: practice.on.order,
+          sitting: practice.on.sitting,
+          seats: hike?.turns,
+          onLined: practice.lined,
+          onBegan: practice.began,
+          onOver: practice.over,
+          onAgain: practice.canRestart ? practice.again : null,
+          onBack: exitPractice,
+        }}
+        onDone={() => {}}
+      />
+    ) : null;
   // In the corner: how the others are doing while everyone plays at once (its own screen
   // says so once this player's done), or who this player watches.
   const on = stage === 'playing' && frame.goAt !== null && !result;
@@ -436,13 +524,17 @@ export function OnlineMinigame({
           }
           onStart={() => onlineStore.mg({ k: 'ready', on: !amReady })}
           onContinue={() => onlineStore.mg({ k: 'seen' })}
-          {...(practice ? { onBack: practice.onStop, backLabel: practice.backLabel } : {})}
-          {...(phone ? { demo: stage === 'popup' ? demo : null } : {})}
+          {...(friends ? { onBack: friends.onStop, backLabel: friends.backLabel } : {})}
+          {...(phone ? { demo: stage === 'popup' ? demo : null, practice: demoPractice } : {})}
         />
       )}
       {phone && turned && (
-        <PhoneGameLayer corner={corner} {...stopFor(!!practice, stage, practice?.onStop)}>
-          {game}
+        <PhoneGameLayer
+          corner={corner}
+          {...stopFor(!!friends, stage, friends?.onStop)}
+          sides={sides}
+        >
+          {practiceStage ?? game}
         </PhoneGameLayer>
       )}
       {!phone && (slot || straight) && (
@@ -455,8 +547,10 @@ export function OnlineMinigame({
           moved={moved}
           playing={stage === 'playing'}
           skipped={skip}
-          {...stopFor(!!practice, stage, practice?.onStop)}
-          content={stage === 'playing' ? game : demo}
+          {...stopFor(!!friends, stage, friends?.onStop)}
+          sides={sides}
+          practice={stage === 'popup' ? demoPractice : undefined}
+          content={stage === 'playing' ? (practiceStage ?? game) : demo}
         />
       )}
       {!phone && corner}

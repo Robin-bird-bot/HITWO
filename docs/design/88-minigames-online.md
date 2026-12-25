@@ -47,6 +47,7 @@ Every player's hikers are in the game at once, as in the Dodge test.
 | Fallen Branch | The crosscut saw: two players pull opposite ways in turn (Dec 11). With 3 or 4, two saws. |
 | Ember Watch | Everyone defends at once, with more embers and more tents (Dec 11). |
 | Campfire Sing-Along | An instrument each. |
+| Hailstorm (since `96-online-movement-games.md`, section 2) | One clearing, a hiker from each player, more hail. |
 
 ## 3. Live, the host runs the world
 
@@ -78,8 +79,9 @@ Each player plays their own hikers' turns at the same time on their own device. 
 
 - **The corner strip:** a small strip in the top corner shows the other players' hikers and how they're doing: their face, a tick or a cross per turn, and their score.
 - **Within a player's own hikers**, the order is Line up's, as today.
+- **Since `96-online-movement-games.md`, section 1:** Falling Rocks, Rope Swing, Trails, Pile Dive, Coastal Cliff and Firefly Catch are all on one map (`online: 'ghost'`), with the other players' hikers faint on it. Everything else in this section still holds for them.
 - **The games:**
-  - Rock Climb, Rope Swing, Coastal Cliff, Trails, Sketchy Bridge, Falling Rocks, Wrong Turn, Incoming Bike!, Rock Skipping, Size-Match, Fly Block, Trail Blazes, Fly Swatter, Squirrel Theft, Birdsong, Honey Beekout, Hailstorm, Pile Dive, Logjam, Snagged Pack, Raccoon Shuffle;
+  - Rock Climb, Rope Swing, Coastal Cliff, Trails, Sketchy Bridge, Falling Rocks, Wrong Turn, Incoming Bike!, Rock Skipping, Size-Match, Fly Block, Trail Blazes, Fly Swatter, Squirrel Theft, Birdsong, Honey Beekout, Pile Dive, Logjam, Snagged Pack, Raccoon Shuffle;
   - every opportunity: Firefly Catch, Resource Memory, Snake Slots, Rocco's Shell Game, Pinecone Plinko, Citro Tub, Cairn Stacker, Raccoon Cards, Hiker Dice.
 - **Squirrel Theft's** HAPPY bar becomes one per player.
 - **Logjam:** each player solves their own copy of the puzzle.

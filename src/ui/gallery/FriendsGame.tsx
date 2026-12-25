@@ -15,7 +15,7 @@ import { onlineStore, useGalGame, useIsHost, useMySeat } from '../online/onlineS
 import { friendsPlay, type FriendsPlay } from './friends';
 
 const NOBODY: readonly number[] = [];
-const PRACTICE = { onStop: () => onlineStore.gallery.stop(), backLabel: 'BACK TO GALLERY' };
+const FRIENDS = { onStop: () => onlineStore.gallery.stop(), backLabel: 'BACK TO GALLERY' };
 
 export function FriendsGame() {
   const game = useGalGame();
@@ -37,8 +37,8 @@ function Game({ play }: { play: FriendsPlay }) {
         settings={play.settings}
         away={NOBODY}
         host={host}
-        practice={PRACTICE}
-        onFinish={PRACTICE.onStop}
+        friends={FRIENDS}
+        onFinish={FRIENDS.onStop}
       />
       {chips && (
         <OverLayer phone={phone} game>

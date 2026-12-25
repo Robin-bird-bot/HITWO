@@ -8,6 +8,7 @@ import { isOnline } from '../../../engine/coop';
 import { hashText } from '../../../engine/rng';
 import { playerColor, type PlayerColorId } from '../../../content/playerColors';
 import type { CoopTeams } from '../../../minigames/coop';
+import { wayOf } from '../../../minigames/online';
 import type { MinigameInfo } from '../../../minigames/types';
 import {
   allIn,
@@ -57,6 +58,17 @@ export function mgSeed(id: string, seed: number, turn = 0): number {
   return hashText(`${seed}|${id}|${turn}`) >>> 1;
 }
 
+/**
+ * The seed of one turn (`turn`: whose, in the frame's `turns`). In a game
+ * everyone's in, and on one map (96, section 1), it's the same for all of them.
+ */
+export const playSeed = (
+  info: Pick<MinigameInfo, 'online'>,
+  id: string,
+  seed: number,
+  turn: number,
+): number => mgSeed(id, seed, ['live', 'ghost'].includes(wayOf(info)) ? 0 : turn);
+
 /** The frame of the minigame that's open, or a new one until the host's comes. */
 export function useFrame(hike: MgHike | null): MgFrame {
   const got = useMgFrame();
@@ -66,13 +78,19 @@ export function useFrame(hike: MgHike | null): MgFrame {
 }
 
 /** The frame's strip: who's READY in the pop-up, and who has pressed CONTINUE at the end. */
-export function frameChips(room: MgRoom, frame: MgFrame): ReadyChip[] | null {
+export function frameChips(
+  room: MgRoom,
+  frame: MgFrame,
+  /** Seats practicing first (94, section 2.5). */
+  practicing: readonly number[] = [],
+): ReadyChip[] | null {
   const { hike } = room;
   if (!hike) return null;
   const chip = (seat: number, ready: boolean): ReadyChip => ({
     ...room.players[seat]!,
     ready,
     me: seat === room.me,
+    ...(practicing.includes(seat) ? { practicing: true } : {}),
   });
   if (!frame.turns) return hike.turns.map((t) => chip(t.seat, frame.ready.includes(t.seat)));
   return allIn(frame) ? hike.here.map((p) => chip(p, frame.seen.includes(p))) : null;

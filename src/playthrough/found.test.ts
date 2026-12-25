@@ -35,7 +35,7 @@ describe('Rocco’s bundles', () => {
     delete pack.node;
     delete pack.everyNode;
     hiker(s, 'ash').inventory.bag.push(pack);
-    const old = JSON.stringify({ ...JSON.parse(serialize(s)), saveVersion: 75 });
+    const old = JSON.stringify({ ...JSON.parse(serialize(s)), saveVersion: 78 });
     const back = deserialize(old);
     if (!back.ok) throw new Error(back.reason);
     expect(back.state.saveVersion).toBe(SAVE_VERSION);

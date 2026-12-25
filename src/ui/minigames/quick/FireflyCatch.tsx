@@ -13,6 +13,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { fireflyBot } from '../../../minigames/fireflyCatch/bot';
+import { ghostOf } from '../../../minigames/fireflyCatch/ghost';
 import {
   aimAt,
   isDark,
@@ -29,6 +30,8 @@ import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import { TIER_LABELS } from '../../../minigames/types';
 import { Bar } from '../Bar';
 import { useDemoBot, useDemoMode } from '../demo';
+import { GhostLayer, Ghosts } from '../Ghosts';
+import { useOnlinePlay } from '../onlinePlay';
 import { PixelScreen } from '../PixelScreen';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { toScene } from '../sceneCoords';
@@ -68,6 +71,7 @@ function glowOf(s: FireflyState, f: { kind: Fly['kind']; res?: string }): string
 
 export function FireflyCatch({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
+  const play = useOnlinePlay();
   const [game, setGame] = useState(() =>
     newFireflyCatch(
       {
@@ -75,6 +79,7 @@ export function FireflyCatch({ settings, hikers, seed, onDone, still = false }: 
         pool: resourcePool(settings),
         catches: typeof settings.catches === 'number' ? settings.catches : 'auto',
         timeSec: typeof settings.time === 'number' ? settings.time : 'auto',
+        oneMap: !!play?.oneMap,
       },
       hikers.map((h) => h.id),
       seed,
@@ -195,6 +200,23 @@ export function FireflyCatch({ settings, hikers, seed, onDone, still = false }: 
           }}
         />
 
+        {/* Online, the others' rings in the same meadow. */}
+        <GhostLayer>
+          <Ghosts
+            mine={ghostOf(game)}
+            nameAt={(o) => ({ x: o.x, y: o.y - game.ring / 2 - 3 })}
+            draw={(o, c) => (
+              <circle
+                cx={o.x}
+                cy={o.y}
+                r={game.ring / 2 - 0.75}
+                fill="none"
+                stroke={c}
+                strokeWidth={1.5}
+              />
+            )}
+          />
+        </GhostLayer>
         {onTurn && (
           <>
             {/* The jar ring, in the hiker's color. */}

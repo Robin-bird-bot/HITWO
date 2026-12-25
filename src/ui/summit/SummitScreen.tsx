@@ -392,7 +392,13 @@ export function SummitScreen({
   }, [TL]);
 
   const ended = (h: PastHiker) =>
-    h.left ? 'LEFT THE HIKE' : abandoned ? 'PASSED OUT' : 'REACHED THE TOP';
+    h.left
+      ? 'LEFT THE HIKE'
+      : !abandoned
+        ? 'REACHED THE TOP'
+        : view.cashedOut
+          ? 'CASHED OUT'
+          : 'PASSED OUT';
 
   // Debug: FORCE SAFE BOARD throws here, for the error boundary to catch.
   if (forced) throw new Error('FORCE SAFE BOARD (debug)');

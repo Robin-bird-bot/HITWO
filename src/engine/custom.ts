@@ -82,6 +82,10 @@ export interface CustomDials {
   opportunitiesPerSection: number;
   /** The injury that passes a hiker out (1 to 4). */
   injuryLimit: number;
+  /** An injury brings stats below this back up to it: BACK UP TO, 5 to 7 (95, section 1). */
+  injuryRaiseTo: number;
+  /** Practices a challenge: PRACTICE, 3, 1, none (0), or no limit (null) (94, section 2.4). */
+  practices: number | null;
   /** Appetite every active hiker loses at the end of every phase (0 to 2). */
   appetitePerPhase: number;
   /**
@@ -152,6 +156,8 @@ export function levelDials(level: 'easy' | 'medium' | 'hard'): CustomDials {
     fixedTiers: d.fixedTiers ? [...d.fixedTiers] : null,
     opportunitiesPerSection: d.opportunitiesPerSection,
     injuryLimit: d.injuryLimit,
+    injuryRaiseTo: d.injuryRaiseTo,
+    practices: d.practices,
     appetitePerPhase: d.appetitePerPhase,
     appetitePerDay: d.appetitePerDay,
     luckBonus: d.luckBonus,
@@ -324,6 +330,8 @@ export function customHardness(rules: CustomRules): number {
   h += d.merchantEachBiome ? 0 : H.changes.merchantNowAndThen;
   h += H.changes.opportunity * d.opportunitiesPerSection;
   h += H.changes.startLevel * d.startLevel;
+  h += onLine(d.injuryRaiseTo, H.changes.injuryRaiseTo);
+  h += d.practices === null ? H.changes.practicesNoLimit : onLine(d.practices, H.changes.practices);
   h += H.changes.nightmareBiome * nightmare;
   return Math.max(H.min, Math.min(H.max, h));
 }
@@ -441,6 +449,10 @@ export function readCustomRules(v: unknown): CustomRules | null {
         md.opportunitiesPerSection,
       ),
       injuryLimit: wholeWithin(d.injuryLimit, 1, 4, md.injuryLimit),
+      // Missing in a preset kept before 95, section 1: Medium's. (A hike's own: its save's migration.)
+      injuryRaiseTo: wholeWithin(d.injuryRaiseTo, 5, 7, md.injuryRaiseTo),
+      // Missing in a preset kept before 94, section 2.4: Medium's.
+      practices: d.practices === null ? null : wholeWithin(d.practices, 0, 3, md.practices ?? 0),
       appetitePerPhase: wholeWithin(d.appetitePerPhase, 0, 2, md.appetitePerPhase),
       // Missing in rules kept before 59, section 18: none a day, as they played.
       appetitePerDay: wholeWithin(d.appetitePerDay, 0, 1, md.appetitePerDay),
@@ -486,6 +498,8 @@ export function customKey(rules: CustomRules): string {
       d.fixedTiers,
       d.opportunitiesPerSection,
       d.injuryLimit,
+      d.injuryRaiseTo,
+      d.practices,
       d.appetitePerPhase,
       d.appetitePerDay,
       d.luckBonus,
