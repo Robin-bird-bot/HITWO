@@ -48,7 +48,7 @@ export function WeatherDemo({ phone }: DemoProps) {
               size={phone ? 56 : 84}
             />
             <b>{WEATHERS[id].name}</b>
-            <span>{lineOf(id)}</span>
+            {!phone && <span>{lineOf(id)}</span>}
           </button>
         ))}
       </div>
