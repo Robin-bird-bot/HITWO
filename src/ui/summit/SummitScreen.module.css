@@ -721,28 +721,49 @@
   transform: translateX(-50%);
 }
 
-/* ── Pass and play (72-pass-and-play.md, section 8): a column for each player ── */
-/* The board widens to the left (clear of the summit's flag) and its words get a size smaller. */
+/*
+ * ── Co-op (72-pass-and-play.md, section 8; 92-co-op-shared-grade.md, section 2) ──
+ * The board widens to the left (clear of the summit's flag), with a column for
+ * each player or each hiker, and its words get a size smaller.
+ */
 .board[data-coop] {
   --coop-cols: 1fr 176px 92px 172px 172px;
 
   left: 560px;
   width: 1000px;
   padding-top: 14px;
+  padding-bottom: 14px;
 }
 
-/* Online (87-online-co-op.md, section 7): a column each for 3 or 4 players. */
+.board[data-coop='1'] {
+  --coop-cols: 1fr 176px 92px 344px;
+}
+
 .board[data-coop='3'] {
-  --coop-cols: 1fr 150px 84px 132px 132px 132px;
+  --coop-cols: 1fr 156px 84px 130px 130px 130px;
 }
 
 .board[data-coop='4'] {
-  --coop-cols: 1fr 142px 78px 112px 112px 112px 112px;
+  --coop-cols: 1fr 148px 78px 111px 111px 111px 111px;
+}
+
+/* BY HIKER with 5 or 6 hikers. */
+.board[data-coop='5'] {
+  --coop-cols: 1fr 140px 70px repeat(5, 104px);
+}
+
+.board[data-coop='6'] {
+  --coop-cols: 1fr 132px 62px repeat(6, 91px);
 }
 
 .board[data-coop] .row {
   grid-template-columns: var(--coop-cols);
-  height: 52px;
+  height: 44px;
+}
+
+/* A row a column can add to: a bar and a percent under its number. */
+.board[data-coop] .row[data-shares] {
+  height: 66px;
 }
 
 .board[data-coop] .name {
@@ -750,28 +771,66 @@
   letter-spacing: 1px;
 }
 
+.board:is([data-coop='5'], [data-coop='6']) .name {
+  font-size: 19px;
+}
+
 .board[data-coop] .value {
-  padding-right: 14px;
+  padding-right: 0;
   font-size: 27px;
+}
+
+.board:is([data-coop='5'], [data-coop='6']) .value {
+  font-size: 22px;
 }
 
 .board[data-coop] .grade:not(.big) {
   width: 74px;
-  height: 40px;
-  font-size: 29px;
+  height: 36px;
+  font-size: 27px;
+}
+
+.board:is([data-coop='5'], [data-coop='6']) .grade:not(.big) {
+  width: 56px;
 }
 
 .coopHead {
   display: grid;
   grid-template-columns: var(--coop-cols);
   align-items: center;
-  height: 40px;
+  height: 42px;
   border-bottom: 3px solid rgba(255, 246, 228, 0.3);
+}
+
+/* BY PLAYER / BY HIKER, over the rows' names. */
+.sides {
+  display: flex;
+  justify-self: start;
+  box-shadow: 0 0 0 2px #fff6e4;
+}
+
+.sides button {
+  padding: 7px 9px 5px;
+  border: 0;
+  background: transparent;
+  color: #fff6e4;
+  font: 400 14px var(--font-pixel);
+  letter-spacing: 1px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sides button:hover {
+  background: rgba(255, 246, 228, 0.18);
+}
+
+.sides button[aria-pressed='true'] {
+  background: #fff6e4;
+  color: #2b2140;
 }
 
 .coopParty {
   grid-column: span 2;
-  padding-left: 8px;
   color: #c9c2b2;
   font: 400 18px var(--font-pixel);
   letter-spacing: 2px;
@@ -779,7 +838,8 @@
 
 .coopChip {
   justify-self: start;
-  max-width: calc(100% - 6px);
+  max-width: calc(100% - 13px);
+  margin-left: 9px;
   overflow: hidden;
   padding: 5px 7px 4px;
   font: 400 14px var(--font-pixel);
@@ -789,30 +849,141 @@
   box-shadow: 0 0 0 2px #2b2140;
 }
 
+/* The party's number, and under it everyone's shares side by side. */
+.partyCell {
+  padding-right: 14px;
+}
+
+.stack {
+  display: flex;
+  gap: 2px;
+  height: 7px;
+  margin-top: 5px;
+  transform: scaleX(var(--stack, 1));
+  transform-origin: left;
+}
+
+.stack i {
+  flex: 0 1 0;
+  min-width: 3px;
+}
+
+/* What no hiker earned. */
+.stack i[data-shared] {
+  background: repeating-linear-gradient(135deg, #e2cfa2 0 3px, #8d7f5e 3px 6px);
+}
+
 .coopCell {
   overflow: hidden;
-  padding-left: 8px;
+  padding: 0 6px 0 9px;
   color: #fff6e4;
-  font: 400 26px var(--font-pixel);
+  font: 400 26px/1 var(--font-pixel);
   text-shadow: 3px 3px 0 #000000;
   white-space: nowrap;
+  opacity: var(--in, 1);
 }
 
 .coopCell small {
   color: #c9c2b2;
-  font: 400 17px var(--font-body);
+  font: 400 16px/1 var(--font-body);
   text-shadow: none;
 }
 
-/* Party level and Days: the team's. */
+/* `50 +5 shared` in a narrow column. */
+.board[data-coop='4'] .coopCell small {
+  font-size: 13px;
+}
+
+.board:is([data-coop='5'], [data-coop='6']) .coopCell {
+  font-size: 21px;
+}
+
+.board:is([data-coop='5'], [data-coop='6']) .coopCell small {
+  font-size: 12px;
+}
+
+/* Days, and Party level on an older hike: the team's. */
 .coopCell[data-team] {
   color: #c9c2b2;
   font-size: 20px;
   text-transform: uppercase;
 }
 
-.coopNote {
-  margin: 10px 0 0;
+/* A column's share of the row: a bar as long as it, and its percent. */
+.share {
+  height: 6px;
+  margin-top: 5px;
+  background: rgba(255, 246, 228, 0.2);
+}
+
+.share i {
+  display: block;
+  height: 100%;
+  transform: scaleX(var(--in, 1));
+  transform-origin: left;
+}
+
+.percent {
+  display: block;
+  margin-top: 3px;
   color: #c9c2b2;
-  font: 400 18px var(--font-body);
+  font: 400 14px/1 var(--font-body);
+  text-shadow: none;
+}
+
+/* On a phone with 3 or more columns: the bar says it. */
+.board[data-few] .percent {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.board[data-few] .share {
+  height: 10px;
+}
+
+/* For a thumb: a bigger switch, in the room the percents leave. */
+.board[data-touch] .coopHead {
+  height: 62px;
+}
+
+.board[data-touch] .sides button {
+  position: relative;
+  padding: 15px 11px 12px;
+  font-size: 18px;
+}
+
+.board[data-touch] .sides button::after {
+  content: '';
+  position: absolute;
+  inset: -16px 0;
+}
+
+.board[data-few] .row[data-shares] {
+  height: 58px;
+}
+
+/* Under the rows: whose the grade is, and the grade. */
+.coopFoot {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  padding-top: 12px;
+  border-top: 4px solid rgba(255, 246, 228, 0.5);
+}
+
+.coopFoot .overall {
+  flex: none;
+  margin-top: 0;
+  padding: 0 10px 4px 0;
+  border-top: 0;
+}
+
+.coopNote {
+  flex: 1;
+  margin: 0;
+  color: #c9c2b2;
+  font: 400 17px/1.35 var(--font-body);
 }

@@ -182,6 +182,51 @@ export function scoreCaps(
   if (left > 0) t.sharedCaps = (t.sharedCaps ?? 0) + left;
 }
 
+/**
+ * XP counted in co-op (92-co-op-shared-grade.md, section 3): every hiker's,
+ * with what no hiker earned. It equals the party's XP, or the hike began
+ * before XP was counted.
+ */
+export const countedXp = (t: Readonly<ScoreTally> | undefined): number =>
+  Object.values(t?.byHiker ?? {}).reduce((n, h) => n + (h.xp ?? 0), t?.sharedXp ?? 0);
+
+/**
+ * XP the party's bar gained, `before` being its XP until then: this hiker's,
+ * or nobody's. Not counted on a hike that began before XP was (its counts
+ * would never add up to the party's).
+ */
+export function scoreXp(state: GameState, xp: number, before: number, hikerId?: HikerId): void {
+  if (!state.coop || xp <= 0) return;
+  const t = tallyOf(state);
+  if (countedXp(t) !== before) return;
+  const mine = hikerTally(state, hikerId);
+  if (mine) mine.xp = (mine.xp ?? 0) + xp;
+  else t.sharedXp = (t.sharedXp ?? 0) + xp;
+}
+
+/**
+ * XP the party's bar lost: this hiker's first, then nobody's, then the
+ * others' in party order, so the counts still add up.
+ */
+export function scoreXpLost(state: GameState, xp: number, before: number, hikerId: HikerId): void {
+  if (!state.coop || xp <= 0) return;
+  const t = tallyOf(state);
+  if (countedXp(t) !== before) return;
+  let left = xp;
+  const from = (id: HikerId) => {
+    const h = t.byHiker?.[id];
+    const take = Math.min(left, h?.xp ?? 0);
+    if (!h || take <= 0) return;
+    h.xp = (h.xp ?? 0) - take;
+    left -= take;
+  };
+  from(hikerId);
+  const shared = Math.min(left, t.sharedXp ?? 0);
+  if (shared > 0) t.sharedXp = (t.sharedXp ?? 0) - shared;
+  left -= shared;
+  for (const h of state.hikers) from(h.id);
+}
+
 function letterFor(pts: number): Letter {
   for (const [letter, at] of S.letters) if (pts >= at) return letter;
   return 'F';

@@ -24,7 +24,8 @@ import { dailyRule } from './daily';
 import { BALANCE } from '../config/balance';
 import { effectContext, effectSourcesFor, queryContext, type XpModifier } from './effects';
 import { pushEvent } from './log';
-import type { GameState, Hiker, PartyXp, XpSource } from './types';
+import { scoreXp, scoreXpLost } from './score';
+import type { GameState, Hiker, HikerId, PartyXp, XpSource } from './types';
 
 const X = BALANCE.xp;
 
@@ -62,10 +63,12 @@ export const partyOf = (state: Readonly<GameState>): PartyXp =>
 /**
  * Adds XP to the party bar. Each level it reaches waits for its roll in the
  * night recap (44-phase-12g.md, section 14; src/engine/levelRoll.ts), with a
- * "Party level 3!" event.
+ * "Party level 3!" event. In co-op it counts for the hiker who earned it, or
+ * for nobody (92-co-op-shared-grade.md, section 3).
  */
-export function addPartyXp(state: GameState, xp: number): void {
+export function addPartyXp(state: GameState, xp: number, hikerId?: HikerId): void {
   const party = (state.party ??= { xp: 0, level: 0, points: 0 });
+  scoreXp(state, Math.max(0, xp), party.xp, hikerId);
   party.xp += Math.max(0, xp);
   // A daily's Stuck at Level 1 (74, section 4.5): XP still shows, the level never rises.
   if (dailyRule(state, 'stuckLevel1')) return;
@@ -201,7 +204,7 @@ export function gainXp(
     ...(quiet && xp === base ? { quiet: true as const } : {}),
   });
   // It all goes into the party bar.
-  addPartyXp(state, xp);
+  addPartyXp(state, xp, hiker.id);
 
   // Others hear of it (Wise passes some on; a VR Headset picks some up).
   if (source !== 'shared' && source !== 'debug') {
@@ -221,6 +224,7 @@ export function gainXp(
 export function loseXp(state: GameState, hiker: Hiker, n: number): number {
   const party = partyOf(state);
   const lost = Math.min(party.xp, Math.max(0, n));
+  scoreXpLost(state, lost, party.xp, hiker.id);
   if (state.party) state.party.xp -= lost;
   hiker.xp = Math.max(0, hiker.xp - lost);
   return lost;

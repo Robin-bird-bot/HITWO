@@ -7,7 +7,12 @@
  * signs.md, section 1.3): what it shows, built from a hike's state or from
  * its Past Hikes record, so a past hike's end can play again.
  */
-import { coopColumns, type CoopColumn } from '../../engine/coopScore';
+import {
+  coopColumns,
+  hikerColumns,
+  type CoopColumn,
+  type HikerColumn,
+} from '../../engine/coopScore';
 import { levelNameOf } from '../../config/difficulty';
 import { AREAS } from '../../content/areas';
 import { biome } from '../../content/biomes';
@@ -86,6 +91,13 @@ export function spriteOf(h: SpriteHiker): PartySprite {
 /** The summit's look by the run's Biome 3. */
 export const summitLookOf = (state: GameState): SummitLook => summitLookFor(state);
 
+/** Co-op's two ways to see who added what: BY PLAYER, and BY HIKER when it was kept. */
+export interface CoopSides {
+  players: CoopColumn[];
+  /** None on a Past Hike from before Dec 25: the board then has no switch. */
+  hikers?: HikerColumn[];
+}
+
 /** What the end screen draws: the summit, the party, and the words over them. */
 export interface SummitView {
   look: SummitLookId;
@@ -99,8 +111,8 @@ export interface SummitView {
   party: PastHiker[];
   /** A Black Diamond hike: its board shows these instead of letters (54, section 7.2). */
   blackDiamond?: BlackDiamondView;
-  /** Pass and play (72, section 8): each player's column beside the party's. */
-  coop?: CoopColumn[];
+  /** Co-op (72, section 8; 92, section 2): the board's columns beside the party's. */
+  coop?: CoopSides;
 }
 
 /** Black Diamond's board: the counters, the trail and the pass's best before this hike. */
@@ -138,6 +150,7 @@ export function summitViewOf(
         })
       : null;
   const columns = coopColumns(state);
+  const byHiker = hikerColumns(state);
   return {
     look: summitLookFor(state),
     peak: peakOf(state),
@@ -147,7 +160,7 @@ export function summitViewOf(
     day,
     party: state.hikers.map((h) => pastHikerOf(h)),
     ...(bd ? { blackDiamond: { ...bd, labels: biomeLabels(runBiomes(state)) } } : {}),
-    ...(columns ? { coop: columns } : {}),
+    ...(columns ? { coop: { players: columns, ...(byHiker ? { hikers: byHiker } : {}) } } : {}),
   };
 }
 
@@ -163,7 +176,9 @@ export function summitViewOfHike(h: PastHike): SummitView {
     ...(h.blackDiamond
       ? { blackDiamond: { ...h.blackDiamond, labels: biomeLabels(h.biomes) } }
       : {}),
-    ...(h.coop ? { coop: h.coop } : {}),
+    ...(h.coop
+      ? { coop: { players: h.coop, ...(h.coopHikers ? { hikers: h.coopHikers } : {}) } }
+      : {}),
   };
 }
 

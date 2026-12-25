@@ -11,7 +11,7 @@ import {
   type CoopOrder,
   type PlayerIndex,
 } from '../../engine/coop';
-import type { CoopColumn } from '../../engine/coopScore';
+import type { CoopColumn, HikerColumn } from '../../engine/coopScore';
 import type { RowId } from '../../engine/score';
 import type { GameState, Hiker } from '../../engine/types';
 
@@ -165,17 +165,36 @@ export const PARTY_HEAD = 'THE PARTY';
 export const columnHead = (c: Pick<CoopColumn, 'name' | 'hikers'>, players = 2): string =>
   players > 2 ? up(c.name) : `${up(c.name)} · ${c.hikers} ${c.hikers === 1 ? 'HIKER' : 'HIKERS'}`;
 
-/** Under the board (DM Sans). */
-export const BOARD_NOTE = 'Each player’s column counts their own hikers.';
+/** The board's two ways to see who added what (92-co-op-shared-grade.md, section 2). */
+export type BoardSide = 'player' | 'hiker';
+export const SIDE_WORDS: Record<BoardSide, string> = { player: 'BY PLAYER', hiker: 'BY HIKER' };
+
+/** Under the board (DM Sans): whose the grade is, and what a column shows. */
+export const BOARD_NOTES: Record<BoardSide, string> = {
+  player:
+    'The grade is the party’s: every letter and the overall grade belong to everyone. Each player’s column shows what their hikers added, and their share of the row.',
+  hiker:
+    'The grade is the party’s: every letter and the overall grade belong to everyone. Each hiker’s column shows what they added, and their share of the row, in their player’s color.',
+};
+
+/** A hiker's column head: their name. */
+export const hikerHead = (c: Pick<HikerColumn, 'name'>): string => up(c.name);
+
+/** A share, under its bar. */
+export const shareWords = (percent: number): string => `${percent}%`;
 
 /** A Past Hike played with someone, under its name. */
 export const coopWithLine = (name: string): string => `CO-OP WITH ${up(name)}`;
 
 /**
- * A player's cell in a board row: its number (the pixel font) and a small
- * line after it (DM Sans). Party level and Days are the team's.
+ * A player's or hiker's cell in a board row: its number (the pixel font) and
+ * a small line after it (DM Sans). Days are the team's, and so is Party level
+ * on a hike from before XP was counted by hiker (92, section 3).
  */
-export function coopCell(c: CoopColumn, row: RowId): { main: string; small?: string } {
+export function coopCell(
+  c: CoopColumn | HikerColumn,
+  row: RowId,
+): { main: string; small?: string } {
   switch (row) {
     case 'challenges':
       return { main: String(c.passes), small: `/${c.attempts}` };
@@ -186,9 +205,11 @@ export function coopCell(c: CoopColumn, row: RowId): { main: string; small?: str
     case 'crafted':
       return { main: String(c.crafted) };
     case 'level':
+      return c.xp === undefined ? { main: 'team' } : { main: String(c.xp), small: 'XP' };
     case 'days':
       return { main: 'team' };
     case 'injuries':
+      if ('hikerId' in c) return { main: String(c.injuries) };
       return { main: String(c.injuries), small: c.hikers === 1 ? 'of 1' : `of ${c.hikers} hikers` };
     case 'abandoned':
       return { main: String(c.abandoned) };
