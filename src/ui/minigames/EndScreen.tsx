@@ -116,7 +116,7 @@ function PracticeEnd({
   return (
     <div
       className={styles.practice}
-      data-phone={phone || undefined}
+      data-fingers={phone || undefined}
       style={{ opacity: ready ? 1 : 0 }}
     >
       {!onAgain && <p style={{ color: g(7) }}>{NO_PRACTICES_LEFT}</p>}

@@ -198,13 +198,13 @@
   outline-offset: 0.7px;
 }
 
-/* A phone's screen is smaller: bigger letters and room for a thumb. */
-.practice[data-phone] {
+/* Phone mode, in scene units (1.55 screen px each on an iPhone 15): letters over 13 px, and 48 px for a thumb. */
+.practice[data-fingers] {
   bottom: 8px;
-  font-size: 8px;
+  font-size: 8.5px;
 }
 
-.practice[data-phone] button {
+.practice[data-fingers] button {
   min-width: 104px;
   height: 31px;
 }
