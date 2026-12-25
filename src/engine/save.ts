@@ -53,7 +53,7 @@ import {
 } from '../config/difficulty';
 import { readCustomRules } from './custom';
 
-export const SAVE_VERSION = 76;
+export const SAVE_VERSION = 77;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -402,6 +402,8 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // Dec 25 (95-injuries-and-cash-out.md, section 1): a Custom hike from before
   // keeps bringing stats back up to 5; a daily plays as Medium.
   75: (save) => withRaiseDial(save),
+  // Dec 25 (95, section 3.2): `cashedOut` is new and optional; a save without it wasn't.
+  76: (save) => save,
 };
 
 /** A Custom hike's rules with what an injury brings stats back up to: 5, as every hike did. */

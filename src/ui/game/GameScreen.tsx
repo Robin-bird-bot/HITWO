@@ -78,6 +78,14 @@ import {
   negativeConditions,
 } from '../../engine';
 import { gameStore, passStore, usePasses } from '../app/gameStore';
+import { cashOutCaps } from '../../store/cashOut';
+import {
+  CASH_OUT,
+  KEEP_HIKING,
+  cashOutLine,
+  cashOutMenu,
+  cashOutTitle,
+} from '../cashOut/cashOutWords';
 import { opensBlackDiamond } from '../levels/howHard';
 import { CARDS, ITEMS } from '../../content';
 import { useUiMode } from '../app/uiMode';
@@ -666,6 +674,15 @@ export function GameScreen({
   const [confirmEndHike, setConfirmEndHike] = useState(false);
   const endHikeFromMenu =
     state.endless && !isHikeOver(state) ? () => setConfirmEndHike(true) : undefined;
+  /** Cashing out from the menu (95, section 3.1): on one device only; what it pays now. */
+  const [confirmCashOut, setConfirmCashOut] = useState(false);
+  const cashOut = useMemo(
+    () => (pass && !online ? cashOutCaps(pass, state) : null),
+    [pass, online, state],
+  );
+  const cashOutFromMenu = cashOut
+    ? { cashOut: { label: cashOutMenu(cashOut), onAsk: () => setConfirmCashOut(true) } }
+    : {};
   /** Submit to injury (Wyatt, Nov 14), waiting for a yes. */
   const [confirmInjure, setConfirmInjure] = useState<HikerId | null>(null);
   // The card just taken, shown for a moment before the scavenge window closes.
@@ -2815,6 +2832,7 @@ export function GameScreen({
                         onTitle: onQuit,
                         ...(debugOn ? { testing } : {}),
                         ...(endHikeFromMenu ? { onEndHike: endHikeFromMenu } : {}),
+                        ...cashOutFromMenu,
                         ...(customRules ? { rules: customRulesLines } : {}),
                       }}
                       party={{
@@ -2926,6 +2944,7 @@ export function GameScreen({
                         onTitle={onQuit}
                         {...(debugOn ? { testing } : {})}
                         {...(endHikeFromMenu ? { onEndHike: endHikeFromMenu } : {})}
+                        {...cashOutFromMenu}
                         {...(customRules ? { rules: customRulesLines } : {})}
                       />
                       <PartyFrames
@@ -2998,6 +3017,7 @@ export function GameScreen({
                         onTitle={onQuit}
                         {...(debugOn ? { testing } : {})}
                         {...(endHikeFromMenu ? { onEndHike: endHikeFromMenu } : {})}
+                        {...cashOutFromMenu}
                         {...(customRules ? { rules: customRulesLines } : {})}
                       />
                       <PartyFrames
@@ -3811,6 +3831,20 @@ export function GameScreen({
                     onConfirm={() => {
                       setConfirmEndHike(false);
                       dispatch({ type: 'endHike' });
+                    }}
+                  />
+                )}
+                {confirmCashOut && cashOut && (
+                  <ConfirmDialog
+                    title={cashOutTitle(gameStore.where()?.slot ?? null)}
+                    message={cashOutLine(cashOut)}
+                    confirmLabel={CASH_OUT}
+                    cancelLabel={KEEP_HIKING}
+                    focusCancel
+                    onCancel={() => setConfirmCashOut(false)}
+                    onConfirm={() => {
+                      setConfirmCashOut(false);
+                      dispatch({ type: 'cashOut' });
                     }}
                   />
                 )}

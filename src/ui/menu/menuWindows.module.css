@@ -198,11 +198,24 @@
   display: grid;
 }
 
-/* Under the SLOT N tag; it rises with its slot. */
-.delete {
+/* Under the SLOT N tag; they rise with their slot. */
+.slotButtons {
   position: absolute;
   left: 14px;
+  right: 14px;
   top: 62px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  pointer-events: none;
+  transition: transform 0.15s;
+}
+
+.slotButtons > * {
+  pointer-events: auto;
+}
+
+.delete {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -213,10 +226,9 @@
   border: 3px solid #2b2520;
   box-shadow: 0 4px 0 #2b2520;
   cursor: pointer;
-  transition: transform 0.15s;
 }
 
-.slotBox[data-on] .delete {
+.slotBox[data-on] .slotButtons {
   transform: translateY(-8px);
 }
 
@@ -230,6 +242,17 @@
 .delete:active {
   translate: 0 3px;
   box-shadow: 0 1px 0 #2b2520;
+}
+
+/* Cashing out (95, section 3.1): gold. */
+.cashOut {
+  background: #e9b44c;
+}
+
+.cashOut:hover,
+.cashOut:focus-visible {
+  color: #2b2520;
+  background: #ffd36f;
 }
 
 .slot {

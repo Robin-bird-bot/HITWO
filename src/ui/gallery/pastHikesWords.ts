@@ -17,8 +17,9 @@ export function pastDate(h: PastHike): { month: string; day: number } {
   return { month: MONTHS[d.getMonth()]!, day: d.getDate() };
 }
 
-/** SUMMIT REACHED or HIKE ABANDONED. */
-export const pastResult = (h: PastHike): string => (h.summit ? 'SUMMIT REACHED' : 'HIKE ABANDONED');
+/** SUMMIT REACHED or HIKE ABANDONED (a cashed out one says so: 95-96-game-text.md). */
+export const pastResult = (h: PastHike): string =>
+  h.summit ? 'SUMMIT REACHED' : h.cashedOut ? 'HIKE ABANDONED · CASHED OUT' : 'HIKE ABANDONED';
 
 /**
  * "{DIFFICULTY} · {n} DAYS · {biome} → {biome} → {biome}": the biomes the

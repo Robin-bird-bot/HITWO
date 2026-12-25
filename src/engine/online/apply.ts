@@ -55,6 +55,8 @@ const HOST_ONLY = new Set<Action['type']>([
   'playOnAlone',
   'playFor',
   'handBack',
+  // From the slots window, with no room open (95, section 3.1; the game store holds to that).
+  'cashOut',
 ]);
 
 /** What waits while a round's challenges open and someone is still picking a crate, or for the morning. */
@@ -110,6 +112,8 @@ function reasonAs(state: GameState, action: Action, by: PlayerIndex): string | u
     case 'endTurn':
     case 'passDevice':
       return 'Only in pass and play.';
+    case 'cashOut':
+      return validateAction(state, action) ?? undefined;
   }
   if (isHikeOver(state)) return validateAction(state, action) ?? undefined;
   switch (action.type) {

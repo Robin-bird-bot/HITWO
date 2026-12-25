@@ -13,6 +13,7 @@ import {
   validateEndTurn,
   validatePlayOnAlone,
 } from './coop';
+import { applyCashOut, validateCashOut } from './actions/cashOut';
 import { applyEndHike, applyKeepGoing, validateEndHike, validateKeepGoing } from './endless';
 import { smogAfterAction } from './smog';
 import { scoreCaps } from './score';
@@ -242,6 +243,8 @@ export function validateAction(state: GameState, action: Action): string | null 
     return giveRollTrinketReason(state, action.hikerId) ?? null;
   // Nobody can act any more (the debug panel still works).
   if (action.type !== 'debug' && isHikeOver(state)) return 'The hike is over.';
+  // Cashing out ends it whatever is open (95, section 3).
+  if (action.type === 'cashOut') return validateCashOut(state) ?? null;
   // Black Diamond's summit waits for its choice (56, section 15.1).
   if (
     state.summitChoice &&
@@ -549,6 +552,9 @@ export function applyAction(state: GameState, action: Action): GameState {
       break;
     case 'endHike':
       applyEndHike(draft);
+      break;
+    case 'cashOut':
+      applyCashOut(draft);
       break;
     case 'rollLevel':
       applyRollLevel(draft);

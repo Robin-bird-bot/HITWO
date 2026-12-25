@@ -1729,6 +1729,8 @@ export type Action =
   | { type: 'keepGoing' }
   /** At Black Diamond's summit, or in Endless: the hike ends here, and it pays (56, section 15). */
   | { type: 'endHike' }
+  /** Ends the hike where it is, as an abandoned one (95-injuries-and-cash-out.md, section 3). */
+  | { type: 'cashOut' }
   /** The level-up reel (44-phase-12g.md, section 14): the first waiting level's roll. */
   /**
    * `after`: online, the last roll this player had seen (its event's id, 0 with
@@ -2884,6 +2886,8 @@ export interface GameState {
    * 9.7): the night of this day ended the hike, short of the summit.
    */
   outOfTime?: number;
+  /** The player cashed the hike out (95, section 3): it ended where it was, as an abandoned one. */
+  cashedOut?: true;
   /** Station themes already used this run (none repeats). */
   stationThemes?: StationThemeId[];
   /**

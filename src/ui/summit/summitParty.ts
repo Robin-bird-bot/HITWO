@@ -108,6 +108,8 @@ export interface SummitView {
   /** An Easy or Medium hike at full length: "ON MEDIUM · FULL LENGTH" (54, section 3.2). */
   fullLength?: boolean;
   day: number;
+  /** The player ended it for its caps (95, section 3): nobody passed out. */
+  cashedOut?: true;
   party: PastHiker[];
   /** A Black Diamond hike: its board shows these instead of letters (54, section 7.2). */
   blackDiamond?: BlackDiamondView;
@@ -158,6 +160,7 @@ export function summitViewOf(
     difficulty: levelNameOf(state),
     ...(fullLengthBonus(state) ? { fullLength: true } : {}),
     day,
+    ...(state.cashedOut ? { cashedOut: true as const } : {}),
     party: state.hikers.map((h) => pastHikerOf(h)),
     ...(bd ? { blackDiamond: { ...bd, labels: biomeLabels(runBiomes(state)) } } : {}),
     ...(columns ? { coop: { players: columns, ...(byHiker ? { hikers: byHiker } : {}) } } : {}),
@@ -172,6 +175,7 @@ export function summitViewOfHike(h: PastHike): SummitView {
     difficulty: h.difficulty,
     ...(h.fullLength ? { fullLength: true } : {}),
     day: h.day,
+    ...(h.cashedOut ? { cashedOut: true as const } : {}),
     party: h.party,
     ...(h.blackDiamond
       ? { blackDiamond: { ...h.blackDiamond, labels: biomeLabels(h.biomes) } }
@@ -187,7 +191,7 @@ export function summitWords(view: SummitView, abandoned: boolean) {
   return {
     title: abandoned ? 'HIKE ABANDONED' : 'SUMMIT REACHED',
     sub: abandoned
-      ? `NO ONE IS LEFT WHO CAN KEEP HIKING · DAY ${view.day}`
+      ? `${view.cashedOut ? 'CASHED OUT' : 'NO ONE IS LEFT WHO CAN KEEP HIKING'} · DAY ${view.day}`
       : `${view.peak.toUpperCase()} · DAY ${view.day}`,
     difficulty: `${view.difficulty.toUpperCase()}${view.fullLength ? ' · FULL LENGTH' : ''}`,
   };
