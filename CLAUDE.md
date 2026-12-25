@@ -127,6 +127,7 @@ npm run dev        # local dev server
 npm test           # vitest (SLOW_TESTS=1 npm test for every sample)
 npm run build      # production build
 npm run lint
+npm run playthrough   # the game plays itself (-- --hikes 200, --online 10, --seed 42)
 ```
 
 ## Architecture rules

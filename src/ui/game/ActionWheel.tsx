@@ -27,6 +27,7 @@ import {
   labelRoom,
   phoneLabelSides,
   ringPlace,
+  wheelHint,
   type LabelSide,
   type WheelAction,
 } from './wheel';
@@ -189,8 +190,7 @@ export function ActionWheel({
           ) : (
             <>
               <b>{title}</b>
-              {/* Phone mode has no number keys (60, section 12). */}
-              <span>{phone ? 'Pick an action.' : `Pick an action, or press 1 to ${n}.`}</span>
+              <span>{wheelHint(actions, phone)}</span>
             </>
           )}
         </Bubble>

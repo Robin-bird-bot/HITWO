@@ -65,6 +65,19 @@ export interface WheelAction {
   bonus?: string;
 }
 
+/**
+ * The line over the wheel. Phone mode has no number keys (60, section 12);
+ * with every action gray, there's nothing to pick, only a reason to read.
+ */
+export function wheelHint(actions: readonly Pick<WheelAction, 'ready'>[], phone: boolean): string {
+  if (!actions.some((a) => a.ready)) {
+    return phone
+      ? 'Nothing to do right now. Tap one to see why.'
+      : 'Nothing to do right now. Point at one to see why.';
+  }
+  return phone ? 'Pick an action.' : `Pick an action, or press 1 to ${actions.length}.`;
+}
+
 /** What each action does, in a few plain words (the booklet's heading icons say them too). */
 export const DOES: Readonly<Record<WheelId, string>> = {
   move: 'Walk to a connected tile.',
