@@ -15,16 +15,14 @@ import {
   newTent,
   passed,
   piecesOf,
-  placeNow,
   TENT_RULES,
   type TentAct,
   type TentThing,
-  type Way,
 } from '../../../../minigames/coopGames/buildTent/logic';
+import { placeNow } from '../../../../minigames/coopGames/walk';
 import { useReducedMotion } from '../../../app/useReducedMotion';
 import { usePhoneInput } from '../../phone/usePhoneInput';
 import { tierOf, type PuzzleRunProps } from '../../puzzleProps';
-import { useKeys } from '../../quick/useQuick';
 import { toScene } from '../../sceneCoords';
 import { PixelSprite } from '../../shell/PixelSprite';
 import { useClockTicks, useFrameSounds } from '../../sound';
@@ -33,11 +31,11 @@ import ui from '../../gpsUi.module.css';
 import { CoopShell } from '../CoopShell';
 import { layer, type Paint } from '../pixelCanvas';
 import { useCoopGame } from '../useCoopGame';
+import { stickFor, useWalk } from '../useWalk';
 import styles from './BuildTent.module.css';
 import { TENT_PHONE } from './phoneTent';
 import { mazeLayer, THING_ART, THING_COLORS, TILE } from './tentArt';
 import { cameraOn, drawTentScene, tileAt, VIEW, type Seen } from './tentScene';
-import { press, release, waysNow, type HeldWay } from './ways';
 
 const TOAST_SEC = 2.6;
 
@@ -51,23 +49,6 @@ const NAME: Readonly<Record<TentThing['kind'], string>> = {
   rainfly: 'RAIN FLY',
   flashlight: 'FLASHLIGHT',
 };
-
-const KEY_WAY: Readonly<Record<string, Way>> = {
-  ArrowUp: 0,
-  w: 0,
-  ArrowRight: 1,
-  d: 1,
-  ArrowDown: 2,
-  s: 2,
-  ArrowLeft: 3,
-  a: 3,
-};
-const VECTOR: readonly { x: number; y: number }[] = [
-  { x: 0, y: -1 },
-  { x: 1, y: 0 },
-  { x: 0, y: 1 },
-  { x: -1, y: 0 },
-];
 
 /** `Poles, rope and rain fly` */
 const listOf = (things: readonly TentThing[]): string => {
@@ -98,45 +79,18 @@ export function BuildTent({ settings, hikers, seed, onDone, still = false }: Puz
   const colors = useMinigameColors(places.map((p) => p.hiker));
   const colorOf = (place: number) => colors[places[place]!.hiker.id]!;
 
-  // ── Walking: the ways held, told to the game only as they change ──
-  const held = useRef<HeldWay[]>([]);
-  const told = useRef('');
-  useEffect(() => {
-    if (!playing) return;
-    const ways = waysNow(held.current, walker, game.time, phone.on);
-    if (ways.join() === told.current) return;
-    told.current = ways.join();
-    act({ k: 'go', ways });
-  });
-  const go = (next: HeldWay[]) => {
-    held.current = next;
-    const ways = waysNow(next, walker, game.time, phone.on);
-    if (ways.join() === told.current) return;
-    told.current = ways.join();
-    act({ k: 'go', ways });
-  };
-  useKeys(
+  useWalk({
     playing,
-    (k) => {
-      const way = KEY_WAY[k];
-      if (way !== undefined) go(press(held.current, way, walker));
-      else if (k === 'e' || k === ' ') act({ k: 'drop' });
-      else return false;
+    walker,
+    time: game.time,
+    stick: phone.on,
+    go: (ways) => act({ k: 'go', ways }),
+    onKey: (k) => {
+      if (k !== 'e' && k !== ' ') return false;
+      act({ k: 'drop' });
       return true;
     },
-    (k) => {
-      const way = KEY_WAY[k];
-      if (way !== undefined) go(release(held.current, way, game.time));
-    },
-  );
-  // A key held while the window loses focus never comes up: forget them all.
-  useEffect(() => {
-    const blur = () => {
-      held.current = [];
-    };
-    window.addEventListener('blur', blur);
-    return () => window.removeEventListener('blur', blur);
-  }, []);
+  });
 
   // ── The flashlight: at the mouse, wherever the maze has moved to under it ──
   const sceneRef = useRef<HTMLDivElement>(null);
@@ -159,7 +113,7 @@ export function BuildTent({ settings, hikers, seed, onDone, still = false }: Puz
   }, [phone, full, game.end]);
   useEffect(() => {
     onBot((a: TentAct) => {
-      if (a.k === 'go') phone.mirror('walk', VECTOR[a.ways[0] ?? -1] ?? { x: 0, y: 0 });
+      if (a.k === 'go') phone.mirror('walk', stickFor(a.ways));
     });
     return () => onBot(null);
   }, [onBot, phone]);

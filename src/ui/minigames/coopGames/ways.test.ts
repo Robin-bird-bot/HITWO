@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { press, release, waysNow, type HeldWay } from './ways';
+import { forget, press, release, waysNow, type HeldWay } from './ways';
 
 const standing = { x: 3, y: 3, t: 1 };
 const walking = { x: 4, y: 3, t: 0.4 };
@@ -32,5 +32,13 @@ describe('the ways held (89-co-op-games.md, section 4.6)', () => {
     expect(waysNow(held, walking, 5.1, false)).toEqual([0]);
     // Let go altogether, they stop.
     expect(waysNow(release(held, 0, 5.1), standing, 5.1, true)).toEqual([]);
+  });
+
+  it('a tap is over once its tile’s reached: it isn’t back on the next visit', () => {
+    let held = release(press(press([], 1, standing), 0, walking), 0, 1);
+    held = forget(held, walking, 1.1);
+    expect(waysNow(held, walking, 1.1, false)).toEqual([0, 1]);
+    held = forget(held, { ...walking, t: 1 }, 1.3);
+    expect(waysNow(held, walking, 9, false)).toEqual([1]);
   });
 });

@@ -9,7 +9,8 @@ import { inCamp, isPath } from '../../../../minigames/coopGames/buildTent/maze';
 import type { TentThing } from '../../../../minigames/coopGames/buildTent/logic';
 import { g } from '../../../../minigames/greens';
 import { mixHex } from '../../../../minigames/hikerColor';
-import { SKIN, type PixelColors } from '../../shell/pixelSprites';
+import { type PixelColors } from '../../shell/pixelSprites';
+import { drawYou } from '../hikerArt';
 import { layer, paintArt, px, type Paint } from '../pixelCanvas';
 
 /** Pixels a tile. */
@@ -132,20 +133,6 @@ export const THING_ART: Readonly<Record<Piece | 'flashlight', readonly string[]>
   ],
 };
 
-const HIKER = [
-  '....KKKK....',
-  '...KHHHHK...',
-  '..KKKKKKKK..',
-  '...KSSSSK...',
-  '...KSKKSK...',
-  '..KCCCCCCK..',
-  '.KCCCCCCCCK.',
-  '.KCDCCCCDCK.',
-  '..KCCCCCCK..',
-  '...KPKKPK...',
-  '...KPK.KPK..',
-  '...KK...KK..',
-];
 const RACCOON = [
   '............',
   '..K......K..',
@@ -320,24 +307,6 @@ export const drawThing = (c: Paint, kind: TentThing['kind'], x: number, y: numbe
   paintArt(c, THING_ART[kind], THING_COLORS, x, y);
 
 /** A hiker at (x, y), their tile's top left. */
-export function drawHiker(c: Paint, x: number, y: number, color: string): void {
-  px(c, x + 3, y + 11, 6, 1, 'rgba(17, 26, 16, 0.35)');
-  paintArt(
-    c,
-    HIKER,
-    {
-      K: g(1),
-      H: mixHex(color, BLACK, 0.35),
-      C: color,
-      D: mixHex(color, BLACK, 0.2),
-      S: SKIN,
-      P: g(2),
-    },
-    x,
-    y,
-  );
-}
-
 /** Over a hiker's head, never in the dark: what they hold, and an arrow over this player's own. */
 export function drawTag(
   c: Paint,
@@ -353,13 +322,7 @@ export function drawTag(
     px(c, x + 1, y - 12, 10, 10, g(7));
     drawThing(c, holds, x + 1, y - 12);
   }
-  if (you) {
-    px(c, x + 3, top - 5, 6, 2, g(1));
-    px(c, x + 4, top - 3, 4, 1, g(1));
-    px(c, x + 5, top - 2, 2, 1, g(1));
-    px(c, x + 4, top - 5, 4, 1, color);
-    px(c, x + 5, top - 4, 2, 1, color);
-  }
+  if (you) drawYou(c, x, top, color);
 }
 
 export const drawRaccoon = (c: Paint, x: number, y: number): void =>

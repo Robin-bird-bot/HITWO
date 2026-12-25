@@ -116,6 +116,7 @@ export const NO_LIVES: Readonly<Record<string, string>> = {
   berryPatch: OUT_ON_CATCH,
   sortResource: 'a wrong bin costs time: nothing is counted',
   buildTent: TIMED,
+  trailCrew: TIMED,
   corral: 'a snapped rope puts the hiker out: nothing is counted',
   logjam: TIMED,
   leafSearch: TIMED,
