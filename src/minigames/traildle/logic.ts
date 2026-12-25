@@ -7,11 +7,17 @@
  * every guess goes into both boards (Quordle style). A solved board locks. A
  * hiker passes if their code is found before the pair runs out of guesses or
  * time.
+ *
+ * Online (88-minigames-online.md, section 6): every player has their own
+ * guess box, whoever's pair it is, and the pair's guesses are split between
+ * them (`shares`; the first players get what doesn't divide). Every guess
+ * goes into both boards.
  */
 import { BALANCE } from '../../config/balance';
 import { int, seedRng, shuffle } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { passFailResult } from '../lineup';
+import type { SharedRules } from '../shared';
 import type { MinigameResult, Tier } from '../types';
 
 const T = BALANCE.minigames.traildle;
@@ -32,6 +38,8 @@ export interface TraildleOptions {
   extraGuesses?: number;
   /** Prepare's KNOCK ONE DOWN: a board passes with all but one sign right (24-challenges-reset.md, section 5). */
   knockOne?: boolean;
+  /** Online: the players' seats, in order. */
+  seats?: readonly number[];
 }
 
 export interface Board {
@@ -51,6 +59,8 @@ export interface TraildleState {
   repeats: boolean;
   guessesAllowed: number;
   guessCount: number;
+  /** Online: this pair's guesses for each player, by seat, and how many they've made. */
+  shares?: Readonly<Record<number, { of: number; used: number }>>;
   timerSec: number | null;
   timeLeft: number | null;
   boards: Board[];
@@ -118,19 +128,58 @@ function makeCode(rng: RngState, length: number, repeats: boolean): number[] {
   return shuffle(rng, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, Math.min(10, length));
 }
 
+/** Guesses split between the players: evenly, and the first ones get what's left over. */
+export function splitGuesses(
+  guesses: number,
+  seats: readonly number[],
+): Record<number, { of: number; used: number }> {
+  const each = Math.floor(guesses / seats.length);
+  return Object.fromEntries(
+    seats.map((seat, i) => [seat, { of: each + (i < guesses % seats.length ? 1 : 0), used: 0 }]),
+  );
+}
+
+/** A player whose guesses are all used (or who isn't in it) can only look on. */
+export const guessesLeft = (s: TraildleState, seat = 0): number => {
+  if (!s.shares) return s.guessesAllowed - s.guessCount;
+  const mine = s.shares[seat];
+  return mine ? mine.of - mine.used : 0;
+};
+
+/** Their player's gone: the guesses they had left go to the others. */
+export function giveGuesses(s: TraildleState, from: number): TraildleState {
+  const left = guessesLeft(s, from);
+  const rest = Object.keys(s.shares ?? {})
+    .map(Number)
+    .filter((seat) => seat !== from);
+  if (!s.shares || s.phase !== 'playing' || left <= 0 || !rest.length) return s;
+  const more = splitGuesses(left, rest);
+  return {
+    ...s,
+    shares: Object.fromEntries(
+      Object.entries(s.shares).map(([seat, x]) => {
+        const add = Number(seat) === from ? -left : more[Number(seat)]!.of;
+        return [seat, { ...x, of: x.of + add }];
+      }),
+    ),
+  };
+}
+
 function startPair(s: TraildleState, index: number): TraildleState {
   const rng = [...s.rng] as RngState;
   const rules = rulesFor(s.options);
   const signs = int(rng, rules.signs[0], rules.signs[1]);
   const pair = s.pairs[index] ?? [];
+  const guessesAllowed = rules.guesses + (pair.length > 1 ? T.twoCodeExtraGuesses : 0);
   return {
     ...s,
     rng,
     pairIndex: index,
     signs,
     repeats: rules.repeats,
-    guessesAllowed: rules.guesses + (pair.length > 1 ? T.twoCodeExtraGuesses : 0),
+    guessesAllowed,
     guessCount: 0,
+    ...(s.options.seats?.length ? { shares: splitGuesses(guessesAllowed, s.options.seats) } : {}),
     timerSec: rules.timerSec,
     timeLeft: rules.timerSec,
     boards: pair.map((hikerId) => ({
@@ -180,9 +229,13 @@ export const canSubmit = (s: TraildleState, guess: readonly (number | null)[]): 
   guess.length === s.signs &&
   guess.every((d) => d !== null && Number.isInteger(d) && d >= 0 && d <= 9);
 
-/** Check a guess: it goes into every board not solved yet. */
-export function submit(s: TraildleState, guess: readonly (number | null)[]): TraildleState {
-  if (!canSubmit(s, guess)) return s;
+/** Check a guess: it goes into every board not solved yet. `seat`: online, whose guess it is. */
+export function submit(
+  s: TraildleState,
+  guess: readonly (number | null)[],
+  seat = 0,
+): TraildleState {
+  if (!canSubmit(s, guess) || guessesLeft(s, seat) <= 0) return s;
   const digits = guess as number[];
   const boards = s.boards.map((b) => {
     if (b.solved) return b;
@@ -193,7 +246,13 @@ export function submit(s: TraildleState, guess: readonly (number | null)[]): Tra
       solved: m.filter((x) => x !== 'right').length <= (s.options.knockOne ? 1 : 0),
     };
   });
-  const next = { ...s, boards, guessCount: s.guessCount + 1 };
+  const mine = s.shares?.[seat];
+  const next: TraildleState = {
+    ...s,
+    boards,
+    guessCount: s.guessCount + 1,
+    ...(mine ? { shares: { ...s.shares, [seat]: { ...mine, used: mine.used + 1 } } } : {}),
+  };
   const done = boards.every((b) => b.solved) || next.guessCount >= s.guessesAllowed;
   return done ? endPair(next) : next;
 }
@@ -235,3 +294,18 @@ export function digitKnowledge(board: Board): Knowledge[] {
 export function result(s: TraildleState): MinigameResult {
   return passFailResult(s.order, (id) => s.results[id] === 'passed');
 }
+
+/** What a player can do (88, section 6): a guess, on from a pair's codes, or give up the rest of their guesses. */
+export type TraildleAct = { k: 'guess'; guess: (number | null)[] } | { k: 'next' } | { k: 'give' };
+export const TRAILDLE_RULES: SharedRules<TraildleState, TraildleAct> = {
+  // Only the clock moves by itself: four times a second is enough.
+  sec: 0.25,
+  step: tick,
+  act: (s, a, seat) =>
+    a.k === 'guess'
+      ? submit(s, a.guess, seat)
+      : a.k === 'next'
+        ? nextPair(s)
+        : giveGuesses(s, seat),
+  over: (s) => s.phase === 'over',
+};

@@ -4362,8 +4362,26 @@ export const BALANCE = {
       posPerSec: 15,
       /** The other players' hikers are drawn this see-through (88 section 2). TODO(wyatt): [0.55]. */
       otherOpacity: 0.55,
-      /** The host sends a world it runs this many times a second (88 section 3). TODO(wyatt): [15]. */
-      worldPerSec: 15,
+      /**
+       * Games everyone's in run on every device, and only what players do is
+       * sent. Every device checks its copy against the host's this often (s),
+       * and takes the host's if it has drifted (88 sections 3 and 6).
+       * TODO(wyatt): 1, Claude's call (the spec's way sent the world [15] times a second).
+       */
+      checkEverySec: 1,
+      /**
+       * Two players going for the same thing: the earlier press wins, even if
+       * its message comes this much later (s, 88 section 2). TODO(wyatt): 0.3, Claude's call.
+       */
+      lateActSec: 0.3,
+      /** How much of the game each device keeps, to play again from (s). */
+      keepSec: 2,
+      /** A shared puzzle: where each player's pointer is goes out this many times a second (88 section 6). TODO(wyatt): 15, Claude's call. */
+      cursorPerSec: 15,
+      /** A stick, or a tool that follows the pointer, in a game everyone's in: at most this many changes a second. TODO(wyatt): 20, Claude's call. */
+      heldPerSec: 20,
+      /** Whaccoon! on one board: this many more raccoons up at once for each player after the first. TODO(wyatt): 1, Claude's call. */
+      whackoon: { moreUp: 1 },
       /** A watched game's state goes out this many times a second (88 section 5). TODO(wyatt): [10]. */
       watchPerSec: 10,
       /** How a player's hikers are doing goes out as it changes, and again this often (s). TODO(wyatt): 2, Claude's call. */

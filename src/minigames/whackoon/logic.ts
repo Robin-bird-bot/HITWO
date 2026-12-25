@@ -24,15 +24,22 @@
  *   rest of it) everything up goes back down, and the game stands still
  *   until the handoff's CONTINUE. A skunk takes time only from its player's
  *   part.
+ * - **Online** (88-minigames-online.md, section 2): one board for everyone,
+ *   with more raccoons up the more players there are (`seats`). Anyone can
+ *   whack any of them, a player's hikers count together, and a wasted whack
+ *   only rests the mallet that swung.
  */
 import { BALANCE } from '../../config/balance';
 import { int, nextFloat, seedRng, shuffle } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { cutPart, inPart, newRun, partIndexAt, teamsOf, type CoopRun, type Side } from '../coop';
 import { passFailResult } from '../lineup';
+import { playersIn } from '../online';
+import type { SharedRules } from '../shared';
 import type { MinigameResult, Pay, Tier } from '../types';
 
 const W = BALANCE.minigames.whackoon;
+const ONLINE = BALANCE.online.minigames.whackoon;
 
 export type { Tier };
 
@@ -46,6 +53,8 @@ export interface Mole {
   upAt: number;
   until: number;
   bonkedAt?: number;
+  /** Online: the seat of the player who whacked it. */
+  by?: number;
 }
 
 export interface WhackoonState {
@@ -83,6 +92,9 @@ export interface WhackoonState {
   coop?: CoopRun;
   /** Pass and play (72, section 7.4): each hiker's team, keyed by their player's first hiker. */
   teams?: Readonly<Record<string, string>>;
+  /** Online: how many players are in it, and when each one's mallet can swing again. */
+  players?: number;
+  rests?: Readonly<Record<number, number>>;
   rng: RngState;
 }
 
@@ -97,6 +109,8 @@ export function newWhackoon(
     fewerWhacks?: number;
     /** Pass and play (72, section 7.3): each hiker's player; the clock is split between them. */
     coop?: Readonly<Record<string, Side>>;
+    /** Online: each hiker's player's seat. */
+    seats?: Readonly<Record<string, number>>;
   },
   order: readonly string[],
   seed: number,
@@ -131,6 +145,9 @@ export function newWhackoon(
     over: order.length === 0,
     ...(options.coop
       ? { coop: newRun(options.coop, clockSec, order), teams: teamsOf(order, options.coop) }
+      : {}),
+    ...(options.seats
+      ? { teams: teamsOf(order, options.seats), players: playersIn(options.seats), rests: {} }
       : {}),
     rng: seedRng(seed),
   };
@@ -187,6 +204,10 @@ function partDone(s: WhackoonState): WhackoonState {
   );
 }
 
+/** When this player's mallet can swing again. */
+export const restUntil = (s: WhackoonState, seat = 0): number =>
+  s.rests ? (s.rests[seat] ?? 0) : s.malletUntil;
+
 /** Whether something in a can is still up and can be whacked. */
 const live = (m: Mole | null, time: number): m is Mole =>
   !!m && m.bonkedAt === undefined && time < m.until;
@@ -215,11 +236,22 @@ function popOne(s: WhackoonState, rng: RngState): WhackoonState {
   return { ...s, cans, deck };
 }
 
+/** How many can be up, and how often another pops up: a tier's, and more with more players. */
+function pace(s: Pick<WhackoonState, 'tier' | 'slow' | 'players' | 'cans'>) {
+  const t = W.tiers[s.tier];
+  const more = ((s.players ?? 1) - 1) * ONLINE.moreUp;
+  return {
+    minUp: t.minUp + more,
+    maxUp: Math.min(s.cans.length - 1, t.maxUp + more),
+    everySec: (t.everySec * s.slow) / (s.players ?? 1),
+  };
+}
+
 /** Time passes: things duck down, new ones pop up (never fewer than the fewest), and the clock runs. */
 export function tick(s0: WhackoonState, dt: number): WhackoonState {
   // Pass and play: still while the device passes.
   if (s0.over || s0.coop?.wait) return s0;
-  const t = W.tiers[s0.tier];
+  const t = pace(s0);
   const rng = [...s0.rng] as RngState;
   const time = s0.time + dt;
   const timeLeft = s0.timeLeft - dt;
@@ -257,7 +289,7 @@ export function tick(s0: WhackoonState, dt: number): WhackoonState {
   // The rhythm: another now and then, up to the most.
   let nextPop = s.nextPop;
   if (time >= nextPop) {
-    nextPop = time + t.everySec * s.slow;
+    nextPop = time + t.everySec;
     if (upNow(s) < t.maxUp) s = popOne(s, rng);
   }
   return { ...s, nextPop, refillAt };
@@ -267,14 +299,16 @@ export function tick(s0: WhackoonState, dt: number): WhackoonState {
  * A whack at a can. A skunk sprays: a fog over the cans and less time. A
  * raccoon counts for the hiker in its color (everyone done ends it). A done
  * hiker's raccoon does nothing, and the mallet can't swing again for a
- * moment; nothing can be whacked while it's resting.
+ * moment; nothing can be whacked while it's resting. `seat`: online, whose
+ * mallet it is.
  */
 export function whack(
   s: WhackoonState,
   can: number,
+  seat = 0,
 ): { state: WhackoonState; outcome: 'bonk' | 'spray' | 'wasted' | 'empty' } {
   const m = s.cans[can];
-  if (s.over || s.coop?.wait || s.time < s.malletUntil || !live(m ?? null, s.time))
+  if (s.over || s.coop?.wait || s.time < restUntil(s, seat) || !live(m ?? null, s.time))
     return { state: s, outcome: 'empty' };
   const cans = [...s.cans];
   if (m!.kind === 'skunk') {
@@ -295,9 +329,15 @@ export function whack(
   const who = m!.color;
   if (!who) return { state: s, outcome: 'empty' };
   if (isDone(s, who)) {
-    return { state: { ...s, malletUntil: s.time + W.donePauseSec }, outcome: 'wasted' };
+    const until = s.time + W.donePauseSec;
+    return {
+      state: s.rests
+        ? { ...s, rests: { ...s.rests, [seat]: until } }
+        : { ...s, malletUntil: until },
+      outcome: 'wasted',
+    };
   }
-  cans[can] = { ...m!, bonkedAt: s.time };
+  cans[can] = { ...m!, bonkedAt: s.time, ...(s.players ? { by: seat } : {}) };
   const whacks = { ...s.whacks, [who]: (s.whacks[who] ?? 0) + 1 };
   const next = { ...s, cans, whacks };
   // Pass and play: the part's player done skips the rest of their part.
@@ -305,6 +345,17 @@ export function whack(
     return { state: partDone(next), outcome: 'bonk' };
   return { state: { ...next, over: s.order.every((id) => isDone(next, id)) }, outcome: 'bonk' };
 }
+
+/** What a player can do on a board everyone's at (88, section 2). */
+export interface WhackoonAct {
+  can: number;
+}
+export const WHACKOON_SHARED: SharedRules<WhackoonState, WhackoonAct> = {
+  sec: 1 / 120,
+  over: (s) => s.over,
+  step: tick,
+  act: (s, a, seat) => whack(s, a.can, seat).state,
+};
 
 /**
  * Hikers who reached their number pass; the rest fail and lose energy. In

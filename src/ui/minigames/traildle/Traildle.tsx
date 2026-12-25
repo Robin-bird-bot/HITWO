@@ -17,6 +17,9 @@
  * On a phone (63-phone-patch.md, section 13) each sign's ▲, ▼ and digit are
  * [1.5×] bigger, a tap on a sign's top half is ▲ and on its bottom half ▼,
  * and the digit strip moves down under the signs (`guessPlaces`).
+ *
+ * Online (88-minigames-online.md, section 6) every player has their own signs
+ * to guess with, and the count is of their own guesses.
  */
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { mgSfx, useClockTicks } from '../sound';
@@ -25,11 +28,11 @@ import { g } from '../../../minigames/greens';
 import {
   canSubmit,
   digitKnowledge,
+  guessesLeft,
   newTraildle,
-  nextPair,
   result,
-  submit,
   tick,
+  TRAILDLE_RULES,
   type Board,
   type Knowledge,
   type Mark,
@@ -44,6 +47,10 @@ import styles from './Traildle.module.css';
 import { prepNumber } from '../../../minigames/prepare';
 import { useDemoMode } from '../demo';
 import { frameSec, useGameSpeedRef } from '../gameClock';
+import { speedOf } from '../../../minigames/customMods';
+import { waitingFor } from '../../online/onlineWords';
+import { useOnlinePlay, useSeats } from '../onlinePlay';
+import { useShared } from '../useShared';
 import { PHONE } from './phoneTraildle';
 import { usePhoneInput } from '../phone/usePhoneInput';
 import { fromScreen, fromScreenBox } from '../../app/fromScreen';
@@ -64,6 +71,7 @@ export function Traildle({ settings, hikers, seed, onDone, still = false }: Puzz
   const demo = useDemoMode();
   const signsSetting = pickOf(settings, 'signs');
   const timer = pickOf(settings, 'timer');
+  const seats = useSeats();
   const [game, setGame] = useState(() =>
     newTraildle(
       {
@@ -72,24 +80,30 @@ export function Traildle({ settings, hikers, seed, onDone, still = false }: Puzz
         timer: timer === 'on' || timer === 'off' ? timer : 'auto',
         extraGuesses: prepNumber(settings, 'prep.guesses'),
         knockOne: prepNumber(settings, 'prep.knock') > 0,
+        ...(seats ? { seats: [...new Set(Object.values(seats))].sort((a, b) => a - b) } : {}),
       },
       hikers.map((h) => h.id),
       seed,
     ),
   );
+  const shared = useShared(game, setGame, TRAILDLE_RULES, speedOf(settings));
+  const online = useOnlinePlay();
   const [cur, setCur] = useState<(number | null)[]>(() => Array(game.signs).fill(null));
   const [sel, setSel] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
   const sceneRef = useRef<HTMLDivElement>(null);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
-  const playing = game.phase === 'playing' && !still;
+  const ticking = game.phase === 'playing' && !still && !shared.on;
+  const left = guessesLeft(game, shared.me);
+  // Online, a player with no guesses left looks on.
+  const playing = game.phase === 'playing' && !still && left > 0;
   const timed = game.timeLeft !== null;
   useClockTicks(game.timeLeft, game.phase === 'playing' && !still);
 
   // The pair's clock, on the game's clock (Slower Minigames slows it; 56, section 9.7).
   const speed = useGameSpeedRef();
   useEffect(() => {
-    if (!playing || !timed) return;
+    if (!ticking || !timed) return;
     let last = performance.now();
     // real time: it looks at the clock 4 times a second; the seconds it adds are the game's.
     const id = window.setInterval(() => {
@@ -99,7 +113,7 @@ export function Traildle({ settings, hikers, seed, onDone, still = false }: Puzz
       last = now;
     }, 250);
     return () => window.clearInterval(id);
-  }, [playing, timed, speed]);
+  }, [ticking, timed, speed]);
 
   const put = (i: number, digit: number | null, moveOn: boolean) => {
     setCur((c) => c.map((d, k) => (k === i ? digit : d)));
@@ -123,22 +137,33 @@ export function Traildle({ settings, hikers, seed, onDone, still = false }: Puzz
     }
   };
   const enter = () => {
-    if (!canSubmit(game, cur)) return;
-    const next = submit(game, cur);
-    setGame(next);
-    setCur(Array(next.signs).fill(null));
+    if (!playing || !canSubmit(game, cur)) return;
+    shared.act({ k: 'guess', guess: cur });
+    setCur(Array(game.signs).fill(null));
     setSel(0);
   };
-  const goOn = () => {
-    const next = nextPair(game);
-    if (next.phase === 'over') {
-      onDone(result(next));
-      return;
-    }
-    setGame(next);
-    setCur(Array(next.signs).fill(null));
+  const goOn = () => shared.act({ k: 'next' });
+  // A new pair: new signs, all blank.
+  const [pair, setPair] = useState(game.pairIndex);
+  if (pair !== game.pairIndex) {
+    setPair(game.pairIndex);
+    setCur(Array(game.signs).fill(null));
     setSel(0);
-  };
+  }
+  const reported = useRef(false);
+  useEffect(() => {
+    if (game.phase !== 'over' || still || reported.current) return;
+    reported.current = true;
+    onDone(result(game));
+  }, [game, still, onDone]);
+  // Online: whoever's gone gives the rest of their guesses to the others.
+  const give = Object.keys(game.shares ?? {})
+    .map(Number)
+    .find((s) => s !== shared.me && shared.drives(s) && guessesLeft(game, s) > 0);
+  const { act } = shared;
+  useEffect(() => {
+    if (give !== undefined && game.phase === 'playing') act({ k: 'give' }, give);
+  }, [give, game.phase, act]);
 
   // The keyboard: digits, ← →, Backspace, Enter.
   useEffect(() => {
@@ -150,7 +175,7 @@ export function Traildle({ settings, hikers, seed, onDone, still = false }: Puzz
         goOn();
         return;
       }
-      if (game.phase !== 'playing') return;
+      if (!playing) return;
       if (/^[0-9]$/.test(e.key)) typeDigit(Number(e.key));
       else if (e.key === 'ArrowLeft') setSel(Math.max(0, sel - 1));
       else if (e.key === 'ArrowRight') setSel(Math.min(game.signs - 1, sel + 1));
@@ -167,7 +192,14 @@ export function Traildle({ settings, hikers, seed, onDone, still = false }: Puzz
 
   const two = game.boards.length > 1;
   const knowledge = game.boards.map(digitKnowledge);
-  const guessNo = Math.min(game.guessCount + 1, game.guessesAllowed);
+  const mine = game.shares?.[shared.me];
+  const allowed = mine?.of ?? game.guessesAllowed;
+  const guessNo = Math.min((mine?.used ?? game.guessCount) + 1, allowed);
+  // Online, once this player's guesses are gone: who still has some.
+  const others =
+    game.shares && !playing && game.phase === 'playing'
+      ? online!.players.filter((p) => guessesLeft(game, p.seat) > 0).map((p) => p.name)
+      : [];
   // On a phone the signs are bigger and the digit strip moves under them (63, section 13).
   const places = guessPlaces(game.signs, phone.on);
   const big = places.big;
@@ -178,7 +210,7 @@ export function Traildle({ settings, hikers, seed, onDone, still = false }: Puzz
         PAIR {game.pairIndex + 1}/{game.pairs.length}
       </div>
       <div className={`${ui.box} ${styles.top}`} style={{ left: 112, width: 95 }}>
-        GUESS {guessNo} OF {game.guessesAllowed}
+        GUESS {guessNo} OF {allowed}
       </div>
       {game.timeLeft !== null && (
         <div
@@ -301,7 +333,7 @@ export function Traildle({ settings, hikers, seed, onDone, still = false }: Puzz
         ‹ BACK
       </button>
       <p className={`${ui.muted} ${styles.legend}`} style={{ top: places.legendTop }}>
-        Tap a digit, type, or use the arrows. Enter checks.
+        {others.length ? waitingFor(others) : 'Tap a digit, type, or use the arrows. Enter checks.'}
       </p>
       <p
         className={`${ui.muted} ${styles.legend} ${styles.small}`}

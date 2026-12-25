@@ -15,11 +15,14 @@
  *   next hiker goes. A hiker with no lives left is out.
  * - **The end:** when everyone is across or out. A passing challenge: hikers
  *   across move on; hikers out stay back and lose energy.
+ * - **Online** (88-minigames-online.md, section 2): everyone crosses at
+ *   once, each player with their own line in the same traffic (`Parts`).
  */
 import { BALANCE } from '../../config/balance';
 import { int, nextFloat, seedRng } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { passingResult } from '../passing';
+import type { SharedRules } from '../shared';
 import type { MinigameResult, Pay, Tier } from '../types';
 
 const C = BALANCE.minigames.crossing;
@@ -101,6 +104,8 @@ export interface CrossingState {
   x: number;
   row: number;
   hop?: Hop;
+  /** Where they start (the middle, or online each player's own place). */
+  startX: number;
   attemptSec: number;
   attemptLeft: number;
   /** After a hit, the next hiker waits until this time. */
@@ -120,6 +125,8 @@ export interface CrossingOptions {
   /** Prepare (20-challenge-popup.md, section 7): extra lives by hiker, and the share slower the lanes go. */
   extraLives?: Readonly<Record<string, number>>;
   slower?: number;
+  /** Online: where this player's hikers start, so two don't stand on one spot. */
+  startX?: number;
 }
 
 const between = (rng: RngState, [a, b]: readonly [number, number]) => a + nextFloat(rng) * (b - a);
@@ -192,7 +199,7 @@ function makeLane(
 /** Keeps a thing on its lane's loop: from just off the left edge to the far end. */
 const wrap = (x: number, w: number, span: number) => ((((x + w) % span) + span) % span) - w;
 
-const startX = 160;
+const MIDDLE = 160;
 
 export function newCrossing(
   options: CrossingOptions,
@@ -245,8 +252,9 @@ export function newCrossing(
     status: Object.fromEntries(order.map((id, i) => [id, i === 0 ? 'crossing' : 'waiting'])),
     lanes,
     rows: lanes.length + 2,
-    x: startX,
+    x: options.startX ?? MIDDLE,
     row: 0,
+    startX: options.startX ?? MIDDLE,
     attemptSec,
     attemptLeft: attemptSec,
     pauseUntil: 0,
@@ -315,7 +323,7 @@ function hit(s: CrossingState, why: NonNullable<CrossingState['lastHit']>['why']
 /** The next hiker in line steps up at the start (or it's over). */
 function nextUp(s: CrossingState): CrossingState {
   const next = s.line.find((id) => s.status[id] === 'waiting');
-  const base: CrossingState = { ...s, x: startX, row: 0, attemptLeft: s.attemptSec };
+  const base: CrossingState = { ...s, x: s.startX, row: 0, attemptLeft: s.attemptSec };
   delete base.hop;
   if (!next) return { ...base, over: true };
   return { ...base, status: { ...s.status, [next]: 'crossing' } };
@@ -409,3 +417,14 @@ export function result(s: CrossingState): MinigameResult {
   const across = s.order.filter((id) => s.status[id] === 'across');
   return passingResult(s.order, s.tier, across, costs);
 }
+
+/** What a player can do (88, section 2). */
+export interface CrossingAct {
+  hop: Dir;
+}
+export const CROSSING_RULES: SharedRules<CrossingState, CrossingAct> = {
+  sec: 1 / 120,
+  step: tick,
+  act: (s, a) => hop(s, a.hop),
+  over: (s) => s.over,
+};

@@ -24,7 +24,7 @@ describe('88 sections 2 to 6: each game’s way', () => {
     expect(mode('rockClimb')).toBe('each');
     expect(mode('thinIce')).toBe('one');
     // One player at a time, until its own way is built.
-    expect(mode('traildle')).toBe('queue');
+    expect(mode('safari')).toBe('queue');
   });
 
   it('a game without a way is watched', () => {

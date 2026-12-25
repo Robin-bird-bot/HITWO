@@ -83,10 +83,22 @@ export interface MgHike {
 
 /**
  * What goes past the frame, as often as it likes: a hiker's place (88,
- * section 2), how a player's hikers are doing (section 4), a watched game's
- * state (section 5), and a device that came back asking for it (`hello`).
+ * section 2), or a pointer's on a shared puzzle (section 6), how a player's
+ * hikers are doing (section 4), a watched game's state (section 5), what a
+ * player did in a game everyone's in (`act`, to the host only), the host's
+ * word on it (`did`), what its game comes to now and then (`check`), its whole
+ * game (`world`), and a device that's off or just back asking for it (`hello`).
  */
-export const LIVE_KINDS = ['pos', 'marks', 'watch', 'hello'] as const;
+export const LIVE_KINDS = [
+  'pos',
+  'marks',
+  'watch',
+  'act',
+  'did',
+  'check',
+  'world',
+  'hello',
+] as const;
 export type LiveKind = (typeof LIVE_KINDS)[number];
 
 /** The open challenge's own id: the same on every device, and new each time one opens. */

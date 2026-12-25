@@ -123,7 +123,8 @@ export function hikeRoom({
   /** Something mid-game: the host passes a joiner's on to the other joiners. */
   const hearLive = (msg: Extract<Msg, { t: 'mgLive' }>, seat: number) => {
     if (msg.id !== frame?.id) return;
-    if (host) {
+    // (What they did in a shared game is only the host's to hear: it tells everyone in order.)
+    if (host && msg.k !== 'act') {
       session.get().seats.forEach((x, i) => {
         if (x.conn !== null && i !== seat) session.send(i, { ...msg, p: seat });
       });

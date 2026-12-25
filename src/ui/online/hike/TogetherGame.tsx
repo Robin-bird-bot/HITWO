@@ -16,7 +16,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { GameState } from '../../../engine';
 import type { PlayerIndex } from '../../../engine/coop';
 import { needsLineUp } from '../../../minigames/lineup';
-import { hasBot, wayOf } from '../../../minigames/online';
+import { hasBot, showsPointers, wayOf } from '../../../minigames/online';
 import {
   isOpportunityGame,
   type MinigameHiker,
@@ -146,9 +146,11 @@ export function TogetherGame({
     return {
       mode: frame.mode,
       me,
+      host,
       players,
       gone: away,
       late,
+      pointers: showsPointers(info),
       runsAt: startAt + before,
       plays: (id) => {
         const seat = seatOf(id);
@@ -159,7 +161,7 @@ export function TogetherGame({
       hear,
       up: setUp,
     };
-  }, [frame.mode, startAt, players, me, away, late, before, hostUp, host, gone]);
+  }, [frame.mode, startAt, players, me, away, late, before, hostUp, host, gone, info]);
 
   const upSeat = players.find((p) => up !== undefined && p.hikers.includes(up))?.seat ?? null;
   const onUpRef = useRef(onUp);
@@ -195,7 +197,8 @@ export function TogetherGame({
         <DemoContext.Provider value={bot}>
           <PlayStage
             key="one"
-            info={unlined(info)}
+            // Everyone's in it at once, and the count-in says so (a watched one goes by turns).
+            info={wayOf(info) === 'watch' ? unlined(info) : { ...unlined(info), atOnce: true }}
             settings={settings}
             hikers={team(frame.line)}
             seed={mgSeed(frame.id, state.seed)}

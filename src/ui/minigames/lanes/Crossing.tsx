@@ -6,15 +6,16 @@
  * the goal (grass) at the top with a TRAIL sign. One hiker crosses at a
  * time; each press, tap or swipe hops one tile. On a phone
  * (60-phone-controls.md, section 8): a swipe hops that way, a tap hops
- * forward (phoneLanes.ts).
+ * forward (phoneLanes.ts). Online (88-minigames-online.md, section 2)
+ * everyone crosses at once: the others' hikers are see-through.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import {
+  CROSSING_RULES,
   crossingHiker,
   hikerAt,
-  hop,
   newCrossing,
   result,
   tick,
@@ -24,6 +25,8 @@ import {
   type Lane,
   type Thing,
 } from '../../../minigames/crossing/logic';
+import { speedOf } from '../../../minigames/customMods';
+import { mergeResults } from '../../../minigames/mergeResults';
 import { TIER_LABELS } from '../../../minigames/types';
 import { PixelHeart } from '../../icons/PixelHeart';
 import { art as dodgeArt } from '../dodge/parts/drawTypes';
@@ -44,9 +47,13 @@ import { slowerShare } from '../../../minigames/popups/common';
 import { perHikerCounts, prepNumber } from '../../../minigames/prepare';
 import { stripIds } from '../quick/strip';
 import { frameSec, useGameSpeedRef } from '../gameClock';
+import { SEE_THROUGH } from '../onlinePlay';
+import { useParts } from '../useShared';
 
 const C = BALANCE.minigames.crossing;
 const FIXED = 1 / 120;
+/** Online: how far apart the players' hikers start (two tiles). */
+const APART = 2 * C.row;
 const art = (f: string) => asset(`minigames/crossing/${f}`);
 
 /** Each thing's height (the art's), to sit it in its row. */
@@ -76,19 +83,24 @@ export function Crossing({ settings, hikers, seed, onDone, still = false }: Puzz
   const version: CrossingVersion = VERSIONS.some((v) => v.id === picked)
     ? (picked as CrossingVersion)
     : 'road';
-  const [game, setGame] = useState(() =>
-    newCrossing(
-      {
-        version,
-        tier,
-        lives: num(settings.lives),
-        attemptSec: num(settings.time),
-        extraLives: perHikerCounts(settings, 'prep.lives'),
-        slower: slowerShare(prepNumber(settings, 'prep.slower')),
-      },
-      hikers.map((h) => h.id),
-      seed,
-    ),
+  const { game, setGame, playing, peers, all, over, shared } = useParts(
+    (ids, k, of) =>
+      newCrossing(
+        {
+          version,
+          tier,
+          lives: num(settings.lives),
+          attemptSec: num(settings.time),
+          extraLives: perHikerCounts(settings, 'prep.lives'),
+          slower: slowerShare(prepNumber(settings, 'prep.slower')),
+          ...(of > 1 ? { startX: 160 + (k - (of - 1) / 2) * APART } : {}),
+        },
+        ids,
+        seed,
+      ),
+    hikers.map((h) => h.id),
+    CROSSING_RULES,
+    speedOf(settings),
   );
   const sceneRef = useRef<HTMLDivElement>(null);
   const reported = useRef(false);
@@ -96,13 +108,14 @@ export function Crossing({ settings, hikers, seed, onDone, still = false }: Puzz
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
   const info = VERSIONS.find((v) => v.id === game.version) ?? VERSIONS[0]!;
 
-  const running = !still && !game.over;
+  const running = !still && !game.over && playing;
+  const ticking = running && !shared.on;
   // Pass and play (72, section 7.2): the device passes before the other player's hiker.
   useCoopActive(game.over ? undefined : crossingHiker(game));
   // The game's clock: Slower Minigames slows it (56, section 9.7).
   const speed = useGameSpeedRef();
   useEffect(() => {
-    if (!running) return;
+    if (!ticking) return;
     let last = performance.now();
     let spare = 0;
     let frame = requestAnimationFrame(function loop(now) {
@@ -120,7 +133,7 @@ export function Crossing({ settings, hikers, seed, onDone, still = false }: Puzz
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [running, speed]);
+  }, [ticking, speed, setGame]);
 
   // A hit's sound.
   const hitAt = game.lastHit?.at;
@@ -153,15 +166,17 @@ export function Crossing({ settings, hikers, seed, onDone, still = false }: Puzz
   });
 
   useEffect(() => {
-    if (!game.over || still || reported.current) return;
+    if (!over || still || reported.current) return;
     // real time: the pause after the game ends, before the results.
     const id = window.setTimeout(() => {
       reported.current = true;
-      onDone(result(game));
+      onDone(mergeResults(all.map(result)));
     }, 1200);
     return () => window.clearTimeout(id);
-  }, [game, still, onDone]);
+  }, [over, all, still, onDone]);
 
+  // Online, this player's line may be done while the others still cross: the traffic goes on.
+  const world = all.find((g) => !g.over) ?? game;
   // The board, centered between the top HUD and the hint line.
   const rowsPx = game.rows * C.row;
   const top = Math.round(112 - rowsPx / 2);
@@ -171,13 +186,13 @@ export function Crossing({ settings, hikers, seed, onDone, still = false }: Puzz
     enabled: running,
     sceneRef,
     anchor: () => ({ x: at.x, y: rowY(at.row) + 8 }),
-    onDir: (d) => setGame((s) => hop(s, d)),
+    onDir: (d) => shared.act({ hop: d }),
   });
   // Phone mode (60, section 8): a swipe hops that way, a tap hops forward.
   const phone = usePhoneInput(CROSSING_PHONE);
   const touch = usePlayerTouch(sceneRef, phone, running, {
-    onSwipe: (way) => setGame((s) => hop(s, crossingHop({ kind: 'swipe', way }))),
-    onTap: () => setGame((s) => hop(s, crossingHop({ kind: 'tap' }))),
+    onSwipe: (way) => shared.act({ hop: crossingHop({ kind: 'swipe', way }) }),
+    onTap: () => shared.act({ hop: crossingHop({ kind: 'tap' }) }),
   });
   const hint = usePhoneHintLine(
     phone,
@@ -185,15 +200,15 @@ export function Crossing({ settings, hikers, seed, onDone, still = false }: Puzz
     CROSSING_PHONE.hint!,
   );
 
-  const water = Math.floor(game.time / 0.5) % 2 === 0 ? 'tile-water-1.png' : 'tile-water-2.png';
+  const water = Math.floor(world.time / 0.5) % 2 === 0 ? 'tile-water-1.png' : 'tile-water-2.png';
   const rowTile = (lane: Lane | undefined, k: number) => {
     if (!lane) return 'tile-grass.png';
     if (lane.kind === 'river') return water;
     if (lane.kind === 'bank') return 'tile-bank.png';
     if (lane.kind === 'critter') return 'tile-grass.png';
-    return game.lanes[k - 1]?.kind === 'road' ? 'tile-road-line.png' : 'tile-road.png';
+    return world.lanes[k - 1]?.kind === 'road' ? 'tile-road-line.png' : 'tile-road.png';
   };
-  const walking = Math.floor(game.time / 0.2) % 2 === 0 ? 1 : 2;
+  const walking = Math.floor(world.time / 0.2) % 2 === 0 ? 1 : 2;
 
   const drawThing = (lane: Lane, th: Thing, y: number, key: string) => {
     const flip = lane.dir < 0 ? styles.flip : '';
@@ -202,7 +217,7 @@ export function Crossing({ settings, hikers, seed, onDone, still = false }: Puzz
       return Array.from({ length: n }, (_, i) => {
         const file =
           th.kind === 'turtles'
-            ? `turtle-${turtleState(th, game.time)}.png`
+            ? `turtle-${turtleState(th, world.time)}.png`
             : i === 0
               ? 'log-left.png'
               : i === n - 1
@@ -238,8 +253,10 @@ export function Crossing({ settings, hikers, seed, onDone, still = false }: Puzz
   };
 
   const who = crossingHiker(game);
-  const waiting = game.line.filter((id) => game.status[id] === 'waiting');
-  const across = game.order.filter((id) => game.status[id] === 'across');
+  const waiting = all.flatMap((g) => g.line.filter((id) => g.status[id] === 'waiting'));
+  const across = all.flatMap((g) => g.order.filter((id) => g.status[id] === 'across'));
+  /** Whose copy a hiker's in. */
+  const partOf = (id: string) => all.find((g) => g.order.includes(id)) ?? game;
   const recentHit = game.lastHit && game.time - game.lastHit.at < 0.6 ? game.lastHit : null;
 
   return (
@@ -258,7 +275,7 @@ export function Crossing({ settings, hikers, seed, onDone, still = false }: Puzz
             className={styles.row}
             style={{
               top: rowY(row),
-              backgroundImage: `url(${art(rowTile(game.lanes[row - 1], row - 1))})`,
+              backgroundImage: `url(${art(rowTile(world.lanes[row - 1], row - 1))})`,
             }}
           />
         ))}
@@ -270,7 +287,7 @@ export function Crossing({ settings, hikers, seed, onDone, still = false }: Puzz
         </span>
 
         {/* What's in the lanes. */}
-        {game.lanes.map((lane, k) =>
+        {world.lanes.map((lane, k) =>
           lane.things.map((th, j) => drawThing(lane, th, rowY(k + 1), `${k}-${j}`)),
         )}
 
@@ -295,6 +312,22 @@ export function Crossing({ settings, hikers, seed, onDone, still = false }: Puzz
             style={{ left: 304 - k * 12, top: rowY(game.rows - 1) + 2 }}
           />
         ))}
+        {peers.map(({ game: g, seat }) => {
+          const id = crossingHiker(g);
+          if (!id) return null;
+          const p = hikerAt(g);
+          return (
+            <img
+              key={seat}
+              className={`${ui.sprite} ${styles.hiker}`}
+              data-hop={g.hop ? '' : undefined}
+              src={tints[byId(id).color] ?? dodgeArt('person.png')}
+              alt={`${byId(id).name} crossing`}
+              draggable={false}
+              style={{ left: p.x - 5, top: rowY(p.row) + 2, opacity: SEE_THROUGH }}
+            />
+          );
+        })}
         {who && (
           <img
             className={`${ui.sprite} ${styles.hiker}`}
@@ -330,17 +363,17 @@ export function Crossing({ settings, hikers, seed, onDone, still = false }: Puzz
         <div className={`${ui.box} ${hud.panel}`}>
           <span className={styles.slots}>
             {/* The hiker crossing now leads (50, section 2). */}
-            {stripIds(game.order, who).map((id) => (
+            {[...stripIds(game.order, who), ...peers.flatMap((p) => p.game.order)].map((id) => (
               <span
                 key={id}
                 className={styles.slot}
-                data-active={(id === who && running) || undefined}
-                data-out={game.status[id] === 'out' || undefined}
+                data-active={(!still && crossingHiker(partOf(id)) === id) || undefined}
+                data-out={partOf(id).status[id] === 'out' || undefined}
               >
                 <img
                   className={ui.sprite}
                   src={
-                    (game.status[id] === 'out' ? tints[outKey(byId(id).color)] : undefined) ??
+                    (partOf(id).status[id] === 'out' ? tints[outKey(byId(id).color)] : undefined) ??
                     tints[byId(id).color] ??
                     dodgeArt('person.png')
                   }
@@ -350,14 +383,14 @@ export function Crossing({ settings, hikers, seed, onDone, still = false }: Puzz
                 <span className={styles.slotName}>
                   {byId(id).name.toUpperCase()}{' '}
                   <span className={styles.hearts}>
-                    {Array.from({ length: game.startLives[id] ?? game.maxLives }, (_, i) => (
-                      <span key={i} data-lit={i < (game.lives[id] ?? 0) || undefined}>
+                    {Array.from({ length: partOf(id).startLives[id] ?? game.maxLives }, (_, i) => (
+                      <span key={i} data-lit={i < (partOf(id).lives[id] ?? 0) || undefined}>
                         <PixelHeart flat />
                       </span>
                     ))}
                   </span>
                 </span>
-                <span className={styles.slotState}>{STATE_WORD[game.status[id]!]}</span>
+                <span className={styles.slotState}>{STATE_WORD[partOf(id).status[id]!]}</span>
               </span>
             ))}
           </span>

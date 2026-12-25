@@ -10,14 +10,25 @@
  *
  * On a phone (60-phone-controls.md, section 8.9): SNEAK in the right strip,
  * or a finger held anywhere on the game, is the same hold.
+ *
+ * Online (88-minigames-online.md, section 3) every player's hiker sneaks at
+ * once past the one bear; the others' are see-through.
  */
 import { TIER_LABELS } from '../../../minigames/types';
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import {
   newSleepingBear,
   result,
+  SLEEPING_BEAR_RULES,
+  sneakers,
   tick,
   type HikerStatus,
 } from '../../../minigames/sleepingBear/logic';
@@ -38,6 +49,9 @@ import { sleepingBearBot } from '../../../minigames/sleepingBear/bot';
 import { useDemoBot, useDemoMode } from '../demo';
 import { useCoopActive } from '../coopPlay';
 import { frameSec, useCountingIn, useGameSpeedRef } from '../gameClock';
+import { speedOf } from '../../../minigames/customMods';
+import { SEE_THROUGH, useSeats } from '../onlinePlay';
+import { useSeatBots, useShared } from '../useShared';
 
 const SB = BALANCE.minigames.sleepingBear;
 const FIXED = 1 / 120;
@@ -64,6 +78,7 @@ export function SleepingBear({ settings, hikers, seed, onDone, still = false }: 
   const snake = settings.skin === 'rattlesnake';
   const who = snake ? 'snake' : 'bear';
   const fake = pickOf(settings, 'fakeOuts');
+  const seats = useSeats();
   const [game, setGame] = useState(() =>
     newSleepingBear(
       {
@@ -71,12 +86,24 @@ export function SleepingBear({ settings, hikers, seed, onDone, still = false }: 
         fakeOuts: fake === 'on' || fake === 'off' ? fake : 'auto',
         quiet: slowerShare(prepNumber(settings, 'prep.quiet')),
         extraSec: prepNumber(settings, 'prep.extraSec'),
+        ...(seats ? { seats } : {}),
       },
       hikers.map((h) => h.id),
       seed,
     ),
   );
+  const shared = useShared(game, setGame, SLEEPING_BEAR_RULES, speedOf(settings));
   const holding = useRef(false);
+  const { on: together, act } = shared;
+  /** The button goes down or up: online, everyone hears. */
+  const hold = useCallback(
+    (down: boolean) => {
+      if (holding.current === down) return;
+      holding.current = down;
+      if (together) act({ hold: down });
+    },
+    [together, act],
+  );
   const reported = useRef(false);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
   const tints = useTintedArt(
@@ -88,13 +115,14 @@ export function SleepingBear({ settings, hikers, seed, onDone, still = false }: 
 
   // The game loop: fixed steps, as fast as the screen draws.
   const running = !still && !game.over;
+  const ticking = running && !together;
   // Pass and play (72, section 7.2): the device passes before the other player's hiker.
-  useCoopActive(game.over ? undefined : game.order[game.current]);
+  useCoopActive(game.over || together ? undefined : game.order[game.current]);
   const demo = useDemoMode();
   // The game's clock: Slower Minigames slows it (56, section 9.7).
   const speed = useGameSpeedRef();
   useEffect(() => {
-    if (!running) return;
+    if (!ticking) return;
     let last = performance.now();
     let spare = 0;
     let frame = requestAnimationFrame(function loop(now) {
@@ -113,7 +141,7 @@ export function SleepingBear({ settings, hikers, seed, onDone, still = false }: 
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [running, speed]);
+  }, [ticking, speed]);
 
   // The bear roars.
   const roaring = game.bear === 'roar';
@@ -147,13 +175,13 @@ export function SleepingBear({ settings, hikers, seed, onDone, still = false }: 
     const onDown = (e: KeyboardEvent) => {
       if (e.key !== ' ') return;
       e.preventDefault();
-      holding.current = true;
+      hold(true);
     };
     const onUp = (e: KeyboardEvent) => {
       if (e.key !== ' ') return;
-      holding.current = false;
+      hold(false);
     };
-    const blur = () => (holding.current = false);
+    const blur = () => hold(false);
     window.addEventListener('keydown', onDown);
     window.addEventListener('keyup', onUp);
     window.addEventListener('blur', blur);
@@ -162,20 +190,16 @@ export function SleepingBear({ settings, hikers, seed, onDone, still = false }: 
       window.removeEventListener('keyup', onUp);
       window.removeEventListener('blur', blur);
     };
-  }, [still, demo, counting]);
+  }, [still, demo, counting, hold]);
   const onDown = (e: ReactPointerEvent) => {
     e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    holding.current = true;
+    hold(true);
   };
-  const onUp = () => {
-    holding.current = false;
-  };
+  const onUp = () => hold(false);
   // A phone: the SNEAK button or a finger anywhere is one hold (section 8.9).
   const phone = usePhoneInput(SLEEPING_BEAR_PHONE);
-  const holdAnywhere = useHoldAnywhere(phone, 'sneak', running, (held) => {
-    holding.current = held;
-  });
+  const holdAnywhere = useHoldAnywhere(phone, 'sneak', running, hold);
   // The pop-up's demo: SNEAK lights while the bot holds.
   useEffect(() => {
     phone.mirror('sneak', demo && running && holding.current);
@@ -191,8 +215,8 @@ export function SleepingBear({ settings, hikers, seed, onDone, still = false }: 
         : game.bear === 'awake'
           ? `${who}-awake.png`
           : `${who}-roar.png`;
-  const current = game.order[game.current];
-  const step = game.moving ? 1 + (Math.floor(game.time / 0.15) % 2) : 0;
+  const onPath = sneakers(game);
+  const step = 1 + (Math.floor(game.time / 0.15) % 2);
   const waiting = game.order.filter((id) => game.status[id] === 'waiting');
   const across = game.order.filter((id) => game.status[id] === 'across');
   const hint = game.over
@@ -208,6 +232,11 @@ export function SleepingBear({ settings, hikers, seed, onDone, still = false }: 
   // The pop-up's demo: the bot holds and lets go.
   useDemoBot(demo && running, game, sleepingBearBot, (h) => {
     holding.current = h;
+  });
+  // Online, it also plays for someone who's gone.
+  useSeatBots(shared, game, game.over, (g, seat, mem, rng, time) => {
+    const down = sleepingBearBot(g, mem, rng, time);
+    return down === g.runs?.[seat]?.holding ? null : { hold: down };
   });
   return (
     <PixelScreen measure={!still}>
@@ -258,15 +287,20 @@ export function SleepingBear({ settings, hikers, seed, onDone, still = false }: 
             style={{ left: Math.max(0, START_X - 2 - k * 6), top: WALK_Y }}
           />
         ))}
-        {current && game.status[current] === 'sneaking' && (
+        {onPath.map(({ id, seat, pos, moving }) => (
           <img
+            key={id}
             className={`${ui.sprite} ${styles.hiker}`}
-            src={hikerArt(step, byId(current).color)}
-            alt={`${byId(current).name} sneaking`}
+            src={hikerArt(moving ? step : 0, byId(id).color)}
+            alt={`${byId(id).name} sneaking`}
             draggable={false}
-            style={{ left: START_X + game.pos, top: WALK_Y }}
+            style={{
+              left: START_X + pos,
+              top: WALK_Y,
+              ...(together && seat !== shared.me ? { opacity: SEE_THROUGH } : { zIndex: 1 }),
+            }}
           />
-        )}
+        ))}
         {across.map((id, k) => (
           <img
             key={id}
