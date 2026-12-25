@@ -196,6 +196,7 @@ One rule line, first under How to play, tagged `TOGETHER` (Claude's words, in `s
 | Game | Line |
 | --- | --- |
 | Side by side | Everyone plays at once, each with their own hikers. |
+| One map (96, section 1) | Everyone plays at once on the same map. The others show faintly. |
 | Watched | You play your own hikers' turns, and watch the others'. |
 | Dodge | Each player has a hiker in the box, all at once. |
 | Crossing | Each player crosses with a hiker of their own, all at once. |
