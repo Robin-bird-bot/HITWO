@@ -5,8 +5,9 @@
  * out at the edges, and gates whose buttons everyone can reach.
  */
 import { BALANCE } from '../../../config/balance';
-import { nextFloat, seedRng, shuffle } from '../../../engine/rng';
+import { nextFloat, seedRng } from '../../../engine/rng';
 import type { Tier } from '../../types';
+import { asRows, distances, growMaze, isPath, nextTo, type Grid } from '../grid';
 import type { Spot } from '../walk';
 
 const BT = BALANCE.coopGames.buildTent;
@@ -30,11 +31,7 @@ export interface Gate extends Spot {
   by: number;
   color: number;
 }
-export interface TentMap {
-  w: number;
-  h: number;
-  /** Rows of '#' (hedge) and '.' (path). */
-  rows: readonly string[];
+export interface TentMap extends Grid {
   /** The middle of camp, a 5 × 5 clearing. */
   camp: Spot;
   pieces: readonly (Spot & { kind: Piece })[];
@@ -44,42 +41,11 @@ export interface TentMap {
   walk: number;
 }
 
-const WAYS = [
-  [0, -1],
-  [1, 0],
-  [0, 1],
-  [-1, 0],
-] as const;
 /** Camp's reach from its middle, in tiles. */
 const CAMP = 2;
 
-export const isPath = (m: Pick<TentMap, 'rows'>, x: number, y: number): boolean =>
-  m.rows[y]?.[x] === '.';
 export const inCamp = (m: Pick<TentMap, 'camp'>, x: number, y: number): boolean =>
   Math.abs(x - m.camp.x) <= CAMP && Math.abs(y - m.camp.y) <= CAMP;
-export const nextTo = (m: Pick<TentMap, 'rows'>, x: number, y: number): Spot[] =>
-  WAYS.map(([dx, dy]) => ({ x: x + dx, y: y + dy })).filter((p) => isPath(m, p.x, p.y));
-
-/** Steps from the nearest of `from` to every tile (-1: no way there). */
-export function distances(
-  m: Pick<TentMap, 'rows' | 'w' | 'h'>,
-  from: readonly Spot[],
-  shut: (x: number, y: number) => boolean = () => false,
-): number[][] {
-  const dist = Array.from({ length: m.h }, () => Array<number>(m.w).fill(-1));
-  const queue = [...from];
-  for (const p of queue) dist[p.y]![p.x] = 0;
-  for (let i = 0; i < queue.length; i++) {
-    const p = queue[i]!;
-    for (const n of nextTo(m, p.x, p.y)) {
-      if (dist[n.y]![n.x]! >= 0 || shut(n.x, n.y)) continue;
-      dist[n.y]![n.x] = dist[p.y]![p.x]! + 1;
-      queue.push(n);
-    }
-  }
-  return dist;
-}
-
 /** Every tile of camp. */
 const campTiles = (camp: Spot): Spot[] => {
   const out: Spot[] = [];
@@ -126,33 +92,14 @@ export function tryMaze(tier: Tier, players: number, seed: number): TentMap {
   const r = seedRng(seed);
   const cols = t.cols + (players > 2 ? BT.more.cells : 0);
   const rowsN = t.rows + (players > 2 ? BT.more.cells : 0);
-  const w = 2 * cols + 1;
-  const h = 2 * rowsN + 1;
-  const open = Array.from({ length: h }, () => Array<boolean>(w).fill(false));
   const cx = Math.floor(cols / 2);
   const cy = Math.floor(rowsN / 2);
 
-  // ── Grown out from the middle: every hedge is cut once, so there's one way anywhere ──
-  const stack: Spot[] = [{ x: cx, y: cy }];
-  open[2 * cy + 1]![2 * cx + 1] = true;
-  while (stack.length) {
-    const { x, y } = stack[stack.length - 1]!;
-    const way = shuffle(r, WAYS).find(([dx, dy]) => {
-      const [nx, ny] = [x + dx, y + dy];
-      return nx >= 0 && ny >= 0 && nx < cols && ny < rowsN && !open[2 * ny + 1]![2 * nx + 1];
-    });
-    if (!way) {
-      stack.pop();
-      continue;
-    }
-    const [dx, dy] = way;
-    open[2 * y + 1 + dy]![2 * x + 1 + dx] = true;
-    open[2 * (y + dy) + 1]![2 * (x + dx) + 1] = true;
-    stack.push({ x: x + dx, y: y + dy });
-  }
+  const open = growMaze(r, cols, rowsN, { x: cx, y: cy });
   const camp = { x: 2 * cx + 1, y: 2 * cy + 1 };
   for (const p of campTiles(camp)) open[p.y]![p.x] = true;
-  const m = { w, h, camp, rows: open.map((row) => row.map((o) => (o ? '.' : '#')).join('')) };
+  const [w, h] = [2 * cols + 1, 2 * rowsN + 1];
+  const m = { w, h, camp, rows: asRows(open) };
 
   const dist = distances(m, campTiles(camp));
   const paths: Spot[] = [];

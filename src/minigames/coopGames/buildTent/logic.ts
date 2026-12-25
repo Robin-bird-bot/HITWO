@@ -16,16 +16,8 @@ import type { RngState } from '../../../engine/types';
 import { numOr, prep } from '../../popups/common';
 import type { MinigameSettings, Tier } from '../../types';
 import type { CoopRules } from '../frame';
-import {
-  inCamp,
-  isPath,
-  makeMaze,
-  mazeSec,
-  nextTo,
-  type Gate,
-  type Piece,
-  type TentMap,
-} from './maze';
+import { isPath, nextTo } from '../grid';
+import { inCamp, makeMaze, mazeSec, type Gate, type Piece, type TentMap } from './maze';
 import {
   placeNow,
   samePlace as on,

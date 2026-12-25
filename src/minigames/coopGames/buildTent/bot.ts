@@ -14,7 +14,8 @@ import { BALANCE } from '../../../config/balance';
 import type { CoopBot } from '../frame';
 import { STEP, type Spot, type Way } from '../walk';
 import { canEnter, isLight, type TentAct, type TentState } from './logic';
-import { distances, gateFor, inCamp, reachOf, type Reach, type TentMap } from './maze';
+import { distances } from '../grid';
+import { gateFor, inCamp, reachOf, type Reach, type TentMap } from './maze';
 
 const { bot: BOT } = BALANCE.coopGames.buildTent;
 

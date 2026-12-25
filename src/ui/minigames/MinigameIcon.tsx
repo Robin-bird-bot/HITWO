@@ -45,6 +45,13 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
       <path d="M10 8l-3 3M14 8l3 3" />
     </>
   ),
+  // A maze's walls (Lost in the Maze).
+  lostMaze: (
+    <>
+      <path d="M3 3h18v18H7M3 21V7h10v4" />
+      <path d="M7 17V11h6M17 7v10h-6v-2" />
+    </>
+  ),
   // A basket on a line (Supply Line).
   supplyLine: (
     <>

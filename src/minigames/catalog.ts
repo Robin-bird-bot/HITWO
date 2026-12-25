@@ -2851,6 +2851,20 @@ export const COOP_GAMES: readonly MinigameInfo[] = [
           ? ['UP', 'DOWN', 'LEFT AND RIGHT']
           : ['UP', 'DOWN', 'LEFT', 'RIGHT'],
   },
+  {
+    id: 'lostMaze',
+    name: 'Lost in the Maze',
+    baseGame: 'Murky Maze',
+    category: 'together',
+    coop: 'together',
+    players: [COOP_PLAYERS_MIN, COOP_PLAYERS_MAX],
+    online: 'live',
+    description:
+      'A foggy hedge maze at dusk, and everyone starts at a different gate. Holler, and find each other.',
+    status: 'ready',
+    countIn: true,
+    settings: [TIER, HIKERS],
+  },
 ];
 
 /** The testing tab's list: each category with its games, in order (empty ones left out). */

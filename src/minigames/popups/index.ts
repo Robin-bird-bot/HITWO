@@ -82,6 +82,7 @@ import {
 import {
   BUILD_TENT_POPUP,
   SORT_RESOURCE_POPUP,
+  LOST_MAZE_POPUP,
   SUPPLY_LINE_POPUP,
   TRAIL_CREW_POPUP,
 } from './coopGames';
@@ -106,6 +107,7 @@ export const POPUPS: Readonly<Record<string, GamePopup>> = {
   buildTent: BUILD_TENT_POPUP,
   trailCrew: TRAIL_CREW_POPUP,
   supplyLine: SUPPLY_LINE_POPUP,
+  lostMaze: LOST_MAZE_POPUP,
   cairnStacker: CAIRN_STACKER_POPUP,
   raccoonCards: RACCOON_CARDS_POPUP,
   cocoaCounter: COCOA_COUNTER_POPUP,
