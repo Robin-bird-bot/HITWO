@@ -38,4 +38,10 @@ export const COOP_CARDS: readonly ChallengeDef[] = [
     penalty: [P.random],
     penaltyText: 'If failed: lose {x} random resources.',
   }),
+  coop({
+    name: 'Build-a-Tent',
+    game: 'buildTent',
+    penalty: [P.energy],
+    penaltyText: 'If failed: lose {x} Energy.',
+  }),
 ];

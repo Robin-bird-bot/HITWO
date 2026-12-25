@@ -1,0 +1,120 @@
+/* Build-a-Tent, in scene units (320 × 240): the maze, the pieces and everyone's hands. */
+
+.maze {
+  position: absolute;
+  object-fit: contain;
+  background: #111a10;
+  image-rendering: pixelated;
+}
+
+.pieces,
+.hands {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pieces {
+  top: 212.5px;
+}
+
+.pieces li {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  box-sizing: border-box;
+  max-width: 62px;
+  height: 14px;
+  border: 0.75px solid #6a7e51;
+  border-radius: 1.5px;
+  background: #1d2918;
+  color: #a0b37d;
+  font-family: var(--font-pixel);
+  font-size: 5.5px;
+  line-height: 0.95;
+  letter-spacing: 0;
+}
+
+.pieces svg {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 1px;
+  background: #6a7e51;
+}
+
+/* In someone's hands: in their color. */
+.pieces li[data-at='held'] {
+  border-color: var(--c);
+  box-shadow: inset 0 0 0 0.75px var(--c);
+  color: #d3dfaf;
+}
+
+.pieces li[data-at='held'] svg,
+.pieces li[data-at='tent'] svg {
+  background: #a0b37d;
+}
+
+/* Up at camp. */
+.pieces li[data-at='tent'] {
+  border-color: #3c4e2f;
+  background: #d3dfaf;
+  color: #1d2918;
+}
+
+.hands {
+  top: 228px;
+}
+
+.hands li {
+  gap: 3px;
+  height: 10px;
+  padding: 0 4px;
+  font-size: 5.2px;
+  letter-spacing: 0;
+  box-shadow: none;
+}
+
+.hands li[data-you] {
+  border-color: var(--c);
+}
+
+.hands i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.hands span {
+  color: #a0b37d;
+}
+
+.lost {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: 228.5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 10px;
+  color: #1d2918;
+  font-family: var(--font-body);
+  font-size: 6px;
+}
+
+.lost b {
+  font-family: var(--font-pixel);
+  font-size: 7px;
+  font-weight: 400;
+}
