@@ -68,4 +68,10 @@ export const COOP_CARDS: readonly ChallengeDef[] = [
     penalty: [P.energy],
     penaltyText: 'If failed: lose {x} Energy.',
   }),
+  coop({
+    name: 'Canoe Carry',
+    game: 'canoeCarry',
+    penalty: [P.energy],
+    penaltyText: 'If failed: lose {x} Energy.',
+  }),
 ];

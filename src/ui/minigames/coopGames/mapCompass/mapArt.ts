@@ -7,8 +7,6 @@ import type { MarkKind } from '../../../../minigames/coopGames/mapCompass/forest
 import { g, RED } from '../../../../minigames/greens';
 import { blob, line, px, type Paint } from '../pixelCanvas';
 
-const SHADE = 'rgba(17, 26, 16, 0.35)';
-
 /** One pine, its tip at (x, y). */
 function pine(c: Paint, x: number, y: number): void {
   for (let j = 0; j < 14; j++) {
@@ -123,21 +121,6 @@ export function drawDeer(c: Paint, x: number, y: number): void {
   px(c, x - 1, y - 9, 2, 2, g(4));
   px(c, x - 2, y - 13, 1, 3, g(1));
   px(c, x + 1, y - 13, 1, 3, g(1));
-}
-
-/** A round tree, its middle at (x, y). */
-export function drawTree(c: Paint, x: number, y: number, r: number): void {
-  px(c, x - r + 2, y + r - 1, r * 2, 3, SHADE);
-  blob(c, x, y, r, r, { o: g(1), f: g(3), s: g(2), h: g(4) });
-  for (let k = 0; k < r; k++)
-    px(
-      c,
-      x - r + 2 + ((k * 7) % (r * 2 - 3)),
-      y - r + 3 + ((k * 5) % (r * 2 - 4)),
-      2,
-      1,
-      k % 2 ? g(4) : g(2),
-    );
 }
 
 /** The flag, its pole's foot at (x, y). */
