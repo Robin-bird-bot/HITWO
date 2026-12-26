@@ -1,0 +1,123 @@
+/* The big DONE (97-co-op-changes.md, section 3.1). Stage pixels. */
+.big {
+  position: absolute;
+  left: 50%;
+  /* Above the map tools along the bottom, where the next step's button goes. */
+  bottom: 96px;
+  z-index: calc(var(--layer-map-ui) + 6);
+  box-sizing: border-box;
+  min-width: 360px;
+  height: 84px;
+  padding: 0 28px;
+  border: none;
+  border-radius: 14px;
+  background: var(--gold);
+  color: var(--ink);
+  box-shadow:
+    0 6px 0 #9a6f1e,
+    0 10px 26px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  translate: -50% 0;
+  animation:
+    bigIn 0.4s cubic-bezier(0.3, 1.5, 0.5, 1) both,
+    bigLift 1.1s ease-in-out 0.6s infinite;
+}
+
+.big b {
+  font-family: var(--font-pixel);
+  font-weight: normal;
+  font-size: 34px;
+  letter-spacing: 0.06em;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+/* DONE · MOM'S TURN. */
+.big[data-long] b {
+  font-size: 26px;
+  letter-spacing: 0.04em;
+}
+
+.big small {
+  font-size: 15px;
+}
+
+.big:hover {
+  background: #f0c05f;
+}
+
+.big:active {
+  box-shadow: 0 2px 0 #9a6f1e;
+}
+
+/* The glow: a line that grows out from its edge as it lifts, and fades. */
+.big::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  border: 3px solid var(--gold);
+  border-radius: 22px;
+  pointer-events: none;
+  animation: bigGlow 1.1s ease-in-out 0.6s infinite both;
+}
+
+@keyframes bigIn {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.7);
+  }
+}
+
+@keyframes bigLift {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes bigGlow {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.98);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.015);
+  }
+}
+
+/* The phone layout: 64 tall, between the party strip and END's column, over the bottom row. */
+.big[data-phone] {
+  left: 122px;
+  right: 228px;
+  bottom: 68px;
+  min-width: 0;
+  height: 64px;
+  flex-direction: row;
+  gap: 14px;
+  translate: none;
+}
+
+.big[data-phone] b {
+  font-size: 28px;
+}
+
+.big[data-phone][data-long] b {
+  font-size: 22px;
+}
+
+.big[data-phone] small {
+  font-size: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .big,
+  .big::after {
+    animation: none;
+  }
+}

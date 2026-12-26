@@ -3,10 +3,13 @@
  * 6), where the End phase button is: DONE says this player has finished
  * planning, who it waits for once pressed, and takes itself back when pressed
  * again. END, above it, ends the phase once every player has pressed it.
+ * With nothing left to do, it's the big one at the bottom middle instead
+ * (`data-ready`; BigDoneButton, 97-co-op-changes.md, section 3.1).
  */
 import { useContext } from 'react';
 import type { GameState } from '../../../engine';
-import { doneLook, freeHikers, planningNow } from '../trail';
+import { EVERYONE_IS_SET, onlineReady } from '../../game/bigDone';
+import { doneLook, freeHikers } from '../trail';
 import { OnlineHikeContext } from './context';
 import { meOf } from '../translate';
 import styles from './onlineHike.module.css';
@@ -14,7 +17,7 @@ import styles from './onlineHike.module.css';
 /** `Ellie hasn’t acted`, `2 hikers haven’t acted`, as the End button has it. */
 function freeLine(state: GameState): string {
   const free = freeHikers(state);
-  if (!free.length) return 'Everyone is set';
+  if (!free.length) return EVERYONE_IS_SET;
   return free.length === 1
     ? `${free[0]!.name} hasn’t acted`
     : `${free.length} hikers haven’t acted`;
@@ -42,7 +45,7 @@ export function DoneButtons({ state, onDone }: { state: GameState; onDone(): voi
         className={styles.done}
         data-done-button=""
         data-pressed={look.pressed || undefined}
-        data-ready={(planningNow(state) && !freeHikers(state).length) || undefined}
+        data-ready={onlineReady(state) || undefined}
         aria-pressed={look.pressed}
         disabled={look.off}
         data-sound={look.pressed ? 'cancel' : 'ui.endPhase'}

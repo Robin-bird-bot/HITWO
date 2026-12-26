@@ -6,6 +6,7 @@
 import type { ComponentProps, CSSProperties, ReactNode } from 'react';
 import type { GameState, Hiker } from '../../engine';
 import type { EncounterButtons } from '../game/EncounterButtons';
+import type { BigDoneButton } from '../game/BigDoneButton';
 import type { NextStepButton } from '../game/NextStepButton';
 import type { MapControls } from '../map/MapControls';
 import type { Point } from '../map/mapLayout';
@@ -46,6 +47,8 @@ export interface PhoneHikeProps {
   centerOf(tileId: string): Point;
   /** The next step (READ THE INFOBOARD →…), when the game screen shows it. */
   next: Omit<ComponentProps<typeof NextStepButton>, 'phone'> | null;
+  /** A co-op player with nothing left: the big DONE (97-co-op-changes.md, section 3.1). */
+  done: Omit<ComponentProps<typeof BigDoneButton>, 'phone'> | null;
   /** The encounter buttons for the selected hiker, when the game screen shows them. */
   encounters: Omit<ComponentProps<typeof EncounterButtons>, 'phone'> | null;
   /** Black Diamond's party injuries, as an extra chip (null without the rule). */

@@ -39,7 +39,7 @@ describe('a practice’s end screen', () => {
     expect(said).toContain('|PRACTICE FAILED|');
     expect(said).toContain('|PRACTICE · NOTHING COUNTS|');
     expect(said).toContain('|PRACTICE AGAIN|BACK TO PREPARE|');
-    expect(said).not.toContain('TAP TO CONTINUE');
+    expect(said).not.toContain('CONTINUE');
     expect(said).not.toContain('CHALLENGE');
     expect(said).not.toContain('CHOP TREE');
   });
@@ -91,7 +91,7 @@ describe('a practice’s end screen', () => {
       ),
     );
     expect(said).toContain('|CHALLENGE FAILED|CHOP TREE · TIER II|');
-    expect(said).toContain('TAP TO CONTINUE');
+    expect(said).toContain('CONTINUE');
     expect(said).not.toContain('PRACTICE');
   });
 });

@@ -5551,8 +5551,12 @@ export const BALANCE = {
    * skip it); on the phone stage its window is `phoneScale` of the computer's
    * (about [0.6]). A `time` minigame's parts (section 7.3): each rounded to
    * `partRoundSec` ([0.5] s) and at least `minPartSec` ([5] s).
+   * `turnWaits`: a turn whose hikers have all acted waits for the big
+   * DONE · {NEXT}'S TURN (97-co-op-changes.md, section 3.1). TODO(wyatt):
+   * false passes the turn on by itself, as it did before.
    */
   coop: {
+    turnWaits: true as boolean,
     handoffKeyDelaySec: 0.5,
     phoneScale: 0.6,
     partRoundSec: 0.5,
@@ -6536,7 +6540,7 @@ export const BALANCE = {
      * The end screen every minigame shares (16-challenge-end-screen.md).
      * TODO(wyatt): every number is a first guess.
      * - The title sits this far down, this big; it flashes on and off this
-     *   long for this long once the screen is in. TAP TO CONTINUE takes
+     *   long for this long once the screen is in. CONTINUE takes
      *   input this long after that. Rows start here, this far apart.
      * - Passing: the clock wipe takes this long. Reduced motion: a crossfade.
      * - Failing: drips this wide start this far apart and cover the screen
@@ -6551,7 +6555,13 @@ export const BALANCE = {
       rowsTop: 86,
       rowGap: 22,
       tileY: 172,
-      tapY: 216,
+      /**
+       * CONTINUE (97-co-op-changes.md, section 3.2), in scene units: [300] × [64]
+       * stage px is [100] × [21]. A phone's is bigger, for a thumb.
+       * TODO(wyatt): the phone's 128 × 31, Claude's call.
+       */
+      button: { width: 100, height: 21, bottom: 14 },
+      phoneButton: { width: 128, height: 31, bottom: 8 },
       wipeSec: 0.8,
       fadeSec: 0.3,
       drips: {
@@ -12887,6 +12897,17 @@ export const BALANCE = {
      * The UI overhaul (35-ui-overhaul.md). Sizes are stage pixels (the
      * prototype's 1440 × 900 numbers times 10/9).
      */
+    /**
+     * The big DONE at the bottom middle once a co-op player has nothing left
+     * to do (97-co-op-changes.md, section 3.1). Its size is in
+     * `BigDoneButton.module.css`: [360] × [84], the label at [34] px.
+     * - `showMs`: how long after the last action it comes, so it never flashes
+     *   up before a challenge opens. TODO(wyatt): 500, Claude's call.
+     * - `longFrom`: a label with more letters than this is drawn smaller
+     *   (DONE · MOM'S TURN). TODO(wyatt): 8, Claude's call.
+     */
+    bigDone: { showMs: 500, longFrom: 8 },
+
     overhaul: {
       /**
        * A stat change floats up for this long (ms); the bar's ghost drains

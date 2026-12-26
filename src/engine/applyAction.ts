@@ -724,6 +724,6 @@ export function applyAction(state: GameState, action: Action): GameState {
     if (action.type !== 'endPhase') snapPhase(draft);
   }
   // Pass and play (72, section 3.1): a new phase's turns, or a finished turn passing on.
-  coopAfter(draft);
+  coopAfter(draft, action.type === 'endTurn');
   return draft;
 }

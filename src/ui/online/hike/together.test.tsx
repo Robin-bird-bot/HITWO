@@ -129,9 +129,29 @@ describe('the Woods Monster, let in by one player before the other', () => {
           />,
         ),
       );
-    expect(end(null)).toContain('TAP TO CONTINUE');
+    expect(end(null)).toContain('CONTINUE');
     expect(end('WAITING FOR MOM')).toContain('WAITING FOR MOM');
-    expect(end('WAITING FOR MOM')).not.toContain('TAP TO CONTINUE');
+    expect(end('WAITING FOR MOM')).not.toContain('CONTINUE');
+  });
+
+  it('ticks each player who has pressed CONTINUE', () => {
+    const html = renderToStaticMarkup(
+      <EndScreen
+        result={passFailResult(['finn', 'ellie'], () => true)}
+        hikers={people}
+        subtitle="WOODS MONSTER · TIER III"
+        thing={{ name: 'Woods Monster' }}
+        seed={1}
+        waiting="WAITING FOR MOM"
+        pressed={[
+          { name: 'Wyatt', color: '#e0683a', done: true },
+          { name: 'Mom', color: '#4b8fd9', done: false },
+        ]}
+        onContinue={() => {}}
+      />,
+    );
+    expect(words(html)).toContain('|WAITING FOR MOM|WYATT|MOM|');
+    expect(html.match(/aria-label="Ready"/g)).toHaveLength(1);
   });
 });
 

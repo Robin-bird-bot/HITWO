@@ -29,7 +29,7 @@ Drawn in the 320 × 240 scene, like the games.
 - **One line about the tile** for passing challenges:
   - "THE WAY IS CLEAR" when it was cleared;
   - "THE <CHALLENGE> STAYS ON THE TILE" when nobody passed.
-- **"TAP TO CONTINUE"** at the bottom (G6). It takes input after [0.8 s], so a late tap from the game doesn't skip the screen.
+- **"TAP TO CONTINUE"** at the bottom (G6; since spec 97, §3.2, a big CONTINUE button, and a tap anywhere still works). It takes input after [0.8 s], so a late tap from the game doesn't skip the screen.
 - **Test mode:** the same screen. Nothing is applied to the save.
 
 ## 2. Failing: blood drips

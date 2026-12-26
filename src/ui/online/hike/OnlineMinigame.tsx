@@ -349,6 +349,11 @@ export function OnlineMinigame({
           seed={seed}
           {...(changes ? { changes } : {})}
           waiting={unseen.length ? waitingFor(unseen) : null}
+          pressed={(hike?.here ?? []).map((p) => ({
+            name: nameOf(p),
+            color: playerColor(room.players[p]!.colorId).shade,
+            done: frame.seen.includes(p),
+          }))}
           onContinue={() => onlineStore.mg({ k: 'seen' })}
         />
         {late.length > 0 && <p className={styles.lateLine}>{resultLate(late[0]!)}</p>}
