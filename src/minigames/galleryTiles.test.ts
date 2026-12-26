@@ -120,7 +120,9 @@ describe('one tile per variation', () => {
   });
 
   it('the ten Dec 11 posters each key their card’s tile (62, section 1)', () => {
-    const dec11 = POSTER_KEYS.slice(-25, -15);
+    const first = POSTER_KEYS.indexOf('rattlesnake');
+    const dec11 = POSTER_KEYS.slice(first, first + 10);
+    expect(dec11.at(-1)).toBe('fossil-dig');
     expect(dec11).toHaveLength(10);
     for (const key of dec11) expect(tile(key).cardId, key).toBe(key);
     // The looks of other games are tiles of their own, each with its poster.
