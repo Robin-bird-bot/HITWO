@@ -9,7 +9,7 @@
  * On a phone (60-phone-controls.md, section 8): ◀ TURN and TURN ▶ in the
  * strips (they hold A and D); a finger on the left or right half turns too.
  */
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { g, RED } from '../../../minigames/greens';
 import { prepNumber } from '../../../minigames/prepare';
@@ -42,6 +42,7 @@ import { Tri } from '../../icons/Tri';
 import { Squares, TurnBar } from './TurnBar';
 import styles from './WrongTurn.module.css';
 import { useFixedLoop, useKeys, useReportOnce } from './useQuick';
+import { useFed } from '../fed';
 
 const C = { x: 160, y: 110, r: 72 };
 
@@ -113,7 +114,7 @@ function Compass({ game }: { game: WrongTurnState }) {
 
 export function WrongTurn({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newWrongTurn(
       {
         tier,

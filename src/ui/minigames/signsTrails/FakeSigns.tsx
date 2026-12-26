@@ -11,7 +11,6 @@
  * rules. The others' boxes show that they have some, with nothing to read, and
  * on each sign what they say about it. The hiker who's up answers last.
  */
-import { useState } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { speedOf } from '../../../minigames/customMods';
@@ -49,6 +48,7 @@ import styles from './FakeSigns.module.css';
 import { PHONE } from './phoneFakeSigns';
 import { usePhoneHint, usePhoneInput } from '../phone/usePhoneInput';
 import { prepNumber } from '../../../minigames/prepare';
+import { useFed } from '../fed';
 
 const F = BALANCE.minigames.fakeSigns;
 const art = (f: string) => asset(`minigames/fake-signs/${f}`);
@@ -61,7 +61,7 @@ export function FakeSigns({ settings, hikers, seed, onDone, still = false }: Puz
   const tier = tierOf(settings);
   const showOld = pickOf(settings, 'showOld');
   const seats = useSeats();
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newFakeSigns(
       {
         ...(seats ? { seats, fewer: prepNumber(settings, 'prep.fewerSigns') } : {}),

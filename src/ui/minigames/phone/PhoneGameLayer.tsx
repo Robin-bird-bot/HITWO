@@ -95,8 +95,10 @@ export function PhoneGameLayer({
   const scale = stickScale(useStickSize());
   const hint = hintFor(scheme, choice) ?? store.hint();
   const reach = floatReachPx(scheme, choice, L.scene.w);
+  // Someone else's practice: nothing here plays it.
+  const watching = !!sides?.says?.watching;
   // `screen`: a finger on a strip's empty part goes to the game's gestures.
-  const touch = screenFor(scheme, choice) ? stripTouch(() => store.screen()) : null;
+  const touch = !watching && screenFor(scheme, choice) ? stripTouch(() => store.screen()) : null;
 
   const strip = (side: 'left' | 'right', s: Strip) => (
     <div
@@ -106,8 +108,8 @@ export function PhoneGameLayer({
       style={{ left: s.usable.x, top: s.usable.y, width: s.usable.w, height: s.usable.h }}
       {...touch}
     >
-      {side === 'left' && sides && <PracticeStrip left={sides.left} beside />}
-      {side === 'left' && hint && (
+      {side === 'left' && sides && <PracticeStrip left={sides.left} says={sides.says} beside />}
+      {side === 'left' && hint && !watching && (
         <p className={styles.hint} style={{ fontSize: BALANCE.phone.hintPx }}>
           <TriText text={hint} />
         </p>
@@ -119,30 +121,38 @@ export function PhoneGameLayer({
       )}
       {side === 'right' && sides && (
         <span className={styles.sides}>
-          {[sides.top, sides.bottom].map(({ label, onPress }, k) => (
-            <button
-              key={label}
-              type="button"
-              className={styles.stop}
-              disabled={!onPress}
-              data-sound={k === 0 ? 'confirm' : 'ui.cancel'}
-              onClick={() => onPress?.()}
-            >
-              {label}
-            </button>
-          ))}
+          {(['top', 'bottom'] as const).map((k) => {
+            const b = sides[k];
+            return (
+              b && (
+                <button
+                  key={k}
+                  type="button"
+                  className={styles.stop}
+                  data-glow={b.glow || undefined}
+                  disabled={!b.onPress}
+                  data-sound={k === 'top' ? 'confirm' : 'ui.cancel'}
+                  onClick={() => b.onPress?.()}
+                >
+                  {b.label}
+                </button>
+              )
+            );
+          })}
         </span>
       )}
       {side === 'right' && corner}
-      <div className={styles.controls}>
-        <PhoneControls
-          controls={controlsFor(side === 'left' ? scheme?.left : scheme?.right, choice)}
-          float={float}
-          scale={scale}
-          side={side}
-          reach={reach}
-        />
-      </div>
+      {!watching && (
+        <div className={styles.controls}>
+          <PhoneControls
+            controls={controlsFor(side === 'left' ? scheme?.left : scheme?.right, choice)}
+            float={float}
+            scale={scale}
+            side={side}
+            reach={reach}
+          />
+        </div>
+      )}
     </div>
   );
 

@@ -10,7 +10,7 @@
  * from their own bucket: the others' hikers are see-through. The aim is this
  * device's own; only throws are sent.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { emberWatchBot, emberWatchSeatBot } from '../../../minigames/emberWatch/bot';
 import {
@@ -50,6 +50,7 @@ import { aimWay } from '../phone/aim';
 import { hintFor } from '../phone/scheme';
 import { useAimStick } from '../phone/useAimStick';
 import { HikerFigure } from '../shell/HikerFigure';
+import { useFed } from '../fed';
 
 const EW = BALANCE.minigames.emberWatch;
 const BUCKET = { x: 160, y: GROUND + 8 };
@@ -60,7 +61,7 @@ const BUCKETS_APART = 44;
 export function EmberWatch({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
   const seats = useSeats();
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newEmberWatch(
       {
         tier,
@@ -83,7 +84,7 @@ export function EmberWatch({ settings, hikers, seed, onDone, still = false }: Pu
   useFixedLoop(!still && !game.over && !together, setGame, tick);
   useReportOnce(game, still, onDone, result);
   // Online the aim is this device's own.
-  const [ownAim, setOwnAim] = useState(game.aim);
+  const [ownAim, setOwnAim] = useFed('ownAim', game.aim);
   const aim = together ? ownAim : game.aim;
   const setAim = (to: (s: typeof game) => { x: number; y: number }) => {
     if (together) setOwnAim((was) => to({ ...game, aim: was }));

@@ -124,8 +124,9 @@ describe('`screen`: touches beyond the game (64, section 4)', () => {
 
   it('the layer and the gestures are wired to it', () => {
     // The strips pass on a finger with `screen`, through the store.
-    expect(layerSource).toContain(
-      'const touch = screenFor(scheme, choice) ? stripTouch(() => store.screen()) : null;',
+    // (Not while watching someone's practice: 97, section 4.2.)
+    expect(layerSource).toMatch(
+      /const touch =\s+!watching && screenFor\(scheme, choice\) \? stripTouch\(\(\) => store\.screen\(\)\) : null;/,
     );
     expect(layerSource).toMatch(/data-screen=\{touch \? '' : undefined\}[\s\S]*\{\.\.\.touch\}/);
     // The gestures hand themselves to the layer's store while `screen` is on.

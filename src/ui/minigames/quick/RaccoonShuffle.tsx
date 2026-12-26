@@ -60,6 +60,7 @@ import { prepNumber } from '../../../minigames/prepare';
 import { PHONE } from './phoneRaccoonShuffle';
 import { PHONE as PHONE_ROCCO } from '../roccoShellGame/phoneRoccoShellGame';
 import { usePhoneInput } from '../phone/usePhoneInput';
+import { useFed } from '../fed';
 
 const RS = BALANCE.minigames.raccoonShuffle;
 const art = (f: string) => asset(`minigames/raccoon-shuffle/${f}`);
@@ -97,7 +98,7 @@ export function RaccoonShuffle({
   const nightPick = pickOf(settings, 'night');
   const night = nightPick === 'on' || nightPick === 'off' ? nightPick : 'auto';
   const plush = hikers.filter((h) => h.plush).map((h) => h.id);
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     giving
       ? newShellGame(
           { tier, night, pool: resourcePool(settings), plush },
@@ -120,8 +121,8 @@ export function RaccoonShuffle({
         ),
   );
   const sceneRef = useRef<HTMLDivElement>(null);
-  const [light, setLight] = useState<{ x: number; y: number } | null>(null);
-  const [hover, setHover] = useState<number | null>(null);
+  const [light, setLight] = useFed<{ x: number; y: number } | null>('light', null);
+  const [hover, setHover] = useFed<number | null>('hover', null);
   const [keysUsed, setKeysUsed] = useState(false);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
   const running = !still && !game.over;

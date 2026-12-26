@@ -9,7 +9,7 @@
  * left half) to back up; let go to stop. On a phone (60-phone-controls.md,
  * section 8) the WALK stick holds → and ←.
  */
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { useFrameSounds, type FrameSound } from '../sound';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
@@ -54,6 +54,7 @@ import {
   type HeldWays,
 } from './phoneFallingRocks';
 import styles from './FallingRocks.module.css';
+import { useFed } from '../fed';
 
 /** The hint (it names no key: the same on a phone, in the left strip). */
 const HINT =
@@ -78,7 +79,7 @@ export function FallingRocks({ settings, hikers, seed, onDone, still = false }: 
   const tier = tierOf(settings);
   const play = useOnlinePlay();
   const bouldersPick = pickOf(settings, 'boulders');
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newFallingRocks(
       {
         tier,

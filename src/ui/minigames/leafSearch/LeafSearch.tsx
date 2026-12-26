@@ -14,7 +14,7 @@
  * Online (88-minigames-online.md, section 6): everyone sweeps this pile at
  * once. What someone found is outlined in their color, and so are its words.
  */
-import { memo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { memo, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { leafSearchBot, leafSearchSeatBot, playFor } from '../../../minigames/leafSearch/bot';
 import { speedOf } from '../../../minigames/customMods';
@@ -64,6 +64,7 @@ import { PHONE } from './phoneLeafSearch';
 import { usePhoneInput } from '../phone/usePhoneInput';
 import { useOnlinePlay, useSeats } from '../onlinePlay';
 import { useHeldAct, useSeatBots, useShared } from '../useShared';
+import { useFed } from '../fed';
 
 const LS = BALANCE.minigames.leafSearch;
 
@@ -251,7 +252,7 @@ export function LeafSearch({ settings, hikers, seed, onDone, still = false }: Pu
   usePhoneInput(PHONE);
   const tier = tierOf(settings);
   const seats = useSeats();
-  const [game, setGame] = useState(() => {
+  const [game, setGame] = useFed('game', () => {
     const s = newLeafSearch(
       { ...leafSearchOptions(settings), ...(seats ? { seats } : {}) },
       hikers.map((h) => h.id),
@@ -264,7 +265,7 @@ export function LeafSearch({ settings, hikers, seed, onDone, still = false }: Pu
   const move = useHeldAct(shared);
   const online = useOnlinePlay();
   /** Online: this player's pointer, so their piece never waits for the others. */
-  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
+  const [pointer, setPointer] = useFed<{ x: number; y: number } | null>('pointer', null);
   const sceneRef = useRef<HTMLDivElement>(null);
   const running = !still && !game.over;
   const demo = useDemoMode();

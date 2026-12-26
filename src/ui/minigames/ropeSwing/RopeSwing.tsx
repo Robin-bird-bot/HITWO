@@ -18,7 +18,7 @@
  * the knot slides down to it with a zip; from Tier III the ropes' tops are
  * red, and grabbing there jerks the rope and drops the hiker (SLIPPED!).
  */
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { g, RED } from '../../../minigames/greens';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
@@ -73,6 +73,7 @@ import {
   SWINGER_SCALE,
   swingTrail,
 } from './ropeArt';
+import { useFed } from '../fed';
 
 const RW = BALANCE.minigames.ropeSwing;
 
@@ -116,7 +117,7 @@ function PowerBar({ x, y, value }: { x: number; y: number; value: number }) {
 
 export function RopeSwing({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newRopeSwing(
       { tier, ...(typeof settings.ropes === 'number' ? { ropes: settings.ropes } : {}) },
       hikers.map((h) => h.id),

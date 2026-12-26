@@ -11,7 +11,7 @@
  * stops, the tease when the first two match, and a chime, win or fanfare by
  * the size of the win.
  */
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { RESOURCE_BY_ID } from '../../../content/resources';
 import type { ResourceId } from '../../../engine/types';
@@ -44,6 +44,7 @@ import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { PHONE } from './phoneSnakeSlots';
 import { usePhoneInput } from '../phone/usePhoneInput';
+import { useFed } from '../fed';
 
 const SS = BALANCE.minigames.snakeSlots;
 
@@ -239,7 +240,7 @@ const resName = (id: string) => (RESOURCE_BY_ID.get(id as ResourceId)?.name ?? i
 export function SnakeSlots({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   usePhoneInput(PHONE);
   const tier = tierOf(settings);
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newSnakeSlots(
       {
         tier,

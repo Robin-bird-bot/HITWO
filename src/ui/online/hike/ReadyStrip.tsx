@@ -2,12 +2,14 @@
  * Who's still reading a party window (87-online-co-op.md, section 4.7): a
  * chip of color per player, which goes dim when they press CONTINUE, and who
  * the window still waits for. It sits over every window, so each one needn't
- * draw its own.
+ * draw its own. While a player practices a minigame first, it says so, with
+ * WATCH beside it.
  */
 import type { CSSProperties } from 'react';
 import { playerColor, type PlayerColorId } from '../../../content/playerColors';
 import { ColorSwatch } from '../../cosmetics/playerColorLook';
-import { arePracticing, stillWaitingFor } from '../onlineWords';
+import { isPracticing, stillWaitingFor } from '../onlineWords';
+import { WATCH } from '../../minigames/practiceWords';
 import styles from './onlineHike.module.css';
 
 export interface ReadyChip {
@@ -18,6 +20,8 @@ export interface ReadyChip {
   me: boolean;
   /** They're practicing the minigame first (94, section 2.5). */
   practicing?: boolean;
+  /** Watches their practice (97, section 4.2). */
+  onWatch?(): void;
 }
 
 export function ReadyStrip({
@@ -37,7 +41,7 @@ export function ReadyStrip({
   // Named once this player has pressed: until then it's them it waits for.
   const mine = chips.find((c) => c.me)?.ready;
   const names = chips.filter((c) => !c.ready && !c.me && !c.practicing).map((c) => c.name);
-  const practicing = chips.filter((c) => c.practicing && !c.me).map((c) => c.name);
+  const practicing = chips.filter((c) => c.practicing && !c.me);
   return (
     <div
       className={styles.strip}
@@ -61,7 +65,23 @@ export function ReadyStrip({
         </span>
       ))}
       {practicing.length > 0 && (
-        <span className={styles.stripPractice}>{arePracticing(practicing)}</span>
+        <span className={styles.stripPractices}>
+          {practicing.map((c) => (
+            <span key={c.name} className={styles.stripPractice}>
+              {isPracticing(c.name)}
+              {c.onWatch && (
+                <button
+                  type="button"
+                  aria-label={`${WATCH} ${c.name}`}
+                  data-watch=""
+                  onClick={c.onWatch}
+                >
+                  {WATCH}
+                </button>
+              )}
+            </span>
+          ))}
+        </span>
       )}
       {mine && names.length > 0 && (
         <span className={styles.stripLine}>{stillWaitingFor(names)}</span>

@@ -21,7 +21,6 @@ import { TIER_LABELS } from '../../../minigames/types';
 import {
   useEffect,
   useRef,
-  useState,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
@@ -62,6 +61,7 @@ import { useSeatBots, useShared } from '../useShared';
 import { useTurnTag } from '../useTurnTag';
 import { PHONE } from './phoneRememberPath';
 import { usePhoneInput } from '../phone/usePhoneInput';
+import { useFed } from '../fed';
 
 const R = BALANCE.minigames.rememberPath;
 const TILE = 32;
@@ -89,7 +89,7 @@ export function RememberPath({ settings, hikers, seed, onDone, still = false }: 
   const seats = useSeats();
   /** Prepare's SLOWER RANGER: each step takes this many times as long. */
   const rangerSlow = 1 / (1 - slowerShare(prepNumber(settings, 'prep.slower')));
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newRememberPath(
       tier,
       hikers.map((h) => h.id),
@@ -104,14 +104,14 @@ export function RememberPath({ settings, hikers, seed, onDone, still = false }: 
   const online = useOnlinePlay();
   const { live } = game;
   /** The ranger's walk along his route (−1 before he appears; past the end, he's gone). */
-  const [ownWalk, setWalk] = useState(still ? 3 : -1);
+  const [ownWalk, setWalk] = useFed('ownWalk', still ? 3 : -1);
   const walk = live ? live.walk : ownWalk;
   /** Below the grid: the column the hiker's token is under (the middle to start with). */
-  const [belowCol, setBelowCol] = useState((game.cols - 1) / 2);
-  const [ownWrong, setWrong] = useState<{ tile: Tile; n: number } | null>(null);
+  const [belowCol, setBelowCol] = useFed('belowCol', (game.cols - 1) / 2);
+  const [ownWrong, setWrong] = useFed<{ tile: Tile; n: number } | null>('ownWrong', null);
   const wrong = live ? (live.flash > 0 ? live.wrong : null) : ownWrong;
-  const [ownMessage, setMessage] = useState<string | null>(null);
-  const [dragging, setDragging] = useState<number | null>(null);
+  const [ownMessage, setMessage] = useFed<string | null>('ownMessage', null);
+  const [dragging, setDragging] = useFed<number | null>('dragging', null);
   const dragOver = useRef<Tile | null>(null);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
   const who = currentHiker(game);
@@ -134,7 +134,7 @@ export function RememberPath({ settings, hikers, seed, onDone, still = false }: 
       ? isPlaying(online?.players.find((p) => p.seat === live?.seats[who])?.name ?? byId(who).name)
       : null;
   // Each hiker starts under the middle.
-  const [belowOf, setBelowOf] = useState(game.current);
+  const [belowOf, setBelowOf] = useFed('belowOf', game.current);
   if (live && belowOf !== game.current) {
     setBelowOf(game.current);
     setBelowCol((game.cols - 1) / 2);
@@ -179,7 +179,7 @@ export function RememberPath({ settings, hikers, seed, onDone, still = false }: 
       }
     }, stepMs);
     return () => window.clearInterval(id);
-  }, [watching, game.path, steps, tier, rangerSlow, clockSpeed]);
+  }, [watching, game.path, steps, tier, rangerSlow, clockSpeed, setWalk, setGame]);
 
   /** A hiker made it or is out: a moment to read it, then the next hiker (or the results). */
   const finishHiker = (text: string, after: typeof game) => {

@@ -373,7 +373,33 @@ button.playerChip:focus-visible {
   white-space: nowrap;
 }
 
-/* MOM IS PRACTICING (94-practice-postcards-and-version.md, section 2.5). */
+/* MOM IS PRACTICING, and WATCH (94-practice-postcards-and-version.md, section 2.5; 97, section 4.2). */
+.stripPractices {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stripPractice button {
+  margin-left: 8px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 6px;
+  background: #e9b44c;
+  color: #1d2220;
+  font: inherit;
+  line-height: 26px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.stripPractice button:hover,
+.stripPractice button:focus-visible {
+  outline: none;
+  background: #f6cf7c;
+}
+
 .stripPractice {
   padding: 0 4px;
   color: #e9b44c;
@@ -637,4 +663,11 @@ button.playerChip:focus-visible {
   .big {
     animation: none;
   }
+}
+
+/* Over a practice that's only watched: clicks and fingers stop here (97, section 4.2). */
+.watchCover {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
 }

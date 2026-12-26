@@ -3,7 +3,7 @@
  * cairn grows on a ledge, a row of stones sliding over it. Pennants mark
  * the prize rows. At a prize row, TAKE IT or KEEP STACKING.
  */
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { cairnStackerBot, type CairnAction } from '../../../minigames/cairnStacker/bot';
 import {
@@ -27,6 +27,7 @@ import { GameShell, Scene } from '../shell/GameShell';
 import { HikerFigure } from '../shell/HikerFigure';
 import { PHONE } from './phoneCairnStacker';
 import { usePhoneInput } from '../phone/usePhoneInput';
+import { useFed } from '../fed';
 
 const CS = BALANCE.minigames.cairnStacker;
 const CELL_W = 14;
@@ -66,7 +67,7 @@ function Stone({ x, y, w, fill }: { x: number; y: number; w: number; fill: strin
 export function CairnStacker({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const phone = usePhoneInput(PHONE);
   const tier = tierOf(settings);
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newCairnStacker(
       { tier, ...(typeof settings.width === 'number' ? { width: settings.width } : {}) },
       hikers.map((h) => h.id),

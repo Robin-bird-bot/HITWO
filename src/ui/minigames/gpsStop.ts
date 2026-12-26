@@ -21,14 +21,36 @@ export interface SideButton {
   label: string;
   /** Null: it's dark, and does nothing. */
   onPress: (() => void) | null;
+  /** It pulses: everyone else is READY (97-co-op-changes.md, section 4.1). */
+  glow?: boolean;
 }
 
 /** Turned sideways, `top` and `bottom` are the device's left and right buttons. */
 export interface SideButtons {
-  top: SideButton;
+  /** Null: that button's dark (watching someone's practice has only BACK). */
+  top: SideButton | null;
   bottom: SideButton;
   /** Practices left, for a phone's line above the hint; null is no limit. */
   left: number | null;
+  /** Online: who watches, or whose practice this is. */
+  says?: PracticeSays | undefined;
+}
+
+/** A player's name, in their color. */
+export interface NamedPlayer {
+  name: string;
+  /** Their color's still shade. */
+  color: string;
+}
+
+/** What an online practice's strip says besides (97-co-op-changes.md, section 4.2). */
+export interface PracticeSays {
+  /** Who's watching this practice. */
+  watchers?: readonly NamedPlayer[];
+  /** This one is theirs: this player's only watching. */
+  watching?: NamedPlayer;
+  /** The game has started for everyone. */
+  starting?: boolean;
 }
 
 /**

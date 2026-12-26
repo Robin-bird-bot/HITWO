@@ -17,7 +17,7 @@
  * their own hikers on a bigger board. The others' are see-through, and the
  * meter weighs this player's against the ants'.
  */
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { g, RED } from '../../../minigames/greens';
@@ -51,6 +51,7 @@ import { CoopTimerBar } from '../CoopTimerBar';
 import { speedOf } from '../../../minigames/customMods';
 import { SEE_THROUGH, useSeats } from '../onlinePlay';
 import { useSeatBots, useShared } from '../useShared';
+import { useFed } from '../fed';
 
 const LO = BALANCE.minigames.lineOff;
 const KEYS: Readonly<Record<string, Dir>> = {
@@ -92,7 +93,7 @@ export function LineOff({ settings, hikers, seed, onDone, still = false }: Puzzl
   const tier = tierOf(settings);
   const coopOwners = useCoopOwners();
   const seats = useSeats();
-  const [all, setGame] = useState(() =>
+  const [all, setGame] = useFed('all', () =>
     newLineOff(
       {
         tier,

@@ -14,7 +14,7 @@
  * player per try. The panel marks the player whose pick it is, and says who
  * it's waiting for.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useClockTicks, useFrameSounds } from '../sound';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
@@ -51,6 +51,7 @@ import { useDemoMode } from '../demo';
 import { frameSec, gameMs, useGameSpeed, useGameSpeedRef } from '../gameClock';
 import { PHONE } from './phoneMemory';
 import { usePhoneInput } from '../phone/usePhoneInput';
+import { useFed } from '../fed';
 
 const ME = BALANCE.minigames.memory;
 const CARD = { w: 33, h: 39, gap: 5 } as const;
@@ -66,7 +67,7 @@ export function MemoryPuzzle({ settings, hikers, seed, onDone, still = false }: 
   const swaps = pickOf(settings, 'swaps');
   const coopOwners = useCoopTeamOwners();
   const seats = useSeats();
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newMemory(
       {
         tier,
@@ -95,9 +96,9 @@ export function MemoryPuzzle({ settings, hikers, seed, onDone, still = false }: 
   const byHand = !still && !shared.on;
   const previewSec = game.previewSec;
   /** The swap sliding now (its two positions), shown with a line between them. */
-  const [ownSliding, setSliding] = useState<[number, number] | null>(null);
+  const [ownSliding, setSliding] = useFed<[number, number] | null>('ownSliding', null);
   const sliding = game.round ? game.round.sliding : ownSliding;
-  const [cursor, setCursor] = useState<number | null>(null);
+  const [cursor, setCursor] = useFed<number | null>('cursor', null);
   const reported = useRef(false);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
   const tints = useSnackTints(
@@ -113,7 +114,7 @@ export function MemoryPuzzle({ settings, hikers, seed, onDone, still = false }: 
       gameMs(previewSec * 1000, clockSpeed),
     );
     return () => window.clearTimeout(id);
-  }, [game.phase, byHand, previewSec, clockSpeed]);
+  }, [game.phase, byHand, previewSec, clockSpeed, setGame]);
   // Keyed on the phase and the swaps left, not the whole game: anything else
   // that changes the game (the clock, before Dec 6) restarted this timer every
   // frame, so the swaps never ran and no card could be flipped from Tier II
@@ -134,12 +135,12 @@ export function MemoryPuzzle({ settings, hikers, seed, onDone, still = false }: 
       gameMs(SWAP_GAP_SEC * 1000, clockSpeed),
     );
     return () => window.clearTimeout(id);
-  }, [game.phase, game.swapsLeft, byHand, sliding, clockSpeed]);
+  }, [game.phase, game.swapsLeft, byHand, sliding, clockSpeed, setGame, setSliding]);
   useEffect(() => {
     if (!byHand || !sliding) return;
     const id = window.setTimeout(() => setSliding(null), gameMs(ME.swapSec * 1000, clockSpeed));
     return () => window.clearTimeout(id);
-  }, [byHand, sliding, clockSpeed]);
+  }, [byHand, sliding, clockSpeed, setSliding]);
   // A miss shows, then flips back.
   useEffect(() => {
     if (!byHand || game.phase !== 'miss') return;
@@ -148,7 +149,7 @@ export function MemoryPuzzle({ settings, hikers, seed, onDone, still = false }: 
       gameMs(ME.missShowSec * 1000, clockSpeed),
     );
     return () => window.clearTimeout(id);
-  }, [game.phase, byHand, clockSpeed]);
+  }, [game.phase, byHand, clockSpeed, setGame]);
 
   // The clock: fixed steps, as fast as the screen draws, after the preview.
   const running = !still && clockRuns(game);
@@ -173,7 +174,7 @@ export function MemoryPuzzle({ settings, hikers, seed, onDone, still = false }: 
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [ticking, speed]);
+  }, [ticking, speed, setGame]);
   const left = game.timeLeft;
   const note =
     game.clockNote && game.elapsed - game.clockNote.at < ME.clockNoteSec ? game.clockNote : null;

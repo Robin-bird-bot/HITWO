@@ -16,7 +16,7 @@
  *   hillside, each with their own flashlight, and sees every guess. Only the
  *   guesser's player can pick a sign.
  */
-import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useId, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { safariBot } from '../../../minigames/safari/bot';
@@ -59,6 +59,7 @@ import { useDemoMode } from '../demo';
 import { PHONE, PHONE_NIGHT } from './phoneSafari';
 import { useFlashlight } from '../phone/useFlashlight';
 import { usePhoneInput } from '../phone/usePhoneInput';
+import { useFed } from '../fed';
 
 const S = BALANCE.minigames.safari;
 const art = (f: string) => asset(`minigames/safari/${f}`);
@@ -79,7 +80,7 @@ export function Safari({ settings, hikers, seed, onDone, still = false }: Puzzle
   const bigfoot = pickOf(settings, 'bigfoot');
   const forced = pickOf(settings, 'question');
   const seats = useSeats();
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newSafari(
       {
         tier,
@@ -100,7 +101,7 @@ export function Safari({ settings, hikers, seed, onDone, still = false }: Puzzle
   const sceneRef = useRef<HTMLDivElement>(null);
   // Each screen's own mask id (the testing tab's preview draws one too).
   const maskId = `safari-beam-${useId().replace(/:/g, '')}`;
-  const [aim, setAim] = useState(-Math.PI / 2);
+  const [aim, setAim] = useFed('aim', -Math.PI / 2);
   const held = useRef<{ left: boolean; right: boolean }>({ left: false, right: false });
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
   const running = !still && !game.over;
@@ -185,7 +186,7 @@ export function Safari({ settings, hikers, seed, onDone, still = false }: Puzzle
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [run.night, running, speed]);
+  }, [run.night, running, setAim, speed]);
 
   const aimAt = (e: ReactPointerEvent) => {
     if (!run.night) return;

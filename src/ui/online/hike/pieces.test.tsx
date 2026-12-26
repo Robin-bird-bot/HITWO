@@ -86,11 +86,25 @@ describe('the CONTINUE strip', () => {
     expect(one).toContain('BO IS PRACTICING');
     expect(one).not.toContain('Waiting');
     const two = words(draw(<ReadyStrip chips={[ana, off('Bo'), off('Cy')]} />));
-    expect(two).toContain('BO AND CY ARE PRACTICING');
+    expect(two).toContain('BO IS PRACTICING');
+    expect(two).toContain('CY IS PRACTICING');
     // Not to the one who is.
     expect(
       words(draw(<ReadyStrip chips={[{ ...off('Ana'), me: true }, chip('Bo', true, false)]} />)),
     ).not.toContain('PRACTICING');
+  });
+
+  it('has WATCH beside each one who’s practicing (97, section 4.1)', () => {
+    const off = (name: string) => ({ ...chip(name, false, false), practicing: true });
+    const ana = chip('Ana', true, true);
+    const html = draw(<ReadyStrip chips={[ana, { ...off('Bo'), onWatch: () => {} }]} />);
+    expect(words(html)).toContain('BO IS PRACTICING|WATCH|');
+    expect(html).toContain('aria-label="WATCH Bo"');
+    // Nobody practicing, or the Gallery (nothing to watch): no button.
+    expect(words(draw(<ReadyStrip chips={[ana, off('Bo')]} />))).not.toContain('WATCH');
+    expect(words(draw(<ReadyStrip chips={[ana, chip('Bo', false, false)]} />))).not.toContain(
+      'WATCH',
+    );
   });
 
   it('sits clear of the map tools on the trail, and of the packs at a station', () => {

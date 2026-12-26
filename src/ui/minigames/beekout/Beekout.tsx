@@ -39,6 +39,7 @@ import { usePhoneInput } from '../phone';
 import { usePlayerTouch } from '../phone/playTouch';
 import { GameShell, Scene } from '../shell/GameShell';
 import { BEEKOUT_PHONE } from './phoneBeekout';
+import { useFed } from '../fed';
 
 const BK = BALANCE.minigames.beekout;
 
@@ -68,7 +69,7 @@ function BeeArt({ x, y, t, small = false }: { x: number; y: number; t: number; s
 
 export function Beekout({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newBeekout(
       { tier, extraLives: extraLivesOf(settings) },
       hikers.map((h) => h.id),

@@ -20,6 +20,8 @@
  * `&redraw=1`: everything redraws twice a second, as an online hike's screen
  * does with its ping and the answer, so a wait a redraw starts over never runs
  * out here either (93-co-op-continue-and-resume.md, section 1.4).
+ * `&watch=1`: beside it, the same game as a player watching it would see it
+ * (97-co-op-changes.md, section 4.2; `DebugWatched`).
  */
 import { useEffect, useReducer, useState } from 'react';
 import { defaultSettings, MINIGAME_BY_ID } from '../../minigames/catalog';
@@ -37,6 +39,7 @@ import { PhoneGameLayer } from '../minigames/phone';
 import { MinigameFlow } from '../minigames/MinigameFlow';
 import { challengeFor, testHikers } from '../minigames/testPlay';
 import { Stage } from '../stage/Stage';
+import { DebugWatched } from './DebugWatched';
 
 /** `&countin=3`, `2`, `1` or `go`: the step to stay on. */
 const HOLD: Readonly<Record<string, number>> = { '3': 0, '2': 1, '1': 2, go: 3 };
@@ -54,7 +57,10 @@ const NOT_SETTINGS = [
   'redraw',
   'practice',
   'id',
+  'watch',
 ];
+
+const ignore = () => {};
 
 /** `&redraw=1`: how often everything redraws, ms (online: the ping, then its answer). */
 const REDRAW_MS = 500;
@@ -130,6 +136,12 @@ export function DebugMinigame({ hash }: { hash: string }) {
       </Stage>
     );
   }
+  if (p.get('watch') === '1')
+    return (
+      <DebugWatched key={hash} demo={p.get('demo') === '1'}>
+        <Game settings={settings} hikers={hikers} seed={seed} onDone={ignore} />
+      </DebugWatched>
+    );
   const game = (
     <DemoContext.Provider value={p.get('demo') === '1'}>
       <GameSpeed.Provider value={counting ? 0 : 1}>

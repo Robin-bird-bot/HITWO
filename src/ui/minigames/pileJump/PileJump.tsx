@@ -13,7 +13,7 @@
  * The Cliff Dive skin (`settings.skin`): rock walls with outcrops, gulls,
  * and the deep water between the rocks at the bottom.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { playFor, pileJumpBot } from '../../../minigames/pileJump/bot';
 import { ghostOf, lieOf, SINK, UNDER_SEC } from '../../../minigames/pileJump/ghost';
@@ -62,6 +62,7 @@ import {
   STEER_RIGHT,
   treeWalls,
 } from './art';
+import { useFed } from '../fed';
 
 const PJ = BALANCE.minigames.pileJump;
 const CAM = PJ.camera;
@@ -230,7 +231,7 @@ function Bottom({ game, sy, seed }: { game: PileJumpState; sy: number; seed: num
 
 export function PileJump({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
-  const [game, setGame] = useState(() => {
+  const [game, setGame] = useFed('game', () => {
     const s = newPileJump(
       pileJumpOptions(settings),
       hikers.map((h) => h.id),
@@ -277,7 +278,7 @@ export function PileJump({ settings, hikers, seed, onDone, still = false }: Puzz
     };
     window.addEventListener('blur', clear);
     return () => window.removeEventListener('blur', clear);
-  }, [running]);
+  }, [running, setGame]);
   // Phone mode (60, section 8): the STEER stick holds ← and →, or (STEER:
   // BUTTONS, 63-phone-patch.md, section 12) ◀ STEER and STEER ▶ do; the demo
   // moves the knob or lights the button.

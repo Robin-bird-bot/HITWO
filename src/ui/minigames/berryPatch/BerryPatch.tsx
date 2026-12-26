@@ -30,7 +30,6 @@ import {
   useEffect,
   useMemo,
   useRef,
-  useState,
   type ReactNode,
   type SetStateAction,
 } from 'react';
@@ -90,6 +89,7 @@ import { hintFor } from '../phone/scheme';
 import { BERRY_PATCH_PHONE, berryEarly, DIR_VECTOR, swipeMove } from './phoneBerryPatch';
 import { NO_TURN, type EarlyTurn } from '../phone/earlyTurn';
 import { useMinigameColors } from '../useMinigameColor';
+import { useFed } from '../fed';
 
 const CELL = 12;
 const Y0 = 30;
@@ -142,7 +142,7 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
   // Pass and play (72, section 7.4): a player's hikers count together.
   const coopOwners = useCoopTeamOwners();
   const seats = useSeats();
-  const [sent, setSent] = useState<BerryGame>(() => {
+  const [sent, setSent] = useFed<BerryGame>('sent', () => {
     const s = newBerryPatch(
       {
         ...optionsFrom(settings),
@@ -157,9 +157,12 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
   const shared = useShared(sent, setSent, BERRY_PATCH_RULES, speedOf(settings));
   const { act } = shared;
   // One device's game goes on here; a shared one only through `act`.
-  const setGame = useCallback((next: SetStateAction<BerryPatchState>) => {
-    setSent((was) => (typeof next === 'function' ? next(liveOf(was)) : next));
-  }, []);
+  const setGame = useCallback(
+    (next: SetStateAction<BerryPatchState>) => {
+      setSent((was) => (typeof next === 'function' ? next(liveOf(was)) : next));
+    },
+    [setSent],
+  );
   // Online: the patch with this player's own hiker. (One with no hikers in it watches the first player's.)
   const all = useMemo(() => liveOf(sent), [sent]);
   const inIt = !all.pickers || !!all.pickers[shared.me];

@@ -98,6 +98,7 @@ import { useCoopOwners, useCoopWait } from '../coopPlay';
 import { CoopTimerBar } from '../CoopTimerBar';
 import { useOnlinePlay, type OnlinePlayer } from '../onlinePlay';
 import { useDodgeOnline } from './useOthers';
+import { useFed } from '../fed';
 
 /** The Floor pick, when it names a floor ('auto' leaves it to the animal). */
 const floorOf = (v: string) => (isDodgeFloor(v) ? { floor: v } : {});
@@ -141,7 +142,7 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
   const overlaps = overlapPick === 'off' || overlapPick === 'on' ? overlapPick : 'auto';
   const coopOwners = useCoopOwners();
   const onlinePlay = useOnlinePlay();
-  const [game, setGame] = useState(() => {
+  const [game, setGame] = useFed('game', () => {
     const own = newDodge(
       {
         animal,
@@ -320,7 +321,7 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [running, demo, speed, pace]);
+  }, [running, demo, speed, pace, setGame]);
   useDemoBot(demo && running, game, dodgeBot, (v) => {
     botMove.current = v;
   });

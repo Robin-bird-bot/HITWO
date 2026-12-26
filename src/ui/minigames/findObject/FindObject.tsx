@@ -20,7 +20,7 @@
  * at once, each with their own light. What someone found pops in a ring of
  * their color, and its slot keeps it.
  */
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { useClockTicks } from '../sound';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
@@ -59,6 +59,7 @@ import { useShared } from '../useShared';
 import { useFlashlight } from '../phone/useFlashlight';
 import { usePhoneInput } from '../phone/usePhoneInput';
 import { fromScreen } from '../../app/fromScreen';
+import { useFed } from '../fed';
 
 const F = BALANCE.minigames.findObject;
 /** A snack's sprite, or Fossil Dig's fossil (47, section 9.1). */
@@ -99,7 +100,7 @@ export function FindObject({ settings, hikers, seed, onDone, still = false }: Pu
   const sceneRef = useRef<HTMLDivElement>(null);
   const modeSetting = pickOf(settings, 'mode');
   const seats = useSeats();
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newFindObject(
       {
         tier: tierOf(settings),
@@ -124,14 +125,14 @@ export function FindObject({ settings, hikers, seed, onDone, still = false }: Pu
   const { live } = game;
   const snack = snackIn(game.skin);
   /** The round's card, then the field: seconds since the round's clock started. (Online, the game keeps both.) */
-  const [ownIntro, setIntro] = useState(!still);
-  const [ownT, setT] = useState(0);
+  const [ownIntro, setIntro] = useFed('ownIntro', !still);
+  const [ownT, setT] = useFed('ownT', 0);
   const intro = live ? cardUp(game) : ownIntro;
   const t = live ? live.t : ownT;
-  const [light, setLight] = useState<{ x: number; y: number }>({ x: 160, y: 120 });
-  const [ownFlash, setFlash] = useState<{ index: number; n: number } | null>(null);
-  const [ownPopped, setPopped] = useState<number[]>([]);
-  const [ownShake, setShake] = useState(0);
+  const [light, setLight] = useFed<{ x: number; y: number }>('light', { x: 160, y: 120 });
+  const [ownFlash, setFlash] = useFed<{ index: number; n: number } | null>('ownFlash', null);
+  const [ownPopped, setPopped] = useFed<number[]>('ownPopped', []);
+  const [ownShake, setShake] = useFed('ownShake', 0);
   const flash = !live
     ? ownFlash
     : live.wrongItem === null
@@ -152,7 +153,7 @@ export function FindObject({ settings, hikers, seed, onDone, still = false }: Pu
     if (!ownIntro || shared.on) return;
     const id = window.setTimeout(() => setIntro(false), gameMs(F.introMs, clockSpeed));
     return () => window.clearTimeout(id);
-  }, [ownIntro, shared.on, clockSpeed]);
+  }, [ownIntro, shared.on, clockSpeed, setIntro]);
 
   // The clock (and the wind): a frame loop while a round is on.
   const running = !intro && game.phase === 'playing' && !still;
@@ -171,7 +172,7 @@ export function FindObject({ settings, hikers, seed, onDone, still = false }: Pu
       frame = requestAnimationFrame(step);
     });
     return () => cancelAnimationFrame(frame);
-  }, [ticking, speed]);
+  }, [ticking, speed, setT, setGame]);
 
   // A round ended: a moment to see who went out, then the next round's card.
   useEffect(() => {
@@ -185,7 +186,7 @@ export function FindObject({ settings, hikers, seed, onDone, still = false }: Pu
       setIntro(true);
     }, ROUND_PAUSE_SEC * 1000);
     return () => window.clearTimeout(id);
-  }, [game.phase, still, shared.on]);
+  }, [game.phase, still, shared.on, setGame, setT, setPopped, setFlash, setIntro]);
 
   // The end: a moment to see it, then the results.
   useEffect(() => {

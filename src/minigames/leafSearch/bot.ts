@@ -70,11 +70,18 @@ function nextPress(
   return under.length ? pick(rng, under) : null;
 }
 
-export function leafSearchBot(
+/** The demo's: everyone's things. (It has no fourth value: the demo hands a bot the time there, and that's no seat.) */
+export const leafSearchBot = (
   s: LeafSearchState,
   mem: Record<string, unknown>,
   rng: RngState,
-  seat = 0,
+): LeafSearchMove | null => botFor(s, mem, rng, 0);
+
+function botFor(
+  s: LeafSearchState,
+  mem: Record<string, unknown>,
+  rng: RngState,
+  seat: number,
 ): LeafSearchMove | null {
   if (s.over) return null;
   const held = handOf(s, seat);
@@ -112,7 +119,7 @@ export function leafSearchSeatBot(
   time: number,
 ): LeafSearchMove | null {
   if (time < ((mem.moved as number | undefined) ?? 0) + 1 / HELD_PER_SEC) return null;
-  const m = leafSearchBot(s, mem, rng, seat);
+  const m = botFor(s, mem, rng, seat);
   if (m) mem.moved = time;
   return m;
 }

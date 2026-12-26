@@ -26,6 +26,7 @@ import type { PuzzleRunProps } from '../puzzleProps';
 import { useFixedLoop, useReportOnce } from '../quick/useQuick';
 import { useHeldAct, useShared, type Shared } from '../useShared';
 import { CoopSeats } from './coopSeats';
+import { useFed } from '../fed';
 
 export interface CoopGame<S, A> {
   game: S;
@@ -70,7 +71,7 @@ export function useCoopGame<S extends { over: boolean }, A>({
       places.map((p) => p.seat),
     ),
   );
-  const [game, setGame] = useState(() => make(places.length, seed));
+  const [game, setGame] = useFed('game', () => make(places.length, seed));
   const shared = useShared(game, setGame, both, speedOf(settings));
   const demo = useDemoMode();
   const counting = useCountingIn();

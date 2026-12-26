@@ -26,14 +26,7 @@
  * own rake, held by their first hiker: the others' are see-through. Walking
  * and pointing go to everyone as they change.
  */
-import {
-  memo,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-} from 'react';
+import { memo, useEffect, useMemo, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { speedOf } from '../../../minigames/customMods';
 import {
@@ -86,6 +79,7 @@ import { useCoopOwners, useCoopWait } from '../coopPlay';
 import { CoopTimerBar } from '../CoopTimerBar';
 import { SEE_THROUGH, useSeats } from '../onlinePlay';
 import { useHeldAct, useSeatBots, useShared } from '../useShared';
+import { useFed } from '../fed';
 
 const LR = BALANCE.minigames.leafRaker;
 const T = LR.tarp;
@@ -239,7 +233,7 @@ export function LeafRaker({ settings, hikers, seed, onDone, still = false }: Puz
   const tier = tierOf(settings);
   const coopOwners = useCoopOwners();
   const seats = useSeats();
-  const [game, setGame] = useState(() => {
+  const [game, setGame] = useFed('game', () => {
     const s = newLeafRaker(
       // Pass and play (72, section 7.3): the clock split between the players.
       {
@@ -262,7 +256,7 @@ export function LeafRaker({ settings, hikers, seed, onDone, still = false }: Puz
   const sayAim = useHeldAct<LeafRakerAct>(shared);
   const sayDrag = useHeldAct<LeafRakerAct>(shared);
   /** Online, where this device's pointer is now. */
-  const [ownPointer, setOwnPointer] = useState<{ x: number; y: number } | null>(null);
+  const [ownPointer, setOwnPointer] = useFed<{ x: number; y: number } | null>('ownPointer', null);
   const aim = (p: { x: number; y: number }) => {
     if (!together) {
       setGame((s) => aimAt(s, p.x, p.y));

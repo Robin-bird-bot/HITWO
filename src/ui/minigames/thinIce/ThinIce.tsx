@@ -13,7 +13,7 @@
  * - Phone mode (60-phone-controls.md, section 8.6): the right strip's
  *   toggle, STEP / FLAG, says what a tap does; it springs back after a tap.
  */
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { perHikerCounts, prepNumber } from '../../../minigames/prepare';
@@ -52,6 +52,7 @@ import styles from './ThinIce.module.css';
 import { PHONE } from './phoneThinIce';
 import { readToggleTap } from '../phone/toggleTap';
 import { usePhoneHint, usePhoneInput } from '../phone/usePhoneInput';
+import { useFed } from '../fed';
 
 const T = BALANCE.minigames.thinIce;
 
@@ -61,7 +62,7 @@ const art = (f: string) => asset(`minigames/thin-ice/${f}`);
 
 export function ThinIce({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newThinIce(
       {
         tier,
@@ -84,7 +85,7 @@ export function ThinIce({ settings, hikers, seed, onDone, still = false }: Puzzl
   useFixedLoop(running && !watching, setGame, tick);
   useReportOnce(game, still, onDone, result);
   const press = useRef<{ cell: number; timer: number; flagged: boolean } | null>(null);
-  const [hover, setHover] = useState<number | null>(null);
+  const [hover, setHover] = useFed<number | null>('hover', null);
   const byId = (id: string) => hikers.find((h) => h.id === id);
   const colorOf = (id: string) => byId(id)?.color ?? '#d3dfaf';
   const who = crossing(game);

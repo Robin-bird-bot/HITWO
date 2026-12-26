@@ -12,7 +12,7 @@
  * On a phone a finger slides the hook, and lifting it drops it; then holding
  * anywhere on the screen, the strips too, raises the green.
  */
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { goneFishinBot } from '../../../minigames/goneFishin/bot';
@@ -46,6 +46,7 @@ import { PHONE } from './phoneGoneFishin';
 import { usePlayerTouch } from '../phone/playTouch';
 import { usePhoneInput } from '../phone/usePhoneInput';
 import { Reel } from './Reel';
+import { useFed } from '../fed';
 
 const GF = BALANCE.minigames.goneFishin;
 const RAIL_Y = 32;
@@ -174,7 +175,7 @@ function Staves({ x }: { x: number }) {
 export function GoneFishin({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const phone = usePhoneInput(PHONE);
   const tier = tierOf(settings);
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newGoneFishin(
       {
         tier,

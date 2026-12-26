@@ -23,7 +23,7 @@
  *   once. A piece in someone's hand is outlined in their color, and nobody
  *   else can take it.
  */
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { speedOf } from '../../../minigames/customMods';
 import { holderOf } from '../../../minigames/hands';
@@ -72,6 +72,7 @@ import { pickPiece, usePieceTouch, type PieceShape } from '../phone/pieces';
 import { usePhoneInput } from '../phone/usePhoneInput';
 import { useOnlinePlay, useSeats } from '../onlinePlay';
 import { useHeldAct, useSeatBots, useShared } from '../useShared';
+import { useFed } from '../fed';
 
 const PP = BALANCE.minigames.picturePuzzle;
 const PICTURE = 120;
@@ -109,7 +110,7 @@ export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }:
   const thumbPick = pickOf(settings, 'thumbnail');
   const picturePick = pickOf(settings, 'picture');
   const seats = useSeats();
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newPicturePuzzle(
       {
         ...(seats ? { seats } : {}),
@@ -135,7 +136,7 @@ export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }:
   useSeatBots(shared, game, game.phase === 'over', picturePuzzleBot);
   const sceneRef = useRef<HTMLDivElement>(null);
   /** A piece picked up: from where, and (while dragging) where the pointer is. */
-  const [held, setHeld] = useState<{
+  const [held, setHeld] = useFed<{
     id: number;
     from: Spot;
     pointer: number;
@@ -144,8 +145,8 @@ export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }:
     moved: boolean;
     /** Online: it was in hand already (tapped before), so another tap lets go of it. */
     again: boolean;
-  } | null>(null);
-  const [picked, setPicked] = useState<Spot | null>(null);
+  } | null>('held', null);
+  const [picked, setPicked] = useFed<Spot | null>('picked', null);
   const reported = useRef(false);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
   const L = layout(game);
@@ -169,7 +170,7 @@ export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }:
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [running, shared.on, speed]);
+  }, [running, setGame, shared.on, speed]);
   const left = game.timeLeft;
   const note =
     game.bonusNote && game.elapsed - game.bonusNote.at < PP.bonusNoteSec ? game.bonusNote : null;
@@ -183,7 +184,7 @@ export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }:
       setGame((s) => nextRound(s));
     }, BETWEEN_SEC * 1000);
     return () => window.clearTimeout(id);
-  }, [game.phase, game.round, still, shared.on]);
+  }, [game.phase, game.round, still, shared.on, setPicked, setGame]);
   const passed = who.filter((id) => game.results[id] === 'passed').map((id) => byId(id).name);
   const message =
     game.phase !== 'between'

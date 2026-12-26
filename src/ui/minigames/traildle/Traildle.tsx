@@ -54,6 +54,7 @@ import { useShared } from '../useShared';
 import { PHONE } from './phoneTraildle';
 import { usePhoneInput } from '../phone/usePhoneInput';
 import { fromScreen, fromScreenBox } from '../../app/fromScreen';
+import { useFed } from '../fed';
 
 const art = (f: string) => asset(`minigames/traildle/${f}`);
 
@@ -72,7 +73,7 @@ export function Traildle({ settings, hikers, seed, onDone, still = false }: Puzz
   const signsSetting = pickOf(settings, 'signs');
   const timer = pickOf(settings, 'timer');
   const seats = useSeats();
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newTraildle(
       {
         tier: tierOf(settings),
@@ -88,9 +89,9 @@ export function Traildle({ settings, hikers, seed, onDone, still = false }: Puzz
   );
   const shared = useShared(game, setGame, TRAILDLE_RULES, speedOf(settings));
   const online = useOnlinePlay();
-  const [cur, setCur] = useState<(number | null)[]>(() => Array(game.signs).fill(null));
-  const [sel, setSel] = useState(0);
-  const [hover, setHover] = useState<number | null>(null);
+  const [cur, setCur] = useFed<(number | null)[]>('cur', () => Array(game.signs).fill(null));
+  const [sel, setSel] = useFed('sel', 0);
+  const [hover, setHover] = useFed<number | null>('hover', null);
   const sceneRef = useRef<HTMLDivElement>(null);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
   const ticking = game.phase === 'playing' && !still && !shared.on;
@@ -113,7 +114,7 @@ export function Traildle({ settings, hikers, seed, onDone, still = false }: Puzz
       last = now;
     }, 250);
     return () => window.clearInterval(id);
-  }, [ticking, timed, speed]);
+  }, [ticking, timed, speed, setGame]);
 
   const put = (i: number, digit: number | null, moveOn: boolean) => {
     setCur((c) => c.map((d, k) => (k === i ? digit : d)));
@@ -144,7 +145,7 @@ export function Traildle({ settings, hikers, seed, onDone, still = false }: Puzz
   };
   const goOn = () => shared.act({ k: 'next' });
   // A new pair: new signs, all blank.
-  const [pair, setPair] = useState(game.pairIndex);
+  const [pair, setPair] = useFed('pair', game.pairIndex);
   if (pair !== game.pairIndex) {
     setPair(game.pairIndex);
     setCur(Array(game.signs).fill(null));

@@ -21,7 +21,7 @@
  * has a handle in their color, and any press or swipe is their own pull. A
  * second saw (3 or 4 players) works on a small see-through copy on the left.
  */
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { speedOf } from '../../../minigames/customMods';
 import { fallenBranchBot, fallenBranchSeatBot } from '../../../minigames/fallenBranch/bot';
@@ -71,6 +71,7 @@ import {
 import q from './Quick.module.css';
 import { TurnBar } from './TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from './useQuick';
+import { useFed } from '../fed';
 
 const FB = BALANCE.minigames.fallenBranch;
 
@@ -198,7 +199,7 @@ export function FallenBranch({ settings, hikers, seed, onDone, still = false }: 
   const tier = tierOf(settings);
   const seats = useSeats();
   const players = useOnlinePlay()?.players;
-  const [all, setGame] = useState(() =>
+  const [all, setGame] = useFed('all', () =>
     newFallenBranch(
       {
         tier,

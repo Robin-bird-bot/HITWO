@@ -15,13 +15,7 @@
  * once past the one bear; the others' are see-through.
  */
 import { TIER_LABELS } from '../../../minigames/types';
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-} from 'react';
+import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import {
@@ -52,6 +46,7 @@ import { frameSec, useCountingIn, useGameSpeedRef } from '../gameClock';
 import { speedOf } from '../../../minigames/customMods';
 import { SEE_THROUGH, useSeats } from '../onlinePlay';
 import { useSeatBots, useShared } from '../useShared';
+import { useFed } from '../fed';
 
 const SB = BALANCE.minigames.sleepingBear;
 const FIXED = 1 / 120;
@@ -79,7 +74,7 @@ export function SleepingBear({ settings, hikers, seed, onDone, still = false }: 
   const who = snake ? 'snake' : 'bear';
   const fake = pickOf(settings, 'fakeOuts');
   const seats = useSeats();
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newSleepingBear(
       {
         tier,
@@ -141,7 +136,7 @@ export function SleepingBear({ settings, hikers, seed, onDone, still = false }: 
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [ticking, speed]);
+  }, [ticking, speed, setGame]);
 
   // The bear roars.
   const roaring = game.bear === 'roar';

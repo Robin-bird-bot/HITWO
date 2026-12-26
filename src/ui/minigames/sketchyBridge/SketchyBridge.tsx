@@ -10,7 +10,7 @@
  * let go and it falls. On a phone (60-phone-controls.md, section 8.9) a
  * finger anywhere on the game or the strip's HOLD is the same hold.
  */
-import { useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useMemo, type PointerEvent as ReactPointerEvent } from 'react';
 import { useFrameSounds, type FrameSound } from '../sound';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
@@ -44,6 +44,7 @@ import { usePhoneInput } from '../phone';
 import { useHoldAnywhere, usePhoneHintLine } from '../phone/playTouch';
 import { SKETCHY_BRIDGE_PHONE } from './phoneSketchyBridge';
 import styles from './SketchyBridge.module.css';
+import { useFed } from '../fed';
 
 const B = BALANCE.minigames.sketchyBridge;
 const art = (f: string) => asset(`minigames/sketchy-bridge/${f}`);
@@ -67,7 +68,7 @@ const deckY = (x: number, sag = DECK.sag) => {
 
 export function SketchyBridge({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newSketchyBridge(
       {
         tier,

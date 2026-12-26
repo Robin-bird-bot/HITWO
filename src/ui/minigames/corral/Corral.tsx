@@ -16,7 +16,7 @@
  * once: the others and their ropes are see-through. A player whose hikers
  * have all been caught watches the rest.
  */
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { corralBot, corralSeatBot } from '../../../minigames/corral/bot';
 import {
@@ -73,6 +73,7 @@ import {
   X0,
   Y0,
 } from './corralArt';
+import { useFed } from '../fed';
 
 const CR = BALANCE.minigames.corral;
 const KEY_DIR: Readonly<Record<string, Dir>> = {
@@ -100,7 +101,7 @@ function Rope({ line }: { line: ReturnType<typeof ropeLine> }) {
 export function Corral({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
   const seats = useSeats();
-  const [all, setGame] = useState(() =>
+  const [all, setGame] = useFed('all', () =>
     newCorral(
       { tier, ...(seats ? { seats } : {}) },
       hikers.map((h) => h.id),

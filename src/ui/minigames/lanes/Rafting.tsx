@@ -21,7 +21,7 @@
  * one side of the raft, in their color (this player's with a light edge, the
  * others' see-through), and any stroke of theirs is that paddle's.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, type PointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { hikerColor } from '../../../content/characters';
@@ -63,6 +63,7 @@ import { CoopTimerBar } from '../CoopTimerBar';
 import { speedOf } from '../../../minigames/customMods';
 import { SEE_THROUGH, useSeats } from '../onlinePlay';
 import { useSeatBots, useShared } from '../useShared';
+import { useFed } from '../fed';
 
 const R = BALANCE.minigames.rafting;
 const art = (f: string) => asset(`minigames/rafting/${f}`);
@@ -82,7 +83,7 @@ export function Rafting({ settings, hikers, seed, onDone, still = false }: Puzzl
   const tier = tierOf(settings);
   const coopOwners = useCoopOwners();
   const seats = useSeats();
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newRafting(
       {
         tier,

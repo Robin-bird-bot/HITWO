@@ -56,6 +56,7 @@ import q from './Quick.module.css';
 import { INCOMING_BIKE_PHONE } from './phoneQuick';
 import { Squares, TurnBar } from './TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from './useQuick';
+import { useFed } from '../fed';
 
 const IB = BALANCE.minigames.incomingBike;
 
@@ -74,7 +75,7 @@ export function IncomingBike({ settings, hikers, seed, onDone, still = false }: 
   const tier = tierOf(settings);
   const phone = usePhoneInput(INCOMING_BIKE_PHONE);
   const [input] = useState(() => inputFor(pickOf(settings, 'input'), phone.on));
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newIncomingBike(
       {
         tier,

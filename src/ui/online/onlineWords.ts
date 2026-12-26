@@ -32,9 +32,8 @@ export const HERE_WE_GO = 'HERE WE GO';
 export const waitingFor = (names: readonly string[]): string =>
   names.length === 1 ? `WAITING FOR ${up(names[0]!)}` : `WAITING FOR ${names.length} PLAYERS`;
 
-/** `MOM IS PRACTICING`, `MOM AND ANA ARE PRACTICING`: a challenge's pop-up (94, section 2.5). */
-export const arePracticing = (names: readonly string[]): string =>
-  `${up(andList(names))} ${names.length === 1 ? 'IS' : 'ARE'} PRACTICING`;
+/** `MOM IS PRACTICING`: a challenge's pop-up (94, section 2.5), a line for each, with WATCH beside it. */
+export const isPracticing = (name: string): string => `${up(name)} IS PRACTICING`;
 
 /** The DONE button, before and after pressing, and with a request to answer first. */
 export function doneButton({

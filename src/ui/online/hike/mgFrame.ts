@@ -83,6 +83,8 @@ export function frameChips(
   frame: MgFrame,
   /** Seats practicing first (94, section 2.5). */
   practicing: readonly number[] = [],
+  /** Watches one of them (97, section 4.2). */
+  onWatch?: (seat: number) => void,
 ): ReadyChip[] | null {
   const { hike } = room;
   if (!hike) return null;
@@ -90,7 +92,9 @@ export function frameChips(
     ...room.players[seat]!,
     ready,
     me: seat === room.me,
-    ...(practicing.includes(seat) ? { practicing: true } : {}),
+    ...(practicing.includes(seat)
+      ? { practicing: true, ...(onWatch ? { onWatch: () => onWatch(seat) } : {}) }
+      : {}),
   });
   if (!frame.turns) return hike.turns.map((t) => chip(t.seat, frame.ready.includes(t.seat)));
   return allIn(frame) ? hike.here.map((p) => chip(p, frame.seen.includes(p))) : null;

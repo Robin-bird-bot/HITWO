@@ -42,6 +42,7 @@ import { useDemoMode } from '../demo';
 import { useCoopActive } from '../coopPlay';
 import { PHONE } from './phoneFindPath';
 import { usePhoneInput } from '../phone/usePhoneInput';
+import { useFed } from '../fed';
 
 const P = BALANCE.minigames.findPath;
 const TILE = 32;
@@ -55,7 +56,7 @@ export function FindPath({ settings, hikers, seed, onDone, still = false }: Puzz
   const sceneRef = useRef<HTMLDivElement>(null);
   const fogSetting = pickOf(settings, 'fog');
   const hideSetting = pickOf(settings, 'hide');
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newFindPath(
       {
         tier: tierOf(settings),
@@ -78,10 +79,10 @@ export function FindPath({ settings, hikers, seed, onDone, still = false }: Puzz
   const demo = bot || watching;
   /** Where the token is drawn, along the trail it has walked (it walks the known trail at the start of a turn). */
   const walked = trailTo(game, game.at);
-  const [shown, setShown] = useState(walked.length - 1);
-  const [bang, setBang] = useState<Tile | null>(null);
-  const [energy, setEnergy] = useState(false);
-  const [dragging, setDragging] = useState(false);
+  const [shown, setShown] = useFed('shown', walked.length - 1);
+  const [bang, setBang] = useFed<Tile | null>('bang', null);
+  const [energy, setEnergy] = useFed('energy', false);
+  const [dragging, setDragging] = useFed('dragging', false);
   const walker = useRef<number | undefined>(undefined);
   const reported = useRef(false);
   const [startAttempts] = useState(game.attempts);

@@ -10,7 +10,7 @@
  *   hiker's icon in the middle, footprints on the way they came. An arrow
  *   key or WASD, a tap on that side's trail, or a swipe.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import {
@@ -43,6 +43,7 @@ import styles from './Crossroads.module.css';
 import { prepNumber } from '../../../minigames/prepare';
 import { PHONE, PHONE_HINT } from './phoneCrossroads';
 import { usePhoneHint, usePhoneInput } from '../phone/usePhoneInput';
+import { useFed } from '../fed';
 
 const C = BALANCE.minigames.crossroads;
 const file = (f: string) => `minigames/crossroads/${f}`;
@@ -61,7 +62,7 @@ const MID = { x: 160, y: 100 };
 export function Crossroads({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const phone = usePhoneInput(PHONE);
   const tier = tierOf(settings);
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newCrossroads(
       {
         tier,

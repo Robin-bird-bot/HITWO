@@ -5,7 +5,6 @@
 import {
   useEffect,
   useRef,
-  useState,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
@@ -37,6 +36,7 @@ import { stickFor } from '../useWalk';
 import styles from './CoverMe.module.css';
 import { clearing, drawCoverScene, VIEW } from './coverScene';
 import { PICK_PHONE, SHOOT_PHONE } from './phoneCover';
+import { useFed } from '../../fed';
 
 const CM = BALANCE.coopGames.coverMe;
 const TOAST_SEC = 1.5;
@@ -73,7 +73,7 @@ export function CoverMe({ settings, hikers, seed, onDone, still = false }: Puzzl
 
   // ── The slingshot: a click fires, and holding keeps firing ──
   const sceneRef = useRef<HTMLDivElement>(null);
-  const [aim, setAim] = useState<Spot | null>(null);
+  const [aim, setAim] = useFed<Spot | null>('aim', null);
   const trigger = useRef<{ down: boolean; at: number | null }>({ down: false, at: null });
   const point = (e: ReactPointerEvent): Spot | null => {
     const p = toScene(sceneRef.current, e.clientX, e.clientY);
@@ -108,7 +108,7 @@ export function CoverMe({ settings, hikers, seed, onDone, still = false }: Puzzl
       else setAim({ x: a.x, y: a.y });
     });
     return () => onBot(null);
-  }, [onBot, phone]);
+  }, [onBot, phone, setAim]);
 
   useClockTicks(game.left, playing);
   useFrameSounds(game, (a, b) => {

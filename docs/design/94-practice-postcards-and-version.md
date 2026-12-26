@@ -142,7 +142,7 @@ Wyatt, Dec 25: "let's set a limit for how many times you can practice. On easy i
 ### 2.5 Online
 
 - **READY:** a player who's practicing isn't READY. Clicking the demo while READY takes their READY back first.
-- **What the others see:** the READY strip says `MOM IS PRACTICING` in place of `WAITING FOR MOM`. A small live message, `practice { on }`, carries it, like `marks`. It's never needed for the game to start.
+- **What the others see:** the READY strip says `MOM IS PRACTICING` in place of `WAITING FOR MOM`, a line for each, with a WATCH button beside it: watching, and the strip of the other players in a practice, are in `97-co-op-changes.md`, section 4. A small live message, `practice { on }`, carries it, like `marks`. It's never needed for the game to start.
 - **If the challenge ends without them** (the host's SKIP IT, or a game that starts because the others left), the practice closes and they see what everyone sees.
 
 ### 2.6 Where it goes in the code

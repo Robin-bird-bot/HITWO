@@ -175,14 +175,16 @@ function EndButton({
   );
 }
 
+/** A practice's ways on: another (null with none left), or back to the pop-up. */
+interface PracticeWays {
+  onAgain: (() => void) | null;
+  onBack(): void;
+  /** It's another player's, and this one is only watching: neither is theirs to press. */
+  watching?: boolean;
+}
+
 /** The ways on from a practice's end. They come in with the tap's own wait, so a late press from the game does nothing. */
-function PracticeEnd({
-  practice,
-  ready,
-}: {
-  practice: { onAgain: (() => void) | null; onBack(): void };
-  ready: boolean;
-}) {
+function PracticeEnd({ practice, ready }: { practice: PracticeWays; ready: boolean }) {
   const { onAgain, onBack } = practice;
   return (
     <Foot ready={ready}>
@@ -234,8 +236,8 @@ export function EndScreen({
   waiting?: string | null;
   /** Under `waiting`: every player, with a tick for each who has pressed. */
   pressed?: readonly EndPlayer[];
-  /** A practice's end: another (null with none left), or back to the pop-up. `onContinue` is never called. */
-  practice?: { onAgain: (() => void) | null; onBack(): void };
+  /** A practice's end. `onContinue` is never called. */
+  practice?: PracticeWays;
   onContinue(): void;
 }) {
   const reduced = useReducedMotion();
@@ -459,7 +461,7 @@ export function EndScreen({
             </p>
           )}
           {practice ? (
-            <PracticeEnd practice={practice} ready={ready} />
+            !practice.watching && <PracticeEnd practice={practice} ready={ready} />
           ) : (
             <Foot ready={ready}>
               {waiting ? (

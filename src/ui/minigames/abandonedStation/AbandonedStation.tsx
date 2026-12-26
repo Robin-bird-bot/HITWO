@@ -83,6 +83,7 @@ import { usePlayerTouch } from '../phone/playTouch';
 import { hintFor } from '../phone/scheme';
 import { usePhoneInput } from '../phone/usePhoneInput';
 import { useHeldAct, useSeatBots, useShared } from '../useShared';
+import { useFed } from '../fed';
 
 const AS = BALANCE.minigames.abandonedStation;
 const ST = BALANCE.minigames.station;
@@ -135,8 +136,8 @@ export function AbandonedStation({
       all: seats && !still ? newBountifulTogether(options, ids, seats, seed) : null,
     };
   });
-  const [one, setOne] = useState(start.one);
-  const [all, setAll] = useState(start.all);
+  const [one, setOne] = useFed('one', start.one);
+  const [all, setAll] = useFed('all', start.all);
   const shared = useShared(all, setAll, TOGETHER, speedOf(settings));
   // The station as this player's hiker's. Once they're out, as someone's who's still in it.
   const shown = all && seenBy(all, shared.me);
@@ -157,7 +158,7 @@ export function AbandonedStation({
   const sayWay = useHeldAct<StationAct>(shared);
   const sayLook = useHeldAct<StationAct>(shared);
   /** Online, the headlamp follows this device's own pointer at once. */
-  const [aim, setAim] = useState<number | null>(null);
+  const [aim, setAim] = useFed<number | null>('aim', null);
   const facing = all && inIt && game.aimed && aim !== null ? aim : game.facing;
   const sceneRef = useRef<HTMLDivElement>(null);
   const held = useRef(new Set<string>());

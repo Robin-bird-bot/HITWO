@@ -60,6 +60,7 @@ import { usePieceTouch } from '../phone/pieces';
 import { usePhoneHint, usePhoneInput } from '../phone/usePhoneInput';
 import { useOnlinePlay, useSeats } from '../onlinePlay';
 import { useHeldAct, useSeatBots, useShared } from '../useShared';
+import { useFed } from '../fed';
 
 const C = BALANCE.minigames.crackedPots;
 const PB = BALANCE.phone.touch.pieces.crackedPots;
@@ -180,7 +181,7 @@ export function CrackedPots({ settings, hikers, seed, onDone, still = false }: P
   const tier = tierOf(settings);
   const cracks = pickOf(settings, 'cracks');
   const seats = useSeats();
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newCrackedPots(
       {
         ...(seats ? { seats } : {}),
@@ -204,7 +205,7 @@ export function CrackedPots({ settings, hikers, seed, onDone, still = false }: P
   useFixedLoop(running && !shared.on, setGame, tick);
   useReportOnce(game, still, onDone, result);
   const sceneRef = useRef<HTMLDivElement>(null);
-  const [drag, setDrag] = useState<{
+  const [drag, setDrag] = useFed<{
     id: number;
     dx: number;
     dy: number;
@@ -212,7 +213,7 @@ export function CrackedPots({ settings, hikers, seed, onDone, still = false }: P
     y: number;
     /** The finger holding it (a phone's drag is the first finger's alone). */
     finger?: number;
-  } | null>(null);
+  } | null>('drag', null);
   // On a phone (and its demo): the box between the pots, the round's shards in rows.
   const box = pieceTouch.look
     ? {

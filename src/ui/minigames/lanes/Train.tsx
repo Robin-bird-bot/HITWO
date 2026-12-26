@@ -15,7 +15,7 @@
  * 2) every player runs at once on the same tracks: the others' sprites are
  * see-through, and whoever gets to a piece of gear first has it.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { g } from '../../../minigames/greens';
@@ -63,6 +63,7 @@ import { CoopTimerBar } from '../CoopTimerBar';
 import { speedOf } from '../../../minigames/customMods';
 import { SEE_THROUGH, useSeats } from '../onlinePlay';
 import { useHeldAct, useSeatBots, useShared } from '../useShared';
+import { useFed } from '../fed';
 
 const T = BALANCE.minigames.train;
 const FIXED = 1 / 120;
@@ -159,7 +160,7 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
   const fogPick = pickOf(settings, 'fog');
   const coopOwners = useCoopOwners();
   const seats = useSeats();
-  const [all, setGame] = useState(() =>
+  const [all, setGame] = useFed('all', () =>
     newTrain(
       {
         tier,
@@ -235,7 +236,7 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [running, together, act, speed, demo, counting]);
+  }, [running, together, act, speed, demo, counting, setGame]);
 
   const hitAt = game.lastHit?.at;
   useEffect(() => {

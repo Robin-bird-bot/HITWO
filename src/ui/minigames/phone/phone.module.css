@@ -115,6 +115,24 @@
   font-size: 13px;
 }
 
+/* Everyone else is READY: EXIT pulses (97-co-op-changes.md, section 4.1). */
+.sides .stop[data-glow] {
+  box-shadow: 0 0 14px rgba(242, 185, 80, 0.85);
+  animation: sideGlow 1.4s ease-in-out infinite;
+}
+
+@keyframes sideGlow {
+  50% {
+    box-shadow: 0 0 2px rgba(242, 185, 80, 0.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sides .stop[data-glow] {
+    animation: none;
+  }
+}
+
 .sides .stop:disabled {
   border-color: #4a5344;
   color: #8d8a7c;
