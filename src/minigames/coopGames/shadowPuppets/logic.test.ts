@@ -1,23 +1,27 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../../config/balance';
 import { samples } from '../../../test/slow';
-import { TIERS, type Tier } from '../../types';
+import { TIERS } from '../../types';
 import { playOut } from '../playOut.testing';
-import { shadowBot } from './bot';
+import { shadowBot, sharedOut } from './bot';
 import {
+  differ,
   handsFor,
-  lineAt,
   madeSoFar,
+  makesIt,
   newShadow,
+  notYet,
+  ownSpots,
   passed,
-  rightNow,
   SHADOW_RULES,
-  shadowJobs,
+  shapesFor,
+  showsOf,
   targetNow,
+  WALL,
   wallOf,
   type ShadowState,
 } from './logic';
-import { HAND_SHAPES, sameShadow, shadowOf, type Part } from './shapes';
+import { HAND_SHAPES, sameShadow, shadowOf, type HandShape, type Turn } from './shapes';
 
 // Whole games by bots take a while on GitHub's slower machine.
 vi.setConfig({ testTimeout: 60_000 });
@@ -41,8 +45,20 @@ const allRight = (s: ShadowState): ShadowState => {
   for (let i = 0; i < count; i++) s = right(s, i);
   return s;
 };
-const cellsOf = (p: Part, x: number, y: number) =>
-  new Set(shadowOf(p, 24).map((q) => (q.y + y) * 1024 + q.x + x));
+/** Two players holding these, on a target made of those. */
+const holding = (
+  target: readonly (readonly [HandShape, Turn])[],
+  held: readonly (readonly [HandShape, Turn])[],
+): ShadowState => {
+  const s = newShadow(4, 2, 1);
+  const parts = target.map(([shape, turn]) => ({ shape, turn }));
+  const hands = held.map(([shape, turn]) => ({ shape, turn }));
+  return {
+    ...s,
+    targets: [{ ...s.targets[0]!, parts }],
+    hands: [hands.slice(0, 2), hands.slice(2)],
+  };
+};
 
 describe('Shadow Puppets: hand shapes (section 9)', () => {
   it('are eight that never look alike, however they’re turned', () => {
@@ -72,7 +88,7 @@ describe('Shadow Puppets: hand shapes (section 9)', () => {
   });
 });
 
-describe('Shadow Puppets: the shapes to make (section 9.2)', () => {
+describe('Shadow Puppets: the shapes to make (97, section 6)', () => {
   it('give each player one hand, or two from Tier III, six on the wall at most', () => {
     expect(handsFor(2, 4)).toEqual([1, 1, 1, 1]);
     expect(handsFor(3, 2)).toEqual([2, 2]);
@@ -80,73 +96,128 @@ describe('Shadow Puppets: the shapes to make (section 9.2)', () => {
     expect(handsFor(5, 4)).toEqual([2, 2, 1, 1]);
   });
 
+  it('come from four hand shapes at Tier I, or six with four players, and eight from Tier II', () => {
+    expect([2, 3, 4].map((n) => shapesFor(1, n).length)).toEqual([4, 4, 6]);
+    for (const tier of [2, 3, 4, 5] as const) expect(shapesFor(tier, 4)).toEqual(HAND_SHAPES);
+  });
+
+  it('all fall on one spot; at Tier V, or with five hands or more, each a little off it', () => {
+    expect(TIERS.map((t) => ownSpots(t, 2))).toEqual([false, false, false, false, true]);
+    expect([2, 3, 4].map((n) => ownSpots(3, n))).toEqual([false, true, true]);
+    expect([2, 3, 4].map((n) => ownSpots(2, n))).toEqual([false, false, false]);
+  });
+
   const all = TIERS.flatMap((tier) =>
     [2, 3, 4].flatMap((n) => Array.from({ length: 12 }, (_, seed) => ({ tier, n, seed }))),
   );
-  it('fit the wall, spots left to right by place in line, and the same for the same seed', () => {
+  it('are at most [72] px wide, the same for the same seed, and every hand shows', () => {
     for (const { tier, n, seed } of samples(all, 60)) {
       const s = newShadow(tier, n, seed * 7);
       const T = SP.tiers[tier];
       expect(s.targets).toHaveLength(T.make);
       expect(newShadow(tier, n, seed * 7)).toEqual(s);
+      const walls = s.targets.map((t) => wallOf(t, t.parts));
       s.targets.forEach((t, k) => {
-        expect(t.parts).toHaveLength(handsFor(tier, n).reduce((a, b) => a + b, 0));
-        t.spots.slice(1).forEach((o, i) => expect(o.x).toBeGreaterThan(t.spots[i]!.x));
-        for (const c of wallOf(t, t.parts)) {
-          const [x, y] = [c % 1024, Math.floor(c / 1024)];
-          expect(x > 40 && x < 280 && y >= 69 && y < 139).toBe(true);
-        }
-        // Two hands side by side, the left one first; the line only changes at Tier V.
-        const line = lineAt(t);
-        expect([...line].sort()).toEqual(Array.from({ length: n }, (_, i) => i));
-        expect(t.spots.map((o) => o.place * 10 + o.hand)).toEqual(
-          line.flatMap((p) => (handsFor(tier, n)[p]! > 1 ? [p * 10, p * 10 + 1] : [p * 10])),
+        const hands = handsFor(tier, n);
+        expect(t.spots.map((o) => [o.place, o.hand])).toEqual(
+          hands.flatMap((many, place) => Array.from({ length: many }, (_, hand) => [place, hand])),
         );
-        if (tier < 5) expect(line).toEqual([...line].sort());
-        else if (k) expect(line).not.toEqual(lineAt(s.targets[k - 1]!));
-        for (const p of t.parts) {
-          expect(s.shapes).toContain(p.shape);
-          if (tier < 5) expect(p.turn).toBe(0);
-        }
-      });
-    }
-  });
-
-  it('are apart at Tiers I and II, touch at III, and overlap at IV and V', () => {
-    const shared = (tier: Tier) => {
-      const counts: number[] = [];
-      for (let seed = 0; seed < 6; seed++)
-        for (const t of newShadow(tier, 2, seed).targets)
-          for (let i = 1; i < t.parts.length; i++) {
-            const a = cellsOf(t.parts[i - 1]!, t.spots[i - 1]!.x, t.spots[i - 1]!.y);
-            const b = cellsOf(t.parts[i]!, t.spots[i]!.x, t.spots[i]!.y);
-            counts.push([...a].filter((k) => b.has(k)).length);
+        const xs = [...walls[k]!].map((c) => c % 1024);
+        const ys = [...walls[k]!].map((c) => Math.floor(c / 1024));
+        expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(72);
+        expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(72);
+        for (const o of t.spots) {
+          const off = Math.hypot(o.x - WALL.x, o.y - WALL.y);
+          if (!ownSpots(tier, n)) expect(off).toBe(0);
+          else {
+            expect(off).toBeGreaterThan(SP.off[0] - 1);
+            expect(off).toBeLessThan(SP.off[1] + 1);
           }
-      return counts.reduce((x, y) => x + y, 0) / counts.length;
-    };
-    expect(shared(1)).toBe(0);
-    expect(shared(2)).toBe(0);
-    expect(shared(4)).toBeGreaterThan(shared(3));
-  });
-
-  it('look different if any one hand’s held another way', () => {
-    for (const { tier, n, seed } of samples(all, 15)) {
-      const s = newShadow(tier, n, seed * 7);
-      const t = s.targets[0]!;
-      const whole = wallOf(t, t.parts);
-      t.parts.forEach((p, i) => {
-        for (const shape of s.shapes) {
-          const other: Part = { shape, turn: 0 };
-          if (sameShadow(other, p)) continue;
-          const now = wallOf(
-            t,
-            t.parts.map((o, k) => (k === i ? other : o)),
-          );
-          const off = [...whole, ...now].filter((c) => whole.has(c) !== now.has(c)).length;
-          expect(off).toBeGreaterThanOrEqual(SP.shows);
         }
+        // No hand hides under the others.
+        for (const shows of showsOf(t)) expect(shows).toBeGreaterThanOrEqual(SP.shows);
+        // No two in a game alike.
+        for (let i = 0; i < k; i++) expect(differ(walls[i]!, walls[k]!)).toBeGreaterThan(SP.shows);
+        for (const p of t.parts) expect(s.shapes).toContain(p.shape);
+        const turned = t.parts.some((p) => !sameShadow(p, { ...p, turn: 0 }));
+        expect(turned).toBe(T.turns);
       });
     }
+  });
+
+  it('Tier V’s spots come from the seed', () => {
+    const spots = (seed: number) => newShadow(5, 2, seed).targets.map((t) => t.spots);
+    expect(spots(3)).toEqual(spots(3));
+    expect(spots(3)).not.toEqual(spots(4));
+  });
+});
+
+describe('Shadow Puppets: right is the shape, not the hands (97, section 6)', () => {
+  it('the same hands on other players make it too', () => {
+    const target = [
+      ['arch', 0],
+      ['hook', 0],
+      ['wedge', 0],
+      ['bar', 1],
+    ] as const;
+    expect(makesIt(holding(target, target))).toBe(true);
+    expect(makesIt(holding(target, [target[3], target[2], target[1], target[0]]))).toBe(true);
+  });
+
+  it('so do different hands that make the same shape', () => {
+    // Two wedges and a step, or a wedge and two steps: the same shadow.
+    const target = [
+      ['wedge', 0],
+      ['wedge', 1],
+      ['step', 3],
+      ['step', 3],
+    ] as const;
+    const other = [
+      ['step', 3],
+      ['wedge', 0],
+      ['step', 2],
+      ['wedge', 0],
+    ] as const;
+    expect(makesIt(holding(target, target))).toBe(true);
+    expect(makesIt(holding(target, other))).toBe(true);
+    // The game takes it, from the last hand picked.
+    const s = holding(target, [other[0], other[1], other[2], ['bar', 0]]);
+    expect(act(s, { k: 'pick', hand: 1, shape: 'wedge' }, 1).litAt).toBe(s.time);
+  });
+
+  it('one hand off, or one hand missing, isn’t it', () => {
+    const target = [
+      ['arch', 0],
+      ['hook', 0],
+      ['wedge', 0],
+      ['bar', 1],
+    ] as const;
+    const off = holding(target, [target[0], target[1], target[2], ['bar', 0]]);
+    expect(makesIt(off)).toBe(false);
+    expect(notYet(off)).toBe(true);
+    for (const seed of [1, 2, 3])
+      for (const tier of TIERS) {
+        const s = newShadow(tier, 2, seed);
+        const t = targetNow(s);
+        t.parts.forEach((_, i) => {
+          const hands = s.hands.map((row, place) =>
+            row.map((h, hand) => {
+              const k = t.spots.findIndex((o) => o.place === place && o.hand === hand);
+              return k === i ? h : { ...t.parts[k]! };
+            }),
+          );
+          const one = { ...s, hands };
+          expect(makesIt(one)).toBe(false);
+          expect(notYet(one)).toBe(false);
+        });
+      }
+  });
+
+  it('is by the pixels: up to [12] different is still right', () => {
+    const set = (n: number) => new Set(Array.from({ length: n }, (_, i) => i));
+    expect(differ(set(100), set(100))).toBe(0);
+    expect(differ(set(100), set(112))).toBe(12);
+    expect(shadowOf({ shape: 'bar', turn: 0 }, 32).length).toBeGreaterThan(SP.differs);
   });
 });
 
@@ -154,7 +225,7 @@ describe('Shadow Puppets: playing (section 9.1)', () => {
   it('makes a shape when every hand’s right, glows, then the next comes with empty hands', () => {
     let s = newShadow(3, 2, 4);
     s = right(s, 0);
-    expect(rightNow(s)).toEqual([true, false, false, false]);
+    expect(makesIt(s)).toBe(false);
     expect(madeSoFar(s)).toBe(0);
     s = allRight(s);
     expect(s.litAt).toBe(s.time);
@@ -183,11 +254,12 @@ describe('Shadow Puppets: playing (section 9.1)', () => {
     expect(run(s, SP.answerSec + 0.1).over).toBe(true);
   });
 
-  it('takes each player’s own hands only, and turns only at Tier V', () => {
+  it('takes each player’s own hands only, and turns only from Tier IV', () => {
     const s = newShadow(1, 2, 4);
     expect(act(s, { k: 'pick', hand: 1, shape: 'disc' }, 0)).toBe(s);
     expect(act(s, { k: 'pick', hand: 0, shape: 'crescent' }, 0)).toBe(s);
     expect(act(s, { k: 'turn', hand: 0 }, 0)).toBe(s);
+    expect(act(newShadow(4, 2, 4), { k: 'turn', hand: 1 }, 1).hands[1]![1]!.turn).toBe(1);
     const v = act(newShadow(5, 2, 4), { k: 'turn', hand: 1 }, 1);
     expect(v.hands[1]![1]!.turn).toBe(1);
     // Four turns bring it back.
@@ -196,10 +268,8 @@ describe('Shadow Puppets: playing (section 9.1)', () => {
     );
   });
 
-  it('gives more time for Food, and names the spots', () => {
+  it('gives more time for Food', () => {
     expect(newShadow(2, 2, 1, { 'prep.extraSec': 5 }).left).toBe(SP.tiers[2].sec + 5);
-    expect(shadowJobs(2)).toEqual(['LEFT', 'RIGHT']);
-    expect(shadowJobs(4)).toHaveLength(4);
   });
 
   it('survives being saved', () => {
@@ -219,6 +289,29 @@ describe('Shadow Puppets: bots', () => {
       });
       expect(passed(s), `${tier} ${n} ${seed}`).toBe(true);
     }
+  });
+
+  it('take the hands nobody’s holding, on the one spot; their own, in spots', () => {
+    const s = newShadow(3, 2, 6);
+    const { parts, spots } = targetNow(s);
+    // A player holds a hand the maker gave someone else: it's still theirs, and everyone else's are the rest.
+    const theirs = act(s, { k: 'pick', hand: 0, shape: parts[3]!.shape }, 0);
+    const wants = sharedOut(theirs);
+    expect(spots[0]).toMatchObject({ place: 0, hand: 0 });
+    expect(wants[0]).toEqual(parts[3]);
+    expect(new Set(wants)).toEqual(new Set(parts));
+    const five = newShadow(5, 2, 6);
+    const held = act(five, { k: 'pick', hand: 0, shape: targetNow(five).parts[3]!.shape }, 0);
+    expect(sharedOut(held)).toEqual(targetNow(five).parts);
+  });
+
+  it('make it with a player who took someone else’s hands', () => {
+    const s = newShadow(3, 2, 6);
+    const [a, b] = targetNow(s).parts.slice(2);
+    let mixed = act(s, { k: 'pick', hand: 0, shape: a!.shape }, 0);
+    mixed = act(mixed, { k: 'pick', hand: 1, shape: b!.shape }, 0);
+    const done = playOut(mixed, SHADOW_RULES, [null, shadowBot], { seed: 1, most: 40 });
+    expect(madeSoFar(done)).toBe(1);
   });
 
   it('can’t with one of them gone', () => {

@@ -10,7 +10,7 @@ import { usualSec } from '../coopGames/buildTent/maze';
 import { lostSec } from '../coopGames/lostMaze/logic';
 import { canoeSec } from '../coopGames/canoeCarry/logic';
 import { berriesFor, coverSec } from '../coopGames/coverMe/logic';
-import { shadowSec } from '../coopGames/shadowPuppets/logic';
+import { ownSpots, shadowSec } from '../coopGames/shadowPuppets/logic';
 import { mapSec } from '../coopGames/mapCompass/logic';
 import { sortSec } from '../coopGames/sortResource/logic';
 import { supplySec } from '../coopGames/supplyLine/logic';
@@ -505,17 +505,18 @@ const SP = CG.shadowPuppets;
 export const SHADOW_PUPPETS_POPUP: GamePopup = {
   howToPlay: (s) =>
     phrases(
-      `Your hands cast shadows on the tent wall. Pick a shape for ${
+      `Your hands’ shadows fall on the same spot. Together they make one shape. Pick a shape for ${
         SP.tiers[tierIn(s)].hands > 1 ? 'each hand' : 'your hand'
-      }, so together you make the one on the card. **Make every shape before time runs out.**`,
+      } to match the card. **Make every shape before time runs out.**`,
     ),
   rules: (s) => {
     const t = SP.tiers[tierIn(s)];
     return rulesOf(
       line('You see only your own hands’ shapes.'),
-      line('A shadow that’s right glows.'),
-      t.gap !== 'apart' && line('Only the whole outline shows.', fromTier(3)),
-      t.turns && line('Some hands are turned, and you swap spots.', fromTier(5)),
+      line('Any hands that make the same shape count.'),
+      t.turns && line('Some hands are turned.', fromTier(4)),
+      ownSpots(tierIn(s), players(s)) &&
+        line('Each hand has its own spot. Look for the dots.', ...(t.spots ? [fromTier(5)] : [])),
     );
   },
   controls: [
