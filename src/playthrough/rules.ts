@@ -4,7 +4,7 @@
  */
 import { CONDITIONS, ITEMS } from '../content';
 import { PRESENT_ID } from '../content/items/presents';
-import { statMax } from '../engine';
+import { isHikeOver, statMax } from '../engine';
 import {
   PHASES,
   type GameEvent,
@@ -86,6 +86,23 @@ function topOf(before: GameState, after: GameState, h: Hiker, stat: StatName): n
   return Math.max(...tops(before, was), ...tops(after, h));
 }
 
+/**
+ * The trail recap's record at a hike's end (97-co-op-changes.md, section 2):
+ * every section kept has its visited tiles, everywhere its moves went among
+ * them. One without them would draw as blank squares.
+ */
+export function recapRules(state: GameState): string[] {
+  if (!state.trail) return ['the hike has no trail record'];
+  return state.trail.sections.flatMap((s) => {
+    const seen = new Set(s.visited ?? []);
+    const went = state.trail!.moves.filter((m) => m.s === s.index).flatMap((m) => [m.from, m.to]);
+    const missed = [s.map.trailheadId, ...went].filter((id) => !seen.has(id));
+    return missed.length
+      ? [`the recap of section ${s.index} is missing ${[...new Set(missed)].join(', ')}`]
+      : [];
+  });
+}
+
 /** Everything wrong with the hike after a move. */
 export function broken(before: GameState, after: GameState): string[] {
   const out: string[] = [];
@@ -127,6 +144,7 @@ export function broken(before: GameState, after: GameState): string[] {
     );
   }
   if (after.sectionIndex < before.sectionIndex) out.push('the party went back a section');
+  if (isHikeOver(after) && !isHikeOver(before)) out.push(...recapRules(after));
   out.push(...itemRules(before, after));
   return out;
 }

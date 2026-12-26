@@ -106,17 +106,51 @@ describe('80 §1.5: the side land', () => {
     expect(f.service.status('a').status).toBe('idle');
   });
 
-  it('a failure fails only its own, and the next still draws', () => {
+  it('a failure is tried once more, then fails only its own, and the next still draws', () => {
     vi.stubGlobal('ImageBitmap', Bitmap);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const f = fake();
     f.service.want(req('a'));
     const offB = f.service.want(req('b'));
     f.answer(false);
+    // A new worker, for the same land (97, section 1.2).
+    expect(f.service.status('a').status).toBe('drawing');
+    expect(f.asked.map((r) => r.key)).toEqual(['a', 'a']);
+    expect(f.counts()).toEqual({ made: 2, stopped: 1 });
+    f.answer(false);
     expect(f.service.status('a')).toEqual({ status: 'failed', error: 'broken' });
     expect(f.asked.at(-1)!.key).toBe('b');
     offB();
     warn.mockRestore();
+  });
+
+  it('97 §1: a late one keeps drawing and ends ready; one nobody wants stops', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('ImageBitmap', Bitmap);
+    const past = MAP_STYLE.budget.giveUpSeconds * 1000 + 500;
+    const f = fake();
+    const offA = f.service.want(req('a'));
+    f.service.want(req('b'));
+    vi.advanceTimersByTime(past);
+    expect(f.service.status('a')).toEqual({ status: 'late' });
+    expect(f.counts().stopped).toBe(0);
+    f.answer();
+    expect(f.service.status('a').status).toBe('ready');
+    // The next one's time starts when it does.
+    expect(f.service.status('b').status).toBe('drawing');
+    vi.advanceTimersByTime(past);
+    expect(f.service.status('b').status).toBe('late');
+    offA();
+    const offC = f.service.want(req('c'));
+    vi.advanceTimersByTime(past);
+    expect(f.asked.map((r) => r.key)).toEqual(['a', 'b']);
+    f.answer();
+    expect(f.asked.at(-1)!.key).toBe('c');
+    vi.advanceTimersByTime(past);
+    offC();
+    expect(f.service.status('c').status).toBe('idle');
+    expect(f.counts().stopped).toBe(1);
+    vi.useRealTimers();
   });
 
   it('with no worker here, it fails at once, and the hike’s own land is untouched', () => {

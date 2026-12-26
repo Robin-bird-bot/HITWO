@@ -13327,6 +13327,10 @@ export const BALANCE = {
      * - `sectionZoom`: how much of the screen's height one section fills.
      * - `fastForward`: how much faster holding the screen (or Space) plays.
      * - `landScale`: the maps' resolution, as a share of the hike's own.
+     * - `landsFromRows`: how close to the last checkpoint someone is when the
+     *   maps start being drawn (97-co-op-changes.md, section 2; Claude's call).
+     * - `waitSeconds`: the longest the recap waits for its maps before it
+     *   plays; one that's later still fades in (97, section 2; Claude's call).
      */
     recap: {
       keepSections: 8,
@@ -13340,6 +13344,8 @@ export const BALANCE = {
       sectionZoom: 0.8,
       fastForward: 3,
       landScale: 0.5,
+      landsFromRows: 2,
+      waitSeconds: 5,
     },
     /**
      * The Trail Sign on the map (51, section 6.2): the banner stays this long

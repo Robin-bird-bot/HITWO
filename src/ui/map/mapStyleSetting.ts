@@ -28,10 +28,16 @@ export const useMapStyle = (): MapStyle => useDeviceSetting(MAP_STYLE_SETTING);
 
 /**
  * The style the map is drawn in: the one picked, except Classic for a section
- * whose illustrated land failed or took too long.
+ * whose illustrated land failed, is late, or came late and hasn't been shown
+ * yet (97-co-op-changes.md, section 1).
  */
-export const shownMapStyle = (picked: MapStyle, land: { status: string }): MapStyle =>
-  picked === 'illustrated' && land.status !== 'failed' ? 'illustrated' : 'classic';
+export const shownMapStyle = (
+  picked: MapStyle,
+  land: { status: string; waiting?: true | undefined },
+): MapStyle =>
+  picked === 'illustrated' && land.status !== 'failed' && land.status !== 'late' && !land.waiting
+    ? 'illustrated'
+    : 'classic';
 
 /**
  * Settings → Map style → Show whole map (Phase 10.6): Illustrated only, off

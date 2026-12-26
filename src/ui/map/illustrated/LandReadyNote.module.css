@@ -1,0 +1,78 @@
+/* THE DRAWN MAP IS READY (97-co-op-changes.md, section 1.2): at the top of the map. */
+.note {
+  position: absolute;
+  left: 50%;
+  top: 84px;
+  translate: -50% 0;
+  z-index: var(--layer-map-ui);
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 12px 14px 12px 22px;
+  border-radius: 12px;
+  background: rgba(29, 34, 32, 0.94);
+  color: #f1eadb;
+  pointer-events: auto;
+  animation: in 0.35s ease-out;
+}
+
+.words b {
+  display: block;
+  font: 400 18px var(--font-pixel);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.words small {
+  display: block;
+  margin-top: 3px;
+  color: #c9c2b2;
+  font-size: 14px;
+}
+
+.note button {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 8px;
+  background: #e9b44c;
+  color: #1d2220;
+  font: 400 17px var(--font-pixel);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.note button:hover {
+  background: #f2c56a;
+}
+
+/* In front of the wheel's labels, which come up this high. */
+.note[data-phone] {
+  z-index: calc(var(--layer-map-ui) + 6);
+  gap: 12px;
+  padding: 4px 4px 4px 14px;
+}
+
+.note[data-phone] .words b {
+  font-size: 14px;
+}
+
+.note[data-phone] button {
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 15px;
+}
+
+@keyframes in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note {
+    animation: none;
+  }
+}

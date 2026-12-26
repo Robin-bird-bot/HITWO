@@ -3,6 +3,7 @@ import { audio, sfx } from './audio/engine';
 import { music } from './audio/musicPlayer';
 import { useAmbience } from './audio/useAmbience';
 import { useMusic } from './audio/useMusic';
+import { useLandAhead } from './ui/map/illustrated/landAhead';
 import { usePackingLook } from './ui/packing/packingSettings';
 import { DEFAULT_PARTY } from './content/roster';
 import { TEST_HIKERS } from './content/testHikers';
@@ -219,6 +220,9 @@ function Screens({
   useLighterPage(screen === 'shop');
   // The menu sets its biome's ambience, and the game screen its own; Who's Hiking has none (46, section 7).
   useAmbience(screen === 'menu' || (screen === 'game' && game) ? null : { place: 'none' });
+
+  // The hike's map is drawn from the moment there's a hike (97, section 1.2).
+  useLandAhead();
 
   // The screen's music (32-audio-system.md, section 5); the hike and minigames set their own.
   // The menu plays its song (45-biome-songs.md); Who's Hiking at launch plays none, and from

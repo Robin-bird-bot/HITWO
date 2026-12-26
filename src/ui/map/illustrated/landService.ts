@@ -5,8 +5,11 @@
  *   main thread, behind a short "Drawing the map…" overlay.
  * - Only the current section's land is kept; the previous one's images are
  *   let go when the next section's land is asked for.
- * - If it fails, or takes more than 6 s, that section uses the classic map:
- *   it's logged, and the screen shows a toast.
+ * - Past its time ([15] s) the map shows Classic, and the land keeps drawing
+ *   (`late`; 97-co-op-changes.md, section 1). Once it's ready it waits for
+ *   SHOW IT, or for the next phase to start.
+ * - If it fails, it's tried once more with a new worker. Failing again, that
+ *   section uses the classic map: it's logged, and the screen shows a toast.
  * - The time it took is kept for the debug panel.
  *
  * Nothing is saved: the land comes from the run seed, the section and its
@@ -20,7 +23,10 @@ import type { LandInput } from './land/model';
 export type LandStatus =
   | { status: 'idle' }
   | { status: 'drawing'; onMain: boolean }
-  | { status: 'ready'; result: LandResult }
+  /** Past its time: Classic is on screen, and it's still drawing. */
+  | { status: 'late' }
+  /** `waiting`: it came late, and it isn't on the map until `showLand`. */
+  | { status: 'ready'; result: LandResult; waiting?: true }
   | { status: 'failed'; error: string };
 
 export interface LandRequest {
@@ -50,7 +56,7 @@ export const middleRowsOf = (input: LandInput): number =>
   Math.max(1, ...(input.tiles ?? []).map((t) => t.row ?? 0)) - 1;
 
 /**
- * How long to wait before using the classic map (56, section 11.5): the
+ * How long to wait before showing the classic map (56, section 11.5): the
  * budget's seconds × max(1, middle rows ÷ 7).
  */
 export const giveUpSecondsFor = (input: LandInput): number =>
@@ -126,7 +132,7 @@ function restartWorker(why: string) {
 }
 
 /** The request being made right now (one at a time: a newer one replaces it). */
-let inFlight: string | undefined;
+let inFlight: { key: string } | undefined;
 
 function viaWorker(w: Worker, req: LandRequest, fail: boolean): Promise<LandResult> {
   const id = nextId++;
@@ -165,36 +171,46 @@ export function requestLand(req: LandRequest): void {
   }
   currentKey = req.key;
   // One at a time: land for an older request is no longer wanted.
-  if (inFlight && inFlight !== req.key) restartWorker('Replaced by newer land');
-  inFlight = req.key;
+  if (inFlight && inFlight.key !== req.key) restartWorker('Replaced by newer land');
+  const mine = { key: req.key };
+  inFlight = mine;
   const fail = failNext;
   failNext = false;
-  const w = getWorker();
-  set(req.key, { status: 'drawing', onMain: !w });
   const started = performance.now();
-  const work = w ? viaWorker(w, req, fail) : onMain(req, fail);
   const giveUpSeconds = giveUpSecondsFor(req.input);
   const giveUp = giveUpSeconds * 1000;
-  // The 6 s only count while the page is on screen: a background tab runs slowly on purpose.
+  // The time only counts while the page is on screen: a background tab runs slowly on purpose.
   // Each tick counts at most TICK_MAX, so a late tick (a throttled tab, or the page busy for a
   // moment) can't add a long gap that the worker spent waiting, not working.
-  let timer: ReturnType<typeof setInterval> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    let spent = 0;
-    let last = performance.now();
-    timer = setInterval(() => {
-      const now = performance.now();
-      if (typeof document === 'undefined' || !document.hidden)
-        spent += Math.min(now - last, TICK_MAX);
-      last = now;
-      if (spent < giveUp) return;
-      clearInterval(timer);
-      reject(new Error(`Took over ${giveUpSeconds.toFixed(1)} s`));
-      if (w) restartWorker('Too slow');
-    }, 250);
-  });
-  Promise.race([work, timeout])
+  let spent = 0;
+  let last = started;
+  let late = false;
+  const timer = setInterval(() => {
+    const now = performance.now();
+    if (typeof document === 'undefined' || !document.hidden)
+      spent += Math.min(now - last, TICK_MAX);
+    last = now;
+    if (spent < giveUp) return;
+    clearInterval(timer);
+    late = true;
+    // Classic for now. The worker isn't stopped: it switches in once it's ready.
+    if (inFlight === mine) set(req.key, { status: 'late' });
+  }, 250);
+  const draw = (): Promise<LandResult> => {
+    const w = getWorker();
+    if (statuses.get(req.key)?.status !== 'late') set(req.key, { status: 'drawing', onMain: !w });
+    return w ? viaWorker(w, req, fail) : onMain(req, fail);
+  };
+  draw()
+    // Once more, with a new worker (nobody wants it any more: straight to the end).
+    .catch((err: unknown) => {
+      if (inFlight !== mine) throw err;
+      console.warn(`Illustrated map failed; trying once more. ${words(err)}`);
+      restartWorker('Trying again');
+      return draw();
+    })
     .then((result) => {
+      if (inFlight !== mine) return release({ status: 'ready', result });
       const ms = performance.now() - started;
       lastTimings = {
         ...result.timings,
@@ -203,22 +219,43 @@ export function requestLand(req: LandRequest): void {
         giveUp: giveUpSeconds,
       };
       console.info(
-        `Illustrated map: ${ms.toFixed(0)} ms (land ${result.timings.land.toFixed(0)}, features ${result.timings.features.toFixed(0)}, paint ${result.timings.paint.toFixed(0)})${w ? ' in a worker' : ' on the main thread'}.`,
+        `Illustrated map: ${ms.toFixed(0)} ms (land ${result.timings.land.toFixed(0)}, features ${result.timings.features.toFixed(0)}, paint ${result.timings.paint.toFixed(0)})${worker ? ' in a worker' : ' on the main thread'}.`,
       );
-      if (statuses.has(req.key)) set(req.key, { status: 'ready', result });
-      else release({ status: 'ready', result });
+      set(req.key, { status: 'ready', result, ...(late ? { waiting: true as const } : {}) });
     })
     .catch((err: unknown) => {
       // Replaced by a newer request: not a failure, nobody is waiting for it.
-      if (currentKey !== req.key) return;
-      const error = err instanceof Error ? err.message : String(err);
+      if (inFlight !== mine) return;
+      const error = words(err);
       console.warn(`Illustrated map failed for this section; using the classic map. ${error}`);
       set(req.key, { status: 'failed', error });
     })
     .finally(() => {
       clearInterval(timer);
-      if (inFlight === req.key) inFlight = undefined;
+      if (inFlight === mine) inFlight = undefined;
     });
+}
+
+const words = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+
+/** Puts a land that came late on the map (97, section 1.2): SHOW IT, or the next phase. */
+export function showLand(key: string | undefined): void {
+  const status = landStatus(key);
+  if (!key || status.status !== 'ready' || !status.waiting) return;
+  set(key, { status: 'ready', result: status.result });
+}
+
+let phaseSeen: string | undefined;
+
+/**
+ * The phase the map is in now, by any name that's its own. As another one
+ * starts, a land that's waiting goes on the map by itself: never in the
+ * middle of one, under someone's move.
+ */
+export function landPhase(phase: string): void {
+  if (phase === phaseSeen) return;
+  phaseSeen = phase;
+  showLand(currentKey);
 }
 
 /** The last generation's time, followed as it changes (the debug panel). */
@@ -235,6 +272,11 @@ export function forgetLand(key: string): void {
   release(statuses.get(key));
   statuses.delete(key);
   if (currentKey === key) currentKey = undefined;
+  // Still drawing: it starts over, and the first one's land isn't wanted.
+  if (inFlight?.key === key) {
+    inFlight = undefined;
+    restartWorker('Drawn again');
+  }
   for (const l of listeners) l();
 }
 

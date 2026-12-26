@@ -241,12 +241,13 @@ export const MAP_STYLE = {
   },
 
   /**
-   * Generation time. TODO(wyatt): under [1.5 s] on a laptop; Classic after [6 s].
+   * Generation time. TODO(wyatt): under [1.5 s] on a laptop; Classic after
+   * [15 s], while the land keeps drawing (97-co-op-changes.md, section 1).
    * A longer section waits longer (56-custom-black-diamond-and-shop.md,
    * section 11.5): the give-up is × max(1, middle rows ÷ `giveUpRows` [7]),
    * so Black Diamond's 21-row trail gets 3 times as long.
    */
-  budget: { seconds: 1.5, giveUpSeconds: 6, giveUpRows: 7 },
+  budget: { seconds: 1.5, giveUpSeconds: 15, giveUpRows: 7 },
   /**
    * Land for maps beside the hike's: the trail recap and the booklet (80,
    * section 1.5). At most this many are held at once. TODO(wyatt): [4].

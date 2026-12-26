@@ -70,10 +70,39 @@
   border-radius: 40px;
   box-shadow: 0 24px 60px rgba(20, 10, 6, 0.55);
   overflow: hidden;
+  transition: opacity 0.4s ease-out;
+}
+
+/* Waiting for the maps (97, section 2): each one comes up as it's drawn, never a blank card. */
+.recap[data-drawing] .card:not([data-drawn]) {
+  opacity: 0;
 }
 
 .origin {
   position: absolute;
+}
+
+/* A land that comes once the recap is playing fades in over the Classic look. */
+.origin [data-still-land='waiting'] {
+  opacity: 0;
+}
+
+.origin [data-still-land='drawn'] {
+  opacity: 1;
+  transition: opacity 0.6s ease-out;
+}
+
+.drawing {
+  position: absolute;
+  left: 50%;
+  bottom: 60px;
+  translate: -50% 0;
+  margin: 0;
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: rgba(20, 10, 6, 0.6);
+  font-size: calc(18px * var(--s));
+  pointer-events: none;
 }
 
 /* Each tile's own soft shadow is a filter: not worth redrawing on every frame here. */
