@@ -4,6 +4,7 @@
  */
 import { doneLabel, panelHeader } from '../coop/coopWords';
 import { isLastTurn, isOnline } from '../../engine/coop';
+import { turnReady } from '../game/bigDone';
 import { DoneButtons } from '../online/hike/DoneButtons';
 import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ITEMS } from '../../content';
@@ -1153,6 +1154,7 @@ export function EndButton({
         type="button"
         className={styles.end}
         data-done={done ? '' : undefined}
+        data-ready={turnReady(state) || undefined}
         onClick={onEndPhase}
         data-sound="ui.endPhase"
         aria-label={done ? `${done}. ${sub}.` : `End the ${state.phase}. ${sub}.`}

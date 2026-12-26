@@ -174,14 +174,9 @@ button.playerChip:focus-visible {
   box-shadow: inset 0 0 0 2px rgba(241, 234, 219, 0.25);
 }
 
-.done[data-ready] {
-  animation: doneReady 1.6s ease-in-out infinite;
-}
-
-@keyframes doneReady {
-  50% {
-    box-shadow: 0 0 0 5px rgba(233, 180, 76, 0.35);
-  }
+/* The big one is at the bottom middle instead (97, section 3.1); its spot here is kept. */
+:global(html[data-big-done]) .done[data-ready] {
+  visibility: hidden;
 }
 
 .doneLabel {

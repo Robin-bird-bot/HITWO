@@ -272,6 +272,8 @@ import {
   weatherCanShow,
   type ScreenView,
 } from './bigScreens';
+import { bigDone } from './bigDone';
+import { BigDoneButton } from './BigDoneButton';
 import { NextStepButton } from './NextStepButton';
 import { EncounterButtons } from './EncounterButtons';
 import { encountersFor } from './encounters';
@@ -654,6 +656,8 @@ export function GameScreen({
       !!selected &&
         selected.status === 'active' &&
         !selected.acted &&
+        // On a phone it leaves the bottom of the map to the big DONE (97, section 3.1).
+        !(phoneLayout && bigDone(state)) &&
         // Online: another player's is only to look at; one with a move planned is settled.
         (!online || (isUp(state, selected.id) && !state.coop?.plans?.[selected.id])),
     );
@@ -1882,6 +1886,8 @@ export function GameScreen({
       };
   // The big next-step button is single player's: online there's DONE.
   const step = online ? null : nextStep(state);
+  // A co-op player with nothing left: the big DONE there (97-co-op-changes.md, section 3.1).
+  const bigDoneNow = bigDone(state);
   // Ending the night plays the camp recap first; the night ends when it closes.
   const endThePhase = () => {
     // Online it's asked of everyone, and the recap comes to them together (87, sections 4.5, 4.7).
@@ -1982,6 +1988,13 @@ export function GameScreen({
   if (windowOpen !== coveredBefore) {
     setCoveredBefore(windowOpen);
     if (windowOpen) setWheelOpen(false);
+  }
+  // On a phone the wheel fills the map: with nothing left to do it makes room for the big DONE.
+  const doneReady = !!bigDoneNow;
+  const [readyBefore, setReadyBefore] = useState(doneReady);
+  if (doneReady !== readyBefore) {
+    setReadyBefore(doneReady);
+    if (doneReady && phoneLayout) setWheelOpen(false);
   }
 
   // Full-screen changes in the hike go through the spotlight (35-ui-overhaul.md,
@@ -2906,6 +2919,15 @@ export function GameScreen({
                             }
                           : null
                       }
+                      done={
+                        view === 'map' && !camp
+                          ? {
+                              done: bigDoneNow,
+                              covered: windowOpen || !!loadingBiome,
+                              onPress: endPhaseNow,
+                            }
+                          : null
+                      }
                       encounters={
                         view === 'map' && !camp && selected
                           ? {
@@ -3089,6 +3111,13 @@ export function GameScreen({
                       onPress={endThePhase}
                     />
                   )}
+                  {!phoneLayout && view === 'map' && !camp && (
+                    <BigDoneButton
+                      done={bigDoneNow}
+                      covered={windowOpen || !!loadingBiome}
+                      onPress={endPhaseNow}
+                    />
+                  )}
                   {/* The Merchant, Trader or Infoboard where the hiker stands (47, section 15.4). */}
                   {!phoneLayout && view === 'map' && !camp && selected && (
                     <EncounterButtons
@@ -3097,7 +3126,7 @@ export function GameScreen({
                       covered={
                         windowOpen || !!loadingBiome || !!shopTile || infoboardOpen || !!springsTile
                       }
-                      raised={!!step}
+                      raised={!!step || !!bigDoneNow}
                       onPick={(e) => {
                         if (e.kind === 'infoboard') openInfoboard();
                         else if (e.kind === 'hotSprings') setSpringsTile(selected.tileId);

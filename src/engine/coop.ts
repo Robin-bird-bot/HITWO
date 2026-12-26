@@ -10,6 +10,7 @@
  *
  * Single player has no `state.coop` and nothing here changes anything.
  */
+import { BALANCE } from '../config/balance';
 import type { PlayerColorId } from '../content/playerColors';
 import type { Action, GameState, Hiker, HikerId, StatAmounts, TileId } from './types';
 
@@ -266,18 +267,22 @@ export function somethingOpen(state: GameState): boolean {
 
 /**
  * After each action: a new phase starts its turns, and a turn whose hikers
- * have all acted passes on by itself once nothing is open (72, section 3.1).
- * The last turn stays: END ends the phase, as today.
+ * have all acted waits for its DONE (97, section 3.1; with
+ * `BALANCE.coop.turnWaits` off it passes on by itself, as in 72, section
+ * 3.1). One that just started with nobody left to act passes on. The last
+ * turn stays: END ends the phase, as today. `ended`: the action was a DONE.
  */
-export function coopAfter(state: GameState): void {
+export function coopAfter(state: GameState, ended = false): void {
   const c = state.coop;
   if (!c || isOnline(state)) return;
-  if (c.turn.at !== phaseKey(state)) startPhaseTurns(state);
+  const fresh = c.turn.at !== phaseKey(state);
+  if (fresh) startPhaseTurns(state);
   if (somethingOpen(state)) return;
+  const waits = BALANCE.coop.turnWaits && !ended && !fresh;
   // Pass on as many turns as are already done (a player whose hikers all acted early).
   for (let guard = 0; guard < 8; guard++) {
     const up = upHikers(state);
-    if (up.some((h) => !h.acted) || !passTurn(state)) return;
+    if (up.some((h) => !h.acted) || (waits && up.length) || !passTurn(state)) return;
   }
 }
 

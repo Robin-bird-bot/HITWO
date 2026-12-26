@@ -11,15 +11,25 @@
  * - **Then:** the dark green screen, the big title flashing for a moment,
  *   the game and tier, a row per hiker (passed or failed, and what really
  *   happened to them, as chips: 47-opportunities-and-new-challenges.md,
- *   section 1.1), a line about the tile for passing challenges, and TAP TO CONTINUE,
- *   which only takes input a moment after the screen is in, so a late tap
- *   from the game doesn't skip it.
+ *   section 1.1), a line about the tile for passing challenges, and a big
+ *   CONTINUE (97-co-op-changes.md, section 3.2), which only takes input a
+ *   moment after the screen is in, so a late tap from the game doesn't skip
+ *   it. A tap anywhere continues too. Online, it's then who it waits for,
+ *   with a tick for each player who has pressed.
  * - **A practice** (94-practice-postcards-and-version.md, section 2.3) says so
  *   in its title and under it, leaves out what the game would cost or give,
  *   and has PRACTICE AGAIN and BACK TO PREPARE in place of the tap.
  * - **Reduced motion:** a short crossfade, and the title doesn't flash.
  */
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEventHandler,
+  type ReactNode,
+} from 'react';
 import { asset } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
 import { nextFloat, seedRng } from '../../engine/rng';
@@ -56,6 +66,13 @@ import { mgSfx } from './sound';
 import styles from './EndScreen.module.css';
 
 const E = BALANCE.minigames.endScreen;
+
+/** Online, after CONTINUE: a player, and whether they've pressed it too. */
+export interface EndPlayer {
+  name: string;
+  color: string;
+  done: boolean;
+}
 const DARK_RED = '#8E2A24';
 
 interface Drip {
@@ -103,6 +120,61 @@ function ChangeChip({ c }: { c: Change }) {
 /** What really happened to each hiker, by hiker id (47, section 1.1). */
 export type ChangesByHiker = Readonly<Record<string, readonly Change[]>>;
 
+/** The bottom of the end screen: its buttons, or who it waits for. */
+function Foot({ ready, children }: { ready: boolean; children: ReactNode }) {
+  const phone = useIsPhone();
+  const size = phone ? E.phoneButton : E.button;
+  return (
+    <div
+      className={styles.foot}
+      data-fingers={phone || undefined}
+      style={
+        {
+          bottom: size.bottom,
+          opacity: ready ? 1 : 0,
+          '--w': `${size.width}px`,
+          '--h': `${size.height}px`,
+        } as CSSProperties
+      }
+    >
+      {children}
+    </div>
+  );
+}
+
+/** A big button in the LCD's greens: pale on dark, with a gentle pulse; the second of two is dark and still. */
+function EndButton({
+  ready,
+  second = false,
+  sound,
+  onClick,
+  children,
+}: {
+  ready: boolean;
+  second?: boolean;
+  sound?: string;
+  onClick: MouseEventHandler;
+  children: string;
+}) {
+  return (
+    <button
+      type="button"
+      className={styles.button}
+      data-second={second || undefined}
+      disabled={!ready}
+      {...(sound ? { 'data-sound': sound } : {})}
+      style={
+        second
+          ? { background: g(2), borderColor: g(6), color: g(9), boxShadow: `0 1.6px 0 ${g(0)}` }
+          : { background: g(9), borderColor: g(9), color: g(1), boxShadow: `0 1.6px 0 ${g(0)}` }
+      }
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
+
 /** The ways on from a practice's end. They come in with the tap's own wait, so a late press from the game does nothing. */
 function PracticeEnd({
   practice,
@@ -111,37 +183,21 @@ function PracticeEnd({
   practice: { onAgain: (() => void) | null; onBack(): void };
   ready: boolean;
 }) {
-  const phone = useIsPhone();
   const { onAgain, onBack } = practice;
   return (
-    <div
-      className={styles.practice}
-      data-fingers={phone || undefined}
-      style={{ opacity: ready ? 1 : 0 }}
-    >
+    <Foot ready={ready}>
       {!onAgain && <p style={{ color: g(7) }}>{NO_PRACTICES_LEFT}</p>}
       <span>
         {onAgain && (
-          <button
-            type="button"
-            disabled={!ready}
-            style={{ background: g(9), borderColor: g(6), color: g(1) }}
-            onClick={onAgain}
-          >
+          <EndButton ready={ready} onClick={onAgain}>
             {PRACTICE_AGAIN}
-          </button>
+          </EndButton>
         )}
-        <button
-          type="button"
-          disabled={!ready}
-          data-sound="ui.cancel"
-          style={{ background: g(2), borderColor: g(5), color: g(9) }}
-          onClick={onBack}
-        >
+        <EndButton ready={ready} second={!!onAgain} sound="ui.cancel" onClick={onBack}>
           {BACK_TO_PREPARE}
-        </button>
+        </EndButton>
       </span>
-    </div>
+    </Foot>
   );
 }
 
@@ -156,6 +212,7 @@ export function EndScreen({
   seed,
   changes,
   waiting,
+  pressed,
   practice,
   onContinue,
 }: {
@@ -173,8 +230,10 @@ export function EndScreen({
   /** What stands on the tile, for passing challenges ("THE BEAR STAYS ON THE TILE"). */
   thing: TileThing;
   seed: number;
-  /** Online, once this player has tapped: who the others wait for, in place of TAP TO CONTINUE. */
+  /** Online, once this player has pressed: who the others wait for, in place of CONTINUE. */
   waiting?: string | null;
+  /** Under `waiting`: every player, with a tick for each who has pressed. */
+  pressed?: readonly EndPlayer[];
   /** A practice's end: another (null with none left), or back to the pop-up. `onContinue` is never called. */
   practice?: { onAgain: (() => void) | null; onBack(): void };
   onContinue(): void;
@@ -281,13 +340,7 @@ export function EndScreen({
 
   return (
     <PixelScreen transparent className={styles.overlay}>
-      <div
-        className={styles.hit}
-        onPointerDown={go}
-        role="button"
-        tabIndex={-1}
-        aria-label={ready && !practice ? 'Tap to continue' : undefined}
-      >
+      <div className={styles.hit} onPointerDown={go}>
         {/* Failing: the drips running down over the game. */}
         {dripping && (
           <span className={styles.drips} aria-hidden="true">
@@ -408,9 +461,38 @@ export function EndScreen({
           {practice ? (
             <PracticeEnd practice={practice} ready={ready} />
           ) : (
-            <p className={styles.line} style={{ top: E.tapY, color: g(6), opacity: ready ? 1 : 0 }}>
-              {waiting ?? 'TAP TO CONTINUE'}
-            </p>
+            <Foot ready={ready}>
+              {waiting ? (
+                <>
+                  <b style={{ color: g(9) }}>{waiting}</b>
+                  {pressed && (
+                    <ul className={styles.ticks}>
+                      {pressed.map((p) => (
+                        <li key={p.name} style={{ color: p.done ? g(9) : g(6) }}>
+                          <i
+                            style={{
+                              borderColor: p.color,
+                              background: p.done ? p.color : 'transparent',
+                            }}
+                          />
+                          {p.done && (
+                            <svg viewBox="0 0 8 7" aria-label="Ready">
+                              <path d="M1 3.5 3 5.6 7 1.2" fill="none" stroke={g(9)} />
+                            </svg>
+                          )}
+                          {p.name.toUpperCase()}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              ) : (
+                // The press is the tap anywhere; this is the keyboard's and a screen reader's.
+                <EndButton ready={ready} onClick={(e) => e.detail === 0 && go()}>
+                  CONTINUE
+                </EndButton>
+              )}
+            </Foot>
           )}
           {listing && (
             <span className={styles.list} style={{ background: g(0), borderColor: g(6) }}>

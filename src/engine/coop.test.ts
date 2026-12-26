@@ -4,7 +4,8 @@
  * phase in each order, the turn checks, endTurn, the turn passing by itself,
  * and saves.
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { BALANCE } from '../config/balance';
 import { applyAction, validateAction } from './applyAction';
 import { actorsOf, isLastTurn, playerUp, upHikers, type CoopOrder, type PlayerIndex } from './coop';
 import { deserialize, SAVE_VERSION, serialize } from './save';
@@ -21,7 +22,7 @@ function coop(order: CoopOrder, owners: PlayerIndex[] = [0, 0, 0, 1]): GameState
 }
 const ids = (s: GameState) => upHikers(s).map((h) => h.id);
 
-/** Every hiker who's up sits by the fire, turn by turn, then the phase ends; who was up each turn. */
+/** Every hiker who's up sits by the fire, DONE after each turn, then the phase ends; who was up each turn. */
 function playPhase(s: GameState): { s: GameState; turns: string[][] } {
   const turns: string[][] = [];
   for (let guard = 0; guard < 8; guard++) {
@@ -30,6 +31,7 @@ function playPhase(s: GameState): { s: GameState; turns: string[][] } {
     const last = isLastTurn(s);
     for (const h of up) if (!h.acted) s = run(s, sit(h.id));
     if (last) break;
+    s = run(s, END_TURN);
   }
   return { s: run(s, END), turns };
 }
@@ -116,7 +118,8 @@ describe('72 section 3.4: validateAction', () => {
       true,
       false,
     ]);
-    // Bo's turn now, with only Dot left to act.
+    // Bo's turn after Ana's DONE, with only Dot left to act.
+    s = run(s, END_TURN);
     expect([playerUp(s), ids(s)]).toEqual([1, ['cedar', 'dot']]);
   });
 
@@ -160,7 +163,10 @@ describe('72 section 3.4: validateAction', () => {
   });
 });
 
-describe('72 section 3.1: endTurn and the turn passing by itself', () => {
+describe('72 section 3.1: endTurn, and when a turn passes on', () => {
+  const waits = BALANCE.coop.turnWaits;
+  afterEach(() => void (BALANCE.coop.turnWaits = waits));
+
   it('endTurn: the first player’s turn ends; the last player’s ends the phase', () => {
     let s = coop('normal');
     s = run(s, END_TURN);
@@ -170,7 +176,28 @@ describe('72 section 3.1: endTurn and the turn passing by itself', () => {
     expect([s.phase, ids(s)]).toEqual(['afternoon', ['ash', 'birch', 'cedar']]);
   });
 
-  it('a turn passes on by itself when every hiker who’s up has acted, but waits for an open window', () => {
+  it('97 section 3.1: a turn whose hikers have all acted waits for its DONE', () => {
+    let s = coop('normal', [0, 0, 1, 1]);
+    s = run(s, sit('ash'), sit('birch'));
+    expect([playerUp(s), isLastTurn(s)]).toEqual([0, false]);
+    // Its hikers can still do what's free, and the other player's can't act yet.
+    expect(validateAction(s, sit('cedar'))).not.toBeNull();
+    s = run(s, END_TURN);
+    expect(playerUp(s)).toBe(1);
+    // The last turn ends the phase, as before.
+    s = run(s, sit('cedar'), sit('dot'));
+    expect([playerUp(s), s.phase, isLastTurn(s)]).toEqual([1, 'morning', true]);
+  });
+
+  it('a DONE passes over a player with nobody left to act', () => {
+    const s = coop('serpentine', [0, 0, 1, 1]);
+    for (const h of s.hikers) if (s.coop!.owner[h.id] === 1) h.status = 'passedOut';
+    expect(isLastTurn(s)).toBe(true);
+    expect(run(s, sit('ash'), sit('birch'), END_TURN).phase).toBe('afternoon');
+  });
+
+  it('with the old rule on, a turn passes on by itself, but waits for an open window', () => {
+    BALANCE.coop.turnWaits = false;
     let s = coop('normal', [0, 0, 1, 1]);
     s = run(s, sit('ash'));
     expect(playerUp(s)).toBe(0);
@@ -200,17 +227,17 @@ describe('72 section 3.1: endTurn and the turn passing by itself', () => {
   it('Sleep All sleeps only the hikers who are up', () => {
     let s = coop('normal', [0, 0, 1, 1]);
     s = run(s, { type: 'debug', op: { kind: 'skipToPhase', phase: 'night' } });
-    // Night, Ana's turn: Sleep All sleeps Ash and Birch, and the turn goes to Bo.
+    // Night, Ana's turn: Sleep All sleeps Ash and Birch, and DONE sends the turn to Bo.
     s = run(s, { type: 'sleepAll' });
     expect(s.hikers.map((h) => h.acted)).toEqual([true, true, false, false]);
-    expect(playerUp(s)).toBe(1);
+    expect(playerUp(run(s, END_TURN))).toBe(1);
   });
 });
 
 describe('72 section 3.4: saves', () => {
   it('a pass and play hike round-trips', () => {
     let s = coop('serpentine', [0, 1, 0, 1]);
-    s = run(s, sit('ash'), sit('cedar'));
+    s = run(s, sit('ash'), sit('cedar'), END_TURN);
     const back = deserialize(serialize(s));
     expect(back.ok && back.state.coop).toEqual(s.coop);
     expect(back.ok && ids(back.state)).toEqual(['birch', 'dot']);

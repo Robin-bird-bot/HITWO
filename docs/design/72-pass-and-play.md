@@ -73,7 +73,7 @@ A phase (Morning, Afternoon, Night) is split into **turns**:
 - **Normal and Serpentine:** one turn per player.
 - **In a player's turn,** only their hikers act, in any order, as today.
 - **The turn ends** when:
-  - every one of their hikers who can act has acted; or
+  - every one of their hikers who can act has acted; or *(since spec 97, §3.1, the turn waits here for the big DONE · {NEXT}'S TURN)*
   - they tap **DONE**, with today's END check if a hiker hasn't acted. Its words: `End your turn?` / `{names} haven’t acted yet. End your turn anyway?` / `KEEP PLAYING` / `END MY TURN`.
 - **The END button:**
   - the first player's reads `DONE · {next player}’S TURN`;

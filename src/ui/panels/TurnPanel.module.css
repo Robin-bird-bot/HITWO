@@ -535,6 +535,11 @@ button.itemCard:focus-visible > * {
   gap: 2px;
 }
 
+/* The big one is at the bottom middle instead (97, section 3.1); its spot here is kept. */
+:global(html[data-big-done]) .end[data-ready] {
+  visibility: hidden;
+}
+
 .end:hover {
   filter: brightness(1.06);
 }

@@ -29,6 +29,7 @@ import { useReducedMotion } from '../app/useReducedMotion';
 import { useStableCallback } from '../app/useStableCallback';
 import { EncounterButtons } from '../game/EncounterButtons';
 import { EndlessRows } from '../game/Endless';
+import { BigDoneButton } from '../game/BigDoneButton';
 import { NextStepButton } from '../game/NextStepButton';
 import { describeLog } from '../log/describeLog';
 import { useLogSeen } from '../log/useLogSeen';
@@ -77,6 +78,7 @@ export function PhoneHike(props: PhoneHikeProps) {
     onTrial,
     centerOf,
     next,
+    done,
     encounters,
     partyPlate,
     endlessBest,
@@ -227,6 +229,8 @@ export function PhoneHike(props: PhoneHikeProps) {
           <NextStepButton {...next} phone />
         </div>
       )}
+      {/* A co-op player with nothing left: the big DONE (97-co-op-changes.md, section 3.1). */}
+      {done && <BigDoneButton {...done} covered={done.covered || wheelOpen} phone />}
       {encounters && !wheelOpen && (
         <div
           className={styles.slot}
