@@ -10,6 +10,7 @@
  */
 import type { ChallengeDef, Effect } from '../engine/challenges/types';
 import { listed, P } from './cardBuilders';
+import { MINIGAME_CHALLENGES } from './minigameChallenges';
 
 /** One co-op game's card: on any tile, from Tier I (the tile gives the tier). */
 const coop = (input: {
@@ -86,4 +87,13 @@ export const COOP_CARDS: readonly ChallengeDef[] = [
     penalty: [P.energy],
     penaltyText: 'If failed: lose {x} Energy.',
   }),
+];
+
+/** Games with a card of their own that a pair tile can hold too (98-new-games.md, section 8). */
+const PAIRS_TOO: ReadonlySet<string> = new Set(['tlcNeeded']);
+
+/** Every card a pair tile can hold as its co-op game. */
+export const PAIR_CARDS: readonly ChallengeDef[] = [
+  ...COOP_CARDS,
+  ...MINIGAME_CHALLENGES.filter((c) => PAIRS_TOO.has(c.minigame?.game ?? '')),
 ];

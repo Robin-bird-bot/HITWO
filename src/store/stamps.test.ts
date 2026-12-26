@@ -100,7 +100,7 @@ describe('the order rule (section 3.2)', () => {
 
   it('the "every" tiers are read from the content', () => {
     // 65 once the luck game Citro Tub went (77, section 6.1); the December 26 games add theirs (98).
-    expect(STAMP_ALL.minigames).toBe(69);
+    expect(STAMP_ALL.minigames).toBe(70);
     expect(STAMP_ALL.biomes).toBe(12);
     expect(progressOf('biomePassport', newPass())[4]!.of).toBe(STAMP_ALL.biomes);
     expect(progressOf('minigameMaster', newPass())[4]!.of).toBe(STAMP_ALL.minigames);

@@ -140,6 +140,8 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
       <path d="M6 1v2M6 13v2M1 8h1M2 4l1 1M2 12l1-1M10 8h8M14 4l7 7M18 8v13" />
     </>
   ),
+  // An open TrailMate with a wire hanging out (TLC Needed).
+  tlcNeeded: <path d="M7 2h8v20H7zM9.5 5h3v4h-3zM10 19h2M15 8q5 0 4 4t-3 5M13 12h-3l3 3h-3" />,
   // A boulder rolled up to its hole (Clear the Trail).
   clearTrail: (
     <path d="M4 9a5 5 0 1 0 10 0a5 5 0 1 0-10 0M7 7l2-1M2 19h9M21 19h1M11 19q5 4 10 0M17 8h5M20 6l2 2-2 2" />

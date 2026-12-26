@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
 import { CARDS } from '../../content/challenges';
+import { COOP_CARDS, PAIR_CARDS } from '../../content/coopCards';
 import { createGame } from '../newGame';
 import { done, end, game, plan, play } from '../online/testing';
 import { cratesOf } from '../online/windows';
@@ -81,6 +82,38 @@ describe('89 section 1: placing pair tiles', () => {
       all += pairs.length;
     }
     expect(joined / all).toBeLessThan(0.15);
+  });
+
+  it('TLC Needed has a tile of its own and pairs too, but never on its own tile (98, section 6.1)', () => {
+    const tlc = CARDS['tlc-needed'] as ChallengeDef;
+    expect(PAIR_CARDS).toContain(tlc);
+    expect(COOP_CARDS).not.toContain(tlc);
+    let placed = 0;
+    for (let seed = 1; seed <= 25; seed++) {
+      const s = online(seed);
+      const tiles = challenges(s);
+      for (const t of tiles) delete t.together;
+      const [first, ...rest] = tiles.filter((t) => !t.special);
+      first!.revealedCard!.cardId = tlc.id;
+      placePairs(s, seedRng(seed), tiles, [tlc]);
+      expect(first!.together).toBeUndefined();
+      placed += rest.filter((t) => t.together?.cardId === tlc.id).length;
+      // Alone with its own card there's nowhere for it.
+      for (const t of tiles) delete t.together;
+      placePairs(s, seedRng(seed), [first!, first!, first!], [tlc]);
+      expect(first!.together).toBeUndefined();
+    }
+    expect(placed).toBeGreaterThan(15);
+  });
+
+  it('a Custom hike that switches TLC Needed off has none on its pair tiles either', () => {
+    const tlc = CARDS['tlc-needed'] as ChallengeDef;
+    const s = online(2);
+    s.custom = { ...s.custom, gamesOff: [tlc.id] } as never;
+    const tiles = challenges(s);
+    for (const t of tiles) delete t.together;
+    placePairs(s, seedRng(2), tiles, [tlc]);
+    expect(tiles.some((t) => t.together)).toBe(false);
   });
 
   it('none alone or in pass and play, and the solo cards are the same with or without them', () => {

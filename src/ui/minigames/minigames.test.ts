@@ -210,6 +210,7 @@ describe('the minigame list', () => {
           ['Tumble Box', 'ready'],
           ['Water Filter', 'ready'],
           ['Clear the Trail', 'ready'],
+          ['TLC Needed', 'ready'],
         ],
       ],
       [

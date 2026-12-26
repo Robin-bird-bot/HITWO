@@ -38,7 +38,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { endInfo } from '../../minigames/catalog';
 import { countsIn } from '../../minigames/countIn';
 import { beforeGameMs, useBegun } from './startTogether';
-import { placesOf, swapJobs, type SeatHikers } from '../../minigames/coopGames/frame';
+import { placesOf, playedAlone, swapJobs, type SeatHikers } from '../../minigames/coopGames/frame';
 import { needsLineUp, playersOf } from '../../minigames/lineup';
 import {
   isOpportunityGame,
@@ -124,7 +124,12 @@ export function PlayStage({
    */
   onEnd?(result: MinigameResult): void;
 }) {
-  const lineUp = !intro && !!info.lineUp && needsLineUp(hikers.length) && !practice?.order;
+  const lineUp =
+    !intro &&
+    !!info.lineUp &&
+    needsLineUp(hikers.length) &&
+    !practice?.order &&
+    !playedAlone(info, settings, practice?.seats);
   const [step, setStep] = useFed<'lineup' | 'game'>('stage.step', lineUp ? 'lineup' : 'game');
   // Pass and play: Line up starts with each player's hikers together, the first player's first.
   const [order, setOrder] = useFed<string[]>('stage.order', () => {
