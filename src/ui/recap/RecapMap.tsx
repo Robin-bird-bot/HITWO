@@ -32,6 +32,7 @@ export const RecapMap = memo(function RecapMap({
   land,
   look,
   onLand,
+  drawn,
   walked,
   upTo,
   step,
@@ -46,6 +47,8 @@ export const RecapMap = memo(function RecapMap({
   /** How it looks now: Classic until its land is on screen. */
   look: MapStyle;
   onLand(card: number, state: 'drawn' | 'failed'): void;
+  /** Its land is on screen, or there won't be one. */
+  drawn: boolean;
   walked: Readonly<Record<LineId, { by: HikerId; step: number }>>;
   /** Lines first walked before this step have their walker's color. */
   upTo: number;
@@ -79,6 +82,7 @@ export const RecapMap = memo(function RecapMap({
         className={styles.card}
         data-recap-card={card.rec.index}
         data-look={look}
+        data-drawn={drawn || undefined}
         style={{
           left: box.x,
           top: box.y,

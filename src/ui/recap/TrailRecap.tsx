@@ -150,6 +150,20 @@ export function TrailRecap({
   }, []);
   const lookOf = (card: number): MapStyle =>
     chosen === 'illustrated' && lands[card] === 'drawn' ? 'illustrated' : 'classic';
+  /**
+   * It waits for its maps before it plays, [5] s at most (97-co-op-changes.md,
+   * section 2). A map that takes longer looks Classic until its land fades in.
+   */
+  const [waited, setWaited] = useState(false);
+  const drawing =
+    chosen === 'illustrated' && !waited && !reduced && plan.cards.some((_, i) => !lands[i]);
+  // Once it plays, it plays on.
+  if (!drawing && !waited) setWaited(true);
+  useEffect(() => {
+    if (!drawing) return;
+    const t = setTimeout(() => setWaited(true), R.waitSeconds * 1000);
+    return () => clearTimeout(t);
+  }, [drawing]);
 
   // What React draws: the part of the recap, and the move being played.
   const [shown, setShown] = useState<Shown>({
@@ -296,7 +310,7 @@ export function TrailRecap({
   });
 
   useEffect(() => {
-    if (time.current >= clock.end) return;
+    if (drawing || time.current >= clock.end) return;
     let raf = 0;
     let last = performance.now();
     let told: Shown = { part: 'end', step: -2 };
@@ -314,7 +328,7 @@ export function TrailRecap({
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [clock, run]);
+  }, [clock, run, drawing]);
 
   const watchAgain = () => {
     time.current = 0;
@@ -397,6 +411,7 @@ export function TrailRecap({
       tabIndex={-1}
       className={styles.recap}
       data-recap={part}
+      data-drawing={drawing || undefined}
       data-full-window=""
       data-phone={phone || undefined}
       style={corners}
@@ -436,6 +451,7 @@ export function TrailRecap({
               land={chosen === 'illustrated' && lands[i] !== 'failed'}
               look={lookOf(i)}
               onLand={onLand}
+              drawn={lands[i] !== undefined}
               walked={plan.walked[i]!}
               upTo={upTo(i)}
               step={playing?.card === i ? playing : undefined}
@@ -490,6 +506,11 @@ export function TrailRecap({
         </button>
       )}
       {part === 'replay' && <p className={styles.hint}>Hold to go faster</p>}
+      {drawing && (
+        <p className={styles.drawing} role="status">
+          Drawing the map…
+        </p>
+      )}
       {ended && (
         <section className={styles.key} aria-label="Who led">
           <h2>WHO LED</h2>

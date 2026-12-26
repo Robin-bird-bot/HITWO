@@ -96,9 +96,9 @@ import { useTabHeld } from '../map/useTabHeld';
 import { waitingOf } from '../map/waiting';
 import { shownMapStyle, useMapStyle, useWholeMap } from '../map/mapStyleSetting';
 import { mapGeometry } from '../map/illustrated/geometry';
-import { landKey, sectionLandInput } from '../map/illustrated/land/input';
-import { useLand } from '../map/illustrated/landService';
-import { landCellUnits, landScale } from '../map/illustrated/device';
+import { hikeLand } from '../map/illustrated/landAhead';
+import { LandReadyNote } from '../map/illustrated/LandReadyNote';
+import { landPhase, showLand, useLand } from '../map/illustrated/landService';
 import { LandCanvas } from '../map/illustrated/LandCanvas';
 import { Legend, MapCorners, PlaceLabels } from '../map/illustrated/IllustratedOverlay';
 import { Folds, Sheet } from '../map/illustrated/PaperSheet';
@@ -183,6 +183,7 @@ import { blackDiamondScore } from '../../engine/score';
 import { beforeFirstAction } from '../../engine/trails';
 import { startLevelNote } from '../levels/howHard';
 import { WeatherScreen } from '../weather/WeatherScreen';
+import { useRecapLands } from '../recap/recapLand';
 import { HikeEnd, HikeEndStamps, PreviewEnd } from '../summit/HikeEnd';
 import { summitPreview, useSummitPreview } from '../summit/summitPreview';
 import { useRunClock } from '../runClock/useRunClock';
@@ -478,13 +479,11 @@ export function GameScreen({
   const landReq = useMemo(() => {
     if (chosenStyle !== 'illustrated') return null;
     const bands = JSON.parse(bandsKey) as PaletteBand[];
-    const input = sectionLandInput(section, illustratedGeo, {
+    return hikeLand(section, illustratedGeo, {
       runSeed: lookSeed,
       sectionIndex: state.sectionIndex,
-      cellUnits: landCellUnits(),
-      ...(bands.length ? { paletteBands: bands } : {}),
+      bands,
     });
-    return { key: landKey(input), input, scale: landScale() };
   }, [chosenStyle, section, illustratedGeo, lookSeed, state.sectionIndex, bandsKey]);
   // The area lines and signs, and the smog (56, sections 11.3 and 14).
   const areas = useMemo(() => areaMarks(state), [state]);
@@ -498,8 +497,13 @@ export function GameScreen({
     };
   }, [state]);
   const land = useLand(landReq);
+  // A land that came late waits for SHOW IT, or for the next phase (97, section 1.2).
+  const landPhaseNow = `${state.seed}:${state.day}:${state.phase}`;
+  useEffect(() => landPhase(landPhaseNow), [landPhaseNow]);
+  // The trail recap's maps, drawn as the hike ends (97, section 2).
+  useRecapLands(state);
   const reduceMotion = useReducedMotion();
-  // If the land fails (or takes over 6 s), this section uses the classic map.
+  // If the land fails, or while it's late, this section uses the classic map.
   const mapStyle = shownMapStyle(chosenStyle, land);
   const geo = mapStyle === 'illustrated' ? illustratedGeo : classicGeo;
   // The illustrated map is a paper sheet (Phase 10.6): its land plus the margin.
@@ -568,8 +572,7 @@ export function GameScreen({
   }, [landReady, landReq]);
   // The loading screen waits for the land's first frame (36-phase-12b.md, section 2).
   const [landDrawn, setLandDrawn] = useState<string | null>(null);
-  const trailPainted =
-    mapStyle !== 'illustrated' || !landReq || land.status === 'failed' || landDrawn === landReq.key;
+  const trailPainted = mapStyle !== 'illustrated' || !landReq || landDrawn === landReq.key;
   // Place names show once the paint covers their spot (one string, so it only re-renders on a change).
   const [shownKey, setShownKey] = useState('');
   const shown = useMemo(() => new Set(shownKey ? shownKey.split('\n') : []), [shownKey]);
@@ -2823,8 +2826,12 @@ export function GameScreen({
                   )}
                   {chosenStyle === 'illustrated' && land.status === 'failed' && (
                     <div key={landReq?.key} className={illustrated.toast} role="status">
-                      Using the classic map for this section.
+                      Using the classic map style for this section
                     </div>
+                  )}
+                  {/* Drawn at last (97, section 1.2): it goes on by itself as the next phase starts. */}
+                  {chosenStyle === 'illustrated' && land.status === 'ready' && land.waiting && (
+                    <LandReadyNote onShow={() => showLand(landReq?.key)} at={toastAt} />
                   )}
                   {/* Going deeper (56, section 11.3): waits for the map to be seen. */}
                   <AreaBanner

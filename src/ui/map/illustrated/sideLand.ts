@@ -8,6 +8,8 @@
  * - one land is drawn at a time; the rest wait in line, and one nobody wants
  *   any more leaves the line;
  * - at most [4] lands are held at once; the next waits until one is let go;
+ * - a slow one is `late` and keeps drawing, and one that fails is tried once
+ *   more with a new worker (97-co-op-changes.md, section 1);
  * - a land's images are closed when its last user lets go;
  * - with nobody left, the worker stops, so a phone gets its memory back.
  *
@@ -27,6 +29,7 @@ import {
 
 const IDLE: LandStatus = { status: 'idle' };
 const DRAWING: LandStatus = { status: 'drawing', onMain: false };
+const LATE: LandStatus = { status: 'late' };
 /** The give-up timer's tick, and the most one late tick counts (as the hike's). */
 const TICK_MS = 250;
 const TICK_MAX = 500;
@@ -56,7 +59,13 @@ export function createSideLand(make: () => LandWorkerLike | null): SideLand {
   const listeners = new Set<() => void>();
   let queue: string[] = [];
   let worker: LandWorkerLike | null = null;
-  let running: { key: string; id: number; timer: ReturnType<typeof setInterval> } | null = null;
+  let running: {
+    key: string;
+    id: number;
+    timer: ReturnType<typeof setInterval>;
+    /** Failed once already: the next time is the last. */
+    again?: true;
+  } | null = null;
   let nextId = 1;
 
   const tell = () => {
@@ -72,6 +81,12 @@ export function createSideLand(make: () => LandWorkerLike | null): SideLand {
   const finish = (status: LandStatus) => {
     const done = running;
     if (!done) return;
+    if (status.status === 'failed' && !done.again && entries.get(done.key)?.users) {
+      done.again = true;
+      stopWorker();
+      ask(done.key);
+      return;
+    }
     clearInterval(done.timer);
     running = null;
     const e = entries.get(done.key);
@@ -90,36 +105,28 @@ export function createSideLand(make: () => LandWorkerLike | null): SideLand {
     pump();
   };
 
-  const pump = () => {
-    if (running) return;
-    if (!entries.size) {
-      stopWorker();
-      return;
-    }
-    if (held() >= MAP_STYLE.sideLand.keep) return;
-    const key = queue.shift();
-    const e = key === undefined ? undefined : entries.get(key);
-    if (key === undefined || !e) {
-      if (queue.length) pump();
-      return;
-    }
+  /** Stops the running land: it's slow, and nobody wants it any more. */
+  const drop = () => {
+    if (!running) return;
+    clearInterval(running.timer);
+    entries.delete(running.key);
+    running = null;
+    stopWorker();
+    pump();
+  };
+
+  /** Sends the running land to the worker, starting one if there isn't one. */
+  const ask = (key: string) => {
+    const e = entries.get(key)!;
     const id = nextId++;
-    const limit = giveUpSecondsFor(e.req.input) * 1000;
-    let spent = 0;
-    let last = performance.now();
-    const timer = setInterval(() => {
-      const now = performance.now();
-      if (typeof document === 'undefined' || !document.hidden)
-        spent += Math.min(now - last, TICK_MAX);
-      last = now;
-      if (spent >= limit) {
-        finish({ status: 'failed', error: `Took over ${(limit / 1000).toFixed(1)} s` });
-      }
-    }, TICK_MS);
-    running = { key, id, timer };
+    running!.id = id;
     try {
       worker ??= make();
-      if (!worker) throw new Error('No worker here');
+      if (!worker) {
+        // There can't be one here: no use asking again.
+        running!.again = true;
+        throw new Error('No worker here');
+      }
       worker.onmessage = (m) => {
         const msg = m.data as { id: number; ok: boolean; result?: LandResult; error?: string };
         if (msg.id !== running?.id) {
@@ -140,13 +147,48 @@ export function createSideLand(make: () => LandWorkerLike | null): SideLand {
     }
   };
 
+  const pump = () => {
+    if (running) return;
+    if (!entries.size) {
+      stopWorker();
+      return;
+    }
+    if (held() >= MAP_STYLE.sideLand.keep) return;
+    const key = queue.shift();
+    const e = key === undefined ? undefined : entries.get(key);
+    if (key === undefined || !e) {
+      if (queue.length) pump();
+      return;
+    }
+    const limit = giveUpSecondsFor(e.req.input) * 1000;
+    let spent = 0;
+    let last = performance.now();
+    const timer = setInterval(() => {
+      const now = performance.now();
+      if (typeof document === 'undefined' || !document.hidden)
+        spent += Math.min(now - last, TICK_MAX);
+      last = now;
+      if (spent < limit) return;
+      clearInterval(timer);
+      if (!e.users) return drop();
+      e.status = LATE;
+      tell();
+    }, TICK_MS);
+    running = { key, id: 0, timer };
+    ask(key);
+  };
+
   const letGo = (key: string) => {
     const e = entries.get(key);
     if (!e) return;
     e.users -= 1;
     if (e.users > 0) return;
-    // Being drawn: `finish` clears it up, unless someone wants it again first.
-    if (running?.key === key) return;
+    // Being drawn: `finish` clears it up, unless someone wants it again first. A late one
+    // stops now, so the next can start.
+    if (running?.key === key) {
+      if (e.status === LATE) drop();
+      return;
+    }
     queue = queue.filter((k) => k !== key);
     if (e.status.status === 'ready') closeLand(e.status.result);
     entries.delete(key);

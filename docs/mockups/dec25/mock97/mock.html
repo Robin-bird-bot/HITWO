@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: 'EditUndo'; src: url(edit-undo.ttf); }
+@font-face { font-family: 'Alfa'; src: url(alfa.woff2); }
+@font-face { font-family: 'DMS'; src: url(dmsans.woff2); font-weight: 100 1000; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { width: 1600px; height: 1000px; position: relative; overflow: hidden; background: #1d2220; color: #f1eadb; }
+.abs { position: absolute; }
+.px { font-family: 'EditUndo', monospace; letter-spacing: 0.06em; text-transform: uppercase; }
+.body { font-family: 'DMS', sans-serif; }
+.map { position: absolute; inset: 0; background: url(meadow-map.jpg) center / cover; }
+.dim { position: absolute; inset: 0; background: rgba(20, 24, 22, 0.55); backdrop-filter: blur(3px); }
+.panel { background: rgba(29, 34, 32, 0.9); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; }
+.chip { display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; height: 40px; border-radius: 10px; background: rgba(29,34,32,0.92); border: 1px solid rgba(255,255,255,0.16); font-size: 14px; }
+.dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 2px #1d2220; }
+.note { position: absolute; background: #fff6e4; color: #2b2520; font-family: 'EditUndo', monospace; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; padding: 6px 9px 4px; border-radius: 4px; box-shadow: 0 3px 0 rgba(0,0,0,0.35); }
+.note::before { content: 'MOCK-UP NOTE · '; color: #a35a2c; }
+
+/* party frames */
+.frames { left: 20px; top: 156px; display: flex; flex-direction: column; gap: 12px; }
+.frame { width: 236px; height: 78px; display: flex; align-items: center; gap: 12px; padding: 0 10px; }
+.frame .pic { width: 58px; height: 58px; border-radius: 10px; background-size: cover; background-position: center 20%; box-shadow: 0 0 0 3px var(--c); }
+.frame .nm { font-size: 15px; }
+.frame .st { font-size: 11px; color: #c9c2b2; margin-top: 6px; }
+.frame .ok { margin-left: auto; font-size: 11px; color: #7fc29b; }
+
+/* the right rail, simplified */
+.rail { right: 20px; top: 156px; width: 340px; height: 824px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.rail .row { height: 46px; border-radius: 10px; background: rgba(255,255,255,0.06); }
+.usual { position: absolute; left: 18px; right: 18px; bottom: 18px; height: 108px; border: 2px dashed rgba(233,180,76,0.55); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: rgba(233,180,76,0.8); font-size: 12px; }
+
+/* the big DONE */
+.bigdone { left: 620px; top: 868px; width: 360px; height: 84px; border-radius: 16px; background: #e9b44c; color: #1d2220; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  box-shadow: 0 6px 0 #9a6f1f, 0 0 0 8px rgba(233,180,76,0.45), 0 0 46px 18px rgba(255,214,120,0.6); transform: translateY(-3px); }
+.bigdone b { font-family: 'EditUndo'; font-weight: normal; font-size: 34px; letter-spacing: 0.08em; line-height: 1; }
+.bigdone i { font-style: normal; font-family: 'EditUndo'; font-size: 14px; letter-spacing: 0.05em; text-transform: uppercase; opacity: 0.8; }
+.ring { left: 598px; top: 843px; width: 404px; height: 128px; border-radius: 26px; border: 3px solid rgba(255,226,150,0.75); }
+
+/* phone inset */
+.phone { left: 22px; top: 610px; width: 520px; height: 300px; border-radius: 26px; background: #0f1211; padding: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+.phone .scr { position: relative; width: 100%; height: 100%; border-radius: 16px; overflow: hidden; background: url(meadow-map.jpg) 40% 40% / 900px auto; }
+.phone .strip { position: absolute; left: 10px; right: 10px; bottom: 8px; height: 56px; display: flex; gap: 6px; }
+.phone .tile { flex: 1; border-radius: 8px; background: rgba(29,34,32,0.92); display: flex; align-items: center; gap: 6px; padding: 0 6px; font-size: 9px; }
+.phone .tile .pic { width: 34px; height: 34px; border-radius: 6px; background-size: cover; background-position: center 20%; box-shadow: 0 0 0 2px var(--c); }
+.phone .pdone { position: absolute; left: 60px; right: 60px; bottom: 74px; height: 44px; border-radius: 10px; background: #e9b44c; color: #1d2220; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 4px 0 #9a6f1f, 0 0 0 5px rgba(233,180,76,0.35), 0 0 22px 6px rgba(233,180,76,0.45); }
+.phone .pdone b { font-family: 'EditUndo'; font-weight: normal; font-size: 22px; letter-spacing: 0.08em; }
+.phone .pdone i { font-style: normal; font-family: 'EditUndo'; font-size: 10px; text-transform: uppercase; opacity: 0.8; }
+.phone .top { position: absolute; left: 10px; top: 8px; display: flex; gap: 6px; }
+.phone .top span { height: 26px; padding: 0 9px; border-radius: 7px; background: rgba(29,34,32,0.92); display: inline-flex; align-items: center; font-size: 10px; }
+.phlabel { left: 22px; top: 580px; font-size: 13px; color: #f1eadb; text-shadow: 0 2px 0 rgba(0,0,0,0.6); }
+
+/* trade window */
+.win { left: 210px; top: 110px; width: 1180px; height: 780px; background: #f3ead6; color: #2b2520; border: 3px solid #2b2520; box-shadow: 0 9px 0 #2b2520, 0 30px 60px rgba(0,0,0,0.45); }
+.wkick { left: 34px; top: 26px; font-size: 13px; color: #8a6b45; }
+.wtitle { left: 32px; top: 44px; font-family: 'Alfa', serif; font-size: 44px; line-height: 1; }
+.wsub { left: 34px; top: 100px; font-size: 15px; display: flex; align-items: center; gap: 10px; }
+.wsub .pic { width: 34px; height: 34px; border-radius: 8px; background-size: cover; background-position: center 20%; box-shadow: 0 0 0 3px var(--c); }
+.wsub .arrow { font-size: 20px; margin: 0 6px; }
+.col { top: 150px; width: 540px; height: 500px; background: #fbf5e6; border: 3px solid #2b2520; box-shadow: 0 6px 0 #2b2520; }
+.colA { left: 34px; } .colB { left: 600px; }
+.chead { position: absolute; left: 0; right: 0; top: 0; height: 58px; display: flex; align-items: center; gap: 12px; padding: 0 16px; color: #fff6e4; }
+.chead .pic { width: 38px; height: 38px; border-radius: 8px; background-size: cover; background-position: center 20%; box-shadow: 0 0 0 3px #fff6e4; }
+.chead .t { font-size: 20px; }
+.chead .who { margin-left: auto; font-size: 12px; padding: 6px 9px 4px; border: 2px solid rgba(255,246,228,0.8); border-radius: 6px; }
+.grid { position: absolute; left: 16px; top: 74px; display: grid; grid-template-columns: repeat(6, 76px); gap: 9px; }
+.slot { width: 76px; height: 76px; border-radius: 8px; background: #e8dcc0; position: relative; display: flex; align-items: center; justify-content: center; }
+.slot img { width: 58px; height: 58px; object-fit: contain; image-rendering: auto; }
+.slot.res img { width: 46px; height: 46px; }
+.slot .n { position: absolute; right: 5px; bottom: 3px; font-size: 13px; color: #2b2520; }
+.slot.empty { background: transparent; border: 2px dashed #cfc3a6; }
+.slot.picked { outline: 4px solid #e9b44c; outline-offset: 2px; }
+.slot.picked .take { position: absolute; left: -6px; top: -10px; background: #e9b44c; color: #2b2520; font-size: 11px; padding: 3px 6px 1px; border-radius: 4px; }
+.slot.faded { opacity: 0.45; }
+.label { position: absolute; left: 16px; font-size: 12px; color: #8a7c62; }
+.tray { position: absolute; left: 16px; right: 16px; bottom: 16px; height: 108px; border-radius: 10px; background: #2b2520; display: flex; align-items: center; gap: 12px; padding: 0 16px; }
+.tray .tl { font-size: 12px; color: #e9b44c; width: 92px; line-height: 1.4; }
+.tray .slot { background: #4a4038; }
+.tray .slot .n { color: #fff6e4; }
+.tray .x { position: absolute; right: -6px; top: -8px; width: 22px; height: 22px; border-radius: 50%; background: #fff6e4; color: #2b2520; font-size: 12px; display: flex; align-items: center; justify-content: center; }
+.btns { left: 34px; right: 34px; top: 686px; display: flex; gap: 16px; justify-content: flex-end; align-items: center; }
+.btn { height: 60px; padding: 0 34px; border: 3px solid #2b2520; box-shadow: 0 6px 0 #2b2520; display: inline-flex; align-items: center; font-size: 20px; letter-spacing: 0.1em; }
+.btn.go { background: #2e7a68; color: #fff6e4; }
+.btn.no { background: #fbf5e6; color: #2b2520; }
+.btn.warn { background: #c1502e; color: #fff6e4; }
+.btns .hint { margin-right: auto; font-size: 13px; color: #6b6253; max-width: 430px; line-height: 1.5; }
+.ghost { left: 120px; top: 330px; width: 76px; height: 76px; border-radius: 8px; background: #e8dcc0; transform: rotate(-8deg); box-shadow: 0 12px 24px rgba(0,0,0,0.35); display: flex; align-items: center; justify-content: center; opacity: 0.95; }
+.ghost img { width: 58px; }
+.chipq { left: 1180px; top: 40px; height: 52px; padding: 0 18px; border-radius: 12px; background: #e9b44c; color: #1d2220; display: flex; align-items: center; gap: 10px; font-size: 16px; box-shadow: 0 5px 0 #9a6f1f, 0 0 0 6px rgba(233,180,76,0.3); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const S = new URLSearchParams(location.search).get('scene');
+const O = '#E2683C', B = '#4A8FD4';
+const root = document.getElementById('root');
+const put = (h) => root.insertAdjacentHTML('beforeend', h);
+const slot = (img, n, cls = '', extra = '') => `<div class="slot ${cls}">${img ? `<img src="${img}">` : ''}${n ? `<span class="n px">${n}</span>` : ''}${extra}</div>`;
+
+if (S === 'done') {
+  put(`<div class="map"></div>`);
+  put(`<div class="abs" style="left:20px;top:20px;display:flex;gap:10px"><span class="chip px">DAY 2 · AFTERNOON</span><span class="chip px">MEADOW</span></div>`);
+  put(`<div class="abs" style="right:20px;top:20px;display:flex;gap:10px"><span class="chip px">CAPS 14</span><span class="chip px">LOG</span><span class="chip px">MENU</span></div>`);
+  const fr = [['finn.webp', 'FINN', O, 'MOVED'], ['gdog.webp', 'GDOG', O, 'SCAVENGED'], ['ellie.webp', 'ELLIE', B, 'PLANNING'], ['wink.webp', 'WINK', B, 'PLANNING']];
+  put(`<div class="abs frames">${fr.map(([p, n, c, s], i) => `<div class="frame panel" style="--c:${c}"><div class="pic" style="background-image:url(${p})"></div><div><div class="nm px">${n}</div><div class="st px">${s}</div></div>${i < 2 ? '<span class="ok px">SET</span>' : ''}</div>`).join('')}</div>`);
+  put(`<div class="abs rail panel"><div class="px" style="font-size:18px">GDOG</div><div class="row"></div><div class="row"></div><div class="row" style="height:120px"></div><div class="row"></div><div class="usual px">DONE'S USUAL SPOT</div></div>`);
+  put(`<div class="abs ring"></div>`);
+  put(`<div class="abs bigdone"><b>DONE</b><i>Everyone is set</i></div>`);
+  put(`<div class="note" style="left:620px;top:772px">WYATT'S HIKERS ARE ALL SET, SO DONE COMES HERE AND PULSES</div>`);
+  put(`<div class="note" style="left:620px;top:806px">PRESSED, IT GOES BACK TO ITS SPOT: WAITING FOR MOM</div>`);
+  put(`<div class="abs phlabel px">ON A PHONE: ABOVE THE PARTY STRIP</div>`);
+  put(`<div class="abs phone"><div class="scr"><div class="top"><span class="px">PARTY</span><span class="px">DAY 2 · AFTERNOON</span><span class="px">CAPS 14</span></div>
+    <div class="pdone"><b>DONE</b><i>Everyone is set</i></div>
+    <div class="strip">${fr.map(([p, n, c]) => `<div class="tile" style="--c:${c}"><div class="pic" style="background-image:url(${p})"></div><span class="px">${n}</span></div>`).join('')}</div></div></div>`);
+}
+
+if (S === 'trade' || S === 'reply') {
+  const reply = S === 'reply';
+  put(`<div class="map"></div><div class="dim"></div>`);
+  if (reply) put(`<div class="abs chipq px"><span class="dot" style="background:${O}"></span>TRADE FROM WYATT</div>`);
+  put(`<div class="abs win">
+    <div class="abs wkick px">${reply ? 'WYATT SENT A TRADE' : 'TRADE · SAME TILE'}</div>
+    <div class="abs wtitle">${reply ? 'Trade from Wyatt' : 'Trade with Mom'}</div>
+    <div class="abs wsub px">
+      <div class="pic" style="--c:${O};background-image:url(finn.webp)"></div>FINN<span class="arrow">↔</span>
+      <div class="pic" style="--c:${B};background-image:url(ellie.webp)"></div>ELLIE
+    </div>
+  </div>`);
+  const win = document.querySelector('.win');
+  const ellie = [['bandages.png', '', 'picked'], ['binoculars.png', ''], ['camping-lamp.png', ''], ['bear-spray.png', '']];
+  const ellieRes = [['fish.png', '3', 'res picked'], ['mushroom.png', '2', 'res'], ['grass.png', '5', 'res']];
+  const finn = [['backpack.png', ''], ['camera.png', '']];
+  const finnRes = [['wood.png', '6', 'res picked'], ['stone.png', '4', 'res'], ['flint.png', '1', 'res']];
+  const colA = (title, col, pic, name, items, res, pickedN, trayItems, trayTitle) => `
+    <div class="chead" style="background:${col}"><div class="pic" style="background-image:url(${pic})"></div><span class="t px">${title}</span><span class="who px">${name}${reply ? '' : ' ▾'}</span></div>
+    <span class="label px" style="top:66px">${name}'S BAG</span>
+    <div class="grid" style="top:86px">${items.map(([i, n, c]) => slot(i, n, c || '', c && c.includes('picked') ? `<span class="take px">${pickedN[i] || ''}</span>` : '')).join('')}${slot('', '', 'empty').repeat(6 - items.length)}</div>
+    <span class="label px" style="top:180px">RESOURCES</span>
+    <div class="grid" style="top:200px">${res.map(([i, n, c]) => slot(i, n, c || '', c && c.includes('picked') ? `<span class="take px">${pickedN[i] || ''}</span>` : '')).join('')}</div>
+    <div class="tray"><span class="tl px">${trayTitle}</span>${trayItems.map(([i, n]) => `<div class="slot ${i.match(/fish|wood|stone|grass|mushroom|flint/) ? 'res' : ''}"><img src="${i}">${n ? `<span class="n px">${n}</span>` : ''}${reply ? '' : '<span class="x px">×</span>'}</div>`).join('')}</div>`;
+  const left = colA(reply ? 'WYATT WOULD LIKE' : "I'D LIKE", B, 'ellie.webp', 'ELLIE', ellie, ellieRes, reply ? { 'bandages.png': 'WANTS 1', 'fish.png': 'WANTS 2' } : { 'bandages.png': 'TAKE 1', 'fish.png': 'TAKE 2' }, [['bandages.png', ''], ['fish.png', '2']], reply ? 'FROM YOUR ELLIE' : 'FROM MOM\'S ELLIE');
+  const right = colA(reply ? 'AND GIVES' : "I'LL GIVE", O, 'finn.webp', 'FINN', finn, finnRes, reply ? { 'wood.png': 'GIVES 3' } : { 'wood.png': 'GIVE 3' }, [['wood.png', '3']], reply ? 'TO YOUR ELLIE' : 'TO MOM\'S ELLIE');
+  win.insertAdjacentHTML('beforeend', `<div class="abs col colA">${left}</div><div class="abs col colB">${right}</div>`);
+  if (!reply) {
+    win.insertAdjacentHTML('beforeend', `<div class="abs btns"><span class="hint body">Drag or click things in. Click a number to change how many. Mom can accept it, decline it or change it.</span><span class="btn no px">CANCEL</span><span class="btn go px">SEND REQUEST</span></div>`);
+    put(`<div class="note" style="left:230px;top:66px">OPENED BY DRAGGING ELLIE'S BANDAGES ONTO FINN</div>`);
+  } else {
+    win.insertAdjacentHTML('beforeend', `<div class="abs btns"><span class="hint body">Change it to send a different trade back to Wyatt.</span><span class="btn warn px">DECLINE</span><span class="btn no px">CHANGE IT</span><span class="btn go px">ACCEPT</span></div>`);
+    put(`<div class="note" style="left:230px;top:66px">MOM'S SCREEN. THE SAME WINDOW, TURNED ROUND</div>`);
+  }
+}
+document.fonts.ready.then(() => { document.body.dataset.done = '1'; });
+</script>
+</body>
+</html>
