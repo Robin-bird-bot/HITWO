@@ -115,6 +115,15 @@ export const POSTER_KEYS: readonly string[] = [
   // Dec 24 (91-final-clean-up.md, section 4): stand-ins from his entrance's art.
   'woods-monster',
   'woods-monster-gift',
+  // Dec 26 (98-new-games.md, section 9): stand-ins made by
+  // tools/art/dec26-new-game-posters.py, until Wyatt paints them. Bear
+  // Breakfast is a co-op game's card (src/content/coopCards.ts).
+  'sun-spark',
+  'tumble-box',
+  'water-filter',
+  'clear-the-trail',
+  'tlc-needed',
+  'bear-breakfast',
 ];
 
 const HAS_POSTER = new Set(POSTER_KEYS);

@@ -16,8 +16,9 @@ const card = (id: string) => CARDS[id] as ChallengeDef;
 describe('49 section 8.1: the posters', () => {
   it('lists every file in posters/, and only those', () => {
     // 55 on Dec 5 (49), 15 more on Dec 6 (50, section 11), 10 more on Dec 11 (62, section 1),
-    // 15 more on Dec 21 (77, section 8), the Woods Monster's 2 stand-ins on Dec 25 (91, section 4.2).
-    expect(onDisk).toHaveLength(97);
+    // 15 more on Dec 21 (77, section 8), the Woods Monster's 2 stand-ins on Dec 25 (91, section 4.2),
+    // 6 stand-ins for the new games on Dec 26 (98, section 9).
+    expect(onDisk).toHaveLength(103);
     expect([...POSTER_KEYS].sort()).toEqual(onDisk);
   });
 
@@ -95,7 +96,7 @@ describe('62 section 1: the ten Dec 11 posters', () => {
   ];
 
   it('come before Dec 21’s, in the spec’s order, each with its file', () => {
-    expect(POSTER_KEYS.slice(-27, -17)).toEqual(DEC11);
+    expect(POSTER_KEYS.slice(-33, -23)).toEqual(DEC11);
     for (const key of DEC11) expect(onDisk, key).toContain(key);
   });
 
@@ -136,7 +137,7 @@ describe('77 section 8: the fifteen Dec 21 posters', () => {
   ];
 
   it('are listed in the spec’s order, each with its file', () => {
-    expect(POSTER_KEYS.slice(-17, -2)).toEqual(DEC21);
+    expect(POSTER_KEYS.slice(-23, -8)).toEqual(DEC21);
     for (const key of DEC21) expect(onDisk, key).toContain(key);
   });
 
@@ -157,9 +158,30 @@ describe('77 section 8: the fifteen Dec 21 posters', () => {
 });
 
 describe('91 section 4.2: the Woods Monster’s two stand-ins', () => {
-  it('his challenge and his gift each have their own, listed last', () => {
-    expect(POSTER_KEYS.slice(-2)).toEqual(['woods-monster', 'woods-monster-gift']);
+  it('his challenge and his gift each have their own, after Dec 21’s', () => {
+    expect(POSTER_KEYS.slice(-8, -6)).toEqual(['woods-monster', 'woods-monster-gift']);
     for (const key of ['woods-monster', 'woods-monster-gift'])
       expect(posterKeyOf(card(key)), key).toBe(key);
+  });
+});
+
+describe('98 section 9: the six new games’ stand-ins', () => {
+  const DEC26 = [
+    'sun-spark',
+    'tumble-box',
+    'water-filter',
+    'clear-the-trail',
+    'tlc-needed',
+    'bear-breakfast',
+  ];
+
+  it('are listed last, in the spec’s order, each with its file', () => {
+    expect(POSTER_KEYS.slice(-6)).toEqual(DEC26);
+    for (const key of DEC26) expect(onDisk, key).toContain(key);
+  });
+
+  it('each shows on its own card, the co-op one too', () => {
+    for (const key of DEC26) expect(posterKeyOf(card(key)), key).toBe(key);
+    expect(card('bear-breakfast').minigame?.game).toBe('bearBreakfast');
   });
 });
