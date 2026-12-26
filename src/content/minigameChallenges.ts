@@ -946,6 +946,15 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
     penaltyText: 'If you’re still in the box: lose {x} Appetite.',
     text: 'A ranger’s puzzle box. Tilt it to slide over every acorn and out the hatch.',
   }),
+  mg({
+    name: 'Water Filter',
+    from: 1,
+    nodes: [R],
+    game: { game: 'waterFilter' },
+    penalty: [P.appetite],
+    penaltyText: 'If your canteen isn’t sorted: lose {x} Appetite.',
+    text: 'Everyone’s canteen got mixed up at the creek. Pour until each hiker has their own water back.',
+  }),
 ];
 
 /** The Woods Monster's card (53-dec-7-fixes-games-and-dodge-weather.md, section 17). */

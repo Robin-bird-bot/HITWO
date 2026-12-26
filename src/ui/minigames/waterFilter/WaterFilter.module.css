@@ -1,0 +1,31 @@
+/* Water Filter (98-new-games.md, section 4), in scene units (320 × 240). */
+
+/* Whose canteen it is, under it, and its number key. */
+.label {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5px;
+  width: max-content;
+  font-family: var(--font-pixel);
+  font-size: 5px;
+  line-height: 1;
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.label b {
+  padding: 1.5px 2.5px 1px;
+  border-radius: 1px;
+  background: var(--c, #a4b77f);
+  color: #111a10;
+  font-weight: normal;
+}
+
+.label i {
+  color: #1d2918;
+  font-style: normal;
+}

@@ -181,8 +181,8 @@ describe('bad shapes and unknown kinds', () => {
 });
 
 describe('the version', () => {
-  it('is 22 (Tumble Box’s card, and its tilts), and only the same version matches', () => {
-    expect(PROTOCOL_VERSION).toBe(22);
+  it('is 23 (Water Filter’s card, and its pours), and only the same version matches', () => {
+    expect(PROTOCOL_VERSION).toBe(23);
     expect(sameVersion(PROTOCOL_VERSION)).toBe(true);
     expect(sameVersion(PROTOCOL_VERSION + 1)).toBe(false);
     expect(sameVersion(0)).toBe(false);

@@ -47,6 +47,15 @@ const ROWS: readonly {
     failed: 'If you’re still in the box: lose 1–2 Appetite.',
     stat: 'appetite',
   },
+  {
+    id: 'water-filter',
+    game: 'waterFilter',
+    from: 1,
+    nodes: ['river'],
+    text: 'Everyone’s canteen got mixed up at the creek. Pour until each hiker has their own water back.',
+    failed: 'If your canteen isn’t sorted: lose 1–2 Appetite.',
+    stat: 'appetite',
+  },
 ];
 
 describe('the December 26 cards', () => {
