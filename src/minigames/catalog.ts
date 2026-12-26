@@ -2532,6 +2532,20 @@ export const SUN_SPARK: MinigameInfo = {
   settings: [TIER, HIKERS],
 };
 
+/** Tumble Box (98-new-games.md, section 3). */
+export const TUMBLE_BOX: MinigameInfo = {
+  id: 'tumbleBox',
+  name: 'Tumble Box',
+  baseGame: 'Tilt maze',
+  category: 'puzzle',
+  coop: 'turns',
+  online: 'puzzle',
+  description: 'Tilt a puzzle box to slide over every acorn and out the hatch.',
+  status: 'ready',
+  lineUp: true,
+  settings: [TIER, HIKERS],
+};
+
 const HDK = B.hikerDice;
 
 /**
@@ -2799,6 +2813,7 @@ export const MINIGAMES: readonly MinigameInfo[] = [
   PILE_JUMP,
   LEAF_RAKER,
   SUN_SPARK,
+  TUMBLE_BOX,
 ];
 
 /**

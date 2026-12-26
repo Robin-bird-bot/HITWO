@@ -88,3 +88,22 @@
   transform: translate(-50%, -100%);
   pointer-events: none;
 }
+
+/* It went wrong: OUCH, CAUGHT. */
+.oops {
+  z-index: 5;
+  background: #e5624a;
+  color: #fff4ea;
+}
+
+/* A word on the screen itself: TILT. */
+.word {
+  position: absolute;
+  z-index: 3;
+  color: #d3dfaf;
+  font-family: var(--font-pixel);
+  font-size: 5.5px;
+  line-height: 1;
+  transform: translateX(-50%);
+  pointer-events: none;
+}

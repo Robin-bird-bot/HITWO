@@ -186,15 +186,17 @@ export const rulesOf = (...lines: (RuleLine | null | false | undefined)[]): Rule
 
 /**
  * Rule lines for a game with more than fit: the ones at `spare` (places in the
- * list) go, the first of them first, until at most [4] are left.
+ * list) go, the first of them first, until at most `most` are left (with three
+ * rows of Controls, three are what fits without scrolling).
  */
 export function rulesThatFit(
   lines: readonly (RuleLine | false)[],
   spare: readonly number[],
+  most: number = P.ruleLines,
 ): RuleLine[] {
   const kept = lines.map((l, i) => ({ l, i })).filter((x) => x.l);
   for (const i of spare) {
-    if (kept.length <= P.ruleLines) break;
+    if (kept.length <= most) break;
     const at = kept.findIndex((x) => x.i === i);
     if (at >= 0) kept.splice(at, 1);
   }

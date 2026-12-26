@@ -19,7 +19,10 @@ const plain = (s: string) =>
     .replace(/\d+/g, '{}')
     .toLowerCase();
 
-const GAMES: readonly (readonly [string, string])[] = [['sunSpark', '1. Sun Spark']];
+const GAMES: readonly (readonly [string, string])[] = [
+  ['sunSpark', '1. Sun Spark'],
+  ['tumbleBox', '2. Tumble Box'],
+];
 
 describe('98: the pop-ups’ words', () => {
   it.each(GAMES)('%s', (id, heading) => {

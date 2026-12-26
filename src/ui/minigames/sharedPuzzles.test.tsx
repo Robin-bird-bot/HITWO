@@ -13,6 +13,7 @@ import { PackItUp } from './packItUp/PackItUp';
 import { PicturePuzzle } from './picturePuzzle/PicturePuzzle';
 import type { PuzzleRunProps } from './puzzleProps';
 import { SunSpark } from './sunSpark/SunSpark';
+import { TumbleBox } from './tumbleBox/TumbleBox';
 import { Safari } from './quick/Safari';
 import { RememberPath } from './rememberPath/RememberPath';
 import { FakeSigns } from './signsTrails/FakeSigns';
@@ -52,6 +53,7 @@ const GAMES: [string, ComponentType<PuzzleRunProps>, MinigameSettings][] = [
   ['crackedPots', CrackedPots, {}],
   ['packItUp', PackItUp, {}],
   ['sunSpark', SunSpark, {}],
+  ['tumbleBox', TumbleBox, {}],
 ];
 
 describe('a puzzle on every screen', () => {
@@ -62,7 +64,8 @@ describe('a puzzle on every screen', () => {
           <OnlinePlay.Provider value={me === null ? null : play(me)}>
             <Game settings={{ tier: 'II', ...more }} hikers={HIKERS} seed={7} onDone={() => {}} />
           </OnlinePlay.Provider>,
-        );
+          // (Whose turn it is says YOUR on their own device.)
+        ).replace(/(YOUR|Wyatt’S|Mom’S) TURN/, 'A TURN');
       const mine = html(0);
       expect(mine.length).toBeGreaterThan(500);
       expect(html(1)).toBe(mine);

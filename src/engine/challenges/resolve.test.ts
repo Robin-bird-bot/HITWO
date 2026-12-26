@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { tileTier } from './pick';
 import { BALANCE } from '../../config/balance';
+import { WOODS_MONSTER_ID } from '../../content/minigameChallenges';
 import { validateAction } from '../applyAction';
 import { deserialize, serialize } from '../save';
 import { fixtureGame, hiker, place, run } from '../test/fixtures';
@@ -49,7 +50,8 @@ describe('opening a challenge', () => {
         hikerId: 'ash',
         toTileId: 'L',
       });
-      if (!s.challenge) continue;
+      // (The Woods Monster in a card's place opens for everyone: woodsMonster.test.ts.)
+      if (!s.challenge || s.challenge.cardId === WOODS_MONSTER_ID) continue;
       opens += 1;
       const rolled = tileTier(s, s.section.tiles.L!);
       expect(s.challenge).toMatchObject({

@@ -83,6 +83,7 @@ import { SortResource } from './coopGames/sortResource/SortResource';
 import { Corral } from './corral/Corral';
 import { Logjam } from './logjam/Logjam';
 import { SunSpark } from './sunSpark/SunSpark';
+import { TumbleBox } from './tumbleBox/TumbleBox';
 import type { PuzzleRunProps } from './puzzleProps';
 import { RememberPath } from './rememberPath/RememberPath';
 import { StillFrame } from './StillFrame';
@@ -172,6 +173,7 @@ export const PUZZLES: Readonly<Record<string, ComponentType<PuzzleRunProps>>> = 
   resourceMemory: ResourceMemory,
   // The December 26 games (98-new-games.md).
   sunSpark: SunSpark,
+  tumbleBox: TumbleBox,
 };
 
 /**
@@ -745,6 +747,14 @@ function SunSparkStill({ settings, hikers }: MinigamePreviewProps) {
   );
 }
 
+function TumbleBoxStill({ settings, hikers }: MinigamePreviewProps) {
+  return (
+    <StillFrame>
+      <TumbleBox settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
+}
+
 /** Still frames of the games, each in its `StillFrame` (the Gallery and the testing tab). */
 export const PREVIEWS: Readonly<Record<string, ComponentType<MinigamePreviewProps>>> = {
   traildle: TraildleStill,
@@ -822,4 +832,5 @@ export const PREVIEWS: Readonly<Record<string, ComponentType<MinigamePreviewProp
   snakeSlots: SnakeSlotsStill,
   resourceMemory: ResourceMemoryStill,
   sunSpark: SunSparkStill,
+  tumbleBox: TumbleBoxStill,
 };
