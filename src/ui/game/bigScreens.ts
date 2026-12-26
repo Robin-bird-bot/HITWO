@@ -5,7 +5,8 @@
  * plays first, on the map, and one that comes up inside the station waits
  * until the map is back.
  */
-import { partyOf, treesOf, type GameState } from '../../engine';
+import { owedRoll, partyOf, pointsFor, rollersFor, treesOf, type GameState } from '../../engine';
+import { playerOf } from '../../engine/coop';
 import { lastRecap } from '../trails/partyProgress';
 
 /** What fills the screen: the map, the ranger station, or the hike's end. */
@@ -48,9 +49,8 @@ export type DueScreen = 'traitPick' | 'recap' | 'picker' | null;
  */
 const unseenLevel = (state: GameState): boolean =>
   partyOf(state).level > lastRecap(state).level ||
-  !!partyOf(state).rolls?.length ||
-  // The free trinket still needs a carrier (53, section 1.5).
-  !!partyOf(state).trinket;
+  // Or the free trinket still needs a carrier (53, section 1.5).
+  rollersFor(state).some((p) => owedRoll(state, p));
 
 /**
  * When the party checks in: a trait pick waiting, a level-up not shown yet
@@ -60,8 +60,16 @@ const unseenLevel = (state: GameState): boolean =>
 export function dueBeforeCheckIn(state: GameState): DueScreen {
   if (state.traitPick) return 'traitPick';
   if (unseenLevel(state)) return 'recap';
-  const canLearn = state.hikers.some((h) => h.status !== 'abandoned' && !!treesOf(h));
-  if (partyOf(state).points > 0 && canLearn) return 'picker';
+  // In co-op, anyone with points whose reel spins here (97, section 7).
+  const here = rollersFor(state);
+  const canLearn = state.hikers.some(
+    (h) =>
+      h.status !== 'abandoned' &&
+      !!treesOf(h) &&
+      (!state.coop || here.includes(playerOf(state, h.id))) &&
+      pointsFor(state, h.id) > 0,
+  );
+  if (canLearn) return 'picker';
   return null;
 }
 

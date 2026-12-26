@@ -8,6 +8,7 @@ import { validateAction } from '../applyAction';
 import type { MinigameOutcome } from '../challenges/minigame';
 import { somethingOpenFor } from '../coop';
 import { deserialize, serialize } from '../save';
+import { addRoll, rollsOf } from '../points';
 import { hiker, place, run } from '../test/fixtures';
 import type { Action, GameState, SpecialSpace } from '../types';
 import { validateAs } from './apply';
@@ -237,10 +238,12 @@ describe('87 section 4.7: the party’s windows and votes', () => {
 
   it('the recap’s level-ups roll and its points are spent before it ends', () => {
     const s = night();
-    s.party = { ...s.party!, rolls: [1], points: 0 };
-    // Anyone stops the reel.
-    const rolled = play(s, [1, { type: 'rollLevel' }]);
-    expect(rolled.log.some((e) => e.kind === 'levelRoll')).toBe(true);
+    addRoll(s, 1);
+    // Each player stops their own reel (97, section 7).
+    expect(validateAs(s, { type: 'rollLevel', player: 0 }, 1)).toBe('That’s Ana’s reel.');
+    const rolled = play(s, [1, { type: 'rollLevel', player: 1 }]);
+    expect(rolled.log.some((e) => e.kind === 'levelRoll' && e.player === 1)).toBe(true);
+    expect([rollsOf(rolled, 0), rollsOf(rolled, 1)]).toEqual([[1], []]);
     expect(rolled.coop!.camp).toBe('open');
   });
 

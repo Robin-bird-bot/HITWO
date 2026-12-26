@@ -268,8 +268,12 @@ export function trackerOf(
  * the line over the Skill Trails window that opens on its own, when the
  * hike's level starts the party above Level 0.
  */
-export function startLevelNote(state: { difficulty?: DifficultyId }): string | undefined {
+export function startLevelNote(
+  state: { difficulty?: DifficultyId },
+  /** Co-op: this player's own (97, section 7). */
+  points = difficultyOf(state).startPoints,
+): string | undefined {
   const d = difficultyOf(state);
-  if (d.startLevel <= 0 || d.startPoints <= 0) return undefined;
-  return `${d.name.toUpperCase()} STARTS AT PARTY LEVEL ${d.startLevel} · ${d.startPoints} POINTS TO SPEND`;
+  if (d.startLevel <= 0 || points <= 0) return undefined;
+  return `${d.name.toUpperCase()} STARTS AT PARTY LEVEL ${d.startLevel} · ${points} POINT${points === 1 ? '' : 'S'} TO SPEND`;
 }

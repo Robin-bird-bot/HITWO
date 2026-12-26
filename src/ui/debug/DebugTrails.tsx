@@ -4,7 +4,16 @@
  */
 import { useState } from 'react';
 import { MORALE_TYPES } from '../../content/moraleTypes';
-import { MORALE_TYPE_IDS, partyOf, treesOf, type Action, type GameState } from '../../engine';
+import {
+  MORALE_TYPE_IDS,
+  partyOf,
+  playersOn,
+  pointsOf,
+  rollsOf,
+  treesOf,
+  type Action,
+  type GameState,
+} from '../../engine';
 import styles from './DebugPanel.module.css';
 
 export function TrailsTools({
@@ -18,14 +27,17 @@ export function TrailsTools({
   const [hikerId, setHikerId] = useState(hikers[0]?.id ?? '');
   const hiker = hikers.find((h) => h.id === hikerId);
   const party = partyOf(state);
+  // In co-op, each player's own (97, section 7).
+  const on = playersOn(state);
+  const waiting = on.map((p) => rollsOf(state, p).join(', ') || 'none').join(' / ');
   const debug = (op: Extract<Action, { type: 'debug' }>['op']) => onApply({ type: 'debug', op });
   return (
     <section className={styles.group}>
       <h3 className={styles.heading}>Skill Trails (Phase 10.7)</h3>
       <div className={styles.row}>
         <span className={styles.note}>
-          Party LV {party.level} · {party.xp} XP · {party.points} point
-          {party.points === 1 ? '' : 's'}
+          Party LV {party.level} · {party.xp} XP · points:{' '}
+          {on.map((p) => pointsOf(state, p)).join(' / ')}
         </span>
         <button
           type="button"
@@ -45,7 +57,7 @@ export function TrailsTools({
       <div className={styles.row}>
         <span className={styles.note}>
           Next roll: {state.forceRoll === undefined ? 'chance' : String(state.forceRoll)}
-          {party.rolls?.length ? ` · waiting: ${party.rolls.join(', ')}` : ''}
+          {on.some((p) => rollsOf(state, p).length) ? ` · waiting: ${waiting}` : ''}
         </span>
         <select
           className={styles.button}

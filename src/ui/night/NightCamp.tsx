@@ -14,19 +14,29 @@
  * the reel (LevelReel) plays under the bar; CONTINUE after its points goes on.
  * A roll that Bonus XP added past tonight's levels plays at the end. A click
  * or a key skips to the next roll, not past it.
+ *
+ * In co-op every player has a reel at each level (97-co-op-changes.md, section
+ * 7): in pass and play one after another here, with `MOM, SPIN` between them;
+ * online each on their own device, at once, with the host spinning for a
+ * player who's away.
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { loop, sfx, type LoopHandle } from '../../audio/engine';
 import { BALANCE } from '../../config/balance';
 import {
   lastRoll,
+  owedRoll,
   partyOf,
+  pointsOf,
+  rollersFor,
   treesOf,
   xpForLevel,
   type Action,
   type GameState,
   type LevelRollEvent,
 } from '../../engine';
+import { playerAt, playerOf, type PlayerIndex } from '../../engine/coop';
+import { playerColor } from '../../content/playerColors';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { busyGuard, recoveredIn } from '../app/busyMarker';
 import { gameStore } from '../app/gameStore';
@@ -42,16 +52,11 @@ import {
 } from './campRecap';
 import { LevelReel } from './LevelReel';
 import { PartyBar } from './PartyBar';
+import { nextReel, rollAfter, type NextReel } from './reel';
 import { scatter } from './scatter';
 import styles from './NightCamp.module.css';
 
 const C = BALANCE.ui.overhaul.camp;
-const waitingRolls = (state: GameState) => partyOf(state).rolls ?? [];
-/** The first roll after this one (online: another player may have rolled it already). */
-const rollAfter = (state: GameState, id: number): LevelRollEvent | null => {
-  const e = state.log.find((x) => x.id > id && x.kind === 'levelRoll');
-  return e?.kind === 'levelRoll' ? e : null;
-};
 const ROMAN = ['', 'I', 'II', 'III'];
 /** The strip's nights, each this wide (stage px). */
 const NIGHT_W = 333;
@@ -97,9 +102,10 @@ export function NightCamp({
   const [barXp, setBarXp] = useState(plan.from.xp);
   const frame = useRef(0);
   const fillSound = useRef<LoopHandle | null>(null);
-  // The level-up reel: the level being rolled (its stamp shows), and whether the reel is up.
-  const [rolling, setRolling] = useState<number | null>(null);
-  const rollingRef = useRef<number | null>(null);
+  // The level-up reel: the level being rolled (its stamp shows) and whose, and whether it's up.
+  const [rolling, setRolling] = useState<NextReel | null>(null);
+  const rollingRef = useRef<NextReel | null>(null);
+  const rollers = rollersFor(state);
   const [reelUp, setReelUp] = useState(false);
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
@@ -108,26 +114,29 @@ export function NightCamp({
   const [won, setWon] = useState(false);
   const [reelBonus, setReelBonus] = useState(0);
   const [extraXp, setExtraXp] = useState(0);
-  const [startPoints] = useState(() => partyOf(state).points);
+  const [startPoints] = useState(
+    () => new Map(rollers.map((p) => [p, pointsOf(state, p)] as const)),
+  );
   const stateRef = useRef(state);
   useEffect(() => {
     stateRef.current = state;
   });
   /** Online: the last roll this device has shown. */
-  const [shownRoll, setShownRoll] = useState(() => lastRoll(state));
+  const [shownRoll, setShownRoll] = useState(() =>
+    Math.max(0, ...rollers.map((p) => lastRoll(state, p))),
+  );
   const shownRollRef = useRef(shownRoll);
-  const nextRoll = online ? rollAfter(state, shownRoll) : null;
-  /** The next level with a roll to show, here or already rolled by someone else. */
-  const nextLevel = (): number | undefined =>
-    (online ? rollAfter(stateRef.current, shownRollRef.current)?.level : undefined) ??
-    waitingRolls(stateRef.current)[0];
+  /** The next reel to show: a level still to roll for, or a roll that's in already. */
+  const upNext = nextReel(state, rollers, shownRoll);
+  const nextUp = (): NextReel | undefined =>
+    nextReel(stateRef.current, rollersFor(stateRef.current), shownRollRef.current);
 
   /** A level's roll: the recap holds on its stamp, then the reel comes up under the bar. */
-  const openReel = (level: number) => {
+  const openReel = (next: NextReel) => {
     pausedRef.current = true;
     setPaused(true);
-    rollingRef.current = level;
-    setRolling(level);
+    rollingRef.current = next;
+    setRolling(next);
     clearTimeout(reelTimer.current);
     reelTimer.current = window.setTimeout(() => setReelUp(true), reduced ? 0 : C.reel.afterStampMs);
   };
@@ -174,14 +183,14 @@ export function NightCamp({
       const before = [...fills].reverse().find((f) => f.levelUp === step.level);
       if (before) setBarXp(before.to);
       // A roll waits: hold here for the reel.
-      const next = nextLevel();
-      if (next !== undefined) openReel(next);
+      const next = nextUp();
+      if (next) openReel(next);
     } else if (step.kind === 'done') rollLeftOver();
   };
   /** A roll Bonus XP added past tonight's levels (or one left from before) plays at the end. */
   const rollLeftOver = () => {
-    const next = nextLevel();
-    if (next !== undefined) openReel(next);
+    const next = nextUp();
+    if (next) openReel(next);
   };
   const applyRef = useRef(apply);
   useEffect(() => {
@@ -219,13 +228,21 @@ export function NightCamp({
 
   /** The reel's points are in and CONTINUE was pressed: the recap goes on. */
   const reelDone = () => {
+    // Co-op: the next player's reel for this level comes straight up.
+    const next = nextUp();
+    if (next && rollingRef.current && next.level <= rollingRef.current.level) {
+      rollingRef.current = next;
+      setRolling(next);
+      setWon(false);
+      return;
+    }
     setReelUp(false);
     rollingRef.current = null;
     setRolling(null);
     setWon(false);
     setReelBonus(0);
     // Past the end, a roll Bonus XP added comes next.
-    if (upToRef.current >= last && nextLevel() !== undefined) {
+    if (upToRef.current >= last && next) {
       rollLeftOver();
       return;
     }
@@ -238,7 +255,7 @@ export function NightCamp({
   const skip = () => {
     if (rollingRef.current !== null) return false;
     if (upToRef.current >= last) return false;
-    const rolls = nextLevel() !== undefined;
+    const rolls = nextUp() !== undefined;
     const next = rolls
       ? steps.findIndex((s, i) => i > upToRef.current && s.kind === 'levelUp')
       : -1;
@@ -279,15 +296,16 @@ export function NightCamp({
   const party = partyOf(state);
   // Done once the timeline has played and every roll is in.
   const done =
-    upTo >= last && rolling === null && !party.rolls?.length && !party.trinket && !nextRoll;
-  // Online: a roll left over that someone else has rolled since still shows here.
-  const missed = online && upTo >= last && rolling === null && !!nextRoll;
+    upTo >= last && rolling === null && !upNext && !rollers.some((p) => owedRoll(state, p));
+  // Online: someone's Bonus XP reached another level since, or a roll came in: it still shows here.
+  const missed = online && upTo >= last && rolling === null && !!upNext;
   useEffect(() => {
     if (missed) applyRef.current({ kind: 'done', at: 0 } as CampStep);
   }, [missed]);
   // A level-up's stamp stays until the bar starts filling again, or while its roll plays.
   const stamped =
-    rolling ?? (leveled !== undefined && (!fill || fill.level < leveled) ? leveled : undefined);
+    rolling?.level ??
+    (leveled !== undefined && (!fill || fill.level < leveled) ? leveled : undefined);
 
   const seen = useRef(false);
   useEffect(() => {
@@ -301,7 +319,11 @@ export function NightCamp({
   const size = Math.max(1, xpForLevel(level + 1) - lo);
   // At the end the bar is the party's as it is (Bonus XP included).
   const shownXp = done ? party.xp : barXp + extraXp;
-  const shownLevel = done ? party.level : reelUp && rolling !== null ? rolling : (leveled ?? level);
+  const shownLevel = done
+    ? party.level
+    : reelUp && rolling !== null
+      ? rolling.level
+      : (leveled ?? level);
   const doneLo = xpForLevel(shownLevel);
   const doneSize = Math.max(1, xpForLevel(shownLevel + 1) - doneLo);
   // With the reel up, the bar is the new level's: just started, plus its Bonus XP.
@@ -315,9 +337,32 @@ export function NightCamp({
   const ofSize = done || (reelUp && rolling !== null) ? doneSize : size;
   const width = Math.max(0, Math.min(1, into / ofSize));
 
-  const points = party.points;
-  const gained = Math.max(0, points - startPoints);
-  const canSpend = points > 0 && state.hikers.some((h) => h.status !== 'abandoned' && !!treesOf(h));
+  // What tonight's rolls gave: the party's, or in co-op each player's here.
+  const gains = rollers.flatMap((p) => {
+    const n = pointsOf(state, p) - (startPoints.get(p) ?? pointsOf(state, p));
+    return n > 0 ? [{ p, n }] : [];
+  });
+  const canSpend = rollers.some(
+    (p) =>
+      pointsOf(state, p) > 0 &&
+      state.hikers.some(
+        (h) =>
+          h.status !== 'abandoned' && !!treesOf(h) && (!state.coop || playerOf(state, h.id) === p),
+      ),
+  );
+  /** Whose reel comes after this one, when it's another player's on this screen. */
+  const afterThis = rolling
+    ? nextReel(state, rollers, Math.max(shownRoll, state.nextEventId))
+    : undefined;
+  const nextPlayer: PlayerIndex | undefined =
+    !online &&
+    state.coop &&
+    rolling &&
+    afterThis &&
+    afterThis.player !== rolling.player &&
+    afterThis.level <= rolling.level
+      ? afterThis.player
+      : undefined;
   const strip = nightStrip(state.day);
   const rolled = !night || has('roll');
   const centered = rolled ? strip.to : strip.from;
@@ -418,21 +463,24 @@ export function NightCamp({
 
         {reelUp && rolling !== null && (
           <LevelReel
-            key={rolling}
+            key={`${rolling.level}-${rolling.player}`}
             state={state}
-            level={rolling}
+            level={rolling.level}
+            player={rolling.player}
+            next={nextPlayer}
             reduced={reduced || crashLight}
             pickedUp={crashLight}
             onRoll={() =>
               onAction({
                 type: 'rollLevel',
-                ...(online ? { after: shownRollRef.current } : {}),
+                ...(state.coop ? { player: rolling.player } : {}),
+                ...(online ? { after: lastRoll(state, rolling.player, shownRollRef.current) } : {}),
               })
             }
             {...(online
               ? {
                   shared: {
-                    next: nextRoll,
+                    next: rollAfter(state, [rolling.player], shownRoll),
                     onShown: (e: LevelRollEvent) => {
                       shownRollRef.current = e.id;
                       setShownRoll(e.id);
@@ -454,11 +502,22 @@ export function NightCamp({
         )}
 
         <div className={styles.news}>
-          {(has('news') || done) && gained > 0 && (
-            <span className={styles.newsChip}>
-              <Icon name="star" size={14} />+{gained} point{gained === 1 ? '' : 's'} to spend
-            </span>
-          )}
+          {(has('news') || done) &&
+            gains.map(({ p, n }) => (
+              <span
+                key={p}
+                className={styles.newsChip}
+                style={
+                  state.coop && rollers.length > 1
+                    ? { borderColor: playerColor(playerAt(state.coop, p).colorId).shade }
+                    : undefined
+                }
+              >
+                <Icon name="star" size={14} />
+                {state.coop && rollers.length > 1 ? `${playerAt(state.coop, p).name}: ` : ''}+{n}{' '}
+                point{n === 1 ? '' : 's'} to spend
+              </span>
+            ))}
           {has('news') &&
             plan.opened.map((tier) => (
               <span key={tier} className={styles.newsChip}>

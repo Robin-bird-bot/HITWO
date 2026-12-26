@@ -283,7 +283,9 @@ describe('more skill points: a level-up gives at least the level reached, up to 
   }
 
   it('the least: the level reached, up to 5', () => {
-    expect([1, 2, 3, 4, 5, 6, 7, 8, 20].map(leastPoints)).toEqual([1, 2, 3, 4, 5, 5, 5, 5, 5]);
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 20].map((l) => leastPoints(l))).toEqual([
+      1, 2, 3, 4, 5, 5, 5, 5, 5,
+    ]);
     expect(R.least).toEqual({ perLevel: 1, upTo: 5 });
   });
 

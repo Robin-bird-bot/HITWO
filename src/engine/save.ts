@@ -40,6 +40,7 @@ import { CARDS } from '../content/challenges';
 import { placePool } from './challenges/pool';
 import { pickSignTargets } from './challenges/trailSign';
 import { levelForXp } from './xp';
+import { splitPoints } from './points';
 import { CLASSIC_RUN } from './run';
 import { stormInSection } from './storm';
 import { closeSection, recordSection } from './trailRecord';
@@ -53,7 +54,7 @@ import {
 } from '../config/difficulty';
 import { readCustomRules } from './custom';
 
-export const SAVE_VERSION = 79;
+export const SAVE_VERSION = 80;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -409,6 +410,11 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // Dec 25 (91-final-clean-up.md, section 7): Rocco's bundles still sold the four
   // node packs Phase 12c merged. One bought, or on a shelf, is a Resource Pack.
   78: (save) => mergedPacks(save),
+  // Dec 25 (97-co-op-changes.md, section 7): in co-op each player has their own points.
+  79: (save) => {
+    splitPoints(save as unknown as GameState, 'down');
+    return save;
+  },
 };
 
 /** A Custom hike's (or a daily's) rules with its practices a challenge: Medium's 3. */

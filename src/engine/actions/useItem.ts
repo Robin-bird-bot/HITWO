@@ -27,7 +27,9 @@ import { fullDurability, qualityOf } from '../items/make';
 import { valueAt } from '../items/quality';
 import { loseUses, removeItem } from '../items/wear';
 import { noteGone } from '../items/gone';
+import { playerOf } from '../coop';
 import { pushEvent } from '../log';
+import { addPoints } from '../points';
 import { adjacentTileIds, hikersOnTile, tileNodeTypes } from '../map';
 import { int, nextFloat, pick } from '../rng';
 import { phaseIndex } from '../challenges/trials';
@@ -488,8 +490,7 @@ export function applyUse(state: GameState, action: UseAction): void {
   if (use.skillPoints) {
     const { lo, hi } = use.skillPoints;
     const n = lo === hi ? lo : int(state.rng, lo, hi);
-    const party = (state.party ??= { xp: 0, level: 0, points: 0 });
-    party.points += n;
+    addPoints(state, playerOf(state, target.id), n);
     details.push(`+${n} skill point${n === 1 ? '' : 's'}`);
   }
   if (use.resetTrails) {

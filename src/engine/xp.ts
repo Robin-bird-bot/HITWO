@@ -24,6 +24,7 @@ import { dailyRule } from './daily';
 import { BALANCE } from '../config/balance';
 import { effectContext, effectSourcesFor, queryContext, type XpModifier } from './effects';
 import { pushEvent } from './log';
+import { addRoll } from './points';
 import { scoreXp, scoreXpLost } from './score';
 import type { GameState, Hiker, HikerId, PartyXp, XpSource } from './types';
 
@@ -75,7 +76,7 @@ export function addPartyXp(state: GameState, xp: number, hikerId?: HikerId): voi
   const reached = levelForXp(party.xp);
   while (party.level < reached) {
     party.level += 1;
-    party.rolls = [...(party.rolls ?? []), party.level];
+    addRoll(state, party.level);
     pushEvent(state, { kind: 'partyLevel', level: party.level, points: 0 });
   }
 }

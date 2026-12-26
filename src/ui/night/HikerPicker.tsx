@@ -10,10 +10,10 @@ import { sfx } from '../../audio/engine';
 import { useOpenSound } from '../../audio/uiSounds';
 import { BALANCE } from '../../config/balance';
 import { hikerColor } from '../../content/characters';
-import { hasLearned, partyOf, treesOf, type GameState } from '../../engine';
+import { hasLearned, treesOf, type GameState } from '../../engine';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { HikerPortrait } from '../hikers/HikerPortrait';
-import { pointsWords } from '../trails/partyProgress';
+import { pickerPoints } from './reel';
 import { stepsToLearn } from '../trails/trailsView';
 import styles from './HikerPicker.module.css';
 
@@ -36,7 +36,7 @@ export function HikerPicker({
   const hikers = state.hikers.filter(
     (h) => h.status !== 'abandoned' && !!treesOf(h) && (!only || only.has(h.id)),
   );
-  const points = partyOf(state).points;
+  const points = pickerPoints(state);
   // By day the count says what they could learn tonight.
   const anyTime = state.phase !== 'night' && !state.station;
 
@@ -66,8 +66,8 @@ export function HikerPicker({
     >
       <h2 className={styles.title}>WHO LEARNS SOMETHING NEW?</h2>
       <p className={styles.sub}>
-        {points > 0
-          ? `${pointsWords(points)}. Pick a hiker to open their skill trails.`
+        {points
+          ? `${points}. Pick a hiker to open their skill trails.`
           : 'Pick a hiker to see their skill trails.'}
       </p>
       <div className={styles.cards}>

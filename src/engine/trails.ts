@@ -33,8 +33,10 @@ import {
   type TrailStep,
   type Tree,
 } from '../content/trails/trees';
+import { playerOf, type PlayerIndex } from './coop';
 import { effectContext, fireSwitchOn, queryContext } from './effects';
 import { pushEvent } from './log';
+import { addPoints, pointsOf } from './points';
 import type { GameState, Hiker } from './types';
 import { partyOf } from './xp';
 
@@ -154,17 +156,20 @@ export const unlockLevel = (step: TrailStep): number =>
  * starts with points (Black Diamond; 56-custom-black-diamond-and-shop.md,
  * section 12), before anyone's first action.
  */
-export const canSpendNow = (state: Readonly<GameState>): boolean =>
-  state.phase === 'night' || !!state.station || beforeFirstAction(state);
+export const canSpendNow = (state: Readonly<GameState>, p: PlayerIndex = 0): boolean =>
+  state.phase === 'night' || !!state.station || beforeFirstAction(state, p);
 
-/** Day 1's morning, before any hiker has acted, on a hike that started with points. */
-export function beforeFirstAction(state: Readonly<GameState>): boolean {
+/**
+ * Day 1's morning, before any hiker has acted, on a hike that started with
+ * points. In co-op, before any of this player's has (97, section 7).
+ */
+export function beforeFirstAction(state: Readonly<GameState>, p: PlayerIndex = 0): boolean {
   return (
     difficultyOf(state).startPoints > 0 &&
     state.day === 1 &&
     state.phase === 'morning' &&
     state.sectionIndex === 0 &&
-    !state.hikers.some((h) => h.acted)
+    !state.hikers.some((h) => h.acted && playerOf(state, h.id) === p)
   );
 }
 
@@ -186,6 +191,8 @@ export function learnReason(
     return `${h.name} can’t learn that.`;
   }
   if (h.status === 'abandoned') return `${h.name} has left the hike.`;
+  const player = playerOf(state, h.id);
+  const points = pointsOf(state, player);
   if (hasLearned(h, stepId)) {
     // Pressed again: its next level, if it has one.
     const next = levelCost(h, stepId);
@@ -194,8 +201,8 @@ export function learnReason(
     }
     const block = learnBlock(state, h, stepId);
     if (block) return block;
-    if (partyOf(state).points < next) return `Needs ${next} point${next === 1 ? '' : 's'}.`;
-    if (!anyTime && !canSpendNow(state)) return SPEND_WHEN;
+    if (points < next) return `Needs ${next} point${next === 1 ? '' : 's'}.`;
+    if (!anyTime && !canSpendNow(state, player)) return SPEND_WHEN;
     return undefined;
   }
   if (place.below && !hasLearned(h, place.below.id)) return `Learn ${place.below.name} first.`;
@@ -204,14 +211,13 @@ export function learnReason(
   if (other && !hasLearned(h, other.id)) return `Learn ${other.name} first.`;
   const full = needsFullReason(h, place.step);
   if (full) return full;
-  const party = partyOf(state);
   const level = unlockLevel(place.step);
-  if (party.level < level) return `Needs party level ${level}.`;
+  if (partyOf(state).level < level) return `Needs party level ${level}.`;
   const block = learnBlock(state, h, stepId);
   if (block) return block;
   const cost = stepCost(place.step);
-  if (party.points < cost) return `Needs ${cost} point${cost === 1 ? '' : 's'}.`;
-  if (!anyTime && !canSpendNow(state)) return SPEND_WHEN;
+  if (points < cost) return `Needs ${cost} point${cost === 1 ? '' : 's'}.`;
+  if (!anyTime && !canSpendNow(state, player)) return SPEND_WHEN;
   return undefined;
 }
 
@@ -257,10 +263,7 @@ export function learnStep(
   if (place.step.kind === 'toggle' && place.step.startsOff) {
     h.trails.off = [...new Set([...(h.trails.off ?? []), rootStep(stepId)])];
   }
-  if (cost) {
-    const party = (state.party ??= { xp: 0, level: 0, points: 0 });
-    party.points = Math.max(0, party.points - cost);
-  }
+  if (cost) addPoints(state, playerOf(state, h.id), -cost);
   pushEvent(state, { kind: 'learned', hikerId: h.id, stepId, cost, ...(start ? { start } : {}) });
   TRAITS[stepId]?.hooks?.onLearn?.(effectContext(state, h), { start });
 }
@@ -271,8 +274,7 @@ function raiseLevel(state: GameState, h: Hiker, stepId: string): void {
   if (cost === undefined || !h.trails) return;
   const level = stepLevelOf(h, stepId) + 1;
   h.trails.levels = { ...h.trails.levels, [stepId]: level };
-  const party = (state.party ??= { xp: 0, level: 0, points: 0 });
-  party.points = Math.max(0, party.points - cost);
+  addPoints(state, playerOf(state, h.id), -cost);
   pushEvent(state, { kind: 'learned', hikerId: h.id, stepId, cost, level });
   // A gift step pressed again gives again (Wink's Tinkerer: another blueprint).
   if (STEPS.get(stepId)?.step.kind === 'grant') {
@@ -312,15 +314,14 @@ export function pointsSpentOn(h: Hiker): number {
 
 /**
  * Resets a hiker's Skill Trails (the Mysterious Pen; 37-item-tiers.md):
- * everything learned goes, the points come back to the party, and they start
- * again from the step they started with. Returns the points refunded.
+ * everything learned goes, the points come back to the party (in co-op, to
+ * their player), and they start again from the step they started with. Returns the points refunded.
  */
 export function resetTrails(state: GameState, h: Hiker): number {
   const refund = pointsSpentOn(h);
   const first = h.trails?.learned[0];
   const startTree = first ? placeOf(first)?.tree.id : undefined;
-  const party = (state.party ??= { xp: 0, level: 0, points: 0 });
-  party.points += refund;
+  addPoints(state, playerOf(state, h.id), refund);
   startTrails(state, h, startTree);
   return refund;
 }

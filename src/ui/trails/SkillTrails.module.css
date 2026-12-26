@@ -101,6 +101,30 @@
   color: #e5624a;
 }
 
+/* Another player's hiker (97-co-op-changes.md, section 7): only to look at. */
+.whose {
+  align-self: flex-start;
+  padding: 5px 10px 4px;
+  border: 1.5px dashed rgba(233, 180, 76, 0.6);
+  border-radius: 6px;
+  color: #e9b44c;
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+}
+
+.header > .whose {
+  align-self: center;
+  white-space: nowrap;
+}
+
+.yours {
+  font-family: var(--font-pixel);
+  font-weight: 400;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+}
+
 .party {
   display: flex;
   gap: 12px;

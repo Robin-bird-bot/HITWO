@@ -88,6 +88,7 @@ import {
   applyRollLevel,
   giveRollTrinketReason,
   lastRoll,
+  rollerOf,
   rollReason,
 } from './levelRoll';
 import { applySubmitToInjury, validateSubmitToInjury } from './actions/injure';
@@ -238,9 +239,10 @@ export function validateAction(state: GameState, action: Action): string | null 
   if (action.type === 'smogNotice') return null;
   // The level-up reel rolls for the party (at night, or checking in at a station).
   if (action.type === 'rollLevel') {
-    if (action.after !== undefined && action.after !== lastRoll(state))
+    const p = rollerOf(state, action);
+    if (action.after !== undefined && action.after !== lastRoll(state, p))
       return 'It’s rolled already.';
-    return rollReason(state) ?? null;
+    return rollReason(state, p) ?? null;
   }
   if (action.type === 'giveRollTrinket')
     return giveRollTrinketReason(state, action.hikerId) ?? null;
@@ -565,7 +567,7 @@ export function applyAction(state: GameState, action: Action): GameState {
       applyCashOut(draft);
       break;
     case 'rollLevel':
-      applyRollLevel(draft);
+      applyRollLevel(draft, rollerOf(draft, action));
       break;
     case 'giveRollTrinket':
       applyGiveRollTrinket(draft, action.hikerId);

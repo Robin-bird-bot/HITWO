@@ -26,6 +26,7 @@ import { peekTile, revealCardOn } from './challenges/reveal';
 import { biomeStage } from './areas';
 import { onLoop } from './endless';
 import { arriveAt, moveForThem, movedForReason } from './actions/move';
+import { playerOf, type PlayerIndex } from './coop';
 import { moveCost } from './costs';
 import { switchChallenge, switchOptions } from './challenges/ruleChanger';
 import { makeItem } from './items/make';
@@ -4010,10 +4011,11 @@ export function hidesFrom(
 }
 
 /** Skill points each level-up roll gets on top (Wise III), from anyone still hiking. */
-export function levelRollBonus(state: GameState): number {
+export function levelRollBonus(state: GameState, p: PlayerIndex = 0): number {
   let n = 0;
   for (const h of state.hikers) {
-    if (h.status === 'abandoned') continue;
+    // In co-op a hiker's bonus is their own player's (97, section 7).
+    if (h.status === 'abandoned' || (state.coop && playerOf(state, h.id) !== p)) continue;
     const ctx = queryContext(state, h);
     for (const source of effectSourcesFor(state, h)) n += source.hooks.levelRollBonus?.(ctx) ?? 0;
   }

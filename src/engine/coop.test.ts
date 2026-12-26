@@ -149,7 +149,8 @@ describe('72 section 3.4: validateAction', () => {
     const s = coop('normal');
     expect(actorsOf(s, sit('ash'))).toEqual(['ash']);
     expect(actorsOf(s, { type: 'pickUp', carrierId: 'birch', hikerId: 'ash' })).toEqual(['birch']);
-    expect(actorsOf(s, { type: 'learnStep', hikerId: 'dot', stepId: 'x' })).toBeNull();
+    // A step is learned with its hiker's player's own points (97, section 7).
+    expect(actorsOf(s, { type: 'learnStep', hikerId: 'dot', stepId: 'x' })).toEqual(['dot']);
     expect(actorsOf(s, { type: 'buy', hikerId: 'dot', offerId: 'x' })).toBeNull();
     expect(actorsOf(s, { type: 'debug', op: { kind: 'revealMap' } })).toBeNull();
   });

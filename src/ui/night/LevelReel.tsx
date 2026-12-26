@@ -23,6 +23,10 @@
  * carrier still to pick it asks WHO CARRIES IT?, and with no level waiting
  * it lands on nothing and CONTINUE goes on. A reel that opens with a trinket
  * waiting (a reload, or the recap opening again) asks straight away.
+ *
+ * In co-op each player has their own reel (97-co-op-changes.md, section 7):
+ * their name and share are over it in their color, it shows what their share
+ * gives, and a free trinket goes to one of their own hikers.
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { sfx } from '../../audio/engine';
@@ -32,13 +36,17 @@ import { PickedUpNote } from '../app/PickedUpNote';
 import { ASSETS } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content/items';
+import { playerColor } from '../../content/playerColors';
 import {
   hasBagRoom,
-  partyOf,
+  shareOf,
+  trinketOf,
   type GameState,
   type HikerId,
   type LevelRollEvent,
+  type Share,
 } from '../../engine';
+import { playerAt, playerOf, type PlayerIndex } from '../../engine/coop';
 import { tone } from '../packing/synth';
 import {
   bandWords,
@@ -46,6 +54,7 @@ import {
   landedOutcome,
   landingSound,
   oddsChips,
+  reelHead,
   reelStrip,
   resultWords,
   stopOutcome,
@@ -67,8 +76,12 @@ const TRINKET_IDS = Object.values(ITEMS)
 type Phase = 'spin' | 'stop' | 'settle' | 'landed' | 'carrier' | 'empty';
 
 /** The free trinket waiting for its carrier, as a landed roll (for WHO CARRIES IT?). */
-const waitingTrinket = (state: GameState, level: number): LevelRollEvent | null => {
-  const t = partyOf(state).trinket;
+const waitingTrinket = (
+  state: GameState,
+  level: number,
+  player: PlayerIndex,
+): LevelRollEvent | null => {
+  const t = trinketOf(state, player);
   return t
     ? ({
         kind: 'levelRoll',
@@ -88,19 +101,21 @@ const devNote = (why: string) => {
 };
 
 /** A strip that repeats every LOOP tiles, three times over. */
-function newStrip(level: number): ReelTile[] {
-  const base = reelStrip(level, LOOP, Math.random, TRINKET_IDS);
+function newStrip(level: number, share: Share): ReelTile[] {
+  const base = reelStrip(level, LOOP, Math.random, TRINKET_IDS, share);
   return [...base, ...base, ...base];
 }
 
 export function LevelReel({
   state,
   level,
+  player = 0,
   reduced,
   onRoll,
   onGive,
   onLanded,
   onContinue,
+  next,
   pickedUp = false,
   demo,
   shared,
@@ -109,6 +124,8 @@ export function LevelReel({
   state: GameState;
   /** The level this roll is for. */
   level: number;
+  /** Whose reel it is, in co-op. */
+  player?: PlayerIndex;
   reduced: boolean;
   /** STOP: roll (the `rollLevel` action). */
   onRoll(): void;
@@ -118,6 +135,8 @@ export function LevelReel({
   onLanded(e: LevelRollEvent | null): void;
   /** Points landed and CONTINUE was pressed. Left out, there's no CONTINUE (the booklet's). */
   onContinue?: () => void;
+  /** Pass and play: whose reel comes next, on CONTINUE's button (`MOM, SPIN`). */
+  next?: PlayerIndex | undefined;
   /** The reel closed the game last time: the "picked up here" note, for a few seconds. */
   pickedUp?: boolean;
   /**
@@ -127,9 +146,9 @@ export function LevelReel({
    */
   demo?: { width: number };
   /**
-   * An online hike (87, section 4.7): whoever presses STOP first rolls for
-   * everyone, and every reel stops on it. `next` is the first roll this
-   * device hasn't shown; `onShown` moves past it.
+   * An online hike (87, section 4.7): the host rolls, and the reel stops once
+   * the roll is in. `next` is the first of this player's rolls this device
+   * hasn't shown; `onShown` moves past it.
    */
   shared?: { next: LevelRollEvent | null; onShown(e: LevelRollEvent): void };
 }) {
@@ -137,9 +156,10 @@ export function LevelReel({
   // The crash guard: up while the reel is; its end ends a recovered reel's lightest form.
   useBusy('levelReel', !demo, { finishes: true });
   const [round, setRound] = useState(0);
-  const [strip, setStrip] = useState(() => newStrip(level));
+  const share = shareOf(state, player);
+  const [strip, setStrip] = useState(() => newStrip(level, share));
   // A trinket already waiting for its carrier asks who carries it straight away.
-  const [opening] = useState(() => waitingTrinket(state, level));
+  const [opening] = useState(() => waitingTrinket(state, level, player));
   const [phase, setPhase] = useState<Phase>(opening ? 'carrier' : 'spin');
   const phaseRef = useRef<Phase>(opening ? 'carrier' : 'spin');
   const [landed, setLanded] = useState<{ e: LevelRollEvent; k: number } | null>(
@@ -171,7 +191,7 @@ export function LevelReel({
   const land = (e: LevelRollEvent, k: number) => {
     go('landed');
     setLanded({ e, k });
-    sfx(landingSound(e));
+    sfx(landingSound(e, share));
     onLandedRef.current(e);
   };
   const landRef = useRef(land);
@@ -236,13 +256,13 @@ export function LevelReel({
     if (phaseRef.current !== 'spin') return;
     // Online the reel stops once the roll is in, whoever's it was.
     if (sharedRef.current) {
-      if (!sharedRef.current.next && !partyOf(stateRef.current).trinket) onRoll();
+      if (!sharedRef.current.next && !trinketOf(stateRef.current, player)) onRoll();
       return;
     }
-    const out = stopOutcome(stateRef.current);
+    const out = stopOutcome(stateRef.current, player);
     if (out.kind === 'carrier') {
       devNote('The free trinket still needs a carrier.');
-      const e = waitingTrinket(stateRef.current, level);
+      const e = waitingTrinket(stateRef.current, level, player);
       if (e) setLanded({ e, k: -1 });
       go('carrier');
       return;
@@ -261,7 +281,7 @@ export function LevelReel({
     const k = reduced ? cur : cur + RC.landTiles;
     setStrip((s) => {
       const next = [...s];
-      next[k] = tileFor(landedOutcome(e), e.level, e.itemId);
+      next[k] = tileFor(landedOutcome(e, share), e.level, e.itemId, share);
       return next;
     });
     pendingLand.current = { e, k };
@@ -310,7 +330,7 @@ export function LevelReel({
   const again = () => {
     pendingLand.current = null;
     setLanded(null);
-    setStrip(newStrip(level));
+    setStrip(newStrip(level, share));
     x.current = reduced ? stripAt(4) : 0;
     lastTile.current = tileAt(x.current);
     setRound((r) => r + 1);
@@ -335,20 +355,29 @@ export function LevelReel({
     return () => clearTimeout(t);
   }, [phase, landed]);
 
-  // Online, someone has said who carries the trinket: the reel spins again for everyone.
-  const carried = !!shared && phase === 'carrier' && !partyOf(state).trinket;
+  // Online, the trinket has its carrier: the reel spins again.
+  const carried = !!shared && phase === 'carrier' && !trinketOf(state, player);
   useEffect(() => {
     if (carried) againRef.current();
   }, [carried]);
 
-  const chips = useMemo(() => oddsChips(level), [level]);
+  const chips = oddsChips(level, share);
+  const head = reelHead(state, level, player);
+  /** A player's color, and the words on it. */
+  const colorOf = (p: PlayerIndex) => {
+    if (!state.coop) return undefined;
+    const c = playerColor(playerAt(state.coop, p).colorId);
+    return { '--pc': c.shade, '--ink': c.light ? '#2b2520' : '#ffffff' } as CSSProperties;
+  };
   const words = landed
     ? resultWords(landed.e, {
         ...(landed.e.itemId ? { item: ITEMS[landed.e.itemId]?.name ?? '' } : {}),
       })
     : null;
   const won = phase === 'landed' || phase === 'carrier';
-  const carriers = state.hikers.filter((h) => h.status !== 'abandoned');
+  const carriers = state.hikers.filter(
+    (h) => h.status !== 'abandoned' && (!state.coop || playerOf(state, h.id) === player),
+  );
 
   return (
     <div
@@ -359,9 +388,18 @@ export function LevelReel({
       style={demo ? { width: demo.width } : undefined}
     >
       {pickedUp && <PickedUpNote timed className={styles.pickedUp} />}
+      {head && (
+        <div className={styles.whose} style={colorOf(player)}>
+          <b>{head.title}</b>
+          <span>
+            {head.share}
+            {head.least && <em>{head.least}</em>}
+          </span>
+        </div>
+      )}
       <div className={styles.head}>
         <b>ROLL FOR SKILL POINTS</b>
-        <span>{bandWords(level)}</span>
+        <span>{bandWords(level, share)}</span>
       </div>
       <div
         className={styles.window}
@@ -468,6 +506,8 @@ export function LevelReel({
             <button
               type="button"
               className={styles.go}
+              data-next={next !== undefined || undefined}
+              style={next === undefined ? undefined : colorOf(next)}
               data-sound="confirm"
               autoFocus
               onClick={(ev) => {
@@ -475,7 +515,9 @@ export function LevelReel({
                 onContinue();
               }}
             >
-              CONTINUE
+              {next === undefined || !state.coop
+                ? 'CONTINUE'
+                : `${playerAt(state.coop, next).name.toUpperCase()}, SPIN`}
             </button>
           </div>
         )}

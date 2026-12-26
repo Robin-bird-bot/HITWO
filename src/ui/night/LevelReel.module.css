@@ -26,6 +26,37 @@
   transform: translate(-50%, -8px);
 }
 
+/* Co-op (97-co-op-changes.md, section 7): whose reel, in their color, and their share. */
+.whose {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 4px 12px;
+  font-family: var(--font-pixel);
+}
+
+.whose b {
+  padding: 7px 16px 6px;
+  border-radius: 8px;
+  background: var(--pc);
+  color: var(--ink);
+  font-weight: 400;
+  font-size: 24px;
+  letter-spacing: 0.08em;
+}
+
+.whose span {
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  color: #f3e3b3;
+}
+
+.whose em {
+  margin-left: 14px;
+  color: #c9b98f;
+  font-style: normal;
+}
+
 .head {
   display: flex;
   justify-content: space-between;
@@ -327,6 +358,13 @@
   padding: 12px 40px;
   font-size: 20px;
   letter-spacing: 0.12em;
+}
+
+/* Pass and play: the next player's, in their color. */
+.go[data-next] {
+  background: var(--pc);
+  color: var(--ink);
+  box-shadow: 0 6px 0 color-mix(in srgb, var(--pc) 62%, #000);
 }
 
 .stop:active,
