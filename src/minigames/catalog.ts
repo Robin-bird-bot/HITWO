@@ -2518,6 +2518,20 @@ export const LOGJAM: MinigameInfo = {
   settings: [TIER, HIKERS],
 };
 
+/** Sun Spark (98-new-games.md, section 2). */
+export const SUN_SPARK: MinigameInfo = {
+  id: 'sunSpark',
+  name: 'Sun Spark',
+  baseGame: 'Laser mirrors',
+  category: 'puzzle',
+  coop: 'turns',
+  online: 'puzzle',
+  description: 'Bounce the sun through the magnifying glass to light the fire.',
+  status: 'ready',
+  lineUp: true,
+  settings: [TIER, HIKERS],
+};
+
 const HDK = B.hikerDice;
 
 /**
@@ -2784,6 +2798,7 @@ export const MINIGAMES: readonly MinigameInfo[] = [
   LEAF_SEARCH,
   PILE_JUMP,
   LEAF_RAKER,
+  SUN_SPARK,
 ];
 
 /**

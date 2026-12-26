@@ -181,8 +181,8 @@ describe('bad shapes and unknown kinds', () => {
 });
 
 describe('the version', () => {
-  it('is 20 (Lost in the Maze’s finds and turned screens), and only the same version matches', () => {
-    expect(PROTOCOL_VERSION).toBe(20);
+  it('is 21 (Sun Spark’s card, and its moves), and only the same version matches', () => {
+    expect(PROTOCOL_VERSION).toBe(21);
     expect(sameVersion(PROTOCOL_VERSION)).toBe(true);
     expect(sameVersion(PROTOCOL_VERSION + 1)).toBe(false);
     expect(sameVersion(0)).toBe(false);

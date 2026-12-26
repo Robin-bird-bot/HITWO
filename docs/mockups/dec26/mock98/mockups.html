@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>@font-face { font-family: 'EditUndo'; src: url('../../dec24/coop-prototype/fonts/edit-undo.ttf') format('truetype'); font-display: block; } body { margin: 0; background: #111a10; } canvas { display: block; }</style></head>
+<body><canvas id="cv"></canvas>
+<script src="../../dec24/coop-prototype/src/common.js"></script>
+<script src="../../dec24/coop-prototype/src/sort.js"></script>
+<script src="../../dec24/coop-prototype/src/tent.js"></script>
+<script src="../../dec24/coop-prototype/src/mockups.js"></script>
+<script src="mockups2.js"></script>
+<script>
+// ?game=sunspark | tumble | water | clear | tlc | bears draws that game's mock-up (98-*.png).
+document.fonts.load('16px EditUndo').then(() => {
+  const g = new URLSearchParams(location.search).get('game');
+  ({ sunspark: mockSunSpark, tumble: mockTumble, water: mockWater, clear: mockClear, tlc: mockTLC, bears: mockBearBreakfast })[g](document.getElementById('cv'));
+  document.body.dataset.done = '1';
+});
+</script></body></html>
