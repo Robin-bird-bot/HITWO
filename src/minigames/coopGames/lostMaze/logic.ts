@@ -6,6 +6,10 @@
  *
  * - A player sees a little way round them, and dimly the paths they've walked.
  * - A holler shows everyone else where it came from, through the hedges.
+ * - Each hiker has things of their own to find first, in their color, and
+ *   there's a pale one that's anyone's (97-co-op-changes.md, section 9). They
+ *   glow through the fog on every screen. Meeting counts once everyone has theirs.
+ * - Each player's screen is turned a different way (`turns.ts`).
  * - The gardener (Tier IV on) sends whoever he meets back to their gate.
  */
 import { BALANCE } from '../../../config/balance';
@@ -16,7 +20,9 @@ import type { MinigameSettings, Tier } from '../../types';
 import type { CoopRules } from '../frame';
 import { isPath, nextTo } from '../grid';
 import { placeNow, setOff, standing, type Mover, type OnFoot, type Spot, type Way } from '../walk';
+import { makeFinds, type Find } from './finds';
 import { makeGarden, type Garden } from './garden';
+import { turnsFor, type Turn } from './turns';
 
 const LM = BALANCE.coopGames.lostMaze;
 
@@ -35,7 +41,12 @@ export interface Gardener extends Mover {
 export interface LostState {
   tier: Tier;
   map: Garden;
+  /** How each player's screen is turned, by place. */
+  turns: readonly Turn[];
   walkers: readonly Lost[];
+  finds: readonly Find[];
+  /** They last met with things still to find: when. */
+  early: number | null;
   gardener: Gardener | null;
   /** The last one the gardener sent back. */
   sent: { place: number; at: number } | null;
@@ -78,9 +89,14 @@ export function newLost(
   const none = '0'.repeat(map.w * map.h);
   // He starts by the fountain.
   const start = LM.tiers[tier].gardener ? { x: map.fountain.x, y: map.fountain.y - 1 } : null;
+  const r = seedRng(seed ^ 0xf17d);
+  const turns = turnsFor(players, r);
   return {
     tier,
     map,
+    turns,
+    finds: makeFinds(map, tier, r),
+    early: null,
     walkers: map.gates.map((g) => ({
       ...standing(g),
       want: [],
@@ -111,7 +127,32 @@ export const hollerIn = (s: LostState, place: number): number => {
   return h ? Math.max(0, h.at + LM.hollerSec - s.time) : 0;
 };
 
-function met(s: LostState): boolean {
+/** How many things this one has: a wild one counts as their own. */
+export const foundBy = (s: Pick<LostState, 'finds'>, place: number): number =>
+  s.finds.filter((f) => f.by === place).length;
+/** How many each has to find. */
+export const findsEach = (s: Pick<LostState, 'tier'>): number => LM.tiers[s.tier].finds;
+/** How many this one still needs. */
+export const needs = (s: Pick<LostState, 'finds' | 'tier'>, place: number): number =>
+  Math.max(0, findsEach(s) - foundBy(s, place));
+export const allFound = (s: LostState): boolean => s.walkers.every((_, i) => needs(s, i) === 0);
+/** Can this one pick it up? Their own, or a wild one, while they still need something. */
+export const canTake = (s: LostState, f: Find, place: number): boolean =>
+  f.by === null && (f.of === null || f.of === place) && needs(s, place) > 0;
+/** Is it still there to find? One nobody needs any more is gone. */
+export const outThere = (s: LostState, f: Find): boolean =>
+  s.walkers.some((_, i) => canTake(s, f, i));
+
+/** Whoever's come to a tile takes what's there, if it's theirs to take. */
+function takes(s: LostState, place: number): LostState {
+  const w = s.walkers[place]!;
+  const i = s.finds.findIndex((f) => f.x === w.x && f.y === w.y && canTake(s, f, place));
+  if (i < 0) return s;
+  return { ...s, finds: setAt(s.finds, i, { ...s.finds[i]!, by: place, at: s.time }) };
+}
+
+/** Is everyone within a tile of everyone else? */
+export function together(s: Pick<LostState, 'walkers'>): boolean {
   const at = s.walkers.map(placeNow);
   const near = LM.metTiles + 1e-6;
   return at.every((a) =>
@@ -163,15 +204,26 @@ function step(was: LostState, dt: number): LostState {
     return { ...was, time, over: time >= was.end.at + (was.end.won ? LM.doneSec : LM.answerSec) };
   const left = Math.max(0, was.left - dt);
   const go = open(was.map);
-  const walkers = was.walkers.map((w) => {
-    if (w.t >= 1) return setOff(w, go);
-    const t = w.t + dt / LM.stepSec;
-    if (t < 1) return { ...w, t };
-    // Straight on to the next tile, so a long way takes just as long however it's counted.
-    return setOff({ ...w, t: 1, walked: walkedTo(was.map, w.walked, w) }, go, t - 1);
+  let s: LostState = { ...was, time, left };
+  was.walkers.forEach((w, i) => {
+    let next: Lost;
+    if (w.t >= 1) next = setOff(w, go);
+    else {
+      const t = w.t + dt / LM.stepSec;
+      if (t < 1) next = { ...w, t };
+      else {
+        s = takes(s, i);
+        // Straight on to the next tile, so a long way takes just as long however it's counted.
+        next = setOff({ ...w, t: 1, walked: walkedTo(was.map, w.walked, w) }, go, t - 1);
+      }
+    }
+    s = { ...s, walkers: setAt(s.walkers, i, next) };
   });
-  const s = moveGardener({ ...was, time, left, walkers }, dt);
-  if (met(s)) return { ...s, end: { won: true, at: time } };
+  s = moveGardener(s, dt);
+  if (together(s)) {
+    if (allFound(s)) return { ...s, end: { won: true, at: time } };
+    if (!together(was)) s = { ...s, early: time };
+  }
   return left <= 0 ? { ...s, end: { won: false, at: time } } : s;
 }
 

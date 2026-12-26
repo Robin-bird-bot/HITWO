@@ -4,21 +4,26 @@
  * and landmarks, and the gardener. A tile is 10 to 14 pixels: the whole
  * garden is always on one screen.
  */
+import type { FindKind } from '../../../../minigames/coopGames/lostMaze/finds';
 import type { Garden, MarkKind } from '../../../../minigames/coopGames/lostMaze/garden';
+import { unturnSpot, turnGarden, type Turn } from '../../../../minigames/coopGames/lostMaze/turns';
 import { isPath } from '../../../../minigames/coopGames/grid';
 import { g } from '../../../../minigames/greens';
+import { mixHex } from '../../../../minigames/hikerColor';
 import { blob, layer, paintArt, px, type Paint } from '../pixelCanvas';
 
 const SHADE = 'rgba(17, 26, 16, 0.35)';
 
-/** The garden, drawn once: the lawn and its trees, the stone paths, the hedges and the landmarks. */
+/** The garden as this screen has it, drawn once: the lawn and its trees, the stone paths, the hedges and the landmarks. */
 export function gardenLayer(
-  m: Garden,
+  map: Garden,
+  turn: Turn,
   view: { w: number; h: number },
   o: { x: number; y: number },
   T: number,
   alike: boolean,
 ): Paint {
+  const m = turnGarden(map, turn);
   const c = layer(view.w, view.h);
   px(c, 0, 0, view.w, view.h, g(6));
   for (let k = 0; k < 520; k++) {
@@ -50,15 +55,16 @@ export function gardenLayer(
         px(c, X + ((x + y) % 2 ? 4 : T - 4), Y, 1, half - 1, g(6));
         px(c, X + ((x + y) % 2 ? T - 4 : 3), Y + half, 1, T - half, g(6));
         if (inside(x, y - 1) && wall(x, y - 1)) px(c, X, Y, T, 2, g(5));
-      } else hedge(c, m, x, y, X, Y, T, alike ? 0 : quarterOf(m, x, y));
+      } else
+        hedge(c, m, x, y, X, Y, T, alike ? 0 : quarterOf(map, unturnSpot(map, { x, y }, turn)));
     }
   for (const p of m.marks) mark(c, p.kind, o.x + p.x * T + T / 2, o.y + p.y * T + T / 2);
   drawFountain(c, o.x + m.fountain.x * T + T / 2, o.y + m.fountain.y * T + T / 2, T);
   return c;
 }
 
-/** Each quarter of the garden has a hedge of its own: plain, in flower, with berries, and clipped. */
-const quarterOf = (m: Garden, x: number, y: number): number =>
+/** Each quarter of the garden has a hedge of its own, the same on every screen: plain, in flower, with berries, and clipped. */
+const quarterOf = (m: Garden, { x, y }: { x: number; y: number }): number =>
   (x > m.fountain.x ? 1 : 0) + (y > m.fountain.y ? 2 : 0);
 
 function hedge(
@@ -146,6 +152,48 @@ function mark(c: Paint, kind: MarkKind, x: number, y: number): void {
   if (kind === 'lamp') {
     px(c, x, y - 5, 1, 9, g(1));
     blob(c, x, y - 6, 2, 2, { o: g(1), f: g(9) });
+  }
+}
+
+const FINDS: Record<FindKind, readonly string[]> = {
+  lantern: ['..KKK..', '..K.K..', '.KKKKK.', '.KCLCK.', '.KLLCK.', '.KCLCK.', '.KKKKK.'],
+  hat: ['.......', '..KKK..', '.KLCCK.', '.KCCCK.', 'KKKKKKK', 'KCCCCCK', '.KKKKK.'],
+  map: ['KKKKKK.', 'KLCLCK.', 'KCLKCKK', 'KLKCLCK', 'KCLCKLK', 'KKKLCCK', '..KKKKK'],
+};
+/** One of a hiker's things, glowing in their color through any fog; a wild one's palest green, with a sparkle. */
+export function drawFind(
+  c: Paint,
+  kind: FindKind,
+  x: number,
+  y: number,
+  color: string | null,
+  time: number,
+  calm: boolean,
+): void {
+  const at = calm ? 0 : Math.floor(time * 2 + x) % 2;
+  if (color) {
+    c.globalAlpha = 0.3;
+    blob(c, x, y, 7 + at, 7 + at, { o: color, f: color });
+    c.globalAlpha = 1;
+  }
+  const colors = color
+    ? { K: g(1), C: color, L: mixHex(color, '#FFFFFF', 0.45) }
+    : { K: g(1), C: g(9), L: '#FFFFFF' };
+  paintArt(c, FINDS[kind], colors, x - 3, y - 3);
+  if (color) return;
+  // Four sparks round it, two at a time.
+  const k = calm ? 0 : Math.floor(time * 3) % 2;
+  for (const [dx, dy] of k
+    ? [
+        [-6, -5],
+        [5, 4],
+      ]
+    : [
+        [5, -6],
+        [-6, 4],
+      ]) {
+    px(c, x + dx!, y + dy! - 1, 1, 3, '#FFFFFF');
+    px(c, x + dx! - 1, y + dy!, 3, 1, '#FFFFFF');
   }
 }
 

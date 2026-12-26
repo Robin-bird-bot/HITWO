@@ -35,7 +35,7 @@ import { stickFor, useWalk } from '../useWalk';
 import styles from './BuildTent.module.css';
 import { TENT_PHONE } from './phoneTent';
 import { mazeLayer, THING_ART, THING_COLORS, TILE } from './tentArt';
-import { cameraOn, drawTentScene, tileAt, VIEW, type Seen } from './tentScene';
+import { cameraOn, drawTentScene, tileAt, VIEW, type Seen, type Spotted } from './tentScene';
 import { useFed } from '../../fed';
 
 const TOAST_SEC = 2.6;
@@ -141,6 +141,7 @@ export function BuildTent({ settings, hikers, seed, onDone, still = false }: Puz
   const canvas = useRef<HTMLCanvasElement>(null);
   const layers = useRef<{ of: object; maze: Paint; dark: Paint } | null>(null);
   const seen = useRef<Seen>(new Map());
+  const spotted = useRef<Spotted>(new Map());
   useEffect(() => {
     const c = canvas.current?.getContext('2d');
     if (!c) return;
@@ -152,6 +153,7 @@ export function BuildTent({ settings, hikers, seed, onDone, still = false }: Puz
       me,
       colorOf,
       seen: seen.current,
+      spotted: spotted.current,
       maze: layers.current.maze,
       dark: layers.current.dark,
       calm,

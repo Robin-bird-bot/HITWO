@@ -106,6 +106,8 @@ interface LostTier {
   loops: number;
   rings: number;
   apart: readonly [number, number];
+  /** Things each hiker has to find (97-co-op-changes.md, section 9). */
+  finds: number;
   gardener?: boolean;
   /** Every hedge looks the same. */
   alike?: boolean;
@@ -5002,8 +5004,13 @@ export const BALANCE = {
       /** Where a lantern has been stays this bright (of 1). Tier V: it fades out over this long (s). */
       seen: 0.42,
       fadeSec: 4,
-      /** The flashlight's beam: how far, and how wide to each side (radians: 50° in all). */
-      beam: { far: 9, half: 0.44 },
+      /**
+       * The flashlight's beam: how far, and how wide to each side (radians:
+       * 50° in all). A piece it has shown stays as an outline this long (s),
+       * this faint, and the light on one it's on is this bright (of 1;
+       * 97-co-op-changes.md, section 8). TODO(wyatt): the 3 s.
+       */
+      beam: { far: 9, half: 0.44, pieceSec: 3, pieceFaint: 0.4, pieceGlow: 0.7 },
       /** From this many players there's a second flashlight in camp. */
       secondFlashlight: 4,
       /** The raccoon: a tile (s), and its rest once it's made someone drop a piece (s). */
@@ -5135,30 +5142,61 @@ export const BALANCE = {
        * By tier: the maze (cells each way), the clock (s), how far a player
        * sees (tiles) and how much the fog hides past that (of 1), how many
        * hedges are cut for another way round, how long a holler's rings show
-       * (s), and how many steps apart two players start.
+       * (s), how many steps apart two players start, and how many things each
+       * hiker has to find. TODO(wyatt): the clocks from Tier III on are longer
+       * than spec 89's (70, 80 and 90 s), for the finding.
        */
       tiers: {
-        1: { cells: 6, sec: 60, sees: 3, fog: 0.8, loops: 1, rings: 2.2, apart: [34, 60] },
-        2: { cells: 8, sec: 70, sees: 2.5, fog: 0.88, loops: 1, rings: 2.2, apart: [56, 100] },
-        3: { cells: 8, sec: 70, sees: 2, fog: 0.95, loops: 1, rings: 2.2, apart: [56, 100] },
+        1: {
+          cells: 6,
+          sec: 60,
+          sees: 3,
+          fog: 0.8,
+          loops: 1,
+          rings: 2.2,
+          apart: [34, 60],
+          finds: 1,
+        },
+        2: {
+          cells: 8,
+          sec: 70,
+          sees: 2.5,
+          fog: 0.88,
+          loops: 1,
+          rings: 2.2,
+          apart: [56, 100],
+          finds: 1,
+        },
+        3: {
+          cells: 8,
+          sec: 80,
+          sees: 2,
+          fog: 0.95,
+          loops: 1,
+          rings: 2.2,
+          apart: [56, 100],
+          finds: 2,
+        },
         4: {
           cells: 9,
-          sec: 80,
+          sec: 100,
           sees: 2,
           fog: 1,
           loops: 3,
           rings: 2.2,
           apart: [64, 116],
+          finds: 2,
           gardener: true,
         },
         5: {
           cells: 10,
-          sec: 90,
+          sec: 120,
           sees: 2,
           fog: 1,
           loops: 3,
           rings: 1.2,
           apart: [76, 140],
+          finds: 2,
           gardener: true,
           alike: true,
         },
@@ -5169,6 +5207,13 @@ export const BALANCE = {
       hollerSec: 3,
       /** Everyone this close (tiles) has met. */
       metTiles: 1,
+      /**
+       * What's lost (97-co-op-changes.md, section 9): the wild ones in a maze,
+       * with another from this many players; how far a hiker's own are from
+       * their gate (steps), and how far any two are apart (tiles). GOT IT and
+       * NOT YET show this long (s). TODO(wyatt): these, and `finds` above.
+       */
+      finds: { wild: 1, moreWildFrom: 4, fromGate: 12, apart: 5, gotSec: 1.2, notYetSec: 2.4 },
       /** The gardener: a tile (s), how close is a meeting (tiles), his rest after one (s), how near a gate he goes (tiles), and how far his lantern shows (tiles). */
       gardener: { stepSec: 0.4, meets: 0.7, restSec: 2, gate: 4, glow: 4.5 },
       /** What a Food card adds to the clock in Prepare (s), [2] at most. */

@@ -6,7 +6,22 @@ import { playOut } from '../playOut.testing';
 import { standing, type Spot, type Way } from '../walk';
 import { lostBot } from './bot';
 import type { Garden } from './garden';
-import { hollerIn, LOST_RULES, newLost, passed, sees, type LostAct, type LostState } from './logic';
+import type { Find } from './finds';
+import {
+  allFound,
+  canTake,
+  findsEach,
+  foundBy,
+  hollerIn,
+  LOST_RULES,
+  needs,
+  newLost,
+  outThere,
+  passed,
+  sees,
+  type LostAct,
+  type LostState,
+} from './logic';
 
 const LM = BALANCE.coopGames.lostMaze;
 const { act, step, sec: DT } = LOST_RULES;
@@ -32,9 +47,12 @@ function hall(tier: Tier = 1, at: readonly Spot[] = HALL.gates): LostState {
       ...standing(p),
       walked: '0'.repeat(HALL.w * HALL.h),
     })),
+    // Everyone has their things already.
+    finds: at.flatMap((_, i) => Array.from({ length: findsEach(s) }, () => ({ ...OWN(i), by: i }))),
     gardener: null,
   };
 }
+const OWN = (of: number | null, x = 0): Find => ({ x, y: 1, kind: 'hat', of, by: null, at: 0 });
 const run = (s: LostState, sec: number): LostState => {
   for (let t = 0; t < sec - 1e-9; t += DT) s = step(s, DT);
   return s;
@@ -92,6 +110,41 @@ describe('Lost in the Maze’s rules (89-co-op-games.md, section 7)', () => {
     ];
     expect(run(hall(1, [...three, { x: 7, y: 1 }]), DT).end).toBeNull();
     expect(passed(run(hall(1, [...three, { x: 6, y: 2 }]), DT))).toBe(true);
+  });
+
+  it('a hiker picks up their own by walking onto it, and nobody else’s', () => {
+    // Ana walks right from the left gate: Bo's comes first, then their own.
+    const s: LostState = { ...hall(), finds: [OWN(1, 3), OWN(0, 5)] };
+    const past = run(go(s, 0, 1), LM.stepSec * 6);
+    expect(past.finds.map((f) => f.by)).toEqual([null, 0]);
+    expect(past.finds[1]!.at).toBeGreaterThan(LM.stepSec * 3);
+    expect([needs(past, 0), needs(past, 1)]).toEqual([0, 1]);
+    const all = run(go(past, 1, 3), LM.stepSec * 9);
+    expect(all.finds.map((f) => f.by)).toEqual([1, 0]);
+    expect(allFound(all)).toBe(true);
+  });
+
+  it('a wild one counts for whoever takes it, and their own left over is gone', () => {
+    const s: LostState = { ...hall(), finds: [OWN(0, 9), OWN(1, 10), OWN(null, 3)] };
+    const took = run(go(s, 0, 1), LM.stepSec * 4);
+    expect([foundBy(took, 0), needs(took, 0), needs(took, 1)]).toEqual([1, 0, 1]);
+    expect(outThere(took, took.finds[0]!)).toBe(false);
+    expect(outThere(took, took.finds[1]!)).toBe(true);
+    // Nobody takes more than they need.
+    expect(canTake(took, OWN(null), 0)).toBe(false);
+    expect(canTake(took, OWN(null), 1)).toBe(true);
+  });
+
+  it('meeting before everyone has their things doesn’t end it', () => {
+    const near = hall(1, [HALL.gates[0]!, { x: 2, y: 1 }]);
+    const early = run({ ...near, finds: [near.finds[0]!, OWN(1, 4)] }, DT * 3);
+    expect(early.end).toBeNull();
+    expect(early.early).toBeCloseTo(0);
+    // Once they have the last one, it takes another meeting.
+    const has = run(go(early, 1, 1), LM.stepSec * 2.5);
+    expect(allFound(has)).toBe(true);
+    expect(has.end).toBeNull();
+    expect(passed(run(go(go(has, 1), 0, 1), LM.stepSec * 4))).toBe(true);
   });
 
   it('fails when it’s dark, and the garden shows for a moment', () => {
