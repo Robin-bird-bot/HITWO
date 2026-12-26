@@ -338,6 +338,7 @@ export function cuesFor(
         addOnce(e.on ? 'item.equip' : 'item.unequip');
         break;
       case 'give':
+      case 'swap':
         addOnce('item.give');
         break;
       case 'returned':

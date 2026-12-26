@@ -37,6 +37,7 @@ import {
 } from '../engine';
 import { TRAITS } from '../content/traits';
 import type { ButtonDef } from '../engine/challenges/types';
+import { ownerOf } from '../engine/coop';
 import { tollShort } from '../engine/daily';
 import { int, pick, roll, shuffle } from '../engine/rng';
 import {
@@ -50,6 +51,7 @@ import {
   type ResourceId,
   type RngState,
   type TileId,
+  type TradeSide,
 } from '../engine/types';
 
 /** A move to try, and how much the bot wants it. */
@@ -428,6 +430,18 @@ export function hikerTries(
     const to = some(here);
     if (to) add({ type: 'give', fromId: hikerId, toId: to.id, resource: res, count }, 0.3);
     add({ type: 'returnToNature', hikerId, resource: res, count }, 0.1);
+  }
+  // A trade with another player's hiker: something for something, or nothing back.
+  const theirs = some(here.filter((x) => ownerOf(state, x.id) !== ownerOf(state, id)));
+  if (state.coop && theirs) {
+    const side = (x: Hiker): TradeSide => {
+      const r = some(ids(x.inventory.resources));
+      return {
+        items: x.inventory.bag.filter(() => roll(dice, 0.3)).map((i) => i.uid),
+        resources: r && roll(dice, 0.6) ? { [r]: int(dice, 1, x.inventory.resources[r] ?? 1) } : {},
+      };
+    };
+    add({ type: 'swap', hikerId, withId: theirs.id, gives: side(h), gets: side(theirs) }, 0.6);
   }
   out.push(...makes(state, h, dice, 1.5));
   if (h.injuries > 0) add({ type: 'submitToInjury', hikerId }, 0.01);

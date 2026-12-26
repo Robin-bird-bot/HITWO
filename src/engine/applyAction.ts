@@ -40,6 +40,7 @@ import {
   validateGive,
   validateReturn,
 } from './actions/give';
+import { applySwap, validateSwap } from './actions/swap';
 import { applyMoveAll, validateMoveAll } from './actions/moveAll';
 import {
   applyCancel,
@@ -159,6 +160,7 @@ const STATION_STEPS = new Set<Action['type']>([
   'buy',
   'sell',
   'give',
+  'swap',
   'craft',
   'craftTake',
   'craftFlip',
@@ -338,6 +340,8 @@ export function validateAction(state: GameState, action: Action): string | null 
       return validateTend(state, action) ?? null;
     case 'give':
       return validateGive(state, action) ?? null;
+    case 'swap':
+      return validateSwap(state, action) ?? null;
     case 'returnToNature':
       return validateReturn(state, action) ?? null;
     case 'dropItem':
@@ -489,6 +493,9 @@ export function applyAction(state: GameState, action: Action): GameState {
       break;
     case 'give':
       applyGive(draft, action);
+      break;
+    case 'swap':
+      applySwap(draft, action);
       break;
     case 'returnToNature':
       applyReturn(draft, action);

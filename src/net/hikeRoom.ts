@@ -29,6 +29,7 @@ import {
 import { isPackMsg } from './packMsgs';
 import { packRoom, type PackRoom } from './packRoom';
 import type { Msg } from './protocol';
+import { isTradeMsg, tradeRoom, type TradeRoom } from './trades';
 import { hostHere, onTheWay, type Session } from './session';
 
 export interface HikeRoomNews {
@@ -70,6 +71,8 @@ export interface HikeRoom {
     /** It's over, or someone stopped it: it closes on every device. */
     stop(): void;
   };
+  /** Trades between players (97, section 5). */
+  trades: TradeRoom;
   /** Packing for the hike, everyone at once (87, section 3.2). */
   pack: PackRoom;
   /** Leaves the hike (a joiner's copy goes with it). */
@@ -104,6 +107,11 @@ export function hikeRoom({
     send: (seat, msg) => session.send(seat, msg),
     toAll: (msg) => session.toAll(msg),
     left: (seat) => session.gone(seat),
+  });
+  const trades = tradeRoom({
+    host: amHost,
+    mySeat: () => session.get().mySeat,
+    send: (seat, msg) => session.send(seat, msg),
   });
   // ── The Gallery with friends ──
   let gal: GalGame | null = null;
@@ -226,7 +234,14 @@ export function hikeRoom({
     const me = session.get().mySeat as PlayerIndex;
     joiner = joinerSync({
       me,
-      copy,
+      copy: {
+        ...copy,
+        apply(action, by) {
+          const step = copy.apply(action, by);
+          trades.swapped(action);
+          return step;
+        },
+      },
       send: (msg) => session.send(0, msg),
       onRefused: (why, action) => news.refused?.(why, action),
       onState: () => {
@@ -251,6 +266,8 @@ export function hikeRoom({
     msg(msg, seat) {
       if (isPackMsg(msg)) {
         pack.hear(msg, seat);
+      } else if (isTradeMsg(msg)) {
+        trades.hear(msg, seat);
       } else if (msg.t === 'mg') {
         if (amHost()) mgOp(msg.op, seat, msg.id);
       } else if (msg.t === 'mgLive') {
@@ -297,18 +314,23 @@ export function hikeRoom({
     // The hike is on, or everyone's back at Hiker Select (or the link is lost).
     if (!onTheWay(session.get())) pack.end();
     galAfter();
+    const lost = session.get().seats.flatMap((x, i) => (x.away || x.gone ? [i] : []));
+    if (lost.length) trades.gone(lost);
     // Someone the start was waiting for has dropped out.
     if (amHost() && frame) mgAfter();
   });
 
   return {
     pack,
+    trades,
     start() {
       host = hostSync({
         copy: {
           ...copy,
+          check: (action, by) => trades.check(action, by) ?? copy.check(action, by),
           apply(action, by) {
             const step = copy.apply(action, by);
+            trades.swapped(action);
             if (action.type === 'leaveHike') session.gone(action.player);
             mgAfter();
             return step;

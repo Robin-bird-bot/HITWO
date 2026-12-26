@@ -67,6 +67,7 @@ import {
   useRefusedShake,
   worstTone,
 } from './frameParts';
+import { TradeButton } from '../trade/TradeButton';
 import { PackBadge } from './PackBadge';
 import {
   STAT_META,
@@ -520,6 +521,7 @@ function More({
   const lostHere = lostShows(state, h);
   return (
     <div className={styles.more}>
+      <TradeButton hikerId={h.id} />
       <div className={styles.stats}>
         {hikerBars(state, h).map((b) => (
           <span key={b.stat} className={styles.statRow}>

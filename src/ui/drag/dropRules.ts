@@ -22,6 +22,9 @@ import {
   type TileId,
 } from '../../engine';
 import { BALANCE } from '../../config/balance';
+import { ownerOf } from '../../engine/coop';
+import { traderOf, tradersFor, tradeReach, type TradeThing } from '../trade/draft';
+import { TRADE } from '../trade/tradeWords';
 import { moveTargets } from '../game/movePlan';
 import { packClick, verbFor, type PackClick } from '../game/packClick';
 import type { DragPayload } from './drag';
@@ -77,6 +80,8 @@ export type PortraitDrop =
   | { kind: 'give'; action: Action }
   | { kind: 'eat'; action: Action }
   | { kind: 'open'; action: Action }
+  /** Another player's thing, on one of this player's hikers: it's asked for (97, section 5.1). */
+  | { kind: 'trade'; thing: TradeThing }
   /** It can't be given: the frame shows why ("Not on the same tile"). */
   | { kind: 'no'; why: string };
 
@@ -98,6 +103,16 @@ export function portraitDrop(state: GameState, p: DragPayload, toId: HikerId): P
     }
     const eat: Action = { type: 'eat', hikerId: toId, itemUid: p.itemUid };
     return defOf(state, p)?.type === 'food' && ok(state, eat) ? { kind: 'eat', action: eat } : null;
+  }
+  // From another player's hiker to one of this player's: a trade, if they're in reach.
+  if (tradeReach(state, p.hikerId) !== 'no' && ownerOf(state, toId) === traderOf(state)) {
+    if (!tradersFor(state, p.hikerId, traderOf(state)).some((h) => h.id === toId))
+      return { kind: 'no', why: TRADE.tooFar };
+    return {
+      kind: 'trade',
+      thing:
+        p.kind === 'item' ? { item: p.itemUid } : { resource: p.resource, n: dragCount(state, p) },
+    };
   }
   // A whole stack goes as far as it can: as many as they have room for.
   const from = hikerOf(state, p.hikerId);

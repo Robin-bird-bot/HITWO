@@ -395,3 +395,53 @@ describe('pack counts on the party frames while dragging (55, section 4)', () =>
     expect(packCount(s, { kind: 'hiker', hikerId: 'ash' }, 'birch')).toBeNull();
   });
 });
+
+describe('another player’s things (97-co-op-changes.md, section 5.1)', () => {
+  /** Ash and Birch are player 1's; Cedar, on the same tile, and Dot, a tile off, are player 2's. */
+  const coop = () => {
+    const s = fixtureGame({ coop: { order: 'normal', owners: [0, 0, 1, 1] } });
+    place(s, 'dot', 'L');
+    hiker(s, 'cedar').inventory.resources = { wood: 4 };
+    hiker(s, 'cedar').inventory.bag = [{ uid: 'c', itemId: 'bandages' }];
+    hiker(s, 'dot').inventory.resources = { wood: 1 };
+    return s;
+  };
+  const from = (hikerId: string, more: { all?: true } = {}): DragPayload => ({
+    kind: 'resource',
+    hikerId,
+    resource: 'wood',
+    stack: 4,
+    ...more,
+  });
+
+  it('onto one of yours, it’s asked for: one, or the stack with Shift', () => {
+    const s = coop();
+    expect(portraitDrop(s, from('cedar'), 'ash')).toEqual({
+      kind: 'trade',
+      thing: { resource: 'wood', n: 1 },
+    });
+    expect(portraitDrop(s, from('cedar', { all: true }), 'birch')).toEqual({
+      kind: 'trade',
+      thing: { resource: 'wood', n: 4 },
+    });
+    expect(portraitDrop(s, { kind: 'item', hikerId: 'cedar', itemUid: 'c' }, 'ash')).toEqual({
+      kind: 'trade',
+      thing: { item: 'c' },
+    });
+  });
+
+  it('out of reach, the frame says so', () => {
+    expect(portraitDrop(coop(), from('dot'), 'ash')).toEqual({
+      kind: 'no',
+      why: 'TOO FAR TO TRADE',
+    });
+  });
+
+  it('giving yours to theirs is a gift, as it was; theirs to theirs is up to them', () => {
+    const s = coop();
+    hiker(s, 'ash').inventory.resources = { wood: 1 };
+    expect(portraitDrop(s, from('ash'), 'cedar')?.kind).toBe('give');
+    place(s, 'dot', 'T');
+    expect(portraitDrop(s, from('dot'), 'cedar')?.kind).toBe('no');
+  });
+});

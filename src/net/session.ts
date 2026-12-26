@@ -1229,6 +1229,8 @@ function onMsg(s: SessionState, conn: number, msg: Msg, now: number): Step {
     case 'fp':
     case 'state':
     case 'nudge':
+    case 'tradeOffer':
+    case 'tradeReply':
     case 'mg':
     case 'mgIs':
     case 'mgLive':
@@ -1307,6 +1309,8 @@ export type HikeMsg = Extract<
       | 'fp'
       | 'state'
       | 'nudge'
+      | 'tradeOffer'
+      | 'tradeReply'
       | 'mg'
       | 'mgIs'
       | 'mgLive'
@@ -1327,6 +1331,8 @@ const HIKE_MSGS = new Set<Msg['t']>([
   'fp',
   'state',
   'nudge',
+  'tradeOffer',
+  'tradeReply',
   'mg',
   'mgIs',
   'mgLive',

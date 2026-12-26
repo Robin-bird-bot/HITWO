@@ -111,6 +111,31 @@ export function stripsFrom(state: GameState, events: readonly GameEvent[]): Stri
         }
         break;
       }
+      case 'swap':
+        for (const [from, to, side] of [
+          [e.fromId, e.toId, e.gives],
+          [e.toId, e.fromId, e.gets],
+        ] as const) {
+          const res = Object.entries(side.resources).flatMap(([r, n]) =>
+            Array<ResourceId>(n ?? 0).fill(r),
+          );
+          if (!res.length && !side.items.length) continue;
+          out.push({
+            key: `${e.id}:${from}:from`,
+            hikerId: from,
+            source: `TO ${upper(nameOf(to))}`,
+            chips: chipsOf(res, side.items, -1),
+            loss: true,
+          });
+          out.push({
+            key: `${e.id}:${from}:to`,
+            hikerId: to,
+            source: `FROM ${upper(nameOf(from))}`,
+            chips: chipsOf(res, side.items, 1),
+            loss: false,
+          });
+        }
+        break;
       case 'give': {
         const res = e.resource ? Array<ResourceId>(e.count ?? 1).fill(e.resource) : [];
         const items = e.itemId ? [e.itemId] : [];

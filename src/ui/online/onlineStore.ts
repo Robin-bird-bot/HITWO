@@ -16,6 +16,7 @@ import type { Camp } from '../../net/campRoom';
 import type { BoardSetup } from '../../net/roomSettings';
 import { hikeRoom, type HikeRoom, type LiveListener } from '../../net/hikeRoom';
 import type { PackRoom } from '../../net/packRoom';
+import type { TradeBook, TradeNews, TradeRoom } from '../../net/trades';
 import { makeRoomCode, readRoomCode } from '../../net/roomCode';
 import {
   createSession,
@@ -52,6 +53,8 @@ export type HikeNews =
   | { news: 'refused'; why: string; action: Action }
   /** The host is waiting for this player. */
   | { news: 'nudged' }
+  /** Something happened to a trade of this player's (97, section 5). */
+  | { news: 'trade'; trade: TradeNews }
   /** A player's copy had drifted, and was put right (debug only). */
   | { news: 'resynced'; seat: number };
 
@@ -123,6 +126,8 @@ export const onlineStore = {
     hike = room;
     room.mg.subscribe(tell);
     room.pack.subscribe(tell);
+    room.trades.subscribe(tell);
+    room.trades.onNews((trade) => hear({ news: 'trade', trade }));
     room.gallery.picks(opts.picks ?? []);
     session.run();
     if (typeof window !== 'undefined') window.addEventListener('pagehide', bye);
@@ -131,6 +136,8 @@ export const onlineStore = {
   },
   /** Packing for the hike, everyone at once (87, section 3.2). */
   packing: (): PackRoom | null => hike?.pack ?? null,
+  /** Trades between players (97, section 5). */
+  trades: (): TradeRoom | null => hike?.trades ?? null,
   /** The host: the hike is in the game store, so everyone gets it. */
   startHike(): void {
     hike?.start();
@@ -277,6 +284,11 @@ export function useAway(): readonly number[] {
   const now = useRoomValue(awaySeats);
   return useMemo(() => (now ? now.split(',').map(Number) : []), [now]);
 }
+
+/** The trades this player has open. */
+const NO_TRADES: TradeBook = [];
+const tradeBook = (): TradeBook => hike?.trades.get() ?? NO_TRADES;
+export const useTradeBook = (): TradeBook => useRoomValue(tradeBook);
 
 /** The minigame everyone's in, as the host has it. */
 export const useMgFrame = (): MgFrame | null => useRoomValue(onlineStore.frame);

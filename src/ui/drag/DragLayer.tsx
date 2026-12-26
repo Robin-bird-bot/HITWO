@@ -65,6 +65,8 @@ function spotUnder(
   const s = toScreen(x, y);
   const top = document.elementFromPoint(s.x, s.y);
   for (const el of document.elementsFromPoint(s.x, s.y)) {
+    // A window over the whole screen: nothing under it takes a drop (the trade's: 97, section 5).
+    if ((el as HTMLElement).dataset.dropWall !== undefined) return null;
     const spot = (el as HTMLElement).closest<HTMLElement>('[data-drop-id]');
     const id = spot?.dataset.dropId;
     if (!spot || !id) continue;

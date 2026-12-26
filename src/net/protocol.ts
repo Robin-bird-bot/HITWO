@@ -14,10 +14,11 @@ import { isPackMsg, parsePackMsg, type PackMsg } from './packMsgs';
 import { parseNews, parseSettings, type BoardNews, type RoomSettings } from './roomSettings';
 import { parseSelect, parseSelectOp, type SelectOp, type SelectShared } from './selectRules';
 import type { LinkKind } from './transport';
+import { isTradeMsg, parseTradeMsg, type TradeMsg } from './trades';
 import { LIVE_KINDS, parseMgFrame, parseMgOp, type LiveKind, type MgFrame, type MgOp } from './mg';
 
 /** Every device must run the same version; the host refuses another. */
-export const PROTOCOL_VERSION = 17;
+export const PROTOCOL_VERSION = 18;
 
 /** A player: their pass's name, its favorite hiker (a hiker id) and a player color id. */
 export interface PlayerCard {
@@ -118,6 +119,8 @@ export type Msg =
   | { t: 'galStop' }
   /** …and the host's word: the game that's on, or none. */
   | { t: 'gal'; game: GalGame | null }
+  /** Trades between players (97, section 5): an offer, and how it closed. */
+  | TradeMsg
   /** The host: someone is waiting for you. */
   | { t: 'nudge' }
   | { t: 'ping'; id: number }
@@ -307,6 +310,7 @@ export function parseMsg(raw: unknown): Msg | null {
         return { t: raw.t };
       default:
         if (isPackMsg(raw as { t: string })) return parsePackMsg(raw);
+        if (isTradeMsg(raw as { t: string })) return parseTradeMsg(raw);
         return isCampMsg(raw as { t: string }) ? parseCampMsg(raw) : null;
     }
   } catch {

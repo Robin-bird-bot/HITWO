@@ -43,6 +43,7 @@ import { resourceName } from '../scavenge/cardLook';
 import styles from './Counter.module.css';
 import look from './Packs.module.css';
 import { HikerPortrait } from '../hikers/HikerPortrait';
+import { TradeButton } from '../trade/TradeButton';
 
 /** What a sale would be, for the confirm. */
 export interface SaleRequest {
@@ -254,6 +255,12 @@ function ItemMenu({
           Give to {t.hiker.name}
         </button>
       ))}
+      <TradeButton
+        hikerId={hiker.id}
+        thing={{ item: itemUid }}
+        className={styles.menuButton}
+        onOpen={onClose}
+      />
       <p className={styles.menuNote}>{note}</p>
     </Popout>
   );
@@ -348,6 +355,12 @@ function ResourceMenu({
           Give 1 to {t.hiker.name}
         </button>
       ))}
+      <TradeButton
+        hikerId={hiker.id}
+        thing={{ resource, n: count }}
+        className={styles.menuButton}
+        onOpen={onClose}
+      />
     </Popout>
   );
 }

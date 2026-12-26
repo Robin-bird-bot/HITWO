@@ -228,6 +228,15 @@ export function noteOf(state: GameState, e: GameEvent): HikerNote[] {
       // An item handed over (resources and things taken from a passed-out hiker aren't noted).
       if (!e.itemId || e.taken) return [];
       return one(e.fromId, `Gave ${itemName(e.itemId)} to ${name(e.toId)}.`);
+    case 'swap':
+      return [
+        ...e.gives.items.flatMap((id) =>
+          one(e.fromId, `Traded ${itemName(id)} to ${name(e.toId)}.`),
+        ),
+        ...e.gets.items.flatMap((id) =>
+          one(e.toId, `Traded ${itemName(id)} to ${name(e.fromId)}.`),
+        ),
+      ];
     case 'stormCaught':
       return one(e.hikerId, `Caught in the storm: Lost ${e.lost}.`);
     default:

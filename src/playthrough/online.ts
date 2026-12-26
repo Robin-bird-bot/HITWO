@@ -6,7 +6,7 @@
  */
 import { BALANCE } from '../config/balance';
 import { createGame, isHikeOver, summitReached } from '../engine';
-import type { PlayerIndex } from '../engine/coop';
+import { ownerOf, type PlayerIndex } from '../engine/coop';
 import { fingerprint, roundKey } from '../engine/online';
 import { validateAs } from '../engine/online/apply';
 import { viewFor } from '../engine/online/windows';
@@ -209,6 +209,20 @@ export async function playOnline(seed: number, players: number): Promise<OnlineR
         return stop(e instanceof Error ? (e.stack ?? e.message) : String(e));
       }
       if (!action) continue;
+      if (action.type === 'swap') {
+        // A trade: the other player asks first, and this one says yes (97, section 5).
+        const { hikerId, withId, gives, gets } = action;
+        const from = ownerOf(state, withId);
+        const id = `t${report.moves}`;
+        const offer = { id, from, to: by, fromHiker: withId, toHiker: hikerId };
+        if (
+          from === away?.who ||
+          !all[from]!.room.trades.offer({ ...offer, gives: gets, gets: gives })
+        )
+          continue;
+        action = { ...action, tradeId: id };
+        await wait(60);
+      }
       last.push(`${now} ${by + 1}: ${JSON.stringify(action).slice(0, 200)}`);
       if (last.length > 14) last.shift();
       let got;

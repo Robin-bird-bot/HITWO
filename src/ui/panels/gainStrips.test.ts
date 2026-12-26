@@ -1,4 +1,5 @@
 /** Gains and losses by the party frames (42-phase-12e.md, section 1; tests, 1). */
+import type { Action } from '../../engine/types';
 import { describe, expect, it } from 'vitest';
 import { gainResources } from '../../engine/effects';
 import { makeItem } from '../../engine/items/make';
@@ -93,6 +94,36 @@ describe('strips', () => {
       ['ash', 'TO BIRCH', -1],
       ['birch', 'FROM ASH', 1],
     ]);
+  });
+});
+
+describe('a trade (97, section 5)', () => {
+  it('a strip each way on both frames, and none for a side that gave nothing', () => {
+    const s = fixtureGame({ coop: { order: 'normal', owners: [0, 1, 0, 0] } });
+    hiker(s, 'ash').inventory.resources = { wood: 3 };
+    hiker(s, 'birch').inventory.bag = [{ uid: 'b', itemId: 'bandages' }];
+    const from = s.nextEventId;
+    const swap = {
+      type: 'swap' as const,
+      hikerId: 'ash',
+      withId: 'birch',
+      gives: { items: [], resources: { wood: 2 } },
+    } satisfies Partial<Action>;
+    const both = run(s, { ...swap, gets: { items: ['b'], resources: {} } });
+    const strips = (after: typeof s) =>
+      stripsFrom(after, since(after, from)).map((x) => [
+        x.hikerId,
+        x.source,
+        x.chips[0]?.name,
+        x.chips[0]?.count,
+      ]);
+    expect(strips(both)).toEqual([
+      ['ash', 'TO BIRCH', 'Wood', -2],
+      ['birch', 'FROM ASH', 'Wood', 2],
+      ['birch', 'TO ASH', 'Bandages', -1],
+      ['ash', 'FROM BIRCH', 'Bandages', 1],
+    ]);
+    expect(strips(run(s, { ...swap, gets: { items: [], resources: {} } }))).toHaveLength(2);
   });
 });
 

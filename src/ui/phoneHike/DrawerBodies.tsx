@@ -40,6 +40,7 @@ import { traitBadges } from '../traits/badges';
 import { useTraitView } from '../traits/forecastView';
 import { MoraleTypeMark } from '../trails/MoraleTypeMark';
 import { TrailsButton } from '../trails/TrailsButton';
+import { TradeButton } from '../trade/TradeButton';
 import { shownProgress } from '../trails/partyProgress';
 import { BALANCE } from '../../config/balance';
 import styles from './DrawerBodies.module.css';
@@ -85,6 +86,7 @@ export function BagBody({
   const abilities = active && grid && abilitiesFor(state, hiker).length > 0;
   return (
     <>
+      <TradeButton hikerId={hiker.id} />
       {active && (
         <TraitButtons
           state={state}
@@ -190,6 +192,7 @@ export function DetailsBody({
   const canAbandon = onAbandon && (h.status === 'active' || h.status === 'passedOut');
   return (
     <>
+      <TradeButton hikerId={h.id} />
       <div className={styles.statsRow}>
         <span className={styles.bigPic} style={{ '--c': hikerColor(h) } as CSSProperties}>
           <HikerPortrait hikerId={h.id} className={styles.bigFace} />

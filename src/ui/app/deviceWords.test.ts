@@ -60,6 +60,18 @@ const BOTH: readonly { file: string; text: string }[] = [
 /** Constants in word files, and where each is shown switched by device. */
 const WRAPPED: readonly { file: string; text: string; shown: string; use: RegExp }[] = [
   {
+    file: '/src/ui/trade/tradeWords.ts',
+    text: 'Nothing yet. Drag or click things in.',
+    shown: '/src/ui/trade/TradeWindow.tsx',
+    use: /deviceLine\(TRADE\.empty, touch\)/,
+  },
+  {
+    file: '/src/ui/trade/tradeWords.ts',
+    text: 'Drag or click things in. Click a number',
+    shown: '/src/ui/trade/TradeWindow.tsx',
+    use: /deviceLine\(TRADE\.hint\(them\.name\), touch\)/,
+  },
+  {
     file: '/src/ui/app/lookSettings.ts',
     text: "'Cards are dealt face down. Click to flip.'",
     shown: '/src/ui/panels/TopBar.tsx',
