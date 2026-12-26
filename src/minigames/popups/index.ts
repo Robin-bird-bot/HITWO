@@ -91,7 +91,7 @@ import {
   TRAIL_CREW_POPUP,
 } from './coopGames';
 import { LEAF_RAKER_POPUP, LEAF_SEARCH_POPUP, PILE_JUMP_POPUP } from './dec6evening';
-import { SUN_SPARK_POPUP, TUMBLE_BOX_POPUP } from './dec26';
+import { SUN_SPARK_POPUP, TUMBLE_BOX_POPUP, WATER_FILTER_POPUP } from './dec26';
 
 export type {
   Bar,
@@ -132,6 +132,7 @@ export const POPUPS: Readonly<Record<string, GamePopup>> = {
   leafRaker: LEAF_RAKER_POPUP,
   sunSpark: SUN_SPARK_POPUP,
   tumbleBox: TUMBLE_BOX_POPUP,
+  waterFilter: WATER_FILTER_POPUP,
 
   creepyStation: CREEPY_STATION_POPUP,
   abandonedStation: ABANDONED_STATION_POPUP,

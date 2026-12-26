@@ -12000,6 +12000,86 @@ export const BALANCE = {
     },
 
     /**
+     * Water Filter (98-new-games.md, section 4). TODO(wyatt): every number
+     * here is a first guess (the spec's are its table's: colors, layers,
+     * spares, muddy layers and seconds). `colors` is the least there are:
+     * creek canteens make them up when there are fewer hikers. `spareHolds`:
+     * Tier V's one spare is a small one. (The spec has none there, but no
+     * table can be sorted with less room than this.) `moves` is the quickest
+     * answer's range with the least colors, and `movesPerColor` more for each
+     * one past that; each adds `colorSec` too. A pour takes `pourSec`, or
+     * `answerPourSec` while the answer plays; a refused one clinks for
+     * `clinkSec`. Online, one held up for `holdSec` goes back down by itself.
+     * Prepare: `foodSec` each. The bot pours every `botSec`.
+     */
+    waterFilter: {
+      tiers: {
+        1: {
+          colors: 3,
+          layers: 3,
+          spares: 3,
+          spareHolds: 3,
+          filter: false,
+          muddy: 0,
+          moves: [5, 8],
+          movesPerColor: 3,
+          sec: 60,
+        },
+        2: {
+          colors: 3,
+          layers: 4,
+          spares: 2,
+          spareHolds: 4,
+          filter: false,
+          muddy: 0,
+          moves: [7, 10],
+          movesPerColor: 4,
+          sec: 75,
+        },
+        3: {
+          colors: 4,
+          layers: 4,
+          spares: 2,
+          spareHolds: 4,
+          filter: true,
+          muddy: 2,
+          moves: [13, 16],
+          movesPerColor: 4,
+          sec: 90,
+        },
+        4: {
+          colors: 4,
+          layers: 4,
+          spares: 1,
+          spareHolds: 4,
+          filter: true,
+          muddy: 4,
+          moves: [16, 19],
+          movesPerColor: 4,
+          sec: 100,
+        },
+        5: {
+          colors: 5,
+          layers: 4,
+          spares: 1,
+          spareHolds: 3,
+          filter: true,
+          muddy: 5,
+          moves: [18, 22],
+          movesPerColor: 6,
+          sec: 110,
+        },
+      },
+      mostColors: 6,
+      colorSec: 10,
+      pourSec: 0.6,
+      answerPourSec: 0.32,
+      clinkSec: 0.35,
+      foodSec: 15,
+      holdSec: 8,
+      botSec: 0.9,
+    },
+    /**
      * Tumble Box (98-new-games.md, section 3). TODO(wyatt): every number here
      * is a first guess (the spec's are its table's: size, acorns, undos, moves
      * and seconds). `size` is the inside of the box, without the walls round

@@ -102,6 +102,9 @@ export const TOGETHER_WORDS: Readonly<Record<string, OnlineWords>> = {
     swap: [' A new box for each hiker.', ' Everyone’s in one box, and everyone has to get out.'],
     turns: true,
   },
+  waterFilter: {
+    line: 'Anyone can pour. A canteen that someone’s lifted is theirs until it’s down.',
+  },
   minefield: { line: 'Turns go round the players, one square each.', turns: true },
   safari: { line: 'The questions go round the players.' },
 };

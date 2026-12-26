@@ -4,11 +4,13 @@
  */
 import { BALANCE } from '../../config/balance';
 import { category } from '../prepare';
+import { colorsFor, waterSec } from '../waterFilter/logic';
 import type { MinigameSettings } from '../types';
 import {
   ARROWS,
   countBar,
   fromTier,
+  hikerCount,
   key,
   line,
   mostOver,
@@ -198,6 +200,92 @@ export const TUMBLE_BOX_POPUP: GamePopup = {
       'on each box',
       { param: P_('undos'), step: TB.moreUndos },
       { title: 'TWO MORE UNDOS' },
+    ),
+  ],
+};
+
+// ── Water Filter (section 4) ───────────────────────────────────────────────
+
+const WF = MG.waterFilter;
+
+export const WATER_FILTER_POPUP: GamePopup = {
+  howToPlay: () =>
+    phrases(
+      'Everyone’s water got mixed up at the creek. **Pour until each hiker’s canteen holds only their own water.** A canteen pours its top layer onto the same water, or into an empty canteen.',
+    ),
+  rules: (s) =>
+    rulesThatFit(
+      [
+        line('Each hiker’s water has to end in their own canteen.'),
+        line('Creek water doesn’t count, but it may be in the way.'),
+        WF.tiers[tierIn(s)].filter &&
+          line(
+            'Muddy water hides whose it is. Pour it through the filter cup to see.',
+            fromTier(3),
+          ),
+        line('UNDO as often as you like.'),
+      ],
+      // Controls has UNDO.
+      [3],
+      FITS,
+    ),
+  controls: [
+    {
+      action: 'POUR',
+      inputs: [mouse('Click a canteen, then where it pours'), OR, ...key('1–9'), ...key('1–9')],
+    },
+    { action: 'PUT IT DOWN', inputs: [...key('ESC')] },
+    { action: 'UNDO', inputs: [...key('U')] },
+  ],
+  phoneControls: [
+    { action: 'POUR', inputs: [{ finger: 'Tap a canteen, then where it pours' }] },
+    { action: 'UNDO', inputs: [{ finger: 'Tap UNDO' }] },
+  ],
+  chips: () => ['TOGETHER'],
+  ifFail: [{ who: 'each', label: 'Canteen not sorted:', value: 'fails' }],
+  bars(s) {
+    const T = WF.tiers[tierIn(s)];
+    const colors = colorsFor(tierIn(s), hikerCount(s), typeof s.colors === 'number' ? s.colors : 0);
+    const sec = waterSec(tierIn(s), colors);
+    return [
+      timeBar(
+        'time',
+        'TIME',
+        sec,
+        sec + prep(s, P_('extraSec')),
+        mostOver((t) => waterSec(t, colorsFor(t, 4))) + 2 * WF.foodSec,
+      ),
+      countBar(
+        'spares',
+        'SPARE CANTEENS',
+        T.spares,
+        T.spares + prep(s, P_('spares')),
+        mostOver((t) => WF.tiers[t].spares) + 1,
+      ),
+      ...(T.muddy
+        ? [
+            countBar(
+              'muddy',
+              'MUDDY LAYERS',
+              T.muddy,
+              T.muddy,
+              mostOver((t) => WF.tiers[t].muddy),
+            ),
+          ]
+        : []),
+    ];
+  },
+  options: () => [
+    { ...plusSecOpt(WF.foodSec), title: 'MORE TIME' },
+    opt(
+      'spares',
+      'red',
+      category('building'),
+      '+1',
+      'SPARE',
+      'one more empty canteen',
+      { param: P_('spares'), step: 1 },
+      { title: 'A SPARE CANTEEN' },
     ),
   ],
 };

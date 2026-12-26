@@ -225,7 +225,9 @@ Everyone's water got mixed up at the creek. Pour until each hiker's canteen hold
 | II | at least 3 | 4 | 2 | — | [75] s |
 | III | at least 4 | 4 | 2, and the filter cup | [2] | [90] s |
 | IV | at least 4 | 4 | 1, and the filter cup | [4] | [100] s |
-| V | at least 5 | 4 | the filter cup only | [5] | [110] s |
+| V | at least 5 | 4 | 1 small one that holds [3], and the filter cup | [5] | [110] s |
+
+(Tier V had no spare canteen at first: only the filter cup. No table can be sorted that way, or with a spare that holds 1 or 2, so it has a small one.)
 
 - **More time** for each color past the tier's least: +[10] s.
 - **The bank** is kept by tier and number of colors (3 to 5, or 4 to 6 at Tier V with 5 hikers or more). Hikers take colors in line order when it plays.

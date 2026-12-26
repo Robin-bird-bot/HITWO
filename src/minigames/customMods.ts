@@ -105,6 +105,7 @@ export const NO_LIVES: Readonly<Record<string, string>> = {
   packItUp: TIMED,
   sunSpark: TIMED,
   tumbleBox: TIMED,
+  waterFilter: TIMED,
   spookyGhost: 'sanity drains with time, not hearts',
   wrongTurn: TIMED,
   fallenBranch: TIMED,

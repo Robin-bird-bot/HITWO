@@ -6,7 +6,8 @@
  * - **On one device** each hiker gets their own board and clock, in line
  *   order, as in Logjam.
  * - **Online** (`together`) there's one board, one clock and one result for
- *   everyone (section 8).
+ *   everyone (section 8). Water Filter is always one table, and a hiker whose
+ *   own part's done passes even when time runs out (`passers`).
  * - **After a fail** what went wrong shows a moment, the board goes back to
  *   its start, and its answer plays through the game's own rules, a move at a
  *   time. Nothing can be moved meanwhile. Then the next hiker's board comes.
@@ -68,6 +69,8 @@ export interface BankRules<S extends BankRun> {
   /** The board's own time: clouds, fires, what's sliding. */
   play(s: S, dt: number): S;
   solved(s: S): boolean;
+  /** Out of time on one board for everyone: who passes all the same (nobody, unless a game says). */
+  passers?(s: S): readonly string[];
   /** Something's still moving: the answer waits for it. */
   busy?(s: S): boolean;
   /** How many moves the answer has, and one of them made. */
@@ -128,18 +131,28 @@ export const boardOf = (s: BankRun): string | undefined => current(s.turns);
 export const nextOf = (s: BankRun): string | undefined =>
   s.together ? undefined : s.turns.order[s.turns.at + 1];
 
-export function finishBoard<S extends BankRun>(s: S, passed: boolean): S {
+export function finishBoard<S extends BankRun>(
+  s: S,
+  passed: boolean,
+  passers: readonly string[] = [],
+): S {
   const who = s.together ? s.turns.order : [boardOf(s)!];
   return {
     ...s,
     done: true,
     doneAt: s.time,
-    passed: { ...s.passed, ...Object.fromEntries(who.map((id) => [id, passed])) },
+    passed: {
+      ...s.passed,
+      ...Object.fromEntries(who.map((id) => [id, passed || passers.includes(id)])),
+    },
   };
 }
 
 /** Whether the board that's up (or has just been) was solved. */
-export const solvedIt = (s: BankRun): boolean => s.passed[boardOf(s) ?? ''] === true;
+export const solvedIt = (s: BankRun): boolean =>
+  s.together
+    ? s.turns.order.every((id) => s.passed[id] === true)
+    : s.passed[boardOf(s) ?? ''] === true;
 
 function nextBoard<S extends BankRun>(s: S, rules: BankRules<S>): S {
   if (s.together) {
@@ -161,7 +174,7 @@ function playAnswer<S extends BankRun>(s0: S, dt: number, rules: BankRules<S>): 
   if (a.until !== null) return s.time >= a.until ? nextBoard(s, rules) : s;
   if (s.time < a.next || rules.busy?.(s)) return s;
   const steps = rules.steps(s);
-  if (a.step < steps) {
+  if (a.step < steps && !rules.solved(s)) {
     s = rules.step(s, a.step);
     return {
       ...s,
@@ -191,7 +204,7 @@ export function tickBank<S extends BankRun>(s0: S, dt: number, rules: BankRules<
   }
   const on = rules.play({ ...s, clock: Math.max(0, s.clock - dt) }, dt);
   if (rules.solved(on)) return finishBoard(on, true);
-  return on.clock <= 0 ? finishBoard(on, false) : on;
+  return on.clock <= 0 ? finishBoard(on, false, rules.passers?.(on)) : on;
 }
 
 export const bankResult = (s: BankRun): MinigameResult =>

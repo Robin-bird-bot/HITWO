@@ -2546,6 +2546,36 @@ export const TUMBLE_BOX: MinigameInfo = {
   settings: [TIER, HIKERS],
 };
 
+const WF98 = BALANCE.minigames.waterFilter;
+
+/** Water Filter (98-new-games.md, section 4). */
+export const WATER_FILTER: MinigameInfo = {
+  id: 'waterFilter',
+  name: 'Water Filter',
+  baseGame: 'Water sort',
+  category: 'puzzle',
+  // One table: whoever has the device pours.
+  coop: 'together',
+  online: 'puzzle',
+  description: 'Pour the mixed water back into everyone’s own canteens.',
+  status: 'ready',
+  lineUp: true,
+  settings: [
+    TIER,
+    HIKERS,
+    autoRange(
+      'colors',
+      'Colors',
+      3,
+      WF98.mostColors,
+      WF98.tiers[1].colors,
+      '',
+      1,
+      byTier((t) => WF98.tiers[t].colors),
+    ),
+  ],
+};
+
 const HDK = B.hikerDice;
 
 /**
@@ -2814,6 +2844,7 @@ export const MINIGAMES: readonly MinigameInfo[] = [
   LEAF_RAKER,
   SUN_SPARK,
   TUMBLE_BOX,
+  WATER_FILTER,
 ];
 
 /**

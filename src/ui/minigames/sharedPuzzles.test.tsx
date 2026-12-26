@@ -14,6 +14,7 @@ import { PicturePuzzle } from './picturePuzzle/PicturePuzzle';
 import type { PuzzleRunProps } from './puzzleProps';
 import { SunSpark } from './sunSpark/SunSpark';
 import { TumbleBox } from './tumbleBox/TumbleBox';
+import { WaterFilter } from './waterFilter/WaterFilter';
 import { Safari } from './quick/Safari';
 import { RememberPath } from './rememberPath/RememberPath';
 import { FakeSigns } from './signsTrails/FakeSigns';
@@ -54,6 +55,7 @@ const GAMES: [string, ComponentType<PuzzleRunProps>, MinigameSettings][] = [
   ['packItUp', PackItUp, {}],
   ['sunSpark', SunSpark, {}],
   ['tumbleBox', TumbleBox, {}],
+  ['waterFilter', WaterFilter, {}],
 ];
 
 describe('a puzzle on every screen', () => {
