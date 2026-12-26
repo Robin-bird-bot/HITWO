@@ -133,6 +133,14 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
     </>
   ),
 
+  // The sun, and its beam off a mirror (Sun Spark).
+  sunSpark: (
+    <>
+      <circle cx="6" cy="8" r="3" />
+      <path d="M6 1v2M6 13v2M1 8h1M2 4l1 1M2 12l1-1M10 8h8M14 4l7 7M18 8v13" />
+    </>
+  ),
+
   // A key (Creepy Ranger Station).
   creepyStation: (
     <>

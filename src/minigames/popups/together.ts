@@ -95,6 +95,8 @@ export const TOGETHER_WORDS: Readonly<Record<string, OnlineWords>> = {
   picturePuzzle: { line: HOLD, turns: true },
   crackedPots: { line: HOLD, turns: true },
   packItUp: { line: HOLD, turns: true },
+  // One board, one result (98-new-games.md, section 8). The line and the swap are Claude's.
+  sunSpark: { line: HOLD, swap: [' A new board for each hiker.', ' It’s one board for everyone.'] },
   minefield: { line: 'Turns go round the players, one square each.', turns: true },
   safari: { line: 'The questions go round the players.' },
 };

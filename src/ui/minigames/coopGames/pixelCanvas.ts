@@ -106,3 +106,27 @@ export function stamp(
   }
   c.drawImage(pic.canvas, Math.round(x), Math.round(y));
 }
+
+/**
+ * A pixel shape in a box: the pixels where `inside(u, v)` holds (−1 to 1
+ * across and down), with an outline round them.
+ */
+export function shape(
+  c: Paint,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  inside: (u: number, v: number) => boolean,
+  fill: string,
+  outline?: string,
+): void {
+  const at = (i: number, j: number) =>
+    i >= 0 && i < w && j >= 0 && j < h && inside(((i + 0.5) / w) * 2 - 1, ((j + 0.5) / h) * 2 - 1);
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      if (!at(i, j)) continue;
+      const edge = outline && (!at(i - 1, j) || !at(i + 1, j) || !at(i, j - 1) || !at(i, j + 1));
+      px(c, x + i, y + j, 1, 1, edge ? outline : fill);
+    }
+}

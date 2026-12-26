@@ -5615,8 +5615,7 @@ export const BALANCE = {
    * (about [0.6]). A `time` minigame's parts (section 7.3): each rounded to
    * `partRoundSec` ([0.5] s) and at least `minPartSec` ([5] s).
    * `turnWaits`: a turn whose hikers have all acted waits for the big
-   * DONE · {NEXT}'S TURN (97-co-op-changes.md, section 3.1). TODO(wyatt):
-   * false passes the turn on by itself, as it did before.
+   * DONE · {NEXT}'S TURN (97-co-op-changes.md, section 3.1; Wyatt kept it).
    */
   coop: {
     turnWaits: true as boolean,
@@ -11979,6 +11978,150 @@ export const BALANCE = {
         /** The freed board stays before the next hiker's jam. TODO(wyatt): [2] s. */
         holdSec: 2,
       },
+    },
+
+    /**
+     * What the four puzzle-bank games of 98-new-games.md (section 1) share:
+     * Sun Spark, Tumble Box, Water Filter and Clear the Trail.
+     *
+     * - `boards`: how many boards each tier's bank has, for each setup.
+     *   TODO(wyatt): [12].
+     * - `passSec`: how long a solved board stays before the next hiker's.
+     *   TODO(wyatt): [1.6] s.
+     * - `answer`: after a fail, as Logjam's (83, section 3.2): what went wrong
+     *   shows, the board goes back to its start, its answer plays a move at a
+     *   time (all of them within `maxSec`), and the solved board stays.
+     *   TODO(wyatt): [1], [0.5], [0.45], [9] and [2] s.
+     */
+    bank: {
+      boards: 12,
+      passSec: 1.6,
+      answer: { showFailSec: 1, resetSec: 0.5, moveSec: 0.45, maxSec: 9, holdSec: 2 },
+    },
+
+    /**
+     * Sun Spark (98-new-games.md, section 2): bounce the sun onto the tinder.
+     * tools/sun-spark/gen.mjs reads these to build the bank (puzzles.ts).
+     *
+     * By tier (section 2.4): the board's size, how many mirrors and how many
+     * of them are bolted (from–to), packs and logs, rocks (from–to), the
+     * prism, whether the glass moves, clouds, fires, the quickest answer's
+     * moves (from–to) and the clock. `away`: how far a piece can start from
+     * where it's needed. TODO(wyatt): every number in the table; packs, rocks
+     * and `away` are Claude's.
+     */
+    sunSpark: {
+      tiers: {
+        1: {
+          board: [6, 5],
+          mirrors: 2,
+          bolted: [0, 0],
+          packs: [0, 0],
+          rocks: [2, 4],
+          prism: false,
+          glassMoves: false,
+          clouds: 0,
+          fires: 1,
+          moves: [2, 4],
+          away: 2,
+          sec: 50,
+        },
+        2: {
+          board: [7, 6],
+          mirrors: 3,
+          bolted: [0, 0],
+          packs: [2, 3],
+          rocks: [3, 5],
+          prism: false,
+          glassMoves: false,
+          clouds: 0,
+          fires: 1,
+          moves: [4, 7],
+          away: 3,
+          sec: 60,
+        },
+        3: {
+          board: [9, 7],
+          mirrors: 4,
+          bolted: [1, 2],
+          packs: [1, 2],
+          rocks: [6, 9],
+          prism: true,
+          glassMoves: false,
+          clouds: 0,
+          fires: 2,
+          moves: [6, 10],
+          away: 4,
+          sec: 75,
+        },
+        4: {
+          board: [9, 7],
+          mirrors: 4,
+          bolted: [1, 2],
+          packs: [2, 3],
+          rocks: [10, 14],
+          prism: true,
+          glassMoves: true,
+          clouds: 0,
+          fires: 2,
+          moves: [8, 13],
+          away: 5,
+          sec: 90,
+        },
+        5: {
+          board: [10, 7],
+          mirrors: 4,
+          bolted: [1, 2],
+          packs: [2, 3],
+          rocks: [10, 14],
+          prism: true,
+          glassMoves: true,
+          clouds: 2,
+          fires: 2,
+          moves: [10, 16],
+          away: 6,
+          sec: 100,
+        },
+      } as Readonly<
+        Record<
+          MgTier,
+          {
+            board: readonly [number, number];
+            mirrors: number;
+            bolted: readonly [number, number];
+            packs: readonly [number, number];
+            rocks: readonly [number, number];
+            prism: boolean;
+            glassMoves: boolean;
+            clouds: number;
+            fires: number;
+            moves: readonly [number, number];
+            away: number;
+            sec: number;
+          }
+        >
+      >,
+      /** Hot sun on the tinder this long, unbroken, and it lights. TODO(wyatt): [1.5] s. */
+      catchSec: 1.5,
+      /** A cloud drifts a square in this long. TODO(wyatt): [2.5] s. */
+      cloudSec: 2.5,
+      /**
+       * Tier V's clouds never keep the sun off a finished answer longer than
+       * this, whenever it's finished (Claude's call). TODO(wyatt): [8] s.
+       */
+      cloudWaitSec: 8,
+      /** The middle of a mirror's square, as a share of its side: a click there flips it. TODO(wyatt): [36]%. */
+      middle: 0.36,
+      /** The sun sets: the screen dims over the last of the clock. TODO(wyatt): [5] s. */
+      duskSec: 5,
+      /** Prepare: LONGER DAY. TODO(wyatt): +[15] s. */
+      foodSec: 15,
+      /** Prepare: A HINT flashes the answer's first move this long, or until something moves. TODO(wyatt): [4] s. */
+      hintSec: 4,
+      /** Online: a piece under another player's pointer is theirs until it's been still this long. TODO(wyatt): [4] s. */
+      holdSec: 4,
+      /** The bot makes a move this often. TODO(wyatt): [0.8] s. */
+      botSec: 0.8,
     },
 
     /**

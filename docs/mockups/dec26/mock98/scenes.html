@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>@font-face { font-family: 'EditUndo'; src: url('../../dec24/coop-prototype/fonts/edit-undo.ttf') format('truetype'); font-display: block; }</style></head>
+<body><canvas id="cv"></canvas>
+<script src="../../dec24/coop-prototype/src/common.js"></script>
+<script src="../../dec24/coop-prototype/src/sort.js"></script>
+<script src="../../dec24/coop-prototype/src/tent.js"></script>
+<script src="../../dec24/coop-prototype/src/mockups.js"></script>
+<script src="mockups2.js"></script>
+<script>
+// Each game's scene at 320 x 240, without the mock-up's labels (for the stand-in posters).
+const realStage = stage;
+let caught = [];
+stage = function (cv, panels, k, side) { caught = panels.map((p) => p.sc); return realStage(cv, panels.map((p) => ({ ...p, tags: [] })), k, side); };
+document.fonts.load('16px EditUndo').then(() => {
+  const out = {};
+  const games = { 'sun-spark': mockSunSpark, 'tumble-box': mockTumble, 'water-filter': mockWater, 'clear-the-trail': mockClear, 'tlc-needed': mockTLC, 'bear-breakfast': mockBearBreakfast };
+  for (const [name, fn] of Object.entries(games)) { fn(document.getElementById('cv')); out[name] = caught[0].toDataURL('image/png'); }
+  window.__scenes = out;
+  document.body.dataset.done = '1';
+});
+</script></body></html>

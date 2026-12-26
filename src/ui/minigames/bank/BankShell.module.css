@@ -1,0 +1,90 @@
+/* The puzzle games' screen (98-new-games.md), in scene units (320 × 240). */
+
+.count {
+  margin-right: 3px;
+  white-space: nowrap;
+}
+
+/* The board's picture, a pixel a scene unit. */
+.board {
+  position: absolute;
+  inset: 0;
+  width: 320px;
+  height: 240px;
+  image-rendering: pixelated;
+}
+
+.foot {
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  top: 225px;
+  display: flex;
+  gap: 3px;
+}
+
+.foot > * {
+  flex: 1 1 auto;
+  gap: 3.5px;
+  height: 11px;
+  padding: 0 6px;
+  font-size: 5px;
+  letter-spacing: 0;
+}
+
+.foot > button {
+  flex: 0 0 auto;
+  min-width: 46px;
+}
+
+.foot > [data-lit] {
+  border-color: #f4f8dc;
+}
+
+.foot i {
+  flex: none;
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+/* HERE'S HOW, over the board's top edge while the answer plays. */
+.note {
+  position: absolute;
+  left: 50%;
+  top: 22px;
+  z-index: 5;
+  height: 11px;
+  padding: 0 8px;
+  font-size: 5.5px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.end {
+  position: absolute;
+  left: 50%;
+  top: 104px;
+  z-index: 6;
+  padding: 7px 14px;
+  font-size: 10px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* A word over something on the board: LIT!, OUCH. */
+.tag {
+  position: absolute;
+  z-index: 4;
+  padding: 1.5px 3px 1px;
+  border-radius: 1px;
+  background: #d3dfaf;
+  color: #1d2918;
+  font-family: var(--font-pixel);
+  font-size: 6px;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+}

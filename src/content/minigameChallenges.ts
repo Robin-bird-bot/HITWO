@@ -926,6 +926,17 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
     penaltyText: 'If failed: lose {x} Energy.',
     text: 'The ranger wants the trail cleared. Rake every leaf onto the tarp.',
   }),
+
+  // ── December 26 (98-new-games.md, section 10; the words are 98-game-text.md's, section 7) ──
+  mg({
+    name: 'Sun Spark',
+    from: 1,
+    nodes: [M, F],
+    game: { game: 'sunSpark' },
+    penalty: [P.energy],
+    penaltyText: 'If the fire isn’t lit: lose {x} Energy.',
+    text: 'The matches got wet. Bounce the sun through the magnifying glass to light the fire.',
+  }),
 ];
 
 /** The Woods Monster's card (53-dec-7-fixes-games-and-dodge-weather.md, section 17). */

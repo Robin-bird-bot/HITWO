@@ -103,6 +103,7 @@ export const NO_LIVES: Readonly<Record<string, string>> = {
   sketchyBridge: 'the bridge weakens: nothing is counted',
   squirrelTheft: 'nuts are thrown, not lives',
   packItUp: TIMED,
+  sunSpark: TIMED,
   spookyGhost: 'sanity drains with time, not hearts',
   wrongTurn: TIMED,
   fallenBranch: TIMED,

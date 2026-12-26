@@ -206,6 +206,7 @@ describe('the minigame list', () => {
           ['Pack It Up', 'ready'],
           ['Snagged Pack', 'ready'],
           ['Logjam', 'ready'],
+          ['Sun Spark', 'ready'],
         ],
       ],
       [

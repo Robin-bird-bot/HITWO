@@ -12,6 +12,7 @@ import { OnlinePlay, type OnlinePlayContext } from './onlinePlay';
 import { PackItUp } from './packItUp/PackItUp';
 import { PicturePuzzle } from './picturePuzzle/PicturePuzzle';
 import type { PuzzleRunProps } from './puzzleProps';
+import { SunSpark } from './sunSpark/SunSpark';
 import { Safari } from './quick/Safari';
 import { RememberPath } from './rememberPath/RememberPath';
 import { FakeSigns } from './signsTrails/FakeSigns';
@@ -50,6 +51,7 @@ const GAMES: [string, ComponentType<PuzzleRunProps>, MinigameSettings][] = [
   ['picturePuzzle', PicturePuzzle, {}],
   ['crackedPots', CrackedPots, {}],
   ['packItUp', PackItUp, {}],
+  ['sunSpark', SunSpark, {}],
 ];
 
 describe('a puzzle on every screen', () => {

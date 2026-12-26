@@ -14,7 +14,7 @@ describe('88 sections 2 to 6: each game’s way', () => {
     expect(ways('live')).toHaveLength(13);
     expect(ways('hostWorld')).toHaveLength(8);
     expect(ways('watch').sort()).toEqual(['crossroads', 'findPath', 'thinIce']);
-    expect(ways('puzzle')).toHaveLength(12);
+    expect(ways('puzzle')).toHaveLength(13);
     expect(ways('side')).toContain('rockClimb');
   });
 

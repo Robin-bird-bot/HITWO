@@ -184,6 +184,23 @@ export function phrases(text: string): Phrase[] {
 export const rulesOf = (...lines: (RuleLine | null | false | undefined)[]): RuleLine[] =>
   lines.filter((l): l is RuleLine => !!l).slice(0, P.ruleLines);
 
+/**
+ * Rule lines for a game with more than fit: the ones at `spare` (places in the
+ * list) go, the first of them first, until at most [4] are left.
+ */
+export function rulesThatFit(
+  lines: readonly (RuleLine | false)[],
+  spare: readonly number[],
+): RuleLine[] {
+  const kept = lines.map((l, i) => ({ l, i })).filter((x) => x.l);
+  for (const i of spare) {
+    if (kept.length <= P.ruleLines) break;
+    const at = kept.findIndex((x) => x.i === i);
+    if (at >= 0) kept.splice(at, 1);
+  }
+  return rulesOf(...kept.map((x) => x.l));
+}
+
 /** "1 hiker", "3 hikers". */
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 

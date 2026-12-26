@@ -82,6 +82,7 @@ import { MapCompass } from './coopGames/mapCompass/MapCompass';
 import { SortResource } from './coopGames/sortResource/SortResource';
 import { Corral } from './corral/Corral';
 import { Logjam } from './logjam/Logjam';
+import { SunSpark } from './sunSpark/SunSpark';
 import type { PuzzleRunProps } from './puzzleProps';
 import { RememberPath } from './rememberPath/RememberPath';
 import { StillFrame } from './StillFrame';
@@ -169,6 +170,8 @@ export const PUZZLES: Readonly<Record<string, ComponentType<PuzzleRunProps>>> = 
   roccoShellGame: RoccoShellGame,
   snakeSlots: SnakeSlots,
   resourceMemory: ResourceMemory,
+  // The December 26 games (98-new-games.md).
+  sunSpark: SunSpark,
 };
 
 /**
@@ -734,6 +737,14 @@ function LogjamStill({ settings, hikers }: MinigamePreviewProps) {
   );
 }
 
+function SunSparkStill({ settings, hikers }: MinigamePreviewProps) {
+  return (
+    <StillFrame>
+      <SunSpark settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
+}
+
 /** Still frames of the games, each in its `StillFrame` (the Gallery and the testing tab). */
 export const PREVIEWS: Readonly<Record<string, ComponentType<MinigamePreviewProps>>> = {
   traildle: TraildleStill,
@@ -810,4 +821,5 @@ export const PREVIEWS: Readonly<Record<string, ComponentType<MinigamePreviewProp
   roccoShellGame: RoccoShellGameStill,
   snakeSlots: SnakeSlotsStill,
   resourceMemory: ResourceMemoryStill,
+  sunSpark: SunSparkStill,
 };
