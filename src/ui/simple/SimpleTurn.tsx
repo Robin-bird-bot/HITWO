@@ -10,6 +10,7 @@ import { BALANCE } from '../../config/balance';
 import { abilitiesFor, type Action, type GameState, type Hiker, type HikerId } from '../../engine';
 import { Icon } from '../icons/Icon';
 import { TraitButtons } from '../traits/TraitButtons';
+import { TradeButton } from '../trade/TradeButton';
 import { nothingToDoReason, type ActionId } from '../panels/hikerInfo';
 import { simpleActionsFor } from '../panels/actionLists';
 import { Panel } from '../panels/Panel';
@@ -156,6 +157,7 @@ export const SimpleTurn = memo(function SimpleTurn({
         aside={<span>{PHASE_NAME[state.phase]}</span>}
       >
         <div className={styles.scroll}>
+          <TradeButton hikerId={hiker.id} />
           {hiker.status === 'active' && (
             <TraitButtons
               state={state}

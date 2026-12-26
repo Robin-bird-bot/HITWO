@@ -358,6 +358,8 @@ const ACTORS: Record<Action['type'], Actors> = {
     const from = s.hikers.find((h) => h.id === a.fromId);
     return [from?.status === 'passedOut' ? a.toId : a.fromId];
   },
+  // A trade: whoever says yes to it (97, section 5).
+  swap: byHiker,
   returnToNature: byHiker,
   tactical: party,
   abandon: byHiker,

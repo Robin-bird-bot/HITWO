@@ -181,8 +181,8 @@ describe('bad shapes and unknown kinds', () => {
 });
 
 describe('the version', () => {
-  it('is 17 (watching a practice), and only the same version matches', () => {
-    expect(PROTOCOL_VERSION).toBe(17);
+  it('is 18 (trades between players), and only the same version matches', () => {
+    expect(PROTOCOL_VERSION).toBe(18);
     expect(sameVersion(PROTOCOL_VERSION)).toBe(true);
     expect(sameVersion(PROTOCOL_VERSION + 1)).toBe(false);
     expect(sameVersion(0)).toBe(false);

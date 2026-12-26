@@ -7,6 +7,7 @@ import { fixtureGame, fixtureHiker, place, run, toNight } from '../../engine/tes
 import { gainResources } from '../../engine/effects';
 import { enterTile } from '../../engine/actions/common';
 import { pushEvent } from '../../engine/log';
+import type { TradeSide } from '../../engine/types';
 import { stormMorning } from '../../engine/storm';
 import { describeLog, signed } from './describeLog';
 import { withRetiredCards } from '../../engine/test/retiredChallenges';
@@ -58,6 +59,31 @@ describe('trail log sentences', () => {
       'Ash tended the land (Abundance 3 → 5, −1 Energy).',
       'Ash gave Wood to Birch.',
       'Ash returned Wood to nature (+1 Abundance).',
+    ]);
+  });
+
+  it('describe a trade in one line, whichever way it goes', () => {
+    const s = fixtureGame({ coop: { order: 'normal', owners: [0, 1, 0, 0] } });
+    s.hikers[0]!.inventory.resources = { wood: 3 };
+    s.hikers[1]!.inventory.bag = [{ uid: 'b', itemId: 'bandages' }];
+    const swap = (gives: TradeSide, gets: TradeSide): Action => ({
+      type: 'swap',
+      hikerId: 'ash',
+      withId: 'birch',
+      gives,
+      gets,
+    });
+    const none = { items: [], resources: {} };
+    const after = run(
+      s,
+      swap({ items: [], resources: { wood: 2 } }, { items: ['b'], resources: {} }),
+      swap({ items: ['b'], resources: { wood: 1 } }, none),
+      swap(none, { items: ['b'], resources: {} }),
+    );
+    expect(texts(after)).toEqual([
+      'Ash traded 2 Wood to Birch for Bandages.',
+      'Ash gave Bandages and 1 Wood to Birch.',
+      'Birch gave Bandages to Ash.',
     ]);
   });
 

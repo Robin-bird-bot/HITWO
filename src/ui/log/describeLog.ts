@@ -124,6 +124,13 @@ const SPECIAL_NAME: Record<StationSpecialId, string> = {
   scoutReport: 'the Scout Report',
 };
 
+/** What one side of a trade handed over: "Trail Mix and 2 Wood", or nothing. */
+export const tradeWords = (side: Extract<GameEvent, { kind: 'swap' }>['gives']): string =>
+  listNames([
+    ...side.items.map((id) => ITEMS[id]?.name ?? 'an item'),
+    ...Object.entries(side.resources).map(([r, n]) => `${n} ${resourceName(r)}`),
+  ]);
+
 /** "1 food card", "Trail Mix and 2 Wood", "2 Energy". */
 export function describePaid(paid: ChallengePaid): string {
   const parts: string[] = [];
@@ -252,6 +259,21 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
           text: e.taken
             ? `${name(e.toId)} took ${what} from ${name(e.fromId)}.`
             : `${name(e.fromId)} gave ${what} to ${name(e.toId)}.`,
+          tone: 'scavenge',
+        });
+        break;
+      }
+      // A trade (97, section 5): "Finn traded 3 Wood to Ellie for Trail Mix and 2 Fish."
+      case 'swap': {
+        const [gave, got] = [tradeWords(e.gives), tradeWords(e.gets)];
+        const [from, to] = [name(e.fromId), name(e.toId)];
+        lines.push({
+          id: e.id,
+          text: !got
+            ? `${from} gave ${gave} to ${to}.`
+            : !gave
+              ? `${to} gave ${got} to ${from}.`
+              : `${from} traded ${gave} to ${to} for ${got}.`,
           tone: 'scavenge',
         });
         break;

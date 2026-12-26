@@ -1,0 +1,34 @@
+/* TRADE on another player's hiker (97-co-op-changes.md, section 5.1). */
+.button {
+  /* Over the wash on a hiker who isn't up in pass and play (PartyFrames, 3). */
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 38px;
+  /* The bag's and the details' first line, under it. */
+  margin-bottom: 8px;
+  padding: 0 12px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--gold);
+  color: var(--ink);
+  font-family: var(--font-pixel);
+  font-size: 15px;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.button:disabled {
+  background: var(--paper-2);
+  color: var(--ink-3);
+  cursor: default;
+}

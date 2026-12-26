@@ -73,7 +73,7 @@ export function BagDemo({ phone }: DemoProps) {
         else if (d.kind === 'give') {
           const from = p.kind === 'item' ? demoHiker(state, p.hikerId).name : 'Wyatt';
           run(d.action, `${from} gave ${demoHiker(state, id).name} the ${nameOf(p)}.`);
-        } else run(d.action, `Ate a bite of ${nameOf(p)}.`);
+        } else if (d.kind !== 'trade') run(d.action, `Ate a bite of ${nameOf(p)}.`);
       },
     },
   };

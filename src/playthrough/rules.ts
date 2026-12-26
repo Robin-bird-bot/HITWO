@@ -42,7 +42,16 @@ export const newEvents = (before: GameState, after: GameState): GameEvent[] =>
   after.log.filter((e) => e.id >= before.nextEventId);
 
 /** The log's own ways of saying an item only changed hands or places. */
-const STILL_HERE = new Set(['dressed', 'give', 'pickedUp', 'gained', 'item', 'found', 'crafted']);
+const STILL_HERE = new Set([
+  'dressed',
+  'give',
+  'swap',
+  'pickedUp',
+  'gained',
+  'item',
+  'found',
+  'crafted',
+]);
 
 function itemRules(before: GameState, after: GameState): string[] {
   const out: string[] = [];

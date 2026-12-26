@@ -4,7 +4,7 @@
  * bring a hiker, votes, who's still reading, a lost connection, and leaving.
  * The planning goes on around the small ones; only a lost host stops the hike.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { sfx } from '../../../audio/engine';
 import { BALANCE } from '../../../config/balance';
 import { playerColor } from '../../../content/playerColors';
@@ -32,8 +32,8 @@ interface Shown extends OnlineToast {
   key: number;
 }
 
-/** Actions every device sends for itself, where only the first counts. */
-const QUIET_REFUSALS: ReadonlySet<Action['type']> = new Set(['foundPlace', 'rollLevel']);
+/** Actions every device sends for itself, where only the first counts; a trade says its own (97, section 5.3). */
+const QUIET_REFUSALS: ReadonlySet<Action['type']> = new Set(['foundPlace', 'rollLevel', 'swap']);
 
 /** The toasts on screen: what the others did, and what the host said. */
 function useOnlineToasts(onNote: (text: string) => void): Shown[] {
@@ -127,6 +127,7 @@ export function OnlineLayer({
   frameStrip,
   game,
   phone,
+  trade,
 }: {
   state: GameState;
   /** Sends an action (87, section 5.2). */
@@ -146,6 +147,8 @@ export function OnlineLayer({
   /** A minigame is up: its pop-up, the game or its end screen. */
   game: boolean;
   phone: boolean;
+  /** Trades that are waiting (97, section 5.3): with the requests. */
+  trade?: ReactNode;
 }) {
   const toasts = useOnlineToasts(onNote);
   const hostUp = useHostUp();
@@ -258,6 +261,7 @@ export function OnlineLayer({
             onAnswer={(yes) => send({ type: 'answerRequest', hikerId: asked, yes })}
           />
         )}
+        {!quiet && trade}
       </div>
       <div className={styles.toasts} aria-live="polite">
         {toasts.map((t) => (

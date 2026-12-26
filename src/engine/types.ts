@@ -1556,6 +1556,12 @@ export type RngState = [number, number, number, number];
 
 // ── Actions ────────────────────────────────────────────────────────────────
 
+/** What one hiker hands over in a trade (97, section 5): bag items by uid, and resources. */
+export interface TradeSide {
+  items: string[];
+  resources: Partial<Record<ResourceId, number>>;
+}
+
 export type Action =
   | { type: 'move'; hikerId: HikerId; toTileId: TileId }
   /** `ride`: a SLEIGH RIDE, 2 lines at once (Sleigh Puller IV; 85, section 5.1). */
@@ -1599,6 +1605,19 @@ export type Action =
       resource?: ResourceId;
       itemUid?: string;
       count?: number;
+    }
+  /**
+   * Co-op (97, section 5): a trade another player offered, both ways at once.
+   * `hikerId` is whose player says yes. `tradeId`: which offer, for the
+   * players' screens. (`trade` is the Traveling Trader's.)
+   */
+  | {
+      type: 'swap';
+      hikerId: HikerId;
+      withId: HikerId;
+      gives: TradeSide;
+      gets: TradeSide;
+      tradeId?: string;
     }
   /** A free action: puts a resource back, +1 Abundance each (`count` of them: Shift-drag). */
   | { type: 'returnToNature'; hikerId: HikerId; resource: ResourceId; count?: number }
@@ -2351,6 +2370,14 @@ export type GameEventBody =
       count?: number;
       /** Taken from a passed-out hiker, rather than given. */
       taken?: true;
+    }
+  /** A trade between two players' hikers (97, section 5): what `fromId` gave, and what they got. */
+  | {
+      kind: 'swap';
+      fromId: HikerId;
+      toId: HikerId;
+      gives: { items: ItemId[]; resources: Partial<Record<ResourceId, number>> };
+      gets: { items: ItemId[]; resources: Partial<Record<ResourceId, number>> };
     }
   | {
       kind: 'returned';

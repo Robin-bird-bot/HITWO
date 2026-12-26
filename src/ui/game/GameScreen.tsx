@@ -327,6 +327,10 @@ import { frameChips, myGo, useFrame, useHikeMgRoom } from '../online/hike/mgFram
 import { usePracticing } from '../online/hike/practicing';
 import { OnlineMinigame } from '../online/hike/OnlineMinigame';
 import { OnlineLayer } from '../online/hike/OnlineLayer';
+import { TradeBits } from '../trade/TradeBits';
+import { TradeWindow } from '../trade/TradeWindow';
+import { TradeWaysContext } from '../trade/tradeWays';
+import { useTrades } from '../trade/useTrades';
 import { PlanArrows } from '../online/hike/PlanArrows';
 import { useReads } from '../online/hike/reads';
 import { onlineStore, useAway, useHostUp, useIsHost } from '../online/onlineStore';
@@ -399,6 +403,7 @@ const CHECKED_ACTIONS = new Set<Action['type']>([
   'tend',
   'eat',
   'give',
+  'swap',
   'useAbility',
   'useItem',
   'putOn',
@@ -1533,6 +1538,14 @@ export function GameScreen({
       select(d.payload.hikerId);
     } else if (d) setPendingTile(null);
   };
+  // ── Trades between players (97-co-op-changes.md, section 5) ──
+  const trades = useTrades({
+    state,
+    on: !!state.coop && !isHikeOver(state) && !state.challenge && !camp && !loadingBiome,
+    selectedId: selected?.id ?? null,
+    dispatch: (a) => dispatch(a),
+    onNote: setNote,
+  });
   // ── Dragging pack things (Nov 14 update) ──
   const packItem = (p: DragPayload) =>
     p.kind === 'item'
@@ -1605,7 +1618,9 @@ export function GameScreen({
     if (!d || !id) return;
     // No questions: given, eaten or opened at once; or the frame says why not.
     if (d.kind === 'no') frameNote(id, d.why);
-    else {
+    else if (d.kind === 'trade') {
+      if ('hikerId' in p) trades.ways.open(p.hikerId, { mine: id, thing: d.thing });
+    } else {
       const { name } = describe(p);
       dispatch(d.action, {
         then: () => {
@@ -1991,6 +2006,7 @@ export function GameScreen({
     !!camp ||
     !!loadingBiome ||
     !!state.station ||
+    !!trades.view ||
     busyBesidesAsk;
   // The wheel's spot: the selected hiker's tile, on the stage (FollowCamera keeps it there mid-pan).
   const wheelTile = selected ? centerOf(selected.tileId) : null;
@@ -2612,1456 +2628,1478 @@ export function GameScreen({
         <TraitViewContext.Provider value={traitView}>
           <PreviewLayer>
             <DragLayer onDragChange={onDragChange}>
-              <ItemDropsContext.Provider value={itemDrops}>
-                {mapStyle === 'classic' && (
-                  <Backdrop
-                    phase={state.phase}
-                    biome={section.biome}
-                    scrollY={scrollAbove(camera, bounds)}
-                    faded={routes}
-                    area={areaShown(state)}
-                  />
-                )}
-                <MapView
-                  store={cameraStore}
-                  paused={mapCovered}
-                  hidden={cover.hidden}
-                  section={section}
-                  hikers={hikers}
-                  {...(notUpIds.size ? { notUp: notUpIds } : {})}
-                  targets={targets}
-                  routes={routes}
-                  geo={geo}
-                  mapStyle={mapStyle}
-                  table={mapStyle === 'illustrated'}
-                  snowing={state.weather.today === 'snow'}
-                  {...(weatherOn
-                    ? {
-                        weather: {
-                          kind: weatherKind,
-                          palette: paletteFor(section.biome),
-                          level: weatherEffects,
-                          reduced: reduceMotion,
-                          paused: mapCovered,
-                        },
-                      }
-                    : {})}
-                  night={state.phase === 'night'}
-                  {...(state.phase === 'night'
-                    ? { lanterns: lanternHolders(state.hikers, state.log), nightLight }
-                    : {})}
-                  {...(areas.length ? { areas } : {})}
-                  {...(smog ? { smog } : {})}
-                  {...(state.storm
-                    ? {
-                        storm: {
-                          key: state.sectionIndex,
-                          row: state.storm.row,
-                          tomorrow: stormTomorrow(state),
-                        },
-                      }
-                    : {})}
-                  {...(water
-                    ? {
-                        water: {
-                          model: water.model,
-                          // Two crashes in a row on this challenge: off until it's played (68, section 5).
-                          level: heavyOff ? 'off' : weatherEffects,
-                          reduced: reduceMotion,
-                          wind: state.weather.today === 'wind',
-                          paused: mapCovered,
-                          reveal,
-                        },
-                        ...(water.rides.size
-                          ? { rideOf: (id: string) => water.rides.get(id) }
-                          : {}),
-                      }
-                    : {})}
-                  underlay={
-                    mapStyle === 'illustrated' && sheet ? (
-                      <>
-                        <Sheet rect={sheet} scale={landReq?.scale ?? 1} />
-                        {landReady && (
-                          <>
-                            <LandCanvas
-                              result={landReady}
-                              section={section}
-                              geo={geo}
-                              runSeed={lookSeed}
-                              sectionIndex={state.sectionIndex}
-                              grade={landGrade(state, routes, landReady, geo, dbg.grade, {
-                                shimmer: weatherOn
-                                  ? shimmerFor(weatherKind, weatherEffects, reduceMotion)
-                                  : 0,
-                              })}
-                              reduceMotion={reduceMotion}
-                              paused={mapCovered}
-                              onMask={onMask}
-                              onDrawn={() => setLandDrawn(landReq?.key ?? null)}
-                              debug={landDebugOf(dbg, wholeMap)}
-                            />
-                            {/* The Nightmare Lands on fire, more by area (56, section 11.4). */}
-                            {areas.length > 0 && (
-                              <AreaFire
-                                section={section}
-                                marks={areas}
-                                land={{
-                                  x0: landReady.x0,
-                                  y0: landReady.y0,
-                                  width: landReady.width,
-                                  height: landReady.height,
-                                  stamps: landReady.features.stamps,
-                                }}
-                                mask={reveal}
-                                reduced={reduceMotion}
-                                paused={mapCovered}
-                              />
-                            )}
-                            {(dbg.view === 'type' || dbg.view === 'height') && (
-                              <FieldView result={landReady} view={dbg.view} />
-                            )}
-                            {dbg.stampBoxes && <StampBoxes result={landReady} />}
-                          </>
-                        )}
-                        <Folds rect={sheet} />
-                      </>
-                    ) : undefined
-                  }
-                  {...(landReady ? { bridges: landReady.features.bridges } : {})}
-                  labels={
-                    mapStyle === 'illustrated' && sheet ? (
-                      <>
-                        {landReady && !routes && (
-                          <PlaceLabels places={landReady.features.places} shown={shown} />
-                        )}
-                        <MapCorners
-                          land={sheet.land}
-                          biome={section.biome}
-                          sectionIndex={state.sectionIndex}
-                          tier={section.tier}
-                          sub={areaCorner(state)}
-                        />
-                      </>
-                    ) : undefined
-                  }
-                  checkpoint={{
-                    number: state.sectionIndex + 1,
-                    summit: atLastSection(state) && !state.endless,
-                    // Endless's loop: its end starts the next (56, section 15).
-                    ...(state.endless && state.sectionIndex > 0
-                      ? { loop: state.endless.loop }
-                      : {}),
-                    ...(wants ? { wants } : {}),
-                  }}
-                  reachLabel={
-                    tactical
-                      ? 'See this tile'
-                      : toolMap && toolItem
-                        ? `Use the ${ITEMS[toolItem.itemId]?.name ?? 'tool'} here`
-                        : undefined
-                  }
-                  {...(selected && (mode.kind === 'walk' || mode.kind === 'moveAll')
-                    ? {
-                        costs: Object.fromEntries(
-                          targets
-                            .filter((t) => t.reason === null)
-                            .map((t) => [
-                              t.tileId,
-                              mode.kind === 'moveAll'
-                                ? dragCostText(state, selected, t.tileId, mode)
-                                : hikerDrag.costOn(selected.id, t.tileId),
-                            ]),
-                        ),
-                      }
-                    : {})}
-                  onGuessClick={(tileId) => setBinoculars({ tileId })}
-                  onTileClick={(tileId) => {
-                    if (phoneLayout) setMapTaps((n) => n + 1);
-                    return tactical
-                      ? dispatch({ type: 'tactical', hikerId: tactical.id, tileId })
-                      : abilityTile
-                        ? setAbilityTileId(tileId)
-                        : toolMap
-                          ? toolOn(tileId)
-                          : group.length > 1 && groupAsk?.kind === 'move'
-                            ? setGroupAsk({ kind: 'move', tileId })
-                            : mode.kind === 'walk' && selected
-                              ? walkTo(selected, tileId)
-                              : setPendingTile(tileId);
-                  }}
-                  onEmptyClick={() => {
-                    if (phoneLayout) setMapTaps((n) => n + 1);
-                    setWheelOpen(false);
-                    setAbilitiesOpen(false);
-                    if (group.length) clearGroup();
-                  }}
-                  order={order}
-                  fx={fx}
-                  checkpointLabelOnHover={simple}
-                  marks={marks}
-                  onRevealedClick={setRevealedOpen}
-                  {...waitingOf(state)}
-                  onWonderClick={setWonderOpen}
-                  onShopClick={setShopTile}
-                  shopTiles={shopTiles}
-                  {...(section.pool?.length ? { onInfoboardClick: openInfoboard } : {})}
-                  showPlaced={showPlaced}
-                  goggles={gogglesOn(state)}
-                  signs={signs}
-                  signHold={mainWindow || revealShows || !!passed}
-                  {...(beatenFlags
-                    ? {
-                        flags: {
-                          key: state.sectionIndex,
-                          ...beatenFlags,
-                          hold: mainWindow || revealShows || !!passed,
-                        },
-                      }
-                    : {})}
-                  selectedId={selected?.id ?? null}
-                  onSelectHiker={pickHikerNow}
-                  camera={camera}
-                  setCamera={setCamera}
-                  bounds={bounds}
-                  hikerDrag={hikerDrag}
-                  itemDrag={itemDrag}
-                  {...(online
-                    ? {
-                        overlay: (
-                          <PlanArrows state={state} section={section} onCancel={cancelPlan} />
-                        ),
-                      }
-                    : {})}
-                />
-                <div className={screen.panels} data-hidden={mainWindow || undefined}>
-                  {/* Not on the phone layout: CENTRE and the party strip do its job (70, section 3). */}
-                  {!phoneLayout && (
-                    <SideRail
-                      section={section}
-                      hikers={hikers}
-                      store={cameraStore}
-                      bounds={bounds}
-                      onJump={moveCamera}
+              <TradeWaysContext.Provider value={state.coop ? trades.ways : null}>
+                <ItemDropsContext.Provider value={itemDrops}>
+                  {mapStyle === 'classic' && (
+                    <Backdrop
+                      phase={state.phase}
+                      biome={section.biome}
+                      scrollY={scrollAbove(camera, bounds)}
+                      faded={routes}
+                      area={areaShown(state)}
                     />
                   )}
-                  {chosenStyle === 'illustrated' && land.status === 'drawing' && (
-                    <div className={illustrated.drawing} role="status">
-                      Drawing the map…
-                    </div>
-                  )}
-                  {chosenStyle === 'illustrated' && land.status === 'failed' && (
-                    <div key={landReq?.key} className={illustrated.toast} role="status">
-                      Using the classic map style for this section
-                    </div>
-                  )}
-                  {/* Drawn at last (97, section 1.2): it goes on by itself as the next phase starts. */}
-                  {chosenStyle === 'illustrated' && land.status === 'ready' && land.waiting && (
-                    <LandReadyNote onShow={() => showLand(landReq?.key)} at={toastAt} />
-                  )}
-                  {/* Going deeper (56, section 11.3): waits for the map to be seen. */}
-                  <AreaBanner
-                    event={lastBanner(state)}
-                    hold={windowOpen || !bigOk}
-                    {...(toastAt ? { top: toastAt.top } : {})}
-                  />
-
-                  {phoneLayout ? (
-                    // The hike laid out for a phone (70-phone-hike.md): in place of the HUD below.
-                    <PhoneHike
-                      state={state}
-                      simple={simple}
-                      selected={selected ?? null}
-                      stageWidth={phoneStageWidth}
-                      menu={{
-                        onTitle: onQuit,
-                        ...(debugOn ? { testing } : {}),
-                        ...(endHikeFromMenu ? { onEndHike: endHikeFromMenu } : {}),
-                        ...cashOutFromMenu,
-                        ...(customRules ? { rules: customRulesLines } : {}),
-                      }}
-                      party={{
-                        covered: windowOpen,
-                        state,
-                        selectedId: selected?.id ?? null,
-                        onSelect: pickHikerNow,
-                        order,
-                        picking,
-                        onPicking: onPickingNow,
-                        onAbandon: abandonFor,
-                        onInjure: setConfirmInjure,
-                        onUseTrait: focusTraitNow,
-                        onTrails: openTrailsNow,
-                        onToggleTrait: toggleTraitNow,
-                      }}
-                      turn={{
-                        wheel: wheelLook,
-                        focusAbility,
-                        state,
-                        note: turnNote,
-                        slot,
-                        activeAction,
-                        onAction: onActionNow,
-                        onAbility: onAbilityNow,
-                        onEndPhase: endPhaseNow,
-                        onPick: onPackPickNow,
-                        onFree: dispatchNow,
-                        onAbandon: abandonFor,
-                        onFeature: openShopHere,
-                        onInfoboard: openInfoboardNow,
-                        group,
-                        onUseTrait: traitHere,
-                        onToggleTrait: toggleTraitHere,
-                      }}
-                      tools={mapTools}
-                      onPartyLevel={() => setCamp({ step: 'picker', ending: false })}
-                      tracker={tracker}
-                      onTracker={() => setPerfectOpen(true)}
-                      mapTap={mapTaps}
-                      away={mainWindow && !stash && !pendingTile}
-                      wheelOpen={wheelLook && !!selected && !!wheelTile && !!wheelAt && showWheel}
-                      onTrial={setTrialOpen}
-                      centerOf={centerOf}
-                      next={
-                        view === 'map' && !camp
-                          ? {
-                              next: step,
-                              covered: windowOpen || !!loadingBiome,
-                              auto: moveOn,
-                              onPress: endThePhase,
-                            }
-                          : null
-                      }
-                      done={
-                        view === 'map' && !camp
-                          ? {
-                              done: bigDoneNow,
-                              covered: windowOpen || !!loadingBiome,
-                              onPress: endPhaseNow,
-                            }
-                          : null
-                      }
-                      encounters={
-                        view === 'map' && !camp && selected
-                          ? {
-                              encounters: encountersFor(state, selected),
-                              at: `${selected.id}@${selected.tileId}`,
-                              covered:
-                                windowOpen ||
-                                !!loadingBiome ||
-                                !!shopTile ||
-                                infoboardOpen ||
-                                !!springsTile,
-                              raised: !!step,
-                              onPick: (e) => {
-                                if (e.kind === 'infoboard') openInfoboard();
-                                else if (e.kind === 'hotSprings') setSpringsTile(selected.tileId);
-                                else if (e.kind === 'geoCache') openGeoCache(selected.tileId);
-                                else setShopTile(selected.tileId);
-                              },
-                            }
-                          : null
-                      }
-                      partyPlate={(style) => partyPlate(style, true)}
-                      endlessBest={pass?.record.bestBlackDiamond?.climbed}
-                    />
-                  ) : simple ? (
-                    <>
-                      {/* The biome pill went: the map's plaque already says it (35, section 2). */}
-                      <DayPill state={state} />
-                      {/* Pass and play: whose turn it is, under the day (72, section 3.3). */}
-                      <TurnChip state={state} />
-                      {/* Black Diamond's party injuries, right of the day strip (59, section 3). */}
-                      {partyPlate({
-                        left: BALANCE.injuries.plate.left,
-                        top: BALANCE.injuries.plate.top,
-                      })}
-                      <EndlessRows
-                        state={state}
-                        best={pass?.record.bestBlackDiamond?.climbed}
-                        style={{ left: 768, top: 66, transform: 'translateX(-50%)' }}
-                      />
-                      {/* The party goal is out until objectives come in Phase 13 (39-phase-12c.md, #8). */}
-                      <CapsPill state={state} />
-                      <LevelRow
-                        on={tracker}
-                        style={{ left: 16, top: 16 }}
-                        onOpen={() => setPerfectOpen(true)}
-                      >
-                        <PartyLevel
-                          state={state}
-                          onOpen={() => setCamp({ step: 'picker', ending: false })}
-                          style={tracker ? {} : { left: 16, top: 16 }}
-                        />
-                      </LevelRow>
-                      <MenuButton
-                        onTitle={onQuit}
-                        {...(debugOn ? { testing } : {})}
-                        {...(endHikeFromMenu ? { onEndHike: endHikeFromMenu } : {})}
-                        {...cashOutFromMenu}
-                        {...(customRules ? { rules: customRulesLines } : {})}
-                      />
-                      <PartyFrames
-                        covered={windowOpen}
-                        top={66}
-                        state={state}
-                        selectedId={selected?.id ?? null}
-                        onSelect={pickHikerNow}
-                        order={order}
-                        picking={picking}
-                        onPicking={onPickingNow}
-                        onAbandon={abandonFor}
-                        onInjure={setConfirmInjure}
-                        onUseTrait={focusTraitNow}
-                        onTrails={openTrailsNow}
-                        onToggleTrait={toggleTraitNow}
-                      />
-                      {selected && (
-                        <SimpleTurn
-                          wheel={wheelLook}
-                          focusAbility={focusAbility}
-                          state={state}
-                          hiker={selected}
-                          note={turnNote}
-                          slot={slot}
-                          activeAction={activeAction}
-                          onAction={onActionNow}
-                          onAbility={onAbilityNow}
-                          onEndPhase={endPhaseNow}
-                          onPick={onPackPickNow}
-                          onFree={dispatchNow}
-                          onAbandon={abandonFor}
-                          onFeature={openShopHere}
-                          onInfoboard={openInfoboardNow}
-                          group={group}
-                          onUseTrait={traitHere}
-                          onToggleTrait={toggleTraitHere}
-                        />
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <BiomeCard state={state} />
-                      <DayBar state={state} />
-                      <TurnChip state={state} />
-                      {partyPlate({
-                        left: 1050,
-                        top: state.endless ? 128 : 86,
-                        transform: 'translateX(-100%)',
-                      })}
-                      <EndlessRows
-                        state={state}
-                        best={pass?.record.bestBlackDiamond?.climbed}
-                        style={{ left: 1050, top: 86, transform: 'translateX(-100%)' }}
-                      />
-                      {/* The party goal is out until objectives come in Phase 13 (39-phase-12c.md, #8). */}
-                      <AbundanceCard state={state} />
-                      <LevelRow
-                        on={tracker}
-                        style={{ left: 470, top: 86 }}
-                        onOpen={() => setPerfectOpen(true)}
-                      >
-                        <PartyLevel
-                          state={state}
-                          onOpen={() => setCamp({ step: 'picker', ending: false })}
-                          style={tracker ? {} : { left: 470, top: 86 }}
-                        />
-                      </LevelRow>
-                      <MenuButton
-                        onTitle={onQuit}
-                        {...(debugOn ? { testing } : {})}
-                        {...(endHikeFromMenu ? { onEndHike: endHikeFromMenu } : {})}
-                        {...cashOutFromMenu}
-                        {...(customRules ? { rules: customRulesLines } : {})}
-                      />
-                      <PartyFrames
-                        covered={windowOpen}
-                        top={156}
-                        state={state}
-                        selectedId={selected?.id ?? null}
-                        onSelect={pickHikerNow}
-                        order={order}
-                        picking={picking}
-                        onPicking={onPickingNow}
-                        onAbandon={abandonFor}
-                        onInjure={setConfirmInjure}
-                        onUseTrait={focusTraitNow}
-                        onTrails={openTrailsNow}
-                        onToggleTrait={toggleTraitNow}
-                      />
-                      {selected && (
-                        <TurnPanel
-                          wheel={wheelLook}
-                          focusAbility={focusAbility}
-                          state={state}
-                          hiker={selected}
-                          note={turnNote}
-                          slot={slot}
-                          onAction={onActionNow}
-                          onAbility={onAbilityNow}
-                          onEndPhase={endPhaseNow}
-                          onPick={onPackPickNow}
-                          onFree={dispatchNow}
-                          onAbandon={abandonFor}
-                          onFeature={openShopHere}
-                          onInfoboard={openInfoboardNow}
-                          group={group}
-                          onUseTrait={traitHere}
-                          onToggleTrait={toggleTraitHere}
-                        />
-                      )}
-                    </>
-                  )}
-                  {!phoneLayout && <TrailLog state={state} />}
-                  {/* After the party frames, so it's above them anywhere on the stage (53-dec-7, section 2). */}
-                  {!phoneLayout && <MapControls {...mapTools} />}
-                  {/* Everyone has acted: move on (36-phase-12b.md, section 7). The phone layout places its own. */}
-                  {!phoneLayout && view === 'map' && !camp && (
-                    <NextStepButton
-                      next={step}
-                      covered={windowOpen || !!loadingBiome}
-                      auto={moveOn}
-                      onPress={endThePhase}
-                    />
-                  )}
-                  {!phoneLayout && view === 'map' && !camp && (
-                    <BigDoneButton
-                      done={bigDoneNow}
-                      covered={windowOpen || !!loadingBiome}
-                      onPress={endPhaseNow}
-                    />
-                  )}
-                  {/* The Merchant, Trader or Infoboard where the hiker stands (47, section 15.4). */}
-                  {!phoneLayout && view === 'map' && !camp && selected && (
-                    <EncounterButtons
-                      encounters={encountersFor(state, selected)}
-                      at={`${selected.id}@${selected.tileId}`}
-                      covered={
-                        windowOpen || !!loadingBiome || !!shopTile || infoboardOpen || !!springsTile
-                      }
-                      raised={!!step || !!bigDoneNow}
-                      onPick={(e) => {
-                        if (e.kind === 'infoboard') openInfoboard();
-                        else if (e.kind === 'hotSprings') setSpringsTile(selected.tileId);
-                        else if (e.kind === 'geoCache') openGeoCache(selected.tileId);
-                        else setShopTile(selected.tileId);
-                      }}
-                    />
-                  )}
-                </div>
-
-                {wheelLook && selected && wheelTile && wheelAt && showWheel && (
-                  <FollowCamera
+                  <MapView
                     store={cameraStore}
-                    committed={camera}
+                    paused={mapCovered}
+                    hidden={cover.hidden}
+                    section={section}
+                    hikers={hikers}
+                    {...(notUpIds.size ? { notUp: notUpIds } : {})}
+                    targets={targets}
+                    routes={routes}
+                    geo={geo}
+                    mapStyle={mapStyle}
+                    table={mapStyle === 'illustrated'}
+                    snowing={state.weather.today === 'snow'}
+                    {...(weatherOn
+                      ? {
+                          weather: {
+                            kind: weatherKind,
+                            palette: paletteFor(section.biome),
+                            level: weatherEffects,
+                            reduced: reduceMotion,
+                            paused: mapCovered,
+                          },
+                        }
+                      : {})}
+                    night={state.phase === 'night'}
+                    {...(state.phase === 'night'
+                      ? { lanterns: lanternHolders(state.hikers, state.log), nightLight }
+                      : {})}
+                    {...(areas.length ? { areas } : {})}
+                    {...(smog ? { smog } : {})}
+                    {...(state.storm
+                      ? {
+                          storm: {
+                            key: state.sectionIndex,
+                            row: state.storm.row,
+                            tomorrow: stormTomorrow(state),
+                          },
+                        }
+                      : {})}
+                    {...(water
+                      ? {
+                          water: {
+                            model: water.model,
+                            // Two crashes in a row on this challenge: off until it's played (68, section 5).
+                            level: heavyOff ? 'off' : weatherEffects,
+                            reduced: reduceMotion,
+                            wind: state.weather.today === 'wind',
+                            paused: mapCovered,
+                            reveal,
+                          },
+                          ...(water.rides.size
+                            ? { rideOf: (id: string) => water.rides.get(id) }
+                            : {}),
+                        }
+                      : {})}
+                    underlay={
+                      mapStyle === 'illustrated' && sheet ? (
+                        <>
+                          <Sheet rect={sheet} scale={landReq?.scale ?? 1} />
+                          {landReady && (
+                            <>
+                              <LandCanvas
+                                result={landReady}
+                                section={section}
+                                geo={geo}
+                                runSeed={lookSeed}
+                                sectionIndex={state.sectionIndex}
+                                grade={landGrade(state, routes, landReady, geo, dbg.grade, {
+                                  shimmer: weatherOn
+                                    ? shimmerFor(weatherKind, weatherEffects, reduceMotion)
+                                    : 0,
+                                })}
+                                reduceMotion={reduceMotion}
+                                paused={mapCovered}
+                                onMask={onMask}
+                                onDrawn={() => setLandDrawn(landReq?.key ?? null)}
+                                debug={landDebugOf(dbg, wholeMap)}
+                              />
+                              {/* The Nightmare Lands on fire, more by area (56, section 11.4). */}
+                              {areas.length > 0 && (
+                                <AreaFire
+                                  section={section}
+                                  marks={areas}
+                                  land={{
+                                    x0: landReady.x0,
+                                    y0: landReady.y0,
+                                    width: landReady.width,
+                                    height: landReady.height,
+                                    stamps: landReady.features.stamps,
+                                  }}
+                                  mask={reveal}
+                                  reduced={reduceMotion}
+                                  paused={mapCovered}
+                                />
+                              )}
+                              {(dbg.view === 'type' || dbg.view === 'height') && (
+                                <FieldView result={landReady} view={dbg.view} />
+                              )}
+                              {dbg.stampBoxes && <StampBoxes result={landReady} />}
+                            </>
+                          )}
+                          <Folds rect={sheet} />
+                        </>
+                      ) : undefined
+                    }
+                    {...(landReady ? { bridges: landReady.features.bridges } : {})}
+                    labels={
+                      mapStyle === 'illustrated' && sheet ? (
+                        <>
+                          {landReady && !routes && (
+                            <PlaceLabels places={landReady.features.places} shown={shown} />
+                          )}
+                          <MapCorners
+                            land={sheet.land}
+                            biome={section.biome}
+                            sectionIndex={state.sectionIndex}
+                            tier={section.tier}
+                            sub={areaCorner(state)}
+                          />
+                        </>
+                      ) : undefined
+                    }
+                    checkpoint={{
+                      number: state.sectionIndex + 1,
+                      summit: atLastSection(state) && !state.endless,
+                      // Endless's loop: its end starts the next (56, section 15).
+                      ...(state.endless && state.sectionIndex > 0
+                        ? { loop: state.endless.loop }
+                        : {}),
+                      ...(wants ? { wants } : {}),
+                    }}
+                    reachLabel={
+                      tactical
+                        ? 'See this tile'
+                        : toolMap && toolItem
+                          ? `Use the ${ITEMS[toolItem.itemId]?.name ?? 'tool'} here`
+                          : undefined
+                    }
+                    {...(selected && (mode.kind === 'walk' || mode.kind === 'moveAll')
+                      ? {
+                          costs: Object.fromEntries(
+                            targets
+                              .filter((t) => t.reason === null)
+                              .map((t) => [
+                                t.tileId,
+                                mode.kind === 'moveAll'
+                                  ? dragCostText(state, selected, t.tileId, mode)
+                                  : hikerDrag.costOn(selected.id, t.tileId),
+                              ]),
+                          ),
+                        }
+                      : {})}
+                    onGuessClick={(tileId) => setBinoculars({ tileId })}
+                    onTileClick={(tileId) => {
+                      if (phoneLayout) setMapTaps((n) => n + 1);
+                      return tactical
+                        ? dispatch({ type: 'tactical', hikerId: tactical.id, tileId })
+                        : abilityTile
+                          ? setAbilityTileId(tileId)
+                          : toolMap
+                            ? toolOn(tileId)
+                            : group.length > 1 && groupAsk?.kind === 'move'
+                              ? setGroupAsk({ kind: 'move', tileId })
+                              : mode.kind === 'walk' && selected
+                                ? walkTo(selected, tileId)
+                                : setPendingTile(tileId);
+                    }}
+                    onEmptyClick={() => {
+                      if (phoneLayout) setMapTaps((n) => n + 1);
+                      setWheelOpen(false);
+                      setAbilitiesOpen(false);
+                      if (group.length) clearGroup();
+                    }}
+                    order={order}
+                    fx={fx}
+                    checkpointLabelOnHover={simple}
+                    marks={marks}
+                    onRevealedClick={setRevealedOpen}
+                    {...waitingOf(state)}
+                    onWonderClick={setWonderOpen}
+                    onShopClick={setShopTile}
+                    shopTiles={shopTiles}
+                    {...(section.pool?.length ? { onInfoboardClick: openInfoboard } : {})}
+                    showPlaced={showPlaced}
+                    goggles={gogglesOn(state)}
+                    signs={signs}
+                    signHold={mainWindow || revealShows || !!passed}
+                    {...(beatenFlags
+                      ? {
+                          flags: {
+                            key: state.sectionIndex,
+                            ...beatenFlags,
+                            hold: mainWindow || revealShows || !!passed,
+                          },
+                        }
+                      : {})}
+                    selectedId={selected?.id ?? null}
+                    onSelectHiker={pickHikerNow}
+                    camera={camera}
+                    setCamera={setCamera}
                     bounds={bounds}
-                    at={wheelTile}
-                  >
-                    <ActionWheel
-                      key={`${selected.id}-${state.phase}`}
-                      actions={wheelActionsFor(state, selected, group)}
-                      at={wheelAt}
-                      title={panelHeader(state, selected.name)}
-                      night={state.phase === 'night'}
-                      extra={extraActionFrom(state, selected)}
-                      {...(wheelSidesAt ? { sidesAt: wheelSidesAt } : {})}
-                      onClose={() => setWheelOpen(false)}
-                      onPick={(a) => {
-                        setWheelOpen(false);
-                        if (a.id === 'abilities') setAbilitiesOpen(true);
-                        else onAction(a.id);
-                      }}
+                    hikerDrag={hikerDrag}
+                    itemDrag={itemDrag}
+                    {...(online
+                      ? {
+                          overlay: (
+                            <PlanArrows state={state} section={section} onCancel={cancelPlan} />
+                          ),
+                        }
+                      : {})}
+                  />
+                  <div className={screen.panels} data-hidden={mainWindow || undefined}>
+                    {/* Not on the phone layout: CENTRE and the party strip do its job (70, section 3). */}
+                    {!phoneLayout && (
+                      <SideRail
+                        section={section}
+                        hikers={hikers}
+                        store={cameraStore}
+                        bounds={bounds}
+                        onJump={moveCamera}
+                      />
+                    )}
+                    {chosenStyle === 'illustrated' && land.status === 'drawing' && (
+                      <div className={illustrated.drawing} role="status">
+                        Drawing the map…
+                      </div>
+                    )}
+                    {chosenStyle === 'illustrated' && land.status === 'failed' && (
+                      <div key={landReq?.key} className={illustrated.toast} role="status">
+                        Using the classic map style for this section
+                      </div>
+                    )}
+                    {/* Drawn at last (97, section 1.2): it goes on by itself as the next phase starts. */}
+                    {chosenStyle === 'illustrated' && land.status === 'ready' && land.waiting && (
+                      <LandReadyNote onShow={() => showLand(landReq?.key)} at={toastAt} />
+                    )}
+                    {/* Going deeper (56, section 11.3): waits for the map to be seen. */}
+                    <AreaBanner
+                      event={lastBanner(state)}
+                      hold={windowOpen || !bigOk}
+                      {...(toastAt ? { top: toastAt.top } : {})}
                     />
-                  </FollowCamera>
-                )}
-                {wheelLook &&
-                  selected &&
-                  wheelTile &&
-                  wheelAt &&
-                  !showWheel &&
-                  !windowOpen &&
-                  wheelCard && (
+
+                    {phoneLayout ? (
+                      // The hike laid out for a phone (70-phone-hike.md): in place of the HUD below.
+                      <PhoneHike
+                        state={state}
+                        simple={simple}
+                        selected={selected ?? null}
+                        stageWidth={phoneStageWidth}
+                        menu={{
+                          onTitle: onQuit,
+                          ...(debugOn ? { testing } : {}),
+                          ...(endHikeFromMenu ? { onEndHike: endHikeFromMenu } : {}),
+                          ...cashOutFromMenu,
+                          ...(customRules ? { rules: customRulesLines } : {}),
+                        }}
+                        party={{
+                          covered: windowOpen,
+                          state,
+                          selectedId: selected?.id ?? null,
+                          onSelect: pickHikerNow,
+                          order,
+                          picking,
+                          onPicking: onPickingNow,
+                          onAbandon: abandonFor,
+                          onInjure: setConfirmInjure,
+                          onUseTrait: focusTraitNow,
+                          onTrails: openTrailsNow,
+                          onToggleTrait: toggleTraitNow,
+                        }}
+                        turn={{
+                          wheel: wheelLook,
+                          focusAbility,
+                          state,
+                          note: turnNote,
+                          slot,
+                          activeAction,
+                          onAction: onActionNow,
+                          onAbility: onAbilityNow,
+                          onEndPhase: endPhaseNow,
+                          onPick: onPackPickNow,
+                          onFree: dispatchNow,
+                          onAbandon: abandonFor,
+                          onFeature: openShopHere,
+                          onInfoboard: openInfoboardNow,
+                          group,
+                          onUseTrait: traitHere,
+                          onToggleTrait: toggleTraitHere,
+                        }}
+                        tools={mapTools}
+                        onPartyLevel={() => setCamp({ step: 'picker', ending: false })}
+                        tracker={tracker}
+                        onTracker={() => setPerfectOpen(true)}
+                        mapTap={mapTaps}
+                        away={mainWindow && !stash && !pendingTile}
+                        wheelOpen={wheelLook && !!selected && !!wheelTile && !!wheelAt && showWheel}
+                        onTrial={setTrialOpen}
+                        centerOf={centerOf}
+                        next={
+                          view === 'map' && !camp
+                            ? {
+                                next: step,
+                                covered: windowOpen || !!loadingBiome,
+                                auto: moveOn,
+                                onPress: endThePhase,
+                              }
+                            : null
+                        }
+                        done={
+                          view === 'map' && !camp
+                            ? {
+                                done: bigDoneNow,
+                                covered: windowOpen || !!loadingBiome,
+                                onPress: endPhaseNow,
+                              }
+                            : null
+                        }
+                        encounters={
+                          view === 'map' && !camp && selected
+                            ? {
+                                encounters: encountersFor(state, selected),
+                                at: `${selected.id}@${selected.tileId}`,
+                                covered:
+                                  windowOpen ||
+                                  !!loadingBiome ||
+                                  !!shopTile ||
+                                  infoboardOpen ||
+                                  !!springsTile,
+                                raised: !!step,
+                                onPick: (e) => {
+                                  if (e.kind === 'infoboard') openInfoboard();
+                                  else if (e.kind === 'hotSprings') setSpringsTile(selected.tileId);
+                                  else if (e.kind === 'geoCache') openGeoCache(selected.tileId);
+                                  else setShopTile(selected.tileId);
+                                },
+                              }
+                            : null
+                        }
+                        partyPlate={(style) => partyPlate(style, true)}
+                        endlessBest={pass?.record.bestBlackDiamond?.climbed}
+                      />
+                    ) : simple ? (
+                      <>
+                        {/* The biome pill went: the map's plaque already says it (35, section 2). */}
+                        <DayPill state={state} />
+                        {/* Pass and play: whose turn it is, under the day (72, section 3.3). */}
+                        <TurnChip state={state} />
+                        {/* Black Diamond's party injuries, right of the day strip (59, section 3). */}
+                        {partyPlate({
+                          left: BALANCE.injuries.plate.left,
+                          top: BALANCE.injuries.plate.top,
+                        })}
+                        <EndlessRows
+                          state={state}
+                          best={pass?.record.bestBlackDiamond?.climbed}
+                          style={{ left: 768, top: 66, transform: 'translateX(-50%)' }}
+                        />
+                        {/* The party goal is out until objectives come in Phase 13 (39-phase-12c.md, #8). */}
+                        <CapsPill state={state} />
+                        <LevelRow
+                          on={tracker}
+                          style={{ left: 16, top: 16 }}
+                          onOpen={() => setPerfectOpen(true)}
+                        >
+                          <PartyLevel
+                            state={state}
+                            onOpen={() => setCamp({ step: 'picker', ending: false })}
+                            style={tracker ? {} : { left: 16, top: 16 }}
+                          />
+                        </LevelRow>
+                        <MenuButton
+                          onTitle={onQuit}
+                          {...(debugOn ? { testing } : {})}
+                          {...(endHikeFromMenu ? { onEndHike: endHikeFromMenu } : {})}
+                          {...cashOutFromMenu}
+                          {...(customRules ? { rules: customRulesLines } : {})}
+                        />
+                        <PartyFrames
+                          covered={windowOpen}
+                          top={66}
+                          state={state}
+                          selectedId={selected?.id ?? null}
+                          onSelect={pickHikerNow}
+                          order={order}
+                          picking={picking}
+                          onPicking={onPickingNow}
+                          onAbandon={abandonFor}
+                          onInjure={setConfirmInjure}
+                          onUseTrait={focusTraitNow}
+                          onTrails={openTrailsNow}
+                          onToggleTrait={toggleTraitNow}
+                        />
+                        {selected && (
+                          <SimpleTurn
+                            wheel={wheelLook}
+                            focusAbility={focusAbility}
+                            state={state}
+                            hiker={selected}
+                            note={turnNote}
+                            slot={slot}
+                            activeAction={activeAction}
+                            onAction={onActionNow}
+                            onAbility={onAbilityNow}
+                            onEndPhase={endPhaseNow}
+                            onPick={onPackPickNow}
+                            onFree={dispatchNow}
+                            onAbandon={abandonFor}
+                            onFeature={openShopHere}
+                            onInfoboard={openInfoboardNow}
+                            group={group}
+                            onUseTrait={traitHere}
+                            onToggleTrait={toggleTraitHere}
+                          />
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <BiomeCard state={state} />
+                        <DayBar state={state} />
+                        <TurnChip state={state} />
+                        {partyPlate({
+                          left: 1050,
+                          top: state.endless ? 128 : 86,
+                          transform: 'translateX(-100%)',
+                        })}
+                        <EndlessRows
+                          state={state}
+                          best={pass?.record.bestBlackDiamond?.climbed}
+                          style={{ left: 1050, top: 86, transform: 'translateX(-100%)' }}
+                        />
+                        {/* The party goal is out until objectives come in Phase 13 (39-phase-12c.md, #8). */}
+                        <AbundanceCard state={state} />
+                        <LevelRow
+                          on={tracker}
+                          style={{ left: 470, top: 86 }}
+                          onOpen={() => setPerfectOpen(true)}
+                        >
+                          <PartyLevel
+                            state={state}
+                            onOpen={() => setCamp({ step: 'picker', ending: false })}
+                            style={tracker ? {} : { left: 470, top: 86 }}
+                          />
+                        </LevelRow>
+                        <MenuButton
+                          onTitle={onQuit}
+                          {...(debugOn ? { testing } : {})}
+                          {...(endHikeFromMenu ? { onEndHike: endHikeFromMenu } : {})}
+                          {...cashOutFromMenu}
+                          {...(customRules ? { rules: customRulesLines } : {})}
+                        />
+                        <PartyFrames
+                          covered={windowOpen}
+                          top={156}
+                          state={state}
+                          selectedId={selected?.id ?? null}
+                          onSelect={pickHikerNow}
+                          order={order}
+                          picking={picking}
+                          onPicking={onPickingNow}
+                          onAbandon={abandonFor}
+                          onInjure={setConfirmInjure}
+                          onUseTrait={focusTraitNow}
+                          onTrails={openTrailsNow}
+                          onToggleTrait={toggleTraitNow}
+                        />
+                        {selected && (
+                          <TurnPanel
+                            wheel={wheelLook}
+                            focusAbility={focusAbility}
+                            state={state}
+                            hiker={selected}
+                            note={turnNote}
+                            slot={slot}
+                            onAction={onActionNow}
+                            onAbility={onAbilityNow}
+                            onEndPhase={endPhaseNow}
+                            onPick={onPackPickNow}
+                            onFree={dispatchNow}
+                            onAbandon={abandonFor}
+                            onFeature={openShopHere}
+                            onInfoboard={openInfoboardNow}
+                            group={group}
+                            onUseTrait={traitHere}
+                            onToggleTrait={toggleTraitHere}
+                          />
+                        )}
+                      </>
+                    )}
+                    {!phoneLayout && <TrailLog state={state} />}
+                    {/* After the party frames, so it's above them anywhere on the stage (53-dec-7, section 2). */}
+                    {!phoneLayout && <MapControls {...mapTools} />}
+                    {/* Everyone has acted: move on (36-phase-12b.md, section 7). The phone layout places its own. */}
+                    {!phoneLayout && view === 'map' && !camp && (
+                      <NextStepButton
+                        next={step}
+                        covered={windowOpen || !!loadingBiome}
+                        auto={moveOn}
+                        onPress={endThePhase}
+                      />
+                    )}
+                    {!phoneLayout && view === 'map' && !camp && (
+                      <BigDoneButton
+                        done={bigDoneNow}
+                        covered={windowOpen || !!loadingBiome}
+                        onPress={endPhaseNow}
+                      />
+                    )}
+                    {/* The Merchant, Trader or Infoboard where the hiker stands (47, section 15.4). */}
+                    {!phoneLayout && view === 'map' && !camp && selected && (
+                      <EncounterButtons
+                        encounters={encountersFor(state, selected)}
+                        at={`${selected.id}@${selected.tileId}`}
+                        covered={
+                          windowOpen ||
+                          !!loadingBiome ||
+                          !!shopTile ||
+                          infoboardOpen ||
+                          !!springsTile
+                        }
+                        raised={!!step || !!bigDoneNow}
+                        onPick={(e) => {
+                          if (e.kind === 'infoboard') openInfoboard();
+                          else if (e.kind === 'hotSprings') setSpringsTile(selected.tileId);
+                          else if (e.kind === 'geoCache') openGeoCache(selected.tileId);
+                          else setShopTile(selected.tileId);
+                        }}
+                      />
+                    )}
+                  </div>
+
+                  {wheelLook && selected && wheelTile && wheelAt && showWheel && (
                     <FollowCamera
                       store={cameraStore}
                       committed={camera}
                       bounds={bounds}
                       at={wheelTile}
                     >
-                      <WheelCard at={wheelAt} label={`${selected.name}’s turn`}>
-                        {wheelCard}
-                      </WheelCard>
+                      <ActionWheel
+                        key={`${selected.id}-${state.phase}`}
+                        actions={wheelActionsFor(state, selected, group)}
+                        at={wheelAt}
+                        title={panelHeader(state, selected.name)}
+                        night={state.phase === 'night'}
+                        extra={extraActionFrom(state, selected)}
+                        {...(wheelSidesAt ? { sidesAt: wheelSidesAt } : {})}
+                        onClose={() => setWheelOpen(false)}
+                        onPick={(a) => {
+                          setWheelOpen(false);
+                          if (a.id === 'abilities') setAbilitiesOpen(true);
+                          else onAction(a.id);
+                        }}
+                      />
                     </FollowCamera>
                   )}
-                {/* With the wheel, notes ("Click a glowing tile…") are a toast at the bottom. */}
-                {wheelLook && turnNote && !wheelCard && !windowOpen ? (
-                  <p
-                    className={wheelStyles.toast}
-                    role="status"
-                    style={toastAt}
-                    data-phone={phoneLayout || undefined}
-                  >
-                    {turnNote}
-                    {onCancelMode && <CancelButton onCancel={onCancelMode} />}
-                  </p>
-                ) : (
-                  onCancelMode &&
-                  !windowOpen && (
-                    <div
+                  {wheelLook &&
+                    selected &&
+                    wheelTile &&
+                    wheelAt &&
+                    !showWheel &&
+                    !windowOpen &&
+                    wheelCard && (
+                      <FollowCamera
+                        store={cameraStore}
+                        committed={camera}
+                        bounds={bounds}
+                        at={wheelTile}
+                      >
+                        <WheelCard at={wheelAt} label={`${selected.name}’s turn`}>
+                          {wheelCard}
+                        </WheelCard>
+                      </FollowCamera>
+                    )}
+                  {/* With the wheel, notes ("Click a glowing tile…") are a toast at the bottom. */}
+                  {wheelLook && turnNote && !wheelCard && !windowOpen ? (
+                    <p
                       className={wheelStyles.toast}
+                      role="status"
                       style={toastAt}
                       data-phone={phoneLayout || undefined}
                     >
-                      <CancelButton onCancel={onCancelMode} />
-                    </div>
-                  )
-                )}
-                {selected && pendingTile && pendingCenter && !askBring && (
-                  <FollowCamera
-                    store={cameraStore}
-                    committed={camera}
-                    bounds={bounds}
-                    at={pendingCenter}
-                  >
-                    <MovePopover
-                      key={`${selected.id}-${pendingTile}-${mode.kind}`}
+                      {turnNote}
+                      {onCancelMode && <CancelButton onCancel={onCancelMode} />}
+                    </p>
+                  ) : (
+                    onCancelMode &&
+                    !windowOpen && (
+                      <div
+                        className={wheelStyles.toast}
+                        style={toastAt}
+                        data-phone={phoneLayout || undefined}
+                      >
+                        <CancelButton onCancel={onCancelMode} />
+                      </div>
+                    )
+                  )}
+                  {selected && pendingTile && pendingCenter && !askBring && (
+                    <FollowCamera
+                      store={cameraStore}
+                      committed={camera}
+                      bounds={bounds}
+                      at={pendingCenter}
+                    >
+                      <MovePopover
+                        key={`${selected.id}-${pendingTile}-${mode.kind}`}
+                        hiker={selected}
+                        choices={bringChoices(state, selected, pendingTile, riding)}
+                        startWithAll={mode.kind === 'moveAll'}
+                        previewFor={(bring) =>
+                          movePreview(
+                            state,
+                            selected,
+                            riding
+                              ? { kind: 'moveAll', bring: bring ?? [], ride: true }
+                              : bring
+                                ? { kind: 'moveAll', bring }
+                                : { kind: 'move' },
+                            pendingTile,
+                          )
+                        }
+                        above={worldToStage(
+                          camera,
+                          { x: pendingCenter.x, y: pendingCenter.y - halfH },
+                          bounds,
+                        )}
+                        below={worldToStage(
+                          camera,
+                          { x: pendingCenter.x, y: pendingCenter.y + halfH },
+                          bounds,
+                        )}
+                        view={viewOf(bounds)}
+                        onCancel={() => setPendingTile(null)}
+                        onGo={(bring) => {
+                          const theirs = theirBring(state, selected, bring);
+                          if (online && bring) {
+                            // Theirs who can't be asked: they've acted already (87, section 4.6).
+                            const acted = hikers.filter(
+                              (h) =>
+                                h.tileId === selected.tileId &&
+                                h.status === 'active' &&
+                                h.acted &&
+                                !isUp(state, h.id),
+                            );
+                            if (acted.length)
+                              setSkipNote(acted.map((h) => REQUEST.acted(h.name)).join(' '));
+                          }
+                          // Online the others are asked on their own screens.
+                          if (!online && bring && theirs.length) {
+                            const where =
+                              movePreview(
+                                state,
+                                selected,
+                                { kind: 'moveAll', bring, ...(riding ? { ride: true } : {}) },
+                                pendingTile,
+                              )?.where ?? '';
+                            setAskBring({
+                              moverId: selected.id,
+                              tileId: pendingTile,
+                              bring,
+                              theirs,
+                              where,
+                              ride: riding,
+                            });
+                            return;
+                          }
+                          dispatch(popupAction(selected, pendingTile, bring, riding));
+                        }}
+                        onPreview={setPopoverAction}
+                        playerOf={(id) => {
+                          const c = state.coop;
+                          if (!c || ownerOf(state, id) === ownerOf(state, selected.id)) return null;
+                          return playerAt(c, ownerOf(state, id));
+                        }}
+                      />
+                    </FollowCamera>
+                  )}
+
+                  {stash && selected && (
+                    <StashMenu
+                      state={state}
                       hiker={selected}
-                      choices={bringChoices(state, selected, pendingTile, riding)}
-                      startWithAll={mode.kind === 'moveAll'}
-                      previewFor={(bring) =>
-                        movePreview(
-                          state,
-                          selected,
-                          riding
-                            ? { kind: 'moveAll', bring: bring ?? [], ride: true }
-                            : bring
-                              ? { kind: 'moveAll', bring }
-                              : { kind: 'move' },
-                          pendingTile,
-                        )
+                      pick={stash}
+                      onDispatch={dispatch}
+                      onClose={() => setStash(null)}
+                      onMapTool={(itemUid) => startTool(selected, itemUid)}
+                    />
+                  )}
+
+                  {flies.map((f) => (
+                    <TakeFly
+                      key={f.key}
+                      fly={f}
+                      onDone={() => setFlies((all) => all.filter((x) => x.key !== f.key))}
+                    />
+                  ))}
+                  {/* On the phone layout it's a full-screen sheet of its own (70-phone-hike.md, section 9.1). */}
+                  {(state.scavenge || scavLeaving) && (
+                    <ScavengeWindow
+                      state={
+                        state.scavenge || !scavLeaving ? state : { ...state, scavenge: scavLeaving }
                       }
-                      above={worldToStage(
-                        camera,
-                        { x: pendingCenter.x, y: pendingCenter.y - halfH },
-                        bounds,
-                      )}
-                      below={worldToStage(
-                        camera,
-                        { x: pendingCenter.x, y: pendingCenter.y + halfH },
-                        bounds,
-                      )}
-                      view={viewOf(bounds)}
-                      onCancel={() => setPendingTile(null)}
-                      onGo={(bring) => {
-                        const theirs = theirBring(state, selected, bring);
-                        if (online && bring) {
-                          // Theirs who can't be asked: they've acted already (87, section 4.6).
-                          const acted = hikers.filter(
-                            (h) =>
-                              h.tileId === selected.tileId &&
-                              h.status === 'active' &&
-                              h.acted &&
-                              !isUp(state, h.id),
-                          );
-                          if (acted.length)
-                            setSkipNote(acted.map((h) => REQUEST.acted(h.name)).join(' '));
-                        }
-                        // Online the others are asked on their own screens.
-                        if (!online && bring && theirs.length) {
-                          const where =
-                            movePreview(
-                              state,
-                              selected,
-                              { kind: 'moveAll', bring, ...(riding ? { ride: true } : {}) },
-                              pendingTile,
-                            )?.where ?? '';
-                          setAskBring({
-                            moverId: selected.id,
-                            tileId: pendingTile,
-                            bring,
-                            theirs,
-                            where,
-                            ride: riding,
-                          });
-                          return;
-                        }
-                        dispatch(popupAction(selected, pendingTile, bring, riding));
-                      }}
-                      onPreview={setPopoverAction}
-                      playerOf={(id) => {
-                        const c = state.coop;
-                        if (!c || ownerOf(state, id) === ownerOf(state, selected.id)) return null;
-                        return playerAt(c, ownerOf(state, id));
-                      }}
-                    />
-                  </FollowCamera>
-                )}
-
-                {stash && selected && (
-                  <StashMenu
-                    state={state}
-                    hiker={selected}
-                    pick={stash}
-                    onDispatch={dispatch}
-                    onClose={() => setStash(null)}
-                    onMapTool={(itemUid) => startTool(selected, itemUid)}
-                  />
-                )}
-
-                {flies.map((f) => (
-                  <TakeFly
-                    key={f.key}
-                    fly={f}
-                    onDone={() => setFlies((all) => all.filter((x) => x.key !== f.key))}
-                  />
-                ))}
-                {/* On the phone layout it's a full-screen sheet of its own (70-phone-hike.md, section 9.1). */}
-                {(state.scavenge || scavLeaving) && (
-                  <ScavengeWindow
-                    state={
-                      state.scavenge || !scavLeaving ? state : { ...state, scavenge: scavLeaving }
-                    }
-                    leaving={!state.scavenge}
-                    onDispatch={(a) => dispatch(a)}
-                    simple={simple}
-                    onFlip={(cards) => dispatch({ type: 'scavengeFlip', cards })}
-                    onCancel={() => dispatch({ type: 'scavengeCancel' })}
-                    onReroll={(card) => dispatch({ type: 'scavengeReroll', card })}
-                    onTake={takeCard}
-                  />
-                )}
-
-                {/* At a station, its Workbench crafts instead. A Present's deal shows here too. */}
-                {crafter && !state.challenge && !state.station && (
-                  <ComputerBox z="var(--layer-windows)">
-                    <CraftWindow
-                      key={crafter}
-                      state={state}
-                      hikerId={crafter}
-                      tab={craftOpen?.tab ?? 'craft'}
+                      leaving={!state.scavenge}
+                      onDispatch={(a) => dispatch(a)}
                       simple={simple}
-                      onTab={(tab) => setCraftOpen({ hikerId: crafter, tab })}
-                      onDispatch={dispatch}
-                      onClose={() => setCraftOpen(null)}
+                      onFlip={(cards) => dispatch({ type: 'scavengeFlip', cards })}
+                      onCancel={() => dispatch({ type: 'scavengeCancel' })}
+                      onReroll={(card) => dispatch({ type: 'scavengeReroll', card })}
+                      onTake={takeCard}
                     />
-                  </ComputerBox>
-                )}
-
-                {shopTile && !state.challenge && !state.scavenge && !result && !state.station && (
-                  <ComputerBox z="var(--layer-windows)">
-                    <TrailShopWindow
-                      state={state}
-                      tileId={shopTile}
-                      onDispatch={dispatch}
-                      onClose={() => setShopTile(null)}
-                    />
-                  </ComputerBox>
-                )}
-
-                {infoboardOpen &&
-                  !state.challenge &&
-                  !state.scavenge &&
-                  !result &&
-                  !state.station && (
-                    <ComputerBox z="var(--layer-windows)">
-                      <InfoboardWindow
-                        state={state}
-                        dispatch={(action) => dispatch(action)}
-                        onClose={() => setInfoboardOpen(false)}
-                        onShow={showFound}
-                      />
-                    </ComputerBox>
                   )}
 
-                {tracker && perfectOpen && (
-                  <ComputerBox z="var(--layer-windows)">
-                    <PerfectionTrackerWindow state={state} onClose={() => setPerfectOpen(false)} />
-                  </ComputerBox>
-                )}
-                {state.challenge && minigame && !autoPass && windowShows && online && (
-                  <OnlineMinigame
-                    key={frame.id}
-                    room={mgRoom}
-                    onPlaying={setMinigamePlaying}
-                    challenge={minigame.challenge}
-                    hikers={minigame.hikers}
-                    settings={minigame.challenge.settings ?? {}}
-                    practices={{ id: practiceId, limit: practicesOf(state) }}
-                    peers={practicePeers}
-                    {...(minigameMods ? { mods: minigameMods } : {})}
-                    away={awaySeats}
-                    host={isHost}
-                    {...(state.challenge.replaced
-                      ? {
-                          straight: {
-                            abundance: state.abundance,
-                            secs: Number(minigame.challenge.settings?.length),
-                          },
-                        }
-                      : {})}
-                    {...(crashed ? { lightDemo: demoAfterCrash(crashed) } : {})}
-                    onFinish={(result, spent, skipped) =>
-                      dispatch(finishAction(state, result, spent, skipped))
-                    }
-                    changesFor={(result, spent, skipped) =>
-                      changesOf(state, finishAction(state, result, spent, skipped))
-                    }
-                  />
-                )}
-                {state.challenge && minigame && !autoPass && windowShows && !online && (
-                  <MinigameFlow
-                    key={`${state.challenge.tileId}:${state.challenge.cardId}`}
-                    onPlaying={setMinigamePlaying}
-                    challenge={minigame.challenge}
-                    hikers={minigame.hikers}
-                    settings={minigame.challenge.settings ?? {}}
-                    practices={{ id: practiceId, limit: practicesOf(state) }}
-                    {...(minigameMods ? { mods: minigameMods } : {})}
-                    {...(minigame.coop
-                      ? {
-                          coop: minigame.coop,
-                          onPass: (player: 0 | 1) => dispatch({ type: 'passDevice', player }),
-                        }
-                      : {})}
-                    // The Woods Monster: straight in, with the Abundance as his clock (84, section 3).
-                    {...(state.challenge.replaced
-                      ? {
-                          straight: {
-                            abundance: state.abundance,
-                            secs: Number(minigame.challenge.settings?.length),
-                          },
-                        }
-                      : {})}
-                    // After a crash its demo waits for PLAY; twice in a row, there's none (68, section 5).
-                    {...(crashed ? { lightDemo: demoAfterCrash(crashed) } : {})}
-                    onFinish={(result, spent, skipped) =>
-                      dispatch(finishAction(state, result, spent, skipped))
-                    }
-                    changesFor={(result, spent, skipped) =>
-                      changesOf(state, finishAction(state, result, spent, skipped))
-                    }
-                  />
-                )}
-                {/* The one-button opportunities and Hot Springs (47, section 7.1). */}
-                {state.challenge && !minigame && windowShows && oneButton && (
-                  <ComputerBox z="var(--layer-windows)">
-                    <OpportunityWindow
-                      state={state}
-                      view={{ kind: 'open' }}
-                      onAct={(a, then) => dispatch(a, { then })}
-                      onDone={() => dispatch({ type: 'closeOpportunity' })}
-                    />
-                  </ComputerBox>
-                )}
-                {springsTile && !state.challenge && (
-                  <ComputerBox z="var(--layer-windows)">
-                    <OpportunityWindow
-                      state={state}
-                      view={{ kind: 'springs', tileId: springsTile }}
-                      onAct={(a, then) => dispatch(a, { then })}
-                      onDone={() => setSpringsTile(null)}
-                    />
-                  </ComputerBox>
-                )}
-                {state.challenge &&
-                  !minigame &&
-                  windowShows &&
-                  !oneButton &&
-                  !state.challenge.gifts && (
+                  {/* At a station, its Workbench crafts instead. A Present's deal shows here too. */}
+                  {crafter && !state.challenge && !state.station && (
                     <ComputerBox z="var(--layer-windows)">
-                      <ChallengeWindow
+                      <CraftWindow
+                        key={crafter}
                         state={state}
+                        hikerId={crafter}
+                        tab={craftOpen?.tab ?? 'craft'}
                         simple={simple}
-                        onResolve={resolveChallenge}
-                        onAccept={() => dispatch({ type: 'acceptTrial' })}
-                        onPress={(action) => dispatch(action)}
+                        onTab={(tab) => setCraftOpen({ hikerId: crafter, tab })}
+                        onDispatch={dispatch}
+                        onClose={() => setCraftOpen(null)}
                       />
                     </ComputerBox>
                   )}
-                {entrance && (
-                  <ComputerBox z="calc(var(--layer-windows) + 20)">
-                    <WoodsMonsterEntrance
-                      key={entrance.key}
-                      card={entrance.card}
-                      version={entrance.version}
-                      {...(entrance.gifts ? { gifts: entrance.gifts } : {})}
-                      {...(entrance.hikerId ? { hikerId: entrance.hikerId } : {})}
-                      biome={state.section.biome}
-                      landDelaySec={BALANCE.audio.walkSec}
-                      resumed={entrance.key === resumedKey || !!crashed}
-                      pickedUp={!!crashed}
-                      onCovers={setMonsterCovers}
-                      onOpen={() => setRevealOpened(entrance.key)}
-                      onPick={(pick) => {
-                        // Held first: the store's change shows at once, before a plain state's would.
-                        flushSync(() => setGiftLeaving(entrance));
-                        if (!dispatch({ type: 'takeMonsterGift', pick })) setGiftLeaving(null);
-                      }}
-                      onDone={() => {
-                        setRevealGone(entrance.key);
-                        setGiftLeaving(null);
-                      }}
-                      {...(online && entrance.gifts
+
+                  {shopTile && !state.challenge && !state.scavenge && !result && !state.station && (
+                    <ComputerBox z="var(--layer-windows)">
+                      <TrailShopWindow
+                        state={state}
+                        tileId={shopTile}
+                        onDispatch={dispatch}
+                        onClose={() => setShopTile(null)}
+                      />
+                    </ComputerBox>
+                  )}
+
+                  {infoboardOpen &&
+                    !state.challenge &&
+                    !state.scavenge &&
+                    !result &&
+                    !state.station && (
+                      <ComputerBox z="var(--layer-windows)">
+                        <InfoboardWindow
+                          state={state}
+                          dispatch={(action) => dispatch(action)}
+                          onClose={() => setInfoboardOpen(false)}
+                          onShow={showFound}
+                        />
+                      </ComputerBox>
+                    )}
+
+                  {tracker && perfectOpen && (
+                    <ComputerBox z="var(--layer-windows)">
+                      <PerfectionTrackerWindow
+                        state={state}
+                        onClose={() => setPerfectOpen(false)}
+                      />
+                    </ComputerBox>
+                  )}
+                  {state.challenge && minigame && !autoPass && windowShows && online && (
+                    <OnlineMinigame
+                      key={frame.id}
+                      room={mgRoom}
+                      onPlaying={setMinigamePlaying}
+                      challenge={minigame.challenge}
+                      hikers={minigame.hikers}
+                      settings={minigame.challenge.settings ?? {}}
+                      practices={{ id: practiceId, limit: practicesOf(state) }}
+                      peers={practicePeers}
+                      {...(minigameMods ? { mods: minigameMods } : {})}
+                      away={awaySeats}
+                      host={isHost}
+                      {...(state.challenge.replaced
                         ? {
-                            votes: {
-                              taps: entrance.gifts.map((_, i) => tapColors(state, i)),
-                              taken: giftLeaving ? giftTook : null,
-                              onTap: (pick: number) => {
-                                if (dispatch({ type: 'takeMonsterGift', pick })) sfx('ui.click');
-                              },
+                            straight: {
+                              abundance: state.abundance,
+                              secs: Number(minigame.challenge.settings?.length),
                             },
                           }
                         : {})}
+                      {...(crashed ? { lightDemo: demoAfterCrash(crashed) } : {})}
+                      onFinish={(result, spent, skipped) =>
+                        dispatch(finishAction(state, result, spent, skipped))
+                      }
+                      changesFor={(result, spent, skipped) =>
+                        changesOf(state, finishAction(state, result, spent, skipped))
+                      }
                     />
-                  </ComputerBox>
-                )}
-                {burst && (
-                  <NatureBurst
-                    key={burst.id}
-                    took={burst}
-                    biome={state.section.biome}
-                    onDone={() => setBurst(null)}
-                  />
-                )}
-                {revealShows && !entrance && openChallenge && revealKey && (
-                  <ComputerBox z="calc(var(--layer-windows) + 20)">
-                    <CardReveal
-                      key={revealKey}
-                      cards={revealCards}
-                      faceUp={!!openChallenge.faceUp}
-                      {...((openChallenge.leaderId ?? openChallenge.hikerIds[0])
-                        ? { hikerId: openChallenge.leaderId ?? openChallenge.hikerIds[0] }
+                  )}
+                  {state.challenge && minigame && !autoPass && windowShows && !online && (
+                    <MinigameFlow
+                      key={`${state.challenge.tileId}:${state.challenge.cardId}`}
+                      onPlaying={setMinigamePlaying}
+                      challenge={minigame.challenge}
+                      hikers={minigame.hikers}
+                      settings={minigame.challenge.settings ?? {}}
+                      practices={{ id: practiceId, limit: practicesOf(state) }}
+                      {...(minigameMods ? { mods: minigameMods } : {})}
+                      {...(minigame.coop
+                        ? {
+                            coop: minigame.coop,
+                            onPass: (player: 0 | 1) => dispatch({ type: 'passDevice', player }),
+                          }
                         : {})}
-                      landDelaySec={BALANCE.audio.walkSec}
-                      resumed={revealKey === resumedKey || !!crashed}
-                      pickedUp={!!crashed}
-                      onPick={(cardId) => {
-                        if (dispatch({ type: 'chooseChallenge', cardId })) setSplitMine(revealKey);
+                      // The Woods Monster: straight in, with the Abundance as his clock (84, section 3).
+                      {...(state.challenge.replaced
+                        ? {
+                            straight: {
+                              abundance: state.abundance,
+                              secs: Number(minigame.challenge.settings?.length),
+                            },
+                          }
+                        : {})}
+                      // After a crash its demo waits for PLAY; twice in a row, there's none (68, section 5).
+                      {...(crashed ? { lightDemo: demoAfterCrash(crashed) } : {})}
+                      onFinish={(result, spent, skipped) =>
+                        dispatch(finishAction(state, result, spent, skipped))
+                      }
+                      changesFor={(result, spent, skipped) =>
+                        changesOf(state, finishAction(state, result, spent, skipped))
+                      }
+                    />
+                  )}
+                  {/* The one-button opportunities and Hot Springs (47, section 7.1). */}
+                  {state.challenge && !minigame && windowShows && oneButton && (
+                    <ComputerBox z="var(--layer-windows)">
+                      <OpportunityWindow
+                        state={state}
+                        view={{ kind: 'open' }}
+                        onAct={(a, then) => dispatch(a, { then })}
+                        onDone={() => dispatch({ type: 'closeOpportunity' })}
+                      />
+                    </ComputerBox>
+                  )}
+                  {springsTile && !state.challenge && (
+                    <ComputerBox z="var(--layer-windows)">
+                      <OpportunityWindow
+                        state={state}
+                        view={{ kind: 'springs', tileId: springsTile }}
+                        onAct={(a, then) => dispatch(a, { then })}
+                        onDone={() => setSpringsTile(null)}
+                      />
+                    </ComputerBox>
+                  )}
+                  {state.challenge &&
+                    !minigame &&
+                    windowShows &&
+                    !oneButton &&
+                    !state.challenge.gifts && (
+                      <ComputerBox z="var(--layer-windows)">
+                        <ChallengeWindow
+                          state={state}
+                          simple={simple}
+                          onResolve={resolveChallenge}
+                          onAccept={() => dispatch({ type: 'acceptTrial' })}
+                          onPress={(action) => dispatch(action)}
+                        />
+                      </ComputerBox>
+                    )}
+                  {entrance && (
+                    <ComputerBox z="calc(var(--layer-windows) + 20)">
+                      <WoodsMonsterEntrance
+                        key={entrance.key}
+                        card={entrance.card}
+                        version={entrance.version}
+                        {...(entrance.gifts ? { gifts: entrance.gifts } : {})}
+                        {...(entrance.hikerId ? { hikerId: entrance.hikerId } : {})}
+                        biome={state.section.biome}
+                        landDelaySec={BALANCE.audio.walkSec}
+                        resumed={entrance.key === resumedKey || !!crashed}
+                        pickedUp={!!crashed}
+                        onCovers={setMonsterCovers}
+                        onOpen={() => setRevealOpened(entrance.key)}
+                        onPick={(pick) => {
+                          // Held first: the store's change shows at once, before a plain state's would.
+                          flushSync(() => setGiftLeaving(entrance));
+                          if (!dispatch({ type: 'takeMonsterGift', pick })) setGiftLeaving(null);
+                        }}
+                        onDone={() => {
+                          setRevealGone(entrance.key);
+                          setGiftLeaving(null);
+                        }}
+                        {...(online && entrance.gifts
+                          ? {
+                              votes: {
+                                taps: entrance.gifts.map((_, i) => tapColors(state, i)),
+                                taken: giftLeaving ? giftTook : null,
+                                onTap: (pick: number) => {
+                                  if (dispatch({ type: 'takeMonsterGift', pick })) sfx('ui.click');
+                                },
+                              },
+                            }
+                          : {})}
+                      />
+                    </ComputerBox>
+                  )}
+                  {burst && (
+                    <NatureBurst
+                      key={burst.id}
+                      took={burst}
+                      biome={state.section.biome}
+                      onDone={() => setBurst(null)}
+                    />
+                  )}
+                  {revealShows && !entrance && openChallenge && revealKey && (
+                    <ComputerBox z="calc(var(--layer-windows) + 20)">
+                      <CardReveal
+                        key={revealKey}
+                        cards={revealCards}
+                        faceUp={!!openChallenge.faceUp}
+                        {...((openChallenge.leaderId ?? openChallenge.hikerIds[0])
+                          ? { hikerId: openChallenge.leaderId ?? openChallenge.hikerIds[0] }
+                          : {})}
+                        landDelaySec={BALANCE.audio.walkSec}
+                        resumed={revealKey === resumedKey || !!crashed}
+                        pickedUp={!!crashed}
+                        onPick={(cardId) => {
+                          if (dispatch({ type: 'chooseChallenge', cardId }))
+                            setSplitMine(revealKey);
+                        }}
+                        onOpen={() => setRevealOpened(revealKey)}
+                        onDone={() => setRevealGone(revealKey)}
+                      />
+                    </ComputerBox>
+                  )}
+                  {passed && !revealShows && (
+                    <ComputerBox z="calc(var(--layer-windows) + 20)">
+                      <CardReveal
+                        key={`passed-${passed.id}`}
+                        cards={[passed.card]}
+                        faceUp={passed.faceUp}
+                        {...(passed.hikerId ? { hikerId: passed.hikerId } : {})}
+                        landDelaySec={BALANCE.audio.walkSec}
+                        onOpen={() => {}}
+                        onDone={() => setPassed(null)}
+                      />
+                    </ComputerBox>
+                  )}
+                  {/* On the phone layout they're with the extra chips under the top row (70, section 3). */}
+                  {!phoneLayout && (
+                    <div className={screen.panels} data-hidden={mainWindow || undefined}>
+                      <TrialChips
+                        state={state}
+                        style={
+                          simple
+                            ? { left: 768, top: 112, translate: '-50% 0' }
+                            : { left: 470, top: 84 }
+                        }
+                        onOpen={setTrialOpen}
+                      />
+                    </div>
+                  )}
+                  {trialOpen && !state.challenge && (
+                    <ComputerBox z="var(--layer-windows)">
+                      <TrialDetails
+                        state={state}
+                        uid={trialOpen}
+                        onClose={() => setTrialOpen(null)}
+                      />
+                    </ComputerBox>
+                  )}
+                  {result && (
+                    <ComputerBox z="calc(var(--layer-windows) + 10)">
+                      <ChallengeResult
+                        state={state}
+                        result={result}
+                        onClose={() => setResult(null)}
+                      />
+                    </ComputerBox>
+                  )}
+                  {revealedOpen && !state.challenge && (
+                    <ComputerBox z="calc(var(--layer-windows) + 5)">
+                      <RevealedCard
+                        state={state}
+                        tileId={revealedOpen}
+                        onClose={() => setRevealedOpen(null)}
+                      />
+                    </ComputerBox>
+                  )}
+                  {nightShown && (
+                    <NightEventWindow
+                      key={nightShown.id}
+                      state={state}
+                      event={nightShown}
+                      onClose={() => {
+                        if (online) reads.read(`night:${nightShown.id}`);
+                        setNightShown(null);
                       }}
-                      onOpen={() => setRevealOpened(revealKey)}
-                      onDone={() => setRevealGone(revealKey)}
                     />
-                  </ComputerBox>
-                )}
-                {passed && !revealShows && (
-                  <ComputerBox z="calc(var(--layer-windows) + 20)">
-                    <CardReveal
-                      key={`passed-${passed.id}`}
-                      cards={[passed.card]}
-                      faceUp={passed.faceUp}
-                      {...(passed.hikerId ? { hikerId: passed.hikerId } : {})}
-                      landDelaySec={BALANCE.audio.walkSec}
-                      onOpen={() => {}}
-                      onDone={() => setPassed(null)}
-                    />
-                  </ComputerBox>
-                )}
-                {/* On the phone layout they're with the extra chips under the top row (70, section 3). */}
-                {!phoneLayout && (
-                  <div className={screen.panels} data-hidden={mainWindow || undefined}>
-                    <TrialChips
+                  )}
+                  {/* The weather waits for the map (after a loading screen) and for a recap that's up first. */}
+                  {weatherShown && weatherCanShow({ pending: true, bigOk, camp: !!camp }) && (
+                    <ComputerBox z="calc(var(--layer-windows) + 10)">
+                      <WeatherScreen
+                        weather={weatherShown.weather}
+                        days={weatherShown.days}
+                        onReady={() => setWeatherShown(null)}
+                      />
+                    </ComputerBox>
+                  )}
+                  {/* The storm's first-time notice (once a hike), after the weather (54, section 6.4). */}
+                  {stormNoticeUp && (
+                    <ComputerBox z="calc(var(--layer-windows) + 10)">
+                      <StormNotice
+                        fast={stormRowsADay(state) > 1}
+                        // Shown again as it speeds up in the last third (56, section 13.1).
+                        speedUp={stormFast(state) && state.day > 1}
+                        onClose={() =>
+                          online ? reads.read(stormRead) : dispatch({ type: 'stormNotice' })
+                        }
+                      />
+                    </ComputerBox>
+                  )}
+                  {smogNoticeUp && (
+                    <ComputerBox z="calc(var(--layer-windows) + 10)">
+                      <SmogNotice
+                        onClose={() =>
+                          online ? reads.read(smogRead) : dispatch({ type: 'smogNotice' })
+                        }
+                      />
+                    </ComputerBox>
+                  )}
+                  {/* Black Diamond's summit (56, section 15.1): keep going, or end the hike. */}
+                  {state.summitChoice && bigOk && !state.traitPick && (
+                    <ComputerBox z="calc(var(--layer-windows) + 10)">
+                      <TrailGoesOn
+                        onKeepGoing={() => dispatch({ type: 'keepGoing' })}
+                        onEndHike={() => dispatch({ type: 'endHike' })}
+                      />
+                    </ComputerBox>
+                  )}
+                  {/* A level-up (or an Old Photo) waits for the night and the weather to be read. */}
+                  {state.traitPick && !nightShown && !weatherShown && !stormNoticeUp && bigOk && (
+                    <ComputerBox z="var(--layer-overlays)">
+                      <LevelUpScreen
+                        // A new pick (the next level-up, or the next hiker's) starts fresh.
+                        key={`${state.traitPick.hikerId}-${state.traitPick.source}-${state.traitPick.level ?? state.traitPick.slot}`}
+                        state={state}
+                        onAction={dispatch}
+                      />
+                    </ComputerBox>
+                  )}
+                  {/* A challenge space's reward crates, once its result (if any) is read and any level-up picked (49, section 6). */}
+                  {state.crates && !result && !passed && !state.traitPick && bigOk && (
+                    <ComputerBox z="var(--layer-overlays)">
+                      <CrateScreen
+                        key={`crates-${state.crates.id}`}
+                        state={state}
+                        onAction={(a) => dispatch(a)}
+                      />
+                    </ComputerBox>
+                  )}
+                  {/* The Geocache's capsules (76, section 3.3): its own phone layout on the phone stage. */}
+                  {state.geoCache && !state.traitPick && bigOk && (
+                    <GeoCacheScreen
+                      key={`geo-${state.geoCache.id}`}
                       state={state}
-                      style={
-                        simple
-                          ? { left: 768, top: 112, translate: '-50% 0' }
-                          : { left: 470, top: 84 }
-                      }
-                      onOpen={setTrialOpen}
-                    />
-                  </div>
-                )}
-                {trialOpen && !state.challenge && (
-                  <ComputerBox z="var(--layer-windows)">
-                    <TrialDetails
-                      state={state}
-                      uid={trialOpen}
-                      onClose={() => setTrialOpen(null)}
-                    />
-                  </ComputerBox>
-                )}
-                {result && (
-                  <ComputerBox z="calc(var(--layer-windows) + 10)">
-                    <ChallengeResult
-                      state={state}
-                      result={result}
-                      onClose={() => setResult(null)}
-                    />
-                  </ComputerBox>
-                )}
-                {revealedOpen && !state.challenge && (
-                  <ComputerBox z="calc(var(--layer-windows) + 5)">
-                    <RevealedCard
-                      state={state}
-                      tileId={revealedOpen}
-                      onClose={() => setRevealedOpen(null)}
-                    />
-                  </ComputerBox>
-                )}
-                {nightShown && (
-                  <NightEventWindow
-                    key={nightShown.id}
-                    state={state}
-                    event={nightShown}
-                    onClose={() => {
-                      if (online) reads.read(`night:${nightShown.id}`);
-                      setNightShown(null);
-                    }}
-                  />
-                )}
-                {/* The weather waits for the map (after a loading screen) and for a recap that's up first. */}
-                {weatherShown && weatherCanShow({ pending: true, bigOk, camp: !!camp }) && (
-                  <ComputerBox z="calc(var(--layer-windows) + 10)">
-                    <WeatherScreen
-                      weather={weatherShown.weather}
-                      days={weatherShown.days}
-                      onReady={() => setWeatherShown(null)}
-                    />
-                  </ComputerBox>
-                )}
-                {/* The storm's first-time notice (once a hike), after the weather (54, section 6.4). */}
-                {stormNoticeUp && (
-                  <ComputerBox z="calc(var(--layer-windows) + 10)">
-                    <StormNotice
-                      fast={stormRowsADay(state) > 1}
-                      // Shown again as it speeds up in the last third (56, section 13.1).
-                      speedUp={stormFast(state) && state.day > 1}
-                      onClose={() =>
-                        online ? reads.read(stormRead) : dispatch({ type: 'stormNotice' })
-                      }
-                    />
-                  </ComputerBox>
-                )}
-                {smogNoticeUp && (
-                  <ComputerBox z="calc(var(--layer-windows) + 10)">
-                    <SmogNotice
-                      onClose={() =>
-                        online ? reads.read(smogRead) : dispatch({ type: 'smogNotice' })
-                      }
-                    />
-                  </ComputerBox>
-                )}
-                {/* Black Diamond's summit (56, section 15.1): keep going, or end the hike. */}
-                {state.summitChoice && bigOk && !state.traitPick && (
-                  <ComputerBox z="calc(var(--layer-windows) + 10)">
-                    <TrailGoesOn
-                      onKeepGoing={() => dispatch({ type: 'keepGoing' })}
-                      onEndHike={() => dispatch({ type: 'endHike' })}
-                    />
-                  </ComputerBox>
-                )}
-                {/* A level-up (or an Old Photo) waits for the night and the weather to be read. */}
-                {state.traitPick && !nightShown && !weatherShown && !stormNoticeUp && bigOk && (
-                  <ComputerBox z="var(--layer-overlays)">
-                    <LevelUpScreen
-                      // A new pick (the next level-up, or the next hiker's) starts fresh.
-                      key={`${state.traitPick.hikerId}-${state.traitPick.source}-${state.traitPick.level ?? state.traitPick.slot}`}
-                      state={state}
-                      onAction={dispatch}
-                    />
-                  </ComputerBox>
-                )}
-                {/* A challenge space's reward crates, once its result (if any) is read and any level-up picked (49, section 6). */}
-                {state.crates && !result && !passed && !state.traitPick && bigOk && (
-                  <ComputerBox z="var(--layer-overlays)">
-                    <CrateScreen
-                      key={`crates-${state.crates.id}`}
-                      state={state}
+                      phone={phoneLayout}
                       onAction={(a) => dispatch(a)}
                     />
-                  </ComputerBox>
-                )}
-                {/* The Geocache's capsules (76, section 3.3): its own phone layout on the phone stage. */}
-                {state.geoCache && !state.traitPick && bigOk && (
-                  <GeoCacheScreen
-                    key={`geo-${state.geoCache.id}`}
-                    state={state}
-                    phone={phoneLayout}
-                    onAction={(a) => dispatch(a)}
-                  />
-                )}
-                {/* Never over the station (36-phase-12b.md, section 13). */}
-                {trailsOpen && !nightShown && !weatherShown && bigOk && (
-                  <ComputerBox
-                    z={
-                      trailsOpen.full
-                        ? 'calc(var(--layer-overlays) + 4)'
-                        : 'calc(var(--layer-windows) + 5)'
-                    }
-                  >
-                    <SkillTrails
-                      state={state}
-                      hikerId={trailsOpen.hikerId}
-                      full={trailsOpen.full}
-                      note={trailsOpen.note}
-                      onPickHiker={(id) => setTrailsOpen({ ...trailsOpen, hikerId: id })}
-                      onAction={dispatch}
-                      onClose={() => setTrailsOpen(null)}
+                  )}
+                  {/* Never over the station (36-phase-12b.md, section 13). */}
+                  {trailsOpen && !nightShown && !weatherShown && bigOk && (
+                    <ComputerBox
+                      z={
+                        trailsOpen.full
+                          ? 'calc(var(--layer-overlays) + 4)'
+                          : 'calc(var(--layer-windows) + 5)'
+                      }
+                    >
+                      <SkillTrails
+                        state={state}
+                        hikerId={trailsOpen.hikerId}
+                        full={trailsOpen.full}
+                        note={trailsOpen.note}
+                        onPickHiker={(id) => setTrailsOpen({ ...trailsOpen, hikerId: id })}
+                        onAction={dispatch}
+                        onClose={() => setTrailsOpen(null)}
+                      />
+                    </ComputerBox>
+                  )}
+                  {camp?.step === 'recap' && bigOk && (
+                    <ComputerBox z="var(--layer-overlays)">
+                      <NightCamp
+                        state={state}
+                        night={camp.ending}
+                        online={online}
+                        // Online the night's is marked as it closes for everyone.
+                        onSeen={() => {
+                          if (!online || !camp.ending) dispatch({ type: 'campRecap' });
+                        }}
+                        onSpend={() => setCamp({ ...camp, step: 'picker' })}
+                        onDone={closeCamp}
+                        onAction={dispatch}
+                      />
+                    </ComputerBox>
+                  )}
+                  {camp?.step === 'picker' && bigOk && (
+                    <ComputerBox z="calc(var(--layer-overlays) + 2)">
+                      <HikerPicker
+                        state={state}
+                        {...(online ? { only: mineIds } : {})}
+                        onPick={(id) => setCamp({ ...camp, step: 'trails', hikerId: id })}
+                        onClose={closeCamp}
+                      />
+                    </ComputerBox>
+                  )}
+                  {camp?.step === 'trails' && camp.hikerId && bigOk && (
+                    <ComputerBox
+                      z={
+                        camp.ending
+                          ? 'calc(var(--layer-overlays) + 4)'
+                          : 'calc(var(--layer-windows) + 5)'
+                      }
+                    >
+                      <SkillTrails
+                        state={state}
+                        hikerId={camp.hikerId}
+                        full={camp.ending}
+                        onPickHiker={(id) => setCamp({ ...camp, hikerId: id })}
+                        onAction={dispatch}
+                        onBack={() => setCamp({ ...camp, step: 'picker' })}
+                        onClose={() => setCamp({ ...camp, step: 'picker' })}
+                      />
+                    </ComputerBox>
+                  )}
+                  {/* Pass and play (72, section 4): the handoff. */}
+                  {handoffTo !== null && state.coop && (
+                    <HandoffScreen
+                      name={playerAt(state.coop, handoffTo).name}
+                      colorId={playerAt(state.coop, handoffTo).colorId}
+                      phone={phoneLayout}
+                      onContinue={() => dispatch({ type: 'passDevice', player: handoffTo })}
                     />
-                  </ComputerBox>
-                )}
-                {camp?.step === 'recap' && bigOk && (
-                  <ComputerBox z="var(--layer-overlays)">
-                    <NightCamp
-                      state={state}
-                      night={camp.ending}
-                      online={online}
-                      // Online the night's is marked as it closes for everyone.
-                      onSeen={() => {
-                        if (!online || !camp.ending) dispatch({ type: 'campRecap' });
+                  )}
+                  {/* Opening a Present (and Choosy's pick), or smashing one. */}
+                  {!state.station && <PresentFx state={state} />}
+                  {wonderOpen && !state.challenge && !state.scavenge && !result && (
+                    <ComputerBox z="calc(var(--layer-windows) + 2)">
+                      <WonderWindow
+                        state={state}
+                        tileId={wonderOpen}
+                        onClose={() => setWonderOpen(null)}
+                        onAccomplish={(action) => dispatch(action)}
+                      />
+                    </ComputerBox>
+                  )}
+
+                  {stationShown?.station && (
+                    // A new station starts fresh: the greeting, the Shop tab (keyed by its checkpoint).
+                    <ComputerBox z="var(--layer-windows)">
+                      <StationScreen
+                        key={stationShown.station.checkpoint}
+                        state={stationShown}
+                        simple={simple}
+                        onDispatch={dispatch}
+                      />
+                    </ComputerBox>
+                  )}
+
+                  {view === 'over' && isHikeOver(state) && (
+                    <ComputerBox z="var(--layer-overlays)">
+                      <HikeEnd
+                        state={state}
+                        levelOpened={blackDiamondOpened}
+                        onTitle={() => setLeaving(() => onQuit)}
+                        onNewHike={endNext(
+                          summitReached(state) ? onNewHike : (onTryAgain ?? onNewHike),
+                        )}
+                      />
+                    </ComputerBox>
+                  )}
+                  {view === 'over' && isHikeOver(state) && (
+                    <HikeEndStamps state={state} going={leaving} onSeeStamps={onSeeStamps} />
+                  )}
+                  {preview && (
+                    <ComputerBox z="var(--layer-overlays)">
+                      <PreviewEnd
+                        key={`${preview.abandoned}-${preview.sample}`}
+                        state={state}
+                        preview={preview}
+                        onClose={() => summitPreview.set(null)}
+                      />
+                    </ComputerBox>
+                  )}
+                  {loadingBiome && (
+                    <ComputerBox z="calc(var(--layer-overlays) + 50)">
+                      <LoadingScreen
+                        biome={loadingBiome}
+                        painted={trailPainted}
+                        onDone={() => {
+                          spotlight({
+                            change: () => setLoadingBiome(null),
+                            to: () => partyPoint.current(),
+                          });
+                        }}
+                      />
+                    </ComputerBox>
+                  )}
+
+                  {abilityTileId && abilityTile && selected && (
+                    <ConfirmDialog
+                      title={`Use ${abilityTile.ability.label}?`}
+                      message={`On ${
+                        abilityTile.choices?.find((c) => c.id === abilityTileId)?.label ??
+                        (section.tiles[abilityTileId]
+                          ? tileName(section.tiles[abilityTileId])
+                          : 'that tile')
+                      }. ${abilityTile.usesLeft - 1} use${abilityTile.usesLeft - 1 === 1 ? '' : 's'} left this section after this.${
+                        pickOptions.length ? ' Pick what it becomes:' : ''
+                      }`}
+                      confirmLabel="Yes, use it"
+                      cancelLabel="Not now"
+                      options={pickOptions}
+                      onOption={(option) => {
+                        const id = abilityTileId;
+                        setAbilityTileId(null);
+                        setMode({ kind: 'idle' });
+                        setNote(undefined);
+                        onAbility(abilityTile.ability.id, `${id}|${option}`);
                       }}
-                      onSpend={() => setCamp({ ...camp, step: 'picker' })}
-                      onDone={closeCamp}
-                      onAction={dispatch}
-                    />
-                  </ComputerBox>
-                )}
-                {camp?.step === 'picker' && bigOk && (
-                  <ComputerBox z="calc(var(--layer-overlays) + 2)">
-                    <HikerPicker
-                      state={state}
-                      {...(online ? { only: mineIds } : {})}
-                      onPick={(id) => setCamp({ ...camp, step: 'trails', hikerId: id })}
-                      onClose={closeCamp}
-                    />
-                  </ComputerBox>
-                )}
-                {camp?.step === 'trails' && camp.hikerId && bigOk && (
-                  <ComputerBox
-                    z={
-                      camp.ending
-                        ? 'calc(var(--layer-overlays) + 4)'
-                        : 'calc(var(--layer-windows) + 5)'
-                    }
-                  >
-                    <SkillTrails
-                      state={state}
-                      hikerId={camp.hikerId}
-                      full={camp.ending}
-                      onPickHiker={(id) => setCamp({ ...camp, hikerId: id })}
-                      onAction={dispatch}
-                      onBack={() => setCamp({ ...camp, step: 'picker' })}
-                      onClose={() => setCamp({ ...camp, step: 'picker' })}
-                    />
-                  </ComputerBox>
-                )}
-                {/* Pass and play (72, section 4): the handoff. */}
-                {handoffTo !== null && state.coop && (
-                  <HandoffScreen
-                    name={playerAt(state.coop, handoffTo).name}
-                    colorId={playerAt(state.coop, handoffTo).colorId}
-                    phone={phoneLayout}
-                    onContinue={() => dispatch({ type: 'passDevice', player: handoffTo })}
-                  />
-                )}
-                {/* Opening a Present (and Choosy's pick), or smashing one. */}
-                {!state.station && <PresentFx state={state} />}
-                {wonderOpen && !state.challenge && !state.scavenge && !result && (
-                  <ComputerBox z="calc(var(--layer-windows) + 2)">
-                    <WonderWindow
-                      state={state}
-                      tileId={wonderOpen}
-                      onClose={() => setWonderOpen(null)}
-                      onAccomplish={(action) => dispatch(action)}
-                    />
-                  </ComputerBox>
-                )}
-
-                {stationShown?.station && (
-                  // A new station starts fresh: the greeting, the Shop tab (keyed by its checkpoint).
-                  <ComputerBox z="var(--layer-windows)">
-                    <StationScreen
-                      key={stationShown.station.checkpoint}
-                      state={stationShown}
-                      simple={simple}
-                      onDispatch={dispatch}
-                    />
-                  </ComputerBox>
-                )}
-
-                {view === 'over' && isHikeOver(state) && (
-                  <ComputerBox z="var(--layer-overlays)">
-                    <HikeEnd
-                      state={state}
-                      levelOpened={blackDiamondOpened}
-                      onTitle={() => setLeaving(() => onQuit)}
-                      onNewHike={endNext(
-                        summitReached(state) ? onNewHike : (onTryAgain ?? onNewHike),
-                      )}
-                    />
-                  </ComputerBox>
-                )}
-                {view === 'over' && isHikeOver(state) && (
-                  <HikeEndStamps state={state} going={leaving} onSeeStamps={onSeeStamps} />
-                )}
-                {preview && (
-                  <ComputerBox z="var(--layer-overlays)">
-                    <PreviewEnd
-                      key={`${preview.abandoned}-${preview.sample}`}
-                      state={state}
-                      preview={preview}
-                      onClose={() => summitPreview.set(null)}
-                    />
-                  </ComputerBox>
-                )}
-                {loadingBiome && (
-                  <ComputerBox z="calc(var(--layer-overlays) + 50)">
-                    <LoadingScreen
-                      biome={loadingBiome}
-                      painted={trailPainted}
-                      onDone={() => {
-                        spotlight({
-                          change: () => setLoadingBiome(null),
-                          to: () => partyPoint.current(),
-                        });
+                      onCancel={() => setAbilityTileId(null)}
+                      onConfirm={() => {
+                        const id = abilityTileId;
+                        setAbilityTileId(null);
+                        setMode({ kind: 'idle' });
+                        setNote(undefined);
+                        onAbility(abilityTile.ability.id, id);
                       }}
                     />
-                  </ComputerBox>
-                )}
+                  )}
+                  {binoculars && (
+                    <ComputerBox z="var(--layer-windows)">
+                      <BinocularsWindow
+                        state={state}
+                        tileId={binoculars.tileId}
+                        {...(binoculars.usesLeft !== undefined
+                          ? { usesLeft: binoculars.usesLeft }
+                          : {})}
+                        onClose={() => setBinoculars(null)}
+                      />
+                    </ComputerBox>
+                  )}
+                  {injuring && (
+                    <ConfirmDialog
+                      title={`Submit ${injuring.name} to an injury?`}
+                      head={
+                        <div className={screen.injureDiamonds}>
+                          <InjuryDiamonds
+                            taken={injuring.injuries + 1}
+                            limit={injuryLimit(state)}
+                            size={16}
+                            next
+                          />
+                        </div>
+                      }
+                      message={injureMessage(injuring, injuryLimit(state), injuryRaiseTo(state))}
+                      confirmLabel="Take the injury"
+                      cancelLabel="Not now"
+                      focusCancel
+                      onCancel={() => setConfirmInjure(null)}
+                      onConfirm={() => {
+                        setConfirmInjure(null);
+                        dispatch({ type: 'submitToInjury', hikerId: injuring.id });
+                      }}
+                    />
+                  )}
+                  {confirmEndHike && state.endless && !isHikeOver(state) && (
+                    <ConfirmDialog
+                      title="End the hike here?"
+                      message={`The try ends with ${blackDiamondScore(state).climbed} rows climbed. It can’t be undone.`}
+                      confirmLabel="End the hike"
+                      cancelLabel="Keep going"
+                      focusCancel
+                      onCancel={() => setConfirmEndHike(false)}
+                      onConfirm={() => {
+                        setConfirmEndHike(false);
+                        dispatch({ type: 'endHike' });
+                      }}
+                    />
+                  )}
+                  {confirmCashOut && cashOut && (
+                    <ConfirmDialog
+                      title={cashOutTitle(gameStore.where()?.slot ?? null)}
+                      message={cashOutLine(cashOut)}
+                      confirmLabel={CASH_OUT}
+                      cancelLabel={KEEP_HIKING}
+                      focusCancel
+                      onCancel={() => setConfirmCashOut(false)}
+                      onConfirm={() => {
+                        setConfirmCashOut(false);
+                        dispatch({ type: 'cashOut' });
+                      }}
+                    />
+                  )}
+                  {abandoning && (
+                    <ConfirmDialog
+                      title={`Abandon the hike for ${abandoning.name}?`}
+                      message={abandonMessage(state, abandoning)}
+                      confirmLabel="Abandon"
+                      cancelLabel={`Keep ${abandoning.name}`}
+                      focusCancel
+                      onCancel={() => setConfirmAbandon(null)}
+                      onConfirm={() => {
+                        setConfirmAbandon(null);
+                        dispatch({ type: 'abandon', hikerId: abandoning.id });
+                      }}
+                    />
+                  )}
 
-                {abilityTileId && abilityTile && selected && (
-                  <ConfirmDialog
-                    title={`Use ${abilityTile.ability.label}?`}
-                    message={`On ${
-                      abilityTile.choices?.find((c) => c.id === abilityTileId)?.label ??
-                      (section.tiles[abilityTileId]
-                        ? tileName(section.tiles[abilityTileId])
-                        : 'that tile')
-                    }. ${abilityTile.usesLeft - 1} use${abilityTile.usesLeft - 1 === 1 ? '' : 's'} left this section after this.${
-                      pickOptions.length ? ' Pick what it becomes:' : ''
-                    }`}
-                    confirmLabel="Yes, use it"
-                    cancelLabel="Not now"
-                    options={pickOptions}
-                    onOption={(option) => {
-                      const id = abilityTileId;
-                      setAbilityTileId(null);
-                      setMode({ kind: 'idle' });
-                      setNote(undefined);
-                      onAbility(abilityTile.ability.id, `${id}|${option}`);
-                    }}
-                    onCancel={() => setAbilityTileId(null)}
-                    onConfirm={() => {
-                      const id = abilityTileId;
-                      setAbilityTileId(null);
-                      setMode({ kind: 'idle' });
-                      setNote(undefined);
-                      onAbility(abilityTile.ability.id, id);
-                    }}
-                  />
-                )}
-                {binoculars && (
-                  <ComputerBox z="var(--layer-windows)">
-                    <BinocularsWindow
-                      state={state}
-                      tileId={binoculars.tileId}
-                      {...(binoculars.usesLeft !== undefined
-                        ? { usesLeft: binoculars.usesLeft }
+                  {confirmTurn && (
+                    <ConfirmDialog
+                      {...(({ title, message, keep, end }) => ({
+                        title,
+                        message,
+                        cancelLabel: keep,
+                        confirmLabel: end,
+                      }))(endTurnCheck(waiting.map((h) => h.name)))}
+                      onCancel={() => setConfirmTurn(false)}
+                      onConfirm={() => {
+                        setConfirmTurn(false);
+                        dispatch({ type: 'endTurn' });
+                      }}
+                    />
+                  )}
+                  {confirmEnd === roundKey(state) && (
+                    <ConfirmDialog
+                      title={`End the ${phaseWord}?`}
+                      message={
+                        waiting.length
+                          ? `${
+                              waiting.length === hikers.filter((h) => h.status === 'active').length
+                                ? 'Nobody has'
+                                : `${listNames(waiting.map((h) => h.name))} ${waiting.length === 1 ? 'hasn’t' : 'haven’t'}`
+                            } acted yet.${overnight.length ? ' And traits will cost Morale tomorrow morning:' : ` End the ${phaseWord} anyway?`}`
+                          : 'Traits will cost Morale tomorrow morning:'
+                      }
+                      lines={overnight.map(lossLine)}
+                      {...(overnight.length
+                        ? { extra: <DontAskAgain checked={dontAsk} onChange={setDontAsk} /> }
                         : {})}
-                      onClose={() => setBinoculars(null)}
+                      confirmLabel={`End ${phaseWord}`}
+                      onCancel={() => {
+                        if (dontAsk) quietChecks(state.seed);
+                        setConfirmEnd(null);
+                      }}
+                      onConfirm={() => {
+                        if (dontAsk) quietChecks(state.seed);
+                        setConfirmEnd(null);
+                        endThePhase();
+                      }}
                     />
-                  </ComputerBox>
-                )}
-                {injuring && (
-                  <ConfirmDialog
-                    title={`Submit ${injuring.name} to an injury?`}
-                    head={
-                      <div className={screen.injureDiamonds}>
-                        <InjuryDiamonds
-                          taken={injuring.injuries + 1}
-                          limit={injuryLimit(state)}
-                          size={16}
-                          next
-                        />
-                      </div>
-                    }
-                    message={injureMessage(injuring, injuryLimit(state), injuryRaiseTo(state))}
-                    confirmLabel="Take the injury"
-                    cancelLabel="Not now"
-                    focusCancel
-                    onCancel={() => setConfirmInjure(null)}
-                    onConfirm={() => {
-                      setConfirmInjure(null);
-                      dispatch({ type: 'submitToInjury', hikerId: injuring.id });
-                    }}
-                  />
-                )}
-                {confirmEndHike && state.endless && !isHikeOver(state) && (
-                  <ConfirmDialog
-                    title="End the hike here?"
-                    message={`The try ends with ${blackDiamondScore(state).climbed} rows climbed. It can’t be undone.`}
-                    confirmLabel="End the hike"
-                    cancelLabel="Keep going"
-                    focusCancel
-                    onCancel={() => setConfirmEndHike(false)}
-                    onConfirm={() => {
-                      setConfirmEndHike(false);
-                      dispatch({ type: 'endHike' });
-                    }}
-                  />
-                )}
-                {confirmCashOut && cashOut && (
-                  <ConfirmDialog
-                    title={cashOutTitle(gameStore.where()?.slot ?? null)}
-                    message={cashOutLine(cashOut)}
-                    confirmLabel={CASH_OUT}
-                    cancelLabel={KEEP_HIKING}
-                    focusCancel
-                    onCancel={() => setConfirmCashOut(false)}
-                    onConfirm={() => {
-                      setConfirmCashOut(false);
-                      dispatch({ type: 'cashOut' });
-                    }}
-                  />
-                )}
-                {abandoning && (
-                  <ConfirmDialog
-                    title={`Abandon the hike for ${abandoning.name}?`}
-                    message={abandonMessage(state, abandoning)}
-                    confirmLabel="Abandon"
-                    cancelLabel={`Keep ${abandoning.name}`}
-                    focusCancel
-                    onCancel={() => setConfirmAbandon(null)}
-                    onConfirm={() => {
-                      setConfirmAbandon(null);
-                      dispatch({ type: 'abandon', hikerId: abandoning.id });
-                    }}
-                  />
-                )}
-
-                {confirmTurn && (
-                  <ConfirmDialog
-                    {...(({ title, message, keep, end }) => ({
-                      title,
-                      message,
-                      cancelLabel: keep,
-                      confirmLabel: end,
-                    }))(endTurnCheck(waiting.map((h) => h.name)))}
-                    onCancel={() => setConfirmTurn(false)}
-                    onConfirm={() => {
-                      setConfirmTurn(false);
-                      dispatch({ type: 'endTurn' });
-                    }}
-                  />
-                )}
-                {confirmEnd === roundKey(state) && (
-                  <ConfirmDialog
-                    title={`End the ${phaseWord}?`}
-                    message={
-                      waiting.length
-                        ? `${
-                            waiting.length === hikers.filter((h) => h.status === 'active').length
-                              ? 'Nobody has'
-                              : `${listNames(waiting.map((h) => h.name))} ${waiting.length === 1 ? 'hasn’t' : 'haven’t'}`
-                          } acted yet.${overnight.length ? ' And traits will cost Morale tomorrow morning:' : ` End the ${phaseWord} anyway?`}`
-                        : 'Traits will cost Morale tomorrow morning:'
-                    }
-                    lines={overnight.map(lossLine)}
-                    {...(overnight.length
-                      ? { extra: <DontAskAgain checked={dontAsk} onChange={setDontAsk} /> }
-                      : {})}
-                    confirmLabel={`End ${phaseWord}`}
-                    onCancel={() => {
-                      if (dontAsk) quietChecks(state.seed);
-                      setConfirmEnd(null);
-                    }}
-                    onConfirm={() => {
-                      if (dontAsk) quietChecks(state.seed);
-                      setConfirmEnd(null);
-                      endThePhase();
-                    }}
-                  />
-                )}
-                {askBring && (
-                  <BringAskDialog
-                    state={state}
-                    moverId={askBring.moverId}
-                    theirs={askBring.theirs}
-                    where={askBring.where}
-                    onYes={() => {
-                      const mover = hikers.find((h) => h.id === askBring.moverId);
-                      setAskBring(null);
-                      if (mover)
-                        dispatch(
-                          popupAction(mover, askBring.tileId, askBring.bring, askBring.ride),
-                        );
-                    }}
-                    onNo={() => {
-                      const mover = hikers.find((h) => h.id === askBring.moverId);
-                      setAskBring(null);
-                      const without =
-                        mover &&
-                        bringWithout(
-                          mover,
-                          askBring.tileId,
-                          askBring.bring,
-                          askBring.theirs,
-                          askBring.ride,
-                        );
-                      if (without) dispatch(without);
-                      else reset();
-                    }}
-                    onDontMove={() => {
-                      setAskBring(null);
-                      reset();
-                    }}
-                  />
-                )}
-                {traitCheck && (
-                  <ConfirmDialog
-                    title={checkTitle(traitCheck.action, nameOf)}
-                    message="Traits will cost Morale:"
-                    lines={traitCheck.losses.map(lossLine)}
-                    extra={<DontAskAgain checked={dontAsk} onChange={setDontAsk} />}
-                    confirmLabel={
-                      traitCheck.action.type === 'move' || traitCheck.action.type === 'moveAll'
-                        ? 'Move anyway'
-                        : 'Go ahead'
-                    }
-                    cancelLabel="Cancel"
-                    focusCancel
-                    onCancel={() => {
-                      if (dontAsk) quietChecks(state.seed);
-                      setTraitCheck(null);
-                    }}
-                    onConfirm={() => {
-                      if (dontAsk) quietChecks(state.seed);
-                      const { action } = traitCheck;
-                      setTraitCheck(null);
-                      dispatch(action, { checked: true });
-                    }}
-                  />
-                )}
-                {ask && <DropAsk {...ask} onCancel={() => setAsk(null)} />}
-                {/* After a sudden ending, the music waits (75, section 6). */}
-                {suddenMusic.toast && (
-                  <SuddenMusicToast
-                    onPlay={suddenMusic.playMusic}
-                    style={toastAt}
-                    phone={phoneLayout}
-                  />
-                )}
-                {online && (
-                  <OnlineLayer
-                    state={state}
-                    send={(a) => dispatch(a)}
-                    onNote={setNote}
-                    away={awaySeats}
-                    // Nothing asks over a game this player is in the middle of.
-                    quiet={moving || !!loadingBiome || (minigameUp && myGo(mgRoom.me, frame))}
-                    game={gameUp}
-                    frameStrip={
-                      // Not over this player's own practice (94, section 2.5).
-                      gameUp && !(minigamePlaying && !frame.turns)
-                        ? frameChips(mgRoom, frame, practicing, onWatch)
-                        : null
-                    }
-                    leaving={leaveAsked}
-                    onLeaving={setLeaveAsked}
-                    onQuit={onQuit}
-                    phone={phoneLayout}
-                  />
-                )}
-                {/* A hiker hurt: the red flash and a strip each (59, section 1). */}
-                <InjuryFlash state={state} group={injuryFlash.group} onEnd={injuryFlash.end} />
-              </ItemDropsContext.Provider>
+                  )}
+                  {askBring && (
+                    <BringAskDialog
+                      state={state}
+                      moverId={askBring.moverId}
+                      theirs={askBring.theirs}
+                      where={askBring.where}
+                      onYes={() => {
+                        const mover = hikers.find((h) => h.id === askBring.moverId);
+                        setAskBring(null);
+                        if (mover)
+                          dispatch(
+                            popupAction(mover, askBring.tileId, askBring.bring, askBring.ride),
+                          );
+                      }}
+                      onNo={() => {
+                        const mover = hikers.find((h) => h.id === askBring.moverId);
+                        setAskBring(null);
+                        const without =
+                          mover &&
+                          bringWithout(
+                            mover,
+                            askBring.tileId,
+                            askBring.bring,
+                            askBring.theirs,
+                            askBring.ride,
+                          );
+                        if (without) dispatch(without);
+                        else reset();
+                      }}
+                      onDontMove={() => {
+                        setAskBring(null);
+                        reset();
+                      }}
+                    />
+                  )}
+                  {/* A trade with another player (97-co-op-changes.md, section 5). */}
+                  {trades.view && (
+                    <TradeWindow
+                      key={`${trades.view.draft.id}-${trades.view.reading}-${trades.view.draft.me}`}
+                      state={state}
+                      view={trades.view}
+                      trades={trades}
+                      passPlay={!online}
+                    />
+                  )}
+                  {!online && state.coop && <TradeBits trades={trades} phone={phoneLayout} own />}
+                  {traitCheck && (
+                    <ConfirmDialog
+                      title={checkTitle(traitCheck.action, nameOf)}
+                      message="Traits will cost Morale:"
+                      lines={traitCheck.losses.map(lossLine)}
+                      extra={<DontAskAgain checked={dontAsk} onChange={setDontAsk} />}
+                      confirmLabel={
+                        traitCheck.action.type === 'move' || traitCheck.action.type === 'moveAll'
+                          ? 'Move anyway'
+                          : 'Go ahead'
+                      }
+                      cancelLabel="Cancel"
+                      focusCancel
+                      onCancel={() => {
+                        if (dontAsk) quietChecks(state.seed);
+                        setTraitCheck(null);
+                      }}
+                      onConfirm={() => {
+                        if (dontAsk) quietChecks(state.seed);
+                        const { action } = traitCheck;
+                        setTraitCheck(null);
+                        dispatch(action, { checked: true });
+                      }}
+                    />
+                  )}
+                  {ask && <DropAsk {...ask} onCancel={() => setAsk(null)} />}
+                  {/* After a sudden ending, the music waits (75, section 6). */}
+                  {suddenMusic.toast && (
+                    <SuddenMusicToast
+                      onPlay={suddenMusic.playMusic}
+                      style={toastAt}
+                      phone={phoneLayout}
+                    />
+                  )}
+                  {online && (
+                    <OnlineLayer
+                      state={state}
+                      send={(a) => dispatch(a)}
+                      onNote={setNote}
+                      away={awaySeats}
+                      // Nothing asks over a game this player is in the middle of.
+                      quiet={moving || !!loadingBiome || (minigameUp && myGo(mgRoom.me, frame))}
+                      game={gameUp}
+                      frameStrip={
+                        // Not over this player's own practice (94, section 2.5).
+                        gameUp && !(minigamePlaying && !frame.turns)
+                          ? frameChips(mgRoom, frame, practicing, onWatch)
+                          : null
+                      }
+                      leaving={leaveAsked}
+                      onLeaving={setLeaveAsked}
+                      onQuit={onQuit}
+                      phone={phoneLayout}
+                      trade={<TradeBits trades={trades} phone={phoneLayout} />}
+                    />
+                  )}
+                  {/* A hiker hurt: the red flash and a strip each (59, section 1). */}
+                  <InjuryFlash state={state} group={injuryFlash.group} onEnd={injuryFlash.end} />
+                </ItemDropsContext.Provider>
+              </TradeWaysContext.Provider>
             </DragLayer>
           </PreviewLayer>
         </TraitViewContext.Provider>

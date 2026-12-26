@@ -249,6 +249,7 @@ export {
 } from './wonders/wonders';
 export { weatherDaysLeft } from './weather';
 export { canHandOver, overBag, stackGiveCount } from './actions/give';
+export { canTrade, isEmptySide, swapReason } from './actions/swap';
 export { tilesAhead } from './traits/reveal';
 export { bringReach, craftsAnyTier } from './effects';
 export { tileDistance } from './map';

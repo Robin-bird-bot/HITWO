@@ -51,6 +51,7 @@ import { itemVerbs } from '../items/whatItDoes';
 import { badgeColors, traitBadges } from '../traits/badges';
 import { TraitBadge } from '../traits/TraitBadge';
 import { TraitButtons } from '../traits/TraitButtons';
+import { TradeButton } from '../trade/TradeButton';
 import styles from './TurnPanel.module.css';
 import { fromScreenBox } from '../app/fromScreen';
 
@@ -126,6 +127,7 @@ export const TurnPanel = memo(function TurnPanel({
       aside={<span>{PHASE_NAME[state.phase]}</span>}
     >
       <div className={styles.scroll}>
+        <TradeButton hikerId={hiker.id} />
         {hiker.status === 'active' && (
           <TraitButtons
             state={state}

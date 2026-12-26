@@ -1,0 +1,92 @@
+/* A trade that's waiting, and what just happened to one (97-co-op-changes.md, section 5.3). */
+.bits {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Pass and play: on its own, where online's requests are. */
+.own {
+  position: absolute;
+  left: 50%;
+  top: 104px;
+  z-index: var(--layer-toasts);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.own[data-phone] {
+  top: 52px;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 20px 0 15px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  font-family: var(--font-pixel);
+  font-size: 16px;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.chip[data-mine] {
+  background: var(--gold);
+  animation: waits 1.8s ease-in-out infinite;
+}
+
+.chip i {
+  width: 15px;
+  height: 15px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.chip:hover {
+  filter: brightness(1.06);
+}
+
+@keyframes waits {
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+.note {
+  margin: 0;
+  padding: 10px 20px 9px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  font-family: var(--font-pixel);
+  font-size: 18px;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.bits[data-phone] .chip {
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.bits[data-phone] .note {
+  font-size: 15px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip[data-mine] {
+    animation: none;
+  }
+}
