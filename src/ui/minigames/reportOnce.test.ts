@@ -59,7 +59,7 @@ describe('the co-op games', () => {
   const components = componentFiles();
 
   it('covers all nine', () => {
-    expect(COOP_GAMES).toHaveLength(9);
+    expect(COOP_GAMES).toHaveLength(10);
   });
 
   it.each(COOP_GAMES.map((g) => g.id))('%s reports through useCoopGame alone', (id) => {

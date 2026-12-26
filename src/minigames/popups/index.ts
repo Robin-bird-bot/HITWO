@@ -89,6 +89,7 @@ import {
   MAP_COMPASS_POPUP,
   SUPPLY_LINE_POPUP,
   TRAIL_CREW_POPUP,
+  BEAR_BREAKFAST_POPUP,
 } from './coopGames';
 import { LEAF_RAKER_POPUP, LEAF_SEARCH_POPUP, PILE_JUMP_POPUP } from './dec6evening';
 import {
@@ -117,6 +118,7 @@ export const POPUPS: Readonly<Record<string, GamePopup>> = {
   sortResource: SORT_RESOURCE_POPUP,
   buildTent: BUILD_TENT_POPUP,
   trailCrew: TRAIL_CREW_POPUP,
+  bearBreakfast: BEAR_BREAKFAST_POPUP,
   supplyLine: SUPPLY_LINE_POPUP,
   lostMaze: LOST_MAZE_POPUP,
   mapCompass: MAP_COMPASS_POPUP,

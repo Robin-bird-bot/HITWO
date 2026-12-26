@@ -1,0 +1,130 @@
+/* Bear Breakfast, in scene units (320 × 240): the kitchen, its signs painted under everyone's feet, what moves, and what each is doing. */
+
+.kitchen,
+.scene {
+  position: absolute;
+  inset: 0;
+  width: 320px;
+  height: 240px;
+  image-rendering: pixelated;
+}
+
+.kitchen {
+  background: #3c4e2f;
+}
+
+.scene {
+  pointer-events: none;
+}
+
+.sign {
+  position: absolute;
+  padding: 1.2px 2.5px 0.8px;
+  border-radius: 1px;
+  background: #d3dfaf;
+  color: #1d2918;
+  font-family: var(--font-pixel);
+  font-size: 5.4px;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* Where the thing in this player's hands goes next. */
+.sign[data-next] {
+  box-shadow: 0 0 0 1.2px var(--c);
+}
+
+/* The serving spot's own sign: it drops in each time it moves (Tier V). */
+.serve {
+  background: #f4f8dc;
+  box-shadow: 0 0 0 0.8px #1d2918;
+  animation: moved 0.35s ease-out;
+}
+
+.serve[data-next] {
+  box-shadow:
+    0 0 0 0.8px #1d2918,
+    0 0 0 2px var(--c);
+}
+
+@keyframes moved {
+  from {
+    transform: translate(-50%, -120%);
+  }
+}
+
+.red {
+  background: #c8423a;
+  color: #f4f8dc;
+}
+
+.dish {
+  z-index: 3;
+  background: #1d2918;
+  color: #f4f8dc;
+}
+
+.order {
+  position: absolute;
+}
+
+.crew {
+  position: absolute;
+  top: 229px;
+  left: 3px;
+  right: 3px;
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A place each, so the strip doesn't shift as what they're doing changes. */
+.crew li {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 3px;
+  min-width: 0;
+  height: 10px;
+  padding: 0 4px;
+  font-family: var(--font-pixel);
+  font-size: 5.2px;
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  box-shadow: none;
+}
+
+.crew[data-many] li {
+  gap: 2px;
+  padding: 0 2.5px;
+  font-size: 4.4px;
+}
+
+.crew li[data-you] {
+  border-color: var(--c);
+}
+
+.crew i {
+  flex: none;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.crew span {
+  color: #a0b37d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .serve {
+    animation: none;
+  }
+}

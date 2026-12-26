@@ -49,6 +49,17 @@ interface CrewTier {
   critterBackSec: number;
 }
 
+/** Bear Breakfast's tiers (98-new-games.md, section 7.5). */
+interface BreakfastTier {
+  sec: number;
+  orders: number;
+  patienceSec: number;
+  waiting: number;
+  dirty: boolean;
+  burns: boolean;
+  moveSec: number;
+}
+
 /** Canoe Carry's tiers (89-co-op-games.md, section 10). */
 interface CanoeTier {
   gap: number;
@@ -5415,6 +5426,98 @@ export const BALANCE = {
       answerSec: 2,
       /** The bot: how long after a pinecone it fires again (s, at least and more), how far off it aims, and how many dives it steps out of. */
       bot: { fireSec: 0.65, fireMore: 0.5, miss: 9, dodges: 0.6 },
+    },
+    /**
+     * Bear Breakfast (98-new-games.md, section 7): a camp kitchen and its
+     * bears. TODO(wyatt): every number here. The tiers and the times to chop,
+     * wash and cook are the spec's.
+     */
+    bearBreakfast: {
+      /**
+       * By tier, for 2 players: the clock (s), orders to serve, a bear's
+       * patience (s), how many wait at once at most (the tables, but one at a
+       * time at Tier I), plates that come back dirty, food that burns, and how
+       * often the serving spot moves (s; 0: never).
+       */
+      tiers: {
+        1: {
+          sec: 120,
+          orders: 4,
+          patienceSec: 60,
+          waiting: 1,
+          dirty: false,
+          burns: false,
+          moveSec: 0,
+        },
+        2: {
+          sec: 150,
+          orders: 6,
+          patienceSec: 55,
+          waiting: 9,
+          dirty: false,
+          burns: false,
+          moveSec: 0,
+        },
+        3: {
+          sec: 180,
+          orders: 7,
+          patienceSec: 50,
+          waiting: 9,
+          dirty: true,
+          burns: false,
+          moveSec: 0,
+        },
+        4: {
+          sec: 180,
+          orders: 8,
+          patienceSec: 45,
+          waiting: 9,
+          dirty: true,
+          burns: true,
+          moveSec: 0,
+        },
+        5: {
+          sec: 180,
+          orders: 9,
+          patienceSec: 35,
+          waiting: 9,
+          dirty: true,
+          burns: true,
+          moveSec: 20,
+        },
+      } as Record<MgTier, BreakfastTier>,
+      /** On top for each player after the second: orders, and bears waiting at once. */
+      moreOrders: 2,
+      moreWaiting: 1,
+      /** A new bear every so often (s). A table's free again this long after its bear is fed, or stomps off. */
+      bearSec: 8,
+      fedSec: 1.4,
+      huffSec: 6,
+      /** This much of its patience left: it's getting grumpy. */
+      grumpyAt: 0.25,
+      /** At a stump, at the creek and in the pan (s). */
+      chopSec: 2,
+      washSec: 3,
+      cookSec: 4,
+      /** Left in the pan this long after it's cooked: it smokes, then it's burnt (s). */
+      smokeSec: 5,
+      burnSec: 8,
+      /** Plates in the kitchen, by players, and how long until a served one is back (s). */
+      plates: { 2: 4, 3: 5, 4: 6 } as Readonly<Record<number, number>>,
+      plateSec: 8,
+      /** The serving spot moves at least this many tiles along the counter. */
+      moveLeast: 4,
+      /** Walking a tile (s), and how long a press waits for a hiker to stop walking (s). */
+      stepSec: 0.15,
+      keepSec: 0.5,
+      /** What Prepare's cards add: time, [2] at most, and patience (s). */
+      foodSec: 20,
+      calmSec: 10,
+      /** The last order served, and out of time: this long before the end screen (s). */
+      doneSec: 2.4,
+      answerSec: 3,
+      /** The bot: a moment before each new thing to do (s, at least and this much more), and when someone who hasn't moved counts as away (s). */
+      bot: { thinkSec: 0.3, thinkMore: 0.3, awaySec: 4 },
     },
     shadowPuppets: {
       /**

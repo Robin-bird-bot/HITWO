@@ -6,9 +6,11 @@
  * game's section. TODO(wyatt): check the words.
  */
 import { BALANCE } from '../../config/balance';
+import { category } from '../prepare';
 import { usualSec } from '../coopGames/buildTent/maze';
 import { lostSec } from '../coopGames/lostMaze/logic';
 import { canoeSec } from '../coopGames/canoeCarry/logic';
+import { breakfastSec, ordersFor, patienceFor } from '../coopGames/bearBreakfast/logic';
 import { berriesFor, coverSec } from '../coopGames/coverMe/logic';
 import { ownSpots, shadowSec } from '../coopGames/shadowPuppets/logic';
 import { mapSec } from '../coopGames/mapCompass/logic';
@@ -25,11 +27,13 @@ import {
   line,
   mostOver,
   mouse,
+  opt,
   OR,
   phrases,
   plusSecOpt,
   prep,
   rulesOf,
+  rulesThatFit,
   tierIn,
   timeBar,
   WASD,
@@ -559,4 +563,83 @@ export const SHADOW_PUPPETS_POPUP: GamePopup = {
     ];
   },
   options: () => [plusSecOpt(SP.foodSec)],
+};
+
+// ── Bear Breakfast (98-new-games.md, section 7; its words are the game text's) ──
+
+const BB = CG.bearBreakfast;
+
+export const BEAR_BREAKFAST_POPUP: GamePopup = {
+  howToPlay: (s) =>
+    phrases(
+      `Bears have come to camp for breakfast. **Fetch, chop, cook and plate their orders, and set them on the counter** before the bears get grumpy. Serve ${ordersFor(tierIn(s), players(s))} before time runs out.`,
+    ),
+  // Three fit with three rows of Controls: what the tier brings first, then the others.
+  rules: (s) => {
+    const t = BB.tiers[tierIn(s)];
+    return rulesThatFit(
+      [
+        line('Carry one thing at a time.'),
+        line('Food in the pan cooks by itself.'),
+        t.dirty && line('Plates come back dirty. Wash them at the creek.', fromTier(3)),
+        t.burns && line('Food left in the pan too long burns.', fromTier(4)),
+        t.moveSec > 0 && line('The serving spot moves along the counter.', fromTier(5)),
+        line('A grumpy bear leaves without eating.'),
+      ],
+      [1, 5, 0],
+      3,
+    );
+  },
+  controls: [
+    { action: 'WALK', inputs: [...ARROWS, OR, ...WASD] },
+    { action: 'PICK UP OR PUT DOWN', inputs: key('E') },
+    { action: 'CHOP OR WASH', inputs: key('HOLD SPACE') },
+  ],
+  phoneControls: [
+    { action: 'WALK', inputs: [{ stick: 'LEFT' }] },
+    { action: 'PICK UP OR PUT DOWN', inputs: [{ finger: 'Tap GRAB' }] },
+    { action: 'CHOP OR WASH', inputs: [{ finger: 'Hold USE' }] },
+  ],
+  chips: () => [TOGETHER],
+  ifFail: [{ who: 'everyone', label: 'Bears still hungry:', value: 'fails' }],
+  bars: (s) => {
+    const tier = tierIn(s);
+    const orders = ordersFor(tier, players(s));
+    return [
+      timeBar(
+        'sec',
+        'TIME',
+        breakfastSec(tier),
+        breakfastSec(tier, s),
+        mostOver((t) => breakfastSec(t)),
+      ),
+      countBar(
+        'orders',
+        'ORDERS TO SERVE',
+        orders,
+        orders,
+        mostOver((t) => ordersFor(t, players(s))),
+      ),
+      timeBar(
+        'patience',
+        'PATIENCE',
+        patienceFor(tier),
+        patienceFor(tier, s),
+        mostOver((t) => patienceFor(t)),
+      ),
+    ];
+  },
+  options: () => [
+    { ...plusSecOpt(BB.foodSec), title: 'MORE TIME' },
+    opt(
+      'patience',
+      'red',
+      category('trinkets'),
+      `+${BB.calmSec} S PATIENCE`,
+      `+${BB.calmSec}S`,
+      `every bear waits ${BB.calmSec} seconds longer`,
+      { param: 'prep.patience', step: BB.calmSec },
+      { title: 'PATIENT BEARS' },
+    ),
+  ],
 };
