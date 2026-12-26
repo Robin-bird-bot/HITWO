@@ -23,6 +23,7 @@ const GAMES: readonly (readonly [string, string])[] = [
   ['sunSpark', '1. Sun Spark'],
   ['tumbleBox', '2. Tumble Box'],
   ['waterFilter', '3. Water Filter'],
+  ['clearTrail', '4. Clear the Trail'],
 ];
 
 describe('98: the pop-ups’ words', () => {

@@ -24,6 +24,8 @@ interface OnlineWords {
   swap?: readonly [string, string];
   /** They do go one at a time, or take turns: the chip stays. */
   turns?: true;
+  /** A control there isn't one of (Clear the Trail's UNDO). */
+  without?: string;
 }
 
 const HOLD = 'Anyone can move a piece. One that someone’s holding is theirs until they let go.';
@@ -101,6 +103,14 @@ export const TOGETHER_WORDS: Readonly<Record<string, OnlineWords>> = {
     line: 'The players take turns to tilt it.',
     swap: [' A new box for each hiker.', ' Everyone’s in one box, and everyone has to get out.'],
     turns: true,
+  },
+  clearTrail: {
+    line: 'There’s no UNDO. Hold RESTART to put the trail back.',
+    swap: [
+      ' A new trail for each hiker.',
+      ' Everyone’s on one trail, and everyone has to walk out.',
+    ],
+    without: 'UNDO',
   },
   waterFilter: {
     line: 'Anyone can pour. A canteen that someone’s lifted is theirs until it’s down.',
@@ -187,12 +197,15 @@ export function withPlayers(
     players,
     ...(Array.isArray(s.hikers) ? { hikers: s.hikers.slice(0, most) } : {}),
   });
+  const has = (row: { action: string }) => row.action !== words.without;
   return {
     ...popup,
+    controls: popup.controls.filter(has),
+    ...(popup.phoneControls ? { phoneControls: popup.phoneControls.filter(has) } : {}),
     howToPlay: (s) => how(popup.howToPlay({ ...s, players })),
-    rules: (s) => rules(popup.rules(s)),
+    rules: (s) => rules(popup.rules({ ...s, players })),
     ...(popup.phoneHowToPlay ? { phoneHowToPlay: (s) => how(popup.phoneHowToPlay!(s)) } : {}),
-    ...(popup.phoneRules ? { phoneRules: (s) => rules(popup.phoneRules!(s)) } : {}),
+    ...(popup.phoneRules ? { phoneRules: (s) => rules(popup.phoneRules!({ ...s, players })) } : {}),
     bars: (s) => popup.bars(timed(s)),
     chips: (s) => {
       const chips = popup.chips(timed(s));

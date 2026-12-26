@@ -66,6 +66,11 @@ export function useWalk({
         if (way !== undefined && !held.current.some((h) => h.way === way && h.up === null))
           held.current = press(held.current, way, walker);
       }
+    // Between two boards (Clear the Trail's next hiker) nothing's held.
+    if (!playing && was.current) {
+      held.current = [];
+      told.current = '';
+    }
     was.current = playing;
     if (playing) tell();
   });

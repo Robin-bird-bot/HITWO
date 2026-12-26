@@ -140,6 +140,10 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
       <path d="M6 1v2M6 13v2M1 8h1M2 4l1 1M2 12l1-1M10 8h8M14 4l7 7M18 8v13" />
     </>
   ),
+  // A boulder rolled up to its hole (Clear the Trail).
+  clearTrail: (
+    <path d="M4 9a5 5 0 1 0 10 0a5 5 0 1 0-10 0M7 7l2-1M2 19h9M21 19h1M11 19q5 4 10 0M17 8h5M20 6l2 2-2 2" />
+  ),
   // A canteen with layers of water in it (Water Filter).
   waterFilter: <path d="M9 3h6v3H9zM10 6v2M14 6v2M6 8h12v13H6zM6 13h12M6 17h12" />,
   // A leaning box with something loose in it (Tumble Box).

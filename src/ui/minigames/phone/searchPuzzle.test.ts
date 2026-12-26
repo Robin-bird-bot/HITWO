@@ -25,6 +25,7 @@ import { PHONE as SPOOKY_GHOST } from '../spookyGhost/phoneSpookyGhost';
 import { PHONE_CREEPY } from '../station/phoneStation';
 import { PHONE as SUN_SPARK } from '../sunSpark/phoneSunSpark';
 import { PHONE as TUMBLE_BOX } from '../tumbleBox/phoneTumbleBox';
+import { PHONE as CLEAR_TRAIL } from '../clearTrail/phoneClearTrail';
 import { PHONE as WATER_FILTER } from '../waterFilter/phoneWaterFilter';
 import { PHONE as THIN_ICE } from '../thinIce/phoneThinIce';
 import { PHONE as TRAIL_MAP } from '../trailMap/phoneTrailMap';
@@ -86,6 +87,7 @@ describe('Search and Puzzle on a phone (section 8)', () => {
       [SUN_SPARK, 'sunSpark'],
       [TUMBLE_BOX, 'tumbleBox'],
       [WATER_FILTER, 'waterFilter'],
+      [CLEAR_TRAIL, 'clearTrail'],
     ] as const;
     for (const [scheme, id] of ids) expect(scheme.game).toBe(id);
   });
@@ -233,6 +235,11 @@ describe('the pop-up’s phone rows (59-60-game-text.md)', () => {
       'POUR: Tap a canteen, then where it pours',
       'UNDO: Tap UNDO',
     ]);
+    expect(rows('clearTrail')).toEqual([
+      'WALK AND PUSH: Left stick or Swipe',
+      'UNDO: Tap UNDO',
+      'RESTART: Tap RESTART',
+    ]);
   });
 
   it('the flashlights’ switch: LIGHT, FINGER first', () => {
@@ -267,6 +274,7 @@ describe('the pop-up’s phone rows (59-60-game-text.md)', () => {
       'sunSpark',
       'tumbleBox',
       'waterFilter',
+      'clearTrail',
     ]) {
       const inputs = POPUPS[id]!.controls.flatMap((c) => c.inputs);
       expect(inputs.some((i) => i !== 'or' && 'finger' in i)).toBe(false);
