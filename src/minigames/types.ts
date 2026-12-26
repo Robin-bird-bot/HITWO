@@ -326,6 +326,12 @@ export interface MinigameInfo {
   /** A co-op game (89-co-op-games.md): only for this many players, on their own devices. */
   players?: readonly [number, number];
   /**
+   * A game with a card of its own that pair tiles can hold too (TLC Needed:
+   * 98-new-games.md, section 8). On one device, or with one player's hikers,
+   * one player has all of it; with more it's a co-op game, with jobs by place.
+   */
+  pairs?: true;
+  /**
    * What each place in line does in a co-op game, by how many play: Line up
    * shows it, one row a player. A game without it has no jobs to share out.
    */
@@ -341,7 +347,8 @@ export interface MinigameInfo {
 }
 
 /** A co-op game (89): it needs two players or more. */
-export const isCoopGame = (info: Pick<MinigameInfo, 'players'>): boolean => !!info.players;
+export const isCoopGame = (info: Pick<MinigameInfo, 'players'>): boolean =>
+  !!info.players && info.players[0] > 1;
 
 /** An opportunity game: listed under Opportunities, or marked as one (Hiker Dice). */
 export const isOpportunityGame = (info: Pick<MinigameInfo, 'category' | 'opportunity'>): boolean =>

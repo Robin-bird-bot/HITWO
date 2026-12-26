@@ -31,7 +31,8 @@ describe('several players', () => {
   });
 
   it('every game everyone’s in at once has a line of its own, and they all lead the rules', () => {
-    for (const info of READY) {
+    // TLC Needed says it in How to play, as the co-op games do (below).
+    for (const info of READY.filter((m) => !m.pairs)) {
       if (!['side', 'ghost', 'watch'].includes(wayOf(info)))
         expect(TOGETHER_WORDS[info.id], info.id).toBeDefined();
       for (const n of [2, 3, 4])
@@ -60,6 +61,25 @@ describe('several players', () => {
     expect(said('emberWatch', 2).chips).toContain('EVERYONE AT ONCE');
     expect(said('minefield', 2).chips).toContain('TAKE TURNS');
     expect(said('thinIce', 2).chips).toContain('ONE AT A TIME');
+  });
+
+  it('TLC Needed: on two devices one has it and the other the manual (98, section 6)', () => {
+    const [alone, two] = [said('tlcNeeded', 1, 3), said('tlcNeeded', 2, 3)];
+    expect(alone.how).toContain('Open it up and fix every part');
+    expect(alone.rules.map((r) => text(r.text)).join()).toContain('OPEN THE MANUAL takes');
+    expect(two.how).toContain('One of you has it open; the other has the Repair Manual.');
+    expect(two.rules.map((r) => text(r.text)).join()).not.toContain('OPEN THE MANUAL');
+    expect(two.chips).toContain('TWO DEVICES');
+    // TAB switches on one device only.
+    const info = MINIGAMES.find((m) => m.id === 'tlcNeeded')!;
+    const keys = (n: number) => {
+      const s = { ...defaultSettings(info), tier: 3 } as MinigameSettings;
+      return withPlayers(POPUPS.tlcNeeded!, info, deal(n))
+        .controls.filter((c) => c.onlyIf?.(s) ?? true)
+        .map((c) => c.action);
+    };
+    expect(keys(1)).toEqual(['FIX', 'SWITCH', 'TURN PAGES']);
+    expect(keys(2)).toEqual(['FIX', 'TURN PAGES']);
   });
 
   it('what’s swapped is what the game says', () => {

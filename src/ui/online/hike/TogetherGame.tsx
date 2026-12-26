@@ -13,7 +13,7 @@
  *   host's copy gives the result.
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { placesOf } from '../../../minigames/coopGames/frame';
+import { placesOf, playedAlone } from '../../../minigames/coopGames/frame';
 import { needsLineUp } from '../../../minigames/lineup';
 import { hasBot, showsPointers, wayOf } from '../../../minigames/online';
 import {
@@ -91,7 +91,11 @@ export function TogetherGame({
 
   // ── Line up ──
   const own = useMemo(() => players.find((p) => p.seat === me)?.hikers ?? [], [players, me]);
-  const lines = !straight && !!info.lineUp && needsLineUp(one ? frame.line.length : own.length);
+  const lines =
+    !straight &&
+    !!info.lineUp &&
+    needsLineUp(one ? frame.line.length : own.length) &&
+    !playedAlone(info, settings, players);
   // Everyone at once: this player's own line. (Back in a game that's on, it's as it was.)
   // The Woods Monster's screen is up before the host has said who plays, so nothing's kept till then.
   const amSet = frame.set.includes(me);

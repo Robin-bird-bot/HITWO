@@ -17,7 +17,7 @@ import { DEFAULT_PARTY } from '../../content/roster';
 import type { RngState } from '../../engine/types';
 import { spotHiker } from '../hikers';
 import type { SharedRules } from '../shared';
-import type { MinigameHiker } from '../types';
+import type { MinigameHiker, MinigameInfo, MinigameSettings } from '../types';
 
 /** Two to four players (section 2). */
 export const COOP_PLAYERS_MIN = 2;
@@ -31,6 +31,17 @@ export interface CoopPlace {
   /** The player's other hikers: they ride along. */
   riders: readonly MinigameHiker[];
 }
+
+/**
+ * A game that pairs (98-new-games.md, section 6.1) with one player: they have
+ * all of it, on one device, and there are no jobs to share out. `seats`: the
+ * players in it, or null on one device.
+ */
+export const playedAlone = (
+  info: Pick<MinigameInfo, 'pairs'>,
+  settings: MinigameSettings,
+  seats: readonly unknown[] | null | undefined,
+): boolean => !!info.pairs && (seats ? seats.length < 2 : Number(settings.devices) !== 2);
 
 /** Whose hikers are whose. */
 export interface SeatHikers {
@@ -46,15 +57,21 @@ export interface SeatHikers {
 export function placesOf(
   line: readonly MinigameHiker[],
   players?: readonly SeatHikers[] | null,
+  /** One player has all of it (`playedAlone`): the first hiker's place, and the rest ride along. */
+  alone = false,
 ): CoopPlace[] {
+  if (!players && alone) {
+    const [first = spotHiker(DEFAULT_PARTY[0]!.id, 0, DEFAULT_PLAYER_COLORS), ...riders] = line;
+    return [{ seat: 0, hiker: first, riders }];
+  }
   if (!players) {
-    const alone = line.slice(0, COOP_PLAYERS_MAX);
+    const each = line.slice(0, COOP_PLAYERS_MAX);
     for (const h of DEFAULT_PARTY) {
-      if (alone.length >= COOP_PLAYERS_MIN) break;
-      if (!alone.some((x) => x.id === h.id))
-        alone.push(spotHiker(h.id, alone.length, DEFAULT_PLAYER_COLORS));
+      if (each.length >= COOP_PLAYERS_MIN) break;
+      if (!each.some((x) => x.id === h.id))
+        each.push(spotHiker(h.id, each.length, DEFAULT_PLAYER_COLORS));
     }
-    return alone.map((hiker, seat) => ({ seat, hiker, riders: [] }));
+    return each.map((hiker, seat) => ({ seat, hiker, riders: [] }));
   }
   const places: CoopPlace[] = [];
   for (const h of line) {

@@ -4,6 +4,7 @@
  */
 import { BALANCE } from '../../config/balance';
 import { category } from '../prepare';
+import { tlcMistakes, tlcParts, tlcSec, twoDevices } from '../tlcNeeded/logic';
 import { colorsFor, waterSec } from '../waterFilter/logic';
 import type { MinigameSettings } from '../types';
 import {
@@ -373,3 +374,110 @@ function manyIn(s: MinigameSettings): boolean {
 function hasBig(s: MinigameSettings): boolean {
   return manyIn(s) && tierIn(s) >= CT.bigFrom;
 }
+
+// ── TLC Needed (section 6) ─────────────────────────────────────────────────
+
+const TN = MG.tlcNeeded;
+/** Two players or more, each on their own device (or bots for them, on the testing tab). */
+const onTwo = (s: MinigameSettings): boolean => manyIn(s) || twoDevices(s);
+
+export const TLC_NEEDED_POPUP: GamePopup = {
+  howToPlay: (s) =>
+    phrases(
+      onTwo(s)
+        ? 'The TrailMate is broken. **One of you has it open; the other has the Repair Manual.** You can’t see each other’s screens, so talk it through before the battery dies.'
+        : 'The TrailMate is broken. **Open it up and fix every part with the Repair Manual before the battery dies.** Switching between them takes time.',
+    ),
+  rules: (s) => {
+    const tier = tierIn(s);
+    return rulesThatFit(
+      [
+        line('Each part has its own page in the manual.'),
+        line(`A wrong move is a burst of static. ${tlcMistakes(tier, s)} and it’s done for.`),
+        !onTwo(s) &&
+          line(
+            `OPEN THE MANUAL takes ${TN.tiers[tier].switchSec} seconds, and so does coming back.`,
+          ),
+        tier >= 3 && line('Some rules look at the serial number.', fromTier(3)),
+        tier >= 4 && line('Some rules look at other parts.', fromTier(4)),
+        tier >= 5 &&
+          line('Keep the crank turning, or the battery runs down twice as fast.', fromTier(5)),
+      ],
+      // The manual says these itself, on each part's page.
+      [0, 3, 4],
+      // One device has a row of Controls more with the crank.
+      !onTwo(s) && tier >= 5 ? FITS : undefined,
+    );
+  },
+  controls: [
+    { action: 'FIX', inputs: [mouse('Click and drag')] },
+    { action: 'SWITCH', inputs: key('TAB'), onlyIf: (s) => !onTwo(s) },
+    { action: 'TURN PAGES', inputs: key('←', '→') },
+    { action: 'CRANK', inputs: key('C'), onlyIf: (s) => tierIn(s) >= 5 },
+  ],
+  phoneControls: [
+    { action: 'FIX', inputs: [{ finger: 'Tap and drag' }] },
+    {
+      action: 'SWITCH',
+      inputs: [{ finger: 'Tap the button at the bottom' }],
+      onlyIf: (s) => !onTwo(s),
+    },
+    { action: 'TURN PAGES', inputs: [{ finger: 'Tap a tab, or swipe' }] },
+    {
+      action: 'CRANK',
+      inputs: [{ finger: 'Drag round the crank' }],
+      onlyIf: (s) => tierIn(s) >= 5,
+    },
+  ],
+  chips: (s) => [onTwo(s) ? 'TWO DEVICES' : 'TOGETHER'],
+  ifFail: [{ who: 'everyone', label: 'Still broken:', value: 'fails' }],
+  bars(s) {
+    const tier = tierIn(s);
+    const players = onTwo(s) ? 2 : 1;
+    const bare = tlcSec(tier, players, { ...s, [P_('extraSec')]: 0 });
+    const parts = tlcParts(tier, s);
+    const most = TN.tiers[tier].mistakes;
+    return [
+      timeBar(
+        'time',
+        'BATTERY',
+        bare,
+        tlcSec(tier, players, s),
+        mostOver((t) => tlcSec(t, players)) + 2 * TN.batterySec,
+      ),
+      countBar(
+        'parts',
+        'PARTS',
+        parts,
+        parts,
+        mostOver((t) => TN.tiers[t].parts),
+      ),
+      countBar(
+        'mistakes',
+        'MISTAKES',
+        most,
+        tlcMistakes(tier, s),
+        mostOver((t) => TN.tiers[t].mistakes) + TN.fuse,
+      ),
+    ];
+  },
+  options: () => [
+    // Metal, not Food, for a battery. The fuse costs what a life does.
+    {
+      ...plusSecOpt(TN.batterySec),
+      accepts: category('trinkets'),
+      color: 'red',
+      title: 'FRESH BATTERIES',
+    },
+    opt(
+      'fuse',
+      'blue',
+      category('fiber'),
+      '+1 MISTAKE',
+      '+1',
+      'one more before it ends',
+      { param: P_('fuse'), step: 1 },
+      { need: 2, title: 'A SPARE FUSE' },
+    ),
+  ],
+};

@@ -23,6 +23,7 @@ import { COOP_PLAYERS_MAX, COOP_PLAYERS_MIN } from './coopGames/frame';
 import type { TileThing } from './endScreen';
 import { VERSIONS as CROSSING_VERSIONS } from './crossing/logic';
 import { ropeCount } from './ropeSwing/logic';
+import { tlcJobs } from './tlcNeeded/logic';
 import { holdsAt } from './cocoaCounter/logic';
 import { BEAR_KINDS } from './berryPatch/logic';
 import { MAZES } from './berryPatch/mazes';
@@ -2561,6 +2562,46 @@ export const CLEAR_TRAIL: MinigameInfo = {
   settings: [TIER, HIKERS],
 };
 
+/** TLC Needed (98-new-games.md, section 6). */
+export const TLC_NEEDED: MinigameInfo = {
+  id: 'tlcNeeded',
+  name: 'TLC Needed',
+  baseGame: 'Bomb disposal',
+  category: 'puzzle',
+  coop: 'together',
+  atOnce: true,
+  countIn: true,
+  online: 'live',
+  players: [1, COOP_PLAYERS_MAX],
+  pairs: true,
+  description:
+    'Fix every part of the broken TrailMate with the Repair Manual before its battery dies.',
+  status: 'ready',
+  lineUp: true,
+  jobs: tlcJobs,
+  settings: [
+    TIER,
+    HIKERS,
+    {
+      kind: 'choice',
+      id: 'devices',
+      label: 'DEVICES',
+      options: [1, 2],
+      default: 1,
+      hint: 'With 2, bots play the other hikers',
+    },
+    {
+      kind: 'autoRange',
+      id: 'parts',
+      label: 'PARTS',
+      min: 3,
+      max: 6,
+      autoValue: BALANCE.minigames.tlcNeeded.tiers[3].parts,
+      hint: 'Auto: the tier’s. A tier has only its own parts',
+    },
+  ],
+};
+
 const WF98 = BALANCE.minigames.waterFilter;
 
 /** Water Filter (98-new-games.md, section 4). */
@@ -2861,6 +2902,7 @@ export const MINIGAMES: readonly MinigameInfo[] = [
   TUMBLE_BOX,
   WATER_FILTER,
   CLEAR_TRAIL,
+  TLC_NEEDED,
 ];
 
 /**
@@ -3021,7 +3063,8 @@ export const TESTING_LIST = [
   ...MINIGAMES_BY_CATEGORY,
   ...CATEGORIES.filter((c) => c.id === 'together' && COOP_GAMES.length > 0).map((c) => ({
     ...c,
-    games: COOP_GAMES,
+    // And the ones with a card of their own that pair tiles hold too (98, section 8).
+    games: [...COOP_GAMES, ...MINIGAMES.filter((m) => m.pairs)],
   })),
 ];
 

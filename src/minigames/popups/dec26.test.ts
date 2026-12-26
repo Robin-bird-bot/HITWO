@@ -16,7 +16,7 @@ const plain = (s: string) =>
   s
     .replace(/\*\*/g, '')
     .replace(/\{[a-z]+\}/g, '{}')
-    .replace(/\d+/g, '{}')
+    .replace(/\d+(\.\d+)?/g, '{}')
     .toLowerCase();
 
 const GAMES: readonly (readonly [string, string])[] = [
@@ -24,6 +24,7 @@ const GAMES: readonly (readonly [string, string])[] = [
   ['tumbleBox', '2. Tumble Box'],
   ['waterFilter', '3. Water Filter'],
   ['clearTrail', '4. Clear the Trail'],
+  ['tlcNeeded', '5. TLC Needed'],
 ];
 
 describe('98: the pop-ups’ words', () => {
@@ -52,7 +53,8 @@ describe('98: the pop-ups’ words', () => {
   });
 
   it('every rule a tier brings is there from that tier on', () => {
-    for (const [id] of GAMES)
+    // TLC Needed's manual says its own on each page, so they make way for the crank's.
+    for (const [id] of GAMES.filter(([id]) => id !== 'tlcNeeded'))
       for (const tier of TIERS) {
         const now = POPUPS[id]!.rules({ tier }).flatMap((r) => (r.when ? [r.when] : []));
         const next =

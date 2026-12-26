@@ -159,7 +159,10 @@ describe('the bot that finishes for a player who’s gone', () => {
   const files = componentFiles();
 
   it.each(MINIGAMES.map((g) => g.id))('%s: `hasBot` says whether it has one', (id) => {
-    const runs = gameFiles(files.get(id)!).some((f) => sourceOf(f).includes('useDemoBot('));
+    // A game that pairs has a co-op game's bots (TLC Needed).
+    const runs = gameFiles(files.get(id)!).some((f) =>
+      /useDemoBot\(|useCoopGame[<(]/.test(sourceOf(f)),
+    );
     expect(hasBot(id)).toBe(runs);
   });
 });

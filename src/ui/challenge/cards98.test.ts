@@ -27,7 +27,8 @@ const ROWS: readonly {
   nodes: ChallengeDef['nodes'];
   text: string;
   failed: string;
-  stat: 'energy' | 'appetite';
+  /** What failing costs. Without one, it's resources. */
+  stat?: 'energy' | 'appetite';
 }[] = [
   {
     id: 'sun-spark',
@@ -65,6 +66,14 @@ const ROWS: readonly {
     failed: 'If the trail isn’t clear: lose 1–2 Energy.',
     stat: 'energy',
   },
+  {
+    id: 'tlc-needed',
+    game: 'tlcNeeded',
+    from: 2,
+    nodes: 'any',
+    text: 'The TrailMate broke. Open it up and fix it with the Repair Manual before the battery dies.',
+    failed: 'If it isn’t fixed: lose 1–2 random resources.',
+  },
 ];
 
 describe('the December 26 cards', () => {
@@ -85,6 +94,7 @@ describe('the December 26 cards', () => {
       outcome: { passed: ['ash'] },
       spent: [],
     });
+    if (!stat) return;
     expect(hiker(after, 'ash').stats[stat]).toBe(8);
     expect(hiker(after, 'birch').stats[stat]).toBeLessThan(8);
   });

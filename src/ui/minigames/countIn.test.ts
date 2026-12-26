@@ -77,10 +77,12 @@ describe('which games count in (59, section 4)', () => {
       'Cocoa Counter',
       'Firefly Catch',
     ]);
-    for (const c of ['puzzle', 'memory', 'luck']) {
+    // But TLC Needed: everyone's on one battery (98-new-games.md, section 6).
+    expect(ofCategory('puzzle').filter((id) => counted.includes(id))).toEqual(['tlcNeeded']);
+    for (const c of ['memory', 'luck']) {
       expect(MINIGAMES.filter((m) => m.category === c && countsIn(m))).toEqual([]);
     }
-    expect(counted).toHaveLength(17 + 13 + 1 + 4 + 6);
+    expect(counted).toHaveLength(17 + 13 + 1 + 4 + 6 + 1);
   });
 
   it('the games everyone plays at once say so in their pop-up; the one-at-a-time games don’t count in at once', () => {
@@ -88,7 +90,7 @@ describe('which games count in (59, section 4)', () => {
       const chips = POPUPS[m.id]!.chips(defaultSettings(m));
       if (m.atOnce) {
         expect(
-          chips.some((c) => /ALL TOGETHER|WHOLE PARTY/.test(c)),
+          chips.some((c) => /ALL TOGETHER|WHOLE PARTY|^TOGETHER$/.test(c)),
           m.id,
         ).toBe(true);
       }

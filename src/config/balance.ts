@@ -85,6 +85,19 @@ interface CoverTier {
   hornets: readonly number[];
 }
 
+/** TLC Needed's tiers (98-new-games.md, section 6.6). */
+interface TlcTier {
+  from: readonly TlcPart[];
+  parts: number;
+  wires: readonly [number, number];
+  cells: readonly [number, number];
+  mistakes: number;
+  sec: number;
+  aloneSec: number;
+  switchSec: number;
+}
+type TlcPart = 'wires' | 'keys' | 'power' | 'north' | 'dial' | 'light';
+
 /** Map & Compass's tiers (89-co-op-games.md, section 8.2). */
 interface MapTier {
   turns: number;
@@ -12079,6 +12092,88 @@ export const BALANCE = {
       backSec: 2,
       foodSec: 15,
       botSec: 0.25,
+    },
+
+    /**
+     * TLC Needed (docs/design/98-new-games.md, section 6): the TrailMate's
+     * broken, and the Repair Manual says how to fix it.
+     *
+     * By tier: the parts it can have (`from`) and how many (`parts`), how many
+     * wires and battery cells, the mistakes that end it, the battery (s) with
+     * two devices and with one, and how long one device's switch takes (s).
+     *
+     * The bezel turns `turnDeg` a step. The light's code: a short and a long
+     * blink, the gap between them, between letters and before it starts again
+     * (s). The crank's signal empties over `emptySec` and fills in `fillSec`,
+     * and while it's empty the battery drains `drains` times as fast. Prepare's
+     * two cards; how long it stays up once it's over (s); and the bot, which waits between two things it does (s),
+     * reads a page for `readSec`, and turns things a step every `stepSec`.
+     * With a person as its reader it starts a part by itself after `aloneSec`.
+     * TODO(wyatt): every number here.
+     */
+    tlcNeeded: {
+      tiers: {
+        1: {
+          from: ['wires', 'keys', 'power'],
+          parts: 3,
+          wires: [3, 4],
+          cells: [2, 3],
+          mistakes: 4,
+          sec: 120,
+          aloneSec: 150,
+          switchSec: 3,
+        },
+        2: {
+          from: ['wires', 'keys', 'power', 'north'],
+          parts: 4,
+          wires: [3, 5],
+          cells: [2, 4],
+          mistakes: 4,
+          sec: 150,
+          aloneSec: 190,
+          switchSec: 3.5,
+        },
+        3: {
+          from: ['wires', 'keys', 'power', 'north', 'dial', 'light'],
+          parts: 5,
+          wires: [3, 6],
+          cells: [2, 4],
+          mistakes: 3,
+          sec: 180,
+          aloneSec: 230,
+          switchSec: 4,
+        },
+        4: {
+          from: ['wires', 'keys', 'power', 'north', 'dial', 'light'],
+          parts: 5,
+          wires: [3, 6],
+          cells: [2, 4],
+          mistakes: 3,
+          sec: 210,
+          aloneSec: 260,
+          switchSec: 4.5,
+        },
+        5: {
+          from: ['wires', 'keys', 'power', 'north', 'dial', 'light'],
+          parts: 6,
+          wires: [3, 6],
+          cells: [2, 4],
+          mistakes: 3,
+          sec: 240,
+          aloneSec: 300,
+          switchSec: 5,
+        },
+      } as Record<MgTier, TlcTier>,
+      turnDeg: 5,
+      blink: { short: 0.25, long: 0.75, gap: 0.25, letter: 0.75, again: 2.5 },
+      crank: { emptySec: 30, fillSec: 3, drains: 2 },
+      batterySec: 30,
+      fuse: 1,
+      /** From here its time blinks red (s). */
+      lowSec: 20,
+      wonSec: 2.8,
+      lostSec: 2.6,
+      bot: { least: 1.5, most: 3, readSec: 2, stepSec: 0.07, aloneSec: 6, crankAt: 0.45 },
     },
     /**
      * Water Filter (98-new-games.md, section 4). TODO(wyatt): every number

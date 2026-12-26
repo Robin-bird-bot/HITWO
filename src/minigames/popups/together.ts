@@ -130,21 +130,30 @@ const WATCH = 'You play your own hikers’ turns, and watch the others’.';
 /** What a game's pop-up says with these players in it, each with their hikers. */
 export function withPlayers(
   popup: GamePopup,
-  info: Pick<MinigameInfo, 'id' | 'online' | 'players'>,
+  info: Pick<MinigameInfo, 'id' | 'online' | 'players' | 'pairs'>,
   turns: readonly { seat: number; hikers: readonly string[] }[],
   /** Each player's name, for a co-op game's chip. */
   nameOf?: (seat: number) => string,
 ): GamePopup {
   // A co-op game is only ever played together: it says so itself, and here who's in it (89, section 1).
+  // One that also has a tile of its own is as on one device for a player alone (TLC Needed).
+  if (info.pairs && turns.length < 2) return popup;
   if (info.players) {
     const names = nameOf ? [turns.map((t) => nameOf(t.seat).toUpperCase()).join(', ')] : [];
     // Its numbers go by players, whoever's hikers ride along: one hiker for each.
     const each = (s: MinigameSettings): MinigameSettings => ({
       ...s,
+      // One that pairs says how it goes on two devices, or on one (TLC Needed).
+      players: turns.length,
       hikers: turns.flatMap((t) => t.hikers.slice(0, 1)),
     });
+    /** A row that's only for some versions goes by the players too. */
+    const rowsOf = <R extends { onlyIf?(s: MinigameSettings): boolean }>(rows: readonly R[]): R[] =>
+      rows.map((r) => (r.onlyIf ? { ...r, onlyIf: (s) => r.onlyIf!(each(s)) } : r));
     return {
       ...popup,
+      controls: rowsOf(popup.controls),
+      ...(popup.phoneControls ? { phoneControls: rowsOf(popup.phoneControls) } : {}),
       howToPlay: (s) => popup.howToPlay(each(s)),
       rules: (s) => popup.rules(each(s)),
       ...(popup.phoneHowToPlay ? { phoneHowToPlay: (s) => popup.phoneHowToPlay!(each(s)) } : {}),

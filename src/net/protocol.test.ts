@@ -181,8 +181,8 @@ describe('bad shapes and unknown kinds', () => {
 });
 
 describe('the version', () => {
-  it('is 24 (Clear the Trail’s card, and its steps), and only the same version matches', () => {
-    expect(PROTOCOL_VERSION).toBe(24);
+  it('is 25 (TLC Needed’s card, and its parts), and only the same version matches', () => {
+    expect(PROTOCOL_VERSION).toBe(25);
     expect(sameVersion(PROTOCOL_VERSION)).toBe(true);
     expect(sameVersion(PROTOCOL_VERSION + 1)).toBe(false);
     expect(sameVersion(0)).toBe(false);

@@ -1,0 +1,405 @@
+/* TLC Needed, in scene units (320 × 240): the table, the TrailMate, the manual and the switch between them. */
+
+.table,
+.board,
+.hands {
+  position: absolute;
+  inset: 0;
+  width: 320px;
+  height: 240px;
+}
+
+.table,
+.hands {
+  image-rendering: pixelated;
+}
+
+.board {
+  transform-origin: 160px 122px;
+}
+
+.board[data-hot] {
+  cursor: pointer;
+}
+
+.hands {
+  pointer-events: none;
+}
+
+/* ── The manual ── */
+
+.book {
+  position: absolute;
+  top: 22px;
+  left: 6px;
+  width: 292px;
+  height: 198px;
+  color: #1d2918;
+}
+
+.left,
+.right,
+.cover,
+.leaf {
+  position: absolute;
+  top: 0;
+  box-sizing: border-box;
+  width: 146px;
+  height: 198px;
+  border: 1px solid #111a10;
+  background: #d3dfaf;
+}
+
+.left {
+  left: 0;
+  padding: 8px 9px 6px 10px;
+  border-right: 2px solid #859a66;
+  transform-origin: right;
+  font: 500 7.2px/1.24 var(--font-body);
+}
+
+.right {
+  left: 146px;
+  border-left: 2px solid #859a66;
+}
+
+.leaf {
+  left: 146px;
+  background: linear-gradient(90deg, #a0b37d, #d3dfaf 22%);
+  transform-origin: left;
+}
+
+.cover {
+  left: 146px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-width: 1.5px;
+  border-left: 11px solid #6a7e51;
+  background: #a0b37d;
+  transform-origin: left;
+  font-family: var(--font-pixel);
+  white-space: nowrap;
+}
+
+.cover b {
+  margin-top: 48px;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.cover span {
+  margin-top: 7px;
+  font-size: 9px;
+}
+
+.cover em {
+  margin-top: 62px;
+  color: #3c4e2f;
+  font-size: 7px;
+  font-style: normal;
+}
+
+.left h3,
+.left h4 {
+  margin: 0 0 4px;
+  font-family: var(--font-pixel);
+  font-weight: 400;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.left h3 {
+  font-size: 9.5px;
+}
+
+.left h4 {
+  margin: 5px 0 3px;
+  font-size: 8px;
+}
+
+.left .edition {
+  margin: 0 0 9px;
+  color: #52653f;
+  font-size: 7px;
+}
+
+.left p,
+.side p {
+  margin: 0 0 3.2px;
+  text-wrap: pretty;
+}
+
+.left p[data-cog],
+.side p[data-cog] {
+  position: relative;
+  padding-left: 10px;
+}
+
+.cog {
+  position: absolute;
+  top: 1px;
+  left: 0;
+  width: 7px;
+  height: 7px;
+  fill: #52653f;
+}
+
+.words {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: repeat(8, 9.4px);
+  gap: 0 8px;
+  margin: 5px 0 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-pixel);
+  font-size: 7.4px;
+}
+
+.words li {
+  display: flex;
+  justify-content: space-between;
+}
+
+.words b {
+  font-weight: 400;
+}
+
+.picture {
+  position: absolute;
+  top: -1px;
+  left: -2px;
+  width: 146px;
+  height: 198px;
+}
+
+.number {
+  position: absolute;
+  top: 5px;
+  right: 8px;
+  color: #52653f;
+  font-family: var(--font-pixel);
+  font-size: 6.4px;
+  line-height: 1;
+}
+
+.count {
+  position: absolute;
+  margin: -1px 0 0 -2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.count:hover:not(:disabled) {
+  background: rgba(17, 26, 16, 0.12);
+}
+
+.count:focus-visible,
+.corner:focus-visible,
+.tabs button:focus-visible {
+  outline: 1px solid #e9b44c;
+  outline-offset: 1px;
+}
+
+.sign {
+  position: absolute;
+  width: 18px;
+  height: 22px;
+  margin: 0 0 0 -2px;
+}
+
+.side {
+  position: absolute;
+  right: 14px;
+  bottom: 5px;
+  left: 7px;
+  font: 500 7.2px/1.24 var(--font-body);
+}
+
+.side p:last-child {
+  margin: 0;
+}
+
+.side [data-label] {
+  font: 7px/1.1 var(--font-pixel);
+}
+
+/* A page's corner, folded: it turns the page. */
+.corner {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: linear-gradient(135deg, transparent 50%, #859a66 50%);
+  cursor: pointer;
+}
+
+.corner[data-back] {
+  right: auto;
+  left: 0;
+  background: linear-gradient(225deg, transparent 50%, #859a66 50%);
+}
+
+.corner:hover {
+  filter: brightness(0.8);
+}
+
+.tabs {
+  position: absolute;
+  top: 6px;
+  left: 291px;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5px;
+}
+
+.tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 25.5px;
+  padding: 0;
+  border: 1px solid #111a10;
+  border-radius: 0 2px 2px 0;
+  background: #859a66;
+  color: #111a10;
+  font-family: var(--font-pixel);
+  font-size: 6.6px;
+  cursor: pointer;
+}
+
+.tabs button[aria-current] {
+  border-left-color: #d3dfaf;
+  background: #d3dfaf;
+}
+
+.tabs button:hover:not(:disabled, [aria-current]) {
+  background: #a0b37d;
+}
+
+.tabs span {
+  writing-mode: vertical-rl;
+}
+
+/* ── The switch ── */
+
+.switching {
+  position: absolute;
+  top: 21px;
+  left: 50%;
+  gap: 7px;
+  height: 12px;
+  padding: 0 7px;
+  font-size: 6.4px;
+  transform: translateX(-50%);
+}
+
+.switching i {
+  width: 62px;
+  height: 4px;
+  border: 0.75px solid #859a66;
+}
+
+.switching b {
+  display: block;
+  height: 100%;
+  background: #d3dfaf;
+}
+
+.switch {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 132px;
+  height: 14px;
+  border-color: #111a10;
+  background: #d3dfaf;
+  color: #111a10;
+  font-size: 7px;
+  transform: translateX(-50%);
+}
+
+.switch:hover:not(:disabled) {
+  background: #bac995;
+}
+
+.switch:disabled {
+  border-color: #111a10;
+  background: #6a7e51;
+  color: #3c4e2f;
+}
+
+.switch[data-touch] {
+  bottom: 0.5px;
+  width: 176px;
+  height: 17px;
+  font-size: 8.4px;
+}
+
+/* ── Two devices ── */
+
+.names {
+  position: absolute;
+  bottom: 2px;
+  left: 3px;
+  right: 3px;
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.names li {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 11px;
+  padding: 0 4px;
+  font-size: 5.4px;
+  letter-spacing: 0;
+  box-shadow: none;
+}
+
+.names[data-many] li {
+  padding: 0 3px;
+  font-size: 4.6px;
+}
+
+.names li[data-you] {
+  border-color: var(--c);
+}
+
+.names i {
+  width: 4px;
+  height: 4px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+/* What a reader's bot says, over the TrailMate's edge. */
+.said {
+  position: absolute;
+  left: 50%;
+  z-index: 4;
+  height: 10px;
+  margin: 0;
+  padding: 0 6px;
+  border-color: #111a10;
+  background: #d3dfaf;
+  color: #111a10;
+  font-size: 6.4px;
+  letter-spacing: 0.02em;
+  transform: translateX(-50%);
+  pointer-events: none;
+}

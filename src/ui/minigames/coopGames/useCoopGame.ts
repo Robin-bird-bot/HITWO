@@ -54,17 +54,22 @@ export function useCoopGame<S extends { over: boolean }, A>({
   rules,
   bot,
   passed,
+  alone = false,
 }: Pick<PuzzleRunProps, 'hikers' | 'settings' | 'seed' | 'still' | 'onDone'> & {
   /** The game for this many players: the same on every device. */
   make(players: number, seed: number): S;
   rules: CoopRules<S, A>;
   bot: CoopBot<S, A>;
   passed(s: S): boolean;
+  /** On one device, one player has all of it (`playedAlone`). */
+  alone?: boolean;
 }): CoopGame<S, A> {
   const play = useOnlinePlay();
   const told = useContext(CoopSeats);
   // Who plays what never changes mid-game.
-  const [places] = useState(() => placesOf(hikers, play?.mode === 'one' ? play.players : told));
+  const [places] = useState(() =>
+    placesOf(hikers, play?.mode === 'one' ? play.players : told, alone),
+  );
   const [both] = useState(() =>
     bySeat(
       rules,

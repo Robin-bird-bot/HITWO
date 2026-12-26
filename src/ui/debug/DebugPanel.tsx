@@ -26,7 +26,7 @@ import { NIGHT_CREATURES, NIGHT_CREATURE_BY_ID } from '../../content/nightEvents
 import { BALANCE } from '../../config/balance';
 import { injuryLimit } from '../../config/difficulty';
 import { BIOMES } from '../../content/biomes';
-import { COOP_CARDS } from '../../content/coopCards';
+import { PAIR_CARDS } from '../../content/coopCards';
 import { isOnline } from '../../engine/coop';
 import { runBiomes, slotsFor } from '../../engine/run';
 import { monsterRests } from '../../engine/challenges/woodsMonster';
@@ -389,7 +389,7 @@ function ChallengeTools({ state, onApply }: { state: GameState; onApply(action: 
   const [hikerId, setHikerId] = useState(state.hikers[0]?.id ?? '');
   const [cardId, setCardId] = useState('flies');
   const [special, setSpecial] = useState<SpecialSpace | 'none'>('extreme');
-  const [coopId, setCoopId] = useState(COOP_CARDS[0]?.id ?? '');
+  const [coopId, setCoopId] = useState(PAIR_CARDS[0]?.id ?? '');
   const hiker = state.hikers.find((h) => h.id === hikerId);
   const wonder = wonderTile(state);
   // A connected tile nobody has landed on, whose card isn't known yet.
@@ -579,7 +579,7 @@ function ChallengeTools({ state, onApply }: { state: GameState; onApply(action: 
           Make it that space
         </button>
       </div>
-      {isOnline(state) && COOP_CARDS.length > 0 && (
+      {isOnline(state) && PAIR_CARDS.length > 0 && (
         <div className={styles.row}>
           <span className={styles.note}>Next tile{nextTile ? ` (${nextTile})` : ''}:</span>
           <select
@@ -588,7 +588,7 @@ function ChallengeTools({ state, onApply }: { state: GameState; onApply(action: 
             onChange={(e) => setCoopId(e.target.value)}
             aria-label="Co-op game"
           >
-            {COOP_CARDS.map((c) => (
+            {PAIR_CARDS.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>

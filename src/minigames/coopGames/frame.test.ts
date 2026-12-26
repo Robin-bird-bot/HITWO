@@ -1,7 +1,8 @@
 /** What every co-op game shares (89-co-op-games.md, section 2). */
 import { describe, expect, it } from 'vitest';
 import { minigameHiker } from '../hikers';
-import { bySeat, placesOf, swapJobs, type CoopRules } from './frame';
+import { TLC_NEEDED } from '../catalog';
+import { bySeat, placesOf, playedAlone, swapJobs, type CoopRules } from './frame';
 
 const hiker = (id: string) => minigameHiker(id);
 const line = ['mom', 'wyatt', 'finn', 'ellie'].map(hiker);
@@ -30,6 +31,20 @@ describe('places', () => {
     const two = placesOf([hiker('mom')]);
     expect(two).toHaveLength(2);
     expect(two[1]!.hiker.id).not.toBe('mom');
+  });
+
+  it('a game that pairs is played alone on one device, or with one player online (98, 6.1)', () => {
+    expect(playedAlone(TLC_NEEDED, {}, undefined)).toBe(true);
+    // The debug page's settings are words.
+    for (const devices of [2, '2'])
+      expect(playedAlone(TLC_NEEDED, { devices }, undefined)).toBe(false);
+    expect(playedAlone(TLC_NEEDED, {}, [players[0]])).toBe(true);
+    expect(playedAlone(TLC_NEEDED, {}, players)).toBe(false);
+    // A co-op game never is.
+    expect(playedAlone({}, {}, undefined)).toBe(false);
+    // Whoever plays it alone has it all: the first in the line, with everyone else along.
+    expect(shown(placesOf(line, null, true))).toEqual([[0, 'mom', ['wyatt', 'finn', 'ellie']]]);
+    expect(placesOf([], null, true)).toHaveLength(1);
   });
 });
 

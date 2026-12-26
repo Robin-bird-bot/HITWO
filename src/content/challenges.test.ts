@@ -114,7 +114,7 @@ describe('the challenge list matches docs/design/24-challenges-reset.md (Nov 26 
     // December 6, evening (52-gallery-dodge-biome-games-and-muffin.md, section 4; 52-game-text.md).
     const dec6evening = ['leaf-search', 'beach-glass', 'pile-jump', 'cliff-dive', 'leaf-raker'];
     // December 26 (98-new-games.md, section 10; 98-game-text.md, section 7).
-    const dec26 = ['sun-spark', 'tumble-box', 'water-filter', 'clear-the-trail'];
+    const dec26 = ['sun-spark', 'tumble-box', 'water-filter', 'clear-the-trail', 'tlc-needed'];
     expect(CHALLENGES).toHaveLength(86 + dec26.length);
     expect(MINIGAME_CHALLENGES).toHaveLength(68 + dec26.length);
     expect(CHALLENGES.map((c) => c.id).sort()).toEqual(

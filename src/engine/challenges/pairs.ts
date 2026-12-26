@@ -15,10 +15,11 @@
  */
 import { BALANCE } from '../../config/balance';
 import { CARDS } from '../../content/challenges';
-import { COOP_CARDS } from '../../content/coopCards';
+import { PAIR_CARDS } from '../../content/coopCards';
 import { isOnline, ownerOf } from '../coop';
 import { shuffle } from '../rng';
 import type { GameState, HikerId, RngState, Tile, TileId } from '../types';
+import { cardOff } from './gamesOff';
 import type { ChallengeDef } from './types';
 
 /** Can this tile hold a co-op game: a plain challenge tile or a Challenge space, with a card. */
@@ -32,7 +33,7 @@ export function placePairs(
   rng: RngState,
   /** The section's challenge tiles. */
   tiles: readonly Tile[],
-  cards: readonly ChallengeDef[] = COOP_CARDS,
+  cards: readonly ChallengeDef[] = PAIR_CARDS,
 ): void {
   if (!isOnline(state) || !cards.length) return;
   const want = Math.round(tiles.length * BALANCE.coopGames.pairs.share);
@@ -44,8 +45,12 @@ export function placePairs(
     );
   for (const card of shuffle(rng, cards)) {
     if (paired.size >= want || !left.length) return;
-    const apart = left.findIndex((t) => !joinsPair(t));
-    const [tile] = left.splice(Math.max(0, apart), 1);
+    // One with a card of its own (TLC Needed) can be switched off, and isn't its own pair.
+    if (cardOff(state, card)) continue;
+    const fits = left.filter((t) => t.revealedCard?.cardId !== card.id);
+    if (!fits.length) continue;
+    const best = fits.find((t) => !joinsPair(t)) ?? fits[0]!;
+    const [tile] = left.splice(left.indexOf(best), 1);
     tile!.together = { cardId: card.id };
     paired.add(tile!.id);
   }

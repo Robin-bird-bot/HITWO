@@ -964,6 +964,16 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
     penaltyText: 'If the trail isn’t clear: lose {x} Energy.',
     text: 'A rockslide blocked the trail. Push the boulders into the holes and a log across the creek.',
   }),
+  // Pair tiles can hold it too, as a co-op game (`PAIR_CARDS`).
+  mg({
+    name: 'TLC Needed',
+    from: 2,
+    nodes: 'any',
+    game: { game: 'tlcNeeded' },
+    penalty: [P.random],
+    penaltyText: 'If it isn’t fixed: lose {x} random resources.',
+    text: 'The TrailMate broke. Open it up and fix it with the Repair Manual before the battery dies.',
+  }),
 ];
 
 /** The Woods Monster's card (53-dec-7-fixes-games-and-dodge-weather.md, section 17). */
