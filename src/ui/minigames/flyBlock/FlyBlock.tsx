@@ -52,6 +52,7 @@ import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { useMinigameColor } from '../useMinigameColor';
 import { FLY_BLOCK_PHONE, swipeStep } from './phoneFlyBlock';
 import styles from './FlyBlock.module.css';
+import { useFed } from '../fed';
 
 const FB = BALANCE.minigames.flyBlock;
 const art = (f: string) => asset(`minigames/fly-block/${f}`);
@@ -73,7 +74,7 @@ const at = (lane: number, panels: number, r: number) => {
 export function FlyBlock({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
   const beesPick = pickOf(settings, 'bees');
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newFlyBlock(
       {
         tier,

@@ -6,7 +6,7 @@
  * After a fail (83-movement-crossroads-and-logjam.md, section 3): STILL
  * JAMMED, then the jam's answer plays under HERE'S HOW IT GOES.
  */
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { BALANCE } from '../../../config/balance';
 import { g } from '../../../minigames/greens';
@@ -36,6 +36,7 @@ import { PHONE } from './phoneLogjam';
 import { usePhoneInput } from '../phone/usePhoneInput';
 import ui from '../gpsUi.module.css';
 import styles from './Logjam.module.css';
+import { useFed } from '../fed';
 
 const LJ = BALANCE.minigames.logjam;
 const CELL = 24;
@@ -148,21 +149,21 @@ function LogShape({
 export function Logjam({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   usePhoneInput(PHONE);
   const tier = tierOf(settings);
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newLogjam(
       { tier },
       hikers.map((h) => h.id),
       seed,
     ),
   );
-  const [drag, setDrag] = useState<{
+  const [drag, setDrag] = useFed<{
     i: number;
     from: number;
     delta: number;
     /** Whose finger (or mouse) it is, and in which hiker's turn. */
     finger: number;
     turn: number;
-  } | null>(null);
+  } | null>('drag', null);
   const sceneRef = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
   const running = !still && !game.over;

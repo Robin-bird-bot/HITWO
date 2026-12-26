@@ -20,6 +20,7 @@ import { NIGHT_GROUP } from '../../audio/gameSounds';
 import { MAP_STYLE, u } from '../../config/mapStyle';
 import { landRect } from '../map/illustrated/land/model';
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -1845,6 +1846,17 @@ export function GameScreen({
   const mgRoom = useHikeMgRoom(state);
   const frame = useFrame(mgRoom.hike);
   const practicing = usePracticing(frame);
+  // Whose practice this player watches (97, section 4.2): this minigame's, and no other.
+  const [watch, setWatch] = useState<{ id: string; seat: number } | null>(null);
+  const watchSeat = watch?.id === frame.id ? watch.seat : null;
+  const onWatch = useCallback(
+    (seat: number | null) => setWatch(seat === null ? null : { id: frame.id, seat }),
+    [frame.id],
+  );
+  const practicePeers = useMemo(
+    () => ({ practicing, watching: watchSeat, onWatch }),
+    [practicing, watchSeat, onWatch],
+  );
   // This challenge's own practices (94, section 2.4): its opening is in the log, so a reload finds them.
   const openedId = state.challenge
     ? (state.log.findLast(
@@ -3373,6 +3385,7 @@ export function GameScreen({
                     hikers={minigame.hikers}
                     settings={minigame.challenge.settings ?? {}}
                     practices={{ id: practiceId, limit: practicesOf(state) }}
+                    peers={practicePeers}
                     {...(minigameMods ? { mods: minigameMods } : {})}
                     away={awaySeats}
                     host={isHost}
@@ -4037,7 +4050,7 @@ export function GameScreen({
                     frameStrip={
                       // Not over this player's own practice (94, section 2.5).
                       gameUp && !(minigamePlaying && !frame.turns)
-                        ? frameChips(mgRoom, frame, practicing)
+                        ? frameChips(mgRoom, frame, practicing, onWatch)
                         : null
                     }
                     leaving={leaveAsked}

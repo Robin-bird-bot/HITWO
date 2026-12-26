@@ -18,7 +18,7 @@
  * their own hikers on a bigger board, scaled to fit. The others' are
  * see-through, under this player's; the marks and words are this player's.
  */
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import {
@@ -64,6 +64,7 @@ import { CoopTimerBar } from '../CoopTimerBar';
 import { speedOf } from '../../../minigames/customMods';
 import { SEE_THROUGH, useSeats } from '../onlinePlay';
 import { useSeatBots, useShared } from '../useShared';
+import { useFed } from '../fed';
 
 const C = BALANCE.minigames.campCleanup;
 const file = (f: string) => `minigames/camp-cleanup/${f}`;
@@ -116,7 +117,7 @@ const ARROW: Readonly<Record<Dir, string>> = {
 export function CampCleanup({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const coopOwners = useCoopOwners();
   const seats = useSeats();
-  const [all, setGame] = useState<CampCleanupState>(() =>
+  const [all, setGame] = useFed<CampCleanupState>('all', () =>
     newCampCleanup(
       // Pass and play (72, section 7.3): the time split between the players.
       {

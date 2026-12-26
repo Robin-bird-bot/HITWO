@@ -18,7 +18,7 @@
  * and it starts once they've all pressed Go. Abandoned Ranger Station asks who
  * goes in too (`LineUpRoles`).
  */
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { BALANCE } from '../../config/balance';
 import { canGo, moveTo, playersOf, swap, toggleSitOut } from '../../minigames/lineup';
 import type { MinigameHiker } from '../../minigames/types';
@@ -29,6 +29,7 @@ import { toScene } from './sceneCoords';
 import ui from './gpsUi.module.css';
 import styles from './LineUp.module.css';
 import { fromScreen } from '../app/fromScreen';
+import { useFed } from './fed';
 
 const CARD = { w: 47, h: 72, gap: 13, top: 78 };
 const DRAG_PX = BALANCE.minigames.lineUp.dragStartPx;
@@ -67,18 +68,18 @@ export function LineUp({
   onGo(order: string[], sitting: string[]): void;
 }) {
   const sceneRef = useRef<HTMLDivElement>(null);
-  const [own, setOrder] = useState<string[]>(() =>
+  const [own, setOrder] = useFed<string[]>('lineUp.own', () =>
     initial && initial.length === hikers.length ? [...initial] : hikers.map((h) => h.id),
   );
   const order = shared?.order ?? own;
-  const [held, setDrag] = useState<{
+  const [held, setDrag] = useFed<{
     id: string;
     pointerId: number;
     sx: number;
     sy: number;
     x: number;
     moving: boolean;
-  } | null>(null);
+  } | null>('lineUp.held', null);
   /** A card to a new place: in this line, or asked of the shared one. */
   const place = (from: number, to: number) => {
     if (shared) shared.onPlace(order[from]!, to);
@@ -87,10 +88,10 @@ export function LineUp({
   // By hiker, not place: a shared line can move under it.
   const drag = held && { ...held, from: order.indexOf(held.id) };
   const canMove = (i: number) => !shared || shared.mine.has(order[i]!);
-  const [picked, setPicked] = useState<number | null>(null);
+  const [picked, setPicked] = useFed<number | null>('lineUp.picked', null);
   // Who sits out, and how many times Go was pressed with nobody playing (it shakes each time).
-  const [sitting, setSitting] = useState<string[]>([]);
-  const [nobody, setNobody] = useState(0);
+  const [sitting, setSitting] = useFed<string[]>('lineUp.sitting', []);
+  const [nobody, setNobody] = useFed('lineUp.nobody', 0);
   const go = () => {
     if (sitOut && !canGo(order, sitting)) {
       setNobody((k) => k + 1);

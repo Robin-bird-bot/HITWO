@@ -39,6 +39,7 @@ import {
 } from '../../minigames/shared';
 import type { BotMemory } from './demo';
 import { useOnlinePlay, type OnlinePlayContext } from './onlinePlay';
+import { useFed } from './fed';
 
 const N = BALANCE.online.minigames;
 /** The most of the game played at once, for a device that fell behind (s). */
@@ -307,7 +308,7 @@ export function useParts<S, A>(
 ): PartsGame<S, A> {
   const play = useOnlinePlay();
   const [both] = useState(() => partsOf(rules));
-  const [all, setAll] = useState<Parts<S>>(() => ({
+  const [all, setAll] = useFed<Parts<S>>('all', () => ({
     parts:
       play?.mode === 'one'
         ? Object.fromEntries(
@@ -332,7 +333,7 @@ export function useParts<S, A>(
         const now = typeof next === 'function' ? (next as (s: S) => S)(was) : next;
         return now === was ? p : { parts: { ...p.parts, [me]: now } };
       }),
-    [me],
+    [me, setAll],
   );
   return useMemo(() => {
     const seats = Object.keys(all.parts).map(Number);

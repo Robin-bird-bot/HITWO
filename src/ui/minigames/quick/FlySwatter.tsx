@@ -6,7 +6,7 @@
  * cursor is a fly swatter. Tap, click or press Space with the pointer over a
  * circle. On a phone (60-phone-controls.md, section 8), a tap swats.
  */
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import {
@@ -37,6 +37,7 @@ import { useFixedLoop, useKeys, useReportOnce } from './useQuick';
 import { prepNumber } from '../../../minigames/prepare';
 import { flySwatterBot } from '../../../minigames/flySwatter/bot';
 import { useDemoBot, useDemoMode } from '../demo';
+import { useFed } from '../fed';
 
 const FS = BALANCE.minigames.flySwatter;
 const art = (f: string) => asset(`minigames/fly-swatter/${f}`);
@@ -49,7 +50,7 @@ export function FlySwatter({ settings, hikers, seed, onDone, still = false }: Pu
   // mosquitoes instead of flies (placeholder sprites).
   const bug = settings.skin === 'mosquito' ? 'mosquito' : 'fly';
   const beesPick = pickOf(settings, 'bees');
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newFlySwatter(
       {
         tier,
@@ -70,8 +71,8 @@ export function FlySwatter({ settings, hikers, seed, onDone, still = false }: Pu
     ),
   );
   const sceneRef = useRef<HTMLDivElement>(null);
-  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
-  const [swatAt, setSwatAt] = useState(-9);
+  const [pointer, setPointer] = useFed<{ x: number; y: number } | null>('pointer', null);
+  const [swatAt, setSwatAt] = useFed('swatAt', -9);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
   const running = !still && !game.over;
   const demo = useDemoMode();

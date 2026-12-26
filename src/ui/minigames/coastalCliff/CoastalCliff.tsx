@@ -65,6 +65,7 @@ import {
   ROCK,
   UP_ARROW,
 } from './art';
+import { useFed } from '../fed';
 
 const CC = BALANCE.minigames.coastalCliff;
 const PIXELATED = { imageRendering: 'pixelated' } as const;
@@ -97,7 +98,7 @@ const LANDED: Readonly<Record<string, string>> = {
 export function CoastalCliff({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
   const phone = usePhoneInput(COASTAL_CLIFF_PHONE);
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newCoastalCliff(
       { tier, ...(typeof settings.zone === 'number' ? { zone: settings.zone } : {}) },
       hikers.map((h) => h.id),

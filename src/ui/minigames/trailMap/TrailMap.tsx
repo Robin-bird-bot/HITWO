@@ -18,7 +18,7 @@
  *   only the one who's up has their player turning tiles. The others watch,
  *   and the hiker who's up is lit at their trailhead.
  */
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import { useEffect, useRef, type MouseEvent as ReactMouseEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { speedOf } from '../../../minigames/customMods';
@@ -54,6 +54,7 @@ import { useDemoMode } from '../demo';
 import { PHONE } from './phoneTrailMap';
 import { readToggleTap } from '../phone/toggleTap';
 import { usePhoneInput } from '../phone/usePhoneInput';
+import { useFed } from '../fed';
 
 const T = BALANCE.minigames.trailMap;
 const art = (f: string) => asset(`minigames/trail-map/${f}`);
@@ -72,7 +73,7 @@ export function TrailMap({ settings, hikers, seed, onDone, still = false }: Puzz
       ? picked
       : (picked === 'auto' ? T.tiers[tier].timeSec : picked) + extra;
   const seats = useSeats();
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newTrailMap(
       {
         ...(seats ? { seats } : {}),
@@ -87,11 +88,11 @@ export function TrailMap({ settings, hikers, seed, onDone, still = false }: Puzz
     ),
   );
   /** Each tile's turn as drawn, counted on (so a turn always spins the short way). */
-  const [spins, setSpins] = useState(() => game.tiles.map((t) => t.turn));
+  const [spins, setSpins] = useFed('spins', () => game.tiles.map((t) => t.turn));
   const shared = useShared(game, setGame, TRAIL_MAP_RULES, speedOf(settings));
   const online = useOnlinePlay();
   // Online a tile turns from anyone's device: each spins to its new turn the short way.
-  const [spun, setSpun] = useState(game.tiles);
+  const [spun, setSpun] = useFed('spun', game.tiles);
   if (shared.on && spun !== game.tiles) {
     setSpun(game.tiles);
     setSpins(
@@ -101,12 +102,15 @@ export function TrailMap({ settings, hikers, seed, onDone, still = false }: Puzz
       }),
     );
   }
-  const [cursor, setCursor] = useState<number | null>(null);
-  const [said, setMessage] = useState<string | null>(null);
+  const [cursor, setCursor] = useFed<number | null>('cursor', null);
+  const [said, setMessage] = useFed<string | null>('said', null);
   /** Hikers walking their trail out: the tiles, and how far along they are. */
-  const [walked, setWalks] = useState<Record<string, { route: number[]; step: number }>>({});
+  const [walked, setWalks] = useFed<Record<string, { route: number[]; step: number }>>(
+    'walked',
+    {},
+  );
   /** Online: how far along everyone's walk out is. */
-  const [walkStep, setWalkStep] = useState(0);
+  const [walkStep, setWalkStep] = useFed('walkStep', 0);
   const reported = useRef(false);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
 
@@ -176,7 +180,7 @@ export function TrailMap({ settings, hikers, seed, onDone, still = false }: Puzz
       );
     }, T.walkSecPerTile * 1000);
     return () => window.clearInterval(id);
-  }, [walking]);
+  }, [setWalkStep, setWalks, walking]);
 
   const turnTile = (cell: number, dir: 1 | -1) => {
     if (!running || game.tiles[cell]?.locked) return;

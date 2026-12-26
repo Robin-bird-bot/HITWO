@@ -536,6 +536,30 @@
   background: #f2b950;
 }
 
+/* Everyone else is READY: EXIT pulses (97-co-op-changes.md, section 4.1). */
+.side[data-glow]::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--u) * -9px);
+  border: calc(var(--u) * 3px) solid #f2b950;
+  border-radius: calc(var(--u) * 16px);
+  box-shadow: 0 0 calc(var(--u) * 20px) rgba(242, 185, 80, 0.8);
+  pointer-events: none;
+  animation: sideGlow 1.4s ease-in-out infinite;
+}
+
+@keyframes sideGlow {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .side[data-glow]::after {
+    animation: none;
+  }
+}
+
 .side:disabled {
   box-shadow: 0 calc(var(--u) * 3px) 0 rgba(0, 0, 0, 0.5);
   cursor: default;

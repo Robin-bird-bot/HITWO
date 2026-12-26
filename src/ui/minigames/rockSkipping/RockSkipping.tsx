@@ -6,7 +6,7 @@
  * target. On a phone (60-phone-controls.md, section 8.5) each ring shows its
  * arrow, and a swipe that way, anywhere, skips.
  */
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { g, RED } from '../../../minigames/greens';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
@@ -21,6 +21,7 @@ import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { HikerFigure } from '../shell/HikerFigure';
 import { ROCK_SKIPPING_PHONE, swipeKey } from './phoneRockSkipping';
+import { useFed } from '../fed';
 
 const RK = BALANCE.minigames.rockSkipping;
 const WATER_Y = 132;
@@ -38,7 +39,7 @@ const KEY_LABEL: Readonly<Record<string, string>> = {
 export function RockSkipping({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
   const phone = usePhoneInput(ROCK_SKIPPING_PHONE);
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newRockSkipping(
       {
         tier,

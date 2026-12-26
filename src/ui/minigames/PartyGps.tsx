@@ -20,6 +20,8 @@
  * Practice (94-practice-postcards-and-version.md, section 2): in a hike, the
  * upright demo is a button that starts one, with CLICK TO PRACTICE in the dark
  * under the game; while one plays, the side buttons are RESTART and EXIT.
+ * Watching another player's (97-co-op-changes.md, section 4.2), only the
+ * bottom one is lit: BACK.
  */
 import type { CSSProperties, ReactNode } from 'react';
 import { BALANCE } from '../../config/balance';
@@ -191,12 +193,16 @@ export function PartyGps({
           </span>
           {sides ? (
             (['top', 'bottom'] as const).map((k) => {
-              const { label, onPress } = sides[k];
+              const place = k === 'top' ? styles.buttonLeft : styles.buttonRight;
+              const side = sides[k];
+              if (!side) return <span key={k} className={place} aria-hidden="true" />;
+              const { label, onPress, glow } = side;
               return (
                 <button
                   key={k}
                   type="button"
-                  className={`${k === 'top' ? styles.buttonLeft : styles.buttonRight} ${styles.side}`}
+                  className={`${place} ${styles.side}`}
+                  data-glow={glow || undefined}
                   aria-label={label}
                   disabled={!onPress}
                   data-gps-side={k}

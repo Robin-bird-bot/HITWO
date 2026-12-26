@@ -12,7 +12,7 @@
  * with their own lanes on their own screen. The others' instruments are
  * heard, more quietly, and a spark goes up over them as they hit a note.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { singAlongBot } from '../../../minigames/campfireSingAlong/bot';
 import {
@@ -40,6 +40,7 @@ import { HikerFigure } from '../shell/HikerFigure';
 import quick from '../quick/Quick.module.css';
 import { laneAt, padFor, PHONE } from './phoneCampfireSingAlong';
 import { usePhoneInput } from '../phone/usePhoneInput';
+import { useFed } from '../fed';
 
 const CF = BALANCE.minigames.campfireSingAlong;
 const LANE_X = [124, 160, 196];
@@ -108,13 +109,13 @@ export function CampfireSingAlong({
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
 
   // The pad a tap (or the demo's bot) last played lights for a moment (Claude's call: [0.15 s]).
-  const [lit, setLit] = useState<{ lane: number; n: number } | null>(null);
+  const [lit, setLit] = useFed<{ lane: number; n: number } | null>('lit', null);
   useEffect(() => {
     if (!lit) return;
     // real time: how long the pad stays lit, not a rule.
     const id = window.setTimeout(() => setLit(null), BALANCE.phone.bigger.singAlongLitSec * 1000);
     return () => window.clearTimeout(id);
-  }, [lit]);
+  }, [lit, setLit]);
   const hit = (lane: number) => {
     if (phone.on) setLit((l) => ({ lane, n: (l?.n ?? 0) + 1 }));
     const out = strum(game, lane);

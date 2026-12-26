@@ -11,7 +11,7 @@
  *   the bot's flips). In Phone mode (60-phone-controls.md, section 8.1) it's
  *   the FINGER or STICK light, and a tap flips a card in the light.
  */
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { extraLivesOf } from '../../../minigames/customMods';
@@ -40,6 +40,7 @@ import { Flashlight } from '../station/Flashlight';
 import { PHONE, PHONE_DARK } from './phoneResourceMemory';
 import { useFlashlight } from '../phone/useFlashlight';
 import { usePhoneInput } from '../phone/usePhoneInput';
+import { useFed } from '../fed';
 
 const RM = BALANCE.minigames.resourceMemory;
 const AREA = { left: 14, right: 306, top: 26, bottom: 192 };
@@ -50,7 +51,7 @@ const ease = (k: number): number => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2
 
 export function ResourceMemory({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
-  const [game, setGame] = useState(() => {
+  const [game, setGame] = useFed('game', () => {
     const pairs = num(settings.pairs);
     const wrong = num(settings.wrong);
     const swaps = num(settings.swaps);
@@ -80,7 +81,7 @@ export function ResourceMemory({ settings, hikers, seed, onDone, still = false }
   const who = current(game.turns);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
   // The flashlight (in the dark): the middle until the pointer moves.
-  const [light, setLight] = useState({ x: 160, y: (AREA.top + AREA.bottom) / 2 });
+  const [light, setLight] = useFed('light', { x: 160, y: (AREA.top + AREA.bottom) / 2 });
 
   const { cols, rows } = gridFor(game.cards.length);
   const w = (AREA.right - AREA.left - GAP * (cols - 1)) / cols;

@@ -10,7 +10,7 @@
  * The finds are drawn at fractional sizes with pixelated rendering, not
  * snapped to scene units, so small steps still show.
  */
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import {
@@ -41,6 +41,7 @@ import styles from './SizeUp.module.css';
 import { Squares, TurnBar } from './TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from './useQuick';
 import { prepNumber } from '../../../minigames/prepare';
+import { useFed } from '../fed';
 
 const file = (f: string) => `minigames/size-up/${f}`;
 const art = (f: string) => asset(file(f));
@@ -56,7 +57,7 @@ const SLIDE_SEC = 0.45;
 export function SizeUp({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
   const findPick = pickOf(settings, 'find');
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newSizeUp(
       {
         tier,

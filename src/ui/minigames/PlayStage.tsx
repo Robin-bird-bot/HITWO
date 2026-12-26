@@ -31,6 +31,8 @@
  * With `practice` (94-practice-postcards-and-version.md, section 2) nothing
  * counts: a strip says so, a second one keeps the first's Line up, and its
  * end offers another or the way back to the pop-up. Its result goes nowhere.
+ * Watching another player's (97-co-op-changes.md, section 4.2), where it is
+ * (Line up, the count-in, its end) comes from them, like the game itself.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { endInfo } from '../../minigames/catalog';
@@ -58,9 +60,11 @@ import { EndScreen, type ChangesByHiker } from './EndScreen';
 import { CountingIn, GameSpeed } from './gameClock';
 import { LineUp } from './LineUp';
 import { LineUpJobs } from './LineUpJobs';
+import type { PracticeSays } from './gpsStop';
 import { PracticeStrip } from './PracticeStrip';
 import { PUZZLES } from './runners';
 import { mgSfx } from './sound';
+import { useFed } from './fed';
 
 /** A practice (94, section 2): its Line up once it's set, what's left, and the ways on from its end. */
 export interface PlayPractice {
@@ -79,6 +83,8 @@ export interface PlayPractice {
   /** Null: none left. */
   onAgain: (() => void) | null;
   onBack(): void;
+  /** Online: who watches it, or whose it is when this player only watches (97, section 4.2). */
+  says?: PracticeSays | undefined;
 }
 
 export function PlayStage({
@@ -119,23 +125,25 @@ export function PlayStage({
   onEnd?(result: MinigameResult): void;
 }) {
   const lineUp = !intro && !!info.lineUp && needsLineUp(hikers.length) && !practice?.order;
-  const [step, setStep] = useState<'lineup' | 'game'>(lineUp ? 'lineup' : 'game');
+  const [step, setStep] = useFed<'lineup' | 'game'>('stage.step', lineUp ? 'lineup' : 'game');
   // Pass and play: Line up starts with each player's hikers together, the first player's first.
-  const [order, setOrder] = useState<string[]>(() => {
+  const [order, setOrder] = useFed<string[]>('stage.order', () => {
     if (practice?.order) return [...practice.order];
     const ids = hikers.map((h) => h.id);
     return coop && info.coop !== 'together' ? coopOrder(ids, coop.owners, coop.first) : ids;
   });
   // Who sits out (only where the game allows it).
-  const [sitting, setSitting] = useState<string[]>(() => [...(practice?.sitting ?? [])]);
-  const [result, setResult] = useState<MinigameResult | null>(null);
+  const [sitting, setSitting] = useFed<string[]>('stage.sitting', () => [
+    ...(practice?.sitting ?? []),
+  ]);
+  const [result, setResult] = useFed<MinigameResult | null>('stage.result', null);
   // The count-in, once the game is up (only the games with `countIn`).
   const countIn = countsIn(info);
   // Online: back in a game that's been going a while, there's nothing to count in.
   const [comesLate] = useState(
     () => startAt !== undefined && Date.now() > startAt + beforeGameMs(info, intro),
   );
-  const [counted, setCounted] = useState(comesLate);
+  const [counted, setCounted] = useFed('stage.counted', comesLate);
   const [introOn, setIntroOn] = useState(!!intro && !comesLate);
   const begun = useBegun(startAt);
   const counting = step === 'game' && countIn && !counted;
@@ -201,7 +209,11 @@ export function PlayStage({
     if (ended) practiceRef.current?.onOver();
   }, [ended]);
   // A phone's screen is all game: there it's beside it, over the hint (PhoneGameLayer).
-  const strip = practice && !ended && !phone ? <PracticeStrip left={practice.left} /> : null;
+  const theirs = !!practice?.says?.watching;
+  const strip =
+    practice && (!ended || theirs) && !phone ? (
+      <PracticeStrip left={practice.left} says={practice.says} />
+    ) : null;
 
   // The game stands still while the device passes (and counts in again after).
   const still = !!handoff || !!recount || !begun;
@@ -313,7 +325,13 @@ export function PlayStage({
           seed={seed}
           {...(changes ? { changes } : {})}
           {...(practice
-            ? { practice: { onAgain: practice.onAgain, onBack: practice.onBack } }
+            ? {
+                practice: {
+                  onAgain: practice.onAgain,
+                  onBack: practice.onBack,
+                  watching: theirs,
+                },
+              }
             : {})}
           onContinue={() => onDone(result)}
         />

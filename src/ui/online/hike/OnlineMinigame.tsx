@@ -9,7 +9,8 @@
  * - **Practice** (94-practice-postcards-and-version.md, section 2.5): the demo
  *   plays it on this device alone, with the hikers this player would have in
  *   the real game; it takes their READY back first, and closes if the game
- *   starts without them.
+ *   starts without them. The others can WATCH it on their own TrailMate
+ *   (97-co-op-changes.md, section 4): that changes nothing for anyone.
  * - **The game:** its own way (`TogetherGame`): everyone at once, or in one
  *   game. One whose way isn't built yet is played one player at a time, on
  *   their own device, while the others see `{NAME} IS PLAYING`. A player
@@ -55,8 +56,15 @@ import flowStyles from '../../minigames/MinigameFlow.module.css';
 import { PartyGps, type DemoPractice } from '../../minigames/PartyGps';
 import { PhoneGameLayer } from '../../minigames/phone';
 import type { OnlinePlayer } from '../../minigames/onlinePlay';
-import { PlayStage } from '../../minigames/PlayStage';
-import { EXIT, practiceLabel, RESTART } from '../../minigames/practiceWords';
+import { PlayStage, type PlayPractice } from '../../minigames/PlayStage';
+import {
+  BACK,
+  EXIT,
+  othersReady,
+  practiceLabel,
+  RESTART,
+  type PracticePeer,
+} from '../../minigames/practiceWords';
 import { usePractice, type PracticeLimit } from '../../minigames/usePractice';
 import { useStage } from '../../stage/StageContext';
 import { isPlaying, resultLate, waitingFor } from '../onlineWords';
@@ -65,6 +73,12 @@ import { onlineStore } from '../onlineStore';
 import { CornerStrip, WatchTag } from './CornerStrip';
 import { botInfo, mgSeed, oneTeam, useFrame, type MgRoom } from './mgFrame';
 import { withPlayers } from '../../../minigames/popups/together';
+import { PracticeFeed, type Feed } from '../../minigames/fed';
+import { PracticePeers } from '../../minigames/PracticePeers';
+import { PixelScreen } from '../../minigames/PixelScreen';
+import type { NamedPlayer } from '../../minigames/gpsStop';
+import { createFeedOut } from '../../../minigames/practiceFeed';
+import { useNoKeys, useWatchers, useWatchPractice } from './practiceWatch';
 import { useSayPractice } from './practicing';
 import { useSeatMarks } from './seatMarks';
 import { TogetherGame } from './TogetherGame';
@@ -86,6 +100,7 @@ export function OnlineMinigame({
   changesFor,
   onPlaying,
   practices,
+  peers,
   friends,
 }: {
   /** Who's in it: the hike's players, or the Gallery's friends. */
@@ -108,6 +123,12 @@ export function OnlineMinigame({
   friends?: { onStop(): void; backLabel: string };
   /** A hike's challenge: how often this player can practice it first (94, section 2). */
   practices?: PracticeLimit;
+  /** A hike's: who else is practicing, whose practice this player watches, and watching another (97, section 4). */
+  peers?: {
+    practicing: readonly number[];
+    watching: number | null;
+    onWatch(seat: number | null): void;
+  };
 }) {
   const fit = useStage();
   const phone = useIsPhone();
@@ -149,6 +170,16 @@ export function OnlineMinigame({
     [packs, mine],
   );
 
+  // A practice has the hikers this device would have in the real game: this player's own where
+  // each plays theirs, everyone's where they share one. In a co-op game this player is their
+  // own first hiker, and bots play the other places.
+  const own = hikers.filter((h) => mine.has(h.id));
+  const practiceHikers = frame.mode === 'one' ? hikers : own;
+  const practiceSettings: MinigameSettings = {
+    ...prepared,
+    hikers: [...own, ...practiceHikers.filter((h) => !mine.has(h.id))].map((h) => h.id),
+  };
+
   // ── Where this device's TrailMate is ──
   // Back in a hike whose game is on: straight to it.
   const [stage, setStage] = useState<FlowStage>(() =>
@@ -164,6 +195,58 @@ export function OnlineMinigame({
   const practicing = !!practice.on;
   useSayPractice(frame.id, practicing);
   const { close: closePractice } = practice;
+  // What's on this practice's screen, for whoever watches.
+  const practiceN = practice.on?.n ?? 0;
+  const feedOut = useMemo(
+    () =>
+      practiceN
+        ? createFeedOut(practiceN, {
+            seed: practice.seed,
+            settings: practiceSettings,
+            hikers: practiceHikers.map((h) => h.id),
+          })
+        : null,
+    // One for each practice: what it was made with stays.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [practiceN],
+  );
+  const watcherSeats = useWatchers(frame.id, me, feedOut);
+  // Someone else's, on this TrailMate.
+  const watching = practicing ? null : (peers?.watching ?? null);
+  const theirs = useWatchPractice(frame.id, watching);
+  const onWatch = peers?.onWatch;
+  const stopWatching = useCallback(() => {
+    onWatch?.(null);
+    setStage(flowSteps(phone).end);
+  }, [onWatch, phone, setStage]);
+  const theyStopped = watching !== null && !peers?.practicing.includes(watching);
+  const opensWatch = watching !== null && !theyStopped && stage === 'popup' && !frame.turns;
+  useEffect(() => {
+    if (!opensWatch) return;
+    const t = window.setTimeout(() => {
+      setMoved(true);
+      setStage(flowSteps(phone).play);
+      sfx('chal.start');
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [opensWatch, phone]);
+  const watchCut = watching !== null && !!frame.turns;
+  useEffect(() => {
+    if (!watchCut && !theyStopped) return;
+    const t = window.setTimeout(
+      () => {
+        if (!watchCut) {
+          stopWatching();
+          return;
+        }
+        onWatch?.(null);
+        setStage('popup');
+      },
+      watchCut ? BALANCE.online.minigames.watchPractice.startingMs : 0,
+    );
+    return () => window.clearTimeout(t);
+  }, [watchCut, theyStopped, stopWatching, onWatch]);
+  useNoKeys(watching !== null && stage === 'playing');
   // The game (or SKIP IT) started without this player: back to what everyone sees.
   const cutShort = practicing && !!frame.turns;
   useEffect(() => {
@@ -174,7 +257,7 @@ export function OnlineMinigame({
     }, 0);
     return () => window.clearTimeout(t);
   }, [cutShort, closePractice]);
-  const startedNow = !!frame.turns && !skip && !practicing;
+  const startedNow = !!frame.turns && !skip && !practicing && watching === null;
   useEffect(() => {
     if (!startedNow || stage !== 'popup') return;
     const steps = flowSteps(phone);
@@ -187,7 +270,12 @@ export function OnlineMinigame({
   }, [startedNow, stage, phone]);
   // The host has only just opened the hike again: this game starts over for everyone.
   const startsOver =
-    !straight && !frame.turns && !practicing && stage !== 'popup' && stage !== 'returning';
+    !straight &&
+    !frame.turns &&
+    !practicing &&
+    watching === null &&
+    stage !== 'popup' &&
+    stage !== 'returning';
   useEffect(() => {
     if (!startsOver) return;
     const t = window.setTimeout(() => setStage('popup'), 0);
@@ -434,29 +522,83 @@ export function OnlineMinigame({
     practice.has && info && demo && !skip && !frame.turns
       ? { label: practiceLabel(info.name), left: practice.left, onStart: startPractice }
       : undefined;
+  // The other players, while this one practices or watches (97, section 4.1).
+  const named = (seat: number): NamedPlayer => ({
+    name: nameOf(seat),
+    color: playerColor(room.players[seat]!.colorId).shade,
+  });
+  const others: PracticePeer[] =
+    peers && !frame.turns
+      ? (hike?.turns ?? [])
+          .filter((t) => t.seat !== me)
+          .map((t) => ({
+            ...named(t.seat),
+            state: frame.ready.includes(t.seat)
+              ? 'ready'
+              : peers.practicing.includes(t.seat)
+                ? 'practicing'
+                : 'choosing',
+          }))
+      : [];
+  // Once a practice: everyone else is READY.
+  const allReady = practicing && othersReady(others);
+  const chimed = useRef(false);
+  useEffect(() => {
+    if (!practicing) chimed.current = false;
+    else if (allReady && !chimed.current) {
+      chimed.current = true;
+      sfx('cond.cured');
+    }
+  }, [practicing, allReady]);
   // RESTART and EXIT, from Line up to its end screen, which has its own two buttons (94, section 2.2).
+  // Watching someone else's, only BACK.
+  const says =
+    watching !== null
+      ? { watching: named(watching), starting: watchCut }
+      : { watchers: watcherSeats.map(named) };
   const sides: SideButtons | undefined =
-    stage === 'playing' && practice.on && !practice.on.over
-      ? {
-          top: { label: RESTART, onPress: practice.canRestart ? practice.again : null },
-          bottom: { label: EXIT, onPress: exitPractice },
-          left: practice.left,
-        }
-      : undefined;
-  // A practice has the hikers this device would have in the real game: this player's own where
-  // each plays theirs, everyone's where they share one. In a co-op game this player is their
-  // own first hiker, and bots play the other places.
-  const own = hikers.filter((h) => mine.has(h.id));
-  const practiceHikers = frame.mode === 'one' ? hikers : own;
+    stage !== 'playing'
+      ? undefined
+      : watching !== null
+        ? { top: null, bottom: { label: BACK, onPress: stopWatching }, left: null, says }
+        : practice.on && !practice.on.over
+          ? {
+              top: { label: RESTART, onPress: practice.canRestart ? practice.again : null },
+              bottom: { label: EXIT, onPress: exitPractice, glow: allReady },
+              left: practice.left,
+              says,
+            }
+          : undefined;
+  const feed = useMemo<Feed | null>(
+    () => (feedOut ? { out: feedOut } : theirs ? { seen: theirs.feed } : null),
+    [feedOut, theirs],
+  );
+  const watched$ = theirs?.up ?? null;
+  const watchStage =
+    watching !== null && info ? (
+      <>
+        {watched$ && (
+          <PlayStage
+            key={`watch-${watched$.run}`}
+            info={info}
+            settings={watched$.open.settings}
+            hikers={watched$.open.hikers.flatMap((id) => hikers.filter((h) => h.id === id))}
+            seed={watched$.open.seed}
+            practice={{ ...ONLY_WATCHING, seats: hike?.turns, says }}
+            onDone={() => {}}
+          />
+        )}
+        {!watched$ && <PixelScreen>{null}</PixelScreen>}
+        {/* Nothing here plays it. */}
+        <div className={styles.watchCover} data-watching="" />
+      </>
+    ) : null;
   const practiceStage =
     practice.on && info && !frame.turns ? (
       <PlayStage
         key={`practice-${practice.on.n}`}
         info={info}
-        settings={{
-          ...prepared,
-          hikers: [...own, ...practiceHikers.filter((h) => !mine.has(h.id))].map((h) => h.id),
-        }}
+        settings={practiceSettings}
         hikers={practiceHikers}
         seed={practice.seed}
         practice={{
@@ -469,16 +611,26 @@ export function OnlineMinigame({
           onOver: practice.over,
           onAgain: practice.canRestart ? practice.again : null,
           onBack: exitPractice,
+          says,
         }}
         onDone={() => {}}
       />
     ) : null;
+  // A practice's screen, this player's or the one they watch, with the others at its top right.
+  const practiced = (practiceStage ?? watchStage) && (
+    <PracticeFeed.Provider value={feed}>
+      {practiceStage ?? watchStage}
+      {!phone && <PracticePeers peers={others} />}
+    </PracticeFeed.Provider>
+  );
   // In the corner: how the others are doing while everyone plays at once (its own screen
   // says so once this player's done), or who this player watches.
   const on = stage === 'playing' && frame.goAt !== null && !result;
   const watched = upSeat === null || upSeat === me ? null : players.find((p) => p.seat === upSeat);
   const corner =
-    on && frame.mode === 'one' && watched ? (
+    practiced && stage === 'playing' ? (
+      phone && <PracticePeers peers={others} beside />
+    ) : on && frame.mode === 'one' && watched ? (
       <WatchTag player={watched} phone={phone} />
     ) : on && frame.mode === 'each' && frame.results[turnOf(frame, me)] === null ? (
       <CornerStrip
@@ -539,7 +691,7 @@ export function OnlineMinigame({
           {...stopFor(!!friends, stage, friends?.onStop)}
           sides={sides}
         >
-          {practiceStage ?? game}
+          {practiced ?? game}
         </PhoneGameLayer>
       )}
       {!phone && (slot || straight) && (
@@ -555,13 +707,25 @@ export function OnlineMinigame({
           {...stopFor(!!friends, stage, friends?.onStop)}
           sides={sides}
           practice={stage === 'popup' ? demoPractice : undefined}
-          content={stage === 'playing' ? (practiceStage ?? game) : demo}
+          content={stage === 'playing' ? (practiced ?? game) : demo}
         />
       )}
       {!phone && corner}
     </div>
   );
 }
+
+/** Someone else's practice: nothing in it is this player's to do. */
+const ONLY_WATCHING: PlayPractice = {
+  left: null,
+  order: null,
+  sitting: [],
+  onLined: () => {},
+  onBegan: () => {},
+  onOver: () => {},
+  onAgain: null,
+  onBack: () => {},
+};
 
 /** Another player's go: `MOM IS PLAYING`, with their hikers. */
 function Playing({

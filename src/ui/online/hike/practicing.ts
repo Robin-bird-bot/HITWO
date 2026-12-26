@@ -5,6 +5,7 @@
  * game never waits for it: a player who's practicing isn't READY.
  */
 import { useEffect, useMemo, useState } from 'react';
+import { BALANCE } from '../../../config/balance';
 import type { MgFrame } from '../../../net/mg';
 import { onlineStore } from '../onlineStore';
 
@@ -19,8 +20,15 @@ export function parsePractice(data: unknown): { id: string; on: boolean } | null
 export function useSayPractice(id: string, on: boolean): void {
   useEffect(() => {
     if (!on) return;
-    onlineStore.live('practice', { id, on: true });
-    return () => onlineStore.live('practice', { id, on: false });
+    const say = () => onlineStore.live('practice', { id, on: true });
+    say();
+    // Again now and then: a message can go missing as a link drops, and a player can come back.
+    // real time: messages between devices.
+    const t = window.setInterval(say, BALANCE.online.minigames.againSec * 1000);
+    return () => {
+      window.clearInterval(t);
+      onlineStore.live('practice', { id, on: false });
+    };
   }, [id, on]);
 }
 
@@ -38,6 +46,7 @@ export function usePracticing(frame: MgFrame): readonly number[] {
       const said = kind === 'practice' ? parsePractice(data) : null;
       if (!said) return;
       setHeard((h) => {
+        if (h.id === said.id && h.seats.includes(seat) === said.on) return h;
         const others = (h.id === said.id ? h.seats : []).filter((s) => s !== seat);
         return { id: said.id, seats: said.on ? [...others, seat] : others };
       });

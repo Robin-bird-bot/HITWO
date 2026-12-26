@@ -181,8 +181,8 @@ describe('bad shapes and unknown kinds', () => {
 });
 
 describe('the version', () => {
-  it('is 16 (going on with a saved hike from the Trailhead), and only the same version matches', () => {
-    expect(PROTOCOL_VERSION).toBe(16);
+  it('is 17 (watching a practice), and only the same version matches', () => {
+    expect(PROTOCOL_VERSION).toBe(17);
     expect(sameVersion(PROTOCOL_VERSION)).toBe(true);
     expect(sameVersion(PROTOCOL_VERSION + 1)).toBe(false);
     expect(sameVersion(0)).toBe(false);

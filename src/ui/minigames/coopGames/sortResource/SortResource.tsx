@@ -58,6 +58,7 @@ import { SORT_PHONE } from './phoneSort';
 import { onTable, sortLayout, spotAt, thingAt, thingUnder } from './sortLayout';
 import { ShownOver, ShownUnder, ThingPic, ToolPic } from './ToolShow';
 import styles from './SortResource.module.css';
+import { useFed } from '../../fed';
 
 const SR = BALANCE.coopGames.sortResource;
 /** How far a press moves before it's a drag (scene units), and how long a sorted thing takes to go. */
@@ -127,16 +128,19 @@ export function SortResource({ settings, hikers, seed, onDone, still = false }: 
   const phone = usePhoneInput(SORT_PHONE, { active: mine.hiker });
   const sceneRef = useRef<HTMLDivElement>(null);
   /** The tool in this player's hand: theirs alone. It's drawn at the mouse. */
-  const [inHand, setHand] = useState<Tool | null>(null);
+  const [inHand, setHand] = useFed<Tool | null>('inHand', null);
   const handRef = useRef<HTMLDivElement | null>(null);
   const mouse = useRef({ x: 0, y: 0 });
-  const [drag, setDrag] = useState<Drag | null>(null);
+  const [drag, setDrag] = useFed<Drag | null>('drag', null);
   /** Just let go: it's drawn here until every device has it. */
-  const [landing, setLanding] = useState<{ thing: number; x: number; y: number } | null>(null);
+  const [landing, setLanding] = useFed<{ thing: number; x: number; y: number } | null>(
+    'landing',
+    null,
+  );
   /** Someone else had it first. */
-  const [shaken, setShaken] = useState<{ thing: number; at: number } | null>(null);
+  const [shaken, setShaken] = useFed<{ thing: number; at: number } | null>('shaken', null);
   const sent = useRef(0);
-  const [said, setSaid] = useState<{ text: string; until: number } | null>(null);
+  const [said, setSaid] = useFed<{ text: string; until: number } | null>('said', null);
 
   const myBins = table.bins.filter((b) => b.owner === me);
   const hand = table.hands[me]!;
@@ -295,7 +299,7 @@ export function SortResource({ settings, hikers, seed, onDone, still = false }: 
     };
     window.addEventListener('keydown', esc, true);
     return () => window.removeEventListener('keydown', esc, true);
-  }, [holding]);
+  }, [holding, setHand]);
 
   const held = drag?.moved && !gone ? drag : null;
   const lit = held ? over(drawn(held)) : -1;

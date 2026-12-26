@@ -11,7 +11,7 @@
  * and the cone hops (`crossing.hop`) on every knot, a little higher each
  * row, panned to where it is.
  */
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { g, RED } from '../../../minigames/greens';
@@ -38,6 +38,7 @@ import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { PHONE } from './phonePineconePlinko';
 import { usePhoneInput } from '../phone/usePhoneInput';
+import { useFed } from '../fed';
 
 const PP = BALANCE.minigames.pineconePlinko;
 const colX = (c: number) => 160 + (c - (PP.slots - 1) / 2) * PP.pegGap;
@@ -131,7 +132,7 @@ function Cone({ x, y }: { x: number; y: number }) {
 export function PineconePlinko({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const phone = usePhoneInput(PHONE);
   const tier = tierOf(settings);
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newPlinko(
       {
         tier,

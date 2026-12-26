@@ -7,7 +7,7 @@
  * - **Drop or hand over** with Space or E, or DROP.
  * - **The flashlight** points at the mouse, or at a finger on the maze.
  */
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useEffect, useRef, type CSSProperties, type PointerEvent } from 'react';
 import { tentBot } from '../../../../minigames/coopGames/buildTent/bot';
 import {
   gateOpen,
@@ -36,6 +36,7 @@ import styles from './BuildTent.module.css';
 import { TENT_PHONE } from './phoneTent';
 import { mazeLayer, THING_ART, THING_COLORS, TILE } from './tentArt';
 import { cameraOn, drawTentScene, tileAt, VIEW, type Seen } from './tentScene';
+import { useFed } from '../../fed';
 
 const TOAST_SEC = 2.6;
 
@@ -94,7 +95,7 @@ export function BuildTent({ settings, hikers, seed, onDone, still = false }: Puz
 
   // ── The flashlight: at the mouse, wherever the maze has moved to under it ──
   const sceneRef = useRef<HTMLDivElement>(null);
-  const [mouse, setMouse] = useState<{ x: number; y: number } | null>(null);
+  const [mouse, setMouse] = useFed<{ x: number; y: number } | null>('mouse', null);
   const cam = cameraOn(game.map, placeNow(walker));
   const light = isLight(game, walker.holds);
   const at = mouse && tileAt(cam, mouse);

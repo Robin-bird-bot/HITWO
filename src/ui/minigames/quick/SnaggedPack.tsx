@@ -65,6 +65,7 @@ import { useFixedLoop, useReportOnce } from './useQuick';
 import { BOARD, cellNear, pairsMoved, phoneBoard, PHONE, type Board } from './phoneSnaggedPack';
 import { usePieceTouch } from '../phone/pieces';
 import { usePhoneHint, usePhoneInput } from '../phone/usePhoneInput';
+import { useFed } from '../fed';
 
 /** The rope colors: the party's four, then four more, all easy to tell apart. */
 const ROPES: readonly { color: string; name: string }[] = [
@@ -231,7 +232,7 @@ export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: P
   const pieceTouch = usePieceTouch();
   const hintInStrip = usePhoneHint(HINT);
   const tier = tierOf(settings);
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newSnaggedPack(
       {
         tier,

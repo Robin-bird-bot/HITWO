@@ -14,7 +14,7 @@
  *   11) the AIM stick moves an aim mark and THROW throws there, once per
  *   press.
  */
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { testPack } from '../../../minigames/hikers';
@@ -58,6 +58,7 @@ import { aimWay, type AimPoint } from '../phone/aim';
 import { hintFor } from '../phone/scheme';
 import { useAimStick } from '../phone/useAimStick';
 import styles from './SquirrelTheft.module.css';
+import { useFed } from '../fed';
 
 const ST = BALANCE.minigames.squirrelTheft;
 const art = (f: string) => asset(`minigames/squirrel-theft/${f}`);
@@ -67,7 +68,7 @@ const HAND = { x: 160, y: 192 };
 export function SquirrelTheft({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
   const bearsPick = pickOf(settings, 'bears');
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newSquirrelTheft(
       {
         tier,
@@ -114,7 +115,7 @@ export function SquirrelTheft({ settings, hikers, seed, onDone, still = false }:
   const phone = usePhoneInput(SQUIRREL_THEFT_PHONE);
   // AIM: STICK (63, section 11): a mark the stick moves; THROW throws there, once per press.
   const stickAim = phone.on && aimWay(phone.choice) === 'stick';
-  const [mark, setMark] = useState<AimPoint>(SQUIRREL_MARK_START);
+  const [mark, setMark] = useFed<AimPoint>('mark', SQUIRREL_MARK_START);
   const latest = useRef({ game, mark });
   useEffect(() => {
     latest.current = { game, mark };

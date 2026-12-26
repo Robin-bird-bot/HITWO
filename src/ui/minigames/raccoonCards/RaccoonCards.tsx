@@ -9,7 +9,7 @@
  * right with what's in it on a tag below (2 WOOD, 1 FISH), THIS TURN's cards
  * under the table, and buttons that show their keys.
  */
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { resourcePool } from '../../../minigames/prizes/prizes';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
@@ -46,13 +46,14 @@ import {
 import { BUTTONS, CARD, potLines, roccoSays } from './raccoonCardsLook';
 import { PHONE } from './phoneRaccoonCards';
 import { usePhoneInput } from '../phone/usePhoneInput';
+import { useFed } from '../fed';
 
 const RC = BALANCE.minigames.raccoonCards;
 
 export function RaccoonCards({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   usePhoneInput(PHONE);
   const tier = tierOf(settings);
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newRaccoonCards(
       { tier },
       hikers.map((h) => h.id),

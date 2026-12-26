@@ -16,13 +16,7 @@
  * what's in them fainter, ringed in their player's color, and their bars sit
  * under this player's. One whose sanity is gone watches by the others' lights.
  */
-import {
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type PointerEvent as ReactPointerEvent,
-} from 'react';
+import { useMemo, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { speedOf } from '../../../minigames/customMods';
@@ -62,6 +56,7 @@ import { useFlashlight } from '../phone/useFlashlight';
 import { usePhoneHint, usePhoneInput } from '../phone/usePhoneInput';
 import styles from './SpookyGhost.module.css';
 import { fromScreen } from '../../app/fromScreen';
+import { useFed } from '../fed';
 
 const G = BALANCE.minigames.spookyGhost;
 const file = (f: string) => `minigames/spooky-ghost/${f}`;
@@ -102,7 +97,7 @@ function Beam({ at, r, color }: { at: Point; r: number; color?: string }) {
 export function SpookyGhost({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
   const seats = useSeats();
-  const [all, setGame] = useState(() =>
+  const [all, setGame] = useFed('all', () =>
     newSpookyGhost(
       {
         tier,
@@ -126,7 +121,7 @@ export function SpookyGhost({ settings, hikers, seed, onDone, still = false }: P
   const game = useMemo(() => viewOf(all, shared.me), [all, shared.me]);
   const looking = isLooking(all, shared.me);
   /** Online: where this player points, so their light never waits for the others. */
-  const [pointer, setPointer] = useState<Point | null>(null);
+  const [pointer, setPointer] = useFed<Point | null>('pointer', null);
   const light = (shared.on && pointer) || game.light;
   const demo = useDemoMode();
   const running = !still && !game.over && looking;

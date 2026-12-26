@@ -15,7 +15,7 @@
  *   after the song; decoys chirp between notes from Tier III, and the bird
  *   shows its singing frame on every chirp, real or not.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { birdsongBot } from '../../../minigames/birdsong/bot';
@@ -47,6 +47,7 @@ import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import styles from './Birdsong.module.css';
 import { PHONE } from './phoneBirdsong';
 import { usePhoneInput } from '../phone/usePhoneInput';
+import { useFed } from '../fed';
 
 const BS = BALANCE.minigames.birdsong;
 const file = (f: string) => `minigames/birdsong/${f}`;
@@ -59,7 +60,7 @@ export function Birdsong({ settings, hikers, seed, onDone, still = false }: Puzz
   usePhoneInput(PHONE);
   const tier = tierOf(settings);
   const songsPick = pickOf(settings, 'songs');
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newBirdsong(
       {
         tier,

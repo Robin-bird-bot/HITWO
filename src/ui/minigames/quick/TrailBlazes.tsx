@@ -7,7 +7,7 @@
  * (60-phone-controls.md, section 8): TAP in the right strip (it's Space), or
  * tap anywhere.
  */
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
@@ -37,6 +37,7 @@ import { slowerShare } from '../../../minigames/popups/common';
 import { perHikerCounts, prepNumber } from '../../../minigames/prepare';
 import { trailBlazesBot } from '../../../minigames/trailBlazes/bot';
 import { useDemoBot, useDemoMode } from '../demo';
+import { useFed } from '../fed';
 
 const TB = BALANCE.minigames.trailBlazes;
 const art = (f: string) => asset(`minigames/trail-blazes/${f}`);
@@ -45,7 +46,7 @@ const BLAZE_H = 22;
 
 export function TrailBlazes({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newTrailBlazes(
       {
         tier,

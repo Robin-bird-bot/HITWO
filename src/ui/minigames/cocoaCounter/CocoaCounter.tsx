@@ -26,13 +26,7 @@
  * the one kitchen, with their own tray and their own E, all shift. The others
  * and their trays are see-through.
  */
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-} from 'react';
+import { useEffect, useMemo, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   cocoaCounterBot,
   cocoaSeatBot,
@@ -143,6 +137,7 @@ import type { Way } from '../phone/gestures';
 import { usePlayerTouch } from '../phone/playTouch';
 import { hintFor } from '../phone/scheme';
 import { usePhoneInput } from '../phone/usePhoneInput';
+import { useFed } from '../fed';
 
 const PIXEL = { imageRendering: 'pixelated' } as const;
 const FONT = 'var(--font-pixel)';
@@ -515,7 +510,7 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
   const tier = tierOf(settings);
   const coopOwners = useCoopOwners();
   const seats = useSeats();
-  const [all, setGame] = useState(() => {
+  const [all, setGame] = useFed('all', () => {
     const options = {
       tier,
       ...(typeof settings.holds === 'number' ? { holds: settings.holds } : {}),

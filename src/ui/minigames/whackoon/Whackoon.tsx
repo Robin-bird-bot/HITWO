@@ -19,7 +19,7 @@
  *   and the others' pointers show where their mallets are.
  */
 import { TIER_LABELS } from '../../../minigames/types';
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import {
@@ -56,6 +56,7 @@ import { frameSec, useGameSpeedRef } from '../gameClock';
 import { speedOf } from '../../../minigames/customMods';
 import { useSeats } from '../onlinePlay';
 import { useSeatBots, useShared } from '../useShared';
+import { useFed } from '../fed';
 
 const W = BALANCE.minigames.whackoon;
 const FIXED = 1 / 120;
@@ -75,7 +76,7 @@ export function Whackoon({ settings, hikers, seed, onDone, still = false }: Puzz
   const skunks = pickOf(settings, 'skunks');
   const coopOwners = useCoopOwners();
   const seats = useSeats();
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newWhackoon(
       {
         tier,
@@ -96,7 +97,7 @@ export function Whackoon({ settings, hikers, seed, onDone, still = false }: Puzz
   // Online: everyone's on this board (88, section 2).
   const shared = useShared(game, setGame, WHACKOON_SHARED, speedOf(settings));
   const sceneRef = useRef<HTMLDivElement>(null);
-  const [mallet, setMallet] = useState<{ x: number; y: number; at: number } | null>(null);
+  const [mallet, setMallet] = useFed<{ x: number; y: number; at: number } | null>('mallet', null);
   const reported = useRef(false);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
   const tints = useTintedArt(
@@ -130,7 +131,7 @@ export function Whackoon({ settings, hikers, seed, onDone, still = false }: Puzz
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [ticking, speed]);
+  }, [ticking, speed, setGame]);
 
   useEffect(() => {
     if (!game.over || still || reported.current) return;

@@ -17,7 +17,7 @@
  *   a square at a time, and everyone watches. Only the player whose hiker is
  *   up can mow or bag.
  */
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { FIELD_SIZES } from '../../../minigames/catalog';
@@ -49,6 +49,7 @@ import { prepNumber } from '../../../minigames/prepare';
 import { PHONE } from './phoneMinefield';
 import { readToggleTap } from '../phone/toggleTap';
 import { usePhoneInput } from '../phone/usePhoneInput';
+import { useFed } from '../fed';
 
 const MF = BALANCE.minigames.minefield;
 const art = (f: string) => asset(`minigames/minefield/${f}`);
@@ -59,7 +60,7 @@ export function Minefield({ settings, hikers, seed, onDone, still = false }: Puz
   const sizePick = pickOf(settings, 'grid');
   const seats = useSeats();
   const size = FIELD_SIZES.find(([c, r]) => `${c}x${r}` === sizePick);
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newMinefield(
       {
         tier,
@@ -81,8 +82,8 @@ export function Minefield({ settings, hikers, seed, onDone, still = false }: Puz
     ),
   );
   const shared = useShared(game, setGame, MINEFIELD_RULES, speedOf(settings));
-  const [flagMode, setFlagMode] = useState(false);
-  const [cursor, setCursor] = useState<number | null>(null);
+  const [flagMode, setFlagMode] = useFed('flagMode', false);
+  const [cursor, setCursor] = useFed<number | null>('cursor', null);
   const press = useRef<{ cell: number; timer: number; flagged: boolean } | null>(null);
   const reported = useRef(false);
   // Phone mode: the strip's toggle says what a tap does.

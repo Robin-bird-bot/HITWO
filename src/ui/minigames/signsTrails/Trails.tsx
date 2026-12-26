@@ -11,7 +11,7 @@
  * (60-phone-controls.md, section 8) the STEER stick holds Left and Right,
  * and the game itself takes no finger.
  */
-import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useId, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { useFrameSounds, useMgLoop, type FrameSound } from '../sound';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
@@ -55,6 +55,7 @@ import {
   TRAILS_PHONE_HINT,
   trailsLit,
 } from './phoneTrailsClimb';
+import { useFed } from '../fed';
 
 const T = BALANCE.minigames.trails;
 const TRAILS_BAND = BALANCE.phone.touch.demo.trailsBand;
@@ -71,7 +72,7 @@ export function Trails({ settings, hikers, seed, onDone, still = false }: Puzzle
     ? (picked as TrailType)
     : 'forest';
   const play = useOnlinePlay();
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newTrails(
       {
         tier,

@@ -23,12 +23,7 @@
  * up together. A piece in someone's hand moves and turns on every screen,
  * edged in their color, and nobody else can take it.
  */
-import {
-  useRef,
-  useState,
-  type CSSProperties,
-  type PointerEvent as ReactPointerEvent,
-} from 'react';
+import { useRef, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { speedOf } from '../../../minigames/customMods';
@@ -74,6 +69,7 @@ import { heldTopLeft, landingAt, turnBy } from './held';
 import { PACK_TRAY, packCell, trayLayout, trayRoom } from './tray';
 import styles from './PackItUp.module.css';
 import { fromScreen } from '../../app/fromScreen';
+import { useFed } from '../fed';
 
 const art = (f: string) => asset(`minigames/pack-it-up/${f}.png`);
 const PU = BALANCE.minigames.packItUp;
@@ -90,7 +86,7 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
     ? (sizePick.split('x').map(Number) as [number, number])
     : 'auto';
   const seats = useSeats();
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newPackItUp(
       {
         ...(seats ? { seats } : {}),
@@ -121,7 +117,7 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
    * place in that shape), and where it sat in the pack. On a phone it lifts once the
    * finger moves (or a second finger turns it); until then it stays where it was.
    */
-  const [drag, setDrag] = useState<{
+  const [drag, setDrag] = useFed<{
     id: number;
     k: number;
     x: number;
@@ -130,8 +126,8 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
     rot0: number;
     from: { col: number; row: number } | null;
     lifted: boolean;
-  } | null>(null);
-  const [picked, setPicked] = useState<number | null>(null);
+  } | null>('drag', null);
+  const [picked, setPicked] = useFed<number | null>('picked', null);
   // Online it's in this player's hand only while the game says so (someone else may have been first).
   const inHand = drag && (!shared.on || handOf(game, shared.me)?.id === drag.id) ? drag : null;
   /** Online: what the others hold, and in whose color. */

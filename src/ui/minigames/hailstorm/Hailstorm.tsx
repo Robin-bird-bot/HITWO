@@ -16,7 +16,7 @@
  * in the clearing at once: this player's has the aim line, and the others are
  * see-through with their players' names.
  */
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { extraLivesOf, speedOf } from '../../../minigames/customMods';
 import { g, RED } from '../../../minigames/greens';
@@ -80,6 +80,7 @@ import {
   streaks,
   THROWER_SCALE,
 } from './hailArt';
+import { useFed } from '../fed';
 
 const HS = BALANCE.minigames.hailstorm;
 
@@ -92,7 +93,7 @@ export function Hailstorm({ settings, hikers, seed, onDone, still = false }: Puz
   const tier = tierOf(settings);
   const play = useOnlinePlay();
   const seats = useSeats();
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newHailstorm(
       { tier, extraLives: extraLivesOf(settings), ...(seats ? { seats } : {}) },
       hikers.map((h) => h.id),
@@ -112,10 +113,10 @@ export function Hailstorm({ settings, hikers, seed, onDone, still = false }: Puz
   const who = mine?.id;
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
   // Online this player's own aim shows at once, and goes out a few times a second.
-  const [ownAim, setOwnAim] = useState<number | null>(null);
+  const [ownAim, setOwnAim] = useFed<number | null>('ownAim', null);
   const aim = (together ? ownAim : null) ?? mine?.aim ?? -90;
   const phone = usePhoneInput(HAILSTORM_PHONE);
-  const [mark, setMark] = useState<AimPoint | null>(null);
+  const [mark, setMark] = useFed<AimPoint | null>('mark', null);
   const latest = useRef({ game, mark, aim });
   useEffect(() => {
     latest.current = { game, mark, aim };
@@ -177,7 +178,7 @@ export function Hailstorm({ settings, hikers, seed, onDone, still = false }: Puz
   // Online, it also plays for someone who's gone.
   useSeatBots(shared, game, game.over, hailstormSeatBot);
   // Phone mode: a tap turns the hiker, flashes the aim line there, and throws.
-  const [flashAt, setFlashAt] = useState<number | null>(null);
+  const [flashAt, setFlashAt] = useFed<number | null>('flashAt', null);
   // AIM: STICK (63, section 11): the mark starts on the crosshair and sets the angle.
   const stickAim = phone.on && aimWay(phone.choice) === 'stick';
   const markNow = (): AimPoint =>

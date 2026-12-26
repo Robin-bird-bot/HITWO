@@ -22,14 +22,7 @@
  * see-through. Once this player's is at the rim or caught, a moment later it
  * follows someone still climbing.
  */
-import {
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-} from 'react';
+import { useEffect, useId, useMemo, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { speedOf } from '../../../minigames/customMods';
 import { floorIsLavaBot, floorIsLavaSeatBot } from '../../../minigames/floorIsLava/bot';
@@ -113,6 +106,7 @@ import {
   thrownTrail,
   TOP,
 } from './lavaArt';
+import { useFed } from '../fed';
 
 const FL = BALANCE.minigames.floorIsLava;
 /** Online: how long after the rim or the lava the screen stays with this player's hiker (s). */
@@ -248,7 +242,7 @@ function onScenePicture(target: EventTarget): boolean {
 export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
   const seats = useSeats();
-  const [all, setGame] = useState(() =>
+  const [all, setGame] = useFed('all', () =>
     newFloorIsLava(
       {
         tier,

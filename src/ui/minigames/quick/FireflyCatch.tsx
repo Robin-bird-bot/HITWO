@@ -9,7 +9,7 @@
  * in the bottom bar. In Phone mode (60-phone-controls.md, section 8) the
  * left stick moves the ring and CATCH catches.
  */
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { fireflyBot } from '../../../minigames/fireflyCatch/bot';
@@ -44,6 +44,7 @@ import { TurnBar } from './TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from './useQuick';
 import { PHONE } from './phoneFireflyCatch';
 import { usePhoneHint, usePhoneInput } from '../phone/usePhoneInput';
+import { useFed } from '../fed';
 
 const F = BALANCE.minigames.fireflyCatch;
 const BOX = F.box;
@@ -72,7 +73,7 @@ function glowOf(s: FireflyState, f: { kind: Fly['kind']; res?: string }): string
 export function FireflyCatch({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
   const play = useOnlinePlay();
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newFireflyCatch(
       {
         tier,

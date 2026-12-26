@@ -22,7 +22,6 @@
 import {
   useEffect,
   useRef,
-  useState,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
@@ -68,6 +67,7 @@ import styles from './RockClimb.module.css';
 import { usePhoneInput } from '../phone';
 import { useHoldAnywhere, usePhoneHintLine } from '../phone/playTouch';
 import { ROCK_CLIMB_PHONE } from './phoneTrailsClimb';
+import { useFed } from '../fed';
 
 const R = BALANCE.minigames.rockClimb;
 const L = R.look;
@@ -145,7 +145,7 @@ export function RockClimb({ settings, hikers, seed, onDone, still = false }: Puz
   const tier = tierOf(settings);
   const grabTries = pickOf(settings, 'tries');
   const coopOwners = useCoopTeamOwners();
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newRockClimb(
       {
         tier,

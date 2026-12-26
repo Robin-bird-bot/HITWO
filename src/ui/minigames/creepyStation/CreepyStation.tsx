@@ -119,6 +119,7 @@ import { scareLength } from './scareTimeline';
 import { SniffMarks } from './SniffMarks';
 import { StepMarks } from './StepMarks';
 import { useStepsSilent } from './stepSense';
+import { useFed } from '../fed';
 
 const CS = BALANCE.minigames.creepyStation;
 const ST = BALANCE.minigames.station;
@@ -188,8 +189,8 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
           : null,
     };
   });
-  const [one, setGame] = useState(start.one);
-  const [all, setAll] = useState(start.all);
+  const [one, setGame] = useFed('one', start.one);
+  const [all, setAll] = useFed('all', start.all);
   const shared = useShared(all, setAll, TOGETHER, speedOf(settings));
   const { me } = shared;
   const own = all ? searcherOf(all, me) : undefined;
@@ -215,7 +216,7 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
   const sayWay = useHeldAct<CreepyTeamAct>(shared);
   const sayLook = useHeldAct<CreepyTeamAct>(shared);
   // YOU'RE ON THE CAMERAS, for a moment, whenever this player comes to them.
-  const [role, setRole] = useState({ cam, at: 0 });
+  const [role, setRole] = useFed('role', { cam, at: 0 });
   if (role.cam !== cam) setRole({ cam, at: game.time });
   const sceneRef = useRef<HTMLDivElement>(null);
   const held = useRef(new Set<string>());

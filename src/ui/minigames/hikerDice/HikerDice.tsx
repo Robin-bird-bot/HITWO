@@ -8,7 +8,7 @@
  * tray with ×2 NEXT; RISK n/6 on the meter; and on a wipe out, a purple
  * shockwave and everyone's prizes flying off. The rules are unchanged.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { hikerDiceBot, type DiceAction } from '../../../minigames/hikerDice/bot';
 import {
   canRoll,
@@ -46,6 +46,7 @@ import {
 import { HIKER_AT, riskCount, riskWord, wipeSpread, wonFaces } from './hikerDiceLook';
 import { PHONE } from './phoneHikerDice';
 import { usePhoneInput } from '../phone/usePhoneInput';
+import { useFed } from '../fed';
 
 /** The buttons, under the table (scene units). */
 const BUTTONS = { y: 187.5, w: 69, roll: 86.5, stop: 162.5 };
@@ -53,7 +54,7 @@ const BUTTONS = { y: 187.5, w: 69, roll: 86.5, stop: 162.5 };
 export function HikerDice({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   usePhoneInput(PHONE);
   const tier = tierOf(settings);
-  const [game, setGame] = useState(() =>
+  const [game, setGame] = useFed('game', () =>
     newHikerDice(
       { tier, reds: redsIn(settings), rollsPerRed: rollsPerRedIn(settings) },
       hikers.map((h) => h.id),
@@ -69,13 +70,13 @@ export function HikerDice({ settings, hikers, seed, onDone, still = false }: Puz
   useReportOnce(game, still, onDone, result);
   const who = current(game.turns);
   // The hiker at the table: the one playing, or the last to play once it's over.
-  const [lastWho, setLastWho] = useState(who);
+  const [lastWho, setLastWho] = useFed('lastWho', who);
   if (who !== undefined && who !== lastWho) setLastWho(who);
   const atTable = hikers.find((h) => h.id === (who ?? lastWho));
   const name = atTable ? atTable.name.toUpperCase() : '';
   // What a wipe out takes from everyone: the prizes won up to then.
   const won = wonFaces(game);
-  const [lost, setLost] = useState<readonly PrizeFace[]>(won);
+  const [lost, setLost] = useFed<readonly PrizeFace[]>('lost', won);
   if (!game.wiped && won.join() !== lost.join()) setLost(won);
 
   // The die's landing: a prize, ×2, a bust or a wipe out.

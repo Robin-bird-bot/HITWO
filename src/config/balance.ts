@@ -4745,7 +4745,8 @@ export const BALANCE = {
        * Hailstorm, one clearing (96-online-movement-games.md, section 2): the
        * hikers stand this far `apart` (scene units), each one after the first
        * brings this many more big stones, and the storm is this much `longer`
-       * with that many hikers or more. TODO(wyatt): [36], [2] and [4] s with 3 or 4.
+       * with that many hikers or more. 2 more stones is Wyatt's pick (Dec 25).
+       * TODO(wyatt): [36], and [4] s with 3 or 4.
        */
       hailstorm: { apart: 36, moreStones: 2, longer: { from: 3, sec: 4 } },
       /**
@@ -4782,6 +4783,17 @@ export const BALANCE = {
        * the word reaches every device first (88 section 1). TODO(wyatt): 400, Claude's call.
        */
       goLeadMs: 400,
+      /**
+       * Watching another player's practice (97-co-op-changes.md, section 4.2).
+       * What changed on their screen goes out `perSec` times a second, only
+       * while someone watches. The one watching says so again every
+       * `againSec`, and one who hasn't for `goneSec` isn't watching.
+       * `startingMs`: how long THE GAME IS STARTING stays up when the game
+       * starts for everyone while they watch.
+       * TODO(wyatt): [15] a second (the spec's [10] looks jumpy in the fast
+       * games), 2 s, 6 s and 900 ms, Claude's calls.
+       */
+      watchPractice: { perSec: 15, againSec: 2, goneSec: 6, startingMs: 900 },
     },
   },
   /**
