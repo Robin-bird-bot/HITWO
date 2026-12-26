@@ -937,6 +937,15 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
     penaltyText: 'If the fire isn’t lit: lose {x} Energy.',
     text: 'The matches got wet. Bounce the sun through the magnifying glass to light the fire.',
   }),
+  mg({
+    name: 'Tumble Box',
+    from: 1,
+    nodes: [W, F],
+    game: { game: 'tumbleBox' },
+    penalty: [P.appetite],
+    penaltyText: 'If you’re still in the box: lose {x} Appetite.',
+    text: 'A ranger’s puzzle box. Tilt it to slide over every acorn and out the hatch.',
+  }),
 ];
 
 /** The Woods Monster's card (53-dec-7-fixes-games-and-dodge-weather.md, section 17). */

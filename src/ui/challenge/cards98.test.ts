@@ -38,6 +38,15 @@ const ROWS: readonly {
     failed: 'If the fire isn’t lit: lose 1–2 Energy.',
     stat: 'energy',
   },
+  {
+    id: 'tumble-box',
+    game: 'tumbleBox',
+    from: 1,
+    nodes: ['wildlife', 'forest'],
+    text: 'A ranger’s puzzle box. Tilt it to slide over every acorn and out the hatch.',
+    failed: 'If you’re still in the box: lose 1–2 Appetite.',
+    stat: 'appetite',
+  },
 ];
 
 describe('the December 26 cards', () => {

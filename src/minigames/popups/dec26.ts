@@ -22,6 +22,7 @@ import {
   rulesThatFit,
   tierIn,
   timeBar,
+  WASD,
 } from './common';
 import type { Bar, GamePopup } from './types';
 
@@ -42,6 +43,8 @@ const bankTime = (
   );
 };
 
+/** How many rule lines fit with three rows of Controls under them. */
+const FITS = 3;
 const ANSWER_PLAYS = line('Out of time? The answer plays, so you can see how it goes.');
 
 // ── Sun Spark (section 2) ──────────────────────────────────────────────────
@@ -66,8 +69,9 @@ export const SUN_SPARK_POPUP: GamePopup = {
         T.clouds > 0 && line('Clouds drift across and block the sun where they pass.', fromTier(5)),
         ANSWER_PLAYS,
       ],
-      // Controls says the first two again.
-      [6, 1, 0],
+      // Controls says the first two again, and How to play the third.
+      [6, 1, 0, 2],
+      FITS,
     );
   },
   phoneRules: (s) =>
@@ -121,6 +125,79 @@ export const SUN_SPARK_POPUP: GamePopup = {
       'on each board, before you start',
       { param: P_('hint'), step: 1 },
       { title: 'A HINT' },
+    ),
+  ],
+};
+
+// ── Tumble Box (section 3) ─────────────────────────────────────────────────
+
+const TB = MG.tumbleBox;
+
+export const TUMBLE_BOX_POPUP: GamePopup = {
+  howToPlay: () =>
+    phrases(
+      'A ranger’s puzzle box. **Tilt it, and everything loose slides until it hits something.** Slide over every acorn, then drop through the hatch. A new box for each hiker.',
+    ),
+  rules: (s) => {
+    const T = TB.tiers[tierIn(s)];
+    return rulesThatFit(
+      [
+        line('The hatch opens once you have every acorn.'),
+        tierIn(s) >= 2 && line('Thorns start the box over. The clock keeps going.', fromTier(2)),
+        tierIn(s) >= 3 && line('The bear slides too. Bump into it and you’re caught.', fromTier(3)),
+        tierIn(s) >= 3 &&
+          line('Crates slide and stop things. Crumbling ledges stop something once.', fromTier(3)),
+        line(`RESTART is free. UNDO only ${T.undos + prep(s, P_('undos'))} times.`),
+        ANSWER_PLAYS,
+      ],
+      // How to play says the hatch too, and the UNDOS bar how many.
+      [5, 0, 4],
+      FITS,
+    );
+  },
+  controls: [
+    { action: 'TILT', inputs: [...ARROWS, OR, ...WASD] },
+    { action: 'UNDO', inputs: [...key('U')] },
+    { action: 'RESTART', inputs: [...key('R')] },
+  ],
+  phoneControls: [
+    { action: 'TILT', inputs: [{ finger: 'Swipe' }] },
+    { action: 'UNDO', inputs: [{ finger: 'Tap UNDO' }] },
+    { action: 'RESTART', inputs: [{ finger: 'Tap RESTART' }] },
+  ],
+  chips: () => ['ONE AT A TIME'],
+  ifFail: [{ who: 'each', label: 'Still in the box:', value: 'fails' }],
+  bars(s) {
+    const T = TB.tiers[tierIn(s)];
+    return [
+      bankTime(s, TB),
+      countBar(
+        'acorns',
+        'ACORNS',
+        T.acorns,
+        T.acorns,
+        mostOver((t) => TB.tiers[t].acorns),
+      ),
+      countBar(
+        'undos',
+        'UNDOS',
+        T.undos,
+        T.undos + prep(s, P_('undos')),
+        mostOver((t) => TB.tiers[t].undos) + TB.moreUndos,
+      ),
+    ];
+  },
+  options: () => [
+    { ...plusSecOpt(TB.foodSec), title: 'MORE TIME' },
+    opt(
+      'undos',
+      'blue',
+      category('trinkets'),
+      `+${TB.moreUndos}`,
+      'UNDOS',
+      'on each box',
+      { param: P_('undos'), step: TB.moreUndos },
+      { title: 'TWO MORE UNDOS' },
     ),
   ],
 };

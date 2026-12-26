@@ -24,6 +24,7 @@ import { PHONE as FAKE_SIGNS } from '../signsTrails/phoneFakeSigns';
 import { PHONE as SPOOKY_GHOST } from '../spookyGhost/phoneSpookyGhost';
 import { PHONE_CREEPY } from '../station/phoneStation';
 import { PHONE as SUN_SPARK } from '../sunSpark/phoneSunSpark';
+import { PHONE as TUMBLE_BOX } from '../tumbleBox/phoneTumbleBox';
 import { PHONE as THIN_ICE } from '../thinIce/phoneThinIce';
 import { PHONE as TRAIL_MAP } from '../trailMap/phoneTrailMap';
 import { PHONE as TRAILDLE } from '../traildle/phoneTraildle';
@@ -82,6 +83,7 @@ describe('Search and Puzzle on a phone (section 8)', () => {
       [SNAGGED_PACK, 'snaggedPack'],
       [LOGJAM, 'logjam'],
       [SUN_SPARK, 'sunSpark'],
+      [TUMBLE_BOX, 'tumbleBox'],
     ] as const;
     for (const [scheme, id] of ids) expect(scheme.game).toBe(id);
   });
@@ -224,6 +226,7 @@ describe('the pop-up’s phone rows (59-60-game-text.md)', () => {
       'FLIP A MIRROR: Tap its middle',
       'UNDO: Tap UNDO',
     ]);
+    expect(rows('tumbleBox')).toEqual(['TILT: Swipe', 'UNDO: Tap UNDO', 'RESTART: Tap RESTART']);
   });
 
   it('the flashlights’ switch: LIGHT, FINGER first', () => {
@@ -256,6 +259,7 @@ describe('the pop-up’s phone rows (59-60-game-text.md)', () => {
       'snaggedPack',
       'logjam',
       'sunSpark',
+      'tumbleBox',
     ]) {
       const inputs = POPUPS[id]!.controls.flatMap((c) => c.inputs);
       expect(inputs.some((i) => i !== 'or' && 'finger' in i)).toBe(false);

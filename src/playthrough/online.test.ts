@@ -13,14 +13,19 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-// Seeds whose players drop out and come back.
-for (const [players, seed] of [
+// The first hike from here on where somebody drops out and comes back (a new card changes them all).
+for (const [players, from] of [
   [2, 186],
   [4, 185],
 ] as const) {
   it(`${players} players, all the way`, async () => {
-    const r = await playOnline(seed, players);
-    expect(r.problem && `${onlineLine(r)}\n${r.problem}\n${r.last?.join('\n')}`).toBeUndefined();
-    expect(r.drops).toBeGreaterThan(0);
-  });
+    let drops = 0;
+    for (let seed = from; !drops && seed < from + 8; seed++) {
+      const r = await playOnline(seed, players);
+      expect(r.problem && `${onlineLine(r)}\n${r.problem}\n${r.last?.join('\n')}`).toBeUndefined();
+      ({ drops } = r);
+      closeDevices();
+    }
+    expect(drops).toBeGreaterThan(0);
+  }, 60_000);
 }

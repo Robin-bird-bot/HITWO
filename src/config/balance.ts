@@ -12000,6 +12000,89 @@ export const BALANCE = {
     },
 
     /**
+     * Tumble Box (98-new-games.md, section 3). TODO(wyatt): every number here
+     * is a first guess (the spec's are its table's: size, acorns, undos, moves
+     * and seconds). `size` is the inside of the box, without the walls round
+     * it; `walls` to `ledges` say how many the box maker
+     * (tools/tumble-box/gen.mjs) puts in. A slide takes `slideSec` a square,
+     * `answerSlideSec` while the answer plays; the box leans `leanDeg` as it
+     * slides; `oopsSec` shows OUCH or CAUGHT before the box starts over;
+     * `dropSec` is the drop through the hatch. Prepare: `foodSec` each, and
+     * `moreUndos` once. `botSec`: the bot waits this long between tilts.
+     */
+    tumbleBox: {
+      tiers: {
+        1: {
+          size: 6,
+          acorns: 2,
+          walls: [4, 8],
+          thorns: [0, 0],
+          crates: [0, 0],
+          ledges: [0, 0],
+          bears: 0,
+          undos: 5,
+          moves: [3, 5],
+          sec: 45,
+        },
+        2: {
+          size: 7,
+          acorns: 3,
+          walls: [5, 10],
+          thorns: [2, 4],
+          crates: [0, 0],
+          ledges: [0, 0],
+          bears: 0,
+          undos: 4,
+          moves: [5, 8],
+          sec: 55,
+        },
+        3: {
+          size: 8,
+          acorns: 3,
+          walls: [7, 12],
+          thorns: [1, 3],
+          crates: [1, 2],
+          ledges: [1, 2],
+          bears: 1,
+          undos: 3,
+          moves: [7, 11],
+          sec: 70,
+        },
+        4: {
+          size: 9,
+          acorns: 4,
+          walls: [9, 16],
+          thorns: [2, 4],
+          crates: [1, 2],
+          ledges: [1, 3],
+          bears: 1,
+          undos: 2,
+          moves: [9, 14],
+          sec: 80,
+        },
+        5: {
+          size: 9,
+          acorns: 4,
+          walls: [9, 16],
+          thorns: [2, 4],
+          crates: [1, 2],
+          ledges: [1, 3],
+          bears: 2,
+          undos: 2,
+          moves: [10, 16],
+          sec: 90,
+        },
+      },
+      slideSec: 0.12,
+      answerSlideSec: 0.045,
+      leanDeg: 6,
+      oopsSec: 0.9,
+      dropSec: 0.35,
+      foodSec: 15,
+      moreUndos: 2,
+      botSec: 0.6,
+    },
+    /**
      * Sun Spark (98-new-games.md, section 2): bounce the sun onto the tinder.
      * tools/sun-spark/gen.mjs reads these to build the bank (puzzles.ts).
      *

@@ -25,6 +25,8 @@ export interface FootItem {
   key: string;
   text: string;
   hiker?: MinigameHiker | undefined;
+  /** Or a dot in a player's color (online). */
+  color?: string | undefined;
   /** Framed: the one playing now. */
   lit?: boolean;
   /** A button: its key does the same. */
@@ -103,7 +105,7 @@ export const BankShell = forwardRef<
         )}
         <div className={`${ui.box} ${hud.tier}`}>TIER {TIER_LABELS[tier]}</div>
         <div className={styles.foot}>
-          {foot.map(({ key, text, hiker, lit, onPress, disabled }) =>
+          {foot.map(({ key, text, hiker, color, lit, onPress, disabled }) =>
             onPress ? (
               <button
                 key={key}
@@ -124,9 +126,9 @@ export const BankShell = forwardRef<
                 key={key}
                 className={ui.box}
                 data-lit={lit || undefined}
-                style={hiker && ({ '--c': colors[hiker.id] } as CSSProperties)}
+                style={{ '--c': hiker ? colors[hiker.id] : color } as CSSProperties}
               >
-                {hiker && <i />}
+                {(hiker || color) && <i />}
                 {text}
               </span>
             ),

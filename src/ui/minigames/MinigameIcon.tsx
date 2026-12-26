@@ -140,6 +140,13 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
       <path d="M6 1v2M6 13v2M1 8h1M2 4l1 1M2 12l1-1M10 8h8M14 4l7 7M18 8v13" />
     </>
   ),
+  // A leaning box with something loose in it (Tumble Box).
+  tumbleBox: (
+    <>
+      <path d="M3 8l13-4 5 13-13 4zM12 5.3l1 3M7 13l3-1" />
+      <circle cx="14" cy="14" r="2" />
+    </>
+  ),
 
   // A key (Creepy Ranger Station).
   creepyStation: (
