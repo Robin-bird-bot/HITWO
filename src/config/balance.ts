@@ -60,15 +60,16 @@ interface CanoeTier {
   logs: number;
 }
 
-/** Shadow Puppets' tiers (89-co-op-games.md, section 9.2). */
+/** Shadow Puppets' tiers (97-co-op-changes.md, section 6). */
 interface ShadowTier {
   hands: number;
   shapes: number;
-  gap: 'apart' | 'touch' | 'overlap';
   make: number;
   sec: number;
-  swap: boolean;
+  /** Some hands are turned, and there's a TURN button. */
   turns: boolean;
+  /** Each hand has a spot of its own, a little off the middle. */
+  spots: boolean;
 }
 
 /** Cover Me!'s tiers (89-co-op-games.md, section 11). */
@@ -5359,31 +5360,36 @@ export const BALANCE = {
     },
     shadowPuppets: {
       /**
-       * By tier: hands for each player, hand shapes to pick from, how near
-       * the parts are, shapes to make, the clock (s), and at Tier V players
-       * who swap spots and hands that are turned.
-       * TODO(wyatt): every number here. The shapes to make and the times are the spec's.
+       * By tier: hands for each player, hand shapes to pick from, shapes to
+       * make, the clock (s), and whether hands are turned and have spots of
+       * their own. All of them fall on the middle of the wall (97, section 6).
+       * TODO(wyatt): every number here. The tiers are the spec's.
        */
       tiers: {
-        1: { hands: 1, shapes: 4, gap: 'apart', make: 3, sec: 60, swap: false, turns: false },
-        2: { hands: 1, shapes: 8, gap: 'apart', make: 4, sec: 70, swap: false, turns: false },
-        3: { hands: 2, shapes: 8, gap: 'touch', make: 4, sec: 80, swap: false, turns: false },
-        4: { hands: 2, shapes: 8, gap: 'overlap', make: 4, sec: 90, swap: false, turns: false },
-        5: { hands: 2, shapes: 8, gap: 'overlap', make: 5, sec: 100, swap: true, turns: true },
+        1: { hands: 1, shapes: 4, make: 3, sec: 60, turns: false, spots: false },
+        2: { hands: 1, shapes: 8, make: 4, sec: 70, turns: false, spots: false },
+        3: { hands: 2, shapes: 8, make: 4, sec: 80, turns: false, spots: false },
+        4: { hands: 2, shapes: 8, make: 4, sec: 90, turns: true, spots: false },
+        5: { hands: 2, shapes: 8, make: 5, sec: 100, turns: true, spots: true },
       } as Record<MgTier, ShadowTier>,
-      /** Parts on the wall at most, with 3 or 4 players. */
+      /** Hands on the wall at most, with 3 or 4 players. */
       mostParts: 6,
-      /** Half a part's width: big with this many or fewer, small with more. And how far up or down one goes, big and small. */
-      r: { big: 24, small: 20 },
-      bigUpTo: 3,
-      upDown: { big: 9, small: 13 },
-      /** Parts apart: this far between. Overlapping: this much more than touching (at least and at most). And never nearer than this. */
-      apart: 12,
-      into: [7, 12] as readonly [number, number],
-      leastApart: 16,
-      /** A hand held any other way changes the shape by this many pixels at least. */
+      /**
+       * With this many hands, each has a spot of its own at any tier: piled
+       * right on each other, one is always hidden. TODO(wyatt): [5].
+       */
+      spotsFrom: 5,
+      /** Four hands need more than Tier I's four shapes to pick from. TODO(wyatt): [6] with 4 players. */
+      crowd: { players: 4, shapes: 6 },
+      /** Half a hand's width: in the middle, and in spots of their own (at most [72] px wide in all). */
+      r: { middle: 32, spots: 28 },
+      /** How far off the middle a hand's own spot is, at least and at most. */
+      off: [4, 8] as readonly [number, number],
+      /** Every hand changes the whole shape by this many pixels at least, so none is hidden. */
       shows: 60,
-      /** Tier V: how many hands are turned. */
+      /** Right when no more pixels than this are different. */
+      differs: 12,
+      /** Tiers IV and V: how many hands are turned. */
       turnChance: 0.55,
       /** A shape they've made glows this long, and the clock waits (s). */
       glowSec: 1.4,

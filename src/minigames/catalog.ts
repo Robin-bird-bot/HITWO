@@ -19,7 +19,6 @@ import {
 import type { EagleVersion } from './dodge/types';
 import { canoeJobs } from './coopGames/canoeCarry/logic';
 import { coverJobs } from './coopGames/coverMe/logic';
-import { shadowJobs } from './coopGames/shadowPuppets/logic';
 import { COOP_PLAYERS_MAX, COOP_PLAYERS_MIN } from './coopGames/frame';
 import type { TileThing } from './endScreen';
 import { VERSIONS as CROSSING_VERSIONS } from './crossing/logic';
@@ -2931,8 +2930,6 @@ export const COOP_GAMES: readonly MinigameInfo[] = [
     status: 'ready',
     countIn: true,
     settings: [TIER, HIKERS],
-    lineUp: true,
-    jobs: shadowJobs,
   },
 ];
 

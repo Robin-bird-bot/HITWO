@@ -1,4 +1,4 @@
-/* Shadow Puppets (89-shadow.png), in scene units (320 × 240): the tent wall, and a tray for each hand. */
+/* Shadow Puppets (97-shadow-stacked.png), in scene units (320 × 240): the tent wall, and a tray for each hand. */
 
 .wall {
   position: absolute;
@@ -17,6 +17,19 @@
   font-family: var(--font-pixel);
   font-size: 5.6px;
   color: #d3dfaf;
+}
+
+/* NOT YET, and THAT'S IT, over the shape. */
+.says {
+  position: absolute;
+  left: 160px;
+  top: 34px;
+  padding: 1.5px 5px 1px;
+  background: #d3dfaf;
+  color: #111a10;
+  font: 400 6.4px var(--font-pixel);
+  white-space: nowrap;
+  transform: translateX(-50%);
 }
 
 /* ── The hands ── */
@@ -52,7 +65,7 @@
 
 .shape {
   box-sizing: border-box;
-  width: 30px;
+  width: var(--shape, 30px);
   height: 31px;
   flex: none;
   padding: 3px;
@@ -62,10 +75,6 @@
   color: #a0b37d;
   cursor: pointer;
   touch-action: manipulation;
-}
-
-.tray[data-few] .shape {
-  width: 44px;
 }
 
 .shape svg {

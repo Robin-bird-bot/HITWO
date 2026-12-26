@@ -1,19 +1,18 @@
 /**
- * Shadow Puppets (89-co-op-games.md, section 9; mock-up 89-shadow.png):
- * everyone's hands make one shape on the tent wall. Each player sees only
+ * Shadow Puppets (89-co-op-games.md, section 9; 97-co-op-changes.md, section
+ * 6; mock-up 97-shadow-stacked.png): everyone's hands fall on the same spot of
+ * the tent wall, and make one shape. Each player sees only
  * their own hand tray.
  */
 import { memo, useCallback, useEffect, useRef, type CSSProperties } from 'react';
+import { BALANCE } from '../../../../config/balance';
 import { shadowBot } from '../../../../minigames/coopGames/shadowPuppets/bot';
 import {
-  lineAt,
   madeSoFar,
   newShadow,
+  notYet,
   passed,
-  rightNow,
   SHADOW_RULES,
-  shadowJobs,
-  targetNow,
   type Hand,
   type ShadowAct,
   type ShadowState,
@@ -38,6 +37,8 @@ import styles from './ShadowPuppets.module.css';
 
 const HANDS = ['LEFT HAND', 'RIGHT HAND'];
 const ICON_R = 11;
+/** How wide each shape's button is, with fewer than eight. */
+const SHAPE_W: Record<number, number> = { 4: 44, 6: 38 };
 
 /** A hand shape, as rows of pixels. */
 function HandIcon({ shape, turn }: { shape: HandShape; turn: Turn }) {
@@ -118,7 +119,7 @@ export function ShadowPuppets({ settings, hikers, seed, onDone, still = false }:
   const colors = useMinigameColors(places.map((p) => p.hiker));
   const colorOf = (place: number) => colors[places[place]!.hiker.id]!;
   const mine: readonly Hand[] = game.hands[me]!;
-  const turns = tier === 5;
+  const { turns } = BALANCE.coopGames.shadowPuppets.tiers[tier];
 
   // The tray's buttons stay the same from frame to frame.
   const send = useRef(act);
@@ -144,10 +145,8 @@ export function ShadowPuppets({ settings, hikers, seed, onDone, still = false }:
     if (still) return [];
     const out: FrameSound[] = [];
     if (b.litAt !== null && a.litAt === null) return ['blocks.clear'];
-    if (b.round !== a.round) return turns ? [['trails.gust', { volume: 0.5 }]] : [];
-    const right = (s: ShadowState) => rightNow(s).filter(Boolean).length;
-    if (right(b) > right(a)) out.push('mg.point');
-    else if (b.hands[me] !== a.hands[me])
+    if (b.round !== a.round) return [];
+    if (b.hands[me] !== a.hands[me])
       out.push(
         b.hands[me]!.some((h, i) => h.turn !== a.hands[me]![i]!.turn)
           ? 'compass.ratchet'
@@ -166,8 +165,7 @@ export function ShadowPuppets({ settings, hikers, seed, onDone, still = false }:
     drawShadowScene(c, { game, me, colorOf, layers: layers.current, calm });
   });
 
-  const line = lineAt(targetNow(game));
-  const jobs = shadowJobs(places.length);
+  const says = game.litAt !== null ? 'THAT’S IT' : notYet(game) ? 'NOT YET' : null;
   return (
     <CoopShell
       still={still}
@@ -190,7 +188,15 @@ export function ShadowPuppets({ settings, hikers, seed, onDone, still = false }:
       >
         MAKE THIS
       </span>
-      <div className={styles.tray} data-few={game.shapes.length < 8 || undefined}>
+      {says && !game.end && (
+        <span className={styles.says} role="status">
+          {says}
+        </span>
+      )}
+      <div
+        className={styles.tray}
+        style={{ '--shape': `${SHAPE_W[game.shapes.length] ?? 30}px` } as CSSProperties}
+      >
         {mine.map((h, i) => (
           <HandRow
             key={i}
@@ -205,15 +211,15 @@ export function ShadowPuppets({ settings, hikers, seed, onDone, still = false }:
         ))}
       </div>
       <ul className={styles.names}>
-        {line.map((i, at) => (
+        {places.map((p, i) => (
           <li
-            key={places[i]!.hiker.id}
+            key={p.hiker.id}
             className={ui.box}
             data-you={i === me || undefined}
             style={{ '--c': colorOf(i) } as CSSProperties}
           >
             <i />
-            {places[i]!.hiker.name} · {jobs[at]}
+            {p.hiker.name}
           </li>
         ))}
       </ul>
