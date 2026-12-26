@@ -246,7 +246,13 @@ const GROUP_PIECE: Record<MinigameCategory, string> = {
 };
 
 /** The co-op games that are on the move play the action songs (89). TODO(wyatt): Claude's call. */
-const COOP_ACTION: readonly string[] = ['trailCrew', 'supplyLine', 'canoeCarry', 'coverMe'];
+const COOP_ACTION: readonly string[] = [
+  'trailCrew',
+  'supplyLine',
+  'canoeCarry',
+  'coverMe',
+  'bearBreakfast',
+];
 
 /** Games with a piece of their own (each falls back to its group's). */
 const OWN_PIECE: Readonly<Record<string, readonly string[]>> = {

@@ -87,6 +87,13 @@ export const COOP_CARDS: readonly ChallengeDef[] = [
     penalty: [P.energy],
     penaltyText: 'If failed: lose {x} Energy.',
   }),
+  // Bear Breakfast (98-new-games.md, section 7.8): the bears help themselves.
+  coop({
+    name: 'Bear Breakfast',
+    game: 'bearBreakfast',
+    penalty: [P.category('food')],
+    penaltyText: 'If failed: lose {x} Food.',
+  }),
 ];
 
 /** Games with a card of their own that a pair tile can hold too (98-new-games.md, section 8). */

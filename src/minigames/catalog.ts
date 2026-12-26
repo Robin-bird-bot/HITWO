@@ -17,6 +17,7 @@ import {
   rankFor,
 } from './dodge/animals';
 import type { EagleVersion } from './dodge/types';
+import { BREAKFAST_JOBS } from './coopGames/bearBreakfast/bot';
 import { canoeJobs } from './coopGames/canoeCarry/logic';
 import { coverJobs } from './coopGames/coverMe/logic';
 import { COOP_PLAYERS_MAX, COOP_PLAYERS_MIN } from './coopGames/frame';
@@ -3049,6 +3050,23 @@ export const COOP_GAMES: readonly MinigameInfo[] = [
     status: 'ready',
     countIn: true,
     settings: [TIER, HIKERS],
+  },
+  // Bear Breakfast (98-new-games.md, section 7).
+  {
+    id: 'bearBreakfast',
+    name: 'Bear Breakfast',
+    baseGame: 'Overcooked',
+    category: 'together',
+    coop: 'together',
+    players: [COOP_PLAYERS_MIN, COOP_PLAYERS_MAX],
+    online: 'hostWorld',
+    description:
+      'Bears have come to camp for breakfast. Fetch, chop, cook and plate what they ask for.',
+    status: 'ready',
+    countIn: true,
+    settings: [TIER, HIKERS],
+    lineUp: true,
+    jobs: (n) => BREAKFAST_JOBS.slice(0, n),
   },
 ];
 
