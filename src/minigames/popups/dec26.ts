@@ -289,3 +289,87 @@ export const WATER_FILTER_POPUP: GamePopup = {
     ),
   ],
 };
+
+// ── Clear the Trail (section 5) ────────────────────────────────────────────
+
+const CT = MG.clearTrail;
+
+export const CLEAR_TRAIL_POPUP: GamePopup = {
+  howToPlay: () =>
+    phrases(
+      'A rockslide buried the trail. **Push the boulders into the holes and the log across the creek, then walk out.** You can only push, never pull. A new trail for each hiker.',
+    ),
+  rules: (s) =>
+    rulesThatFit(
+      [
+        hasBig(s) && line('The big boulder takes two, pushing the same way together.', fromTier(3)),
+        // (Online there's no UNDO, and their own line says so.)
+        !manyIn(s) && line('A boulder in a corner is stuck. UNDO or RESTART.'),
+        tierIn(s) >= 2 &&
+          line('A log pushed straight across the creek makes a bridge.', fromTier(2)),
+        !CT.tiers[tierIn(s)].sideways && line('Logs only slide along their length.', fromTier(4)),
+        line('The way out opens when everything’s in place.'),
+        ANSWER_PLAYS,
+      ],
+      // How to play says to walk out, and Controls has UNDO and RESTART.
+      [5, 4, 1],
+      FITS,
+    ),
+  controls: [
+    { action: 'WALK AND PUSH', inputs: [...ARROWS, OR, ...WASD] },
+    { action: 'UNDO', inputs: [...key('U')] },
+    { action: 'RESTART', inputs: [...key('R')] },
+  ],
+  phoneControls: [
+    { action: 'WALK AND PUSH', inputs: [{ stick: 'LEFT' }, 'or', { finger: 'Swipe' }] },
+    { action: 'UNDO', inputs: [{ finger: 'Tap UNDO' }] },
+    { action: 'RESTART', inputs: [{ finger: 'Tap RESTART' }] },
+  ],
+  chips: () => ['ONE AT A TIME'],
+  ifFail: [{ who: 'each', label: 'Trail still blocked:', value: 'fails' }],
+  bars(s) {
+    const T = CT.tiers[tierIn(s)];
+    return [
+      bankTime(s, CT),
+      countBar(
+        'boulders',
+        'BOULDERS',
+        T.boulders,
+        T.boulders,
+        mostOver((t) => CT.tiers[t].boulders),
+      ),
+      ...(T.logs
+        ? [
+            countBar(
+              'logs',
+              'LOGS',
+              T.logs,
+              T.logs,
+              mostOver((t) => CT.tiers[t].logs),
+            ),
+          ]
+        : []),
+    ];
+  },
+  options: () => [
+    { ...plusSecOpt(CT.foodSec), title: 'MORE TIME' },
+    opt(
+      'hint',
+      'green',
+      category('trinkets'),
+      'HINT',
+      '',
+      'the first push shows',
+      { param: P_('hint'), step: 1 },
+      { title: 'A HINT' },
+    ),
+  ],
+};
+
+/** Several players on the one trail (online), and from Tier III the boulder that takes two. */
+function manyIn(s: MinigameSettings): boolean {
+  return Number(s.players ?? 1) > 1;
+}
+function hasBig(s: MinigameSettings): boolean {
+  return manyIn(s) && tierIn(s) >= CT.bigFrom;
+}

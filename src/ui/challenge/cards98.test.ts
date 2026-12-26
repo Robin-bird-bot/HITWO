@@ -56,6 +56,15 @@ const ROWS: readonly {
     failed: 'If your canteen isn’t sorted: lose 1–2 Appetite.',
     stat: 'appetite',
   },
+  {
+    id: 'clear-the-trail',
+    game: 'clearTrail',
+    from: 1,
+    nodes: ['mountain', 'forest'],
+    text: 'A rockslide blocked the trail. Push the boulders into the holes and a log across the creek.',
+    failed: 'If the trail isn’t clear: lose 1–2 Energy.',
+    stat: 'energy',
+  },
 ];
 
 describe('the December 26 cards', () => {

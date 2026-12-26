@@ -209,6 +209,7 @@ describe('the minigame list', () => {
           ['Sun Spark', 'ready'],
           ['Tumble Box', 'ready'],
           ['Water Filter', 'ready'],
+          ['Clear the Trail', 'ready'],
         ],
       ],
       [

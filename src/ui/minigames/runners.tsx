@@ -84,6 +84,7 @@ import { Corral } from './corral/Corral';
 import { Logjam } from './logjam/Logjam';
 import { SunSpark } from './sunSpark/SunSpark';
 import { TumbleBox } from './tumbleBox/TumbleBox';
+import { ClearTrail } from './clearTrail/ClearTrail';
 import { WaterFilter } from './waterFilter/WaterFilter';
 import type { PuzzleRunProps } from './puzzleProps';
 import { RememberPath } from './rememberPath/RememberPath';
@@ -176,6 +177,7 @@ export const PUZZLES: Readonly<Record<string, ComponentType<PuzzleRunProps>>> = 
   sunSpark: SunSpark,
   tumbleBox: TumbleBox,
   waterFilter: WaterFilter,
+  clearTrail: ClearTrail,
 };
 
 /**
@@ -757,6 +759,14 @@ function TumbleBoxStill({ settings, hikers }: MinigamePreviewProps) {
   );
 }
 
+function ClearTrailStill({ settings, hikers }: MinigamePreviewProps) {
+  return (
+    <StillFrame>
+      <ClearTrail settings={settings} hikers={hikers} seed={1} onDone={noop} still />
+    </StillFrame>
+  );
+}
+
 function WaterFilterStill({ settings, hikers }: MinigamePreviewProps) {
   return (
     <StillFrame>
@@ -844,4 +854,5 @@ export const PREVIEWS: Readonly<Record<string, ComponentType<MinigamePreviewProp
   sunSpark: SunSparkStill,
   tumbleBox: TumbleBoxStill,
   waterFilter: WaterFilterStill,
+  clearTrail: ClearTrailStill,
 };

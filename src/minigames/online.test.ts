@@ -12,7 +12,7 @@ describe('88 sections 2 to 6: each game’s way', () => {
 
   it('the ones the spec lists', () => {
     expect(ways('live')).toHaveLength(13);
-    expect(ways('hostWorld')).toHaveLength(8);
+    expect(ways('hostWorld')).toHaveLength(9);
     expect(ways('watch').sort()).toEqual(['crossroads', 'findPath', 'thinIce']);
     expect(ways('puzzle')).toHaveLength(15);
     expect(ways('side')).toContain('rockClimb');

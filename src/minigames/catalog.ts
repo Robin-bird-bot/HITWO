@@ -2546,6 +2546,21 @@ export const TUMBLE_BOX: MinigameInfo = {
   settings: [TIER, HIKERS],
 };
 
+/** Clear the Trail (98-new-games.md, section 5). */
+export const CLEAR_TRAIL: MinigameInfo = {
+  id: 'clearTrail',
+  name: 'Clear the Trail',
+  baseGame: 'Sokoban',
+  category: 'puzzle',
+  coop: 'turns',
+  // One trail with a hiker for each player.
+  online: 'hostWorld',
+  description: 'Push the boulders into the holes and the logs across the creeks, then walk out.',
+  status: 'ready',
+  lineUp: true,
+  settings: [TIER, HIKERS],
+};
+
 const WF98 = BALANCE.minigames.waterFilter;
 
 /** Water Filter (98-new-games.md, section 4). */
@@ -2845,6 +2860,7 @@ export const MINIGAMES: readonly MinigameInfo[] = [
   SUN_SPARK,
   TUMBLE_BOX,
   WATER_FILTER,
+  CLEAR_TRAIL,
 ];
 
 /**

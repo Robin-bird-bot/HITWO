@@ -12000,6 +12000,87 @@ export const BALANCE = {
     },
 
     /**
+     * Clear the Trail (98-new-games.md, section 5). TODO(wyatt): every number
+     * here is a first guess (the spec's are its table's: the trail's size, the
+     * pieces, the quickest answer's pushes and the seconds). `w` and `h` are
+     * inside its walls. `rocks` is how much of it is rock, and `turns` the
+     * least times the answer goes from one piece or way to another.
+     * `sideways`: logs can be pushed from the side. Online from Tier `bigFrom`
+     * a big boulder takes one boulder's place, and each player past 2 makes
+     * the answers `movesPerPlayer` longer. Hikers walk `perSec` squares a
+     * second; a key held for `holdSec` keeps going. The big boulder's two
+     * pushes come within `togetherSec`, and putting an online trail back is
+     * held for `backSec`. Prepare: `foodSec` each. The bot takes `botSec` a
+     * step.
+     */
+    clearTrail: {
+      tiers: {
+        1: {
+          w: 10,
+          h: 7,
+          boulders: 2,
+          logs: 0,
+          sideways: true,
+          moves: [4, 8],
+          turns: 3,
+          rocks: 0.14,
+          sec: 45,
+        },
+        2: {
+          w: 12,
+          h: 8,
+          boulders: 3,
+          logs: 1,
+          sideways: true,
+          moves: [8, 14],
+          turns: 5,
+          rocks: 0.14,
+          sec: 60,
+        },
+        3: {
+          w: 14,
+          h: 9,
+          boulders: 4,
+          logs: 1,
+          sideways: true,
+          moves: [12, 20],
+          turns: 7,
+          rocks: 0.15,
+          sec: 75,
+        },
+        4: {
+          w: 16,
+          h: 10,
+          boulders: 4,
+          logs: 2,
+          sideways: false,
+          moves: [16, 26],
+          turns: 9,
+          rocks: 0.16,
+          sec: 90,
+        },
+        5: {
+          w: 18,
+          h: 11,
+          boulders: 5,
+          logs: 2,
+          sideways: false,
+          moves: [20, 32],
+          turns: 11,
+          rocks: 0.2,
+          sec: 110,
+        },
+      },
+      bigFrom: 3,
+      movesPerPlayer: 1,
+      perSec: 6,
+      holdSec: 0.22,
+      togetherSec: 0.4,
+      backSec: 2,
+      foodSec: 15,
+      botSec: 0.25,
+    },
+    /**
      * Water Filter (98-new-games.md, section 4). TODO(wyatt): every number
      * here is a first guess (the spec's are its table's: colors, layers,
      * spares, muddy layers and seconds). `colors` is the least there are:

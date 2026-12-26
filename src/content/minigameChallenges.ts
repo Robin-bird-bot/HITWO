@@ -955,6 +955,15 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
     penaltyText: 'If your canteen isn’t sorted: lose {x} Appetite.',
     text: 'Everyone’s canteen got mixed up at the creek. Pour until each hiker has their own water back.',
   }),
+  mg({
+    name: 'Clear the Trail',
+    from: 1,
+    nodes: [M, F],
+    game: { game: 'clearTrail' },
+    penalty: [P.energy],
+    penaltyText: 'If the trail isn’t clear: lose {x} Energy.',
+    text: 'A rockslide blocked the trail. Push the boulders into the holes and a log across the creek.',
+  }),
 ];
 
 /** The Woods Monster's card (53-dec-7-fixes-games-and-dodge-weather.md, section 17). */

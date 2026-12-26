@@ -31,6 +31,8 @@ export interface FootItem {
   lit?: boolean;
   /** A button: its key does the same. */
   onPress?: () => void;
+  /** Or one that's held: told as it's pressed and let go. */
+  onHold?: (on: boolean) => void;
   disabled?: boolean;
 }
 
@@ -105,18 +107,24 @@ export const BankShell = forwardRef<
         )}
         <div className={`${ui.box} ${hud.tier}`}>TIER {TIER_LABELS[tier]}</div>
         <div className={styles.foot}>
-          {foot.map(({ key, text, hiker, color, lit, onPress, disabled }) =>
-            onPress ? (
+          {foot.map(({ key, text, hiker, color, lit, onPress, onHold, disabled }) =>
+            onPress || onHold ? (
               <button
                 key={key}
                 type="button"
                 className={ui.button}
                 disabled={disabled}
-                onPointerDown={(e) => e.stopPropagation()}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  onHold?.(true);
+                }}
+                onPointerUp={() => onHold?.(false)}
+                onPointerLeave={() => onHold?.(false)}
+                onPointerCancel={() => onHold?.(false)}
                 onClick={(e) => {
                   // (So SPACE doesn't press it again.)
                   e.currentTarget.blur();
-                  onPress();
+                  onPress?.();
                 }}
               >
                 {text}
