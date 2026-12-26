@@ -1,17 +1,26 @@
 /**
  * Lost in the Maze's picture each frame (89-co-op-games.md, section 7.1):
- * the whole garden on one screen, under this player's own fog. It's clear
- * round them, thinner where they've walked, and everyone else shows only in
- * their own clear circle, or by a holler's rings.
+ * the whole garden on one screen, turned this player's own way
+ * (97-co-op-changes.md, section 9), under their own fog. It's clear round
+ * them, thinner where they've walked, and everyone else shows only in their
+ * own clear circle, or by a holler's rings. What's lost glows through it.
  */
 import { BALANCE } from '../../../../config/balance';
-import { sees, type LostState } from '../../../../minigames/coopGames/lostMaze/logic';
+import { outThere, sees, type LostState } from '../../../../minigames/coopGames/lostMaze/logic';
+import { turnSpot, type Turn } from '../../../../minigames/coopGames/lostMaze/turns';
 import { placeNow, type Spot } from '../../../../minigames/coopGames/walk';
 import { g } from '../../../../minigames/greens';
 import { mixHex } from '../../../../minigames/hikerColor';
 import { drawHiker, drawYou } from '../hikerArt';
 import { layer, px, type Paint } from '../pixelCanvas';
-import { drawFountain, drawGardener, drawLantern, drawSpray, gardenLayer } from './lostArt';
+import {
+  drawFind,
+  drawFountain,
+  drawGardener,
+  drawLantern,
+  drawSpray,
+  gardenLayer,
+} from './lostArt';
 
 const LM = BALANCE.coopGames.lostMaze;
 
@@ -30,16 +39,17 @@ export function cornerOf(s: Pick<LostState, 'map'>): Spot {
     y: Math.round(MIDDLE - (s.map.h * T) / 2),
   };
 }
-/** The middle of a spot (in tiles) on the scene. */
-export function onScene(s: Pick<LostState, 'map'>, p: Spot): Spot {
+/** The middle of a spot in the maze (in tiles) on a screen turned this way. */
+export function onScene(s: Pick<LostState, 'map'>, spot: Spot, turn: Turn): Spot {
   const T = tileSize(s);
   const o = cornerOf(s);
+  const p = turnSpot(s.map, spot, turn);
   return { x: Math.round(o.x + (p.x + 0.5) * T), y: Math.round(o.y + (p.y + 0.5) * T) };
 }
 
 /** Where the end's sign goes down the scene: over the fountain, or wherever it covers nobody. */
-export function signAt(s: LostState): number {
-  const at = s.walkers.map((w) => onScene(s, placeNow(w)));
+export function signAt(s: LostState, turn: Turn): number {
+  const at = s.walkers.map((w) => onScene(s, placeNow(w), turn));
   const free = (y: number) =>
     at.every((p) => Math.abs(p.x - VIEW.w / 2) > 60 || p.y < y - 8 || p.y > y + 46);
   return [108, 34, 178].find(free) ?? 70;
@@ -52,7 +62,7 @@ export interface LostLayers {
   /** A clear circle, soft at its edge. */
   clear: Paint;
 }
-export function layersOf(s: LostState): LostLayers {
+export function layersOf(s: LostState, turn: Turn): LostLayers {
   const T = tileSize(s);
   const t = LM.tiers[s.tier];
   const r = Math.round(t.sees * T);
@@ -67,7 +77,7 @@ export function layersOf(s: LostState): LostLayers {
     }
   return {
     of: s.map,
-    garden: gardenLayer(s.map, VIEW, cornerOf(s), T, !!t.alike),
+    garden: gardenLayer(s.map, turn, VIEW, cornerOf(s), T, !!t.alike),
     fog: layer(VIEW.w, VIEW.h),
     clear,
   };
@@ -91,13 +101,15 @@ export function drawLostScene(c: Paint, p: LostPicture): void {
   const T = tileSize(s);
   const o = cornerOf(s);
   const dusk = duskOf(s);
-  const mine = onScene(s, placeNow(s.walkers[me]!));
+  const turn = s.turns[me]!;
+  const to = (spot: Spot) => onScene(s, spot, turn);
+  const mine = to(placeNow(s.walkers[me]!));
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.imageSmoothingEnabled = false;
   c.drawImage(layers.garden.canvas, 0, 0);
 
   const draw = (i: number) => {
-    const at = onScene(s, placeNow(s.walkers[i]!));
+    const at = to(placeNow(s.walkers[i]!));
     drawHiker(c, at.x - 6, at.y - 8, p.colorOf(i));
     return at;
   };
@@ -105,7 +117,7 @@ export function drawLostScene(c: Paint, p: LostPicture): void {
     if (i !== me && (s.end || sees(s, me, placeNow(w), t.sees + 0.4))) draw(i);
   });
   const g1 = s.gardener && placeNow(s.gardener);
-  const gAt = g1 && onScene(s, g1);
+  const gAt = g1 && to(g1);
   if (gAt && (s.end || sees(s, me, g1, t.sees + 0.4))) drawGardener(c, gAt.x, gAt.y);
 
   if (!s.end) {
@@ -121,7 +133,10 @@ export function drawLostScene(c: Paint, p: LostPicture): void {
     const { walked } = s.walkers[me]!;
     for (let y = 0; y < s.map.h; y++)
       for (let x = 0; x < s.map.w; x++)
-        if (walked[y * s.map.w + x] === '1') px(f, o.x + x * T, o.y + y * T, T, T, '#000000');
+        if (walked[y * s.map.w + x] === '1') {
+          const at = turnSpot(s.map, { x, y }, turn);
+          px(f, o.x + at.x * T, o.y + at.y * T, T, T, '#000000');
+        }
     f.globalAlpha = 1;
     const r = layers.clear.canvas.width >> 1;
     f.drawImage(layers.clear.canvas, mine.x - r, mine.y - r);
@@ -133,7 +148,7 @@ export function drawLostScene(c: Paint, p: LostPicture): void {
   } else if (!s.end.won) px(c, 0, 0, VIEW.w, VIEW.h, 'rgba(17, 26, 16, 0.25)');
 
   // The fountain shows through any fog: everyone can steer by it.
-  const f0 = onScene(s, s.map.fountain);
+  const f0 = to(s.map.fountain);
   if (!s.end && !sees(s, me, s.map.fountain, t.sees + 0.8)) {
     c.globalAlpha = 0.45;
     drawFountain(c, f0.x, f0.y, T);
@@ -141,10 +156,18 @@ export function drawLostScene(c: Paint, p: LostPicture): void {
   }
   drawSpray(c, f0.x, f0.y, s.time, p.calm);
 
+  // What's still to find glows through the fog, on every screen.
+  if (!s.end?.won)
+    for (const f of s.finds) {
+      if (!outThere(s, f)) continue;
+      const at = to(f);
+      drawFind(c, f.kind, at.x, at.y, f.of === null ? null : p.colorOf(f.of), s.time, p.calm);
+    }
+
   // Hollers: rings from where each came, on everyone else's screen.
   s.walkers.forEach((w, i) => {
     const age = w.holler ? s.time - w.holler.at : Infinity;
-    if (i !== me && !s.end && age < t.rings) rings(c, onScene(s, w.holler!), age, i);
+    if (i !== me && !s.end && age < t.rings) rings(c, to(w.holler!), age, i);
   });
   const at = draw(me);
   drawYou(c, at.x - 6, at.y - 9, p.colorOf(me));

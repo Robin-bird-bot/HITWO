@@ -114,7 +114,7 @@ export const BUILD_TENT_POPUP: GamePopup = {
         line('A gate is open while someone stands on the button of its color.', fromTier(2)),
       t.dark &&
         line(
-          'It’s dark. The flashlight in camp shows hedges far off, but never pieces, and whoever holds it can’t carry.',
+          'It’s dark. The flashlight shows hedges and pieces, but its holder can’t carry.',
           fromTier(3),
         ),
       t.raccoon && line('A raccoon makes whoever it meets drop their piece.', fromTier(5)),
@@ -269,13 +269,13 @@ const LM = CG.lostMaze;
 export const LOST_MAZE_POPUP: GamePopup = {
   howToPlay: () =>
     phrases(
-      'You’re lost in a foggy hedge maze, each at a different gate, and you see only a little way round you. Holler, tell each other what you pass, and meet up. **Find each other before dark.**',
+      'Everyone’s map is turned a different way. Use the landmarks. Find your things in your color first. The pale one is anyone’s. **Then meet up before dark.**',
     ),
   rules: (s) => {
     const t = LM.tiers[tierIn(s)];
     return rulesOf(
-      line('A holler shows everyone else where you are.'),
-      line('You’ve met when you’re all within one tile of each other.'),
+      line('A holler shows everyone else where you are. The fog hides the rest.'),
+      line('You’ve met when everyone has their things and you’re all within one tile.'),
       t.gardener &&
         line('A gardener walks the paths. Meet him, and you’re back at your gate.', fromTier(4)),
       t.alike && line('Hollers fade sooner, and every hedge looks the same.', fromTier(5)),
@@ -293,7 +293,7 @@ export const LOST_MAZE_POPUP: GamePopup = {
   ifFail: [{ who: 'everyone', label: 'Not together by dark:', value: 'fails' }],
   bars: (s) => {
     const sec = lostSec(tierIn(s));
-    const { sees } = LM.tiers[tierIn(s)];
+    const { sees, finds } = LM.tiers[tierIn(s)];
     return [
       timeBar(
         'sec',
@@ -308,6 +308,13 @@ export const LOST_MAZE_POPUP: GamePopup = {
         sees,
         sees,
         mostOver((t) => LM.tiers[t].sees),
+      ),
+      countBar(
+        'finds',
+        'THINGS EACH TO FIND',
+        finds,
+        finds,
+        mostOver((t) => LM.tiers[t].finds),
       ),
     ];
   },

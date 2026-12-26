@@ -4,7 +4,8 @@
  *
  * The dark is each screen's own, worked out from where everyone is: what a
  * lantern lights (hedges stop it) is seen, and stays dimly. The flashlight
- * goes over hedges and shows only their outlines.
+ * goes over hedges and shows their outlines, and the tent's pieces while it's
+ * on them (97-co-op-changes.md, section 8). Never a button or a path.
  */
 import { BALANCE } from '../../../../config/balance';
 import { gateOpen, isLight, type TentState } from '../../../../minigames/coopGames/buildTent/logic';
@@ -14,7 +15,17 @@ import { placeNow, STEP, type Spot } from '../../../../minigames/coopGames/walk'
 import { g } from '../../../../minigames/greens';
 import { drawHiker } from '../hikerArt';
 import { px, type Paint } from '../pixelCanvas';
-import { drawFire, drawGate, drawRaccoon, drawTag, drawTent, drawThing, TILE } from './tentArt';
+import {
+  drawFire,
+  drawGlow,
+  drawGate,
+  drawRaccoon,
+  drawTag,
+  drawTent,
+  drawThing,
+  drawThingOutline,
+  TILE,
+} from './tentArt';
 
 const BT = BALANCE.coopGames.buildTent;
 
@@ -82,8 +93,49 @@ export function beamOn(from: Spot, a: number, x: number, y: number): number {
   return turn > BT.beam.half ? 0 : (1 - far / BT.beam.far) * (1 - turn / BT.beam.half);
 }
 
+/** Where a walker's flashlight is, and the way it points (null: they aren't holding one). */
+export function beamOf(s: TentState, place: number): { from: Spot; a: number } | null {
+  const w = s.walkers[place]!;
+  if (!isLight(s, w.holds)) return null;
+  const at = placeNow(w);
+  const from = { x: at.x + 0.5, y: at.y + 0.5 };
+  const [fx, fy] = STEP[w.face]!;
+  const to = w.aim ?? { x: from.x + fx, y: from.y + fy };
+  return { from, a: Math.atan2(to.y - from.y, to.x - from.x) };
+}
+
+/** The pieces lying in a flashlight's beam right now, by their place in `things`. */
+export function piecesInBeam(s: TentState): number[] {
+  const beams = s.walkers.flatMap((_, i) => beamOf(s, i) ?? []);
+  return s.things.flatMap((t, i) =>
+    t.at === 'ground' &&
+    t.kind !== 'flashlight' &&
+    beams.some((b) => beamOn(b.from, b.a, t.x, t.y) > 0)
+      ? [i]
+      : [],
+  );
+}
+
 /** What this screen remembers: the tiles seen, and when (game seconds). */
 export type Seen = Map<number, number>;
+/** The pieces a beam has shown, by their place in `things`: where each lay, and when it last was (game seconds). */
+export type Spotted = Map<number, Spot & { at: number }>;
+
+/**
+ * The beams' pieces this frame: the ones they're on, and the ones they've
+ * left that still show as outlines. `spotted` is kept up to date. A piece
+ * that's been picked up since has no outline.
+ */
+export function spotPieces(s: TentState, spotted: Spotted): { lit: number[]; outlines: number[] } {
+  const lit = piecesInBeam(s);
+  for (const i of lit) spotted.set(i, { x: s.things[i]!.x, y: s.things[i]!.y, at: s.time });
+  for (const [i, p] of spotted) {
+    const t = s.things[i]!;
+    const gone = t.at !== 'ground' || t.x !== p.x || t.y !== p.y;
+    if (gone || s.time - p.at >= BT.beam.pieceSec) spotted.delete(i);
+  }
+  return { lit, outlines: [...spotted.keys()].filter((i) => !lit.includes(i)) };
+}
 
 export interface TentPicture {
   game: TentState;
@@ -93,6 +145,7 @@ export interface TentPicture {
   me: number;
   colorOf(place: number): string;
   seen: Seen;
+  spotted: Spotted;
   /** The hedges and paths, and a spare layer as big as the view for the dark. */
   maze: Paint;
   dark: Paint;
@@ -117,11 +170,11 @@ export function drawTentScene(c: Paint, p: TentPicture): void {
   drawTent(c, cx, cy - 7, s.things);
   drawFire(c, cx + 19, cy + 17, p.calm ? 0 : Math.floor(s.time / 0.16) % 2);
   for (const gate of m.gates) drawGate(c, gate, gateOpen(s, gate));
-  for (const t of s.things) {
-    if (t.at !== 'ground') continue;
+  const lying = (t: TentState['things'][number], draw = drawThing) => {
     const bob = p.calm ? 0 : Math.floor(s.time / 0.4 + t.x) % 2;
-    drawThing(c, t.kind, t.x * TILE + 1, t.y * TILE + 1 - bob);
-  }
+    draw(c, t.kind, t.x * TILE + 1, t.y * TILE + 1 - bob);
+  };
+  for (const t of s.things) if (t.at === 'ground') lying(t);
 
   const dark = BT.tiers[s.tier].dark && !p.answer;
   const lights = dark
@@ -152,7 +205,14 @@ export function drawTentScene(c: Paint, p: TentPicture): void {
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.drawImage(p.dark.canvas, 0, 0);
     c.translate(-cam.x, -cam.y);
-    for (const [i, w] of s.walkers.entries()) if (isLight(s, w.holds)) drawBeam(c, s, i);
+    for (const i of s.walkers.keys()) drawBeam(c, s, i);
+    const { lit, outlines } = spotPieces(s, p.spotted);
+    for (const i of outlines) lying(s.things[i]!, drawThingOutline);
+    for (const i of lit) {
+      const t = s.things[i]!;
+      drawGlow(c, t.x * TILE + TILE / 2, t.y * TILE + TILE / 2);
+      lying(t);
+    }
   }
   for (const i of order) {
     const w = s.walkers[i]!;
@@ -199,14 +259,11 @@ function drawDark(
   for (const l of lights) glow(l.at, BT.lantern.light, l.lit);
 }
 
-/** The flashlight: a faint beam over the hedges, and their outlines. Never what's on the paths. */
+/** The flashlight: a faint beam over the hedges, and their outlines. */
 function drawBeam(c: Paint, s: TentState, place: number): void {
-  const w = s.walkers[place]!;
-  const at = placeNow(w);
-  const from = { x: at.x + 0.5, y: at.y + 0.5 };
-  const [fx, fy] = STEP[w.face]!;
-  const to = w.aim ?? { x: from.x + fx, y: from.y + fy };
-  const a = Math.atan2(to.y - from.y, to.x - from.x);
+  const beam = beamOf(s, place);
+  if (!beam) return;
+  const { from, a } = beam;
   const far = BT.beam.far;
   const m = s.map;
   const wall = (x: number, y: number) => !isPath(m, x, y);

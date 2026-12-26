@@ -22,6 +22,53 @@
   transform: translate(-50%, -100%);
 }
 
+/* What a landmark's called, for saying where you are. */
+.tag {
+  position: absolute;
+  padding: 2px 3px 1.5px;
+  border-radius: 1px;
+  background: #d3dfaf;
+  color: #111a10;
+  font-family: var(--font-pixel);
+  font-size: 5px;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+/* The bar's finds: each player's, in their color. */
+.finds {
+  display: flex;
+  min-width: 0;
+  gap: 5px;
+}
+
+.finds > span {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.finds b {
+  overflow: hidden;
+  max-width: 34px;
+  color: color-mix(in srgb, var(--c) 75%, #f4f8e4);
+  font-weight: inherit;
+  text-overflow: ellipsis;
+}
+
+.finds i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.finds [data-all] {
+  color: #f4f8e4;
+}
+
 .names {
   position: absolute;
   bottom: 2px;

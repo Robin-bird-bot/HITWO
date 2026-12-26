@@ -2865,7 +2865,7 @@ export const COOP_GAMES: readonly MinigameInfo[] = [
     players: [COOP_PLAYERS_MIN, COOP_PLAYERS_MAX],
     online: 'live',
     description:
-      'A foggy hedge maze at dusk, and everyone starts at a different gate. Holler, and find each other.',
+      'A foggy hedge maze at dusk, and everyone’s map is turned a different way. Find your things, then each other.',
     status: 'ready',
     countIn: true,
     settings: [TIER, HIKERS],

@@ -4,6 +4,7 @@
  * and their buttons are red, blue and gold, and the hikers are in their own
  * colors: nothing else isn't green.
  */
+import { BALANCE } from '../../../../config/balance';
 import type { Gate, Piece, TentMap } from '../../../../minigames/coopGames/buildTent/maze';
 import { isPath } from '../../../../minigames/coopGames/grid';
 import { inCamp } from '../../../../minigames/coopGames/buildTent/maze';
@@ -12,7 +13,7 @@ import { g } from '../../../../minigames/greens';
 import { mixHex } from '../../../../minigames/hikerColor';
 import { type PixelColors } from '../../shell/pixelSprites';
 import { drawYou } from '../hikerArt';
-import { layer, paintArt, px, type Paint } from '../pixelCanvas';
+import { blob, layer, paintArt, px, type Paint } from '../pixelCanvas';
 
 /** Pixels a tile. */
 export const TILE = 12;
@@ -306,6 +307,27 @@ export function drawGate(c: Paint, gate: Gate, open: boolean): void {
 
 export const drawThing = (c: Paint, kind: TentThing['kind'], x: number, y: number): void =>
   paintArt(c, THING_ART[kind], THING_COLORS, x, y);
+
+/** The light a beam makes on a piece, so it reads in the dark as it does by a lantern. */
+export function drawGlow(c: Paint, x: number, y: number): void {
+  c.globalAlpha = BALANCE.coopGames.buildTent.beam.pieceGlow;
+  blob(c, x, y, 8, 7, { o: g(6), f: g(7) });
+  c.globalAlpha = 1;
+}
+
+/** Where a beam has just been: only the piece's edges, faintly. */
+export function drawThingOutline(c: Paint, kind: TentThing['kind'], x: number, y: number): void {
+  const rows = THING_ART[kind];
+  const has = (i: number, j: number) => (rows[j]?.[i] ?? '.') !== '.';
+  c.globalAlpha = BALANCE.coopGames.buildTent.beam.pieceFaint;
+  rows.forEach((row, j) =>
+    [...row].forEach((_, i) => {
+      if (has(i, j) && !(has(i - 1, j) && has(i + 1, j) && has(i, j - 1) && has(i, j + 1)))
+        px(c, x + i, y + j, 1, 1, g(8));
+    }),
+  );
+  c.globalAlpha = 1;
+}
 
 /** A hiker at (x, y), their tile's top left. */
 /** Over a hiker's head, never in the dark: what they hold, and an arrow over this player's own. */

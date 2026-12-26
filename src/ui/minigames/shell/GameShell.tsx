@@ -26,7 +26,7 @@ export interface ShellProps {
    * The meter's words and its fill (0–1), top middle. `body` takes the bar's
    * place (Abandoned Ranger Station's strip of areas).
    */
-  meter?: { label: string; value: number; live?: boolean; body?: ReactNode };
+  meter?: { label: ReactNode; value: number; live?: boolean; body?: ReactNode };
   hint?: string;
   /** "MOM, YOUR TURN" between hikers, or any other message in the middle. */
   banner?: string | null;
