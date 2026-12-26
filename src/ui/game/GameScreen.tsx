@@ -319,7 +319,10 @@ import {
   playerAt,
   playerUp,
   turnReason,
+  viewerOf,
+  type PlayerIndex,
 } from '../../engine/coop';
+import { pointsFor, pointsOf } from '../../engine/points';
 import type { Then } from '../../store/gameStore';
 import { OnlineHikeContext, type OnlineHikeView } from '../online/hike/context';
 import { useTurnTimer, useYourMove } from '../online/hike/notices';
@@ -341,7 +344,6 @@ import { TurnChip } from '../coop/TurnChip';
 import { HandoffScreen } from '../coop/HandoffScreen';
 import { BringAskDialog } from '../coop/BringAskHead';
 import { endTurnCheck, panelHeader } from '../coop/coopWords';
-import { partyProgress } from '../trails/partyProgress';
 
 const PHASE_WORD = { morning: 'morning', afternoon: 'afternoon', night: 'night' } as const;
 
@@ -2055,14 +2057,18 @@ export function GameScreen({
   if (online && camp?.ending && !recapKey) setCamp(null);
   // Pass and play (72, sections 4 and 5). A pick for one hiker (spending points on their
   // Skill Trail, a level-up's trait) goes to their player; otherwise the device goes to
-  // whoever's up. Only looking at a trail (no points to spend) needs no handoff.
-  const trailsHikerId = trailsOpen?.hikerId ?? (camp?.step === 'trails' ? camp.hikerId : undefined);
+  // whoever's up. The trails go over as the night ends or the party checks in, when everyone
+  // spends their points (97, section 7); any other time another player's are only to look at.
+  const trailsHikerId =
+    camp?.step === 'trails' && (camp.ending || state.station) ? camp.hikerId : undefined;
   // The Geocache (76, section 3.4): the opener whose turn it is (or who is giving) holds it.
   const geoOpener = state.geoCache ? geoCacheOpener(state.geoCache) : undefined;
   const perHikerId =
     state.traitPick?.hikerId ??
     geoOpener ??
-    (state.coop && trailsHikerId && partyProgress(state).points > 0 ? trailsHikerId : undefined);
+    (state.coop && trailsHikerId && pointsFor(state, trailsHikerId) > 0
+      ? trailsHikerId
+      : undefined);
   const wantHolder = state.coop ? (perHikerId ? ownerOf(state, perHikerId) : playerUp(state)) : 0;
   // Online (87) nobody hands anything over.
   const coopQuiet =
@@ -2095,23 +2101,26 @@ export function GameScreen({
     !nightShown &&
     weatherCanShow({ pending: true, bigOk, camp: !!camp });
   // Black Diamond's start (56, section 12): Skill Trails opens on its own once the loading
-  // screen and the storm's notice are done, while the points can still be spent.
-  const [startTrailsShown, setStartTrailsShown] = useState(false);
-  const startTrails = startLevelNote(state);
+  // screen and the storm's notice are done, while the points can still be spent. In co-op,
+  // for each player: in pass and play, as their first turn starts (97, section 7).
+  const [startTrailsShown, setStartTrailsShown] = useState<readonly PlayerIndex[]>([]);
+  const viewer = viewerOf(state);
+  const startTrails = startLevelNote(state, state.coop ? pointsOf(state, viewer) : undefined);
   if (
     startTrails &&
-    !startTrailsShown &&
+    !startTrailsShown.includes(viewer) &&
     !trailsOpen &&
-    beforeFirstAction(state) &&
+    handoffTo === null &&
+    beforeFirstAction(state, viewer) &&
     !stormNoticeUp &&
     !weatherShown &&
     !nightShown &&
     bigOk
   ) {
-    setStartTrailsShown(true);
-    // Online, this player's own first.
+    setStartTrailsShown([...startTrailsShown, viewer]);
+    // In co-op, this player's own first.
     const treed = state.hikers.filter((h) => h.status !== 'abandoned' && !!treesOf(h));
-    const first = treed.find((h) => mineIds?.has(h.id)) ?? treed[0];
+    const first = treed.find((h) => ownerOf(state, h.id) === viewer) ?? treed[0];
     if (first) setTrailsOpen({ hikerId: first.id, full: false, note: startTrails });
   }
   // Checking in: a level-up, a trait pick or points to spend play first, on the map.

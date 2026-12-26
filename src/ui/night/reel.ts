@@ -5,15 +5,26 @@
 import { BALANCE } from '../../config/balance';
 import {
   bonusXpFor,
-  partyOf,
+  leastLifts,
+  leastPoints,
+  nextRoller,
   peekLevelRoll,
+  pointsOf,
+  rollersFor,
   rollOutcomes,
   rollReason,
+  rollsOf,
+  shareOf,
+  trinketOf,
+  WHOLE,
   type GameState,
   type ItemId,
   type LevelRollEvent,
   type RollOutcome,
+  type Share,
 } from '../../engine';
+import { isOnline, playerAt, viewerOf, type PlayerIndex } from '../../engine/coop';
+import { pointsWords } from '../trails/partyProgress';
 
 const RC = BALANCE.ui.overhaul.camp.reel;
 
@@ -48,8 +59,10 @@ const pointWord = (n: number) => (n === 1 ? 'POINT' : 'POINTS');
  * POINTS", or "LEVEL 8 · 5 POINTS" when every roll gives the same. The outcomes
  * already give at least the level's least (73, section 3).
  */
-export function bandWords(level: number): string {
-  const points = rollOutcomes(level).flatMap((o) => (o.kind === 'points' ? [o.points ?? 0] : []));
+export function bandWords(level: number, share: Share = WHOLE): string {
+  const points = rollOutcomes(level, share).flatMap((o) =>
+    o.kind === 'points' ? [o.points ?? 0] : [],
+  );
   const low = Math.min(...points);
   const high = Math.max(...points);
   return low === high
@@ -64,8 +77,9 @@ export const chanceWords = (chance: number): string =>
 /** The chips under the reel: each outcome with its color and chance ("+3 POINTS 16%"). */
 export function oddsChips(
   level: number,
+  share: Share = WHOLE,
 ): { key: string; label: string; chance: string; color: string }[] {
-  return rollOutcomes(level).map((o) => ({
+  return rollOutcomes(level, share).map((o) => ({
     key: o.kind === 'points' ? `p${o.points}` : o.kind,
     label:
       o.kind === 'points'
@@ -90,12 +104,17 @@ export interface ReelTile {
 }
 
 /** A tile for an outcome at this level (a trinket shows `itemId`'s picture). */
-export function tileFor(o: RollOutcome, level: number, itemId?: string): ReelTile {
+export function tileFor(
+  o: RollOutcome,
+  level: number,
+  itemId?: string,
+  share: Share = WHOLE,
+): ReelTile {
   return {
     kind: o.kind,
     color: outcomeColor(o),
     ...(o.kind === 'points' ? { points: o.points ?? 1 } : {}),
-    ...(o.kind === 'xp' ? { xp: bonusXpFor(level) } : {}),
+    ...(o.kind === 'xp' ? { xp: bonusXpFor(level, share) } : {}),
     ...(o.kind === 'trinket' && itemId ? { itemId } : {}),
   };
 }
@@ -109,20 +128,21 @@ export function reelStrip(
   n: number,
   random: () => number,
   trinkets: readonly string[],
+  share: Share = WHOLE,
 ): ReelTile[] {
-  const list = rollOutcomes(level);
+  const list = rollOutcomes(level, share);
   const total = list.reduce((a, o) => a + o.chance, 0);
   return Array.from({ length: n }, () => {
     let r = random() * total;
     const o = list.find((x) => (r -= x.chance) < 0) ?? list[0]!;
     const art = trinkets.length ? trinkets[Math.floor(random() * trinkets.length)] : undefined;
-    return tileFor(o, level, art);
+    return tileFor(o, level, art, share);
   });
 }
 
 /** The outcome a roll landed on, in the list's terms: the tile that gives its points. */
-export function landedOutcome(e: LevelRollEvent): RollOutcome {
-  const list = rollOutcomes(e.level);
+export function landedOutcome(e: LevelRollEvent, share: Share = WHOLE): RollOutcome {
+  const list = rollOutcomes(e.level, share);
   const shown = e.points;
   return (
     list.find((o) =>
@@ -132,10 +152,10 @@ export function landedOutcome(e: LevelRollEvent): RollOutcome {
 }
 
 /** What plays as it lands: `card.rare`, or the reveals for rarer points, Bonus XP and the trinket. */
-export function landingSound(e: LevelRollEvent): string {
+export function landingSound(e: LevelRollEvent, share: Share = WHOLE): string {
   if (e.outcome === 'trinket') return 'card.reveal.veryRare';
   if (e.outcome === 'xp') return 'card.reveal.rare';
-  const chance = landedOutcome(e).chance;
+  const chance = landedOutcome(e, share).chance;
   if (chance < RC.veryRare) return 'card.reveal.veryRare';
   if (chance < RC.rare) return 'card.reveal.rare';
   return 'card.rare';
@@ -207,10 +227,92 @@ export type StopOutcome =
   | { kind: 'carrier'; itemId: ItemId }
   | { kind: 'none'; reason: string };
 
-export function stopOutcome(state: Readonly<GameState>): StopOutcome {
-  const e = peekLevelRoll(state);
+export function stopOutcome(state: Readonly<GameState>, p: PlayerIndex = 0): StopOutcome {
+  const e = peekLevelRoll(state, p);
   if (e) return { kind: 'roll', e };
-  const trinket = partyOf(state).trinket;
+  const trinket = trinketOf(state, p);
   if (trinket) return { kind: 'carrier', itemId: trinket.itemId };
-  return { kind: 'none', reason: rollReason(state) ?? 'The roll gave nothing.' };
+  return { kind: 'none', reason: rollReason(state, p) ?? 'The roll gave nothing.' };
+}
+
+// --- Co-op: a reel for each player (97-co-op-changes.md, section 7).
+
+/** A reel to show: whose, and the level it's for. */
+export interface NextReel {
+  level: number;
+  player: PlayerIndex;
+}
+
+/**
+ * The next reel on this screen, among these players: online, first a roll
+ * that's in and this device hasn't shown (`seen`: the last it has).
+ */
+export function nextReel(
+  state: Readonly<GameState>,
+  rollers: readonly PlayerIndex[],
+  seen: number,
+): NextReel | undefined {
+  const e = isOnline(state) ? rollAfter(state, rollers, seen) : null;
+  if (e) return { level: e.level, player: e.player ?? 0 };
+  const player = nextRoller(state, rollers);
+  const level = player === undefined ? undefined : rollsOf(state, player)[0];
+  return player === undefined || level === undefined ? undefined : { level, player };
+}
+
+/** The first roll of theirs after this one. */
+export function rollAfter(
+  state: Readonly<GameState>,
+  rollers: readonly PlayerIndex[],
+  id: number,
+): LevelRollEvent | null {
+  const e = state.log.find(
+    (x) => x.id > id && x.kind === 'levelRoll' && rollers.includes(x.player ?? 0),
+  );
+  return e?.kind === 'levelRoll' ? e : null;
+}
+
+/** The points there are to spend: `3 points to spend`, or in pass and play `Wyatt: 3 points. Mom: 1 point`. */
+export function pickerPoints(state: Readonly<GameState>): string | undefined {
+  const c = state.coop;
+  if (!c || isOnline(state)) {
+    const n = pointsOf(state, viewerOf(state));
+    return n > 0 ? pointsWords(n) : undefined;
+  }
+  const all = rollersFor(state).map((p) => ({ name: playerAt(c, p).name, n: pointsOf(state, p) }));
+  if (!all.some((x) => x.n > 0)) return undefined;
+  return all.map((x) => `${x.name}: ${x.n} point${x.n === 1 ? '' : 's'}`).join('. ');
+}
+
+const SHARES: Record<string, string> = {
+  '1/1': 'all',
+  '1/2': 'half',
+  '1/3': 'a third',
+  '2/3': 'two thirds',
+  '1/4': 'a quarter',
+  '3/4': 'three quarters',
+};
+/** `2 of 4 hikers · half`. */
+export function shareWords({ n, of }: Share): string {
+  let [a, b] = [n, of];
+  while (b) [a, b] = [b, a % b];
+  const part = `${n / (a || 1)}/${of / (a || 1)}`;
+  return `${n} of ${of} hiker${of === 1 ? '' : 's'} · ${SHARES[part] ?? part}`;
+}
+
+/** What's over a player's reel: `MOM’S REEL`, their share, and the least when it lifts anything. */
+export function reelHead(
+  state: Readonly<GameState>,
+  level: number,
+  p: PlayerIndex,
+): { title: string; share: string; least?: string } | undefined {
+  if (!state.coop) return undefined;
+  const share = shareOf(state, p);
+  const m = leastPoints(level, share);
+  return {
+    title: `${playerAt(state.coop, p).name.toUpperCase()}’S REEL`,
+    share: shareWords(share),
+    ...(leastLifts(level, share)
+      ? { least: `Level ${level} gives you at least ${m} point${m === 1 ? '' : 's'}.` }
+      : {}),
+  };
 }

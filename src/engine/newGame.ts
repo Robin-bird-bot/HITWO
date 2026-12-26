@@ -55,6 +55,7 @@ import { startStorm } from './storm';
 import { placePool } from './challenges/pool';
 import { revealWholeMap } from './challenges/reveal';
 import { pushEvent } from './log';
+import { splitPoints } from './points';
 import { recordSection } from './trailRecord';
 import {
   coopAfter,
@@ -347,6 +348,8 @@ export function createGame({
   scoutAround(state);
   // Day 1 on the trailhead's row is their first: action XP counts there today.
   noteXpRows(state);
+  // Co-op: the points it starts with are each player's share of them (97, section 7).
+  splitPoints(state, 'up');
   // Pass and play: the first morning's turns.
   coopAfter(state);
   // Co-op: XP the hike starts with is nobody's (92-co-op-shared-grade.md, section 3).

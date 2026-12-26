@@ -12,6 +12,7 @@
  */
 import { BALANCE } from '../config/balance';
 import type { PlayerColorId } from '../content/playerColors';
+import { joinPoints } from './points';
 import type { Action, GameState, Hiker, HikerId, StatAmounts, TileId } from './types';
 
 /** A player, by their place in `players` (pass and play has two). */
@@ -168,6 +169,7 @@ export const validatePlayOnAlone = (state: GameState): string | undefined =>
   isOnline(state) ? undefined : 'Only on an online hike.';
 
 export function applyPlayOnAlone(state: GameState): void {
+  joinPoints(state);
   delete state.coop;
 }
 
@@ -180,6 +182,14 @@ const phaseKey = (state: GameState) => `${state.day}-${state.phase}`;
 export function ownerOf(state: GameState, hikerId: HikerId): PlayerIndex {
   return state.coop?.owner[hikerId] ?? 0;
 }
+
+/** Who's looking: online, this device's player; in pass and play, whoever holds the device. */
+export const viewerOf = (state: Pick<GameState, 'coop'>): PlayerIndex =>
+  !state.coop ? 0 : isOnline(state) ? (state.coop.as ?? 0) : state.coop.holder;
+
+/** Whose hiker this is, whoever's playing them: one the host has while their player is away is still theirs. */
+export const playerOf = (state: Pick<GameState, 'coop'>, hikerId: HikerId): PlayerIndex =>
+  state.coop?.lent?.[hikerId] ?? state.coop?.owner[hikerId] ?? 0;
 
 /** A hiker who can still take part this phase (not passed out, checked in or gone). */
 const able = (h: Hiker) => h.status === 'active';
@@ -333,8 +343,9 @@ const party: Actors = () => null;
  * Who does each action (72, section 3.4). Typed over every action, so a new
  * action has to be sorted here. Hiker actions and free actions are checked
  * against the turn; party-wide ones (stations, shops, challenges, crates, the
- * Infoboard), a window's own steps, per-hiker picks (Skill Trails, trait
- * picks, Tactical: the UI hands the device over for them) and looks are not.
+ * Infoboard), a window's own steps, per-hiker picks (trait picks, Tactical:
+ * the UI hands the device over for them) and looks are not. Skill Trails are
+ * their player's alone (97, section 7), checked against who holds the device.
  */
 const ACTORS: Record<Action['type'], Actors> = {
   move: byHiker,
@@ -344,7 +355,7 @@ const ACTORS: Record<Action['type'], Actors> = {
   sleepAll: party,
   keepWatch: byHiker,
   useAbility: byHiker,
-  learnStep: party,
+  learnStep: byHiker,
   toggleTrait: byHiker,
   scavenge: byHiker,
   scavengeFlip: party,
@@ -466,7 +477,7 @@ export function ownerReason(
 }
 
 /** Windows picked from for every hiker in them, whoever plays each. */
-const FOR_ANYONE = new Set<Action['type']>(['pickCapsule', 'giveRollTrinket', 'requestMove']);
+const FOR_ANYONE = new Set<Action['type']>(['pickCapsule', 'requestMove']);
 
 /**
  * Online, each player acts, soaks, plays and shops for their own hikers only
@@ -490,8 +501,11 @@ export function turnReason(state: GameState, action: Action): string | undefined
   if (c && isOnline(state) && action.type !== 'endPhase') {
     return c.as === undefined ? undefined : onlineOwnerReason(state, action, c.as);
   }
+  if (!c) return undefined;
+  // A player spends their own points on their own hikers, wherever that is (97, section 7).
+  if (action.type === 'learnStep') return ownerReason(state, [action.hikerId], c.holder);
   // A station visit is the party's, together (72, section 3.3).
-  if (!c || state.station) return undefined;
+  if (state.station) return undefined;
   if (action.type === 'endPhase') {
     return isLastTurn(state) ? undefined : 'Every player takes their turn first.';
   }

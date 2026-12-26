@@ -1755,7 +1755,7 @@ export type Action =
    * `after`: online, the last roll this player had seen (its event's id, 0 with
    * none), so two STOPs at once roll once (87, section 4.7).
    */
-  | { type: 'rollLevel'; after?: number }
+  | { type: 'rollLevel'; after?: number; player?: import('./coop').PlayerIndex }
   /** A roll's free trinket goes to this hiker's bag. */
   | { type: 'giveRollTrinket'; hikerId: HikerId }
   /**
@@ -2485,6 +2485,8 @@ export type GameEventBody =
   | {
       kind: 'levelRoll';
       level: number;
+      /** Co-op: whose reel (97, section 7). */
+      player?: import('./coop').PlayerIndex;
       outcome: LevelRollKind;
       /** Points: the roll's (never below the level's least), and Wise III's on top. */
       points?: number;
@@ -2794,6 +2796,14 @@ export interface PartyXp {
   rolls?: number[];
   /** A roll's free trinket waiting for its carrier. */
   trinket?: ItemInstance;
+  /**
+   * Co-op (97-co-op-changes.md, section 7): each player's own of the three
+   * above, by player, and `points` stays 0. Read and changed through
+   * src/engine/points.ts.
+   */
+  pointsBy?: Partial<Record<import('./coop').PlayerIndex, number>>;
+  rollsBy?: Partial<Record<import('./coop').PlayerIndex, number[]>>;
+  trinketBy?: Partial<Record<import('./coop').PlayerIndex, ItemInstance>>;
   /**
    * The bar as the last night camp recap showed it (35-ui-overhaul.md,
    * section 7): the Party LV pill shows this until the next recap, and the

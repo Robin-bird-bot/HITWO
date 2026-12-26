@@ -2,6 +2,7 @@ import { rollTrailShop } from '../station/trail';
 import { popupHere } from '../station/popup';
 import { openLevelUpFor } from '../traits/levelUp';
 import { addPartyXp, levelForXp } from '../xp';
+import { addPoints, playersOn } from '../points';
 import { hasLearned, learnStep, treesOf } from '../trails';
 import { STATION_THEME_BY_ID } from '../../content/stations';
 import { noteGone } from '../items/gone';
@@ -177,8 +178,7 @@ export function applyDebug(state: GameState, op: DebugOp): void {
       break;
     }
     case 'partyPoints': {
-      const party = (state.party ??= { xp: 0, level: 0, points: 0 });
-      party.points = Math.max(0, party.points + Math.floor(op.points));
+      for (const p of playersOn(state)) addPoints(state, p, Math.floor(op.points));
       pushEvent(state, { kind: 'debug', note: `+${op.points} point${op.points === 1 ? '' : 's'}` });
       break;
     }

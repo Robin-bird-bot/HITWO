@@ -12,6 +12,10 @@
  * - **Side panel:** the selected step's badge, name, trail, text (On/Off for
  *   a toggle, what changed in yellow for an upgrade) and Learn.
  *
+ * In co-op (97-co-op-changes.md, section 7) the points are the player's own,
+ * YOUR POINTS: 3, and another player's hiker's trails are only to look at,
+ * with MOM'S HIKER on them.
+ *
  * As a window over the map for planning; full screen after a level-up.
  * Reduced motion: no moving dashes or pulses.
  */
@@ -20,12 +24,21 @@ import { useOpenSound } from '../../audio/uiSounds';
 import { useMemo, useState, type CSSProperties } from 'react';
 import { stepText } from '../../content/trails/traits';
 import { ALL_KNOWN } from '../../content/trails/treeKit';
-import { traitsOff, treesOf, type Action, type GameEvent, type GameState } from '../../engine';
+import {
+  pointsOf,
+  traitsOff,
+  treesOf,
+  type Action,
+  type GameEvent,
+  type GameState,
+} from '../../engine';
+import { ownerOf, playerAt, playerOf, viewerOf } from '../../engine/coop';
 import { hikerColor } from '../../content/characters';
 import { HikerPortrait } from '../hikers/HikerPortrait';
 import { traitIconUrl } from '../traits/traitIcons';
 import { Glyph } from './classGlyphs';
 import { CLASS_GLYPHS } from './glyphPaths';
+import { theirHikerLabel } from '../coop/coopWords';
 import { partyProgress } from './partyProgress';
 import { shade, type StepLook } from './stepLook';
 import { nameSize, trailMap } from './trailMap';
@@ -84,7 +97,13 @@ export function SkillTrails({
   // What a step rolled as it was learned or raised (Golden Crafter), shown until OK.
   const [since, setSince] = useState<number | null>(null);
   if (!hiker) return null;
-  const { level, points, fill } = partyProgress(state);
+  const { level, fill } = partyProgress(state);
+  // Whose points: the viewer's own, or (the host playing for someone away) that player's.
+  const viewer = viewerOf(state);
+  const theirs = !!state.coop && ownerOf(state, hiker.id) !== viewer;
+  const whosePoints = theirs || !state.coop ? viewer : playerOf(state, hiker.id);
+  const points = pointsOf(state, whosePoints);
+  const whose = theirs ? theirHikerLabel(state, hiker) : undefined;
   const color = hikerColor(hiker);
   const rolled = since === null ? undefined : rolledSince(state, hiker.id, since);
 
@@ -125,6 +144,7 @@ export function SkillTrails({
               </span>
             )}
           </div>
+          {whose && <span className={styles.whose}>{whose}</span>}
           <div className={styles.party} role="tablist" aria-label="Hikers">
             {hikers.map((h) => (
               <button
@@ -151,7 +171,14 @@ export function SkillTrails({
               <span style={{ width: `${fill * 100}%` }} />
             </span>
             <span className={styles.levelPoints}>
-              {points > 0 ? (
+              {state.coop ? (
+                <b className={styles.yours}>
+                  {whosePoints === viewer
+                    ? 'YOUR'
+                    : `${playerAt(state.coop, whosePoints).name.toUpperCase()}’S`}{' '}
+                  POINTS: {points}
+                </b>
+              ) : points > 0 ? (
                 <>
                   <b>
                     {points} point{points === 1 ? '' : 's'}
@@ -184,6 +211,7 @@ export function SkillTrails({
             onAction({ type: 'learnStep', hikerId: hiker.id, stepId });
           }}
           hikerName={hiker.name}
+          {...(whose ? { whose } : {})}
         />
         {rolled && <RolledPopup event={rolled} onOk={() => setSince(null)} />}
       </div>
@@ -243,6 +271,7 @@ export function TrailsBody({
   onLearn,
   hikerName,
   lookOnly = false,
+  whose,
 }: {
   view: readonly TreeView[];
   /** Traits built into the hiker, over the map (Two Sizes Too Small; 85, section 6.1). */
@@ -253,6 +282,8 @@ export function TrailsBody({
   onLearn?: (stepId: string) => void;
   hikerName: string;
   lookOnly?: boolean;
+  /** Another player's hiker (`MOM’S HIKER`): their steps are shown, and nothing's for sale. */
+  whose?: string;
 }) {
   const [picked, setPicked] = useState<string | undefined>(undefined);
   const mapW = width - SIDE;
@@ -377,6 +408,7 @@ export function TrailsBody({
           hikerName={hikerName}
           step={selected}
           lookOnly={lookOnly}
+          whose={whose}
           onLearn={() => onLearn?.(selected.step.id)}
         />
       )}
@@ -569,11 +601,13 @@ function SidePanel({
   hikerName,
   step,
   lookOnly,
+  whose,
   onLearn,
 }: {
   hikerName: string;
   step: StepView;
   lookOnly: boolean;
+  whose: string | undefined;
   onLearn(): void;
 }) {
   const learned = step.state === 'learned';
@@ -639,6 +673,9 @@ function SidePanel({
                   ? 'A starting trait.'
                   : 'Opens once the step before it is learned.'))}
           </span>
+        ) : whose && !(learned && !next) ? (
+          // Another player's hiker: only they can learn it.
+          <span className={styles.whose}>{whose}</span>
         ) : next && why === ALL_KNOWN ? (
           // A repeat with nothing left to learn (Follows the Instructions; 58, section 4).
           <button type="button" className={styles.learn} disabled>

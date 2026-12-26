@@ -28,16 +28,19 @@ import {
   replaceableSlots,
   resourceChoices,
   rideTargets,
+  rollersFor,
+  rollsOf,
   stepRecipesFor,
   thresholdStates,
   tradeable,
   treesOf,
+  trinketOf,
   unrevealedTiles,
   WEATHER_CHOICES,
 } from '../engine';
 import { TRAITS } from '../content/traits';
 import type { ButtonDef } from '../engine/challenges/types';
-import { ownerOf } from '../engine/coop';
+import { isOnline, ownerOf } from '../engine/coop';
 import { tollShort } from '../engine/daily';
 import { int, pick, roll, shuffle } from '../engine/rng';
 import {
@@ -627,10 +630,18 @@ export function help(state: GameState, dice: RngState): Action[] {
 /** The party's own: notices, the level-up reel, sleeping together. */
 export function partyTries(state: GameState): Try[] {
   const out: Try[] = [];
-  if (state.party?.trinket) {
-    for (const h of state.hikers) out.push({ a: { type: 'giveRollTrinket', hikerId: h.id }, w: 9 });
+  // In co-op, each player whose reel spins here (97, section 7).
+  for (const player of rollersFor(state)) {
+    if (trinketOf(state, player)) {
+      for (const h of state.hikers)
+        out.push({ a: { type: 'giveRollTrinket', hikerId: h.id }, w: 9 });
+    }
+    if (rollsOf(state, player).length)
+      out.push({ a: { type: 'rollLevel', ...(state.coop ? { player } : {}) }, w: 30 });
   }
-  if (state.party?.rolls?.length) out.push({ a: { type: 'rollLevel' }, w: 30 });
+  // Pass and play: the other player has the device a while, to spend their own points.
+  if (state.coop && !isOnline(state) && state.phase === 'night')
+    out.push({ a: { type: 'passDevice', player: state.coop.holder ? 0 : 1 }, w: 0.3 });
   for (const type of ['campRecap', 'stormNotice', 'smogNotice'] as const) {
     out.push({ a: { type }, w: 0.05 });
   }

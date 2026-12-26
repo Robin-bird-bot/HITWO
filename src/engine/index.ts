@@ -45,6 +45,7 @@ export { levelForXp, levelReached, onXpRow, partyOf, xpForLevel } from './xp';
 export {
   bonusXpFor,
   hasBagRoom,
+  leastLifts,
   leastPoints,
   lastRoll,
   peekLevelRoll,
@@ -54,6 +55,19 @@ export {
   type LevelRollEvent,
   type RollOutcome,
 } from './levelRoll';
+export {
+  nextRoller,
+  owedRoll,
+  playersOn,
+  pointsFor,
+  pointsOf,
+  rollersFor,
+  rollsOf,
+  shareOf,
+  trinketOf,
+  WHOLE,
+  type Share,
+} from './points';
 export { moraleForecast, type MoraleForecast as MoraleTypeForecast } from './morale';
 export {
   canSpendNow,
